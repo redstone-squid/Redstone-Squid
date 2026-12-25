@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isEqual } from "es-toolkit";
-  import { untrack, type ComponentProps } from "svelte";
+  import { untrack } from "svelte";
   import * as m from "@/locales/messages.gen";
   import Layout from "@/ui/layout/Layout.svelte";
   import ApproximateToggle from "@/ui/forms/ApproximateToggle.svelte";
@@ -11,7 +11,6 @@
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import UnitField from "@/ui/forms/UnitField.svelte";
-  import CompatibilityField from "./CompatibilityField.svelte";
   import CreditsField from "./CreditsField.svelte";
   import LinksField from "./LinksField.svelte";
   import PartialDateField from "./PartialDateField.svelte";
@@ -24,7 +23,6 @@
   } from "./draft-form";
   import { OPENING_AXES, readAxis, readExpansion, type Opening } from "./expansion";
   import ScalingField from "./ScalingField.svelte";
-  import { asksAbout } from "./scaling";
   import type { ComboboxOption } from "@/ui/forms/field";
   import BuildPickerField from "./BuildPickerField.svelte";
   import type {
@@ -34,7 +32,8 @@
   } from "@/generated/types.gen";
 
   /**
-   * One manifest field as the control that suits its `control` and `value_kind`. Edits go out
+   * One manifest field as the control that suits its `control` and `value_kind`, except those
+   * answered together with others, `DraftTags` and `DraftCompatibility`. Edits go out
    * through `onedit` (null clears the answer) once they parse and fit the field's bounds;
    * until then the typed text stays here and `onerror` reports why it is not saved.
    *
@@ -46,7 +45,6 @@
    */
   type Props = {
     baseUrl?: string;
-    server?: ComponentProps<typeof CompatibilityField>["server"];
     form: DraftForm;
     field: DraftField;
     tabled?: boolean;
@@ -54,9 +52,8 @@
     calculated?: string;
     measured?: boolean;
     value: FieldValue;
-    selectedEditions?: ("Java" | "Bedrock")[];
-    /** Whether this answers for a new build rather than an edit of a published one. */
-    submitting?: boolean;
+    /** The field's choices. */
+    choices?: ChoiceOptionResponse[];
     /** The server's or the submit check's error; a local parse or bound error takes precedence. */
     error?: string | null;
     disabled?: boolean;
@@ -79,7 +76,6 @@
   };
   let {
     baseUrl,
-    server,
     form,
     field,
     tabled = false,
@@ -87,8 +83,7 @@
     calculated,
     measured = false,
     value,
-    selectedEditions = [],
-    submitting = false,
+    choices = [],
     error,
     disabled = false,
     onedit,
@@ -128,18 +123,8 @@
     ["component", m.draftComponent()],
     ["miscellaneous", m.draftMiscellaneous()],
   ]);
-  const available = $derived(
-    form
-      .available(field, value, selectedEditions)
-      .filter(
-        (option) =>
-          field.id !== "restrictions" ||
-          form.field("door_expansion") === undefined ||
-          !asksAbout(option.value, expansion?.tags ?? []),
-      ),
-  );
   const catalogue = $derived(
-    available
+    choices
       .map(({ value, label, description, build_count, restriction_type }) => ({
         group: restriction_type != null ? groups.get(restriction_type) : undefined,
         value,
@@ -242,20 +227,7 @@
   }
 </script>
 
-{#if field.control === "compatibility"}
-  <CompatibilityField
-    label={field.label}
-    {requiredLabel}
-    {server}
-    error={shown}
-    {disabled}
-    {value}
-    options={available}
-    labels={comboboxLabels}
-    {submitting}
-    onedit={(next) => commit(next, "now")}
-  />
-{:else if field.control === "build" && builds}
+{#if field.control === "build" && builds}
   <BuildPickerField
     label={field.label}
     {hint}

@@ -9,19 +9,15 @@
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Dimensions from "./Dimensions.svelte";
-  import { isEqual } from "es-toolkit";
   import { onMount, tick, untrack, type Snippet } from "svelte";
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { SvelteSet } from "svelte/reactivity";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import type {
-    CommunityTag,
     DraftMediaListResponse,
     DraftSchematicResponse,
     FormManifestResponse,
-    SchematicFieldSuggestion,
     StoredDraftResponse,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
@@ -35,7 +31,6 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import SaveStatus from "@/ui/feedback/SaveStatus.svelte";
   import type { SaveState } from "@/ui/feedback/save-state";
-  import FieldTable from "@/ui/forms/FieldTable.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
@@ -50,8 +45,11 @@
   import DraftField from "./DraftField.svelte";
   import DraftPreview from "./DraftPreview.svelte";
   import DraftRecords from "./DraftRecords.svelte";
-  import TagsField from "./TagsField.svelte";
+  import DraftCompatibility from "./DraftCompatibility.svelte";
+  import DraftTags from "./DraftTags.svelte";
+  import DraftTimings from "./DraftTimings.svelte";
   import { DraftActions } from "./draft-actions.svelte";
+  import { DraftAnswers } from "./draft-answers.svelte";
   import { formCards } from "./draft-layout";
   import {
     DraftForm,
@@ -60,11 +58,7 @@
     fieldAnchor,
     readStrings,
     cardAnchor,
-    MOVEMENTS,
     type DraftField as Field,
-    type TimingRow,
-    type FieldValue,
-    type ShowcaseTag,
     type OptionSets,
   } from "./draft-form";
   import DraftChecklist from "./DraftChecklist.svelte";
@@ -73,7 +67,8 @@
   import type { EditTarget } from "./edit-target";
   import type { Opening } from "./expansion";
   import { publicLookups } from "./public-lookups";
-  import { asksAbout } from "./scaling";
+  import { SchematicSuggestions } from "./schematic-suggestions.svelte";
+  import { RestrictionTags } from "./scaling";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
   /**
@@ -157,11 +152,16 @@
     storage: typeof sessionStorage === "undefined" ? null : sessionStorage,
   });
   let snapshot = $state<DraftSnapshot>(sync.snapshot);
-  let touched = $state(false);
   onMount(() => sync.connect(window));
 
-  /** Parse and bound errors that keep a typed value out of the draft. */
-  const local = new SvelteMap<string, string>();
+  const answers = new DraftAnswers({
+    form,
+    sync,
+    snapshot: () => snapshot,
+    editions: () => conflicts.selectedEditions,
+    error: (field): string | undefined => fieldError(field),
+    onEdit: (field) => draftActions.clearIssues(field.id),
+  });
   let view = $state<"edit" | "preview">("edit");
   let attachments = $state<DraftAttachments>();
   const changes = untrack(() => edit && new EditChanges(edit, baseUrl));
@@ -211,20 +211,11 @@
       shownFields.filter((field) => !publishing.includes(field) && !links.includes(field)),
     ),
   );
-  const movementLabels = {
-    opening: m.draftTimingOpening,
-    closing: m.draftTimingClosing,
-    extension: m.draftTimingExtension,
-    retraction: m.draftTimingRetraction,
-  } satisfies Record<TimingRow["cells"][number]["movement"], () => string>;
-  const kindLabels = {
-    total: m.draftTimingTotal,
-    visible: m.draftTimingVisible,
-    reset: m.draftTimingReset,
-  } satisfies Record<TimingRow["kind"], () => string>;
   function issue(field: Field) {
     return (
-      fieldError(field) !== undefined || local.has(field.id) || snapshot.conflicts.has(field.id)
+      fieldError(field) !== undefined ||
+      answers.unsaved.has(field.id) ||
+      snapshot.conflicts.has(field.id)
     );
   }
 
@@ -240,7 +231,7 @@
     });
   }
   const unresolved = draft.unresolved_fields ?? [];
-  const { selectedEditions, compatibilityIssues, reportConflicts, corrections } = $derived(
+  const conflicts = $derived(
     compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
   );
   const { blockers, held, fieldError } = $derived(
@@ -248,17 +239,13 @@
       form,
       fields: shownFields,
       snapshot,
-      local,
+      local: answers.unsaved,
       attempted: draftActions.attempted,
       attemptIssues: draftActions.issues,
       unresolved,
-      compatibilityIssues,
+      compatibilityIssues: conflicts.compatibilityIssues,
     }),
   );
-
-  function removeConflictingTags() {
-    for (const { field, value } of corrections) editField(field, value, "now");
-  }
 
   const measured = $derived(
     (["opening_width", "opening_height", "opening_depth"] as const).map((id) => {
@@ -267,78 +254,43 @@
     }) as Opening,
   );
   const restrictions = form.field("restrictions");
-  const tags = $derived(readStrings(values.restrictions));
-  /** The restrictions the expandable or tileable choice sets, which the picker leaves out. */
-  const scalingTags = $derived(
-    form.field("door_expansion") ? tags.filter((tag) => asksAbout(tag, tags)) : [],
+  const tags = $derived(
+    new RestrictionTags(
+      readStrings(values.restrictions),
+      form.field("door_expansion") !== undefined,
+    ),
   );
-  function editRestrictions(field: Field, next: string[]) {
-    editField(field, next.length > 0 ? next : null, "now");
-  }
   const lookups = untrack(() => publicLookups(api, draft.source_build_id));
   const expansion = {
     get measured() {
       return measured;
     },
     get tags() {
-      return tags;
+      return tags.all;
     },
     options: restrictions ? form.options(restrictions) : [],
     onscaling: (next: string[]) => {
-      if (restrictions)
-        editRestrictions(restrictions, [
-          ...tags.filter((tag) => !scalingTags.includes(tag)),
-          ...next,
-        ]);
+      if (restrictions) answers.edit(restrictions, tags.withScaling(next), "now");
     },
     review: lookups.reviewExpansion,
   };
-
-  function editField(field: Field, value: FieldValue | null, when: "idle" | "now"): void {
-    touched = true;
-    draftActions.clearIssues(field.id);
-    if (
-      value == null &&
-      field.approximate_field != null &&
-      values[field.approximate_field] === true
-    ) {
-      sync.edit({ field_id: field.approximate_field, kind: "unset" }, "idle");
-    }
-    sync.edit(
-      value == null
-        ? { field_id: field.id, kind: "unset" }
-        : { field_id: field.id, kind: "set", value },
-      when,
-    );
-  }
 
   function approximate(field: Field) {
     const flag = form.companionOf(field.approximate_field);
     return (
       flag && {
-        checked: form.value(flag, values) === true,
-        onchange: (checked: boolean) => editField(flag, checked || null, "now"),
+        checked: answers.value(flag) === true,
+        onchange: (checked: boolean) => answers.edit(flag, checked || null, "now"),
       }
     );
-  }
-
-  /** One of the tag picker's answers: its choices, its value and how to save it. */
-  function tagAnswer(field: Field) {
-    const value = form.value(field, values);
-    return {
-      options: form.available(field, value, selectedEditions),
-      value,
-      onedit: (next: string[] | ShowcaseTag[] | CommunityTag[], when: "idle" | "now") =>
-        editField(field, next.length > 0 ? next : null, when),
-    };
   }
 
   function proposals(field: Field) {
     const names = form.companionOf(field.proposals_field);
     return (
       names && {
-        names: readStrings(form.value(names, values)),
-        onchange: (next: string[]) => editField(names, next.length > 0 ? next : null, "now"),
+        names: readStrings(answers.value(names)),
+        onchange: (next: string[]) => answers.edit(names, next, "now"),
       }
     );
   }
@@ -348,7 +300,7 @@
     for (const field of shownFields)
       if (
         (field.detail || field.control === "duration") &&
-        (form.display(field, form.value(field, values)) !== null ||
+        (form.display(field, answers.value(field)) !== null ||
           edit?.requested?.fields[field.id] !== undefined)
       )
         openDetails.add(field.id);
@@ -358,58 +310,8 @@
     for (const field of shownFields) if (issue(field)) openDetails.add(field.id);
   });
 
-  function setLocalError(field: Field, message: string | null): void {
-    if (message === null) local.delete(field.id);
-    else {
-      local.set(field.id, message);
-      // A door's sizes are several inputs; those that are valid still save.
-      if (field.control !== "door_expansion") sync.revert(field.id);
-    }
-  }
-
-  function describe(suggestion: SchematicFieldSuggestion, review = false) {
-    const field = form.field(suggestion.field_id);
-    if (!field || !visible(field)) return null;
-    const current = form.value(field, values);
-    if (
-      !review &&
-      (isEqual(current, suggestion.value) ||
-        (field.control === "multi_choice" && readStrings(current).length > 0))
-    )
-      return null;
-    const value = form.display(field, suggestion.value);
-    return value === null ? null : { label: field.label, value };
-  }
-
-  function applySuggestions(suggestions: SchematicFieldSuggestion[]): void {
-    for (const suggestion of suggestions) {
-      const field = form.field(suggestion.field_id);
-      if (field) editField(field, suggestion.value, "now");
-    }
-  }
-
-  /** Answers filled in from the schematic during this visit, until they change or are undone. */
-  const measurements = new SvelteMap<string, FieldValue>();
-  const isMeasured = (field: Field) =>
-    measurements.has(field.id) && isEqual(measurements.get(field.id), form.value(field, values));
-  const measuredFields = $derived(shownFields.filter(isMeasured));
-
-  /** Fill in the empty answers the schematic measures. */
-  function fillMeasured(suggestions: SchematicFieldSuggestion[]): void {
-    if (!draft.viewer.can_edit) return;
-    for (const { field_id, value } of suggestions) {
-      const field = form.field(field_id);
-      const current = values[field_id];
-      if (!field || !visible(field) || form.display(field, current) !== null) continue;
-      measurements.set(field_id, value);
-      editField(field, value, "now");
-    }
-  }
-
-  function undoMeasured(): void {
-    for (const field of visibleFields) if (isMeasured(field)) editField(field, null, "now");
-    measurements.clear();
-  }
+  const suggestions = new SchematicSuggestions(answers, visible);
+  const measuredFields = $derived(shownFields.filter((field) => suggestions.filled(field)));
 
   /** The saved revision, or null while answers are unsent. */
   const savedRevision = $derived(snapshot.status === "saved" ? sync.revision : null);
@@ -422,7 +324,7 @@
     conflict: "conflict",
   } as const satisfies Record<SyncStatus, SaveState>;
   const saveState = $derived<SaveState>(
-    !touched && snapshot.status === "saved" ? "idle" : saveStates[snapshot.status],
+    !answers.touched && snapshot.status === "saved" ? "idle" : saveStates[snapshot.status],
   );
   const required = $derived(
     (snapshot.progress?.sections ?? []).reduce(
@@ -751,9 +653,11 @@
               editable={!readonly}
               schematics={files.schematics}
               media={files.media}
-              {describe}
-              onapply={applySuggestions}
-              onmeasured={fillMeasured}
+              describe={(suggestion, review) => suggestions.describe(suggestion, review)}
+              onapply={(items) => suggestions.apply(items)}
+              onmeasured={(items) => {
+                if (draft.viewer.can_edit) suggestions.fill(items);
+              }}
               onfiles={filesChanged}
             />
             {#if measuredFields.length > 0}
@@ -763,8 +667,10 @@
                   <Text>{m.draftRestrictionInventory()}</Text>
                 {/if}
                 {#snippet actions()}
-                  <Button size="sm" disabled={readonly} onclick={undoMeasured}
-                    >{m.draftMeasuredUndo()}</Button
+                  <Button
+                    size="sm"
+                    disabled={readonly}
+                    onclick={() => suggestions.undo(visibleFields)}>{m.draftMeasuredUndo()}</Button
                   >
                 {/snippet}
               </Notice>
@@ -786,7 +692,14 @@
                 />
               {/if}
               {@render fieldRows(card.after)}
-              {@render timingRows(card.timings, card.more)}
+              <DraftTimings
+                rows={card.timings}
+                more={card.more}
+                category={draft.category}
+                {openDetails}
+                {issue}
+                {fieldCell}
+              />
             </Layout>
           </Section>
         {/each}
@@ -823,129 +736,39 @@
   {/each}
 {/snippet}
 
-{#snippet timingRows(rows: TimingRow[], more: Field[])}
-  {@const extras = [
-    ...rows
-      .filter((row) => row.kind !== "total")
-      .flatMap((row) => row.cells.map((cell) => cell.field)),
-    ...more,
-  ]}
-  {@const open = extras.some((field) => openDetails.has(field.id) || issue(field))}
-  {@const timings = rows.filter((row) => row.kind === "total" || open)}
-  {#if timings.length > 0}
-    {@const movements = MOVEMENTS.filter((movement) =>
-      timings.some((row) => row.cells.some((cell) => cell.movement === movement)),
-    )}
-    <FieldTable
-      label={m.draftTimingsLabel()}
-      columns={movements.map((movement) => ({ id: movement, label: movementLabels[movement]() }))}
-      rows={timings.map((row) => ({
-        id: row.kind,
-        label: kindLabels[row.kind](),
-        help: {
-          label: m.draftHelpAbout({ label: kindLabels[row.kind]() }),
-          text:
-            draft.category === "extender"
-              ? row.kind === "reset"
-                ? m.draftExtenderResetHelp()
-                : m.draftExtenderTimeHelp()
-              : row.kind === "reset"
-                ? m.draftTimingResetHelp()
-                : row.kind === "visible"
-                  ? m.draftTimingVisibleHelp()
-                  : m.draftTimingTotalHelp(),
-        },
-        cells: row.cells.map((cell) => cell.movement),
-      }))}
-    >
-      {#snippet cell(kind, movement)}
-        {@const found = timings
-          .find((row) => row.kind === kind)
-          ?.cells.find((item) => item.movement === movement)}
-        {#if found}{@render fieldCell(found.field, true)}{/if}
-      {/snippet}
-    </FieldTable>
-  {/if}
-  {#if extras.length}
-    {#if open}{@render fieldRows(more)}{/if}
-    <div>
-      <Button
-        size="sm"
-        variant="quiet"
-        icon={open ? ChevronUp : ChevronDown}
-        aria-expanded={open}
-        disabled={extras.some(issue)}
-        onclick={() => {
-          for (const field of extras) {
-            if (open) openDetails.delete(field.id);
-            else openDetails.add(field.id);
-          }
-        }}
-        >{rows.length > 0
-          ? open
-            ? m.draftFewerTimings()
-            : m.draftMoreTimings()
-          : open
-            ? m.draftFewerDetails()
-            : m.draftMoreDetails()}</Button
-      >
-    </div>
-  {/if}
-{/snippet}
-
 {#snippet fieldCell(field: Field, tabled = false, axis?: string, calculated?: string)}
   <div id={fieldAnchor(field.id)} tabindex="-1" onfocusout={() => void sync.flush()}>
     <Layout pattern="stack" gap="xs">
       {#if field.id === "community_tags"}
-        {@const created = form.field("new_community_tags")}
-        {@const measures = form.field("measurements")}
-        <TagsField
-          error={[field, ...form.companions(field)]
-            .map((item) => local.get(item.id) ?? fieldError(item))
-            .find((message) => message !== undefined)}
+        <DraftTags {answers} {field} disabled={readonly} />
+      {:else if field.control === "compatibility"}
+        <DraftCompatibility
+          {answers}
+          {field}
+          {conflicts}
+          submitting={edit === undefined}
+          reportsHref={edit && `${edit.href.replace(/#.*$/, "")}#versions`}
           disabled={readonly}
-          community={tagAnswer(field)}
-          measurements={measures && {
-            ...tagAnswer(measures),
-            onerror: (message) => setLocalError(measures, message),
-          }}
-          created={created && {
-            ...tagAnswer(created),
-            onerror: (message) => setLocalError(created, message),
-          }}
         />
       {:else}
-        {@const server =
-          field.control === "compatibility" ? form.field("tested_server") : undefined}
+        {@const restricts = field === restrictions}
         <DraftField
-          server={server !== undefined
-            ? {
-                options: form.options(server),
-                value: typeof values.tested_server === "string" ? values.tested_server : "",
-                error: fieldError(server),
-                onedit: (choice) => editField(server, choice, "now"),
-              }
-            : undefined}
           {baseUrl}
           {form}
           {field}
           {tabled}
           {axis}
           {calculated}
-          measured={isMeasured(field)}
-          value={field === restrictions
-            ? tags.filter((tag) => !scalingTags.includes(tag))
-            : form.value(field, values)}
-          {selectedEditions}
-          submitting={edit === undefined}
+          measured={suggestions.filled(field)}
+          value={restricts ? tags.picked : answers.value(field)}
+          choices={answers
+            .available(field)
+            .filter((option) => !restricts || tags.offers(option.value))}
           error={fieldError(field)}
           disabled={readonly}
-          onedit={(value, when) => {
-            if (field === restrictions)
-              editRestrictions(field, [...scalingTags, ...readStrings(value)]);
-            else editField(field, value, when);
-          }}
-          onerror={(message) => setLocalError(field, message)}
+          onedit={(value, when) =>
+            answers.edit(field, restricts ? tags.withPicked(readStrings(value)) : value, when)}
+          onerror={(message) => answers.reject(field, message)}
           approximate={approximate(field)}
           proposals={proposals(field)}
           {expansion}
@@ -957,25 +780,6 @@
           <Notice tone="warning">{edit.requested.fields[item.id]}</Notice>
         {/if}
       {/each}
-      {#if field.control === "compatibility" && compatibilityIssues.length > 0}
-        <Notice tone="warning">
-          <Layout pattern="stack" gap="xs">
-            {#each compatibilityIssues as issue (issue)}<Text>{issue}</Text>{/each}
-            {#if reportConflicts.length > 0 && edit}
-              <Link href={`${edit.href.replace(/#.*$/, "")}#versions`} variant="standalone"
-                >{m.draftCompatibilityReviewReports()}</Link
-              >
-            {/if}
-            {#if corrections.length > 0}
-              <div>
-                <Button size="sm" disabled={readonly} onclick={removeConflictingTags}
-                  >{m.draftCompatibilityRemoveTags()}</Button
-                >
-              </div>
-            {/if}
-          </Layout>
-        </Notice>
-      {/if}
       {#each [field, ...form.companions(field)] as item (item.id)}
         {#if snapshot.conflicts.has(item.id)}
           <Notice

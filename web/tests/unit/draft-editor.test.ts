@@ -617,6 +617,7 @@ describe("draft fields", () => {
       form,
       field: target,
       value: value as never,
+      choices: form.options(target),
       onedit,
       onerror: () => undefined,
     });
@@ -693,6 +694,7 @@ describe("draft fields", () => {
       form,
       field: target,
       value: ["seamless"],
+      choices: form.options(target),
       onedit,
       onerror: () => undefined,
       proposals: { names: [], onchange: proposed },

@@ -1,3 +1,5 @@
+import { partition } from "es-toolkit";
+
 export type Scaling = "expandable" | "tileable";
 
 /** The official restriction tags that say a door scales, by family. */
@@ -18,10 +20,36 @@ export function scalingOf(tags: readonly string[]): Scaling | null {
 }
 
 /**
- * Whether the scaling control asks about `tag`, so the restriction picker need not. A build
- * tagged with both families keeps its tags in the picker, since the control shows only one.
+ * A door's restriction tags, divided between the scaling control and the restriction picker,
+ * which both save to the one `restrictions` answer. A build tagged with both families keeps
+ * its tags in the picker, since the control shows only one, and so does a form without it.
  */
-export function asksAbout(tag: string, tags: readonly string[]): boolean {
-  const both = scalingOf(tags) === null && tags.some((item) => familyOf(item) !== undefined);
-  return !both && familyOf(tag) !== undefined;
+export class RestrictionTags {
+  /** The tags the scaling control sets. */
+  readonly scaling: string[];
+  /** The tags the picker shows. */
+  readonly picked: string[];
+  readonly #divided: boolean;
+
+  constructor(
+    readonly all: string[],
+    hasControl: boolean,
+  ) {
+    const both = scalingOf(all) === null && all.some((tag) => familyOf(tag) !== undefined);
+    this.#divided = hasControl && !both;
+    [this.picked, this.scaling] = partition(all, (tag) => this.offers(tag));
+  }
+
+  /** Whether the picker offers `tag` rather than leaving it to the scaling control. */
+  offers(tag: string): boolean {
+    return !this.#divided || familyOf(tag) === undefined;
+  }
+
+  withPicked(tags: string[]): string[] {
+    return [...this.scaling, ...tags];
+  }
+
+  withScaling(tags: string[]): string[] {
+    return [...this.picked, ...tags];
+  }
 }
