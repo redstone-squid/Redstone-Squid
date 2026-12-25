@@ -181,11 +181,6 @@ def snbt(value: NbtValue) -> str:
             return "[L;" + ",".join(f"{item}L" for item in value) + "]"
         case list():
             return "[" + ",".join(map(snbt, value)) + "]"
-        case float():
-            # The text format has no NaN or infinity, and the parser needs a decimal point before an exponent.
-            # https://github.com/Schem-at/Nucleation/issues/82
-            number = f"{value if math.isfinite(value) else 0.0:.16e}"
-            return f"{number}f" if isinstance(value, NbtFloat) else f"{number}d"
         case NbtByte():
             return f"{value}b"
         case NbtShort():
@@ -194,6 +189,11 @@ def snbt(value: NbtValue) -> str:
             return f"{value}L"
         case int():
             return str(value)
+        case float():
+            # The text format has no NaN or infinity, and the parser needs a decimal point before an exponent.
+            # https://github.com/Schem-at/Nucleation/issues/82
+            number = f"{value if math.isfinite(value) else 0.0:.16e}"
+            return f"{number}f" if isinstance(value, NbtFloat) else f"{number}d"
 
 
 def _snbt_string(value: str) -> str:
