@@ -12,7 +12,7 @@ from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageListing, PageSource, page_batch
 from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
-from squid.bot.submission.ui.drafts.recovery import DraftRecoveryScreen
+from squid.bot.submission.ui.drafts.recovery import DraftDeletion, draft_name, help_frame
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.core.concurrency import task_group
 from squid.core.i18n import tr
@@ -24,7 +24,7 @@ from squid.core.submissions.domain import (
 )
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
-from squid_ui.ext.discord import Screen, ScreenNode
+from squid_ui.ext.discord import PressEvent, Screen, ScreenNode
 
 router = AppRoutes()
 
@@ -34,7 +34,12 @@ _PAGE_SIZE = 5
 
 
 class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
-    """Browse accessible drafts and build-log candidates, each list in its own tab."""
+    """Browse accessible drafts and build-log candidates, each list in its own tab.
+
+    Asking for help with a draft is a step with its own Back.
+    """
+
+    helping: StoredDraft | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -47,6 +52,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         """Each list is its listing and its first page. Only lists with items get a tab."""
         self.account_id = account_id
         self.inbox = inbox
+        self.navigation = widgets.Navigation()
         draft_listing, first_drafts = drafts
         run_listing, first_runs = runs
         pagination = ui.pages.auto(size=_PAGE_SIZE)
@@ -56,6 +62,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
             pagination=pagination,
             initial=page_batch(first_drafts),
         )
+        self.deletion = DraftDeletion(self.drafts.refresh)
         self.runs = widgets.BrowseSession[RunListing](
             PageSource(run_listing),
             identity=lambda run: str(run.id),
@@ -126,9 +133,28 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> ScreenFrame[AppRequest]:
+        ui.provide(widgets.navigation.current, self.navigation)
+        if self.helping is not None:
+            return help_frame(draft_name(self.helping), self.helping.snapshot.id)
         if self.tabs is None:
             return ScreenFrame(body=ui.paragraph(self._empty(self.mention)))
-        return ScreenFrame(body=self.tabs)
+        return ScreenFrame(
+            body=(
+                self.deletion.failure is not None and ui.status(self.deletion.failure, tone=ui.Tone.DANGER),
+                self.tabs,
+            ),
+            interrupt=self.deletion.confirmation.pending,
+        )
+
+    async def _help(self, draft: StoredDraft, _event: PressEvent[RedstoneSquid]) -> None:
+        self.helping = draft
+        self.navigation.enter(self, scope=(), is_open=lambda: self.helping is not None, close=self._close_help)
+
+    def _close_help(self) -> None:
+        self.helping = None
+
+    async def _ask_delete(self, draft: StoredDraft, _event: PressEvent[RedstoneSquid]) -> None:
+        self.deletion.ask(draft)
 
     def _draft(self, draft: StoredDraft) -> ScreenNode[RedstoneSquid]:
         return ui.cluster(
@@ -139,15 +165,15 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
                     DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
                     key=f"open-draft-{draft.snapshot.id}",
                 ),
-                ui.routed_action(
+                ui.action(
                     tr(t"draft-recovery-help = Get help"),
-                    DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="help"),
+                    partial(self._help, draft),
                     key=f"help-{draft.snapshot.id}",
                 ),
                 draft.viewer(self.account_id).can_discard
-                and ui.routed_action(
+                and ui.action(
                     tr(t"draft-recovery-delete = Delete draft"),
-                    DraftRecoveryScreen.open.custom_id(draft_id=draft.snapshot.id, mode="delete"),
+                    partial(self._ask_delete, draft),
                     key=f"delete-{draft.snapshot.id}",
                 ),
             ),
