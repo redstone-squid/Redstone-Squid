@@ -1,0 +1,209 @@
+---
+import { omit, uniqBy } from "es-toolkit";
+import { ApiError } from "@/api-client/api-error";
+import AccessCheck from "@/features/access/AccessCheck.svelte";
+import AccessHistory from "@/features/access/AccessHistory.svelte";
+import { AccessDirectory, subjectName } from "@/features/access/directory";
+import DoneNotice from "@/features/access/DoneNotice.svelte";
+import RuleList from "@/features/access/RuleList.svelte";
+import { permissionsAudit, permissionsExplain } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import {
+  accessChangeRoute,
+  accessHistoryRoute,
+  accessRoute,
+  accessSubjectRoute,
+  parseSubjectKey,
+} from "@/navigation/access";
+import { auditSubject, loadAccess, loadRules, loadSubject } from "@/server/access";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Badge from "@/ui/feedback/Badge.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// One person's or Discord role's access. A person's Discord roles count only in their server,
+// so what they are allowed depends on where they are.
+const { key = "" } = Astro.params;
+const request = parseSubjectKey(key);
+if (request === null) throw new ApiError(404);
+const route = accessSubjectRoute({ key });
+const { node = "", where, done } = accessSubjectRoute.read(Astro.url);
+const client = Astro.locals.api;
+const person = request.kind === "account";
+const identity = omit(request, ["kind"]);
+const [access, subject, { assignments, grants }] = await Promise.all([
+  loadAccess(Astro),
+  loadSubject(Astro, request),
+  loadRules(Astro, request),
+]);
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const home = access.servers.find((server) => server.home);
+const places = person
+  ? [
+      ...access.servers.map((server) => ({
+        value: server.guild_id,
+        label: directory.serverName(server.guild_id),
+      })),
+      { value: "website", label: m.accessWebsite() },
+    ]
+  : [];
+const place = places.find((item) => item.value === where)?.value ?? home?.guild_id ?? "website";
+
+const explain = async (guild_id?: string) =>
+  load(permissionsExplain({ client, query: { ...identity, ...(guild_id && { guild_id }) } }));
+let discordDown = false;
+const inServer = async (guild_id: string) => {
+  try {
+    return await explain(guild_id);
+  } catch (caught) {
+    if (ApiError.from(caught).status !== 503) throw caught;
+    discordDown = true;
+    return null;
+  }
+};
+const [atHome, elsewhere, history] = await Promise.all([
+  person && home ? inServer(home.guild_id) : null,
+  !person
+    ? explain()
+    : place === "website"
+      ? explain()
+      : place === home?.guild_id
+        ? null
+        : inServer(place),
+  access.canReadHistory
+    ? load(permissionsAudit({ client, query: { ...auditSubject(request), page_size: 5 } }))
+    : null,
+]);
+const decisions = (place === home?.guild_id && person ? atHome : elsewhere) ?? (await explain());
+
+// Roles held through Discord roles are stored on the Discord role, so read them off the rules.
+const inherited =
+  home === undefined
+    ? []
+    : uniqBy(
+        (atHome ?? []).flatMap((decision) => decision.trace),
+        (rule) => `${rule.role_id}:${rule.discord_role_id}`,
+      ).flatMap(({ role_id: role, discord_role_id: id }) =>
+        role === null || id === null
+          ? []
+          : [
+              {
+                role,
+                discordRole: directory.discordRoleName(id),
+                server: directory.serverName(home.guild_id),
+                href: accessSubjectRoute({ key: `role-${home.guild_id}-${id}` }).href(),
+              },
+            ],
+      );
+
+const assignable = access.roles.some((role) => role.can_assign);
+const removable = grants.filter((grant) => grant.effect === "allow");
+const canClear =
+  assignments.length + removable.length > 1 &&
+  (removable.length === 0 || access.canGrant) &&
+  assignments.every((item) => directory.role(item.role_id)?.can_assign);
+const now = new Date().toISOString();
+const from = Astro.locals.requestedPath;
+const title = subjectName(subject);
+const list = { directory, canGrant: access.canGrant, from, now };
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader
+      {title}
+      description={
+        "guild_id" in subject
+          ? m.accessDiscordRoleIn({ server: directory.serverName(subject.guild_id) })
+          : undefined
+      }
+      breadcrumbs={{
+        label: m.accessBreadcrumbs(),
+        items: [{ label: m.accessTitle(), href: accessRoute.href() }, { label: title }],
+      }}
+    >
+      {!assignable && !access.canGrant && <Badge slot="meta">{m.accessViewOnly()}</Badge>}
+      {canClear && (
+        <Button
+          slot="actions"
+          size="sm"
+          href={accessChangeRoute.href({ query: { kind: "clear", subject: key, from } })}
+          data-form-dialog
+        >
+          {m.accessRemoveAll()}
+        </Button>
+      )}
+    </PageHeader>
+    <DoneNotice {done} />
+    {discordDown && <Notice tone="warning">{m.accessDiscordUnavailable()}</Notice>}
+    <Section title={m.accessRoles()}>
+      {assignable && (
+        <Button
+          slot="actions"
+          size="sm"
+          href={accessChangeRoute.href({ query: { kind: "assign", subject: key, from } })}
+          data-form-dialog
+        >
+          {m.accessAddRole()}
+        </Button>
+      )}
+      {assignments.length + inherited.length > 0 ? (
+        <RuleList label={m.accessRoles()} {assignments} {inherited} {...list} />
+      ) : (
+        <Text tone="muted">{m.accessNone()}</Text>
+      )}
+    </Section>
+    <Section title={m.accessPermissions()}>
+      {access.canGrant && (
+        <Button
+          slot="actions"
+          size="sm"
+          href={accessChangeRoute.href({ query: { kind: "grant", subject: key, from } })}
+          data-form-dialog
+        >
+          {m.accessAddPermission()}
+        </Button>
+      )}
+      {grants.length > 0 ? (
+        <RuleList label={m.accessPermissions()} {grants} {...list} />
+      ) : (
+        <Text tone="muted">{m.accessNone()}</Text>
+      )}
+    </Section>
+    <Section title={m.accessCheck()} id="check" surface>
+      <AccessCheck
+        {subject}
+        {directory}
+        {decisions}
+        {node}
+        {places}
+        where={place}
+        action={route.href({ fragment: "check" })}
+        {assignments}
+        {grants}
+        canGrant={access.canGrant}
+        {from}
+      />
+    </Section>
+    {history !== null && history.items.length > 0 && (
+      <Section title={m.accessHistory()}>
+        {history.next && (
+          <Link
+            slot="actions"
+            href={accessHistoryRoute.href({ query: { subject: key } })}
+            variant="standalone"
+          >
+            {m.accessHistoryAll()}
+          </Link>
+        )}
+        <AccessHistory entries={history.items} {directory} label={m.accessHistory()} />
+      </Section>
+    )}
+  </Layout>
+</CatalogueLayout>

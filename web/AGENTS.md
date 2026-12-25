@@ -55,8 +55,8 @@ server-rendered HTML. The shared upgrades in `src/layouts/navigation.ts` need no
   `tone="success"`, so it also shows when it is scrolled out of view.
 - A short form with its own page opens in a dialog from a link marked `data-form-dialog`
   (`formDialog` on a `Menu` item). Don't send visitors to such a page from an unmarked link.
-- Links that show another view of the same page swap it when inside `data-in-place`, as
-  `SegmentedControl` and `ResultsToolbar` are.
+- Links and GET forms that show another view of the same page swap it when inside
+  `data-in-place`, as `SegmentedControl` and `ResultsToolbar` are.
 
 These replace `<main>`, so a page script must listen on `document` or run again on
 `astro:after-swap`. Hydrate an island when an action should show its result before the server

@@ -1,0 +1,285 @@
+---
+import ChangeEffects from "@/features/access/ChangeEffects.svelte";
+import { AccessDirectory, subjectName } from "@/features/access/directory";
+import PatternField from "@/features/access/PatternField.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { EVERYWHERE, type ChangeKind } from "@/navigation/access";
+import { loadAccessChange } from "@/server/access";
+import Button from "@/ui/actions/Button.svelte";
+import Text from "@/ui/content/Text.svelte";
+import DescriptionList from "@/ui/data/DescriptionList.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import SelectField from "@/ui/forms/SelectField.svelte";
+import TextField from "@/ui/forms/TextField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// Every change to access is made here, over the page it started from: fill it in, review who
+// gains and loses what, then save.
+const page = await loadAccessChange(Astro);
+if (page instanceof Response) return page;
+const { access, kind, fields, from, role, subject, scope, current, preview } = page;
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const name = subject === null ? "" : subjectName(subject);
+const roleName = role?.name ?? "";
+const { pattern } = fields;
+const titles: Record<ChangeKind, () => string> = {
+  assign: () =>
+    subject === null
+      ? m.accessChangeAssignTo({ role: roleName })
+      : current !== null
+        ? m.accessChangeAssignEdit({ role: roleName, name })
+        : m.accessChangeAssign({ name }),
+  unassign: () => m.accessChangeUnassign({ role: roleName, name }),
+  grant: () =>
+    subject === null
+      ? m.accessChangeGrantTo()
+      : current !== null
+        ? m.accessChangeGrantEdit({ name })
+        : m.accessChangeGrant({ name }),
+  revoke: () => m.accessChangeRevoke({ pattern, name }),
+  clear: () => m.accessChangeClear({ name }),
+  "pattern-add": () => m.accessChangePattern({ role: roleName }),
+  "pattern-remove": () => m.accessChangePatternRemove({ pattern, role: roleName }),
+  rank: () => m.accessChangeRank({ role: roleName }),
+  "delete-role": () => m.accessChangeDelete({ role: roleName }),
+};
+const title = titles[kind]();
+const removes = ["unassign", "revoke", "clear", "pattern-remove", "delete-role"].includes(kind);
+const choosing = preview === null && page.candidates.length > 1;
+const step = preview !== null ? "save" : "review";
+
+// Asking for a permission, as from Check access, offers only the roles that would give it.
+const roles = access.roles.filter(
+  (item) =>
+    item.can_assign && (kind !== "assign" || pattern === "" || item.permissions.includes(pattern)),
+);
+const editable = preview === null && !choosing && !removes;
+const shown = {
+  who: editable && subject === null && (kind === "assign" || kind === "grant"),
+  role: editable && kind === "assign" && (role === null || page.failure !== null),
+  pattern: editable && (kind === "grant" || kind === "pattern-add"),
+  scope: editable && subject !== null && "account_id" in subject,
+};
+const terms = editable && (kind === "assign" || kind === "grant");
+const visible = new Set<string>([
+  ...(shown.who ? ["who", "subject"] : []),
+  ...(shown.role ? ["role"] : []),
+  ...(shown.pattern ? ["pattern", "effect", "mode"] : []),
+  ...(shown.scope ? ["scope"] : []),
+  ...(terms ? ["expires", "reason"] : []),
+  ...(editable && kind === "rank" ? ["rank"] : []),
+  ...(choosing ? ["subject"] : []),
+]);
+const hidden = Object.entries({ ...fields, from }).filter(
+  ([key, value]) => value !== "" && !visible.has(key),
+);
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+/** What was filled in, shown again above the review of what it does. */
+const summary =
+  preview === null || removes
+    ? []
+    : [
+        kind === "assign" && { term: m.accessRole(), value: roleName },
+        (kind === "grant" || kind === "pattern-add") && {
+          term:
+            kind === "grant"
+              ? fields.effect === "deny"
+                ? m.accessDeny()
+                : m.accessAllow()
+              : fields.mode === "exclude"
+                ? m.accessExclude()
+                : m.accessAllow(),
+          value: pattern,
+        },
+        kind === "rank" && { term: m.accessRankLabel(), value: fields.rank },
+        scope !== null &&
+          subject !== null &&
+          "account_id" in subject && {
+            term: m.accessWhere(),
+            value: directory.serverName(scope),
+          },
+        fields.expires !== "" && {
+          term: m.accessExpires(),
+          value: m.accessUntil({ date: fields.expires }),
+        },
+        fields.reason !== "" && { term: m.accessReason(), value: fields.reason },
+      ].filter((item) => item !== false);
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} />
+    <form method="post" action={page.action}>
+      <Layout pattern="stack" gap="lg">
+        {hidden.map(([key, value]) => (
+          <input type="hidden" name={key} {value} />
+        ))}
+        {preview && <input type="hidden" name="revision" value={preview.revision} />}
+        {page.failure && (
+          <Notice tone="danger" role="alert">
+            {page.failure}
+          </Notice>
+        )}
+        {page.stale && preview && <Notice tone="warning">{m.accessStale()}</Notice>}
+        {choosing && (
+          <ChoiceGroup
+            name="subject"
+            label={m.accessWhoChoose()}
+            required
+            options={page.candidates.map((item) => ({
+              value: item.key,
+              label: item.name,
+              description: item.description ?? undefined,
+            }))}
+          />
+        )}
+        {shown.who && (
+          <TextField
+            name="who"
+            label={m.accessWho()}
+            hint={m.accessWhoHint()}
+            value={fields.who}
+            required
+            autocomplete="off"
+          />
+        )}
+        {shown.role && (
+          <SelectField
+            name="role"
+            label={m.accessRole()}
+            placeholder={m.accessRoleChoose()}
+            value={fields.role}
+            options={roles.map((item) => ({ value: String(item.id), label: item.name }))}
+            required
+          />
+        )}
+        {shown.pattern && (
+          <>
+            <PatternField
+              name="pattern"
+              label={m.accessPermission()}
+              hint={m.accessPatternHint()}
+              value={pattern}
+              options={directory.patterns()}
+              required
+              readonly={current !== null}
+            />
+            {kind === "grant" ? (
+              <ChoiceGroup
+                name="effect"
+                label={m.accessEffect()}
+                variant="inline"
+                value={fields.effect || "allow"}
+                options={[
+                  { value: "allow", label: m.accessAllow() },
+                  { value: "deny", label: m.accessDeny() },
+                ]}
+              />
+            ) : (
+              <ChoiceGroup
+                name="mode"
+                label={m.accessEffect()}
+                variant="inline"
+                value={fields.mode || "include"}
+                options={[
+                  { value: "include", label: m.accessAllow() },
+                  { value: "exclude", label: m.accessExclude() },
+                ]}
+              />
+            )}
+          </>
+        )}
+        {shown.scope && (
+          <SelectField
+            name="scope"
+            label={m.accessWhere()}
+            value={scope ?? EVERYWHERE}
+            options={[
+              { value: EVERYWHERE, label: m.accessEverywhere() },
+              ...access.servers.map((server) => ({
+                value: server.guild_id,
+                label: m.accessOnlyIn({ server: directory.serverName(server.guild_id) }),
+              })),
+            ].filter((item) => current === null || item.value === (scope ?? EVERYWHERE))}
+          />
+        )}
+        {editable && kind === "rank" && (
+          <TextField
+            name="rank"
+            label={m.accessRankLabel()}
+            hint={m.accessRankHint()}
+            value={fields.rank || String(role?.rank ?? "")}
+            inputmode="numeric"
+            pattern="[0-9]+"
+            required
+            width="xs"
+          />
+        )}
+        {terms && (
+          <>
+            <TextField
+              name="expires"
+              type="date"
+              label={m.accessExpires()}
+              detail={m.accessOptional()}
+              value={fields.expires}
+              min={tomorrow}
+              width="md"
+            />
+            <TextField
+              name="reason"
+              label={m.accessReason()}
+              detail={m.accessOptional()}
+              value={fields.reason}
+              maxlength={500}
+            />
+          </>
+        )}
+        {preview && (
+          <>
+            {summary.length > 0 && <DescriptionList items={summary} layout="grid" />}
+            {current !== null && (
+              <Text tone="muted">
+                {kind === "assign" ? m.accessReplaces() : m.accessReplacesGrant()}
+              </Text>
+            )}
+            <ChangeEffects {preview} {directory} />
+            {kind === "clear" && <Text tone="muted">{m.accessDenialsStay()}</Text>}
+          </>
+        )}
+        <FormActions>
+          <Button
+            slot="primary"
+            type="submit"
+            name="step"
+            value={step}
+            variant={preview !== null && removes ? "danger" : "primary"}
+          >
+            {preview === null
+              ? m.accessReview()
+              : kind === "delete-role"
+                ? m.accessDeleteRole()
+                : removes
+                  ? m.accessRemove()
+                  : m.accessSave()}
+          </Button>
+          <Fragment slot="secondary">
+            {preview !== null && !removes && (
+              <Button type="submit" name="step" value="edit">
+                {m.accessBack()}
+              </Button>
+            )}
+            <Button href={from} variant="quiet">
+              {m.accessCancel()}
+            </Button>
+          </Fragment>
+        </FormActions>
+      </Layout>
+    </form>
+  </Layout>
+</CatalogueLayout>

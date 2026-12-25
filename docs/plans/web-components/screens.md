@@ -443,6 +443,9 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 **X5. Profile moderation (on P13)**
 - A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. No lookup page: staff reach profiles from builds and claims.
 
+**X6. Access `/admin/access`**
+- Search for a person, Discord role, role or permission; each has a page saying who may do what and why. Every change opens a form over the page, then a review of who gains and loses what, and saves only if nothing changed since. Rules through Discord roles apply only in their server, never on the website. Discord keeps what needs the bot owner or a server: "Always deny", built-in roles, and including one role in another. Item 45.
+
 **X7. Record operations `/admin/records`** (later)
 - The recompute queue (pending and failed), drift, and "Recompute all" behind a confirm. Inspecting and recomputing one record happen on P8. Item 46.
 
@@ -452,5 +455,4 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 ## Deferred: stays in Discord
 
 - **Per-guild configuration:** starboard, welcome relay, redstoner role, voting emojis and weights, posts, reactions and sync. The web has no per-request guild membership (`settings.server.*`, `starboard.*`). If added later, they reuse `SettingsList` and `DataTable`.
-- **Permissions (X6):** the web could serve only global admins, and `/access` already does it with guild context. Item 45 stays for the CLI.
 - **Flows that start from a Discord message:** picking a category for an uncategorized inferred candidate, requesting a recalculation, log-deletion votes, server polls, and recounts. The web shows only their results (S1, M1, M3).

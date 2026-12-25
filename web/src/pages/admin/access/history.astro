@@ -1,0 +1,74 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import AccessHistory from "@/features/access/AccessHistory.svelte";
+import { AccessDirectory, subjectName } from "@/features/access/directory";
+import { permissionsAudit } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import {
+  accessHistoryRoute,
+  accessRoleRoute,
+  accessRoute,
+  accessSubjectRoute,
+  parseSubjectKey,
+} from "@/navigation/access";
+import { auditSubject, loadAccess, loadSubject } from "@/server/access";
+import { load } from "@/server/api";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// Every permission change, or those about one person, Discord role or role.
+const { subject: key, role: roleId } = accessHistoryRoute.read(Astro.url);
+const request = key === undefined ? null : parseSubjectKey(key);
+if (key !== undefined && request === null) throw new ApiError(404);
+const access = await loadAccess(Astro);
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const address = readPageAddress(Astro.url.searchParams);
+const [subject, page] = await Promise.all([
+  request && loadSubject(Astro, request),
+  load(
+    permissionsAudit({
+      client: Astro.locals.api,
+      query: {
+        ...address,
+        role_id: roleId,
+        ...(request && auditSubject(request)),
+      },
+    }),
+  ),
+]);
+const role = directory.role(roleId ?? null);
+const about =
+  subject !== null && key !== undefined
+    ? { label: subjectName(subject), href: accessSubjectRoute({ key }).href() }
+    : role && { label: role.name, href: accessRoleRoute({ id: role.id }).href() };
+const title = m.accessHistory();
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader
+      {title}
+      breadcrumbs={{
+        label: m.accessBreadcrumbs(),
+        items: [
+          { label: m.accessTitle(), href: accessRoute.href() },
+          ...(about ? [about] : []),
+          { label: title },
+        ],
+      }}
+    />
+    {page.items.length === 0 ? (
+      <EmptyState title={m.accessNone()} />
+    ) : (
+      <AccessHistory entries={page.items} {directory} label={title} />
+    )}
+    <Pagination
+      {...pageLinks(Astro.url, address, page)}
+      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
+  </Layout>
+</CatalogueLayout>

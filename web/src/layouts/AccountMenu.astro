@@ -1,4 +1,5 @@
 ---
+import { accessRoute } from "@/navigation/access";
 import { reviewRoute } from "@/navigation/review";
 import History from "@lucide/svelte/icons/history";
 import { requestsRoute, myCollectionsRoute, settingRoute } from "@/navigation/accounts";
@@ -8,6 +9,7 @@ import Blocks from "@lucide/svelte/icons/blocks";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import Library from "@lucide/svelte/icons/library";
 import CircleUser from "@lucide/svelte/icons/circle-user";
+import KeyRound from "@lucide/svelte/icons/key-round";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
 import { unprefixedPath } from "@/locales/locale";
@@ -90,6 +92,18 @@ const row =
             {reviewCount > 0 && (
               <Badge tone="accent">{m.reviewCount({ count: reviewCount })}</Badge>
             )}
+          </a>
+        </li>
+      )}
+      {session?.permissions.includes("perm.subject.inspect") && (
+        <li>
+          <a
+            class={row}
+            href={accessRoute.href()}
+            aria-current={path === accessRoute.path ? "page" : undefined}
+          >
+            <Icon icon={KeyRound} />
+            <span class="flex-1">{m.accessTitle()}</span>
           </a>
         </li>
       )}

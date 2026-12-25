@@ -1,0 +1,89 @@
+---
+import AccessHistory from "@/features/access/AccessHistory.svelte";
+import DoneNotice from "@/features/access/DoneNotice.svelte";
+import { AccessDirectory } from "@/features/access/directory";
+import RoleHolders from "@/features/access/RoleHolders.svelte";
+import RuleList from "@/features/access/RuleList.svelte";
+import SearchResults from "@/features/access/SearchResults.svelte";
+import { permissionsAudit } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { accessHistoryRoute, accessRoute, newAccessRoleRoute } from "@/navigation/access";
+import { findSubjects, loadAccess, loadRules } from "@/server/access";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import Badge from "@/ui/feedback/Badge.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import SearchBox from "@/ui/patterns/SearchBox.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// Who may do what: find someone, or start from a role. Changes open a form over the page.
+const { q = "", done } = accessRoute.read(Astro.url);
+const query = q.trim();
+const access = await loadAccess(Astro);
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const [{ assignments, grants }, found, history] = await Promise.all([
+  loadRules(Astro),
+  findSubjects(Astro, access.servers, query),
+  access.canReadHistory
+    ? load(permissionsAudit({ client: Astro.locals.api, query: { page_size: 5 } }))
+    : null,
+]);
+const now = new Date().toISOString();
+const from = Astro.locals.requestedPath;
+const title = m.accessTitle();
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title}>
+      {!access.canGrant && !access.canCreateRole && <Badge slot="meta">{m.accessViewOnly()}</Badge>}
+    </PageHeader>
+    <DoneNotice {done} />
+    <Layout pattern="stack" gap="lg" data-in-place>
+      <SearchBox
+        action={accessRoute.href()}
+        value={query}
+        label={m.accessFind()}
+        submitLabel={m.accessSearch()}
+        clearLabel={m.accessSearchClear()}
+      />
+      {query !== "" && <SearchResults {query} subjects={found} {directory} />}
+    </Layout>
+    {query === "" && (
+      <>
+        <Section title={m.accessRoles()}>
+          {access.canCreateRole && (
+            <Button slot="actions" size="sm" href={newAccessRoleRoute.href()} data-form-dialog>
+              {m.accessNewRole()}
+            </Button>
+          )}
+          <RoleHolders {directory} {assignments} {now} />
+        </Section>
+        {grants.length > 0 && (
+          <Section title={m.accessDirect()}>
+            <RuleList
+              label={m.accessDirect()}
+              {directory}
+              {grants}
+              by="subject"
+              canGrant={access.canGrant}
+              {from}
+              {now}
+            />
+          </Section>
+        )}
+        {history !== null && history.items.length > 0 && (
+          <Section title={m.accessRecent()}>
+            <Link slot="actions" href={accessHistoryRoute.href()} variant="standalone">
+              {m.accessHistoryAll()}
+            </Link>
+            <AccessHistory entries={history.items} {directory} label={m.accessRecent()} />
+          </Section>
+        )}
+      </>
+    )}
+  </Layout>
+</CatalogueLayout>

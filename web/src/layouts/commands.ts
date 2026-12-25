@@ -10,6 +10,7 @@ import {
   requestsRoute,
   savedFiltersRoute,
 } from "@/navigation/accounts";
+import { accessRoute } from "@/navigation/access";
 import { myBuildsRoute } from "@/navigation/builds";
 import { notificationsRoute } from "@/navigation/notifications";
 import { reviewRoute } from "@/navigation/review";
@@ -57,6 +58,9 @@ export function siteCommands(session: SessionSnapshot | null): Destination[] {
           ...(session.counts.review_queue == null
             ? []
             : [{ label: m.submissionReviewQueue(), href: reviewRoute.href(), key: "q" }]),
+          ...(session.permissions.includes("perm.subject.inspect")
+            ? [{ label: m.accessTitle(), href: accessRoute.href() }]
+            : []),
           ...SETTINGS_SECTIONS.map((section) => ({
             label: m.settingsCommand({ section: section.label() }),
             href: settingsHref(section),

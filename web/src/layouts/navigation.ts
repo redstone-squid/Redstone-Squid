@@ -69,6 +69,23 @@ let native = false;
 document.addEventListener("submit", (event) => {
   const { target: form, submitter } = event;
   if (event.defaultPrevented || native || !(form instanceof HTMLFormElement)) return;
+  if (form.method === "get" && form.closest("[data-in-place]") !== null) {
+    const url = new URL(form.getAttribute("action") ?? "", location.href);
+    if (!isThisPage(url) || hasUnsavedEdits()) return;
+    event.preventDefault();
+    url.search = new URLSearchParams(
+      [...new FormData(form, submitter)].filter(
+        (field): field is [string, string] => typeof field[1] === "string",
+      ),
+    ).toString();
+    void import("@/ui/lib/page-swap").then(
+      ({ swapPage }) => swapPage(url),
+      () => {
+        location.assign(url);
+      },
+    );
+    return;
+  }
   if (form.method !== "post" || form.target !== "") return;
   if (!isThisPage(new URL(form.getAttribute("action") ?? "", location.href))) return;
   if (hasUnsavedEdits()) return;

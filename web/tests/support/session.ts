@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { API_PORT } from "@tests/support/servers";
 import { test } from "@tests/support/test";
 
-type Session = "member" | "pending" | "stale" | "moderator";
+type Session = "member" | "pending" | "stale" | "moderator" | "admin";
 
 function sessionValue(session: Session): string {
   const { testId, retry, repeatEachIndex } = test.info();

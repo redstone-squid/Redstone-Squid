@@ -1,0 +1,104 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import { permissionsRolesCreate } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { accessRoleRoute, accessRoute, newAccessRoleRoute } from "@/navigation/access";
+import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
+import { requireWriteSession } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import FormActions from "@/ui/forms/FormActions.svelte";
+import TextField from "@/ui/forms/TextField.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+// A role starts empty; its own page adds permissions and members.
+const headers = requireWriteSession(Astro);
+if (!Astro.locals.session?.permissions.includes("role.definition.manage")) throw new ApiError(403);
+let form = new PostedForm(new FormData());
+let failure: string | null = null;
+if (Astro.request.method === "POST") {
+  form = await PostedForm.read(Astro.request);
+  const name = form.required("name");
+  const rank = Number(form.required("rank"));
+  const words = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^[^a-z]+|-+$/g, "")
+    .slice(0, 32);
+  try {
+    const role = await load(
+      permissionsRolesCreate({
+        client: Astro.locals.api,
+        headers,
+        body: {
+          name,
+          // The API needs a Latin identifier, which a name such as "管理员" can't give.
+          slug: words.length < 2 ? `role-${Date.now().toString(36)}` : words,
+          description: form.optional("description"),
+          rank: Number.isSafeInteger(rank) ? rank : -1,
+        },
+      }),
+    );
+    const done = { query: { done: "create-role" } } as const;
+    return Astro.redirect(accessRoleRoute({ id: role.id }).href(done), 303);
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
+const title = m.accessNewRole();
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader {title} />
+    <form method="post" action={newAccessRoleRoute.href()}>
+      <Layout pattern="stack" gap="lg">
+        {failure && (
+          <Notice tone="danger" role="alert">
+            {failure}
+          </Notice>
+        )}
+        <TextField
+          name="name"
+          label={m.accessName()}
+          value={form.text("name")}
+          required
+          maxlength={100}
+        />
+        <TextField
+          name="description"
+          label={m.accessDescription()}
+          detail={m.accessOptional()}
+          value={form.text("description")}
+          maxlength={500}
+        />
+        <TextField
+          name="rank"
+          label={m.accessRankLabel()}
+          hint={m.accessRankHint()}
+          value={form.text("rank") || "100"}
+          inputmode="numeric"
+          pattern="[0-9]+"
+          required
+          width="xs"
+        />
+        <FormActions>
+          <Button slot="primary" type="submit" variant="primary">
+            {m.accessCreateRole()}
+          </Button>
+          <Button slot="secondary" href={accessRoute.href()}>
+            {m.accessCancel()}
+          </Button>
+        </FormActions>
+      </Layout>
+    </form>
+  </Layout>
+</CatalogueLayout>

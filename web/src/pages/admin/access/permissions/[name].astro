@@ -1,0 +1,106 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { AccessDirectory } from "@/features/access/directory";
+import DoneNotice from "@/features/access/DoneNotice.svelte";
+import HolderList from "@/features/access/HolderList.svelte";
+import { permissionsHolders } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import {
+  accessChangeRoute,
+  accessPermissionRoute,
+  accessRoleRoute,
+  accessRoute,
+} from "@/navigation/access";
+import { loadAccess } from "@/server/access";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Text from "@/ui/content/Text.svelte";
+import List from "@/ui/data/List.svelte";
+import ListItem from "@/ui/data/ListItem.svelte";
+import Badge from "@/ui/feedback/Badge.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// Who has one permission, and through what.
+const { name = "" } = Astro.params;
+const access = await loadAccess(Astro);
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const node = directory.node(name);
+if (node === undefined) throw new ApiError(404);
+const holders = await load(permissionsHolders({ client: Astro.locals.api, query: { node: name } }));
+const allowed = holders.filter((holder) => holder.decision.allowed);
+const denied = holders.filter((holder) => !holder.decision.allowed);
+const roles = access.roles.filter((role) => role.permissions.includes(name));
+// Manage Server stands for this built-in role in the server it is held in.
+const manageServer =
+  node.scope === "guild" &&
+  !node.default_allowed &&
+  roles.some((role) => role.builtin && role.slug === "guild-admin");
+const { done } = accessPermissionRoute.read(Astro.url);
+const from = Astro.locals.requestedPath;
+---
+
+<CatalogueLayout title={name} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader
+      title={name}
+      description={node.description}
+      breadcrumbs={{
+        label: m.accessBreadcrumbs(),
+        items: [{ label: m.accessTitle(), href: accessRoute.href() }, { label: name }],
+      }}
+    >
+      {node.tags.includes("destructive") && (
+        <Badge slot="meta" tone="warning">
+          {m.accessDestructive()}
+        </Badge>
+      )}
+    </PageHeader>
+    <DoneNotice {done} />
+    <Section
+      title={m.accessAllowed()}
+      description={manageServer ? m.accessManageServer() : undefined}
+    >
+      {access.canGrant && (
+        <Button
+          slot="actions"
+          size="sm"
+          href={accessChangeRoute.href({ query: { kind: "grant", pattern: name, from } })}
+          data-form-dialog
+        >
+          {m.accessAllow()}
+        </Button>
+      )}
+      {node.default_allowed || allowed.length > 0 ? (
+        <HolderList
+          label={m.accessAllowed()}
+          holders={allowed}
+          {directory}
+          everyone={node.default_allowed}
+        />
+      ) : (
+        <Text tone="muted">{m.accessNone()}</Text>
+      )}
+    </Section>
+    {denied.length > 0 && (
+      <Section title={m.accessDenied()}>
+        <HolderList label={m.accessDenied()} holders={denied} {directory} />
+      </Section>
+    )}
+    {roles.length > 0 && (
+      <Section title={m.accessRolesWith()}>
+        <List surface divided label={m.accessRolesWith()}>
+          {roles.map((role) => (
+            <ListItem
+              density="compact"
+              title={role.name}
+              href={accessRoleRoute({ id: role.id }).href()}
+            />
+          ))}
+        </List>
+      </Section>
+    )}
+  </Layout>
+</CatalogueLayout>

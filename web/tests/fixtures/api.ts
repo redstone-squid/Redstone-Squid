@@ -2,6 +2,7 @@ import { text as readText } from "node:stream/consumers";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pick } from "es-toolkit";
+import { ACCESS_PERMISSIONS, routeAccess } from "./access";
 import { routeCollections } from "./collections";
 import { routeDrafts } from "./drafts";
 import { creatorFollow, routeSettings } from "./settings";
@@ -609,6 +610,7 @@ const sessionUsers = {
   pending: "New Member",
   stale: "Slow Reader",
   moderator: "Lamp Keeper",
+  admin: "Ana",
 };
 /** `session:subject` for each of the fixture's report groups a session has decided. */
 const reportsDecided = new Set<string>();
@@ -716,7 +718,9 @@ function session(request: Request): SessionSnapshot {
             "account.claim.approve",
             "account.claim.reject",
           ]
-        : [],
+        : name === "admin"
+          ? ACCESS_PERMISSIONS
+          : [],
     counts: {
       unread_notifications: inbox(request).filter((item) => item.read_at === null).length,
       drafts: 0,
@@ -1295,6 +1299,15 @@ async function routeRequest(request: Request): Promise<Response> {
     return new Response(null, { status: 204 });
   }
 
+  const access = await routeAccess(
+    request,
+    url,
+    session(request).permissions.includes("perm.subject.inspect")
+      ? cookie(request, "__Host-squid_session")
+      : undefined,
+    problem,
+  );
+  if (access !== null) return access;
   const tagged = routeTags(request, url, problem);
   if (tagged !== undefined) return tagged;
 

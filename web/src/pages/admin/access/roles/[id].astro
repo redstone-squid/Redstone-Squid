@@ -1,0 +1,137 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import AccessHistory from "@/features/access/AccessHistory.svelte";
+import { AccessDirectory } from "@/features/access/directory";
+import DoneNotice from "@/features/access/DoneNotice.svelte";
+import PermissionList from "@/features/access/PermissionList.svelte";
+import RolePatterns from "@/features/access/RolePatterns.svelte";
+import RuleList from "@/features/access/RuleList.svelte";
+import { permissionsAudit } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import {
+  accessChangeRoute,
+  accessHistoryRoute,
+  accessRoleRoute,
+  accessRoute,
+} from "@/navigation/access";
+import { loadAccess, loadRules } from "@/server/access";
+import { load } from "@/server/api";
+import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
+import MetaList from "@/ui/content/MetaList.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Disclosure from "@/ui/data/Disclosure.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Menu from "@/ui/overlays/Menu.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import Section from "@/ui/patterns/Section.svelte";
+
+// A role: who has it, then what it allows. Built-in roles are defined in code.
+const id = Number(Astro.params.id);
+const [access, rules] = await Promise.all([loadAccess(Astro), loadRules(Astro)]);
+const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
+const role = directory.role(id);
+if (role === undefined) throw new ApiError(404);
+const members = rules.assignments.filter((item) => item.role_id === id);
+const history = access.canReadHistory
+  ? await load(permissionsAudit({ client: Astro.locals.api, query: { role_id: id, page_size: 5 } }))
+  : null;
+const { done } = accessRoleRoute.read(Astro.url);
+const from = Astro.locals.requestedPath;
+const change = (kind: "assign" | "pattern-add" | "rank" | "delete-role", back = from) =>
+  accessChangeRoute.href({ query: { kind, role: id, from: back } });
+---
+
+<CatalogueLayout title={role.name} noindex>
+  <Layout pattern="stack" gap="xl">
+    <PageHeader
+      title={role.name}
+      description={role.description ?? undefined}
+      breadcrumbs={{
+        label: m.accessBreadcrumbs(),
+        items: [{ label: m.accessTitle(), href: accessRoute.href() }, { label: role.name }],
+      }}
+    >
+      <MetaList
+        slot="meta"
+        items={[
+          ...(role.builtin ? [m.accessBuiltin()] : []),
+          m.accessRank({ rank: role.rank }),
+          ...(role.guild_id === null
+            ? []
+            : [m.accessOnlyIn({ server: directory.serverName(role.guild_id) })]),
+        ]}
+      />
+      {role.can_manage && (
+        <Menu
+          slot="actions"
+          nojs
+          label={m.accessActions()}
+          trigger={{ label: m.accessActions(), size: "sm" }}
+          items={[
+            { label: m.accessRankChange(), href: change("rank"), formDialog: true },
+            {
+              label: m.accessDeleteRole(),
+              href: change("delete-role", accessRoute.href()),
+              formDialog: true,
+              danger: true,
+            },
+          ]}
+        />
+      )}
+    </PageHeader>
+    <DoneNotice {done} />
+    <Section title={m.accessMembers()}>
+      {role.can_assign && (
+        <Button slot="actions" size="sm" href={change("assign")} data-form-dialog>
+          {m.accessAddMember()}
+        </Button>
+      )}
+      {members.length > 0 ? (
+        <RuleList
+          label={m.accessMembers()}
+          {directory}
+          assignments={members}
+          by="subject"
+          canGrant={access.canGrant}
+          {from}
+          now={new Date().toISOString()}
+        />
+      ) : (
+        <Text tone="muted">{m.accessNone()}</Text>
+      )}
+    </Section>
+    <Section title={m.accessPermissions()}>
+      {role.can_manage && (
+        <Button slot="actions" size="sm" href={change("pattern-add")} data-form-dialog>
+          {m.accessAddPermission()}
+        </Button>
+      )}
+      <RolePatterns {role} {directory} {from} />
+      {role.permissions.length > 0 && (
+        <Disclosure summary={m.accessAllAllowed({ count: role.permissions.length })}>
+          <PermissionList
+            label={m.accessPermissions()}
+            items={role.permissions.map((node) => ({ node }))}
+            {directory}
+          />
+        </Disclosure>
+      )}
+    </Section>
+    {history !== null && history.items.length > 0 && (
+      <Section title={m.accessHistory()}>
+        {history.next && (
+          <Link
+            slot="actions"
+            href={accessHistoryRoute.href({ query: { role: id } })}
+            variant="standalone"
+          >
+            {m.accessHistoryAll()}
+          </Link>
+        )}
+        <AccessHistory entries={history.items} {directory} label={m.accessHistory()} />
+      </Section>
+    )}
+  </Layout>
+</CatalogueLayout>
