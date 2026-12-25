@@ -12,7 +12,6 @@ from typing import Protocol, cast
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
-from pydantic import ValidationError as PydanticValidationError
 from whenever import Instant
 
 from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildState
@@ -276,6 +275,8 @@ class BuildStatusEdit:
         raw_reasons = values.pop("reasons", [])
         message = values.pop("message", None)
         take_down = values.pop("take_down", False)
+        if not isinstance(take_down, bool):
+            raise ValidationError
         if values.keys() != {"submission_status"} or not isinstance(raw_reasons, list):
             raise ValidationError
         if message is not None and not isinstance(message, str):
@@ -283,7 +284,7 @@ class BuildStatusEdit:
         try:
             status = BuildStatus(values["submission_status"])
             choices = [ReasonChoice.model_validate(reason) for reason in raw_reasons]
-        except (ValueError, TypeError, PydanticValidationError) as error:
+        except (ValueError, TypeError) as error:
             raise ValidationError from error
         build_id = int(command.expected[0].target.key)
         build = await uow.builds.get_for_update(build_id)
@@ -320,7 +321,7 @@ class BuildStatusEdit:
             revisions=(expected,),
             build=build,
             event=event,
-            take_down=bool(take_down),
+            take_down=take_down,
             reasons=reasons,
             message=message,
         )
