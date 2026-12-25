@@ -25,7 +25,6 @@ from squid.bot.utils.autocomplete import (
 )
 from squid.core.i18n import tr
 from squid.core.suggestions.application import Candidate, rank
-from squid_i18n import resolve_text
 from squid_ui.ext.discord import Cog, CommandResult, Option, Request, Response
 from squid_ui.routing import InvalidAddress
 
@@ -48,9 +47,7 @@ async def destination_choices(interaction: BotInteraction, current: str) -> list
     localization = (await sd.request(interaction)).localization
     in_server = interaction.guild_id is not None and not user_install_only(interaction)
     destinations = (*_DESTINATIONS, _SERVER_SETTINGS) if in_server else _DESTINATIONS
-    candidates = [
-        Candidate.create(address, resolve_text(label, localization).plain()) for label, address in destinations
-    ]
+    candidates = [Candidate.create(address, label.document(localization).plain()) for label, address in destinations]
     choices = [(match.label, match.value) for match in rank(current, candidates, limit=AUTOCOMPLETE_CHOICE_LIMIT)]
     if current.strip():
         registry = interaction.client.current_application().suggestions.registry

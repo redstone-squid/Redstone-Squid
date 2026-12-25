@@ -5,7 +5,7 @@ import pytest
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
-from squid_i18n import Localization, Text, resolve_text, source_text, tr
+from squid_i18n import Localization, Text, source_text, tr
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord.form_planning import FieldPlan, StaticTextPlan, plan_form
 from squid_ui.ext.discord.primitives import Text as PrimitiveText
@@ -57,7 +57,7 @@ def test_forms_and_widgets_render_template_inputs_in_the_requested_locale() -> N
     french = Localization("fr", ("hello = Bonjour",))
     for value in (spec.title, field.label, field.placeholder, field.description, option.label, entry.label, menu.title):
         assert value is not None
-        assert resolve_text(value, french).plain() == "Field: Bonjour"
+        assert Text(value).document(french).plain() == "Field: Bonjour"
     rendered = plan_form(spec, localization=french)
     assert rendered.title == "Field: Bonjour"
     static, control = rendered.items

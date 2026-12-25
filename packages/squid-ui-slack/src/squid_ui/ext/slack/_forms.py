@@ -10,7 +10,7 @@ from squid_i18n import Text as TextExpression
 from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
-from squid_ui.content.text import Localization, TextLike, resolve_text
+from squid_ui.content.text import Localization, Text, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
@@ -45,7 +45,7 @@ class SlackFormRenderer:
     chrome: Chrome
 
     def plain(self, value: TextLike) -> scene.SlackText:
-        content = resolve_text(value, self.localization).plain()
+        content = Text(value).document(self.localization).plain()
         return scene.SlackText(content, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
 
     def _stable_id(self, value: str, path: str) -> None:

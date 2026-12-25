@@ -28,7 +28,7 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.i18n import localized_document
 from squid_i18n import md
-from squid_ui.content.text import NEUTRAL, resolve_text
+from squid_ui.content.text import NEUTRAL
 from squid_ui.ext.discord import (
     ActionEvent,
     Cancelled,
@@ -122,7 +122,7 @@ async def test_cancel_and_privacy_never_record_consent() -> None:
     assert privacy_prompt.consent is None
     assert privacy_prompt.outcome is None
     assert privacy_responder.notices == [
-        (resolve_text(md(localized_document("privacy", None)), NEUTRAL).content, ui.interactions.Visibility.PRIVATE)
+        (md(localized_document("privacy", None)).document(NEUTRAL).content, ui.interactions.Visibility.PRIVATE)
     ]
 
 

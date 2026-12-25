@@ -4,7 +4,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Choices
-from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
+from squid_ui.content.text import NEUTRAL, Text, TextLike
 from squid_ui.selectors import index_tree, query, select
 from squid_ui_widgets import testing as wt
 
@@ -128,7 +128,7 @@ def test_immediate_modal_submission_commits_in_one_transition() -> None:
 
 def _english(messages: tuple[TextLike, ...]) -> tuple[str, ...]:
     """Resolve validation messages to their English text."""
-    return tuple(resolve_text(message, NEUTRAL).content for message in messages)
+    return tuple(Text(message).document(NEUTRAL).content for message in messages)
 
 
 def test_out_of_window_values_cannot_clear_a_staged_selection() -> None:

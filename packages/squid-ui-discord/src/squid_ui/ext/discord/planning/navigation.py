@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import Any
 
 from squid_i18n import tree
-from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.content.text import Text, TextLike
 from squid_ui.ext.discord.planning.realizations import PremiumRealization
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.interactions import ActionBinding
@@ -37,7 +37,7 @@ def navigation_candidate[RenderTargetT](
 
     def label(value: TextLike | None) -> str | None:
         return (
-            None if value is None else "".join(tree.plain(n) for n in resolve_text(value, context.localization).nodes)
+            None if value is None else "".join(tree.plain(n) for n in Text(value).document(context.localization).nodes)
         )
 
     binding = None

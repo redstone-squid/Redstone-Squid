@@ -34,7 +34,7 @@ from squid_ui.authoring.semantic import (
     Media,
     Table,
 )
-from squid_ui.content.text import Localization, resolve_text
+from squid_ui.content.text import Localization, Text
 from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.planning.allocation_policy import SearchDiagnostics, dense_ranks
 from squid_ui.planning.caches import ExactPlanCache
@@ -667,7 +667,7 @@ class _Names:
         return ""
 
     def short(self, text: Any) -> str:
-        content = " ".join(resolve_text(text, self.localization).content.split())
+        content = " ".join(Text(text).document(self.localization).content.split())
         return content if len(content) <= 40 else f"{content[:39]}…"
 
 

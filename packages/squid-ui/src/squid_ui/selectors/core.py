@@ -6,7 +6,7 @@ from re import Pattern
 from string.templatelib import Template
 from typing import Any, cast, overload
 
-from squid_ui.content.text import Localization, Text, resolve_text
+from squid_ui.content.text import Localization, Text
 from squid_ui.errors import SquidUiError
 from squid_ui.selectors.tree import Match, TreeIndex
 
@@ -118,7 +118,7 @@ class Selector[T]:
             if not isinstance(raw, str | Template | Text):
                 # `Alternatives.content` and `Variants.content` can be whole subtrees.
                 return False
-            content = resolve_text(raw, locale).content
+            content = Text(raw).document(locale).content
             if isinstance(value, Pattern):
                 return value.search(content) is not None
             return value in content if contains else value == content

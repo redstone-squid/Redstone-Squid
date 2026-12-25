@@ -16,7 +16,7 @@ from squid_ui.authoring.presentations import (
     Shortening,
     TextPresentation,
 )
-from squid_ui.content.text import resolve_text, timestamp_text
+from squid_ui.content.text import Text, timestamp_text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.native import NativeTraits, NativeValue
@@ -325,7 +325,7 @@ def _list_offers[RenderTargetT](
     items = tuple(
         ReferencedText(
             ref,
-            resolve_text(item.content, context.localization).nodes,
+            item.content.document(context.localization).nodes,
             (f"{index + 1}. " if value.ordered else "• ") if value.markers else "",
             ordinal=index + 1,
         )
@@ -361,7 +361,7 @@ def _list_offers[RenderTargetT](
     while eligible := [index for index, item in enumerate(value.items) if levels[index] < len(item.fallbacks)]:
         context.work.consume(len(items))
         largest = max(eligible, key=lambda index: (_length(items[index]), -index))
-        nodes = resolve_text(value.items[largest].fallbacks[levels[largest]], context.localization).nodes
+        nodes = value.items[largest].fallbacks[levels[largest]].document(context.localization).nodes
         levels[largest] += 1
         items = (*items[:largest], replace(items[largest], nodes=nodes), *items[largest + 1 :])
         payload, fragments, required = _list_sequence(scope, value, items, fixed=fixed)
@@ -393,7 +393,7 @@ def _list_offers[RenderTargetT](
         shortened_sequence = replace(
             payload,
             items=retained,
-            notice=resolve_text(context.chrome.and_n_more(count), context.localization).nodes,
+            notice=Text(context.chrome.and_n_more(count)).document(context.localization).nodes,
         )
         spilled_lists.append(
             replace(
@@ -454,7 +454,7 @@ def _text_presentation_offers[RenderTargetT](
 def _metric_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Metric) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    label = resolve_text(value.label, context.localization).nodes
+    label = Text(value.label).document(context.localization).nodes
     rendered = f"{value.value}{' ' + value.unit if value.unit is not None else ''}"
     nodes = (
         tree.Node("strong", children=(*label, tree.literal(":")), tag="strong", markup="**"),
@@ -475,12 +475,12 @@ def timestamp_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    label = () if value.label is None else resolve_text(value.label, context.localization).nodes
+    label = () if value.label is None else Text(value.label).document(context.localization).nodes
     if isinstance(value, sem.Timestamp):
         instant = value.instant
         style = sem.TimeStyle(value.style)
         timestamp = timestamp_text(instant, style=style.value)
-        time_nodes = resolve_text(timestamp, context.localization).nodes
+        time_nodes = timestamp.document(context.localization).nodes
         display = instant.isoformat()
         timezone = None
     else:
@@ -495,7 +495,7 @@ def timestamp_offers[RenderTargetT](
         else ()
     )
     if native_prefix is not None:
-        prefix = resolve_text(native_prefix, context.localization).nodes
+        prefix = Text(native_prefix).document(context.localization).nodes
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -516,7 +516,7 @@ def timestamp_offers[RenderTargetT](
 def _status_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Status) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    nodes = (tree.literal(value.tone.status_marker), *resolve_text(value.content, context.localization).nodes)
+    nodes = (tree.literal(value.tone.status_marker), *Text(value.content).document(context.localization).nodes)
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -537,7 +537,7 @@ def _progress_bar_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     label = (
-        "".join(tree.plain(node) for node in resolve_text(value.label, context.localization).nodes)
+        "".join(tree.plain(node) for node in Text(value.label).document(context.localization).nodes)
         if value.label is not None
         else None
     )
@@ -560,7 +560,7 @@ def _text_block_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    payload = TextRealization(resolve_text(value.content, context.localization).nodes)
+    payload = TextRealization(Text(value.content).document(context.localization).nodes)
     if isinstance(value, sem.Heading):
         payload = replace(payload, role="heading", level=value.level)
     elif isinstance(value, sem.Note):
@@ -580,7 +580,7 @@ def _text_block_offers[RenderTargetT](
                 nodes=(
                     *payload.nodes,
                     tree.literal(" — "),
-                    *resolve_text(value.attribution, context.localization).nodes,
+                    *Text(value.attribution).document(context.localization).nodes,
                 ),
             )
         payload = replace(payload, role="quote")
@@ -596,7 +596,7 @@ def _text_block_offers[RenderTargetT](
 def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Field) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    label = resolve_text(value.label, context.localization).nodes
+    label = value.label.document(context.localization).nodes
     effects = occurrence.scope_effects((Replacement(SemanticRef((*occurrence.reference.keys, "value"))),))
     context.work.consume(1 + len(value.fallbacks))
     return tuple(
@@ -609,7 +609,7 @@ def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Fi
             preference_priority=value.importance if value.fallbacks else None,
         )
         for index, content in enumerate((value.value, *value.fallbacks))
-        for nodes in (resolve_text(content, context.localization).nodes,)
+        for nodes in (content.document(context.localization).nodes,)
     )
 
 
@@ -698,7 +698,7 @@ def line_offers[RenderTargetT](
         content = (
             *content,
             *((tree.literal(separator),) if content else ()),
-            *resolve_text(context.chrome.and_n_more(removed), context.localization).nodes,
+            *Text(context.chrome.and_n_more(removed)).document(context.localization).nodes,
         )
         offers.append(
             replace(
@@ -717,7 +717,7 @@ def line_offers[RenderTargetT](
 def paragraph_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Paragraph) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    payload = TextRealization(resolve_text(value.content, context.localization).nodes)
+    payload = TextRealization(Text(value.content).document(context.localization).nodes)
     return scope.text_offers(
         RealizationOffer[RenderTargetT, Realization](occurrence, "text", payload),
         payload,
@@ -787,7 +787,7 @@ def container_offers[RenderTargetT](
             framed=scope.policy.panels and (scope.policy.nested_panels or not scope.inside_panel),
             thumbnail=value.thumbnail,
             heading="".join(
-                tree.plain(node) for node in resolve_text(value.heading.content, context.localization).nodes
+                tree.plain(node) for node in Text(value.heading.content).document(context.localization).nodes
             )
             if value.heading is not None
             else "",
@@ -810,7 +810,7 @@ def container_offers[RenderTargetT](
             members = frozenset(authored[start : start + group.size]).intersection(refs)
             start += group.size
             if members:
-                label = None if group.label is None else resolve_text(group.label, context.localization).plain()
+                label = None if group.label is None else Text(group.label).document(context.localization).plain()
                 more.append((label, members))
         folds = 1 < sum(len(members) for _, members in more) <= (scope.policy.overflow_items or 0)
         payload = ActionsRealization(more=tuple(more) if folds else ())
@@ -864,7 +864,7 @@ def container_offers[RenderTargetT](
                     key=f"spill-{count}",
                     children=tuple(child for index, child in enumerate(children) if index not in omitted),
                     payload=FieldsRealization(
-                        resolve_text(context.chrome.and_n_more(count), context.localization).nodes
+                        Text(context.chrome.and_n_more(count)).document(context.localization).nodes
                     ),
                     preference=count,
                     effects=occurrence.scope_effects(
@@ -893,7 +893,7 @@ def container_offers[RenderTargetT](
             routes = {item.key: action_binding(item.key, item) for item in eligible}
             options = tuple(
                 controls.Option(
-                    "".join(tree.plain(node) for node in resolve_text(item.label, context.localization).nodes),
+                    "".join(tree.plain(node) for node in Text(item.label).document(context.localization).nodes),
                     item.key,
                     emoji=item.emoji,
                 )
@@ -949,7 +949,7 @@ def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Ta
     columns = tuple(
         ReferencedText(
             SemanticRef((*prefix, "columns", column.key or f"@{i}")),
-            resolve_text(column.heading, context.localization).nodes,
+            column.heading.document(context.localization).nodes,
         )
         for i, column in enumerate(value.columns.columns)
     )
@@ -960,7 +960,7 @@ def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Ta
         cells = tuple(
             ReferencedText(
                 SemanticRef((*row_ref.keys, column.reference.keys[-1])),
-                resolve_text(cell, context.localization).nodes,
+                cell.document(context.localization).nodes,
             )
             for column, cell in zip(columns, row.cells, strict=True)
         )
@@ -997,7 +997,7 @@ def _media_item_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: s
     occurrence = scope.occurrence
     context = scope.context
     description = (
-        "".join(tree.plain(node) for node in resolve_text(value.description, context.localization).nodes)
+        "".join(tree.plain(node) for node in Text(value.description).document(context.localization).nodes)
         if value.description is not None
         else ""
     )
@@ -1013,8 +1013,8 @@ def _download_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem
     context = scope.context
     payload = DownloadRealization(
         value.asset,
-        resolve_text(value.label if value.label is not None else context.chrome.download, context.localization).nodes,
-        resolve_text(value.description, context.localization).nodes if value.description is not None else (),
+        Text(value.label if value.label is not None else context.chrome.download).document(context.localization).nodes,
+        Text(value.description).document(context.localization).nodes if value.description is not None else (),
         value.spoiler,
     )
     return (RealizationOffer[RenderTargetT, Realization](occurrence, "download", payload),)

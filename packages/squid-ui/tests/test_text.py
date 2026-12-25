@@ -11,7 +11,6 @@ from squid_i18n import (
     md,
     mention,
     plain,
-    resolve_text,
     source_text,
     strong,
     timestamp_text,
@@ -20,7 +19,7 @@ from squid_i18n import (
 
 
 def discord(value: str | Text) -> str:
-    return discord_text(resolve_text(value, current_localization()))
+    return discord_text(Text(value).document(current_localization()))
 
 
 def french() -> Localization:

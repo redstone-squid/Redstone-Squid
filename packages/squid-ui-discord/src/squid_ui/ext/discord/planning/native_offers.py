@@ -7,7 +7,7 @@ from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.content.assets import Asset
-from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.content.text import Text, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import DiscordAxis
 from squid_ui.ext.discord.planning.native import CardSlot
@@ -71,7 +71,7 @@ def _lines_offers[RenderTargetT](
     if not scope.policy.native_controls:
         return ()
     items = tuple(
-        ReferencedText(ref, resolve_text(item.content, context.localization).nodes)
+        ReferencedText(ref, item.content.document(context.localization).nodes)
         for ref in occurrence.graph.children.get(occurrence.reference, ())
         for item in (occurrence.graph.units[ref].value,)
         if isinstance(item, sem.ListItem)
@@ -88,7 +88,7 @@ def _primitive_text_offers[RenderTargetT](
     if not scope.policy.native_controls:
         return ()
     keep = scope.keep
-    payload = TextRealization(resolve_text(value.content, context.localization).nodes)
+    payload = TextRealization(Text(value.content).document(context.localization).nodes)
     if isinstance(occurrence.graph.units[occurrence.reference].value, CardSlot):
         slot_plain = "".join(tree.plain(node) for node in payload.nodes)
         payload = replace(
@@ -137,7 +137,7 @@ def gallery_offers[RenderTargetT](
             name = item.asset_name
             url = item.url or (f"attachment://{name}" if name is not None else "")
         description = (
-            resolve_text(item.description, context.localization).plain() if item.description is not None else None
+            Text(item.description).document(context.localization).plain() if item.description is not None else None
         )
         items.append(scene.GalleryItem(url, description, item.spoiler, name))
     gallery = GalleryRealization(
@@ -191,7 +191,7 @@ def _thumbnail_offers[RenderTargetT](
     context = scope.context
     if not scope.policy.native_v2:
         return ()
-    description = resolve_text(value.description, context.localization).plain() if value.description else None
+    description = Text(value.description).document(context.localization).plain() if value.description else None
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -294,7 +294,7 @@ def _primitive_container_offers[RenderTargetT](
     elif isinstance(value, primitive.OverflowMenu):
 
         def plain(text: TextLike | None) -> str | None:
-            return None if text is None else resolve_text(text, context.localization).plain()
+            return None if text is None else Text(text).document(context.localization).plain()
 
         payload = OverflowRealization(
             tuple(
@@ -305,8 +305,8 @@ def _primitive_container_offers[RenderTargetT](
         payload = CollapsibleRealization()
     elif isinstance(value, primitive.CollapsibleItem):
         payload = CollapsibleItemRealization(
-            resolve_text(value.label, context.localization).plain(),
-            resolve_text(value.description, context.localization).plain() if value.description is not None else None,
+            Text(value.label).document(context.localization).plain(),
+            Text(value.description).document(context.localization).plain() if value.description is not None else None,
             value.expanded,
         )
     else:

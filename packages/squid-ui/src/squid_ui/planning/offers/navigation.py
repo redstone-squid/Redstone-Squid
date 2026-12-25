@@ -13,7 +13,7 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
 )
 from squid_ui.authoring.semantic import Document, DocumentLike
-from squid_ui.content.text import TextLike, resolve_text
+from squid_ui.content.text import Text, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories.containers import context as contextual
 from squid_ui.layout import Known, LayoutContext
@@ -147,7 +147,7 @@ def navigation_candidate[R](
     binding = None
     form = None
     if isinstance(node, sem.Paragraph):
-        payload = TextRealization(resolve_text(node.content, context.localization).nodes)
+        payload = TextRealization(Text(node.content).document(context.localization).nodes)
     elif isinstance(node, sem.Actions | sem.ActionRow):
         payload = ActionsRealization(navigation=True)
         children = tuple(
@@ -159,7 +159,7 @@ def navigation_candidate[R](
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
-        label = resolve_text(node.label, context.localization).plain()
+        label = Text(node.label).document(context.localization).plain()
         payload = ControlRealization(
             label,
             controls.Action(node.key, node.mode) if isinstance(node, sem.Action) else controls.Route(node.route_id),
@@ -172,7 +172,7 @@ def navigation_candidate[R](
     elif isinstance(node, sem.FormTrigger):
         binding, form = form_binding(node.key, node, context.capabilities)
         payload = ControlRealization(
-            resolve_text(node.label, context.localization).plain(),
+            Text(node.label).document(context.localization).plain(),
             controls.Action(node.key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,

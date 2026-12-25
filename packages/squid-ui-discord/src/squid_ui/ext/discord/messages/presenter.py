@@ -19,7 +19,7 @@ import anyio
 import discord
 from squid_reactivity.transactions import TransactionCommit
 from squid_ui.authoring.semantic import Document, Status
-from squid_ui.content.text import TextLike, discord_text, resolve_text
+from squid_ui.content.text import Text, TextLike, discord_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import would_wait
@@ -160,7 +160,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
             self.publication.mark_behind()
 
     def chrome_text(self, text: TextLike, *, plain: bool = False) -> str:
-        document = resolve_text(text, self.root.localization)
+        document = Text(text).document(self.root.localization)
         return document.plain() if plain else discord_text(document)
 
     async def _apply_expiry_arm(self, profile: OperationRecorder) -> PresentationStatus | None:

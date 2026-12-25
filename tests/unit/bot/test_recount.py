@@ -15,7 +15,7 @@ from squid.core.starboard.application.ports import EntryState
 from squid.core.starboard.models import OriginMessage, StarboardConfig, StarboardEntry
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import VoteMessage, VoteSessionSnapshot, VoteStatus
-from squid_ui.content.text import NEUTRAL, resolve_text
+from squid_ui.content.text import NEUTRAL, Text
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
@@ -110,7 +110,7 @@ class Harness:
 
     async def run(self, link: str = LINK, guild_id: int = GUILD_ID) -> str:
         message = await self.cog.recount_link(guild_id, link, authorize_starboard=self.authorize)
-        return resolve_text(message, NEUTRAL).content
+        return Text(message).document(NEUTRAL).content
 
 
 def _open_poll() -> VoteSessionSnapshot:

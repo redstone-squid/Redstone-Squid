@@ -10,7 +10,7 @@ from urllib.parse import quote
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.temporal import NonexistentTimeMode, resolve_local_datetime, timezone_from_name
-from squid_ui.content.text import Localization, TextLike, resolve_text
+from squid_ui.content.text import Localization, Text, TextLike
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import html_text
 from squid_ui.interactions import forms as form_types
@@ -159,10 +159,10 @@ class HtmlFormRenderer:
         )
 
     def text(self, value: TextLike) -> scene.HtmlNode:
-        return html_text(resolve_text(value, self.localization).nodes)
+        return html_text(Text(value).document(self.localization).nodes)
 
     def _resolved(self, value: TextLike) -> str:
-        return resolve_text(value, self.localization).plain()
+        return Text(value).document(self.localization).plain()
 
     def element(
         self,

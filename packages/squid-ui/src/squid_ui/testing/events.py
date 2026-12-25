@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from squid_ui.content.text import NEUTRAL, TextLike, resolve_text
+from squid_ui.content.text import NEUTRAL, Text, TextLike
 from squid_ui.interactions import (
     ActionMode,
     ActionResponder,
@@ -41,7 +41,7 @@ class RecordingResponder:
         self.acknowledged += 1
 
     async def notice(self, text: TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
-        self.notices.append((resolve_text(text, NEUTRAL).content, visibility))
+        self.notices.append((Text(text).document(NEUTRAL).content, visibility))
 
     async def redirect(self, url: str) -> None:
         self.redirects.append(url)

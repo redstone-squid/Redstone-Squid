@@ -11,7 +11,7 @@ from wcwidth import grapheme_boundary_before, iter_graphemes
 
 from squid_i18n import tree
 from squid_ui.authoring.presentations import SemanticRef, Shortening, TextPresentation
-from squid_ui.content.text import Localization, resolve_text
+from squid_ui.content.text import Localization, Text
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.planning.semantic_correspondence import CheckedAlternative, source_text
 
@@ -299,7 +299,7 @@ def resolve_presentation_text[RenderTargetT, ContextT](
             text = source_text(checked.source.units[reference].value)
         else:
             reference, text = None, part
-        nodes = resolve_text(text, localization).nodes
+        nodes = Text(text).document(localization).nodes
         length = sum(len(tree.plain(node)) for node in nodes)
         start, end = 0, length
         if isinstance(part, Shortening) and length > part.max_chars:

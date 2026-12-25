@@ -281,7 +281,7 @@ def _arguments(message: text._Translation, localization: text.Localization) -> d
     args: dict[str, object] = {}
     for name, value in message.bindings:
         if isinstance(value, text.Text):
-            resolved = text.resolve_text(value, localization)
+            resolved = value.document(localization)
             parts = (tree.Node("sequence", children=resolved.nodes),)
             declaration = value.declaration
             args[name] = (

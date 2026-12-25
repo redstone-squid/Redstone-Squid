@@ -10,7 +10,7 @@ from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import ConversationType, EntityType
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import Text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._text import mrkdwn, notification, spans, unstyled
@@ -212,7 +212,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
 
     def _image(self, identity: OccurrenceId, url: str, description: str) -> None:
         # Slack requires alternative text on every image.
-        alt = description.strip() or resolve_text(self.context.chrome.image, self.context.localization).plain()
+        alt = description.strip() or Text(self.context.chrome.image).document(self.context.localization).plain()
         self._emit(identity, scene.SlackImage(url, alt))
 
     def _sections(self, identity: OccurrenceId, sequence: TextSequenceRealization) -> None:
@@ -267,7 +267,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     self.violations.append(UnsupportedCapability(identity, "disabled Slack button"))
                 caption = control.label
                 if control.current or control.selected:
-                    caption += " · " + resolve_text(self.context.chrome.selected, self.context.localization).plain()
+                    caption += " · " + Text(self.context.chrome.selected).document(self.context.localization).plain()
                 style = (
                     scene.SlackButtonStyle.DANGER
                     if control.style == ActionStyle.DANGER
@@ -455,7 +455,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             case DownloadRealization() as download:
                 label = self._text(identity, download.label) or ""
                 if not label.strip():
-                    label = resolve_text(self.context.chrome.download, self.context.localization).plain()
+                    label = Text(self.context.chrome.download).document(self.context.localization).plain()
                 if download.spoiler:
                     self.violations.append(UnsupportedCapability(identity, "Slack download spoilers"))
                 self.uses.append(SharedUse.attachment(download.asset))
@@ -519,7 +519,7 @@ def _block_texts(blocks: tuple[scene.SlackBlock, ...], context: PlanningContext)
                     visit(placeholder)
                 if kind is scene.SlackSelectKind.STATIC:
                     selected = set(values)
-                    marker = " · " + resolve_text(chrome.selected, context.localization).plain() if selected else ""
+                    marker = " · " + Text(chrome.selected).document(context.localization).plain() if selected else ""
                     for option in options:
                         suffix = marker if option.value in selected else ""
                         texts.append(escape(option.label.content + suffix, quote=False))
@@ -531,10 +531,10 @@ def _block_texts(blocks: tuple[scene.SlackBlock, ...], context: PlanningContext)
                         prompt = (
                             chrome.select_users if kind is scene.SlackSelectKind.USERS else chrome.select_conversations
                         )
-                        texts.append(escape(resolve_text(prompt, context.localization).plain(), quote=False))
+                        texts.append(escape(Text(prompt).document(context.localization).plain(), quote=False))
                     if values:
                         count = chrome.multi_choice_selected(len(values))
-                        texts.append(escape(resolve_text(count, context.localization).plain(), quote=False))
+                        texts.append(escape(Text(count).document(context.localization).plain(), quote=False))
             case _:
                 for _, child in scene_children(node):
                     visit(child)

@@ -2,17 +2,7 @@
 
 import pytest
 
-from squid_i18n import (
-    NUMBER,
-    DeclarationError,
-    Localization,
-    Markup,
-    localization_scope,
-    md_tr,
-    resolve_text,
-    source_text,
-    tr,
-)
+from squid_i18n import NUMBER, DeclarationError, Localization, Markup, localization_scope, md_tr, source_text, tr
 
 
 def test_values_remain_data_and_attributes_share_bindings() -> None:
@@ -41,8 +31,8 @@ def test_bad_translation_is_reported_once_without_logging_values(caplog: pytest.
     name = "private-name"
     message = tr(t"broken-greeting = Hello {name}")
     locale = Localization("zh-CN", ("broken-greeting = { NUMBER($name) }\n",))
-    assert resolve_text(message, locale).content == "Hello private-name"
-    assert resolve_text(message, locale).content == "Hello private-name"
+    assert message.document(locale).content == "Hello private-name"
+    assert message.document(locale).content == "Hello private-name"
     assert [record.getMessage() for record in caplog.records] == [
         "Fluent translation of broken-greeting in zh-CN failed; falling back to English"
     ]
@@ -60,9 +50,9 @@ def test_plain_and_markdown_declarations_have_explicit_interpolation_rules() -> 
     literal = tr(t"plain-greeting = Hello {name}")
     formatted = md_tr(t"markdown-greeting = **Hello** {name}")
 
-    assert resolve_text(literal, Localization()).markup is Markup.PLAIN
+    assert literal.document(Localization()).markup is Markup.PLAIN
     assert source_text(literal) == "Hello *Ada* @everyone"
-    assert resolve_text(formatted, Localization()).markup is Markup.MARKDOWN
+    assert formatted.document(Localization()).markup is Markup.MARKDOWN
     assert source_text(formatted) == "**Hello** \\*Ada\\* @everyone"
 
 

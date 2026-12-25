@@ -10,7 +10,7 @@ from squid_ui.authoring.presentations import (
     AtomicNode,
     TextPresentation,
 )
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import Text
 from squid_ui.native import NativeValue
 from squid_ui.planning.composition import (
     ConstraintViolation,
@@ -170,7 +170,7 @@ def _dispatch[RenderTargetT](
             return (RealizationOffer(occurrence, "divider", DividerRealization()),)
         case sem.Lines():
             items = tuple(
-                ReferencedText(ref, resolve_text(entry.content, context.localization).nodes)
+                ReferencedText(ref, Text(entry.content).document(context.localization).nodes)
                 for ref in occurrence.graph.children.get(occurrence.reference, ())
                 for entry in (occurrence.graph.units[ref].value,)
                 if isinstance(entry, sem.Paragraph)

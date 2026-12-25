@@ -13,7 +13,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import discord
 from discord import app_commands
-from squid_i18n import Text, resolve_text, source_text
+from squid_i18n import Text, source_text
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import Allowed
@@ -107,7 +107,7 @@ class ScreenCommand:
                 continue
             taken = screen.command_input(self)
             if taken is not None:
-                label = resolve_text(taken.target, root.localization).plain()
+                label = Text(taken.target).document(root.localization).plain()
                 found.append((root.active_at, CommandTarget(screen, taken, label, root.id)))
         return [target for _, target in sorted(found, key=lambda item: item[0], reverse=True)]
 

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, override
 import discord
 from squid_reactivity.operations import Cancelled
 from squid_reactivity.transactions import Transaction, TransactionCommit, TransactionContext
-from squid_ui.content.text import TextLike, capture_label, discord_text, resolve_text, strong
+from squid_ui.content.text import Text, TextLike, capture_label, discord_text, strong
 from squid_ui.errors import FailureCollector
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord.acknowledgement import defer_once
@@ -56,7 +56,7 @@ class ActionResponder:
         await defer_once(self.interaction)
 
     async def notice(self, text: TextLike, *, visibility: Visibility = Visibility.PRIVATE) -> None:
-        resolved = discord_text(resolve_text(text, self.message_root.localization))
+        resolved = discord_text(Text(text).document(self.message_root.localization))
         await deliver.respond_text(self.interaction, resolved, ephemeral=visibility is Visibility.PRIVATE)
 
     async def send_modal(self, modal: discord.ui.Modal) -> None:
@@ -171,10 +171,10 @@ class ActionResponder:
             message = error.message
             if isinstance(error, FieldError):
                 field_label = ", ".join(
-                    resolve_text(labels.get(field.key, field.key), root.localization).plain() for field in error.fields
+                    Text(labels.get(field.key, field.key)).document(root.localization).plain() for field in error.fields
                 )
                 message = strong(f"{field_label}:") + " " + message
-            lines.append(discord_text(resolve_text(message, root.localization)))
+            lines.append(discord_text(Text(message).document(root.localization)))
         retry = _RetryButton(
             root=root,
             owner_id=actor_id,
@@ -288,8 +288,8 @@ def _responder(event: ActionEvent) -> ActionResponder:
 
 class _RetryButton(discord.ui.Button[discord.ui.LayoutView]):
     def __init__(self, *, root: AnyMessageRoot, owner_id: int, modal: Callable[[], discord.ui.Modal]) -> None:
-        super().__init__(label=resolve_text(root.chrome.retry, root.localization).plain())
-        self.denied = discord_text(resolve_text(root.chrome.not_yours, root.localization))
+        super().__init__(label=Text(root.chrome.retry).document(root.localization).plain())
+        self.denied = discord_text(Text(root.chrome.not_yours).document(root.localization))
         self.owner_id = owner_id
         self.modal = modal
 

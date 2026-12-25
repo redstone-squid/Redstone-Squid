@@ -10,7 +10,7 @@ from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import Alternatives, TextPresentation
 from squid_ui.authoring.semantic import Document
 from squid_ui.authoring.traversal import map_layout_children
-from squid_ui.content.text import Localization, resolve_text
+from squid_ui.content.text import Localization, Text
 from squid_ui.native import NativeNode, NativeTraits
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
@@ -128,7 +128,7 @@ class InputPreparation:
                 if self.shortening_depth and isinstance(
                     node, sem.Paragraph | sem.Heading | sem.Note | sem.Code | sem.Quote
                 ):
-                    length = len(resolve_text(node.content, self.localization).plain())
+                    length = len(Text(node.content).document(self.localization).plain())
                     self.text_choices += min(self.policy.text_ladder, length)
                     self.combinations = max(self.combinations, self.text_choices)
                 return node

@@ -11,7 +11,7 @@ from squid.bot import welcome_relay_cog as welcome_relay
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.runtime import BotApplication
-from squid_i18n.text import NEUTRAL, discord_text, resolve_text
+from squid_i18n.text import NEUTRAL, Text, discord_text
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.discord import serve
 from tests.support.services import bot_application
@@ -96,7 +96,7 @@ async def test_welcome_relay_mentions_the_new_member(
 
     mocker.patch.object(welcome_relay, "send_to", side_effect=send_to)
     mocker.patch.object(
-        welcome_relay, "text_node", side_effect=lambda content: discord_text(resolve_text(content, NEUTRAL))
+        welcome_relay, "text_node", side_effect=lambda content: discord_text(Text(content).document(NEUTRAL))
     )
     mocker.patch.object(welcome_relay, "render_payload", side_effect=lambda nodes: nodes)
 

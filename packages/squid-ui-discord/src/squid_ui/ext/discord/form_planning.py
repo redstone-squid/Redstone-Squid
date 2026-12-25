@@ -10,7 +10,7 @@ from typing import Any, Literal
 import discord
 from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.entity import EntityRef, EntityType
-from squid_ui.content.text import NEUTRAL, Localization, TextLike, discord_text, resolve_text
+from squid_ui.content.text import NEUTRAL, Localization, Text, TextLike, discord_text
 from squid_ui.errors import LayoutInvariantError, LimitViolationError
 from squid_ui.ext.discord.conformance import trim
 from squid_ui.ext.discord.form_fields import CheckboxGroupField, EntityField, FileField
@@ -137,7 +137,7 @@ class _Planner:
         self.interventions: list[str] = []
 
     def text(self, value: TextLike, maximum: int, path: str, *, display: bool = False) -> str:
-        document = resolve_text(value, self.localization)
+        document = Text(value).document(self.localization)
         resolved = discord_text(document) if display else document.plain()
         if len(resolved) > maximum:
             self.interventions.append(f"{path} {len(resolved)} > {maximum}")
@@ -313,7 +313,9 @@ def plan_form(
         if isinstance(field, DateTimeField | ZonedDateTimeField):
             # First, so that trimming a long description keeps it.
             zone = str(field.timezone)
-            description = zone if description is None else f"{zone} · {resolve_text(description, localization).plain()}"
+            description = (
+                zone if description is None else f"{zone} · {Text(description).document(localization).plain()}"
+            )
         items.append(
             FieldPlan(
                 field.key,

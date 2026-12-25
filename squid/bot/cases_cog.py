@@ -37,7 +37,7 @@ from squid.core.errors import DomainError, NotFoundError
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, tr
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.runtime import BotApplication, JobHandle
-from squid_i18n import Text, discord_markup, discord_text, md_tr, resolve_text
+from squid_i18n import Text, discord_markup, discord_text, md_tr
 from squid_ui.ext.discord import request as discord_request
 
 if TYPE_CHECKING:
@@ -59,7 +59,7 @@ type CaseOpening = Callable[[CaseForum], Awaitable[tuple[Case, int, int | None]]
 
 
 def _plain(text: Text) -> str:
-    return discord_text(resolve_text(text, localization_for(DEFAULT_LOCALE)), escape=discord.utils.escape_markdown)
+    return discord_text(text.document(localization_for(DEFAULT_LOCALE)), escape=discord.utils.escape_markdown)
 
 
 def _author(entry: TimelineEntry) -> Text:

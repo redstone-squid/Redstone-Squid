@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 from squid_ui.authoring import semantic as sem
-from squid_ui.content.text import Markup, Text, TextLike, resolve_text
+from squid_ui.content.text import Markup, Text, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import button_violations
@@ -67,7 +67,7 @@ class PreparedSection(ClusterRealization):
         label = text_offer.payload
         if text_offer.fragments or text_offer.effects or text_offer.rejections or type(label) is not TextRealization:
             return None
-        control = action_display(key, action_node, resolve_text(action_node.label, scope.context.localization).plain())
+        control = action_display(key, action_node, Text(action_node.label).document(scope.context.localization).plain())
         button = resolve_button(control)
         if (
             limits.section_texts < 1

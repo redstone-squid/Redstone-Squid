@@ -4,7 +4,7 @@ from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.content.assets import Asset
 from squid_ui.content.temporal import ZonedDateTime
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import Text
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis
 from squid_ui.ext.discord.planning.composition.classic.validation import embed_text_size, message_cost
@@ -214,7 +214,7 @@ class ClassicEvaluation[RenderTargetT]:
                             )
                         url = f"attachment://{item.asset_name}"
                     media_description = (
-                        resolve_text(item.description, self.context.localization).plain()
+                        Text(item.description).document(self.context.localization).plain()
                         if item.description is not None
                         else None
                     )

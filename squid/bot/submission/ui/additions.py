@@ -16,7 +16,6 @@ from squid.core.builds.form import FormField, ValueKind
 from squid.core.concurrency import task_group
 from squid.core.i18n import tr
 from squid.core.suggestions.application import Candidate, rank
-from squid_i18n import resolve_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +101,7 @@ class EditorAdditions:
         ):
             localization = (await sd.request(interaction)).localization
             field_label = field.label
-            label = resolve_text(tr(t"editor-add-new-name = {name} (new name in {field_label})"), localization).plain()
+            label = tr(t"editor-add-new-name = {name} (new name in {field_label})").document(localization).plain()
             credit = Credit(who=CreditedName(name), role=CreditRole.CREATOR)
             results.append((label, Addition(field.id, name, credit)))
         return results

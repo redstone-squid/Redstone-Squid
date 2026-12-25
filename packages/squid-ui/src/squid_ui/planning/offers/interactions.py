@@ -14,7 +14,7 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
 )
 from squid_ui.chrome import Chrome
-from squid_ui.content.text import Localization, resolve_text
+from squid_ui.content.text import Localization, Text
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import Continuation
@@ -78,7 +78,7 @@ def _item_summary_offers[RenderTargetT](
             occurrence,
             "item-heading",
             TextRealization(
-                resolve_text(value.item.label.content, context.localization).nodes, role="heading", level=3
+                Text(value.item.label.content).document(context.localization).nodes, role="heading", level=3
             ),
         ),
     )
@@ -88,7 +88,7 @@ def _item_back_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: It
     occurrence = scope.occurrence
     context = scope.context
     key = control_key(occurrence, consume=context.work.consume)
-    label = resolve_text(context.chrome.back, context.localization).plain()
+    label = Text(context.chrome.back).document(context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -170,17 +170,17 @@ def _items_offers[RenderTargetT](
     summaries: list[ReferencedText] = []
     item_options: list[controls.Option] = []
     for item, ref in zip(value.items, refs[:-1], strict=True):
-        label = resolve_text(item.label.content, context.localization).nodes
+        label = Text(item.label.content).document(context.localization).nodes
         nodes = label
         if item.summary is not None:
-            nodes += (tree.literal(" — "), *resolve_text(item.summary, context.localization).nodes)
+            nodes += (tree.literal(" — "), *Text(item.summary).document(context.localization).nodes)
         summaries.append(ReferencedText(SemanticRef((*ref.keys, "@summary")), nodes))
         item_options.append(controls.Option("".join(tree.plain(node) for node in label), item.key))
     payload = SelectRealization(
         controls.Select(
             tuple(item_options),
             controls.Action(key, value.opened.policy.mode),
-            resolve_text(context.chrome.select_item, context.localization).plain(),
+            Text(context.chrome.select_item).document(context.localization).plain(),
         ),
         summaries=tuple(summaries),
     )
@@ -219,7 +219,7 @@ def _disclosure_toggle_offers[RenderTargetT](
     details = value.details
     open_ = disclosure_state(details, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
-    label = resolve_text(details.summary.content, context.localization).plain()
+    label = Text(details.summary.content).document(context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -267,7 +267,7 @@ def _navigation_choice_offers[RenderTargetT](
     navigation, option = value.navigation, value.option
     current = navigation_current(navigation, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
-    label = resolve_text(option.label, context.localization).plain()
+    label = Text(option.label).document(context.localization).plain()
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -330,7 +330,7 @@ def _navigation_offers[RenderTargetT](
         controls.Select(
             tuple(
                 controls.Option(
-                    resolve_text(option.label, context.localization).plain(),
+                    Text(option.label).document(context.localization).plain(),
                     option.key,
                     default=option.key == current,
                 )
@@ -389,7 +389,7 @@ class _ChoiceMenu:
             reason = (
                 self.chrome.multi_choice_limit if high == 0 else self.chrome.multi_choice_too_few(self.menu.minimum)
             )
-            hint = resolve_text(reason, self.localization)
+            hint = Text(reason).document(self.localization)
             if not self.disabled_controls:
                 # A page with no legal action still has results to read and navigation.
                 if rows is None:
@@ -399,7 +399,7 @@ class _ChoiceMenu:
                         if option.description:
                             label += f" — {option.description}"
                         if option.default:
-                            label += " · " + resolve_text(self.chrome.selected, self.localization).plain()
+                            label += " · " + Text(self.chrome.selected).document(self.localization).plain()
                         labels.append(ReferencedText(self.reference, (tree.literal(label),)))
                     rows = tuple(labels)
                 return BoundFragment(TextSequenceRealization(rows, notice=hint.nodes), None)
@@ -593,7 +593,7 @@ def _choice_rows_offers[RenderTargetT](
         and (scope.policy.disabled_controls or all(press.available for press in presses))
         else ()
     )
-    labels = tuple(resolve_text(press.label, context.localization).plain() for press in presses)
+    labels = tuple(Text(press.label).document(context.localization).plain() for press in presses)
 
     def unavailable(start: int, end: int) -> tuple[ReferencedText, ...]:
         # Only choices absent from the menu need a separate explanation.
@@ -676,16 +676,16 @@ def _entity_picker_offers[RenderTargetT](
     key = control_key(occurrence, consume=context.work.consume)
     options = tuple(
         controls.Option(
-            resolve_text(choice.label, context.localization).plain(),
+            Text(choice.label).document(context.localization).plain(),
             choice.ref.encode(),
-            resolve_text(choice.description, context.localization).plain() if choice.description is not None else None,
+            Text(choice.description).document(context.localization).plain() if choice.description is not None else None,
             choice.ref in previous,
         )
         for choice in value.choices
         if choice.available
     )
     placeholder = (
-        resolve_text(value.placeholder, context.localization).plain() if value.placeholder is not None else None
+        Text(value.placeholder).document(context.localization).plain() if value.placeholder is not None else None
     )
     native = RealizationOffer[RenderTargetT, Realization](
         occurrence,
@@ -789,7 +789,7 @@ def action_control_offers[RenderTargetT](
         )
     # Wire IDs follow semantic ownership, independently of presentation keys.
     key = control_key(occurrence, consume=context.work.consume)
-    label = resolve_text(value.label, context.localization).plain()
+    label = Text(value.label).document(context.localization).plain()
     binding = None
     form: FormBinding[Any] | None = None
     match value:
@@ -798,7 +798,7 @@ def action_control_offers[RenderTargetT](
             state_label = value.on_label if on else value.off_label
             if state_label is None:
                 state_label = context.chrome.on if on else context.chrome.off
-            label += ": " + resolve_text(state_label, context.localization).plain()
+            label += ": " + Text(state_label).document(context.localization).plain()
             if scope.adapt_disabled and not value.available:
                 return (
                     RealizationOffer(

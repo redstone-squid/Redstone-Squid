@@ -34,7 +34,7 @@ from squid.core.observability import (
     record_current_exception,
     trace_span,
 )
-from squid_i18n import NUMBER, Markup, Text, current_localization, md, md_tr, resolve_text
+from squid_i18n import NUMBER, Markup, Text, current_localization, md, md_tr
 from squid_ui.content.text import NEUTRAL, TextLike, localization_scope
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import DiscordUIRuntimeMissing, ErrorPolicy, Request
@@ -241,7 +241,7 @@ def _resolved(text: TextLike) -> Text:
 
     The result stays `Text` because a Markdown string passed on as plain text would be escaped again.
     """
-    document = resolve_text(text, current_localization())
+    document = Text(text).document(current_localization())
     return md(document.content) if document.markup is Markup.MARKDOWN else Text(document.content)
 
 

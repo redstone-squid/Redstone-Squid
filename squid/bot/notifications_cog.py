@@ -17,7 +17,7 @@ from squid.core.notifications import PendingNotificationDelivery
 from squid.core.notifications.domain import NotificationKind
 from squid.core.worker_context import worker_execution
 from squid.runtime import JobHandle
-from squid_i18n import Text, discord_text, resolve_text
+from squid_i18n import Text, discord_text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Cog, Request
 
@@ -90,7 +90,7 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                             view.add_item(
                                 discord.ui.ActionRow(
                                     discord.ui.Button(
-                                        label=resolve_text(action.label, localization_for(DEFAULT_LOCALE)).plain(),
+                                        label=Text(action.label).document(localization_for(DEFAULT_LOCALE)).plain(),
                                         custom_id=action.route_id,
                                     )
                                 )
@@ -135,16 +135,12 @@ def render_delivery(
     with localization_scope(localization):
         message = delivery.message
         lines = [
-            discord_text(
-                resolve_text(notification_details(message), localization), escape=discord.utils.escape_markdown
-            )
+            discord_text(notification_details(message).document(localization), escape=discord.utils.escape_markdown)
         ]
         notifications = mention("notifications")
-        footer = [
-            discord_text(resolve_text(tr(t"notifications-manage-hint = Manage with {notifications}"), localization))
-        ]
+        footer = [discord_text(tr(t"notifications-manage-hint = Manage with {notifications}").document(localization))]
         if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
-            view = resolve_text(tr(t"notifications-view-on-site = View on the website"), localization).plain()
+            view = tr(t"notifications-view-on-site = View on the website").document(localization).plain()
             footer.insert(0, f"[{view}]({site_url.rstrip('/')}{href})")
         lines.append(f"-# {' · '.join(footer)}")
         return "\n".join(lines)

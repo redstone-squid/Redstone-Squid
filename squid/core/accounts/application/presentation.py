@@ -2,7 +2,7 @@
 
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import AliasClaim
-from squid_i18n import current_localization, md_tr, resolve_text
+from squid_i18n import current_localization, md_tr
 
 
 def claimant_label(claim: AliasClaim) -> str:
@@ -32,4 +32,4 @@ def claimant_label(claim: AliasClaim) -> str:
             message = md_tr(
                 t"accounts-application-presentation-discord-user = Discord user {discord_id!s}",
             )
-    return resolve_text(message, current_localization()).plain()
+    return message.document(current_localization()).plain()

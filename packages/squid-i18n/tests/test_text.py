@@ -13,7 +13,6 @@ from squid_i18n import (
     emoji_text,
     localization_scope,
     md,
-    resolve_text,
     source_text,
     spoiler,
     strikethrough,
@@ -48,14 +47,14 @@ def test_template_rejects_eager_formatting_of_deferred_text() -> None:
 @pytest.mark.parametrize("emoji", ["<:squid:123>", "<a:squid:123>"])
 def test_custom_emoji_survives_discord_rendering_and_has_a_portable_label(emoji: str) -> None:
     value = md(t"**Vote:** {emoji_text(emoji)}")
-    assert discord_text(resolve_text(value, NEUTRAL)) == f"**Vote:** {emoji}"
+    assert discord_text(value.document(NEUTRAL)) == f"**Vote:** {emoji}"
     assert source_text(value, format="plain") == "Vote: :squid:"
 
 
 def test_markdown_template_formats_bound_code_without_parsing_its_delimiters() -> None:
     path = "a`b **literal**"
     value = md(t"**Path:** `{path}`")
-    assert discord_text(resolve_text(value, NEUTRAL)) == "**Path:** `` a`b **literal** ``"
+    assert discord_text(value.document(NEUTRAL)) == "**Path:** `` a`b **literal** ``"
 
 
 def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
@@ -67,10 +66,10 @@ def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
 
 def test_discord_only_styles_render_for_discord_and_fall_back_in_commonmark() -> None:
     value = strong(Text("Small ") + underline("2x2") + " Door") + " " + subtext("3x4\nBy " + underline("Ann")) + " more"
-    assert discord_text(resolve_text(value, NEUTRAL)) == "**Small __2x2__ Door**\n-# 3x4\n-# By __Ann__\nmore"
+    assert discord_text(value.document(NEUTRAL)) == "**Small __2x2__ Door**\n-# 3x4\n-# By __Ann__\nmore"
     assert source_text(value, format="markdown") == "**Small *2x2* Door** 3x4\nBy *Ann* more"
 
     when = timestamp_text(datetime(2026, 1, 1, tzinfo=UTC), style="S")
     value = Text.join(" ", (strikethrough("1.2s"), spoiler("*x*"), command_mention("build submit", 7), when))
-    assert discord_text(resolve_text(value, NEUTRAL)) == r"~~1.2s~~ ||\*x\*|| </build submit:7> <t:1767225600:S>"
+    assert discord_text(value.document(NEUTRAL)) == r"~~1.2s~~ ||\*x\*|| </build submit:7> <t:1767225600:S>"
     assert source_text(value, format="markdown") == r"~~1.2s~~ \*x\* `/build submit` 2026-01-01T00:00:00+00:00"

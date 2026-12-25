@@ -5,7 +5,7 @@ from dataclasses import fields, is_dataclass
 from string.templatelib import Template
 
 from squid_ui.authoring.semantic import AnyLayoutNode
-from squid_ui.content.text import NEUTRAL, Text, resolve_text
+from squid_ui.content.text import NEUTRAL, Text
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import TreeIndex, index_tree
@@ -51,7 +51,7 @@ def _field_strings(tree: Tree, name: str) -> list[str]:
     for node in walk(tree):
         value = getattr(node, name, None)
         if value is not None and (isinstance(value, str | Text | Template) or hasattr(value, "content")):
-            found.append(resolve_text(value, NEUTRAL).content)
+            found.append(Text(value).document(NEUTRAL).content)
     return found
 
 
@@ -59,7 +59,7 @@ def texts(tree: Tree) -> list[str]:
     """The resolved `content` of every node in `tree` that has one, in render order.
 
     Resolved against `text.NEUTRAL`, so a `Text` reads as its untranslated template. A test
-    about translation wants `resolve_text` with a real `Localization`, not this.
+    about translation wants `Text.document` with a real `Localization`, not this.
     """
     return _field_strings(tree, "content")
 

@@ -3,7 +3,7 @@
 from dataclasses import replace
 from typing import Any, cast, override
 
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import Text
 from squid_ui.ext.discord.planning.native_extensions import ComposableExtension
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.planning.composition_input import InputPreparation
@@ -152,7 +152,7 @@ class DiscordInput(NativeInput):
                 if isinstance(node, primitive.Lines):
                     context.combinations = max(context.combinations, len(node.lines))
                 elif context.shortening_depth:
-                    length = len(resolve_text(node.content, context.localization).plain())
+                    length = len(Text(node.content).document(context.localization).plain())
                     context.text_choices += min(context.policy.text_ladder, length)
                     context.combinations = max(context.combinations, context.text_choices)
                 return node

@@ -9,7 +9,7 @@ from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import Media, MediaDisplay
 from squid_ui.content.assets import Asset
 from squid_ui.content.entity import EntityType
-from squid_ui.content.text import resolve_text
+from squid_ui.content.text import Text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._forms import HtmlFormRenderer, _attributes, _option
@@ -205,7 +205,7 @@ class _HtmlEvaluation[RenderTargetT]:
         payload = part.offer.payload
         if isinstance(payload, ImageRealization | DownloadRealization) and payload.spoiler:
             # Native disclosure hides the content from assistive technology too.
-            label = resolve_text(self.context.chrome.spoiler, self.context.localization).plain()
+            label = Text(self.context.chrome.spoiler).document(self.context.localization).plain()
             self.texts.append(label)
             summary = scene.HtmlElement(scene.HtmlTag.SUMMARY, (scene.HtmlText(label),))
             rendered = (scene.HtmlElement(scene.HtmlTag.DETAILS, (summary, *self._render(part))),)
@@ -566,7 +566,7 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
     selected = any(option.default for option in options)
     if options and control.max_values <= 1 and (not control.min_values or not selected):
         # Without a blank option the browser silently selects the first command.
-        placeholder = control.placeholder or resolve_text(context.chrome.unanswered, context.localization).plain()
+        placeholder = control.placeholder or Text(context.chrome.unanswered).document(context.localization).plain()
         children.append(_option("", placeholder, selected=not selected, disabled=control.min_values > 0))
     children.extend(
         _option(option.value, option.label, selected=option.default, description=option.description)
@@ -582,7 +582,7 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
             (attr.REQUIRED, True if control.min_values and not disabled else None),
             (attr.SELECTION_MIN, control.min_values),
             (attr.SELECTION_MAX, control.max_values),
-            (attr.ARIA_LABEL, control.placeholder or resolve_text(prompt, context.localization).plain()),
+            (attr.ARIA_LABEL, control.placeholder or Text(prompt).document(context.localization).plain()),
         )
         + extra,
         action=action,

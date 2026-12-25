@@ -8,7 +8,7 @@ from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.registry import SuggestionSource
 from squid.core.suggestions.domain import SourceKind
 from squid.core.suggestions.infrastructure.providers.static import CallableProvider, StaticProvider
-from squid_i18n import Localization, resolve_text
+from squid_i18n import Localization
 
 WILDCARD = "**"
 
@@ -19,7 +19,7 @@ def permission_node_candidates(localization: Localization) -> tuple[Candidate, .
     return tuple(
         Candidate.create(
             node.name,
-            label=resolve_text(node.description, localization).plain(),
+            label=node.description.document(localization).plain(),
             description=node.name,
             kind="permission_node",
         )

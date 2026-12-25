@@ -7,7 +7,7 @@ import pytest
 import squid_ui as ui
 from squid_i18n import tree
 from squid_ui import scene
-from squid_ui.content.text import NEUTRAL, resolve_text
+from squid_ui.content.text import NEUTRAL
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
@@ -40,7 +40,7 @@ def test_count_pages_preserve_styled_links_and_inline_entities(target: Target[An
     assert len(retained_allocation(result).regions[identity].cuts) == 3
     for index, entry in enumerate(entries):
         page = result.for_page({identity: index})
-        expected = tree.markdown(resolve_text(entry, NEUTRAL).nodes, discord=True)
+        expected = tree.markdown(entry.document(NEUTRAL).nodes, discord=True)
         assert expected in content_text(page.scene.body)
         assert not page.report.events
 

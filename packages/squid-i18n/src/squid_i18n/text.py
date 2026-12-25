@@ -373,8 +373,79 @@ class Text:
             raise DeclarationError(msg)
         return Text._from_parts((replace(part, selected_attribute=name),))
 
+    def document(self, localization: Localization) -> _Document:
+        """Translate and parse this text into a document for ``localization``."""
+        nodes: list[tree.Node] = []
+        for part in self._parts:
+            match part:
+                case str():
+                    nodes.append(tree.literal(part))
+                case _Translation():
+                    nodes.extend(runtime.render_message(part, localization).nodes)
+                case _Markdown():
+                    nodes.extend(
+                        tree.parse(
+                            [
+                                item
+                                if isinstance(item, str)
+                                else tree.Node("sequence", children=item.document(localization).nodes)
+                                for item in part.parts
+                            ]
+                        )
+                    )
+                case _Style():
+                    nodes.append(replace(_style_node(part.style), children=part.child.document(localization).nodes))
+                case _Colored():
+                    chosen = (("color", part.color), ("background", part.background))
+                    nodes.append(
+                        tree.Node(
+                            "colored",
+                            children=part.child.document(localization).nodes,
+                            attrs=tuple((name, value.value) for name, value in chosen if value is not None),
+                        )
+                    )
+                case _Restyled():
+                    pattern = re.compile(part.pattern, part.flags)
+                    nodes.extend(
+                        tree.restyle(part.child.document(localization).nodes, pattern, _style_node(part.style))
+                    )
+                case _Link():
+                    nodes.append(
+                        tree.Node(
+                            "link",
+                            children=part.label.document(localization).nodes,
+                            tag="a",
+                            attrs=(("href", part.destination),),
+                        )
+                    )
+                case _Code():
+                    nodes.append(tree.Node("code_inline", part.child.document(localization).plain(), tag="code"))
+                case _Mention():
+                    nodes.append(tree.Node("mention", str(part.identifier), attrs=(("kind", part.kind),)))
+                case _Command():
+                    nodes.append(tree.Node("command", part.name, attrs=(("id", str(part.identifier)),)))
+                case _Emoji():
+                    nodes.append(
+                        tree.Node(
+                            "emoji",
+                            part.name,
+                            attrs=(("id", str(part.identifier)), ("animated", "a" if part.animated else "")),
+                        )
+                    )
+                case _DiscordMarkup():
+                    nodes.append(tree.Node("discord_markup", part.content))
+                case _Timestamp():
+                    nodes.append(
+                        tree.Node(
+                            "timestamp",
+                            part.iso,
+                            attrs=(("unix", str(part.unix)), ("style", part.style)),
+                        )
+                    )
+        return _Document(tuple(nodes))
+
     def resolve(self) -> str:
-        return resolve_text(self, current_localization()).content
+        return self.document(current_localization()).content
 
     @override
     def __str__(self) -> str:
@@ -533,83 +604,10 @@ def _style_node(style: InlineStyle) -> tree.Node:
     return tree.Node(style, tag=_STYLE_TAGS[style], markup=_STYLE_MARKUP[style])
 
 
-def resolve_text(value: TextLike, localization: Localization) -> _Document:
-    """Translate and parse ``value`` into a document for ``localization``."""
-    value = Text(value)
-    nodes: list[tree.Node] = []
-    for part in value._parts:
-        match part:
-            case str():
-                nodes.append(tree.literal(part))
-            case _Translation():
-                nodes.extend(runtime.render_message(part, localization).nodes)
-            case _Markdown():
-                nodes.extend(
-                    tree.parse(
-                        [
-                            item
-                            if isinstance(item, str)
-                            else tree.Node("sequence", children=resolve_text(item, localization).nodes)
-                            for item in part.parts
-                        ]
-                    )
-                )
-            case _Style():
-                nodes.append(replace(_style_node(part.style), children=resolve_text(part.child, localization).nodes))
-            case _Colored():
-                chosen = (("color", part.color), ("background", part.background))
-                nodes.append(
-                    tree.Node(
-                        "colored",
-                        children=resolve_text(part.child, localization).nodes,
-                        attrs=tuple((name, value.value) for name, value in chosen if value is not None),
-                    )
-                )
-            case _Restyled():
-                pattern = re.compile(part.pattern, part.flags)
-                nodes.extend(
-                    tree.restyle(resolve_text(part.child, localization).nodes, pattern, _style_node(part.style))
-                )
-            case _Link():
-                nodes.append(
-                    tree.Node(
-                        "link",
-                        children=resolve_text(part.label, localization).nodes,
-                        tag="a",
-                        attrs=(("href", part.destination),),
-                    )
-                )
-            case _Code():
-                nodes.append(tree.Node("code_inline", resolve_text(part.child, localization).plain(), tag="code"))
-            case _Mention():
-                nodes.append(tree.Node("mention", str(part.identifier), attrs=(("kind", part.kind),)))
-            case _Command():
-                nodes.append(tree.Node("command", part.name, attrs=(("id", str(part.identifier)),)))
-            case _Emoji():
-                nodes.append(
-                    tree.Node(
-                        "emoji",
-                        part.name,
-                        attrs=(("id", str(part.identifier)), ("animated", "a" if part.animated else "")),
-                    )
-                )
-            case _DiscordMarkup():
-                nodes.append(tree.Node("discord_markup", part.content))
-            case _Timestamp():
-                nodes.append(
-                    tree.Node(
-                        "timestamp",
-                        part.iso,
-                        attrs=(("unix", str(part.unix)), ("style", part.style)),
-                    )
-                )
-    return _Document(tuple(nodes))
-
-
 def source_text(value: TextLike, *, format: SourceFormat | None = None) -> str:
     """Render English source independently of the reader; format='plain' removes styling."""
     localization = current_localization()
-    resolved = resolve_text(value, Localization("en", source_resources=localization.source_resources))
+    resolved = Text(value).document(Localization("en", source_resources=localization.source_resources))
     if format == "plain":
         return resolved.plain()
     return tree.markdown(resolved.nodes) if format == "markdown" else resolved.content
