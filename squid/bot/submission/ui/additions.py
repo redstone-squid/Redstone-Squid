@@ -31,8 +31,7 @@ class EditorAdditions:
     """Suggest and add values for an editor's catalogue and credit fields.
 
     Catalogue suggestions come from the build kind's option catalogue, so they match the
-    editor's own menus. Credits come from known creators and, when the editor may nominate
-    accounts, public profiles. Typed text that names nobody known becomes a new name credit.
+    editor's own menus. Credits come from known creators and public profiles. Typed text that names nobody known becomes a new name credit.
     """
 
     def __init__(self, workspace: AnswerWorkspace) -> None:
@@ -85,8 +84,7 @@ class EditorAdditions:
         credited = {credit.name.casefold() for credit in read_credits(self.workspace.answers.get(field.id, []))}
         registry = interaction.client.current_application().suggestions.registry
         results: list[tuple[str, Addition]] = []
-        sources = ("creators", "creator_profiles") if self.workspace.can_nominate_accounts else ("creators",)
-        for source in sources:
+        for source in ("creators", "creator_profiles"):
             for match in (await suggest(interaction, registry.resolve(source), query, {})).items:
                 if match.label.casefold() in credited:
                     continue

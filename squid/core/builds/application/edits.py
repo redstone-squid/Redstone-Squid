@@ -141,6 +141,7 @@ class BuildFieldsEdit:
             requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")
             changes = (*changes, ("draft_files", None, requested["draft_files"]))
         changed = {key for key, _, _ in changes}
+        nominated = await uow.builds.nominated_accounts(build.credits) if "credits" in changed else {}
         decision = await self._builds.edit_decision(current, changed, uow=uow)
         suggestion = (
             self._suggestions
@@ -196,6 +197,8 @@ class BuildFieldsEdit:
             comment=comment,
             final=files is not None
             or changed == {"details_verified"}
+            # Restoring the old credits would leave the account linked.
+            or bool(nominated and current.submission_status is BuildStatus.APPROVED)
             or bool(changed & {"category", "new_community_tags"}),
             build=build,
             revisions=(expected,),

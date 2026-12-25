@@ -15,7 +15,6 @@ class BuildEditDecision(StrEnum):
 _MAINTAINER_DIRECT = frozenset(
     {"display_name", "description", "showcase_tags", "new_community_tags", "details_verified"}
 )
-_MODERATOR_ONLY = frozenset({"credits", "extra_info"})
 
 
 def decide_build_edit(
@@ -28,16 +27,19 @@ def decide_build_edit(
 ) -> BuildEditDecision:
     """Require review for maintainer changes to published build facts beyond presentation fields.
 
+    Maintainers can propose credits on a published build, but not change them while it is pending.
     Moderators who may not reclassify builds can still propose another category.
     """
+    may_propose = is_moderator or (
+        is_maintainer and "extra_info" not in fields and ("credits" not in fields or status is BuildStatus.APPROVED)
+    )
     if "category" in fields and not may_reclassify:
-        may_propose = is_moderator or (is_maintainer and not fields & _MODERATOR_ONLY)
         if may_propose and status is BuildStatus.APPROVED:
             return BuildEditDecision.REVIEW
         return BuildEditDecision.DENY
     if is_moderator:
         return BuildEditDecision.DIRECT
-    if not is_maintainer or fields & _MODERATOR_ONLY:
+    if not may_propose:
         return BuildEditDecision.DENY
     if "record_eligible" in fields:
         return BuildEditDecision.REVIEW

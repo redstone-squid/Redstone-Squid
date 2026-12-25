@@ -3,7 +3,7 @@
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from itertools import batched
@@ -397,32 +397,33 @@ class PostgresBuildRepository:
             )
         return build.submitter_account_id
 
+    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[uuid.UUID, int]:
+        """Map the public IDs of the accounts `credits` nominate to account IDs.
+
+        Raises:
+            InvalidBuildError: If a nominated account does not exist or hides its profile.
+        """
+        proposed = {credit.proposed_account_id for credit in credits if credit.proposed_account_id is not None}
+        if not proposed:
+            return {}
+        rows = await self._active_session().execute(
+            select(Account.public_account_id, Account.id)
+            .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
+            .where(Account.public_account_id.in_(proposed), AccountProfile.hidden.is_not(True))
+        )
+        accounts = {public_id: account_id for public_id, account_id in rows if public_id is not None}
+        if accounts.keys() != proposed:
+            msg = "A nominated profile is unavailable."
+            raise InvalidBuildError(msg)
+        return accounts
+
     async def _setup_relationships(
         self, build: Build, session: AsyncSession, sql_build: Build, previous_credits: Sequence[BuildCredit] = ()
     ) -> None:
         """Rebuild creator, version, and tag relationships from the prepared build."""
         sql_build.build_versions = []
         aliases = await self._get_or_create_aliases(session, build.credits)
-        proposed_ids = {
-            credit.proposed_account_id for credit in build.credits if credit.proposed_account_id is not None
-        }
-        accounts = {}
-        if proposed_ids:
-            if build.submission_status is not BuildStatus.PENDING:
-                msg = "Account nominations require a pending submission."
-                raise InvalidBuildError(msg)
-            accounts = dict(
-                (
-                    await session.execute(
-                        select(Account.public_account_id, Account.id)
-                        .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
-                        .where(Account.public_account_id.in_(proposed_ids), AccountProfile.hidden.is_not(True))
-                    )
-                ).all()
-            )
-            if accounts.keys() != proposed_ids:
-                msg = "A nominated profile is unavailable."
-                raise InvalidBuildError(msg)
+        accounts = await self.nominated_accounts(build.credits)
         by_id = {row.id: row for row in previous_credits}
         by_value: dict[Credit, list[BuildCredit]] = defaultdict(list)
         reserved = {credit.credit_id for credit in build.credits if credit.credit_id is not None}
@@ -455,6 +456,10 @@ class PostgresBuildRepository:
             row.source_message_id = credit.source_message_id
             row.alias_id = None if isinstance(credit.who, NoOne) else aliases[fold_creator_name(credit.name)]
             row.proposed_account_id = accounts[credit.proposed_account_id] if credit.proposed_account_id else None
+            if build.submission_status is BuildStatus.APPROVED and row.proposed_account_id is not None:
+                # Only staff or an approved proposal can change a published build's credits.
+                row.account_id, row.account_source = row.proposed_account_id, "reviewed"
+                row.proposed_account_id = None
             rows.append(row)
         sql_build.build_credits = rows
 

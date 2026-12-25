@@ -95,11 +95,14 @@ Designer, layout and contributor credits give attribution only. The
 [edit policy](../squid/core/builds/domain/edit_policy.py) decides what happens.
 
 - Staff with `build.submission.edit` can apply changes directly. Only staff
-  can change credits and `extra_info` through the build editor.
+  can change `extra_info`, or the credits of a pending build.
 - Maintainers can correct pending submissions and directly change
   `display_name`, `description`, `showcase_tags` and `details_verified`.
-  Other changes to published facts go to a vote.
+  Other changes to published facts, including credits, go to a vote.
 - The suggestion workflow lets other submitters propose changes to approved builds.
+
+A credit can nominate an account. Approving a pending build links the account.
+On a published build, a staff edit or an approved proposal links it when saved.
 
 When [the build API](../squid/api/v1/builds.py) queues a vote it returns 202
 with the current build, `review_vote_id` and `review_url`. A passing vote

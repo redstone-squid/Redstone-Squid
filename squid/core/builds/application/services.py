@@ -327,6 +327,7 @@ class BuildService:
             document = patch.pop("draft_files", None)
             files = DRAFT_FILE_EDIT.validate_python(document) if document is not None else None
             build = await self._apply_state(build, before.edited(patch))
+            await uow.builds.nominated_accounts(build.credits)
         except ValidationError:
             return False
         changes = before.changes_to(BuildState.of(build))

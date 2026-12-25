@@ -1,6 +1,6 @@
 """Build application ports."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -9,6 +9,7 @@ from uuid import UUID
 from squid.core.builds.application.queries import BuildAccess
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.pagination import Page, PageSelector
@@ -79,7 +80,13 @@ class BuildRepository(BuildEditing, Protocol):
 
     async def list_for_source_message(self, message_id: int) -> Sequence[BuildAccess]: ...
 
-    async def save(self, build: Build) -> None: ...
+    async def save(self, build: Build) -> None:
+        """Save the build. Accounts its credits nominate are linked if it is published, and wait for approval if not."""
+        ...
+
+    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[UUID, int]:
+        """Resolve nominated accounts; raises InvalidBuildError if one is missing or hidden."""
+        ...
 
     async def change_category(self, current: Build, target: Build) -> int:
         """Replace the locked `current` build's category facts with `target`'s and return the new revision."""

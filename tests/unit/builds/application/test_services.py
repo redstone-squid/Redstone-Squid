@@ -1,6 +1,6 @@
 """Build application service tests."""
 
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import replace
@@ -18,6 +18,7 @@ from squid.core.builds.application.services import (
 )
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import BuildStatus, normalize_tag_name
+from squid.core.builds.domain.credits import Credit
 from squid.core.builds.errors import (
     BuildBusyError,
     BuildNotFoundError,
@@ -48,6 +49,9 @@ class FakeBuildRepository(FakeBuildEditing):
     async def save(self, build: Build) -> None:
         self.events.append("save")
         self.saved.append(build)
+
+    async def nominated_accounts(self, credits: Iterable[Credit]) -> dict[UUID, int]:
+        return {}
 
     async def apply_files(self, build: Build, files: DraftFileEdit, author_account_id: int) -> None:
         raise NotImplementedError

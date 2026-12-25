@@ -248,15 +248,16 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     assert current.is_maintainer(actor.account_id)
     target = EditTarget.build(build.id)
 
-    with pytest.raises(AuthorizationError):
-        await executor(context=ActingContext.direct(owner)).execute(
-            EditCommand(BUILD_EDIT, (LatestRevision(target),), EditValues.of({"credits": []}))
-        )
-
+    credits = [credit.to_json() for credit in current.credits]
+    async with migrated_session_factory() as session:
+        nominee = await session.scalar(select(Account.public_account_id).where(Account.id == owner.account_id))
+    credits.append(Credit(who=CreditedName("Helper"), proposed_account_id=nominee).to_json())
     command = EditCommand(
         BUILD_EDIT,
         (Revision(target, current.revision),),
-        EditValues.of({"dimensions": [1, 2, 3], "description": "reviewed", "comment": " Remeasured in game "}),
+        EditValues.of(
+            {"dimensions": [1, 2, 3], "description": "reviewed", "credits": credits, "comment": " Remeasured in game "}
+        ),
     )
     result = await executor(context=ActingContext.direct(actor)).execute(command)
     vote_id = result.outcome.review_vote_id
@@ -269,7 +270,7 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
         ).one()
         assert submission.submitter_account_id == creator.id
         assert submission.base_revision == current.revision
-        assert submission.content["patch"] == {"dimensions": [1, 2, 3], "description": "reviewed"}
+        assert submission.content["patch"] == {"dimensions": [1, 2, 3], "description": "reviewed", "credits": credits}
         assert submission.content["comment"] == "Remeasured in game"
     published = await service(actor=AnonymousActor()).get(build.id)
     assert published is not None
@@ -305,6 +306,10 @@ async def test_credited_creator_proposes_published_changes_and_vote_applies_the_
     assert updated is not None
     assert updated.dimensions == (1, 2, 3)
     assert updated.description == "reviewed"
+    assert [(credit.name, credit.account_id == nominee) for credit in updated.credits] == [
+        ("Creator", False),
+        ("Helper", True),
+    ]
     assert updated.submission_status is BuildStatus.APPROVED
     async with migrated_session_factory() as session:
         views = PostgresViewerRepository(lambda: session)

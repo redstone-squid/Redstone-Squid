@@ -83,7 +83,6 @@ class BuildEditWorkspace(ui.Reactive):
     submitter may change once their build is no longer pending.
     """
 
-    can_nominate_accounts: bool = ui.state()
     reported_versions: tuple[str, ...] = ui.state()
     saved: BuildAnswers = ui.state()
     saved_state: BuildState = ui.state()
@@ -113,6 +112,7 @@ class BuildEditWorkspace(ui.Reactive):
         self.manifest = manifest
         self.showcase_only = showcase_only
         self.is_moderator = is_moderator
+        self.may_edit_credits = is_moderator or build.submission_status is BuildStatus.APPROVED
         self.category = build.category.value.lower()
         self._load_options = load_options
         self.option_sets = dict(option_sets)
@@ -120,7 +120,6 @@ class BuildEditWorkspace(ui.Reactive):
 
     def reset(self, build: Build) -> None:
         """Discard edits and their history, and start again from `build` as saved."""
-        self.can_nominate_accounts = build.submission_status is BuildStatus.PENDING
         self.reported_versions = build.reported_versions
         self.saved = BuildAnswers.of(build, self.option_sets)
         self.saved_state = BuildState.of(build)
@@ -159,7 +158,7 @@ class BuildEditWorkspace(ui.Reactive):
             for field in self.manifest.fields_for(self.category)
             if field.is_visible(answers, self.origin)
             and (not self.showcase_only or field.id in {"community_tags", "new_community_tags", "measurements"})
-            and (self.is_moderator or field.id != "credits")
+            and (self.may_edit_credits or field.id != "credits")
         )
 
     @ui.computed

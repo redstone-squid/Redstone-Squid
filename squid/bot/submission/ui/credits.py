@@ -161,18 +161,12 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             ui.forms.TextField(
                                 key="name", label=tr(t"credits-player-name = Name or username"), maximum=120
                             ),
-                            *(
-                                (
-                                    ui.forms.TextField(
-                                        key="profile_query",
-                                        label=tr(t"credits-nominate = Credit a public account (optional)"),
-                                        placeholder=tr(t"credits-profile-query = Search by name or public account ID"),
-                                        required=False,
-                                        maximum=120,
-                                    ),
-                                )
-                                if self.workspace.can_nominate_accounts
-                                else ()
+                            ui.forms.TextField(
+                                key="profile_query",
+                                label=tr(t"credits-nominate = Credit a public account (optional)"),
+                                placeholder=tr(t"credits-profile-query = Search by name or public account ID"),
+                                required=False,
+                                maximum=120,
                             ),
                             role_field(),
                         ),
@@ -274,7 +268,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
             role=cast(CreditRole, event.values["role"]),
         )
         profile_query = str(event.values.get("profile_query") or "").strip()
-        if self.workspace.can_nominate_accounts and (kind is CreditKind.NAME or profile_query):
+        if kind is CreditKind.NAME or profile_query:
             service = cast(AppRequest, event.context).client.current_application().suggestions
             choices = [] if profile_query else [(credit, credit.name)]
             sources = ("creator_profiles",) if profile_query else ("creators", "creator_profiles")
