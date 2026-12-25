@@ -40,7 +40,7 @@ ballots, and make ballot weight cheap to compute. This unblocked web voting
    bot roles would make them visible in `/perm` and settable per account, but the
    settings screen edits them per Discord role, so that move needs a settings redesign.
 2. **Session composition.** The weighing authority is still chosen from `VoteKind`,
-   role weights are keyed by kind, and build review and log deletion live in the
+   role weights are keyed by kind (server polls copy them), and build review and log deletion live in the
    voting package. Worth doing when another kind of session or authority appears.
 3. **Configuring a big approve.** The model supports `strong_approve` at 2x, but the
    emoji editor can only map emojis to `approve` and `deny`.

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from functools import partial
 
 import pytest
@@ -27,8 +27,10 @@ from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.domain import (
     ReviewFilters,
     ReviewSort,
+    RoleWeight,
     StoredVoteMutation,
     Thresholds,
+    VoteKind,
     VoteMenu,
     Voter,
     VoteSessionResult,
@@ -38,6 +40,7 @@ from squid.core.voting.domain import (
 from squid.core.voting.models import (
     BuildVoteSession,
     DeleteLogVoteSession,
+    GenericVoteRoleWeight,
     GenericVoteSession,
     Vote,
     VoteBallotEvent,
@@ -69,6 +72,7 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         BuildVoteSession,
         BuildSubmission,
         DeleteLogVoteSession,
+        GenericVoteRoleWeight,
         GenericVoteSession,
         Vote,
         Message,
@@ -154,6 +158,7 @@ async def seed_generic_poll(
     deadline: Instant,
     menu: VoteMenu,
     guild_id: int | None = GUILD_ID,
+    role_weights: Sequence[RoleWeight] = (),
     attach: bool = True,
 ) -> tuple[int, int | None]:
     """Create a poll and return its session ID and optional attached message ID."""
@@ -166,6 +171,7 @@ async def seed_generic_poll(
             deadline=deadline,
             menu=menu,
             guild_id=guild_id,
+            role_weights=role_weights,
         ),
         commit=True,
     )
@@ -359,6 +365,7 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
+    role_weights = (RoleWeight(GUILD_ID, VoteKind.GENERIC, 5, 3.0),)
     session_id, _ = await seed_generic_poll(
         async_session_factory,
         repository,
@@ -367,6 +374,7 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
         # Already past, so the poll is due the moment it opens.
         deadline=Instant.now().subtract(seconds=1),
         menu=generic_menu(GUILD_ID),
+        role_weights=role_weights,
     )
 
     await cast_ballot(repository, session_id, 7, "one", "1️⃣", 3)
@@ -376,6 +384,7 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
     assert snapshot is not None
     assert snapshot.poll is not None
     assert snapshot.poll.question == "Choose one"
+    assert snapshot.poll.role_weights == role_weights
     assert snapshot.raw_tallies() == {"one": 1, "two": 1}
     assert snapshot.weighted_tallies() == {"one": 3, "two": 1}
     assert [item.id for item in await transact(repository, lambda uow: uow.votes.list_due(Instant.now()))] == [

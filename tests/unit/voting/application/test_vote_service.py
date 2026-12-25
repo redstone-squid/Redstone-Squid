@@ -138,6 +138,7 @@ class FakeVoteRepository:
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
         publication_guild_id: int | None = None,
+        role_weights: Sequence[RoleWeight] = (),
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))
         self.generic_scopes.append(scope)

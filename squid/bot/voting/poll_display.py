@@ -1,13 +1,13 @@
 """Parts of a poll card, shared by the composer's preview and published polls."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
 from whenever import Instant
 
 import squid_ui as ui
 from squid.core.i18n import tr
-from squid.core.voting.domain import VoteVisibility
-from squid_i18n import md_tr
+from squid.core.voting.domain import RoleWeight, VoteVisibility
+from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -18,7 +18,7 @@ ANONYMOUS_REACTIONS = tr(
 
 
 def poll_card(
-    question: str, author_discord_id: int | None, *body: ui.LayoutNode[ComponentsV2Target, Request]
+    question: str, author_discord_id: int | None, *body: ui.LayoutNode[ComponentsV2Target, Request] | None
 ) -> ui.semantic.Section[ComponentsV2Target, Request]:
     """Frame a poll's question, its author if they have a Discord identity, and the parts that apply to it."""
     author = None if author_discord_id is None else ui.mention(author_discord_id)
@@ -48,6 +48,18 @@ def poll_deadline(deadline: Instant) -> ui.semantic.Paragraph:
     relative = ui.timestamp(deadline.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
     exact = ui.timestamp(deadline.to_stdlib())
     return ui.paragraph(tr(t"vote-card-poll-closes = Closes {relative} ({exact})"))
+
+
+def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
+    """Tell voters which roles count for more or less, heaviest first, or nothing when every vote is equal."""
+    if not weights:
+        return None
+    ordered = sorted(weights, key=lambda weight: weight.multiplier, reverse=True)
+    roles = Text.join(
+        ", ",
+        (ui.md(t"{mention(weight.role_id, kind='role')} {format(weight.multiplier, 'g')}x") for weight in ordered),
+    )
+    return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}. Your highest one applies."))
 
 
 def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:

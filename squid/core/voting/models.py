@@ -445,8 +445,25 @@ class GuildVoteEmoji(Base, kw_only=True):
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
 
+class GenericVoteRoleWeight(Base, kw_only=True):
+    """A role multiplier one server poll was created with."""
+
+    __tablename__ = "generic_vote_role_weights"
+    __table_args__ = (
+        CheckConstraint(
+            "multiplier > 0 AND multiplier != 'Infinity'::double precision AND multiplier != 'NaN'::double precision",
+            name="generic_vote_role_weights_multiplier_check",
+        ),
+    )
+    vote_session_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("generic_vote_sessions.vote_session_id", ondelete="CASCADE"), primary_key=True
+    )
+    role_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    multiplier: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class GuildVoteRoleWeight(Base, kw_only=True):
-    """A role multiplier scoped to one guild and session kind."""
+    """A role multiplier scoped to one guild and session kind. New server polls start from the generic ones."""
 
     __tablename__ = "guild_vote_role_weights"
     __table_args__ = (

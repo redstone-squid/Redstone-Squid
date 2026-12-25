@@ -401,6 +401,13 @@ SECTIONS = (
         "WHERE v.author_account_id = :account ORDER BY o.vote_session_id, o.position, o.identifier",
     ),
     Section(
+        "authored_poll_role_weights",
+        {"vote_session_id": "id", "role_id": "id", "multiplier": "number"},
+        "SELECT w.vote_session_id, w.role_id, w.multiplier "
+        "FROM generic_vote_role_weights w JOIN vote_sessions v ON v.id = w.vote_session_id "
+        "WHERE v.author_account_id = :account ORDER BY w.vote_session_id, w.role_id",
+    ),
+    Section(
         "shared_draft_access",
         {"draft_id": "id", "added_at": "timestamp"},
         "SELECT draft_id, added_at FROM submission_draft_editors WHERE account_id = :account ORDER BY draft_id",

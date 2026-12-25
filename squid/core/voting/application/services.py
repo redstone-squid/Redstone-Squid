@@ -180,7 +180,7 @@ class VoteService:
 
         Every voter in a network poll weighs 1. Elsewhere the highest multiplier among the roles
         `_voter` finds applies, or 1 when none has one. Staff vote at the same weight as everyone
-        else; they settle a review with a decision instead.
+        else; they settle a review with a decision instead. A poll brings its own multipliers.
         """
         voter = await self._voter(uow, actor, snapshot, member)
         if isinstance(voter, VoteRejection):
@@ -188,7 +188,11 @@ class VoteService:
         guild_id = self._owner_guild_id(snapshot)
         if guild_id is None:
             return 1.0
-        weights = await uow.votes.list_role_weights(guild_id, snapshot.kind)
+        weights = (
+            await uow.votes.list_role_weights(guild_id, snapshot.kind)
+            if snapshot.poll is None
+            else snapshot.poll.role_weights
+        )
         return max((weight.multiplier for weight in weights if weight.role_id in voter.discord_role_ids), default=1.0)
 
     async def base_weight(self, vote_session_id: int) -> float | VoteRejection:
@@ -269,6 +273,7 @@ class VoteService:
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
+        role_weights: Sequence[RoleWeight] = (),
         now: Instant | None = None,
     ) -> int:
         """Validate and persist a poll with a deadline derived from its duration.
@@ -276,6 +281,9 @@ class VoteService:
         Publication is separate, so creating a poll does not require a Discord message.
         A server poll belongs to the actor's guild. A network poll belongs to no guild
         and needs aliases usable in every guild.
+
+        Only *role_weights* weigh the ballots: the guild's own settings are a starting point
+        for whoever writes the poll, and are not applied here.
         """
         actor = self._actor.require_user()
         author_account_id = actor.require_account_id()
@@ -293,6 +301,9 @@ class VoteService:
             menu = menu.validated(VoteKind.GENERIC)
             if guild_id is not None and any(alias.guild_id not in (None, guild_id) for alias in menu.aliases):
                 msg = "Poll options must belong to the poll guild."
+                raise InvalidVoteConfigurationError(msg)
+            if any((weight.guild_id, weight.kind) != (guild_id, VoteKind.GENERIC) for weight in role_weights):
+                msg = "Poll role weights must belong to the poll guild."
                 raise InvalidVoteConfigurationError(msg)
             if scope is PollScope.NETWORK:
                 if guild_id is not None:
@@ -315,6 +326,7 @@ class VoteService:
                 scope=scope,
                 publication_channel_id=publication_channel_id,
                 publication_guild_id=actor.guild_id if publication_channel_id is not None else None,
+                role_weights=role_weights,
             )
             await uow.commit()
             return result

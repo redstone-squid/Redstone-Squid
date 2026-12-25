@@ -40,7 +40,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_CREATE,
     VOTE_POLL_RECOUNT,
 )
-from squid.core.voting.domain import PollScope, VoteMenu, Voter, VoteStatus, VoteVisibility
+from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import Text
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
@@ -194,12 +194,14 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 duration_seconds=draft.duration_seconds,
                 menu=menu,
                 scope=draft.scope,
+                role_weights=draft.role_weights,
             )
 
         composer = PollComposer(
             resolve_options,
             publish,
             author_discord_id=request.user.id,
+            guild_id=guild.id,
             channel_id=channel.id,
             allow_network=VOTE_NETWORK_CREATE.name in allowed,
         )
@@ -208,6 +210,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             choices=choices,
             visibility=VoteVisibility(visibility),
             scope=PollScope(scope),
+            role_weights=tuple(
+                await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
+            ),
         )
         problem = None
         try:

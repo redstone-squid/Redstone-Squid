@@ -4503,6 +4503,8 @@ poll-compose-post = Post poll
 
 poll-compose-title = New poll
 
+poll-compose-weights = Role weights
+
 poll-compose-write = Write poll
 
 poll-discarded = Poll discarded.
@@ -4602,6 +4604,12 @@ poll-review-summary =
     Confirm with revision { $count_revision }. Retry reads current reactions. Finalize seals these ballots. Reopen announces a new deadline (supply duration). Void discards the result. Supply a reason for finalize, reopen or void.
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
+
+poll-weight-form-help = For example 2 or 0.5. Leave empty to remove the role's weight.
+
+poll-weight-form-multiplier = Votes count this many times
+
+poll-weight-form-title = Role weights
 
 poll-where-channel = This channel
 
@@ -5367,6 +5375,8 @@ settings-channel-invalid = That channel selection is invalid.
 settings-discord-unavailable = Discord is unavailable, so names cannot be looked up.
 
 settings-follow-server-language = Following this server's Discord language
+
+settings-poll-weighting-explained = New polls start with these role multipliers. Whoever writes a poll can change them for that poll.
 
 settings-review-weighting-explained = Build reviews are weighted by the network's own server, so these multipliers do not apply here.
 
@@ -6457,6 +6467,8 @@ vote-card-poll-paused = Voting has ended, but some votes could not be counted. S
 
 vote-card-poll-reveal = Results appear when the poll closes. { $anonymous }
 
+vote-card-poll-role-weights = Role weights: { $roles }. Your highest one applies.
+
 vote-card-poll-tied = Poll closed. Tie between { $nominees }
 
 vote-card-poll-turnout = { $summary } in total.
@@ -6470,8 +6482,6 @@ vote-card-poll-vote-count =
     }
 
 vote-card-poll-voters-visible = Everyone can see who voted for what.
-
-vote-card-poll-weights = { $summary } in total. Some roles' votes are worth more.
 
 vote-card-poll-won = Poll closed. Winner: { $winner }
 

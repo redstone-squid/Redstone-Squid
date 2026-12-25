@@ -7,7 +7,7 @@ CREATE TABLE public.guild_vote_role_weights (
     CONSTRAINT guild_vote_role_weights_multiplier_check CHECK (((multiplier > (0)::double precision) AND (multiplier <> 'Infinity'::double precision) AND (multiplier <> 'NaN'::double precision)))
 );
 
-COMMENT ON TABLE public.guild_vote_role_weights IS 'A role multiplier scoped to one guild and session kind.';
+COMMENT ON TABLE public.guild_vote_role_weights IS 'A role multiplier scoped to one guild and session kind. New server polls start from the generic ones.';
 
 ALTER TABLE ONLY public.guild_vote_role_weights
     ADD CONSTRAINT guild_vote_role_weights_pkey PRIMARY KEY (guild_id, kind, role_id);

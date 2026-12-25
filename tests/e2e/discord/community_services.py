@@ -14,6 +14,7 @@ from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     EmojiPreset,
     PollScope,
+    RoleWeight,
     VoteKind,
     VoteMenu,
     VoteVisibility,
@@ -47,6 +48,7 @@ class CommunityVotes(ActorBound, VoteService):
         guild_id: int | None = None,
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
+        role_weights: Sequence[RoleWeight] = (),
         now: Instant | None = None,
     ) -> int:
         actor = self.acting_actor()
@@ -59,6 +61,7 @@ class CommunityVotes(ActorBound, VoteService):
             guild_id=guild_id,
             scope=scope,
             publication_channel_id=publication_channel_id,
+            role_weights=role_weights,
         )
 
     @override

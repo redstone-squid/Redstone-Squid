@@ -411,7 +411,7 @@ class GenericPoll:
     A server poll's `guild_id` is the guild whose roles weigh its ballots and whose
     members alone may vote. A network poll belongs to no guild: every ballot weighs
     1, and network staff manage it. A poll can exist before any Discord message is
-    attached.
+    attached. `role_weights` are the poll's own, chosen when it was created.
     """
 
     question: str
@@ -426,6 +426,7 @@ class GenericPoll:
     unreadable_cards: tuple[int, ...] = ()
     publication_channel_id: int | None = None
     publication_guild_id: int | None = None
+    role_weights: tuple[RoleWeight, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

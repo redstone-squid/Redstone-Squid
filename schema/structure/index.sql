@@ -150,6 +150,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/entrances.sql
 \ir public/TABLES/error_reports.sql
 \ir public/TABLES/extenders.sql
+\ir public/TABLES/generic_vote_role_weights.sql
 \ir public/TABLES/generic_vote_sessions.sql
 \ir public/TABLES/guild_vote_emojis.sql
 \ir public/TABLES/guild_vote_role_weights.sql

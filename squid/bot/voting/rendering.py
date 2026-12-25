@@ -16,6 +16,7 @@ from squid.bot.voting.poll_display import (
     poll_card,
     poll_choices,
     poll_deadline,
+    poll_weights,
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
@@ -272,7 +273,7 @@ def render_generic_poll(
     poll = snapshot.poll
     assert poll is not None
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
-    card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids))
+    card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
     return render_payload([card, *vote_controls(snapshot)])
 
 
@@ -393,11 +394,7 @@ def _poll_tally(
             detail = ui.md(t"{detail}{ui.subtext(shown)}")
         details[key] = detail
     summary = _vote_count(turnout)
-    if show_weight:
-        summary = tr(t"vote-card-poll-weights = {summary} in total. Some roles' votes are worth more.")
-    else:
-        summary = tr(t"vote-card-poll-turnout = {summary} in total.")
-    return [poll_choices(choices, details), ui.note(summary)]
+    return [poll_choices(choices, details), ui.note(tr(t"vote-card-poll-turnout = {summary} in total."))]
 
 
 def _vote_count(count: int) -> Text:

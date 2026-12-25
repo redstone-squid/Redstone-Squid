@@ -65,6 +65,7 @@ from squid.core.voting.errors import VoteSessionNotFoundError
 from squid.core.voting.models import (
     BuildVoteSession,
     DeleteLogVoteSession,
+    GenericVoteRoleWeight,
     GenericVoteSession,
     GuildVoteEmoji,
     GuildVoteRoleWeight,
@@ -270,6 +271,7 @@ class PostgresVoteRepository:
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
         publication_guild_id: int | None = None,
+        role_weights: Sequence[RoleWeight] = (),
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
         session = self._active_session()
@@ -287,6 +289,14 @@ class PostgresVoteRepository:
                 deadline=deadline,
             )
         )
+        if role_weights:
+            await session.execute(
+                insert(GenericVoteRoleWeight),
+                [
+                    {"vote_session_id": session_id, "role_id": weight.role_id, "multiplier": weight.multiplier}
+                    for weight in role_weights
+                ],
+            )
         return session_id
 
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:
@@ -842,9 +852,9 @@ class PostgresVoteRepository:
         statement = select(GuildVoteRoleWeight).where(GuildVoteRoleWeight.guild_id == guild_id)
         if kind is not None:
             statement = statement.where(GuildVoteRoleWeight.kind == kind)
-        else:
-            statement = statement.order_by(GuildVoteRoleWeight.kind, GuildVoteRoleWeight.role_id)
-        rows = await self._active_session().scalars(statement)
+        rows = await self._active_session().scalars(
+            statement.order_by(GuildVoteRoleWeight.kind, GuildVoteRoleWeight.role_id)
+        )
         return [RoleWeight(row.guild_id, row.kind, row.role_id, row.multiplier) for row in rows]
 
     async def set_role_weight(self, weight: RoleWeight) -> None:
@@ -1010,6 +1020,13 @@ class PostgresVoteRepository:
                     deletion.target_message_id, deletion.target_channel_id, deletion.target_server_id
                 )
         if poll_ids := [key for key, kind in kinds.items() if kind is VoteKind.GENERIC]:
+            role_weights: dict[int, list[GenericVoteRoleWeight]] = defaultdict(list)
+            for weight in await session.scalars(
+                select(GenericVoteRoleWeight)
+                .where(GenericVoteRoleWeight.vote_session_id.in_(poll_ids))
+                .order_by(GenericVoteRoleWeight.role_id)
+            ):
+                role_weights[weight.vote_session_id].append(weight)
             for generic in await session.scalars(
                 select(GenericVoteSession).where(GenericVoteSession.vote_session_id.in_(poll_ids))
             ):
@@ -1026,6 +1043,12 @@ class PostgresVoteRepository:
                     tuple(generic.unreadable_cards),
                     generic.publication_channel_id,
                     generic.publication_guild_id,
+                    ()
+                    if generic.guild_id is None
+                    else tuple(
+                        RoleWeight(generic.guild_id, VoteKind.GENERIC, weight.role_id, weight.multiplier)
+                        for weight in role_weights[generic.vote_session_id]
+                    ),
                 )
         return targets, polls
 

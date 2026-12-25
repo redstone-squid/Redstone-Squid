@@ -10,7 +10,7 @@ from squid.bot._types import GuildMessageable
 from squid.bot.diagnostics.permissions import PERMISSION_LABELS
 from squid.bot.voting.poll_composer import parse_option_lines
 from squid.core.actors import Actor
-from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, VoteVisibility
+from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteMenu, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import Text, tr
 
@@ -48,12 +48,15 @@ class DiscordPollPublisher:
         duration_seconds: int,
         menu: VoteMenu,
         scope: PollScope = PollScope.GUILD,
+        role_weights: Sequence[RoleWeight] = (),
     ) -> int:
         """Commit the poll and its requested channel, then wake the card publisher."""
         if scope is PollScope.NETWORK:
             # Aliases resolved against the author's guild would leave every other
             # server's card with nothing to react to.
             menu = replace(menu, aliases=tuple(replace(alias, guild_id=None) for alias in menu.aliases))
+            # One server's roles mean nothing in the others.
+            role_weights = ()
         self._require_access(channel, visibility)
         application = self._bot.application_for(actor)
         session_id = await application.votes.create_generic_poll(
@@ -64,6 +67,7 @@ class DiscordPollPublisher:
             guild_id=None if scope is PollScope.NETWORK else channel.guild.id,
             scope=scope,
             publication_channel_id=channel.id,
+            role_weights=role_weights,
         )
         await self._bot.refresh_posts("vote_session", str(session_id))
         return session_id

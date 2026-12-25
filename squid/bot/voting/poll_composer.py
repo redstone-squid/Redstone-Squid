@@ -3,21 +3,24 @@
 import csv
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, cast, override
 
+import discord
 import regex
 from whenever import Instant
 
 import squid_ui as ui
 from squid.bot.ui import tr
-from squid.bot.voting.poll_display import poll_card, poll_choices, poll_deadline, voting_instructions
+from squid.bot.voting.poll_display import poll_card, poll_choices, poll_deadline, poll_weights, voting_instructions
 from squid.core.voting.domain import (
     MAX_POLL_DURATION_SECONDS,
     MIN_POLL_DURATION_SECONDS,
     PollScope,
+    RoleWeight,
     VoteAlias,
     VoteChoice,
+    VoteKind,
     VoteMenu,
     VoteOption,
     VoteVisibility,
@@ -25,6 +28,7 @@ from squid.core.voting.domain import (
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
+from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _DURATION = re.compile(r"(\d+)\s*(days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)", re.IGNORECASE)
@@ -182,6 +186,8 @@ class PollDraft:
     visibility: VoteVisibility = VoteVisibility.ANONYMOUS_LIVE
     duration_seconds: int = 24 * 3600
     scope: PollScope = PollScope.GUILD
+    role_weights: tuple[RoleWeight, ...] = ()
+    """Starts as the server's defaults. A network poll ignores it."""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "question", self.question.replace("\\n", "\n").strip())
@@ -244,6 +250,17 @@ class PollDraft:
         return ui.forms.FormSpec[Request[Any, Any]](tr(t"poll-form-title = Your poll"), tuple(fields), prefill=prefill)
 
 
+class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
+    title = tr(t"poll-weight-form-title = Role weights")
+
+    role = EntityField(label=tr(t"starboard-role = Role"), entity_type=ui.entity.EntityType.ROLE)
+    multiplier = ui.forms.FloatField(
+        label=tr(t"poll-weight-form-multiplier = Votes count this many times"),
+        description=tr(t"poll-weight-form-help = For example 2 or 0.5. Leave empty to remove the role's weight."),
+        required=False,
+    )
+
+
 type ResolveOptions = Callable[[tuple[str, ...]], Awaitable[VoteMenu]]
 type PublishPoll = Callable[[PollDraft, VoteMenu], Awaitable[None]]
 
@@ -274,12 +291,14 @@ class PollComposer(Screen[None]):
         publish: PublishPoll,
         *,
         author_discord_id: int,
+        guild_id: int,
         channel_id: int,
         allow_network: bool = False,
     ) -> None:
         self._resolve_options = resolve_options
         self._publish = publish
         self._author_discord_id = author_discord_id
+        self._guild_id = guild_id
         self._channel_id = channel_id
         self._allow_network = allow_network
 
@@ -331,6 +350,12 @@ class PollComposer(Screen[None]):
             on_submit=self._edited,
             tone=ui.Tone.NEUTRAL if self.ready else ui.Tone.INFO,
         )
+        weights = ui.form_trigger(
+            tr(t"poll-compose-weights = Role weights"),
+            _RoleWeightForm().spec(),
+            key="weights",
+            on_submit=self._weight_edited,
+        )
         post = ui.action(
             tr(t"poll-compose-post = Post poll"),
             self._post,
@@ -348,7 +373,12 @@ class PollComposer(Screen[None]):
                 else (ui.paragraph(tr(t"poll-compose-intro = Ask a question. People vote by reacting to it.")),)
             ),
             # The control that moves the author forward leads the row.
-            ui.action_row(*((post, edit) if self.ready else (edit, post)), discard, key="poll.actions"),
+            ui.action_row(
+                *((post, edit) if self.ready else (edit, post)),
+                *((weights,) if started and self.draft.scope is PollScope.GUILD else ()),
+                discard,
+                key="poll.actions",
+            ),
         )
 
     def _preview(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
@@ -360,6 +390,8 @@ class PollComposer(Screen[None]):
         if self.menu is not None:
             rows = self.menu.rows()
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
+        if draft.scope is PollScope.GUILD and (weights := poll_weights(draft.role_weights)) is not None:
+            body.append(weights)
         notes = [tr(t"poll-compose-final = Only you can see this preview. You can't edit a poll after posting it.")]
         if draft.scope is PollScope.NETWORK:
             notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
@@ -368,7 +400,8 @@ class PollComposer(Screen[None]):
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
         values = event.values
         await self.revise(
-            PollDraft(
+            replace(
+                self.draft,
                 question=cast(str, values["question"]),
                 choices=cast(str, values["choices"]),
                 visibility=cast(VoteVisibility, values["visibility"]),
@@ -376,6 +409,20 @@ class PollComposer(Screen[None]):
                 scope=cast(PollScope, values.get("scope", PollScope.GUILD)),
             )
         )
+
+    async def _weight_edited(self, event: ui.SubmitEvent[Request]) -> None:
+        form = _RoleWeightForm.from_submission(event)
+        role_id = cast(discord.abc.Snowflake, form.role).id
+        weights = tuple(weight for weight in self.draft.role_weights if weight.role_id != role_id)
+        if form.multiplier is not None:
+            try:
+                weights += (RoleWeight(self._guild_id, VoteKind.GENERIC, role_id, form.multiplier),)
+            except InvalidVoteConfigurationError:
+                await event.notice(
+                    tr(t"settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.")
+                )
+                return
+        self.draft = replace(self.draft, role_weights=weights)
 
     async def _post(self, event: PressEvent) -> None:
         await self.post()

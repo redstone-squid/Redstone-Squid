@@ -14,7 +14,7 @@ from squid.bot.voting.poll_composer import PollComposer, PollDraft, parse_option
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE, VOTE_POLL_CREATE
-from squid.core.voting.domain import PollScope, VoteVisibility
+from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteVisibility
 from squid_ui.ext.discord import CommandResult, Completed
 from tests.support.discord import FakeClient
 
@@ -27,6 +27,7 @@ def poll_context() -> tuple[Any, Any]:
         actors=SimpleNamespace(resolve=AsyncMock(return_value=UserActor(account_id=7, guild_id=10))),
         application=SimpleNamespace(
             accounts=SimpleNamespace(get_or_create_identity=AsyncMock(return_value=account)),
+            votes=SimpleNamespace(list_role_weights=AsyncMock(return_value=[RoleWeight(10, VoteKind.GENERIC, 5, 3.0)])),
             permissions=SimpleNamespace(
                 check=AsyncMock(
                     return_value=SimpleNamespace(
@@ -124,11 +125,16 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
             }
         )
         assert screen.problem is None
+        weights = await staged.press("weights", expect="form")
+        await weights.submit({"role": discord.Object(6, type=discord.Role), "multiplier": "2"})
+        assert staged.has_text("<@&5> 3x, <@&6> 2x")
         await staged.press("post")
         assert isinstance(screen.outcome, Completed)
     published = cog.publisher.create_and_publish.call_args.kwargs
     assert [option.label for option in published["menu"].options] == ["Red", "Blue"]
     assert published["duration_seconds"] == 1800
+    # The server's weights are the starting point, and editing the text keeps them.
+    assert {weight.role_id: weight.multiplier for weight in published["role_weights"]} == {5: 3.0, 6: 2.0}
     assert published["visibility"] is VoteVisibility.VISIBLE_LIVE
 
 
