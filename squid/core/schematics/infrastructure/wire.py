@@ -232,9 +232,9 @@ class _ComparisonJson(_WorkerJson):
 
 
 class _LossJson(_WorkerJson):
-    version: str
+    version: int
     kind: str
-    severity: Literal["Loss", "Approximated"]
+    severity: Literal["loss", "approximated"]
     path: str
     detail: str
 

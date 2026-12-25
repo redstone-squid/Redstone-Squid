@@ -86,9 +86,9 @@ class _EngineRecord(BaseModel):
 
 
 class _LossWire(_EngineRecord):
-    version: str
+    version: int
     kind: str
-    severity: Literal["Loss", "Approximated"]
+    severity: Literal["loss", "approximated"]
     path: str
     detail: str
 

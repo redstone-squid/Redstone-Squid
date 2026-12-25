@@ -612,7 +612,9 @@ def summarise_losses(losses: Sequence[VersionLossEntry], *, limit: int = 10) -> 
     """Render a fidelity-loss report with one • line per entry, at most `limit` entries long."""
     if not losses:
         return Text("No fidelity loss reported.")
-    lines = [md(t"• **{loss.severity}** `{loss.path or loss.kind}` — {loss.detail}") for loss in losses[:limit]]
+    lines = [
+        md(t"• **{loss.severity.capitalize()}** `{loss.path or loss.kind}` — {loss.detail}") for loss in losses[:limit]
+    ]
     if len(losses) > limit:
         lines.append(Text(f"• …and {len(losses) - limit} more."))
     return Text.join("\n", lines)

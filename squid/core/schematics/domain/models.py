@@ -147,9 +147,9 @@ class AutostackLattice:
 class VersionLossEntry:
     """One fidelity loss reported when converting between Minecraft data versions."""
 
-    version: str
+    version: int
     kind: str
-    severity: Literal["Loss", "Approximated"]
+    severity: Literal["loss", "approximated"]
     path: str
     detail: str
 
