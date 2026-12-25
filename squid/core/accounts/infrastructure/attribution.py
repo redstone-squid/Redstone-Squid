@@ -7,7 +7,7 @@ owner hid.
 
 from collections.abc import Collection
 
-from sqlalchemy import Subquery, case, column, select, table, union, union_all
+from sqlalchemy import Subquery, case, column, select, table, true, union, union_all
 
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile, PublicAccountRedirect
 
@@ -31,13 +31,13 @@ whole `Build` relationship graph into the accounts context.
 """
 
 
-def attributed_credits(*, viewers: Collection[int] = ()) -> Subquery:
+def attributed_credits(*, viewers: Collection[int] = (), private: bool = False) -> Subquery:
     """Build credits with the account each one publicly belongs to.
 
     An explicit build-credit owner takes precedence. A provider match is public
     only while its identity is public. Hidden profiles never identify a credit.
 
-    `viewers` also keep their own private attributions.
+    `viewers` also keep their own private attributions. `private` keeps everyone's, for staff.
     """
     provider = case(
         (BUILD_CREDITS.c.kind == "discord", "discord"),
@@ -54,7 +54,9 @@ def attributed_credits(*, viewers: Collection[int] = ()) -> Subquery:
             (AccountIdentity.subject == BUILD_CREDITS.c.subject) & (AccountIdentity.provider == provider),
         )
         .where(
-            AccountIdentity.is_public.is_(True) | AccountIdentity.account_id.in_(viewers)
+            true()
+            if private
+            else AccountIdentity.is_public.is_(True) | AccountIdentity.account_id.in_(viewers)
             if viewers
             else AccountIdentity.is_public.is_(True),
             BUILD_CREDITS.c.account_id.is_(None),
@@ -66,7 +68,9 @@ def attributed_credits(*, viewers: Collection[int] = ()) -> Subquery:
         select(owners)
         .outerjoin(AccountProfile, AccountProfile.account_id == owners.c.account_id)
         .where(
-            AccountProfile.hidden.is_not(True) | owners.c.account_id.in_(viewers)
+            true()
+            if private
+            else AccountProfile.hidden.is_not(True) | owners.c.account_id.in_(viewers)
             if viewers
             else AccountProfile.hidden.is_not(True)
         )

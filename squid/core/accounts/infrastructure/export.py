@@ -123,10 +123,11 @@ SECTIONS = (
             "provider": "string",
             "subject": "string",
             "display_name": "string?",
+            "username": "string?",
             "verified_at": "timestamp?",
             "is_public": "boolean",
         },
-        "SELECT id, provider, subject, display_name, verified_at, is_public FROM account_identities WHERE account_id = :account ORDER BY id",
+        "SELECT id, provider, subject, display_name, username, verified_at, is_public FROM account_identities WHERE account_id = :account ORDER BY id",
     ),
     Section(
         "claims",

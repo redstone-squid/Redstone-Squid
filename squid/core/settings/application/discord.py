@@ -57,6 +57,8 @@ class DiscordGuild:
 class DiscordUser:
     id: int
     name: str
+    """The name the user chose to show, else their username."""
+    username: str
 
 
 class DiscordUnavailableError(ServiceUnavailableError):

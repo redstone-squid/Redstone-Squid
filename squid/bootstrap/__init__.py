@@ -38,6 +38,7 @@ from squid.core.accounts.application.edits import (
     AccountVisibilityEdit,
 )
 from squid.core.accounts.application.services import generate_verification_code
+from squid.core.accounts.application.usernames import fill_discord_usernames
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.accounts.infrastructure.mojang import MojangClient
 from squid.core.actors import ActingContext
@@ -330,10 +331,14 @@ class Infrastructure:
         return Turnstile(self.config.turnstile_secret.get_secret_value(), http)
 
     @cached_property
-    def runtime_discord_references(self) -> RuntimeDiscordReferences:
+    def discord_directory(self) -> DiscordRestDirectory | None:
         client = self.discord_rest_client
+        return None if client is None else DiscordRestDirectory(client)
+
+    @cached_property
+    def runtime_discord_references(self) -> RuntimeDiscordReferences:
         return RuntimeDiscordReferences(
-            None if client is None else DiscordRestDirectory(client),
+            self.discord_directory,
             owner_guild_id=BotIdentityConfig().owner_server_id,
         )
 
@@ -1076,6 +1081,9 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             purge_edit_outcomes=purge_edit_outcomes,
             purge_work_activity=partial(purge_work_activity, services.uow_factory, actor=context.effective),
             purge_web_sessions=partial(purge_web_sessions, services.uow_factory, actor=context.effective),
+            fill_discord_usernames=partial(
+                fill_discord_usernames, services.uow_factory, infra.discord_directory, actor=context.effective
+            ),
             submission_drafts=submissions.drafts,
             submission_schematics=submissions.draft_schematics,
             submission_inference=submissions.inference,

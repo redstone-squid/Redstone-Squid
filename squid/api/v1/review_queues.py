@@ -95,7 +95,7 @@ class ReportGroupView(BaseModel):
         def reporter(report: CatalogueReport) -> str | None:
             account = case.reporter(report)
             identity = None if account is None else account.most_recent_identity_for(IdentityProvider.DISCORD)
-            return None if identity is None else identity.display_name
+            return None if identity is None else identity.private_name
 
         record = case.record
         return cls(

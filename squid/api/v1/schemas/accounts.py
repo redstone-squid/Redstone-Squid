@@ -70,7 +70,7 @@ class IdentityDetail(BaseModel):
             id=identity.id,
             provider=identity.provider,
             subject=identity.subject,
-            display_name=identity.display_name,
+            display_name=identity.private_name,
             verified_at=identity.verified_at,
             is_public=identity.is_public,
             can_unlink=account.can_unlink(identity.id),

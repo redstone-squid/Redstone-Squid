@@ -16,7 +16,7 @@ WELCOME = DiscordChannel(101, "welcome", ChannelType.TEXT)
 LOUNGE = DiscordChannel(102, "Lounge", ChannelType.CATEGORY)
 PARTNER_LOG = DiscordChannel(201, "partner-builds", ChannelType.FORUM)
 REDSTONER = DiscordRole(301, "Redstoner")
-STARBOARD_BOT = DiscordUser(401, "Starboard")
+STARBOARD_BOT = DiscordUser(401, "Starboard", "starboard")
 
 
 class FakeDirectory:

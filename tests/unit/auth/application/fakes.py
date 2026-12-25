@@ -35,6 +35,8 @@ class AccountServiceRecorder(AccountService):
         self.offers.append((absorbed_account_id, surviving_account_id))
         return MergeTicket(account_id=absorbed_account_id, offered_to_account_id=surviving_account_id)
 
+    async def record_username(self, provider: IdentityProvider, subject: str, username: str) -> None: ...
+
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool:
         self.identities.append((provider, subject))
         return account_id == self.account_id

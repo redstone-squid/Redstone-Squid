@@ -335,6 +335,26 @@ class PostgresAccountRepository:
         account.revision += 1
         return updated
 
+    async def record_username(self, provider: IdentityProvider, subject: str, username: str) -> None:
+        """Save the username last seen for a linked identity."""
+        await self._active_session().execute(
+            update(AccountIdentity)
+            .where(
+                AccountIdentity.provider == provider,
+                AccountIdentity.subject == subject,
+                AccountIdentity.username.is_distinct_from(username),
+            )
+            .values(username=username)
+        )
+
+    async def discord_ids_without_username(self) -> Sequence[int]:
+        subjects = await self._active_session().scalars(
+            select(AccountIdentity.subject)
+            .where(AccountIdentity.provider == IdentityProvider.DISCORD, AccountIdentity.username.is_(None))
+            .order_by(AccountIdentity.id)
+        )
+        return [int(subject) for subject in subjects]
+
     async def set_identity_avatar_key(self, account_id: int, identity_id: int, avatar_key: str | None) -> None:
         """Record the provider rendering key an avatar URL needs.
 

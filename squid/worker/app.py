@@ -287,6 +287,7 @@ class DatabaseWorker:
                     self._cleanup_web_sessions,
                     critical=False,
                 ),
+                WorkerJobSpec("discord-usernames", 86400, self._fill_discord_usernames, critical=False),
                 WorkerJobSpec(
                     "work-activity-retention",
                     max(maintenance_interval, 3600),
@@ -457,6 +458,12 @@ class DatabaseWorker:
             deleted = await self._open(context).purge_web_sessions()
         if deleted:
             logger.info("Ended web sessions removed", extra={"squid.web_sessions.deleted": deleted})
+
+    async def _fill_discord_usernames(self, context: ActingContext) -> None:
+        with trace_span("squid.worker.discord_usernames", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
+            named = await self._open(context).fill_discord_usernames()
+        if named:
+            logger.info("Discord usernames recorded", extra={"squid.accounts.usernames_recorded": named})
 
     async def _cleanup_error_reports(self, context: ActingContext) -> None:
         with trace_span("squid.worker.error_report_retention", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

@@ -198,6 +198,14 @@ class AccountIdentity(CreatedAtMixin, Base, kw_only=True):
     avatar_key: Mapped[str | None] = mapped_column(Text, default=None)
     """Provider avatar key, such as a Discord avatar hash. Java avatars use the subject UUID."""
 
+    username: Mapped[str | None] = mapped_column(Text, default=None)
+    """Discord username, shown only to staff and the account's owner."""
+
+    @property
+    def private_name(self) -> str | None:
+        """The identity's name for staff and the account's owner. Public pages use `display_name`."""
+        return self.display_name or self.username
+
     @classmethod
     def for_provider(
         cls,

@@ -284,9 +284,9 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
 
     def _picker_label(self, identity: AccountIdentity) -> ui.TextLike:
         provider = provider_label(identity.provider)
-        name = identity.display_name or identity.subject
+        name = identity.private_name or identity.subject
         if identity.provider is IdentityProvider.DISCORD and identity.discord_id == self._actor_id:
-            name = self._discord_username or identity.display_name
+            name = self._discord_username or identity.private_name
             if name is None:
                 return tr(t"account-view-current-discord = Your Discord account")
         return md_tr(t"account-view-account-option = {provider} — {name}")

@@ -285,6 +285,7 @@ class WorkerApplication:
     purge_edit_outcomes: Callable[[], Awaitable[int]]
     purge_work_activity: Callable[[], Awaitable[int]]
     purge_web_sessions: Callable[[], Awaitable[int]]
+    fill_discord_usernames: Callable[[], Awaitable[int]]
 
 
 @dataclass(frozen=True, slots=True)

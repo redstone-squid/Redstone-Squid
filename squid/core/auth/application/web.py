@@ -206,6 +206,8 @@ class WebSessionService:
             else:
                 account = await uow.accounts.get_or_create_identity(identity.provider, identity.subject)
                 account_id = account.id
+            if identity.display_name is not None:
+                await uow.accounts.record_username(identity.provider, identity.subject, identity.display_name)
             token = secrets.token_urlsafe(32)
             await uow.web_sessions.create_session(
                 token_hash=self.hash_token(token),

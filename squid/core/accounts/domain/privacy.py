@@ -9,7 +9,7 @@ from squid.core.i18n import tr
 # The notice itself is `squid/locales/<locale>/privacy.md`, shared by HTTP, Discord and the
 # website. Bump this and the file's date whenever its meaning changes, so receipts identify the
 # text users accepted.
-PRIVACY_NOTICE_VERSION = "2026-12-23"
+PRIVACY_NOTICE_VERSION = "2026-12-25"
 
 PRIVACY_NOTICE_TITLE = tr(t"accounts-domain-consent-privacy-notice = Privacy notice")
 

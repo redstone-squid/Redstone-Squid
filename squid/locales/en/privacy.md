@@ -1,8 +1,8 @@
 ---
-description: Last updated 23 December 2026
+description: Last updated 25 December 2026
 ---
 
-Redstone Squid stores your Discord user ID, plus your Minecraft UUID and username if you link one, so it can recognise you across both.
+Redstone Squid stores your Discord user ID and username, plus your Minecraft UUID and username if you link one, so it can recognise you across both. Only you and staff can see the Discord username it stores.
 
 Published builds keep the names their submitters credited. You can request attribution for individual build credits. Staff review requests and account nominations. Verifying a username does not claim past builds under that name.
 

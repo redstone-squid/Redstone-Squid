@@ -58,7 +58,8 @@ class DiscordRestDirectory:
         payload = await self._request(self._client.http.get_user(user_id))
         if payload is None:
             return None
-        return DiscordUser(id=int(payload["id"]), name=str(payload.get("global_name") or payload["username"]))
+        username = str(payload["username"])
+        return DiscordUser(id=int(payload["id"]), name=str(payload.get("global_name") or username), username=username)
 
     @staticmethod
     async def _request(call: Awaitable[Any]) -> Any:

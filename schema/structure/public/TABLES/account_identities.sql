@@ -8,6 +8,7 @@ CREATE TABLE public.account_identities (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     is_public boolean DEFAULT true NOT NULL,
     avatar_key text,
+    username text,
     CONSTRAINT account_identities_provider_check CHECK ((provider = ANY (ARRAY['discord'::text, 'java'::text, 'bedrock'::text]))),
     CONSTRAINT account_identities_subject_check CHECK (((subject = btrim(subject)) AND (subject <> ''::text)))
 );
@@ -17,6 +18,8 @@ COMMENT ON TABLE public.account_identities IS 'A verified provider subject attac
 COMMENT ON COLUMN public.account_identities.is_public IS 'Whether this identity appears on the account''s public creator profile.';
 
 COMMENT ON COLUMN public.account_identities.avatar_key IS 'Provider avatar key, such as a Discord avatar hash. Java avatars use the subject UUID.';
+
+COMMENT ON COLUMN public.account_identities.username IS 'Discord username, shown only to staff and the account''s owner.';
 
 ALTER TABLE ONLY public.account_identities
     ADD CONSTRAINT account_identities_pkey PRIMARY KEY (id);

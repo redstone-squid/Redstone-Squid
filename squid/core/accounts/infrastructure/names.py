@@ -20,8 +20,8 @@ async def account_names(
 ) -> dict[int, str]:
     """Name each account by `account_name`, leaving out those with nothing to show.
 
-    Public names leave out hidden profiles and ignore private identities and the credits they
-    attribute. `private` uses everything, for the account itself and for moderators. Deleted
+    Public names leave out hidden profiles and ignore Discord usernames, private identities and
+    the credits they attribute. `private` uses everything, for the account itself and for moderators. Deleted
     accounts never have a name.
     """
     if not account_ids:
@@ -38,7 +38,7 @@ async def account_names(
     aliases: defaultdict[int, list[CreditedAlias]] = defaultdict(list)
     identities: defaultdict[int, list[IdentityDetails]] = defaultdict(list)
     if unnamed:
-        credits = attributed_credits(viewers=unnamed if private else ())
+        credits = attributed_credits(private=private)
         rows = await session.execute(
             select(credits.c.account_id, credits.c.name, func.count(func.distinct(credits.c.build_id)))
             .join(Build, Build.id == credits.c.build_id)
@@ -48,13 +48,16 @@ async def account_names(
         for account_id, name, count in rows:
             aliases[account_id].append(CreditedAlias(name, count))
         named = select(AccountIdentity).where(
-            AccountIdentity.account_id.in_(unnamed), AccountIdentity.display_name.is_not(None)
+            AccountIdentity.account_id.in_(unnamed),
+            func.coalesce(AccountIdentity.display_name, AccountIdentity.username).is_not(None)
+            if private
+            else AccountIdentity.is_public & AccountIdentity.display_name.is_not(None),
         )
-        if not private:
-            named = named.where(AccountIdentity.is_public)
         for identity in await session.scalars(named.order_by(AccountIdentity.id)):
             identities[identity.account_id].append(
-                IdentityDetails(identity.provider, identity.subject, identity.display_name)
+                IdentityDetails(
+                    identity.provider, identity.subject, identity.private_name if private else identity.display_name
+                )
             )
     return {
         account_id: name

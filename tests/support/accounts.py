@@ -222,6 +222,11 @@ class FakeAccountRepository:
         )
         return updated
 
+    async def record_username(self, provider: IdentityProvider, subject: str, username: str) -> None: ...
+
+    async def discord_ids_without_username(self) -> Sequence[int]:
+        return ()
+
     async def set_identity_avatar_key(self, account_id: int, identity_id: int, avatar_key: str | None) -> None:
         self.avatar_keys[(account_id, identity_id)] = avatar_key
 
