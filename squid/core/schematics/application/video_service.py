@@ -177,5 +177,5 @@ def _status(job: SchematicJobSnapshot) -> VideoStatus:
         status=state,
         expires_at=job.expires_at.format_iso() if job.expires_at is not None else None,
         error=job.error_kind if state == "failed" else None,
-        input_candidates=tuple(tuple(position) for position in job.error_context.get("input_candidates", ())),
+        input_candidates=tuple(tuple(position) for position in job.error_context.get("candidates", ())),
     )
