@@ -29,7 +29,6 @@ from squid.bot.voting.members import ReactingMembers
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
 from squid.core.i18n import tr
-from squid.core.locks import KeyedLock
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.domain import CastVoteResult, Voter, VoteRejection, VoteSessionSnapshot
@@ -37,6 +36,7 @@ from squid.runtime import JobHandle
 from squid_i18n import Text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord.delivery import send_to
+from squid_ui.ext.discord.locks import KeyedLock
 
 if TYPE_CHECKING:
     import squid.bot.app
