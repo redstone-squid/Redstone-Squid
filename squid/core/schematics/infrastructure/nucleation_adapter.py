@@ -566,7 +566,7 @@ def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Sch
         structure = decode_java_structure(data, limits)
         schematic = nucleation.Schematic.create("Java Structure")
         schematic.set_source_data_version(structure.data_version)
-        # set_block_with_nbt and add_entity drop every value that is not a string, so pass text NBT instead.
+        # add_entity drops all NBT, and set_block_with_nbt does once any value is not a string, so pass text NBT.
         for block in structure.blocks:
             schematic.set_block_from_string(*block.position, block.state)
             if block.nbt is not None:
