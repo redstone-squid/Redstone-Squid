@@ -30,7 +30,8 @@ favourites, records, search, collections and the Builds review queue.
 `Ctrl+K` focuses the header's search field, which shows its results below it. When the field is
 hidden or scrolled away, the same search opens in a dialog, as it does from the search icon on
 narrower screens. Enter always opens the full results, except that `#1234` opens that build.
-The field is a plain form, so it works before its script loads. It lists recent builds and records, what this page's keys do, and every page the visitor can
+Escape goes back to where the visitor was. The field is a plain form, so it works before its
+script loads. It lists recent builds and records, what this page's keys do, and every page the visitor can
 open. Recent pages are public ones only, kept in `localStorage`.
 Signing out clears them and the saved list.
 

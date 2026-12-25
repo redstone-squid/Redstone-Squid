@@ -8,10 +8,10 @@ const ignore = () => undefined;
 
 const SEARCH_FIELD = "[data-quick-search] input[type=search]";
 
-function openPanel(field: HTMLInputElement): void {
+function openPanel(field: HTMLInputElement, previous?: Element | null): void {
   if (quickSearchProps === undefined) return;
   void import("@/features/catalogue/quick-search").then(({ showSearchPanel }) => {
-    showSearchPanel(quickSearchProps, field);
+    showSearchPanel(quickSearchProps, field, previous);
   }, ignore);
 }
 
@@ -36,9 +36,9 @@ function openSearch(): void {
 
 document.addEventListener("focusin", ({ target, relatedTarget }) => {
   if (!(target instanceof HTMLInputElement) || !target.matches(SEARCH_FIELD)) return;
-  // Coming back from the results must not reopen them after Escape.
+  // Coming back from the results is still the same search.
   if (relatedTarget instanceof Node && target.closest("search")?.contains(relatedTarget)) return;
-  openPanel(target);
+  openPanel(target, relatedTarget instanceof Element ? relatedTarget : null);
 });
 
 document.addEventListener("keydown", (event) => {

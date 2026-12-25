@@ -1,14 +1,15 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { on } from "svelte/events";
-  import type { Destination } from "@/ui/lib/hotkeys";
+  import { returnFocus, type Destination } from "@/ui/lib/hotkeys";
   import AnchoredPanel from "@/ui/overlays/AnchoredPanel.svelte";
   import QuickSearchResults, { openNumberedBuild } from "./QuickSearchResults.svelte";
 
   /**
    * Results under the header's search `field`, which the server renders and which submits to the
    * search page by itself. The panel is mounted inside `root`, the search landmark around the
-   * field, and closes when focus leaves it. Typing reopens it after Escape.
+   * field, and closes when focus leaves it. Escape goes back to
+   * the element focused before the search.
    */
   type Props = {
     commands: Destination[];
@@ -20,8 +21,12 @@
   let open = $state(false);
   let text = $state("");
 
-  export function show(): void {
+  let from: Element | null = null;
+
+  /** Omit `previous`, the element focused before the field, when the field already had focus. */
+  export function show(previous?: Element | null): void {
     if (document.activeElement !== field) return;
+    if (previous !== undefined) from = previous;
     text = field.value;
     open = true;
   }
@@ -34,8 +39,12 @@
 
   $effect(() => {
     const listeners = [
-      on(field, "input", show),
-      on(field, "click", show),
+      on(field, "input", () => {
+        show();
+      }),
+      on(field, "click", () => {
+        show();
+      }),
       on(root, "submit", (event) => {
         openNumberedBuild(event, field.value);
       }),
@@ -43,8 +52,9 @@
         if (!open || event.key !== "Escape" || event.isComposing) return;
         // Keeps the text, which Escape would otherwise clear, and the menu around the field.
         event.preventDefault();
-        field.focus();
         open = false;
+        field.focus();
+        returnFocus(field, from);
       }),
       on(root, "focusout", ({ relatedTarget }) => {
         // Switching to another window also takes focus, but only until the visitor returns.

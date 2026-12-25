@@ -2,7 +2,7 @@ import { mount, unmount, type ComponentProps } from "svelte";
 import QuickSearchDialog from "./QuickSearchDialog.svelte";
 import QuickSearchPanel from "./QuickSearchPanel.svelte";
 
-type Shown = { show: () => void };
+type Shown = { show: (previous?: Element | null) => void };
 type DialogProps = ComponentProps<typeof QuickSearchDialog>;
 
 let dialog: { show: (trigger?: HTMLElement) => void } | undefined;
@@ -17,8 +17,15 @@ export function showSearchDialog(props: string, trigger: Element | null): void {
   dialog.show(trigger instanceof HTMLElement ? trigger : undefined);
 }
 
-/** Show results under the header's `field`, if it still has focus. */
-export function showSearchPanel(props: string, field: HTMLInputElement): void {
+/**
+ * Show results under the header's `field`, if it still has focus. Escape returns to `previous`,
+ * the element focused before it; omit that when the field already had focus.
+ */
+export function showSearchPanel(
+  props: string,
+  field: HTMLInputElement,
+  previous?: Element | null,
+): void {
   const target = field.closest("search");
   if (target === null) return;
   // Updating a page in place can replace the header.
@@ -30,5 +37,5 @@ export function showSearchPanel(props: string, field: HTMLInputElement): void {
     }) as Shown;
     panel = { field, shown };
   }
-  panel.shown.show();
+  panel.shown.show(previous);
 }

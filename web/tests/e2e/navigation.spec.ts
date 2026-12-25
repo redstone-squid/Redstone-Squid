@@ -77,9 +77,9 @@ test("reaches pages and actions by keyboard until single-letter shortcuts are tu
   await expect(page.getByRole("searchbox").first()).toBeFocused();
   await page.keyboard.type("gr");
   await expect(page).toHaveURL("/builds/1");
-  // On a phone the field is in a dialog, since the header's is in a closed menu.
+  // Escape leaves the field, so the next letters are shortcuts again.
   await page.keyboard.press("Escape");
-  await page.getByRole("heading", { level: 1 }).click();
+  await expect(page.locator("input:focus")).toHaveCount(0);
   await page.keyboard.press("g");
   await page.keyboard.press("n");
   await expect(page).toHaveURL("/notifications");

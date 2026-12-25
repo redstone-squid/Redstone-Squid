@@ -77,13 +77,37 @@ function moveThroughList(step: 1 | -1): boolean {
   return links.length > 0;
 }
 
+/** Leave `field` for the element focused before it, so single-letter shortcuts work again. */
+export function returnFocus(field: HTMLElement, from: Element | null): void {
+  field.blur();
+  if (from instanceof HTMLElement && from !== document.body) from.focus({ preventScroll: true });
+}
+
+/** Focus the page's own search field. Escape goes back to where the visitor was. */
 function focusSearch(): boolean {
   const field = [...document.querySelectorAll<HTMLInputElement>("main input[type=search]")].find(
     isVisible,
   );
-  field?.focus();
-  field?.select();
-  return field !== undefined;
+  if (field === undefined) return false;
+  const from = document.activeElement;
+  field.focus();
+  field.select();
+  // On the window, so that a list of suggestions can close first.
+  const leave = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+    // Browsers that clear a search field on Escape would drop the listing's search.
+    event.preventDefault();
+    returnFocus(field, from);
+  };
+  window.addEventListener("keydown", leave);
+  field.addEventListener(
+    "blur",
+    () => {
+      window.removeEventListener("keydown", leave);
+    },
+    { once: true },
+  );
+  return true;
 }
 
 /** List where each letter after `g` goes. Screen readers get the same list from the help dialog. */
