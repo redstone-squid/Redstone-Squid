@@ -117,15 +117,14 @@ class Router[BotT: discord.Client]:
         if self.namespace is not None and group._segments[0] != self.namespace:
             message = f"route group {group.prefix!r} does not belong to router namespace {self.namespace!r}"
             raise ValueError(message)
-        pending: list[Route] = []
-        existing = self._defined_routes()
+        existing = list(self._defined_routes())
         for candidate_group in group._walk():
             for route in candidate_group._definitions:
-                collision = next((other for other in (*existing, *pending) if route.overlaps(other)), None)
+                collision = next((other for other in existing if route.overlaps(other)), None)
                 if collision is not None:
                     message = f"route {route.format!r} overlaps the included route {collision.format!r}"
                     raise ValueError(message)
-                pending.append(route)
+                existing.append(route)
         self._groups.append(group)
         group._attach(self)
 
@@ -174,12 +173,7 @@ class Router[BotT: discord.Client]:
         return tuple(handle._registration for handle in self._handles())
 
     def _all_groups(self) -> tuple[RouteGroup[BotT], ...]:
-        seen: list[RouteGroup[BotT]] = []
-        for root in self._groups:
-            for group in root._walk():
-                if group not in seen:
-                    seen.append(group)
-        return tuple(seen)
+        return tuple(dict.fromkeys(group for root in self._groups for group in root._walk()))
 
     def _middleware_for(self, group: RouteGroup[BotT] | None) -> tuple[Middleware[BotT], ...]:
         """Router middleware followed by the matched group's inherited middleware."""
