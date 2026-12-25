@@ -1609,6 +1609,8 @@ build-edit-history-fields = Edit build fields
 
 build-edit-history-save = Save build changes
 
+build-edit-links-account = **Links credit**: { $credit } → { $account }
+
 build-edit-record-eligible = Eligible for records
 
 build-edit-record-eligible-help = Clear this for joke builds. Staff review changes to eligibility.

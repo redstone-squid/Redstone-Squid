@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence, Set
-from typing import TYPE_CHECKING, final, override
+from typing import TYPE_CHECKING, cast, final, override
 
 import discord
 
@@ -13,7 +13,9 @@ from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
 from squid.core.accounts.domain import IdentityProvider
+from squid.core.builds.domain.credits import read_credits
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
+from squid.core.errors import JSONValue
 from squid.core.i18n import tr
 from squid.core.posts.domain import ResourceKind
 from squid.core.voting.domain import (
@@ -92,6 +94,17 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if isinstance(outcome, TaskFailure) and not isinstance(outcome.error, discord.Forbidden):
                 logger.warning("Failed to add a vote reaction", exc_info=outcome.error)
 
+    async def _nominations(self, target: BuildEditVoteTarget) -> list[tuple[str, str]]:
+        """The credits a proposed edit would link to an account, each with that account's public name."""
+        credits = next((after for field, _, after in target.changes if field == "credits"), [])
+        accounts = self.bot.current_application().accounts
+        nominations: list[tuple[str, str]] = []
+        for credit in read_credits(cast(JSONValue, credits)):
+            if (public_id := credit.proposed_account_id) is not None:
+                profile = await accounts.get_public_profile(public_id)
+                nominations.append((credit.name, (profile and profile.name) or str(public_id)))
+        return nominations
+
     async def _build_review(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         target = snapshot.target
         if not isinstance(target, BuildVoteTarget | BuildEditVoteTarget):
@@ -113,13 +126,14 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if target.submission_id and self.bot.notification_site_url
             else None
         )
+        nominations = await self._nominations(target) if isinstance(target, BuildEditVoteTarget) else ()
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
             localization = publication_localization(self.bot, guild_id, locale)
             with localization_scope(localization):
                 if localization not in cards:
                     if isinstance(target, BuildEditVoteTarget):
-                        card = render_build_edit(build, target)
+                        card = render_build_edit(build, target, nominations)
                     elif target.reviewed_revision is not None and target.reviewed_revision != build.revision:
                         # The build changed after review began, which closes this vote; its card stops
                         # describing a revision nobody can see any more.

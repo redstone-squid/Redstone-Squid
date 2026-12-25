@@ -4,15 +4,17 @@ import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/presentation";
 import ListPosition from "@/features/catalogue/ListPosition.svelte";
+import SubmissionNominations from "@/features/catalogue/SubmissionNominations.svelte";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
 import { statusLabel, voteResultLabel } from "@/locales/review";
-import { type SubmissionFailure } from "@/features/submissions/status";
+import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
 import {
+  accountPublicGet,
   submissionRecordPreview,
   submissionsConverse,
   submissionsDecide,
@@ -126,9 +128,15 @@ if (Astro.request.method === "POST") {
     return Astro.redirect(submissionRoute({ id: row.id }).from(Astro.url), 303);
   }
 }
-const [vote, records] = await Promise.all([
+const [vote, records, nominations] = await Promise.all([
   votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
   load(submissionRecordPreview({ client, headers, query, path: { submission_id: row.id } })),
+  Promise.all(
+    nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
+      credit: name,
+      account: await load(accountPublicGet({ client, path: { account_id: accountId } })),
+    })),
+  ),
 ]);
 const historical = reviewSession !== undefined;
 if (historical && vote?.status === "open")
@@ -165,6 +173,7 @@ const schematic = primary
       buildHref={buildRoute({ id: row.build_id }).href()}
     >
       <ListPosition slot="position" />
+      <SubmissionNominations {nominations} />
       <SubmissionRecords preview={records} />
     </SubmissionEdit>
   ) : build ? (

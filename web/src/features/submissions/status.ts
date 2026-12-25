@@ -126,6 +126,18 @@ export function changeRows(changes: SubmissionChange[]) {
   });
 }
 
+/** The credits an edit would link to an account once approved. */
+export function nominatedCredits(changes: SubmissionChange[]) {
+  const after = changes.find(({ field }) => field === "credits")?.after;
+  return (Array.isArray(after) ? after : []).flatMap((credit: unknown) =>
+    isRecord(credit) &&
+    typeof credit.name === "string" &&
+    typeof credit.proposed_account_id === "string"
+      ? [{ name: credit.name, accountId: credit.proposed_account_id }]
+      : [],
+  );
+}
+
 /** Why a decision or a message on the submission page was refused, with what was entered. */
 export type SubmissionFailure = {
   decision?: {

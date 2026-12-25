@@ -3,7 +3,7 @@
 import dataclasses
 import json
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
@@ -107,15 +107,22 @@ def render_build_review(
     return render_payload([post, *vote_controls(snapshot)])
 
 
-def render_build_edit(build: Build, target: BuildEditVoteTarget) -> ui.semantic.Section[ComponentsV2Target, Request]:
+def render_build_edit(
+    build: Build, target: BuildEditVoteTarget, nominations: Sequence[tuple[str, str]] = ()
+) -> ui.semantic.Section[ComponentsV2Target, Request]:
     """Compose a proposed edit: the build it changes, the submitter's reason, then each change.
 
+    `nominations` pairs each credit that approval would link to an account with the account's name.
     Only the change list may shrink; the full diff is on the submission's web page.
     """
     lines = [
         ui.md(t"**{_edit_field_label(field)}**: {before} → {after}")
         for field, before, after in target.changes
         for before, after in [_edit_values(field, before, after)]
+    ]
+    lines += [
+        md_tr(t"build-edit-links-account = **Links credit**: {credit} → {account}")
+        for credit, account in ((user_inline_text(name), user_inline_text(owner)) for name, owner in nominations)
     ]
     reason = (ui.quote(user_inline_text(target.comment)).truncate(),) if target.comment else ()
     return ui.section(
