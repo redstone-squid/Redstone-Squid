@@ -112,7 +112,7 @@ def _reply_view(submission_id: UUID, *, staff: bool) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
     route = staff_reply if staff else reply
     label = tr(t"case-reply-to-submitter = Reply to submitter") if staff else tr(t"case-reply = Reply")
-    view.add_item(discord.ui.Button(label=_plain(label), custom_id=route.to(submission_id=submission_id).route_id))
+    view.add_item(discord.ui.Button(label=_plain(label), custom_id=route.bind(submission_id=submission_id).route_id))
     return view
 
 

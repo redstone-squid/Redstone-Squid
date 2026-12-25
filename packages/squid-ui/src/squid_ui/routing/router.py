@@ -71,8 +71,8 @@ class Endpoint[Context, Meta, **P]:
     def address(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         return self.address_route.build(*args, **kwargs)
 
-    def to(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
-        """Point a control at this endpoint."""
+    def bind(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
+        """Fix the arguments now, for a control that runs this endpoint when used."""
         address = self.address(*args, **kwargs)
         route_id = CONTROL_PREFIX + address
         if len(route_id) > MAX_ROUTE_ID_LENGTH:

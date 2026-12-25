@@ -117,7 +117,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                     ui.action_row(
                         ui.action(
                             tr(t"inference-candidates-open-draft = Open draft"),
-                            DraftEditorScreen.open_draft.to(draft_id=UUID(self.opened)),
+                            DraftEditorScreen.open.bind(draft_id=UUID(self.opened)),
                             key="open-draft",
                         )
                     ),

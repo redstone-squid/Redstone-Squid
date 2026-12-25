@@ -583,19 +583,19 @@ def notification_action(message: NotificationMessage) -> ui.semantic.Action | No
     if message.entry is not None and message.submission_id is not None and message.kind not in STAFF_KINDS:
         return ui.action(
             tr(t"notifications-case-reply-button = Reply"),
-            reply.to(submission_id=message.submission_id),
+            reply.bind(submission_id=message.submission_id),
             key="case-reply",
         )
     if message.draft is not None:
         return ui.action(
             tr(t"notifications-open-draft-button = Open draft"),
-            DraftEditorScreen.open_draft.to(draft_id=message.draft.id),
+            DraftEditorScreen.open.bind(draft_id=message.draft.id),
             key="open-draft",
         )
     if message.build is not None:
         return ui.action(
             tr(t"notifications-open-build = Open build"),
-            BuildBrowseScreen.open_detail.to(build_id=message.build.id),
+            BuildBrowseScreen.open_detail.bind(build_id=message.build.id),
             key="open-build",
         )
     return None

@@ -25,7 +25,7 @@ CONVERTERS: dict[str, Converter] = {
 class RouteRef:
     """A control destination the host's router dispatches, so it still works after a restart.
 
-    `Endpoint.to` and `Route.to` build one with validated arguments. The handler authorizes each press.
+    `Endpoint.bind` and `Route.bind` build one with validated arguments. The handler authorizes each press.
     """
 
     route_id: str
@@ -58,8 +58,8 @@ class Route(RoutePattern):
             raise LayoutInvariantError(message)
         return route_id
 
-    def to(self, /, **params: object) -> RouteRef:
-        """Point a control at this route."""
+    def bind(self, /, **params: object) -> RouteRef:
+        """Fix the parameters now, for a control that goes to this route when used."""
         return RouteRef(self.id(**params))
 
 

@@ -143,7 +143,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 self.account.public_id is not None
                 and ui.action(
                     tr(t"account-view-public-page = View public page"),
-                    CreatorPage.open.to(public_id=self.account.public_id),
+                    CreatorPage.open.bind(public_id=self.account.public_id),
                     key="public_page",
                 ),
                 key="profile-actions",

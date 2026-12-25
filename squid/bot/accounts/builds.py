@@ -98,7 +98,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         )
         if not drafts:
             return (section,)
-        drafts_screen = SavedDraftsScreen.open_drafts.to()
+        drafts_screen = SavedDraftsScreen.open.bind()
         open_drafts = ui.action(tr(t"account-builds-open-drafts = Open drafts"), drafts_screen, key="drafts")
         return (section, ui.action_row(open_drafts))
 
@@ -125,12 +125,12 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             ui.action_row(
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.open.to(public_id=self._public_id),
+                    PortfolioScreen.open.bind(public_id=self._public_id),
                     key="portfolio",
                 ),
                 ui.action(
                     tr(t"account-builds-catalogue = Browse in catalogue"),
-                    BuildBrowseScreen.open_creator_builds.to(public_id=self._public_id),
+                    BuildBrowseScreen.open_creator_builds.bind(public_id=self._public_id),
                     key="builds",
                 ),
             ),

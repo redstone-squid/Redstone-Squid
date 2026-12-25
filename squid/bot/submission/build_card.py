@@ -471,7 +471,7 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
         return ui.actions(
             ui.action(
                 tr(t"attachment-review-open = Review attachments"),
-                review_attachments.to(build_id=build.id),
+                review_attachments.bind(build_id=build.id),
                 key="review",
             ),
             key="attachment-review",
@@ -501,7 +501,7 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
                 actions.append(
                     ui.action(
                         tr(t"build-source-open = Preview original"),
-                        preview_build_source.to(channel_id=source.channel_id, message_id=source.id),
+                        preview_build_source.bind(channel_id=source.channel_id, message_id=source.id),
                         key="preview",
                     )
                 )

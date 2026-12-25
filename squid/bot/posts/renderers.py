@@ -53,17 +53,17 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             bool(build.credits)
             and ui.action(
                 tr(t"build-post-creators = Creators"),
-                BuildCreatorsScreen.open.to(build_id=build.id),
+                BuildCreatorsScreen.open.bind(build_id=build.id),
                 key="creators",
             ),
             ui.action(
                 tr(t"build-post-versions = Works in"),
-                BuildVersionsScreen.open.to(build_id=build.id),
+                BuildVersionsScreen.open.bind(build_id=build.id),
                 key="versions",
             ),
             ui.action(
                 tr(t"build-post-report = Report"),
-                BuildReportScreen.open.to(build_id=build.id),
+                BuildReportScreen.open.bind(build_id=build.id),
                 key="report",
             ),
             key="build-post-actions",

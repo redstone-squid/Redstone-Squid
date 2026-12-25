@@ -136,7 +136,7 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                     ui.action_row(
                         ui.action(
                             truncate_display_text(query, 75),
-                            open_saved_search.to(identifier=identifier),
+                            open_saved_search.bind(identifier=identifier),
                             key=f"search-{identifier}",
                         )
                     )
@@ -274,7 +274,7 @@ def _tag_entry(tag_id: int, tag: CollectionTag) -> AppNode:
         ui.action_row(
             ui.action(
                 tr(t"library-tag-builds = Browse builds"),
-                BuildBrowseScreen.open_tag_builds.to(tag_id=tag_id),
+                BuildBrowseScreen.open_tag_builds.bind(tag_id=tag_id),
                 key=f"tag-{tag_id}",
             )
         ),
@@ -288,7 +288,7 @@ def _creator_entry(person: CollectionPerson) -> AppNode:
         ui.action_row(
             ui.action(
                 tr(t"library-open-creator = Creator page"),
-                CreatorPage.open.to(public_id=person.id),
+                CreatorPage.open.bind(public_id=person.id),
                 key=f"creator-{person.id}",
             )
         ),

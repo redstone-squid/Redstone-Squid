@@ -34,8 +34,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _DESTINATIONS = (
-    (tr(t"open-account = Your account"), AccountWorkspace.open_account.address()),
-    (tr(t"open-drafts = Your drafts"), SavedDraftsScreen.open_drafts.address()),
+    (tr(t"open-account = Your account"), AccountWorkspace.open.address()),
+    (tr(t"open-drafts = Your drafts"), SavedDraftsScreen.open.address()),
     (tr(t"open-builds = Browse builds"), BuildBrowseScreen.open_index.address()),
     (tr(t"open-settings = Your settings"), PersonalSettings.open.address()),
 )

@@ -34,7 +34,7 @@ def versions_action(view: build.View) -> Iterator[ui.semantic.Action]:
     if view.approved:
         yield ui.action(
             tr(t"build-post-versions = Works in"),
-            BuildVersionsScreen.open.to(build_id=view.id),
+            BuildVersionsScreen.open.bind(build_id=view.id),
             key="versions",
         )
 
@@ -43,7 +43,7 @@ def report_action(view: build.View) -> Iterator[ui.semantic.Action]:
     if view.approved:
         yield ui.action(
             tr(t"build-post-report = Report"),
-            BuildReportScreen.open.to(build_id=view.id),
+            BuildReportScreen.open.bind(build_id=view.id),
             key="report",
         )
 

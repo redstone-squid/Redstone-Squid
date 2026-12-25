@@ -31,7 +31,9 @@ async def test_routed_jump_button_opens_form_after_router_recreation(target: Tar
             key="rows",
             page_size=1,
             page=RoutedPage(
-                2, lambda page: RouteRef(f"page:{page}"), jump_route=lambda page, pages: jump.to(page=page, pages=pages)
+                2,
+                lambda page: RouteRef(f"page:{page}"),
+                jump_route=lambda page, pages: jump.bind(page=page, pages=pages),
             ),
         ),
         target=target,

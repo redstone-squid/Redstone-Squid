@@ -70,7 +70,7 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
     ) -> ui.semantic.Action:
         return ui.action(
             cls.label,
-            review_impact.to(build_id=build_id, submission=submission, vote=vote),
+            review_impact.bind(build_id=build_id, submission=submission, vote=vote),
             key="impact",
         )
 

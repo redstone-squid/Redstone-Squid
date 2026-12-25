@@ -48,7 +48,7 @@ class BuildLineage(ui.Reactive):
         if view.approved and (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
             yield ui.action(
                 tr(t"build-lineage-action = Iterations"),
-                LineageScreen.open_detail.to(build_id=view.id),
+                LineageScreen.open.bind(build_id=view.id),
                 key="lineage",
             )
 
@@ -56,7 +56,7 @@ class BuildLineage(ui.Reactive):
         if view.approved and BUILD_SUBMISSION_CREATE in self.grants:
             yield ui.action(
                 tr(t"build-variation-action = Submit a variation"),
-                start_variation.to(build_id=view.id),
+                start_variation.bind(build_id=view.id),
                 key="variation",
             )
 
@@ -77,7 +77,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
 
     @router.route("/builds/{build_id}/lineage")
     @classmethod
-    async def open_detail(cls, request: AppRequest, build_id: int) -> Self:
+    async def open(cls, request: AppRequest, build_id: int) -> Self:
         actor = await request.client.actors.resolve(request, refresh=True)
         app = request.client.application_for(actor)
         build = await app.build_queries.get_public(build_id)
@@ -122,7 +122,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                     ),
                     ui.action(
                         tr(t"lineage-explore = Explore lineage"),
-                        self.open_detail.to(build_id=relative.id),
+                        self.open.bind(build_id=relative.id),
                         key=f"lineage-{relative.id}",
                         in_place=True,
                     ),

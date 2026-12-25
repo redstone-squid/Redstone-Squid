@@ -177,17 +177,17 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
         return
     yield ui.action(
         tr(t"build-records-action = Records"),
-        BuildRecordsScreen.open.to(build_id=view.id),
+        BuildRecordsScreen.open.bind(build_id=view.id),
         key="records",
     )
     yield ui.action(
         tr(t"build-save-action = Save"),
-        SaveBuildScreen.open.to(build_id=view.id),
+        SaveBuildScreen.open.bind(build_id=view.id),
         key="save",
     )
     yield ui.action(
         tr(t"build-similar-action = Similar builds"),
-        similar_builds.to(build_id=view.id),
+        similar_builds.bind(build_id=view.id),
         key="similar",
     )
 

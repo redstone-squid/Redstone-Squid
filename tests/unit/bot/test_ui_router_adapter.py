@@ -32,13 +32,13 @@ async def test_button_and_direct_call_dispatch_the_same_endpoint() -> None:
     routes.mount("votes", vote)
     bot.add_dynamic_items.assert_called_once()
     dispatch_type = bot.add_dynamic_items.call_args.args[0]
-    button = dispatch_type(discord.ui.Button(custom_id=vote.to(build_id=12).route_id))
+    button = dispatch_type(discord.ui.Button(custom_id=vote.bind(build_id=12).route_id))
     clicked = InteractionHarness(user_id=77, client=bot)
     await button.callback(clicked.source)
     # discord.py cannot find a menu item, so the runtime dispatches it.
     chosen = InteractionHarness(user_id=77, client=bot)
     chosen_source: Any = chosen.source
-    chosen_source.data = {"component_type": 26, "custom_id": vote.to(build_id=12).route_id}
+    chosen_source.data = {"component_type": 26, "custom_id": vote.bind(build_id=12).route_id}
     chosen_source.message = MagicMock(components=[], flags=discord.MessageFlags(components_v2=True))
     await bot.ui.dispatch_unmatched_control(chosen_source)
     direct = InteractionHarness(user_id=77, client=bot)
@@ -70,7 +70,7 @@ async def test_screen_endpoint_is_delivered_without_a_forwarding_route() -> None
     routes.mount("screens", RoutedScreen.open)
     dispatch_type = bot.add_dynamic_items.call_args.args[0]
     clicked = InteractionHarness(user_id=77, client=bot)
-    await dispatch_type(discord.ui.Button(custom_id=RoutedScreen.open.to().route_id)).callback(clicked.source)
+    await dispatch_type(discord.ui.Button(custom_id=RoutedScreen.open.bind().route_id)).callback(clicked.source)
     clicked.response.send_message.assert_awaited_once()
     assert len(router.endpoints()) == 1
 
@@ -153,13 +153,13 @@ async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool, mo
         monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
 
     pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
-    await dispatch_type(discord.ui.Button(custom_id=Page.open.to(missing=True).in_place().route_id)).callback(
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.bind(missing=True).in_place().route_id)).callback(
         pressed.source
     )
     assert (len(pressed.edits), len(pressed.sends), first.root.finished) == (0, 1, False)
 
     pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
-    await dispatch_type(discord.ui.Button(custom_id=Page.open.to().in_place().route_id)).callback(pressed.source)
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.bind().in_place().route_id)).callback(pressed.source)
     await first.root.wait()
     assert (len(pressed.edits), len(pressed.sends), len(pressed.deletions)) == (1, 0, 0)
     assert (opened.edits, opened.deletions) == ([], [])

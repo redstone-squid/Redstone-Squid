@@ -170,7 +170,7 @@ class Roster[ContextT = object]:
     """Lay out a placement: one section per slot with its members and join control, then the waitlist.
 
     ``on_join`` receives the slot key. For a card that must keep working after a restart,
-    pass ``routes`` instead: one ``endpoint.to(...)`` per slot key. With neither, slots have no join
+    pass ``routes`` instead: one ``endpoint.bind(...)`` per slot key. With neither, slots have no join
     control. Members of a long slot continue onto later pages under the repeated slot
     heading, with the join control repeated too. Pass the active chrome,
     ``ui.use(ui.chrome.current, default=ui.chrome.default)`` in a component, to localize

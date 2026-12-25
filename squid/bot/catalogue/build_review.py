@@ -47,7 +47,7 @@ class BuildReview(ui.Reactive):
         if access is not EditAccess.NONE:
             yield ui.action(
                 tr(t"bot-submission-build-browse-edit = Edit"),
-                build_controls.edit_build.to(build_id=view.id),
+                build_controls.edit_build.bind(build_id=view.id),
                 key="edit",
             )
 
@@ -77,7 +77,7 @@ class BuildReview(ui.Reactive):
                 on_submit=partial(self._reject, view.id, view.build.revision),
             )
         if BUILD_SUBMISSION_DISCUSS in self.grants:
-            yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.to(build_id=view.id), key="discuss")
+            yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.bind(build_id=view.id), key="discuss")
 
     async def _request(self, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
         prompt = ui.section(

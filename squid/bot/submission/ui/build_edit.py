@@ -435,7 +435,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ui.actions(
                 ui.action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
-                    build_controls.recover_build_editor.to(build_id=self._build_id, session=self.session_id),
+                    build_controls.recover_build_editor.bind(build_id=self._build_id, session=self.session_id),
                     key="restart",
                     in_place=True,
                 ),
@@ -498,7 +498,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             actions.append(
                 ui.action(
                     tr(t"build-editor-change-kind = Change kind"),
-                    BuildCategoryEditor.open.to(build_id=self._build_id),
+                    BuildCategoryEditor.open.bind(build_id=self._build_id),
                     key="change-kind",
                     available=not has_changes,
                 )

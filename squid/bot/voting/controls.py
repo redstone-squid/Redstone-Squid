@@ -63,7 +63,7 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
     """
     controls = []
     if snapshot.is_open and snapshot.is_anonymous:
-        controls.append(ui.action(tr(t"vote-controls-mine = My vote"), my_vote.to(), key="mine"))
+        controls.append(ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine"))
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
@@ -71,7 +71,7 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
         controls.append(
             ui.action(
                 tr(t"vote-controls-discuss = Discuss"),
-                discuss_submission.to(submission_id=target.submission_id),
+                discuss_submission.bind(submission_id=target.submission_id),
                 key="discuss",
             )
         )
@@ -79,7 +79,7 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
         controls.append(
             ui.action(
                 tr(t"bot-voting-controls-close-poll = Close poll"),
-                close_poll.to(),
+                close_poll.bind(),
                 key="close",
             )
         )
@@ -114,7 +114,7 @@ async def my_vote(request: AppRequest) -> None:
     choice = option_name(snapshot, selection.option_id)
     withdraw = ui.action(
         tr(t"vote-mine-withdraw = Withdraw vote"),
-        withdraw_vote.to(vote_session_id=snapshot.id),
+        withdraw_vote.bind(vote_session_id=snapshot.id),
         key="withdraw",
         tone=ui.Tone.DANGER,
     )
@@ -160,7 +160,7 @@ async def close_poll(request: AppRequest) -> None:
     assert snapshot.poll is not None
     confirm = ui.action(
         tr(t"bot-voting-controls-close-poll = Close poll"),
-        confirm_close_poll.to(vote_session_id=snapshot.id),
+        confirm_close_poll.bind(vote_session_id=snapshot.id),
         key="confirm",
         tone=ui.Tone.DANGER,
     )

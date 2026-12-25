@@ -183,10 +183,10 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             ui.action_row(
                 ui.action(
                     tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
-                    BuildBrowseScreen.open_detail.to(build_id=key),
+                    BuildBrowseScreen.open_detail.bind(build_id=key),
                     key=f"view-{key}",
                 ),
-                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.to(build_id=key), key=f"edit-{key}"),
+                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.bind(build_id=key), key=f"edit-{key}"),
                 can_edit
                 and self.site is not None
                 and (queue in {Queue.NOTES, Queue.CONFLICT} or bool(build.extra_info.get("attachment_failures")))
@@ -199,7 +199,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                 and bool(build.extra_info.get("attachment_failures"))
                 and ui.action(
                     tr(t"moderation-media-fix = Fix attachments"),
-                    review_attachments.to(build_id=key),
+                    review_attachments.bind(build_id=key),
                     key=f"files-{key}",
                 ),
                 *(
@@ -221,11 +221,11 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             actions=(
                 ui.action(tr(t"moderation-refresh = Refresh"), self._refresh, key="refresh"),
                 REPORT_LIST in self.grants
-                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.to(), key="reports"),
+                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.bind(), key="reports"),
                 BUILD_SUBMISSION_EDIT in self.grants
                 and ui.action(
                     tr(t"moderation-drafts = Drafts to correct"),
-                    SavedDraftsScreen.open_drafts.to(inbox=True),
+                    SavedDraftsScreen.open.bind(inbox=True),
                     key="drafts",
                 ),
             ),
@@ -292,7 +292,7 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
             return (ui.note(tr(t"moderation-cancelled = Merge cancelled.")),)
         view = ui.action(
             tr(t"moderation-inspect = Open #{keep}"),
-            BuildBrowseScreen.open_detail.to(build_id=keep),
+            BuildBrowseScreen.open_detail.bind(build_id=keep),
             key="inspect",
         )
         if self.done:
@@ -308,7 +308,7 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
                 view,
                 ui.action(
                     tr(t"moderation-duplicate-open = Open #{duplicate}"),
-                    BuildBrowseScreen.open_detail.to(build_id=duplicate),
+                    BuildBrowseScreen.open_detail.bind(build_id=duplicate),
                     key="inspect-duplicate",
                 ),
             ),

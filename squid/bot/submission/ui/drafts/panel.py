@@ -151,7 +151,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
 
     @router.route("/drafts/{draft_id}")
     @classmethod
-    async def open_draft(
+    async def open(
         cls, request: AppRequest, draft_id: UUID, session: UUID | None = None
     ) -> Self | DraftRecoveryScreen | None:
         """Open one of the opener's drafts."""
@@ -193,7 +193,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ui.actions(
                     ui.action(
                         tr(t"draft-editor-reopen = Reopen draft"),
-                        DraftEditorScreen.open_draft.to(draft_id=ws.draft_id, session=self.session_id),
+                        DraftEditorScreen.open.bind(draft_id=ws.draft_id, session=self.session_id),
                         key="reopen",
                         in_place=True,
                     ),
@@ -367,7 +367,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     ui.actions(
                         ui.action(
                             tr(t"draft-editor-edit-build = Edit build"),
-                            build_controls.edit_build.to(build_id=ws.result.result.build_id, session=self.session_id),
+                            build_controls.edit_build.bind(build_id=ws.result.result.build_id, session=self.session_id),
                             key="edit_build",
                         ),
                         key="draft-done-actions",

@@ -150,7 +150,7 @@ def action[ContextT = object](
 ) -> Action[ContextT]:
     """Show a command such as Save that runs a callback or goes to an endpoint.
 
-    Pass a callback to change the screen the button is on. Pass ``endpoint.to(...)`` to go
+    Pass a callback to change the screen the button is on. Pass ``endpoint.bind(...)`` to go
     somewhere else or to keep working after this screen closes. An endpoint sees none of the
     screen's state, checks permission itself, and takes none of the callback options below.
     What it opens appears separately unless ``in_place`` asks for it where the button is.
@@ -381,7 +381,7 @@ def choices[ContextT = object](
     then prefer buttons laid out in those rows. With ``on_change`` alone the selection
     stays empty, so each pick acts as a command.
 
-    ``on_change`` can also be ``endpoint.to(...)``, whose handler reads the picked keys from
+    ``on_change`` can also be ``endpoint.bind(...)``, whose handler reads the picked keys from
     the interaction. Such a menu must fit the target's option limit, because it has no pages.
     """
     collected = _collect(entries, (Choice, ChoiceRow))

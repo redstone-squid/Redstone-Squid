@@ -78,14 +78,14 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
             ui.actions(
                 ui.action(
                     tr(t"account-workspace-account = Account"),
-                    AccountWorkspace.open_account.to(),
+                    AccountWorkspace.open.bind(),
                     key="account",
                     in_place=True,
                 ),
                 self.show_server
                 and ui.action(
                     tr(t"bot-settings-view-server-settings = Server settings"),
-                    open_server_settings.to(),
+                    open_server_settings.bind(),
                     key="server-settings",
                     in_place=True,
                 ),
@@ -248,5 +248,5 @@ async def open_server_settings(request: AppRequest) -> SettingsPanel:
         guild=guild,
         grants=await Grants.load(request, *SERVER_GRANTS),
         owner_guild_id=request.client.owner_server_id,
-        personal_settings=PersonalSettings.open.to(),
+        personal_settings=PersonalSettings.open.bind(),
     )

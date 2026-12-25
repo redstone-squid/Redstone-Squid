@@ -106,7 +106,7 @@ class ImpersonationCommands(Cog[RedstoneSquid]):
         options={"session": _SESSION, "draft": _DRAFT},
     )
     async def draft(self, request: Request[Self, RedstoneSquid], session: str, draft: str) -> CommandResult:
-        return await DraftEditorScreen.open_draft(request, _uuid(draft), session=_uuid(session))
+        return await DraftEditorScreen.open(request, _uuid(draft), session=_uuid(session))
 
     @group.command(
         name=tr(t"impersonation-command-build = build"),

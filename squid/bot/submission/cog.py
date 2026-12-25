@@ -457,7 +457,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         BuildRecordsScreen.open,
         review_impact,
         start_variation,
-        LineageScreen.open_detail,
+        LineageScreen.open,
         BuildBrowseScreen.open_index,
         BuildBrowseScreen.open_detail,
         BuildBrowseScreen.open_creator_builds,
@@ -471,9 +471,9 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         edit_build,
         recover_build_editor,
         reopen_revision,
-        DraftEditorScreen.open_draft,
+        DraftEditorScreen.open,
         reopen_inference,
-        SavedDraftsScreen.open_drafts,
+        SavedDraftsScreen.open,
     )
 
 

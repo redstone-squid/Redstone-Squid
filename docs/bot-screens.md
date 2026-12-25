@@ -95,7 +95,7 @@ already see the result elsewhere. `request.respond` would leave the old prompt a
 
 ```python
 ui.action(tr(t"... = Refresh"), self._refresh, key="refresh")
-ui.action(tr(t"... = Edit"), edit_build.to(build_id=12), key="edit")
+ui.action(tr(t"... = Edit"), edit_build.bind(build_id=12), key="edit")
 ```
 
 Pass a method when the press changes this screen. It can use the screen's state, and stops working
@@ -197,12 +197,15 @@ in the query string when changed. A named optional fragment parameter, such as
 `@router.route("/account", fragment="tab")`, produces `/account#builds`. Integers
 are positive IDs. Routes also accept booleans, UUIDs and string literals. Optional parameters default to `None`.
 
+Name a screen's main endpoint `open`. Use a longer verb, such as `open_tag_builds`, when it has several,
+and name standalone endpoints after what they do, such as `edit_build`.
+
 Use the decorated method to open the screen directly or construct a link.
 
 ```python
 await BuildBrowseScreen.open_detail(request, build_id=12)
 address = BuildBrowseScreen.open_detail.address(build_id=12)  # /builds/12
-destination = BuildBrowseScreen.open_detail.to(build_id=12)  # for ui.action
+destination = BuildBrowseScreen.open_detail.bind(build_id=12)  # for ui.action
 router = request.client.ui_router
 await router.dispatch(request, address)
 ```

@@ -23,7 +23,7 @@ class BuildIndexingStickyMessage(StickyMessage):
                 ui.actions(
                     ui.action(
                         tr(t"discord-indexing-manage = Manage automatic indexing"),
-                        PersonalSettings.open.to(tab="indexing"),
+                        PersonalSettings.open.bind(tab="indexing"),
                         key="manage",
                         tone=ui.Tone.INFO,
                     ),

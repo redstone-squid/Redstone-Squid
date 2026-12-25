@@ -97,7 +97,7 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
             origin=SubmissionOrigin.DISCORD,
         )
         self.created = True
-        await DraftEditorScreen.open_draft(request, draft_id=draft.snapshot.id)
+        await DraftEditorScreen.open(request, draft_id=draft.snapshot.id)
 
 
 @router.route("/builds/{build_id}/variation")

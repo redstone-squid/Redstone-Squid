@@ -52,7 +52,7 @@ def tally[ContextT = object](
 ) -> Stack[RenderTarget, ContextT]:
     """Show one count per option, such as votes for each build in a poll.
 
-    ``on_vote`` takes a callback or ``endpoint.to(...)``. With a callback the picker opens at
+    ``on_vote`` takes a callback or ``endpoint.bind(...)``. With a callback the picker opens at
     the first vote and preserves votes on other pages. With an endpoint it must fit one menu. Optional bars show shares of votes.
     Pass ``total`` to display turnout and measure each share against that
     many voters, including when a voter can pick multiple options.

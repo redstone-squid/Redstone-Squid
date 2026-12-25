@@ -42,7 +42,7 @@ class VerifyCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT], name="verify"):
     )
     async def account(self, request: Request[Self, BotT]) -> CommandResult:
         """Open your account workspace."""
-        return await AccountWorkspace.open_account(request)
+        return await AccountWorkspace.open(request)
 
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -135,7 +135,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid):
     await bot.add_cog(VerifyCog(bot))
     bot.ui_router.mount(
         __name__,
-        AccountWorkspace.open_account,
+        AccountWorkspace.open,
         CreatorPage.open,
         PortfolioScreen.open,
         PortfolioScreen.credited,

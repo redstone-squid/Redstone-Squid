@@ -139,7 +139,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     @router.route("/account", fragment="tab")
     @classmethod
-    async def open_account(cls, request: AppRequest, tab: AccountTab | None = None) -> Self:
+    async def open(cls, request: AppRequest, tab: AccountTab | None = None) -> Self:
         """Open the opener's account, at `tab` when they can use it."""
         screen = await cls.create(request)
         if tab is not None:
@@ -237,7 +237,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"personal-settings = Personal settings"),
                     # Settings open beside a profile being edited, so unsaved answers survive.
-                    PersonalSettings.open.to(),
+                    PersonalSettings.open.bind(),
                     key="settings",
                     in_place=not editing_profile,
                 ),
