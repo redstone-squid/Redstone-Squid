@@ -54,6 +54,7 @@ PENDING = ui.Role("build.pending", base=ui.Tone.WARNING, marker="⏳ ")
 APPROVED = ui.Role("build.approved", base=ui.Tone.SUCCESS)
 REJECTED = ui.Role("build.rejected", base=ui.Tone.DANGER)
 
+_NAME_MAX_CHARACTERS = 500
 _SPONSOR_CREDIT_MAX_CHARACTERS = 255
 _SPONSOR_WEBSITE_MAX_CHARACTERS = 512
 _EVIDENCE_FIELD_MAX_CHARACTERS = 1_000
@@ -243,9 +244,9 @@ def build_card(
     iteration_note = user_inline_text(str(build.iteration_note))
     return ui.section(
         # A creator's name heads the card, so the whole catalogue name moves under it.
-        ui.note(user_inline_text(name.inline))
+        ui.note(_card_name(name.inline))
         if name.distinct(build.display_name)
-        else ui.note(user_inline_text(heading.second_line))
+        else ui.note(_card_name(heading.second_line))
         if heading.second_line
         else None,
         restrictions and ui.paragraph(restrictions),
@@ -275,10 +276,15 @@ def build_card(
         if build.ai_generated
         else None,
         *_build_source(build, web_url),
-        title=ui.heading(build_label(build, formal=True, render_name=user_inline_text)),
+        title=ui.heading(build_label(build, formal=True, render_name=_card_name)),
         accent=_status_tone(build.submission_status, build_id=build.id),
         thumbnail=thumbnail,
     )
+
+
+def _card_name(name: str) -> Text:
+    """A catalogue name, shortened when dozens of tags would leave no room for the rest of the card."""
+    return user_inline_text(truncate_display_text(name, _NAME_MAX_CHARACTERS))
 
 
 def _field_section(title: Text, *fields: ui.semantic.Field) -> ui.LayoutNode[ComponentsV2Target, Request] | None:

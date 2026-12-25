@@ -94,6 +94,9 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             except discord.Forbidden:
                 logger.debug("Missing permission to autoreact on a starboard post")
                 return
+            except discord.HTTPException:
+                # Such as a deleted custom emoji. Raising would leave the sent mirror unrecorded, so it never updates.
+                logger.warning("Failed to add a starboard reaction", exc_info=True)
 
     async def _channel(self, channel_id: int) -> GuildMessageable | None:
         channel = await self.bot.get_or_fetch_messageable_channel(channel_id)
