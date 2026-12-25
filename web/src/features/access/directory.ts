@@ -36,6 +36,26 @@ export class AccessDirectory {
     return m.accessDiscordRole({ id });
   }
 
+  /**
+   * Roles the viewer could include in `role`: those they can give out, except itself, one it
+   * includes already, one that includes it, or one from another server.
+   */
+  includable(role: RoleDetail): RoleDetail[] {
+    const reaches = (from: RoleDetail): boolean =>
+      from.id === role.id ||
+      from.included_role_ids.some((id) => {
+        const next = this.role(id);
+        return next !== undefined && reaches(next);
+      });
+    return this.roles.filter(
+      (other) =>
+        other.can_assign &&
+        !reaches(other) &&
+        !role.included_role_ids.includes(other.id) &&
+        (other.guild_id === null || other.guild_id === role.guild_id),
+    );
+  }
+
   /** What decided, such as "From Trusted through @Builders". */
   source({ reason, allowed, trace }: DecisionDetail, subject?: PermissionsSubjectResponse): string {
     if (reason === "owner") return m.accessSourceOwner();

@@ -153,6 +153,7 @@ const FIELDS = [
   "subject",
   "who",
   "role",
+  "other",
   "pattern",
   "effect",
   "scope",
@@ -165,7 +166,13 @@ const FIELDS = [
 type ChangeFields = Record<(typeof FIELDS)[number], string>;
 
 /** Changes with something to fill in. The rest go straight to their review. */
-const FORMS: ReadonlySet<ChangeKind> = new Set(["assign", "grant", "pattern-add", "rank"]);
+const FORMS: ReadonlySet<ChangeKind> = new Set([
+  "assign",
+  "grant",
+  "pattern-add",
+  "include-add",
+  "rank",
+]);
 
 /**
  * One change to someone's access or to a role, on its way from the form through the review to
@@ -188,7 +195,12 @@ export async function loadAccessChange(context: Context) {
   const from = fields.from === "" ? accessRoute.href() : returnPath(fields.from);
 
   const role = access.roles.find((item) => String(item.id) === fields.role);
-  if (fields.role !== "" && role === undefined) throw new ApiError(404);
+  const other = access.roles.find((item) => String(item.id) === fields.other);
+  for (const [value, found] of [
+    [fields.role, role],
+    [fields.other, other],
+  ] as const)
+    if (value !== "" && found === undefined) throw new ApiError(404);
   const picking = fields.subject === "" && (kind === "assign" || kind === "grant");
   let candidates: FoundSubject[] = [];
   let failure: string | null = null;
@@ -268,6 +280,7 @@ export async function loadAccessChange(context: Context) {
     fields,
     from,
     role: role ?? null,
+    other: other ?? null,
     subject,
     scope,
     current,
@@ -366,6 +379,17 @@ function buildChanges(
           pattern: form.required("pattern"),
           mode:
             kind === "pattern-remove" ? null : fields.mode === "exclude" ? "exclude" : "include",
+        },
+      ];
+    }
+    case "include-add":
+    case "include-remove": {
+      return [
+        {
+          kind: "role_include",
+          role_id: form.id("role"),
+          other_role_id: form.id("other"),
+          included: kind === "include-add",
         },
       ];
     }

@@ -39,8 +39,10 @@ const history = access.canReadHistory
   : null;
 const { done } = accessRoleRoute.read(Astro.url);
 const from = Astro.locals.requestedPath;
-const change = (kind: "assign" | "pattern-add" | "rank" | "delete-role", back = from) =>
-  accessChangeRoute.href({ query: { kind, role: id, from: back } });
+const change = (
+  kind: "assign" | "pattern-add" | "include-add" | "rank" | "delete-role",
+  back = from,
+) => accessChangeRoute.href({ query: { kind, role: id, from: back } });
 ---
 
 <CatalogueLayout title={role.name} noindex>
@@ -104,9 +106,16 @@ const change = (kind: "assign" | "pattern-add" | "rank" | "delete-role", back = 
     </Section>
     <Section title={m.accessPermissions()}>
       {role.can_manage && (
-        <Button slot="actions" size="sm" href={change("pattern-add")} data-form-dialog>
-          {m.accessAddPermission()}
-        </Button>
+        <Fragment slot="actions">
+          {directory.includable(role).length > 0 && (
+            <Button size="sm" variant="quiet" href={change("include-add")} data-form-dialog>
+              {m.accessIncludeRole()}
+            </Button>
+          )}
+          <Button size="sm" href={change("pattern-add")} data-form-dialog>
+            {m.accessAddPermission()}
+          </Button>
+        </Fragment>
       )}
       <RolePatterns {role} {directory} {from} />
       {role.permissions.length > 0 && (

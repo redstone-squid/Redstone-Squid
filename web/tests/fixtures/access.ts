@@ -18,6 +18,7 @@ type State = {
   assignments: AssignmentDetail[];
   grants: GrantDetail[];
   patterns: Map<number, string[]>;
+  included: Map<number, number[]>;
 };
 
 /** What the fixture's `admin` session may do. */
@@ -146,15 +147,20 @@ function matches(pattern: string, node: string): boolean {
 function listRoles(state: State): RoleDetail[] {
   return baseRoles.map((item) => {
     const includes = state.patterns.get(item.id) ?? item.includes;
+    const included = state.included.get(item.id) ?? [];
+    // One level is enough for the fixture's roles.
+    const inherited = baseRoles.filter(({ id }) => included.includes(id));
     return {
       ...item,
       includes,
+      included_role_ids: included,
       permissions: nodes
         .map(({ name }) => name)
         .filter(
           (name) =>
-            includes.some((pattern) => matches(pattern, name)) &&
-            !item.excludes.some((pattern) => matches(pattern, name)),
+            [...includes, ...inherited.flatMap((other) => other.includes)].some((pattern) =>
+              matches(pattern, name),
+            ) && !item.excludes.some((pattern) => matches(pattern, name)),
         ),
     };
   });
@@ -184,6 +190,7 @@ const terms = {
 const start = (): State => ({
   revision: 1,
   patterns: new Map(),
+  included: new Map(),
   assignments: [
     { ...terms, id: 1, role_id: 1, subject: person(ids.ana) },
     { ...terms, id: 2, role_id: 2, subject: person(ids.dee) },
@@ -227,6 +234,7 @@ const history: AuditEntryDetail[] = [
     pattern: null,
     role_id: 3,
     role_slug: "helper",
+    other_role_slug: null,
     scope_guild_id: null,
     scope_guild_name: null,
     effect: null,
@@ -242,6 +250,7 @@ const history: AuditEntryDetail[] = [
     pattern: "vote.poll.cast",
     role_id: null,
     role_slug: null,
+    other_role_slug: null,
     scope_guild_id: null,
     scope_guild_name: null,
     effect: "deny",
@@ -341,6 +350,12 @@ function apply(state: State, changes: Change[]): State {
           expires_at: change.expires_at ?? null,
           reason: change.reason ?? null,
         });
+    } else if (change.kind === "role_include") {
+      const current = next.included.get(change.role_id) ?? [];
+      next.included.set(change.role_id, [
+        ...current.filter((id) => id !== change.other_role_id),
+        ...(change.included ? [change.other_role_id] : []),
+      ]);
     } else if (change.kind === "role_pattern") {
       const current = listRoles(next).find((item) => item.id === change.role_id)?.includes ?? [];
       next.patterns.set(change.role_id, [

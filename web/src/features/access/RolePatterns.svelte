@@ -19,16 +19,36 @@
   ]);
 </script>
 
+{#snippet remove(
+  name: string,
+  change: { kind: "pattern-remove"; pattern: string } | { kind: "include-remove"; other: number },
+)}
+  {#if role.can_manage}
+    <Button
+      size="xs"
+      variant="quiet"
+      href={accessChangeRoute.href({ query: { ...change, role: role.id, from } })}
+      data-form-dialog
+      aria-label={m.accessRemoveNamed({ name })}>{m.accessRemove()}</Button
+    >
+  {/if}
+{/snippet}
+
 {#if patterns.length + role.included_role_ids.length === 0}
   <Text tone="muted">{m.accessNone()}</Text>
 {:else}
   <List surface divided label={m.accessPermissions()}>
     {#each role.included_role_ids as id (id)}
+      {@const name = directory.role(id)?.name ?? m.accessRoleUnknown()}
       <ListItem
         density="compact"
-        title={m.accessIncludesRole({ role: directory.role(id)?.name ?? m.accessRoleUnknown() })}
+        title={m.accessIncludesRole({ role: name })}
         href={accessRoleRoute({ id }).href()}
-      />
+      >
+        {#snippet trailing()}
+          {@render remove(name, { kind: "include-remove", other: id })}
+        {/snippet}
+      </ListItem>
     {/each}
     {#each patterns as { pattern, excluded } (`${pattern}:${excluded}`)}
       {@const node = directory.node(pattern)}
@@ -42,17 +62,7 @@
           {#if excluded}<Badge tone="danger">{m.accessExclude()}</Badge>{/if}
         {/snippet}
         {#snippet trailing()}
-          {#if role.can_manage}
-            <Button
-              size="xs"
-              variant="quiet"
-              href={accessChangeRoute.href({
-                query: { kind: "pattern-remove", role: role.id, pattern, from },
-              })}
-              data-form-dialog
-              aria-label={m.accessRemoveNamed({ name: pattern })}>{m.accessRemove()}</Button
-            >
-          {/if}
+          {@render remove(pattern, { kind: "pattern-remove", pattern })}
         {/snippet}
       </ListItem>
     {/each}

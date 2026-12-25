@@ -9,7 +9,7 @@
   type Props = { entries: AuditEntryDetail[]; directory: AccessDirectory; label: string };
   let { entries, directory, label }: Props = $props();
 
-  type Facts = { subject: string; role: string; pattern: string };
+  type Facts = { subject: string; role: string; other: string; pattern: string };
   const sentences: Record<AuditAction, (facts: Facts) => string> = {
     grant: m.accessLogAllow,
     revoke: m.accessLogRevoke,
@@ -45,6 +45,10 @@
             label: sentence({
               subject: entry.subject === null ? "" : subjectName(entry.subject),
               role: role?.name ?? entry.role_slug ?? m.accessRoleUnknown(),
+              other:
+                directory.roles.find((item) => item.slug === entry.other_role_slug)?.name ??
+                entry.other_role_slug ??
+                m.accessRoleUnknown(),
               pattern: entry.pattern ?? "",
             }),
             href:

@@ -65968,6 +65968,16 @@
               }
             ]
           },
+          "other_role_slug": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope_guild_id": {
             "oneOf": [
               {
@@ -66031,6 +66041,7 @@
           "effect",
           "expires_at",
           "id",
+          "other_role_slug",
           "pattern",
           "reason",
           "role_id",
@@ -69186,6 +69197,9 @@
                   "$ref": "#/components/schemas/RolePatternChange"
                 },
                 {
+                  "$ref": "#/components/schemas/RoleIncludeChange"
+                },
+                {
                   "$ref": "#/components/schemas/RoleRankChange"
                 },
                 {
@@ -69233,6 +69247,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/RolePatternChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleIncludeChange"
                 },
                 {
                   "$ref": "#/components/schemas/RoleRankChange"
@@ -85099,6 +85116,31 @@
           "slug"
         ],
         "title": "RoleDetail"
+      },
+      "RoleIncludeChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "role_include"
+          },
+          "role_id": {
+            "type": "integer"
+          },
+          "other_role_id": {
+            "type": "integer"
+          },
+          "included": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "included",
+          "kind",
+          "other_role_id",
+          "role_id"
+        ],
+        "title": "RoleIncludeChange"
       },
       "RoleListSort": {
         "type": "string",

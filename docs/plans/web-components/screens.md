@@ -444,7 +444,7 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 - A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. No lookup page: staff reach profiles from builds and claims.
 
 **X6. Access `/admin/access`**
-- Search for a person, Discord role, role or permission; each has a page saying who may do what and why. Every change opens a form over the page, then a review of who gains and loses what, and saves only if nothing changed since. Rules through Discord roles apply only in their server, never on the website. Discord keeps what needs the bot owner or a server: "Always deny", built-in roles, and including one role in another. Item 45.
+- Search for a person, Discord role, role or permission; each has a page saying who may do what and why. Every change opens a form over the page, then a review of who gains and loses what, and saves only if nothing changed since. Rules through Discord roles apply only in their server, never on the website. Discord keeps what needs the bot owner: "Always deny" and editing built-in roles. Item 45.
 
 **X7. Record operations `/admin/records`** (later)
 - The recompute queue (pending and failed), drift, and "Recompute all" behind a confirm. Inspecting and recomputing one record happen on P8. Item 46.

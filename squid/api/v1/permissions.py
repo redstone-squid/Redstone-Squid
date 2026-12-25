@@ -45,6 +45,7 @@ from squid.api.v1.schemas.permissions import (
     RoleCreateRequest,
     RoleDeleteChange,
     RoleDetail,
+    RoleIncludeChange,
     RolePatternChange,
     RolePatternRequest,
     RoleRankChange,
@@ -67,6 +68,7 @@ from squid.core.permissions.application.changes import (
     PermissionChange,
     RemoveGrant,
     SetGrant,
+    SetRoleInclude,
     SetRolePattern,
     SetRoleRank,
     UnassignRole,
@@ -257,6 +259,8 @@ async def _change(application: Application, caller: Caller, change: ChangeReques
             )
         case RolePatternChange():
             return SetRolePattern(change.role_id, change.pattern, _MODES[change.mode])
+        case RoleIncludeChange():
+            return SetRoleInclude(change.role_id, change.other_role_id, included=change.included)
         case RoleRankChange():
             return SetRoleRank(change.role_id, change.rank)
         case RoleDeleteChange():

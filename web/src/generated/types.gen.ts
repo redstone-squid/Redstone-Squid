@@ -194,6 +194,7 @@ export type AuditEntryDetail = {
     pattern: string | null;
     role_id: number | null;
     role_slug: string | null;
+    other_role_slug: string | null;
     scope_guild_id: string | null;
     scope_guild_name: string | null;
     effect: 'allow' | 'deny' | 'forbid' | null;
@@ -902,7 +903,7 @@ export type ChangePreviewDetail = {
  * ChangePreviewRequest
  */
 export type ChangePreviewRequest = {
-    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleRankChange | RoleDeleteChange>;
+    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleIncludeChange | RoleRankChange | RoleDeleteChange>;
     guild_id?: string | null;
 };
 
@@ -910,7 +911,7 @@ export type ChangePreviewRequest = {
  * ChangesRequest
  */
 export type ChangesRequest = {
-    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleRankChange | RoleDeleteChange>;
+    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleIncludeChange | RoleRankChange | RoleDeleteChange>;
     revision: number;
 };
 
@@ -5228,6 +5229,16 @@ export type RoleDetail = {
     permissions: Array<string>;
     can_manage: boolean;
     can_assign: boolean;
+};
+
+/**
+ * RoleIncludeChange
+ */
+export type RoleIncludeChange = {
+    kind: 'role_include';
+    role_id: number;
+    other_role_id: number;
+    included: boolean;
 };
 
 /**

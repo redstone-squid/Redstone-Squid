@@ -116,6 +116,25 @@ class SetRolePattern:
 
 
 @dataclass(frozen=True, slots=True)
+class SetRoleInclude:
+    """Include another role's permissions in a role, or stop including them."""
+
+    role_id: int
+    other_id: int
+    included: bool
+    subject: None = None
+    scope_guild_id: None = None
+
+    async def apply(self, admin: PermissionAdministrationService) -> None:
+        role = await admin.role_by_id(self.role_id)
+        other = await admin.role_by_id(self.other_id)
+        if self.included:
+            await admin.add_include(role, other)
+        else:
+            await admin.remove_include(role, other)
+
+
+@dataclass(frozen=True, slots=True)
 class SetRoleRank:
     role_id: int
     rank: int

@@ -275,6 +275,8 @@ class AuditEntryDetail(BaseModel):
     role_id: int | None
     role_slug: str | None
     """Recorded with the entry, so a deleted role can still be named."""
+    other_role_slug: str | None
+    """The role that was included in this one, or no longer is."""
     scope_guild_id: Snowflake | None
     scope_guild_name: str | None
     effect: EffectName | None
@@ -283,7 +285,8 @@ class AuditEntryDetail(BaseModel):
 
     @classmethod
     def of(cls, entry: PermissionAuditEntry, names: SubjectNames) -> Self:
-        slug = (entry.details or {}).get("slug")
+        details = entry.details or {}
+        slug, other = details.get("slug"), details.get("included")
         subject = audit_subject(entry)
         return cls(
             id=entry.id,
@@ -294,6 +297,7 @@ class AuditEntryDetail(BaseModel):
             pattern=entry.pattern,
             role_id=entry.role_id,
             role_slug=slug if isinstance(slug, str) else None,
+            other_role_slug=other if isinstance(other, str) else None,
             scope_guild_id=entry.scope_guild_id,
             scope_guild_name=names.guild(entry.scope_guild_id),
             effect=None if entry.effect is None else _EFFECTS.get(entry.effect),
@@ -531,6 +535,16 @@ class RolePatternChange(BaseModel):
     """Null removes the pattern from the role."""
 
 
+class RoleIncludeChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["role_include"]
+    role_id: int
+    other_role_id: int
+    included: bool
+    """False stops including the other role."""
+
+
 class RoleRankChange(RoleRankRequest):
     kind: Literal["role_rank"]
     role_id: int
@@ -544,7 +558,14 @@ class RoleDeleteChange(BaseModel):
 
 
 type ChangeRequest = Annotated[
-    GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleRankChange | RoleDeleteChange,
+    GrantChange
+    | RevokeChange
+    | AssignChange
+    | UnassignChange
+    | RolePatternChange
+    | RoleIncludeChange
+    | RoleRankChange
+    | RoleDeleteChange,
     Field(discriminator="kind"),
 ]
 

@@ -10,6 +10,8 @@ export const CHANGE_KINDS = [
   "clear",
   "pattern-add",
   "pattern-remove",
+  "include-add",
+  "include-remove",
   "rank",
   "delete-role",
 ] as const;
@@ -44,6 +46,7 @@ export const accessChangeRoute = defineRoute("/admin/access/change", {
   kind: oneOf(CHANGE_KINDS),
   subject: text,
   role: integer,
+  other: integer,
   pattern: text,
   effect: oneOf(["allow", "deny"]),
   scope: text,

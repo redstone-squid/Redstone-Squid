@@ -26,6 +26,7 @@ const directory = new AccessDirectory(access.roles, access.servers, access.nodes
 const name = subject === null ? "" : subjectName(subject);
 const roleName = role?.name ?? "";
 const { pattern } = fields;
+const otherName = page.other?.name ?? "";
 const titles: Record<ChangeKind, () => string> = {
   assign: () =>
     subject === null
@@ -44,11 +45,20 @@ const titles: Record<ChangeKind, () => string> = {
   clear: () => m.accessChangeClear({ name }),
   "pattern-add": () => m.accessChangePattern({ role: roleName }),
   "pattern-remove": () => m.accessChangePatternRemove({ pattern, role: roleName }),
+  "include-add": () => m.accessChangeInclude({ role: roleName }),
+  "include-remove": () => m.accessChangeIncludeRemove({ other: otherName, role: roleName }),
   rank: () => m.accessChangeRank({ role: roleName }),
   "delete-role": () => m.accessChangeDelete({ role: roleName }),
 };
 const title = titles[kind]();
-const removes = ["unassign", "revoke", "clear", "pattern-remove", "delete-role"].includes(kind);
+const removes = [
+  "unassign",
+  "revoke",
+  "clear",
+  "pattern-remove",
+  "include-remove",
+  "delete-role",
+].includes(kind);
 const choosing = preview === null && page.candidates.length > 1;
 const step = preview !== null ? "save" : "review";
 
@@ -61,6 +71,7 @@ const editable = preview === null && !choosing && !removes;
 const shown = {
   who: editable && subject === null && (kind === "assign" || kind === "grant"),
   role: editable && kind === "assign" && (role === null || page.failure !== null),
+  other: editable && kind === "include-add",
   pattern: editable && (kind === "grant" || kind === "pattern-add"),
   scope: editable && subject !== null && "account_id" in subject,
 };
@@ -68,6 +79,7 @@ const terms = editable && (kind === "assign" || kind === "grant");
 const visible = new Set<string>([
   ...(shown.who ? ["who", "subject"] : []),
   ...(shown.role ? ["role"] : []),
+  ...(shown.other ? ["other"] : []),
   ...(shown.pattern ? ["pattern", "effect", "mode"] : []),
   ...(shown.scope ? ["scope"] : []),
   ...(terms ? ["expires", "reason"] : []),
@@ -84,6 +96,7 @@ const summary =
   preview === null || removes
     ? []
     : [
+        kind === "include-add" && { term: m.accessRole(), value: otherName },
         kind === "assign" && { term: m.accessRole(), value: roleName },
         (kind === "grant" || kind === "pattern-add") && {
           term:
@@ -155,6 +168,18 @@ const summary =
             placeholder={m.accessRoleChoose()}
             value={fields.role}
             options={roles.map((item) => ({ value: String(item.id), label: item.name }))}
+            required
+          />
+        )}
+        {shown.other && role && (
+          <SelectField
+            name="other"
+            label={m.accessRole()}
+            placeholder={m.accessRoleChoose()}
+            value={fields.other}
+            options={directory
+              .includable(role)
+              .map((item) => ({ value: String(item.id), label: item.name }))}
             required
           />
         )}

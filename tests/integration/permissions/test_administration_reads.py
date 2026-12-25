@@ -12,7 +12,7 @@ from squid.core.errors import ConflictError, NotFoundError, ServiceUnavailableEr
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.administration import PermissionAdministrationService
-from squid.core.permissions.application.changes import AssignRole, RemoveGrant, SetGrant, SetRolePattern
+from squid.core.permissions.application.changes import AssignRole, RemoveGrant, SetGrant, SetRoleInclude, SetRolePattern
 from squid.core.permissions.domain import Reason
 from squid.core.permissions.domain.models import (
     AccountGrantSubject,
@@ -118,8 +118,10 @@ async def test_grouped_changes_save_exactly_what_was_previewed(
     await admin.grant(subject=subject, pattern=NODE)
 
     # Building up the role first shows that later steps see earlier ones.
+    reviewer = await admin.create_role(slug="reviewer", name="Reviewer", rank=2)
     changes = (
-        SetRolePattern(role.id, "build.submission.*", PatternMode.INCLUDE),
+        SetRolePattern(reviewer.id, "build.submission.*", PatternMode.INCLUDE),
+        SetRoleInclude(role.id, reviewer.id, included=True),
         AssignRole(subject, role.id),
         RemoveGrant(subject, NODE),
     )
