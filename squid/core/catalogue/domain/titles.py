@@ -242,16 +242,13 @@ class FormattedTitle:
         if current_localization().locale in (None, "en"):
             return self._english_name(opposite=" ".join(opposites), omit_criterion=omit_criterion)
         sections: dict[TitleSection, str] = {}
-        has_eligibility = any(item.section is TitleSection.ELIGIBILITY for item in self.subtitle_tokens)
-        for token in (*self.title_tokens, *self.subtitle_tokens):
+        components, qualifiers = self._subtitle_groups()
+        for token in (*self.title_tokens, *components):
             if omit_criterion and token.section is TitleSection.CRITERION:
                 continue
             right = token.label()
             left = sections.get(token.section)
-            if left and has_eligibility and token.section in {TitleSection.MISCELLANEOUS, TitleSection.ELIGIBILITY}:
-                sections[token.section] = tr(t"catalogue-title-qualifier-join = {left}; {right}").resolve()
-            else:
-                sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
+            sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
 
         criterion = sections.get(TitleSection.CRITERION, "")
         wiring = sections.get(TitleSection.WIRING, "")
@@ -271,26 +268,33 @@ class FormattedTitle:
             .resolve()
             .strip()
         )
-        components = sections.get(TitleSection.COMPONENT, "")
-        misc = sections.get(TitleSection.MISCELLANEOUS, "")
-        eligibility = sections.get(TitleSection.ELIGIBILITY, "")
-        if eligibility:
-            left, right = eligibility, misc
-            misc = tr(t"catalogue-title-qualifier-join = {left}; {right}").resolve() if right else left
-        notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
         opposite = " ".join(TitleToken(term, TitleSection.WIRING).label() for term in opposites)
+
+        def listed(tokens: tuple[TitleToken, ...]) -> str:
+            value = ""
+            for token in tokens:
+                left, right = value, token.label()
+                value = tr(t"catalogue-title-list-join = {left}, {right}").resolve() if left else right
+            return value
 
         def line(components: str, notes: str) -> str:
             value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
             return value.strip()
 
-        misc = notes if eligibility else misc
-        second = (
-            tr(t"catalogue-title-subtitle = {components} {misc}").resolve()
-            if components and misc
-            else components or misc
+        misc = listed(qualifiers)
+        notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
+        return CatalogueName(
+            FormalHeading(line("", ""), listed((*components, *qualifiers)) or None),
+            line(sections.get(TitleSection.COMPONENT, ""), notes),
         )
-        return CatalogueName(FormalHeading(line("", ""), second or None), line(components, notes))
+
+    def _subtitle_groups(self) -> tuple[tuple[TitleToken, ...], tuple[TitleToken, ...]]:
+        """The component terms, then the qualifiers a one-line title puts in parentheses."""
+
+        def of(section: TitleSection) -> tuple[TitleToken, ...]:
+            return tuple(token for token in self.subtitle_tokens if token.section is section)
+
+        return of(TitleSection.COMPONENT), (*of(TitleSection.ELIGIBILITY), *of(TitleSection.MISCELLANEOUS))
 
     def without_restrictions(self, ids: set[int], labels: set[str]) -> FormattedTitle:
         sections = {TitleSection.WIRING, TitleSection.ANIMATED, TitleSection.EXPANSION, *_SUBTITLE_SECTIONS}
@@ -328,23 +332,15 @@ class FormattedTitle:
         return self._english_name()
 
     def _english_name(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
-        components = [term.value for term in self.subtitle_tokens if term.section is TitleSection.COMPONENT]
-        miscellaneous = [term.value for term in self.subtitle_tokens if term.section is TitleSection.MISCELLANEOUS]
+        components, qualifiers = self._subtitle_groups()
         criterion = [term.value for term in self.title_tokens if term.section is TitleSection.CRITERION]
         category = [term.value for term in self.title_tokens if term.section is not TitleSection.CRITERION]
         prefix = ([] if omit_criterion else criterion) + ([opposite] if opposite else [])
-        words = [*prefix, *components, *category]
-        eligibility = [term.value for term in self.subtitle_tokens if term.section is TitleSection.ELIGIBILITY]
-        if eligibility:
-            notes = f"({'; '.join([*eligibility, *miscellaneous])})"
-            words.append(notes)
-            subtitle = " ".join([*components, notes])
-        else:
-            if miscellaneous:
-                words.append(f"({' '.join(miscellaneous)})")
-            subtitle = _render(self.subtitle_tokens)
-        formal = FormalHeading(" ".join([*prefix, *category]), subtitle or None)
-        return CatalogueName(formal, " ".join(words))
+        words = [*prefix, *(term.value for term in components), *category]
+        if qualifiers:
+            words.append(f"({', '.join(term.value for term in qualifiers)})")
+        subtitle = ", ".join(term.value for term in (*components, *qualifiers))
+        return CatalogueName(FormalHeading(" ".join([*prefix, *category]), subtitle or None), " ".join(words))
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,7 +446,8 @@ class RulesTitleFormatter:
             category.component_restrictions, category.miscellaneous_restrictions, diagnostics
         )
         if category.expansion_note:
-            subtitle_tokens += (_fixed_token(category.expansion_note, TitleSection.MISCELLANEOUS),)
+            # The note qualifies the size, so it comes before the restrictions.
+            subtitle_tokens = (_fixed_token(category.expansion_note, TitleSection.MISCELLANEOUS), *subtitle_tokens)
         title = FormattedTitle(title_tokens, subtitle_tokens, tuple(diagnostics))
         return self._door_record_category(title) if category.record_opening else title
 
@@ -620,7 +617,3 @@ def _is_dynamic_known(value: str, section: TitleSection) -> bool:
 
 def _fixed_token(value: str, section: TitleSection) -> TitleToken:
     return TitleToken(value=value.strip(), section=section)
-
-
-def _render(tokens: tuple[TitleToken, ...]) -> str:
-    return " ".join(token.value for token in tokens)

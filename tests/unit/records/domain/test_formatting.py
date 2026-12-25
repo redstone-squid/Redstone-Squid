@@ -24,7 +24,7 @@ def test_formats_door_title_in_rules_order() -> None:
     )
 
     assert category.catalogue_name.formal.first_line == "seamless flush full-sync 5x5 iris funnel trapdoor"
-    assert category.catalogue_name.formal.second_line == "observerless no slimes directional"
+    assert category.catalogue_name.formal.second_line == "observerless, no slimes, directional"
     assert formatter.format_record("smallest", category).catalogue_name.inline == (
         "Smallest observerless no slimes seamless flush full-sync 5x5 iris funnel trapdoor (directional)"
     )

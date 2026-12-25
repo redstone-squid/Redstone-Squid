@@ -32,10 +32,11 @@ class BaselineRestriction:
         prefix = criterion_term(criterion)
         if present:
             labels = sorted((self.name, *self.aliases), key=len, reverse=True)
-            term = re.compile(r"(?<![^\s(])(?:" + "|".join(map(re.escape, labels)) + r")(?![^\s)])", re.I)
+            term = re.compile(r"(?<![^\s(])(?:" + "|".join(map(re.escape, labels)) + r")(?:,|(?![^\s)]))", re.I)
 
             def omit(line: str) -> str:
-                stripped = re.sub(r"\(\s*\)", "", term.sub("", line, count=1))
+                stripped = re.sub(r",\s*(?=\)|$)", "", term.sub("", line, count=1))
+                stripped = re.sub(r"\(\s*\)", "", stripped)
                 return " ".join(stripped.replace("( ", "(").replace(" )", ")").split())
 
             return CatalogueName(

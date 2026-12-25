@@ -2055,13 +2055,11 @@ catalogue-title-inline = { $criterion } { $opposite } { $components } { $categor
 
 catalogue-title-join = { $left } { $right }
 
+catalogue-title-list-join = { $left }, { $right }
+
 catalogue-title-notes = ({ $misc })
 
 catalogue-title-opening-formulas = see opening formulas
-
-catalogue-title-qualifier-join = { $left }; { $right }
-
-catalogue-title-subtitle = { $components } { $misc }
 
 catalogue-title-token-blank = A title token cannot be blank.
 
