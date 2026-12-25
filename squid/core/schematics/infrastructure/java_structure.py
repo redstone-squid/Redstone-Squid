@@ -14,6 +14,42 @@ _MAX_NBT_DEPTH = 32
 _MAX_NBT_VALUES = 4_000_000
 
 
+class NbtByte(int):
+    """An 8-bit NBT integer; a plain `int` is a 32-bit one."""
+
+    __slots__ = ()
+
+
+class NbtShort(int):
+    """A 16-bit NBT integer."""
+
+    __slots__ = ()
+
+
+class NbtLong(int):
+    """A 64-bit NBT integer."""
+
+    __slots__ = ()
+
+
+class NbtFloat(float):
+    """A 32-bit NBT float; a plain `float` is a 64-bit one."""
+
+    __slots__ = ()
+
+
+class NbtIntArray(list[NbtValue]):
+    """An NBT int array, which is a different tag from a list of ints."""
+
+    __slots__ = ()
+
+
+class NbtLongArray(list[NbtValue]):
+    """An NBT long array."""
+
+    __slots__ = ()
+
+
 class JavaStructureDecodeError(ValueError):
     """A vanilla Java structure file violates its bounded NBT/schema contract."""
 
@@ -126,15 +162,37 @@ def decode_java_structure(data: bytes, limits: SchematicLimits) -> JavaStructure
     )
 
 
-def json_nbt(value: NbtValue) -> object:
-    """Translate decoded NBT into the JSON value accepted by Nucleation's mutation API."""
-    if isinstance(value, bytes):
-        return list(value)
-    if isinstance(value, list):
-        return [json_nbt(item) for item in value]
-    if isinstance(value, dict):
-        return {key: json_nbt(item) for key, item in value.items()}
-    return value
+def snbt(value: NbtValue) -> str:
+    """Write a decoded NBT value as the text Nucleation parses, keeping each number's NBT type."""
+    match value:
+        case str():
+            return _snbt_string(value)
+        case dict():
+            return "{" + ",".join(f"{_snbt_string(key)}:{snbt(item)}" for key, item in value.items()) + "}"
+        case bytes():
+            return "[B;" + ",".join(f"{item}b" for item in memoryview(value).cast("b")) + "]"
+        case NbtIntArray():
+            return "[I;" + ",".join(map(str, value)) + "]"
+        case NbtLongArray():
+            return "[L;" + ",".join(f"{item}L" for item in value) + "]"
+        case list():
+            return "[" + ",".join(map(snbt, value)) + "]"
+        case float():
+            # The text format has no NaN or infinity, and the parser needs a decimal point before an exponent.
+            number = f"{value if math.isfinite(value) else 0.0:.16e}"
+            return f"{number}f" if isinstance(value, NbtFloat) else f"{number}d"
+        case NbtByte():
+            return f"{value}b"
+        case NbtShort():
+            return f"{value}s"
+        case NbtLong():
+            return f"{value}L"
+        case int():
+            return str(value)
+
+
+def _snbt_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 class _NbtReader:
@@ -166,15 +224,15 @@ class _NbtReader:
             msg = "NBT exceeds the maximum nesting depth"
             raise JavaStructureDecodeError(msg)
         if kind == 1:
-            return self._integer_value(">b", 1)
+            return NbtByte(self._integer_value(">b", 1))
         if kind == 2:
-            return self._integer_value(">h", 2)
+            return NbtShort(self._integer_value(">h", 2))
         if kind == 3:
             return self._integer_value(">i", 4)
         if kind == 4:
-            return self._integer_value(">q", 8)
+            return NbtLong(self._integer_value(">q", 8))
         if kind == 5:
-            return self._float_value(">f", 4)
+            return NbtFloat(self._float_value(">f", 4))
         if kind == 6:
             return self._float_value(">d", 8)
         if kind == 7:
@@ -190,9 +248,9 @@ class _NbtReader:
         if kind == 10:
             return self._compound(depth + 1)
         if kind == 11:
-            return self._array(">i", 4, "int array")
+            return NbtIntArray(self._array(">i", 4, "int array"))
         if kind == 12:
-            return self._array(">q", 8, "long array")
+            return NbtLongArray(self._array(">q", 8, "long array"))
         msg = f"NBT contains unknown tag type {kind}"
         raise JavaStructureDecodeError(msg)
 
@@ -358,5 +416,5 @@ __all__ = [
     "JavaStructureDecodeError",
     "JavaStructureEntity",
     "decode_java_structure",
-    "json_nbt",
+    "snbt",
 ]

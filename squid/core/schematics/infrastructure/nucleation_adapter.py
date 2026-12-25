@@ -54,7 +54,7 @@ from squid.core.schematics.errors import (
 )
 from squid.core.schematics.infrastructure.java_structure import (
     decode_java_structure,
-    json_nbt,
+    snbt,
 )
 
 logger = logging.getLogger(__name__)
@@ -566,21 +566,17 @@ def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Sch
         structure = decode_java_structure(data, limits)
         schematic = nucleation.Schematic.create("Java Structure")
         schematic.set_source_data_version(structure.data_version)
+        # set_block_with_nbt and add_entity drop every value that is not a string, so pass text NBT instead.
         for block in structure.blocks:
-            if block.nbt is None:
-                schematic.set_block_from_string(*block.position, block.state)
-            else:
-                schematic.set_block_with_nbt(
-                    *block.position,
-                    block.state,
-                    json.dumps(json_nbt(block.nbt), separators=(",", ":")),
-                )
+            schematic.set_block_from_string(*block.position, block.state)
+            if block.nbt is not None:
+                block_entity_id = block.nbt.get("id")
+                if not isinstance(block_entity_id, str):
+                    block_entity_id = block.state.partition("[")[0]
+                schematic.set_block_entity(*block.position, block_entity_id, snbt(block.nbt))
         for entity in structure.entities:
-            schematic.add_entity(
-                entity.entity_id,
-                *entity.position,
-                json.dumps(json_nbt(entity.nbt), separators=(",", ":")),
-            )
+            # The entity's own Pos is where it stood in the source world.
+            schematic.add_entity_from_snbt(snbt({**entity.nbt, "Pos": list(entity.position)}))
     except Exception as exc:
         raise InvalidSchematicError(context={"engine_error": str(exc)}) from exc
     else:
