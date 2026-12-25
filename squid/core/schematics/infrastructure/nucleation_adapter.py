@@ -494,7 +494,9 @@ def _resolve_simulation_input(
             raise AmbiguousSimulationInputError(candidates=controls, rejected=manual)
         return manual, "manual"
 
-    compiled = _json_object(schematic.compile_insign_json(), "Insign annotations")
+    # The compiler rejects the whole schematic when any sign has an "@" that is not an annotation.
+    raw = _optional_engine_evidence(schematic.compile_insign_json, "Insign annotation")
+    compiled = {} if raw is None else _json_object(raw, "Insign annotations")
     ox, oy, oz, *_ = _engine_json(schematic.bounding_box_json(), _BOUNDS_WIRE, "schematic bounds")
     annotated = {(x - ox, y - oy, z - oz) for x, y, z in _insign_input_positions(compiled)}
     annotated_controls = sorted(annotated & controls.keys())
