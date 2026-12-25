@@ -166,6 +166,11 @@
       })),
     ...pendingFor(true),
   ]);
+  const hasBedrock = $derived(
+    schematicItems.some(
+      (item) => item.status !== "removed" && item.name.toLowerCase().endsWith(".mcstructure"),
+    ),
+  );
   const source = (url: string) => (baseUrl === "" ? url : new URL(url, baseUrl).href);
   const mediaItems = $derived<MediaItem[]>([
     ...media.media
@@ -493,6 +498,9 @@
         }
       : undefined}
   />
+  {#if editable && hasBedrock}
+    <Notice tone="warning" role="status">{m.draftSchematicBedrock()}</Notice>
+  {/if}
   {#if offered.length > 0}
     <Notice title={m.draftSuggestionsTitle()} actions={editable ? applyAll : undefined}>
       {#if offered.some(({ suggestion }) => suggestion.field_id === "restrictions")}

@@ -2249,6 +2249,7 @@ draft-schematic = Schematic
 draft-schematic-primary = Main schematic
 draft-schematic-make-primary = Make { $name } the main schematic
 draft-schematic-unreadable = This schematic couldn't be read.
+draft-schematic-bedrock = Bedrock files may show some blocks in the wrong state. Upload a .litematic or .schem if you have one.
 draft-schematic-limit = Schematics up to { $size } MiB each (.litematic, .schem, .schematic, .nbt, .mcstructure).
 draft-media = Images and videos
 draft-files = Schematic, images and videos
