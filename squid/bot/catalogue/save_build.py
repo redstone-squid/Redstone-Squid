@@ -94,7 +94,6 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> ScreenFrame[AppRequest]:
         controls = self.collections.controls(key="collections")
-        collections = controls.loaded.batch.items if controls.loaded is not None else ()
         build_id = self.target.id
         return ScreenFrame(
             title=tr(t"library-save = Save build #{build_id!s}"),
@@ -108,7 +107,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
                         key="bookmark",
                     )
                 ),
-                controls.paginated(*map(self._row, collections), key="collection-items"),
+                controls.paginated(*map(self._row, controls.items), key="collection-items"),
                 *controls.feedback(),
             ),
             actions=(ui.form_trigger(NEW_COLLECTION.title, NEW_COLLECTION, key="new", on_submit=self._create),),

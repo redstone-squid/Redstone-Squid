@@ -463,11 +463,6 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
         self.unread_count = inbox.unread_count
         return inbox.page
 
-    @property
-    def entries(self) -> tuple[InboxEntry, ...]:
-        snapshot = self.session.snapshot
-        return snapshot.loaded.batch.items if snapshot is not None else ()
-
     async def refresh(self) -> None:
         self.session.refresh()
         if self.session.operation is not None:
@@ -475,7 +470,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request[Any, RedstoneSquid]]:
-        entries = self.entries
+        entries = self.session.items
         controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
         # Without this, an inbox that failed to load would claim to be empty.
         feedback = controls.feedback(quiet_refresh=True)
@@ -550,7 +545,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
 
     async def _set_selected_read_state(self, event: PressEvent, *, read: bool) -> None:
         await event.acknowledge()
-        rows = tuple(row for row in self.entries if str(row.id) in self.selected_inbox_ids)
+        rows = tuple(row for row in self.session.items if str(row.id) in self.selected_inbox_ids)
         if not rows:
             return
         await self.edits.bind_many(
@@ -567,7 +562,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     def _selected_details(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if len(self.selected_inbox_ids) != 1:
             return ()
-        notification = next((item for item in self.entries if str(item.id) == self.selected_inbox_ids[0]), None)
+        notification = next((item for item in self.session.items if str(item.id) == self.selected_inbox_ids[0]), None)
         if notification is None:
             return ()
         details = ui.paragraph(notification_details(notification.message)).truncate()

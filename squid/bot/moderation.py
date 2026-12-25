@@ -156,10 +156,9 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
     def _queue(self, queue: Queue) -> AppContent:
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
-        items = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
             controls.paginated(
-                *(ui.stack(*self._item(queue, item)) for item in items),
+                *(ui.stack(*self._item(queue, item)) for item in controls.items),
                 key=f"{queue.value}-items",
                 empty=ui.note(tr(t"moderation-empty = Nothing to review here.")),
             ),

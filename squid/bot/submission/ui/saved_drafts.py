@@ -125,9 +125,8 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         self, key: str, session: widgets.BrowseSession[ItemT], row: Callable[[ItemT], ScreenNode[RedstoneSquid]]
     ) -> AppContent:
         controls = session.controls(key=key)
-        items = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
-            controls.paginated(*map(row, items), key=f"{key}-items", empty=self._empty(self.mention)),
+            controls.paginated(*map(row, controls.items), key=f"{key}-items", empty=self._empty(self.mention)),
             *controls.feedback(),
         )
 

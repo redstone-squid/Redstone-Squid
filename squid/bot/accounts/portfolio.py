@@ -147,7 +147,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     def _entries(self, tab: str) -> AppContent:
         controls = self.sessions[tab].controls(key=f"{tab}-pages")
         loaded = controls.loaded
-        rows = [(index, *self._row(tab, index)) for index in (loaded.batch.items if loaded is not None else ())]
+        rows = [(index, *self._row(tab, index)) for index in controls.items]
         prompts = {
             "best": tr(t"portfolio-build = Open a build"),
             "people": tr(t"portfolio-collaborator = Open a collaborator"),

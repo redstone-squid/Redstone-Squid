@@ -122,10 +122,9 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
 
     def _bookmarks(self) -> AppContent:
         controls = self.bookmarks.controls(key="bookmarks")
-        builds = controls.loaded.batch.items if controls.loaded is not None else ()
         return (
             controls.paginated(
-                *map(build_entry, builds),
+                *map(build_entry, controls.items),
                 key="bookmark-items",
                 empty=tr(t"library-empty = No builds saved here yet."),
             ),
