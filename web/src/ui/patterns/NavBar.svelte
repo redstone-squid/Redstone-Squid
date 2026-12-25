@@ -77,7 +77,7 @@
           "@4xl:popover-inline @4xl:flex @4xl:min-w-0 @4xl:items-center @4xl:justify-between @4xl:gap-1 @4xl:motion-safe:transition-none",
         )}
       >
-        <ul class="grid gap-0.5 @4xl:flex @4xl:items-center @4xl:gap-1">
+        <ul class="grid gap-0.5 @4xl:flex @4xl:shrink-0 @4xl:items-center @4xl:gap-1">
           {#each links as link (link.href)}
             <li>
               <a
@@ -94,7 +94,7 @@
         </ul>
         {#if actions}
           <div
-            class="flex flex-wrap items-center gap-2 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-2 @max-4xl:*:last:ms-auto @4xl:gap-1"
+            class="flex flex-wrap items-center gap-2 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-2 @max-4xl:*:last:ms-auto @4xl:min-w-0 @4xl:flex-nowrap @4xl:gap-1"
           >
             {@render actions()}
           </div>

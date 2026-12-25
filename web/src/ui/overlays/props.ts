@@ -16,6 +16,8 @@ export type OverlayTrigger = {
   disabled?: boolean;
   /** A short count on the button's corner; `name` must say it too. */
   badge?: string;
+  /** Such as a maximum width, which cuts a long label short. */
+  class?: string;
 };
 
 /** The `Button` props for a trigger. */

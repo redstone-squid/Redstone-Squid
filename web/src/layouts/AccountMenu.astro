@@ -46,7 +46,13 @@ const row =
   <Popover
     panel="compact"
     align="end"
-    trigger={{ label: name, icon: CircleUser, variant: "quiet", size: "sm" }}
+    trigger={{
+      label: name,
+      icon: CircleUser,
+      variant: "quiet",
+      size: "sm",
+      class: "max-w-40",
+    }}
   >
     <a
       class="flex items-center gap-3 rounded-xs p-3 no-underline hover:bg-surface-muted focus-visible:bg-surface-muted"

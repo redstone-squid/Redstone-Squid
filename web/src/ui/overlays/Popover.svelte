@@ -27,7 +27,9 @@
 </script>
 
 <svelte:element this={isPanel ? "div" : "span"} class="inline-flex">
-  <Button {...triggerButtonProps(trigger)} popovertarget={id}>{trigger.label}</Button>
+  <Button {...triggerButtonProps(trigger)} popovertarget={id}
+    ><span class="truncate">{trigger.label}</span></Button
+  >
   <!-- The panel follows its button, so reading order needs no aria-details. -->
   <svelte:element
     this={isPanel ? "div" : "span"}
