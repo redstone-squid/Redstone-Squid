@@ -552,8 +552,8 @@ def _load(
     Blocks from a file without a data version follow the engine's canonical version, and exports say so.
     """
     limits = limits or SchematicLimits()
-    # A Java structure usually names its palette after every block, beyond the default sniffed prefix.
-    resolved_format = source_format or sniff_schematic_format(data, max_sniff_bytes=limits.max_inflated_bytes)
+    # The caller sniffed a short prefix, and guesses from the filename when a palette comes after every block.
+    resolved_format = sniff_schematic_format(data, max_sniff_bytes=limits.max_inflated_bytes) or source_format
     if resolved_format is SchematicFormat.STRUCTURE_NBT:
         return _load_java_structure(data, limits)
     try:
