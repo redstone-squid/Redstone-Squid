@@ -60,6 +60,7 @@ const palette = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(session)
   <body
     data-command-palette={JSON.stringify(palette)}
     data-api-base-url={config.apiBaseUrl}
+    data-post-failed={m.errorOffline()}
     data-shortcuts={Astro.locals.shortcuts ? undefined : "off"}
   >
     <SkipLink href="#main-content" label={m.navSkip()} />

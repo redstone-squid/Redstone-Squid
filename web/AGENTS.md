@@ -43,13 +43,24 @@ code to the right layer. Import across directories with `@/`.
 
 ## JavaScript
 
-Content, links, pagination and filtered URLs must work from the server-rendered HTML, and each
-active filter shows a link that removes it. Anything richer may need JavaScript: hydrate an
-island when it clearly helps, and build from native elements (`<a>`, `<form>`, `<details>`)
-so the static output stays usable. Only a page, never a component, may add a `<noscript>`.
+Almost every visitor has JavaScript, so design for them first: acting on a page must not jump
+to another page or lose the visitor's place. Build that from native elements (`<a>`, `<form>`,
+`<details>`), so content, links, pagination, filtered URLs and forms also work from the
+server-rendered HTML. The shared upgrades in `src/layouts/navigation.ts` need no island:
 
-Listing filters follow one rule. Hydrated, a change applies at once and the results update in
-place (`FilterBar`, `lib/page-swap`); typed text applies on Enter or blur, never on a timer.
+- A form that posts to its own page submits in the background and the page updates in place.
+  Handle the POST as usual, with a redirect or a rendered error. Give a success notice
+  `tone="success"`, so it also shows when it is scrolled out of view.
+- Links that show another view of the same page swap it when inside `data-in-place`, as
+  `SegmentedControl` and `ResultsToolbar` are.
+
+These replace `<main>`, so a page script must listen on `document` or run again on
+`astro:after-swap`. Hydrate an island when an action should show its result before the server
+answers. Only a page, never a component, may add a `<noscript>`.
+
+Each active filter shows a link that removes it. Listing filters follow one rule. Hydrated, a
+change applies at once and the results update in place (`FilterBar`, `lib/page-swap`); typed
+text applies on Enter or blur, never on a timer.
 Answering a panel's only question closes it; changes in one open panel share one history
 entry. A pill stays in place when the other filters leave it nothing to choose: it looks muted
 but still opens and says why. Short fixed lists disable options that would match nothing; long

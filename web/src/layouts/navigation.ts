@@ -31,6 +31,31 @@ document.addEventListener("keydown", (event) => {
   openPalette();
 });
 
+/** Whether an island guards unsaved edits, so leaving must ask first. */
+const hasUnsavedEdits = () => !dispatchEvent(new Event("beforeunload", { cancelable: true }));
+const isThisPage = (url: URL) =>
+  url.origin === location.origin && url.pathname === location.pathname;
+
+// A form that posts to its own page shows the outcome in place. Islands that handle their own
+// forms have prevented the default by now.
+let native = false;
+document.addEventListener("submit", (event) => {
+  const { target: form, submitter } = event;
+  if (event.defaultPrevented || native || !(form instanceof HTMLFormElement)) return;
+  if (form.method !== "post" || form.target !== "") return;
+  if (!isThisPage(new URL(form.getAttribute("action") ?? "", location.href))) return;
+  if (hasUnsavedEdits()) return;
+  event.preventDefault();
+  void import("./in-place").then(
+    ({ submitInPlace }) => submitInPlace(form, submitter),
+    () => {
+      native = true;
+      form.requestSubmit(submitter);
+      native = false;
+    },
+  );
+});
+
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -41,12 +66,22 @@ document.addEventListener("click", (event) => {
     void import("@/features/catalogue/shortcut-help").then(({ showShortcutHelp }) => {
       showShortcutHelp({ destinations, mac, enabled: shortcuts !== "off" });
     }, ignore);
+  if (event.defaultPrevented || event.button !== 0) return;
+  const link = event.target.closest<HTMLAnchorElement>("a[href]");
+  if (link === null) return;
+  const open = () => {
+    location.assign(link.href);
+  };
+  if (link.closest("[data-in-place]") !== null) {
+    const url = new URL(link.href);
+    if (!isThisPage(url) || hasUnsavedEdits()) return;
+    event.preventDefault();
+    void import("@/ui/lib/page-swap").then(({ swapPage }) => swapPage(url), open);
+  }
 });
-for (const button of document.querySelectorAll<HTMLElement>("[data-needs-script]")) {
-  const keys = button.querySelector("[data-keys]");
-  if (mac && keys !== null) keys.textContent = keys.textContent.replace("Ctrl ", "⌘");
-  button.classList.remove("invisible");
-}
+// Back and Forward between views swapped in place need the code that swaps them.
+if ((history.state as { swapped?: boolean } | null)?.swapped === true)
+  void import("@/ui/lib/page-swap").catch(ignore);
 
 const { commands: destinations } = JSON.parse(commandPalette ?? '{"commands":[]}') as {
   commands: Destination[];
@@ -56,12 +91,27 @@ if (shortcuts !== "off")
     startHotkeys(destinations, openPalette);
   }, ignore);
 
+/** Prepare the header and main content, again after they are replaced in place. */
+function prepareContent(): void {
+  for (const button of document.querySelectorAll<HTMLElement>("[data-needs-script]")) {
+    const keys = button.querySelector("[data-keys]");
+    if (mac && keys !== null) keys.textContent = keys.textContent.replace("Ctrl ", "⌘");
+    button.classList.remove("invisible");
+  }
+  const position = document.querySelector<HTMLElement>("[data-list-position]");
+  if (position !== null)
+    void import("@/features/catalogue/list-position").then(({ showPosition }) => {
+      showPosition(position);
+    }, ignore);
+}
+prepareContent();
+document.addEventListener("astro:after-swap", prepareContent);
+
 // Only listings, and pages that can be opened from one, load the code that keeps the place.
-const controls = document.querySelector<HTMLElement>("[data-list-position]");
+const controls = document.querySelector("[data-list-position]");
 if (controls !== null || document.querySelector("[data-list]") !== null)
-  void import("@/features/catalogue/list-position").then(({ rememberList, showPosition }) => {
+  void import("@/features/catalogue/list-position").then(({ rememberList }) => {
     rememberList();
-    if (controls !== null) showPosition(controls);
   }, ignore);
 if (controls !== null)
   void import("@/features/catalogue/recent-pages").then(({ rememberPage }) => {

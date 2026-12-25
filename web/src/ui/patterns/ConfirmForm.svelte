@@ -9,8 +9,7 @@
   /**
    * An action that asks first and then posts `fields` to `action`, such as revoking a device.
    *
-   * Hydrated, the trigger opens a `ConfirmDialog` and confirming submits the form, so the page
-   * reloads with its outcome. Without JavaScript the trigger links to `fallbackHref`, a page
+   * Hydrated, the trigger opens a `ConfirmDialog` and confirming submits the form. Without JavaScript the trigger links to `fallbackHref`, a page
    * that renders this component again with `confirming`: the same question as a notice with
    * the form, and a link back to `cancelHref`. Place that where it has room, such as under the
    * row's title.
@@ -86,8 +85,9 @@
     {pendingLabel}
     {fallbackHref}
     onConfirm={() => {
-      form?.submit();
-      // The page is leaving, so the dialog stays busy until Back restores the page.
+      form?.requestSubmit();
+      // The outcome replaces the page, so the dialog stays busy unless the page stays or Back
+      // restores it.
       return new Promise<void>((resolve) => {
         addEventListener("pageshow", () => resolve(), { once: true });
       });

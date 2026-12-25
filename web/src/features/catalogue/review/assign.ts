@@ -1,18 +1,26 @@
-for (const media of document.querySelectorAll<HTMLVideoElement>("[data-preview] video")) {
-  const unavailable = () => {
-    const warning = media.parentElement?.querySelector("p");
-    if (warning) warning.hidden = false;
-  };
-  media.addEventListener("error", unavailable);
-  if (media.error !== null) unavailable();
+// Decisions replace the page's content in place, so listen on the document.
+function showUnavailable(media: EventTarget | null): void {
+  if (!(media instanceof HTMLVideoElement) || !media.matches("[data-preview] video")) return;
+  const warning = media.parentElement?.querySelector("p");
+  if (warning) warning.hidden = false;
+}
+// Error events do not bubble.
+document.addEventListener("error", (event) => showUnavailable(event.target), true);
+for (const media of document.querySelectorAll("video")) {
+  if (media.error !== null) showUnavailable(media);
 }
 
-for (const form of document.querySelectorAll<HTMLFormElement>("form[data-assign]")) {
-  form.addEventListener("submit", (event) => {
+document.addEventListener(
+  "submit",
+  (event) => {
+    if (!(event.target instanceof HTMLFormElement) || !event.target.matches("[data-assign]"))
+      return;
     event.preventDefault();
-    void assign(form);
-  });
-}
+    void assign(event.target);
+  },
+  // Before the layout's handler, which posts every other form.
+  true,
+);
 
 async function assign(form: HTMLFormElement) {
   const button = form.querySelector("button");
@@ -30,7 +38,8 @@ async function assign(form: HTMLFormElement) {
         headers: { Accept: "application/json" },
       });
       if (response.status === 204) {
-        window.location.replace(window.location.href);
+        const { swapPage } = await import("@/ui/lib/page-swap");
+        await swapPage(new URL(window.location.href));
         return;
       }
       if (response.status !== 202) {

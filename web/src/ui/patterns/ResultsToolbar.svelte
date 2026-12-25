@@ -32,7 +32,7 @@
   let { count, live = false, sort, view, extra, class: className }: Props = $props();
 </script>
 
-<div class={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3", className)}>
+<div data-in-place class={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3", className)}>
   {#if count !== undefined}
     <p class="me-auto text-sm font-semibold text-fg-muted" role={live ? "status" : undefined}>
       {count}

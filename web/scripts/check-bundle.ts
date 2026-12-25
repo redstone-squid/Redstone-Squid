@@ -36,9 +36,10 @@ const budgets: EntryBudget[] = [
     ],
     label: "Shared page scripts",
     // Most of this is the command palette shortcut, the link hover cards, and Vite's helper for
-    // loading the rest on demand: the key listener, and the visitor's place in a listing.
-    initialKiB: 6,
-    completeKiB: 11,
+    // loading the rest on demand: the key listener, the visitor's place in a listing, and
+    // updating the page in place.
+    initialKiB: 7,
+    completeKiB: 13,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
@@ -86,6 +87,14 @@ const budgets: EntryBudget[] = [
     label: "Keyboard shortcuts, on demand",
     initialKiB: 128,
     completeKiB: 128,
+    renderer: false,
+  },
+  {
+    // Loads when a visitor first submits a form, before it posts.
+    entries: ["src/layouts/in-place.ts"],
+    label: "Forms in place, on demand",
+    initialKiB: 12,
+    completeKiB: 12,
     renderer: false,
   },
   {
@@ -243,7 +252,7 @@ const budgets: EntryBudget[] = [
     label: "Catalogue attachment review",
     renderer: false,
     initialKiB: 2,
-    completeKiB: 2,
+    completeKiB: 4,
   },
   {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.

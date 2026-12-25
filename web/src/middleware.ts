@@ -1,3 +1,4 @@
+import { IN_PLACE_HEADER, LANDING_HEADER } from "@/navigation/in-place";
 import { signInRoute } from "@/navigation/site";
 import { SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import type { APIContext } from "astro";
@@ -142,6 +143,12 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       response.status === 303
     )
       response.headers.set("Cache-Control", "private, no-store");
+    const landing = response.headers.get("Location");
+    if (landing !== null && context.request.headers.has(IN_PLACE_HEADER))
+      response = new Response(null, {
+        status: 204,
+        headers: { [LANDING_HEADER]: landing, "Cache-Control": "private, no-store" },
+      });
     console.info(log("http_request", { status: response.status }));
     return response;
   } catch (error) {

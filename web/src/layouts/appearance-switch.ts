@@ -36,15 +36,14 @@ function show(name: keyof typeof parsers, value: string): void {
   }
 }
 
-for (const form of document.querySelectorAll<HTMLFormElement>("form[data-appearance-switch]")) {
-  form.addEventListener("submit", (event) => {
-    const button = event.submitter;
-    if (!(button instanceof HTMLButtonElement) || !isPreference(button.name)) return;
-    event.preventDefault();
-    const body = new FormData(form, button);
-    show(button.name, button.value);
-    // The page already shows the choice; the post only saves it. If saving fails, the
-    // choice still holds until the next page load.
-    fetch(form.action, { method: "POST", body, redirect: "manual" }).catch(() => undefined);
-  });
-}
+document.addEventListener("submit", (event) => {
+  const { target: form, submitter: button } = event;
+  if (!(form instanceof HTMLFormElement) || !form.matches("[data-appearance-switch]")) return;
+  if (!(button instanceof HTMLButtonElement) || !isPreference(button.name)) return;
+  event.preventDefault();
+  const body = new FormData(form, button);
+  show(button.name, button.value);
+  // The page already shows the choice; the post only saves it. If saving fails, the
+  // choice still holds until the next page load.
+  fetch(form.action, { method: "POST", body, redirect: "manual" }).catch(() => undefined);
+});

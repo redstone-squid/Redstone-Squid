@@ -2,8 +2,8 @@
  * Show another URL of the current page without a full load: fetch it, replace each element
  * marked `data-swap="name"` with the new page's element of that name, and record the URL in
  * history. Everything else, such as an island with an open panel and its focus, stays as it
- * is, so mark every region whose content depends on the URL. Regions are `aria-busy` while
- * the page loads.
+ * is, so mark every region whose content depends on the URL. A page that marks none is replaced
+ * whole. Regions are `aria-busy` while the page loads.
  *
  * Back and Forward between swapped URLs swap too, also after a reload or a visit elsewhere,
  * since each such history entry is marked. A failed request, or a page whose regions
@@ -27,13 +27,15 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
   pending?.abort();
   const request = new AbortController();
   pending = request;
-  const regions = [...document.querySelectorAll<HTMLElement>("[data-swap]")];
+  const marked = [...document.querySelectorAll<HTMLElement>("[data-swap]")];
+  const regions =
+    marked.length > 0 ? marked : [...document.querySelectorAll<HTMLElement>("#main-content")];
   for (const region of regions) region.setAttribute("aria-busy", "true");
   try {
     const response = await fetch(url, { signal: request.signal });
     const next = new DOMParser().parseFromString(await response.text(), "text/html");
     if (request.signal.aborted) return;
-    const swaps = regions.map((region) => ({
+    const swaps = marked.map((region) => ({
       region,
       replacement: next.querySelector(`[data-swap="${region.dataset.swap ?? ""}"]`),
     }));
@@ -52,6 +54,7 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
       committedGroup = group;
     }
     shown = location.href;
+    if (marked.length === 0) replacePage(next, document.activeElement);
     for (const { region, replacement } of swaps) {
       if (replacement !== null) region.replaceWith(document.adoptNode(replacement));
     }
@@ -69,6 +72,64 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
       for (const region of regions) region.removeAttribute("aria-busy");
     }
   }
+}
+
+/** Controls that act the same on two copies of a page, in page order. */
+function counterparts(control: Element): HTMLElement[] {
+  const describe = (element: Element) => {
+    const field = element.matches("input:not([type=radio], [type=checkbox]), select, textarea");
+    return JSON.stringify([
+      element.localName,
+      element.getAttribute("name"),
+      ...(field
+        ? []
+        : [element.getAttribute("value"), element.ariaLabel ?? element.textContent.trim()]),
+    ]);
+  };
+  const wanted = describe(control);
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      "main :is(a[href], button, input, select, textarea, summary)",
+    ),
+  ].filter((element) => describe(element) === wanted);
+}
+
+const inlineScripts = (page: Document) =>
+  new Set(
+    [...page.querySelectorAll("body script:not([src], [type])")].map(
+      (script) => script.textContent,
+    ),
+  );
+
+/**
+ * Show `next`, a newer copy of this page, by replacing the header and main content. The scroll
+ * position stays, and focus moves from `from` to the same control, to its neighbour when it is
+ * gone, or to the page's heading. Returns the element focused. Scripts that prepare the content
+ * run again on `astro:after-swap`, which also unmounts the old islands.
+ */
+export function replacePage(next: Document, from: Element | null): HTMLElement | null {
+  const index = from === null ? -1 : counterparts(from).indexOf(from as HTMLElement);
+  const scripts = inlineScripts(next).difference(inlineScripts(document));
+  for (const selector of ["body > header", "#main-content"]) {
+    const replacement = next.querySelector(selector);
+    if (replacement === null) continue;
+    document.querySelector(selector)?.replaceWith(document.adoptNode(replacement));
+  }
+  // Parsed scripts don't run. Astro's start islands of a kind the page didn't have before.
+  for (const text of scripts) {
+    const script = document.createElement("script");
+    script.textContent = text;
+    document.body.append(script);
+  }
+  document.title = next.title;
+  shown = location.href;
+  document.dispatchEvent(new Event("astro:after-swap"));
+  if (from === null || from === document.body) return null;
+  const same = index === -1 ? [] : counterparts(from);
+  const target =
+    same[index] ?? same.at(-1) ?? document.querySelector<HTMLElement>("#main-content h1");
+  target?.focus({ preventScroll: true });
+  return target;
 }
 
 /**

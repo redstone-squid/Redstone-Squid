@@ -56,6 +56,7 @@
     style.class,
     className,
   )}
+  data-notice={tone}
   {role}
 >
   <style.icon class={cn("mt-0.5 size-4.5 shrink-0", style.iconClass)} aria-hidden="true" />

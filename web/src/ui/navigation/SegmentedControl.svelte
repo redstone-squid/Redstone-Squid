@@ -18,7 +18,7 @@
    * A compact choice between a few options.
    *
    * In `link` mode (the default) each segment is a link, for views kept in the URL such as
-   * cards or table. `radio` mode is a native radio group named `name`, for a choice inside a
+   * cards or table; views of the same page replace each other in place. `radio` mode is a native radio group named `name`, for a choice inside a
    * form such as a vote or a unit; it submits without JavaScript and arrow keys move the choice.
    * In `submit` mode each segment is a submit button named `name`, pressed when it is `value`,
    * for a preference saved as soon as it is picked, such as the theme.
@@ -107,7 +107,7 @@
     {/each}
   </div>
 {:else}
-  <nav aria-label={label} class={cn("w-fit max-w-full", className)}>
+  <nav data-in-place aria-label={label} class={cn("w-fit max-w-full", className)}>
     <ul class={trackClass}>
       {#each props.items as item (item.href)}
         <li>
