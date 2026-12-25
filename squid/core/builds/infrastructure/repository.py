@@ -411,7 +411,7 @@ class PostgresBuildRepository:
             .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
             .where(Account.public_account_id.in_(proposed), AccountProfile.hidden.is_not(True))
         )
-        accounts = {public_id: account_id for public_id, account_id in rows if public_id is not None}
+        accounts = {public_id: account_id for public_id, account_id in rows}
         if accounts.keys() != proposed:
             msg = "A nominated profile is unavailable."
             raise InvalidBuildError(msg)
