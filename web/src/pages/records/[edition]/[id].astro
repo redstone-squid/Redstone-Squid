@@ -72,7 +72,13 @@ const schematic = primary
   })}
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >
-  <RecordDetail {record} requestedScope={version} {collectionHref} {holderCollectionHref}>
+  <RecordDetail
+    {record}
+    requestedScope={version}
+    schematicUrl={schematic?.url}
+    {collectionHref}
+    {holderCollectionHref}
+  >
     <RecordVariants
       slot="variants"
       client:idle

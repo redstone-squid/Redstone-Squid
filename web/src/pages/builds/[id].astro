@@ -61,7 +61,7 @@ const schematic = primary
   canonicalPath={route.path}
   image={buildShareImage(build)}
 >
-  <BuildDetail {build} {collectionHref}>
+  <BuildDetail {build} schematicUrl={schematic?.url} {collectionHref}>
     {favourite === null ? (
       <FavouriteToggle
         slot="favourite"

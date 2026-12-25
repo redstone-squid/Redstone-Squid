@@ -40,6 +40,8 @@
   type Props = {
     build: BuildDetail;
     favourite?: Snippet;
+    /** The absolute address of the published schematic, offered under Downloads. */
+    schematicUrl?: string;
     collectionHref?: string;
     collections?: Snippet;
     media?: Snippet;
@@ -53,6 +55,7 @@
   let {
     build,
     favourite,
+    schematicUrl,
     collectionHref,
     collections,
     media,
@@ -187,7 +190,7 @@
   {:else}
     <BuildVersions {build} />
   {/if}
-  <BuildReference {build} />
+  <BuildReference {build} {schematicUrl} />
   {#if build.sponsor}
     <Section title={m.buildSponsor()} surface>
       <Layout pattern="stack" gap="xs">

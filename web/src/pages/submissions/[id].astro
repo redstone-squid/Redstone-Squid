@@ -177,7 +177,7 @@ const schematic = primary
       <SubmissionRecords preview={records} />
     </SubmissionEdit>
   ) : build ? (
-    <BuildDetail {build}>
+    <BuildDetail {build} schematicUrl={schematic?.url}>
       <SubmissionStatus slot="notice" {detail} />
       <BuildMedia
         slot="media"

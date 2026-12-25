@@ -3,7 +3,8 @@
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
   import { formatList, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import { creditRoleLabel } from "@/locales/vocabulary.gen";
+  import { creditRoleLabel, schematicLicenseLabel } from "@/locales/vocabulary.gen";
+  import Link from "@/ui/content/Link.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -15,8 +16,10 @@
   /**
    * A build's specifications (door size, patterns, completion, credits beyond its creators,
    * restrictions) and its downloads, each a section shown only when it has something.
+   * `schematicUrl` is the absolute address of the build's published schematic.
    */
-  let { build }: { build: BuildDetail } = $props();
+  let { build, schematicUrl }: { build: BuildDetail; schematicUrl?: string } = $props();
+  const schematic = $derived(schematicUrl === undefined ? null : build.schematics?.primary);
   const details = $derived(build.details);
 
   const tagList = (names: string[], kind: "pattern" | "restriction") =>
@@ -110,9 +113,26 @@
     <DescriptionList layout="grid" items={specifications} />
   </Section>
 {/if}
-{#if downloads.length > 0 || videos.length > 0}
+{#if schematic != null || downloads.length > 0 || videos.length > 0}
   <Section title={m.buildDownloads()}>
     <List>
+      {#if schematic != null}
+        <ListItem
+          title={m.buildSchematicFile({ format: schematic.format })}
+          href={schematicUrl}
+          density="compact"
+        >
+          {#snippet meta()}
+            {#if schematic.license_url === null}
+              {schematicLicenseLabel(schematic.license)}
+            {:else}
+              <Link href={schematic.license_url} externalLabel={m.catalogueExternal()}
+                >{schematicLicenseLabel(schematic.license)}</Link
+              >
+            {/if}
+          {/snippet}
+        </ListItem>
+      {/if}
       {#each downloads as url (url.href)}
         <ListItem title={fileName(url)} href={url.href} description={url.host} density="compact" />
       {/each}

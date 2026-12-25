@@ -78,6 +78,8 @@
   type Props = {
     record: RecordView;
     requestedScope?: string;
+    /** The absolute address of the sole holder's published schematic, offered under Downloads. */
+    schematicUrl?: string;
     media?: Snippet;
     frontierChart?: Snippet;
     variants?: Snippet;
@@ -94,6 +96,7 @@
   let {
     record,
     requestedScope,
+    schematicUrl,
     media,
     frontierChart,
     variants,
@@ -380,7 +383,7 @@
           </Layout>
         {/snippet}
       </BuildOverview>
-      <BuildReference build={holder} />
+      <BuildReference build={holder} {schematicUrl} />
     {:else}
       <EmptyState title={noHolders} />
     {/if}
