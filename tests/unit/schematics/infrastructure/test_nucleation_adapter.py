@@ -84,7 +84,7 @@ def test_required_metadata_failures_are_not_hidden(mocker: MockerFixture) -> Non
 
 def test_optional_sign_engine_failure_drops_only_sign_evidence(mocker: MockerFixture) -> None:
     schematic = mocker.Mock()
-    schematic.extract_signs_json.side_effect = Exception("NucleationError.NotFound")
+    schematic.get_all_block_entities_json.side_effect = Exception("NucleationError.NotFound")
 
     assert nucleation_adapter._signs(schematic) == ()
 

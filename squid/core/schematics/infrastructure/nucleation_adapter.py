@@ -59,7 +59,7 @@ from squid.core.schematics.infrastructure.java_structure import (
 
 logger = logging.getLogger(__name__)
 
-ANALYSIS_SCHEMA_VERSION = 3
+ANALYSIS_SCHEMA_VERSION = 4
 """Bumped whenever the set of facts we derive changes, independently of the engine version."""
 
 _UNKNOWN_DATA_VERSION = -1
@@ -493,7 +493,12 @@ def _resolve_simulation_input(
         return manual, "manual"
 
     # The compiler rejects the whole schematic when any sign has an "@" that is not an annotation.
-    raw = _optional_engine_evidence(schematic.compile_insign_json, "Insign annotation")
+    signs = nucleation.Schematic.create("")
+    for sign in _signs(schematic):
+        signs.set_block_entity(
+            sign.x, sign.y, sign.z, "minecraft:sign", snbt({"Text1": json.dumps({"text": sign.text})})
+        )
+    raw = _optional_engine_evidence(signs.compile_insign_json, "Insign annotation")
     compiled = {} if raw is None else _json_object(raw, "Insign annotations")
     ox, oy, oz, *_ = _engine_json(schematic.bounding_box_json(), _BOUNDS_WIRE, "schematic bounds")
     annotated = {(x - ox, y - oy, z - oz) for x, y, z in _insign_input_positions(compiled)}
@@ -555,6 +560,18 @@ def _load(
         raise InvalidSchematicError(context={"engine_error": str(exc)}) from exc
     else:
         return schematic
+
+
+def _plain_nbt(value: Any) -> Any:
+    """Remove the tag name the engine's JSON wraps around every NBT value."""
+    [(tag, content)] = value.items()
+    match tag:
+        case "Compound":
+            return {key: _plain_nbt(item) for key, item in content.items()}
+        case "List":
+            return [_plain_nbt(item) for item in content]
+        case _:
+            return content
 
 
 def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Schematic:
@@ -720,41 +737,56 @@ def _lattice(candidate: object) -> AutostackLattice | None:
 
 
 def _signs(schematic: nucleation.Schematic) -> tuple[SchematicSign, ...]:
-    """Recover display-only sign evidence, skipping entries without usable coordinates or text.
+    """Read the front text of every sign that has any, ordered by position.
 
-    Both pos and position coordinate fields are accepted. Missing evidence or an invalid top-level
-    JSON result produces an empty tuple.
+    The engine's own reader only understands lines written as `{"text": ...}`. Minecraft 1.20.3 writes
+    plain text as a JSON string, 1.21.5 writes unencoded text, and coloured text sits in nested parts.
     """
-    raw = _optional_engine_evidence(schematic.extract_signs_json, "sign")
+    raw = _optional_engine_evidence(schematic.get_all_block_entities_json, "sign")
     if raw is None:
         return ()
-    try:
-        payload = _json_array(raw, "signs")
-    except InvalidSchematicError:
-        logger.warning("The engine returned malformed optional sign evidence; continuing without it.", exc_info=True)
-        return ()
     signs: list[SchematicSign] = []
-    for entry in payload:
-        if not isinstance(entry, dict):
+    for entry in cast(list[dict[str, Any]], _json_array(raw, "block entities")):
+        if "sign" not in entry["id"]:
             continue
-        record = cast(Mapping[str, Any], entry)
-        position = _vector(record.get("pos") or record.get("position"))
-        if position is None:
-            coordinates = record.get("x"), record.get("y"), record.get("z")
-            if any(not isinstance(value, int) or isinstance(value, bool) for value in coordinates):
-                continue
-            position = cast(Vector3, coordinates)
-        lines = record.get("lines")
-        if isinstance(lines, list) and all(isinstance(line, str) for line in lines):
-            text = "\n".join(cast(list[str], lines))
-        else:
-            raw_text = record.get("text")
-            if not isinstance(raw_text, str):
-                continue
-            text = raw_text
+        nbt = {key: _plain_nbt(value) for key, value in entry["nbt"].items()}
+        front = nbt.get("front_text")
+        messages = (
+            front.get("messages") if isinstance(front, dict) else [nbt.get(f"Text{line}") for line in range(1, 5)]
+        )
+        if not isinstance(messages, list):
+            continue
+        # PostgreSQL cannot store NUL characters.
+        text = "\n".join(filter(None, map(_sign_line, messages))).replace("\0", "")
         if text:
-            signs.append(SchematicSign(x=position[0], y=position[1], z=position[2], text=text))
-    return tuple(signs)
+            x, y, z = entry["position"]
+            signs.append(SchematicSign(x=x, y=y, z=z, text=text))
+    return tuple(sorted(signs, key=lambda sign: (sign.x, sign.y, sign.z)))
+
+
+def _sign_line(message: object) -> str:
+    if not isinstance(message, str):
+        return _component_text(message)
+    try:
+        component = json.loads(message)
+        if component is None:
+            return ""
+        return _component_text(component) if isinstance(component, str | list | dict) else message
+    except ValueError, RecursionError:
+        return message
+
+
+def _component_text(component: object) -> str:
+    """Join the literal text in a Minecraft text component, whose key is empty inside a mixed NBT list."""
+    match component:
+        case str():
+            return component
+        case list():
+            return "".join(map(_component_text, component))
+        case dict():
+            return "".join(_component_text(component.get(key)) for key in ("text", "", "extra"))
+        case _:
+            return ""
 
 
 def _export(schematic: nucleation.Schematic, target: SchematicFormat) -> bytes:
