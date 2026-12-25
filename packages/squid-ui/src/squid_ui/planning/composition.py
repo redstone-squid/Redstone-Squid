@@ -454,6 +454,8 @@ class PlanningContext:
     """Collect per-occurrence costs in addition to the complete message cost."""
 
     prepared_fragments: PreparedFragmentCache | None = field(default=None, compare=False, repr=False, kw_only=True)
+    drawn_text: dict[int, tuple[object, str]] = field(default_factory=dict, compare=False, repr=False, kw_only=True)
+    """Text a target has already drawn for a payload, by the payload's `id`. Holding the payload keeps its `id` unique."""
 
     def forbids(self, effects: Iterable[FidelityEffect]) -> bool:
         """Whether a realization with these fidelity effects is out of bounds for this plan."""

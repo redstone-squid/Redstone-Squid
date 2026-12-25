@@ -9,6 +9,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.conformance import trim
 from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.planning import controls
+from squid_ui.planning.composition import PlanningContext
 from squid_ui.planning.realizations import (
     ControlRealization,
     TextRealization,
@@ -94,6 +95,14 @@ def discord_text(payload: TextRealization, escape: Callable[[str], str] | None =
     if payload.role == "quote":
         return "\n".join("> " + line for line in content.splitlines())
     return content
+
+
+def candidate_text(payload: TextRealization, context: PlanningContext) -> str:
+    """Draw a payload once per plan, since most candidates differ in only a few of their texts."""
+    drawn = context.drawn_text.get(id(payload))
+    if drawn is None:
+        drawn = context.drawn_text[id(payload)] = payload, discord_text(payload, context.escape_text)
+    return drawn[1]
 
 
 def discord_rows(sequence: TextSequenceRealization, escape: Callable[[str], str] | None) -> Iterator[str]:

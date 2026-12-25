@@ -12,6 +12,7 @@ from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import button_violations, collapsible_violations
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
 from squid_ui.ext.discord.planning.composition.projection import (
+    candidate_text,
     discord_sequence,
     discord_text,
     discord_time_prefix,
@@ -241,7 +242,7 @@ class CandidateEvaluator[RenderTargetT]:
                 )
             case TextRealization() as payload:
                 return (
-                    *self.rendered_text(discord_text(payload, self.context.escape_text)),
+                    *self.rendered_text(candidate_text(payload, self.context)),
                     *(node for child in part.children for node in self.visit(child, in_panel=in_panel)),
                 )
             case TableRealization() as table:

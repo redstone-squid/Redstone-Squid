@@ -9,7 +9,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ClassicLimits, DiscordAxis
 from squid_ui.ext.discord.planning.composition.classic.validation import embed_text_size, message_cost
 from squid_ui.ext.discord.planning.composition.controls import ButtonRows, ControlProjection
-from squid_ui.ext.discord.planning.composition.projection import discord_sequence, discord_text
+from squid_ui.ext.discord.planning.composition.projection import candidate_text, discord_sequence
 from squid_ui.ext.discord.planning.realizations import CardRealization, ClassicContentRealization, PremiumRealization
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -265,7 +265,7 @@ class ClassicEvaluation[RenderTargetT]:
                 if embedded and part.offer.occurrence.placement is Placement.HEADER and payload.role == "heading":
                     self._text(output, self._markdown(payload.visible_nodes))
                 else:
-                    self._text(output, discord_text(payload, self.context.escape_text))
+                    self._text(output, candidate_text(payload, self.context))
             case TextSequenceRealization() as sequence:
                 self._text(output, discord_sequence(sequence, self.context.escape_text))
                 for child in part.children:

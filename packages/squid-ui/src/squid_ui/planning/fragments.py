@@ -9,6 +9,7 @@ when a fragment is materialized.
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from itertools import accumulate, pairwise
+from typing import NamedTuple
 
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
@@ -22,18 +23,30 @@ from squid_ui.planning.composition import (
 )
 
 
+class _Boundaries(NamedTuple):
+    units: tuple[frozenset[SemanticRef], ...]
+    legal_ends: tuple[int, ...]
+
+
 @dataclass(frozen=True, slots=True)
 class FragmentTree[RenderTargetT, PayloadT]:
     candidate: CandidateComposition[RenderTargetT, PayloadT]
     children: tuple[FragmentTree[RenderTargetT, PayloadT], ...]
-    units: tuple[frozenset[SemanticRef], ...]
-    legal_ends: tuple[int, ...]
     keep_with_next: bool = False
     slices: dict[tuple[int, int], CandidateComposition[RenderTargetT, PayloadT]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
     """Fragments already built. Page searches cut the same subtree many times, mostly whole."""
     _items: list[int] = field(default_factory=list, init=False, repr=False, compare=False)
+    _boundaries: list[_Boundaries] = field(default_factory=list, init=False, repr=False, compare=False)
+
+    @property
+    def units(self) -> tuple[frozenset[SemanticRef], ...]:
+        return self._measured().units
+
+    @property
+    def legal_ends(self) -> tuple[int, ...]:
+        return self._measured().legal_ends
 
     @property
     def extent(self) -> int:
@@ -45,6 +58,42 @@ class FragmentTree[RenderTargetT, PayloadT]:
         if not self._items:
             self._items.extend(accumulate((a != b for a, b in pairwise(self.units)), initial=0))
         return self._items
+
+    def _measured(self) -> _Boundaries:
+        # Text has a unit for each character and only paged regions read them, so a search
+        # that tries many candidates cannot afford to join them all up front.
+        if not self._boundaries:
+            self._boundaries.append(self._measure())
+        return self._boundaries[0]
+
+    def _measure(self) -> _Boundaries:
+        offer = self.candidate.offer
+        if offer.fragments is not None:
+            units = offer.fragments.units
+            if (origin := offer.occurrence.origin) is not None:
+                units = tuple(frozenset(source for ref in unit for source in origin.references(ref)) for unit in units)
+            return _Boundaries(units, offer.fragments.legal_ends)
+        if not offer.flow:
+            return _Boundaries((offer.occurrence.sources,), (1,))
+        joined: list[frozenset[SemanticRef]] = []
+        ends: list[int] = []
+        for child in self.children:
+            child_offer = child.candidate.offer
+            if child_offer.occurrence.placement in (Placement.HEADER, Placement.FOOTER):
+                continue
+            offset = len(joined)
+            if child_offer.region is not None:
+                joined.append(child_offer.occurrence.sources)
+                ends.append(len(joined))
+            else:
+                joined.extend(child.units)
+                ends.extend(offset + end for end in child.legal_ends)
+            if child.keep_with_next and ends and ends[-1] == len(joined):
+                ends.pop()
+        # keep_with_next at the end has no following content to keep.
+        if joined and (not ends or ends[-1] != len(joined)):
+            ends.append(len(joined))
+        return _Boundaries(tuple(joined), tuple(ends))
 
 
 def combined_sources(units: Iterable[frozenset[SemanticRef]]) -> frozenset[SemanticRef]:
@@ -62,42 +111,13 @@ def fragment_tree[RenderTargetT, PayloadT](
         if children or offer.flow:
             message = "leaf fragment contracts cannot also expose child breaks"
             raise LayoutInvariantError(message)
-        leaf_units = offer.fragments.units
-        if (origin := offer.occurrence.origin) is not None:
-            leaf_units = tuple(
-                frozenset(source for ref in unit for source in origin.references(ref)) for unit in leaf_units
-            )
-        return FragmentTree(candidate, children, leaf_units, offer.fragments.legal_ends, offer.keep_with_next)
+        return FragmentTree(candidate, children, offer.keep_with_next)
     if not offer.flow:
-        return FragmentTree(
-            candidate,
-            children,
-            (offer.occurrence.sources,),
-            (1,),
-            offer.keep_with_next or bool(children and children[-1].keep_with_next),
-        )
-    units: list[frozenset[SemanticRef]] = []
-    ends: list[int] = []
-    for child in children:
-        context.work.consume()
-        child_offer = child.candidate.offer
-        if child_offer.occurrence.placement in (Placement.HEADER, Placement.FOOTER):
-            continue
-        offset = len(units)
-        if child_offer.region is not None:
-            units.append(child_offer.occurrence.sources)
-            ends.append(len(units))
-        else:
-            units.extend(child.units)
-            ends.extend(offset + end for end in child.legal_ends)
-        if child.keep_with_next and ends and ends[-1] == len(units):
-            ends.pop()
-    # keep_with_next at the end has no following content to keep.
-    if units and (not ends or ends[-1] != len(units)):
-        ends.append(len(units))
+        return FragmentTree(candidate, children, offer.keep_with_next or bool(children and children[-1].keep_with_next))
+    context.work.consume(len(children))
     content = [child for child in children if child.candidate.offer.occurrence.placement == Placement.CONTENT]
     keep = offer.keep_with_next or bool(offer.region is None and content and content[-1].keep_with_next)
-    return FragmentTree(candidate, children, tuple(units), tuple(ends), keep)
+    return FragmentTree(candidate, children, keep)
 
 
 def _repeat[RenderTargetT, PayloadT](
