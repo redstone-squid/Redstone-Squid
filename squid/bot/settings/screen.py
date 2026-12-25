@@ -601,10 +601,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     def _scope_note(self) -> ui.TextLike | None:
         if self.kind is VoteKind.GENERIC:
-            return tr(
-                t"settings-poll-weighting-explained = New polls start with these role multipliers. "
-                t"Whoever writes a poll can change them for that poll."
-            )
+            return tr(t"settings-poll-weighting-explained = Defaults for new polls. Authors can change them per poll.")
         if self.kind not in {VoteKind.BUILD, VoteKind.BUILD_EDIT} or self._owner_guild_id in (None, self._guild.id):
             return None
         return tr(

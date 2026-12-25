@@ -137,8 +137,8 @@ async def test_an_open_network_poll_reaches_every_configured_vote_channel() -> N
     assert sorted(post.channel_id for post in posts) == [200, 201]
     assert {post.channel_id: post.guild_id for post in posts}[201] == OTHER_GUILD_ID
     rendered = {post.channel_id: str(post.payload.layout.to_components()) for post in posts}
-    assert "React below to vote" in rendered[200]
-    assert "用下方的表情回应来投票" in rendered[201]
+    assert "React to vote" in rendered[200]
+    assert "用表情回应来投票" in rendered[201]
 
 
 async def test_a_closed_network_poll_gains_no_new_cards() -> None:

@@ -97,7 +97,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         options={
             "question": Option(
                 name=tr(t"poll-command-question-name = question"),
-                description=tr(t"poll-command-question = What to ask. Leave empty to write the poll in a form."),
+                description=tr(t"poll-command-question = What to ask. Leave empty to open a form."),
             ),
             "choices": Option(
                 name=tr(t"poll-command-choices-name = choices"),
@@ -107,29 +107,21 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             ),
             "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
-                description=tr(
-                    t"poll-command-duration = How long voting lasts, like 30m, 2h15m or 2 days. Default: 24h."
-                ),
+                description=tr(t"poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h."),
             ),
             "visibility": Option(
                 name=tr(t"poll-command-results-name = results"),
-                description=tr(
-                    t"poll-command-results = When totals show and whether voters are named. Default: live, anonymous."
-                ),
-                choices=[Choice(value.value, label) for value, label, _ in VISIBILITY_CHOICES],
+                description=tr(t"poll-command-results = How results show. Default: live, anonymous."),
+                choices=[Choice(value.value, label) for value, label in VISIBILITY_CHOICES],
             ),
             "scope": Option(
                 name=tr(t"poll-command-where-name = where"),
-                description=tr(
-                    t"poll-command-where = This channel, or also every server if you're allowed. Default: this channel."
-                ),
-                choices=[Choice(value.value, label) for value, label, _ in SCOPE_CHOICES],
+                description=tr(t"poll-command-where = Where to post. Default: this channel."),
+                choices=[Choice(value.value, label) for value, label in SCOPE_CHOICES],
             ),
             "preview": Option(
                 name=tr(t"poll-command-preview-name = preview"),
-                description=tr(
-                    t"poll-command-preview = See and edit the poll before posting it. Default: post right away."
-                ),
+                description=tr(t"poll-command-preview = Edit the poll before posting it."),
             ),
         },
     )

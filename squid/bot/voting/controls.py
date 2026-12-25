@@ -106,7 +106,7 @@ async def my_vote(request: AppRequest) -> None:
     _, selection = ballot
     if selection is None:
         await request.respond(
-            text_node(tr(t"vote-mine-none = You have not voted on this. React to the card to vote.")),
+            text_node(tr(t"vote-mine-none = You haven't voted.")),
             audience="personal",
         )
         return
@@ -167,7 +167,7 @@ async def close_poll(request: AppRequest) -> None:
     await request.respond(
         ui.section(
             ui.paragraph(ui.plain(snapshot.poll.question)),
-            ui.note(tr(t"poll-close-consequence = Voting ends now and the result is final. This cannot be undone.")),
+            ui.note(tr(t"poll-close-consequence = This cannot be undone.")),
             ui.actions(confirm, key="actions", overflow="menu"),
             title=tr(t"poll-close-question = Close this poll early?"),
         ),

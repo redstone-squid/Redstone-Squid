@@ -44,35 +44,15 @@ _LEADING_EMOJI = regex.compile(
 
 DEFAULT_POLL_CHOICES = "👍 Yes\n👎 No"
 
-VISIBILITY_CHOICES: tuple[tuple[VoteVisibility, Text, Text], ...] = (
-    (
-        VoteVisibility.ANONYMOUS_LIVE,
-        tr(t"poll-results-live-anonymous = Live, votes are anonymous"),
-        tr(t"poll-results-live-anonymous-help = Everyone sees the totals, but not who voted for what."),
-    ),
-    (
-        VoteVisibility.VISIBLE_LIVE,
-        tr(t"poll-results-live-names = Live, voters are named"),
-        tr(t"poll-results-live-names-help = Everyone sees the totals and who voted for what."),
-    ),
-    (
-        VoteVisibility.ANONYMOUS_HIDDEN,
-        tr(t"poll-results-hidden = Hidden until the poll closes"),
-        tr(t"poll-results-hidden-help = Totals appear at the end. Votes are anonymous."),
-    ),
+VISIBILITY_CHOICES: tuple[tuple[VoteVisibility, Text], ...] = (
+    (VoteVisibility.ANONYMOUS_LIVE, tr(t"poll-results-live-anonymous = Live, anonymous")),
+    (VoteVisibility.VISIBLE_LIVE, tr(t"poll-results-live-names = Live, voters named")),
+    (VoteVisibility.ANONYMOUS_HIDDEN, tr(t"poll-results-hidden = Hidden until the poll closes, anonymous")),
 )
 
-SCOPE_CHOICES: tuple[tuple[PollScope, Text, Text], ...] = (
-    (
-        PollScope.GUILD,
-        tr(t"poll-where-channel = This channel"),
-        tr(t"poll-where-channel-help = Only members of this server can vote."),
-    ),
-    (
-        PollScope.NETWORK,
-        tr(t"poll-where-every-server = Every server"),
-        tr(t"poll-where-every-server-help = Also post in every server's vote channel."),
-    ),
+SCOPE_CHOICES: tuple[tuple[PollScope, Text], ...] = (
+    (PollScope.GUILD, tr(t"poll-where-channel = This channel")),
+    (PollScope.NETWORK, tr(t"poll-where-every-server = This channel and every server's vote channel")),
 )
 
 
@@ -207,25 +187,20 @@ class PollDraft:
             ui.forms.TextAreaField(
                 key="choices",
                 label=tr(t"poll-form-choices = Choices, one per line"),
-                description=tr(
-                    t"poll-form-choices-help = 2 to 10. Start a line with an emoji to vote with that emoji."
-                ),
+                description=tr(t"poll-form-choices-help = 2 to 10. Start a line with an emoji to use it."),
                 placeholder="🔴 Red\n🔵 Blue",
                 maximum=1000,
             ),
             ui.forms.DurationField(
                 key="duration",
                 label=tr(t"poll-form-duration = Voting time"),
-                description=tr(t"poll-form-duration-help = For example 30m, 2h15m or 2 days. At most 30 days."),
+                description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
                 parser=parse_poll_duration,
             ),
             ui.forms.ChoiceField(
                 key="visibility",
                 label=tr(t"poll-form-results = Results"),
-                options=tuple(
-                    ui.forms.ChoiceOption(value.value, label, value, description)
-                    for value, label, description in VISIBILITY_CHOICES
-                ),
+                options=tuple(ui.forms.ChoiceOption(value.value, label, value) for value, label in VISIBILITY_CHOICES),
             ),
         ]
         if allow_network:
@@ -233,10 +208,7 @@ class PollDraft:
                 ui.forms.ChoiceField(
                     key="scope",
                     label=tr(t"poll-form-where = Post in"),
-                    options=tuple(
-                        ui.forms.ChoiceOption(value.value, label, value, description)
-                        for value, label, description in SCOPE_CHOICES
-                    ),
+                    options=tuple(ui.forms.ChoiceOption(value.value, label, value) for value, label in SCOPE_CHOICES),
                 )
             )
         prefill = {
@@ -255,8 +227,9 @@ class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
 
     role = EntityField(label=tr(t"starboard-role = Role"), entity_type=ui.entity.EntityType.ROLE)
     multiplier = ui.forms.FloatField(
-        label=tr(t"poll-weight-form-multiplier = Votes count this many times"),
-        description=tr(t"poll-weight-form-help = For example 2 or 0.5. Leave empty to remove the role's weight."),
+        label=tr(t"poll-weight-form-multiplier = Multiplier"),
+        description=tr(t"poll-weight-form-help = Leave empty to remove."),
+        placeholder="1.5",
         required=False,
     )
 
@@ -332,7 +305,7 @@ class PollComposer(Screen[None]):
         """Confirm the poll. A worker sends its card, so there is no message to link yet."""
         channel = mention(self._channel_id, kind="channel")
         return ui.status(
-            md_tr(t"poll-posted = Posting your poll in {channel}. To end it early, press **Close poll** under it."),
+            tr(t"poll-posted = Posting your poll in {channel}."),
             tone=ui.Tone.SUCCESS,
         )
 
@@ -367,11 +340,7 @@ class PollComposer(Screen[None]):
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
-            *(
-                self._preview()
-                if started
-                else (ui.paragraph(tr(t"poll-compose-intro = Ask a question. People vote by reacting to it.")),)
-            ),
+            *(self._preview() if started else ()),
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
@@ -392,7 +361,7 @@ class PollComposer(Screen[None]):
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
         if draft.scope is PollScope.GUILD and (weights := poll_weights(draft.role_weights)) is not None:
             body.append(weights)
-        notes = [tr(t"poll-compose-final = Only you can see this preview. You can't edit a poll after posting it.")]
+        notes = [tr(t"poll-compose-final = You can't edit a poll after posting it.")]
         if draft.scope is PollScope.NETWORK:
             notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
         return (poll_card(draft.question, self._author_discord_id, *body), *map(ui.note, notes))

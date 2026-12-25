@@ -11,9 +11,7 @@ from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-ANONYMOUS_REACTIONS = tr(
-    t"vote-card-anonymous-reactions = Votes are anonymous, so your reaction is removed once counted. Use My vote to check or withdraw it."
-)
+ANONYMOUS_REACTIONS = tr(t"vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.")
 """Explains why an anonymous vote's reaction vanishes, so voters do not assume it failed."""
 
 
@@ -59,7 +57,7 @@ def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
         ", ",
         (ui.md(t"{mention(weight.role_id, kind='role')} {format(weight.multiplier, 'g')}x") for weight in ordered),
     )
-    return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}. Your highest one applies."))
+    return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}"))
 
 
 def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:
@@ -72,4 +70,4 @@ def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:
         case VoteVisibility.ANONYMOUS_HIDDEN:
             anonymous = ANONYMOUS_REACTIONS
             seen = tr(t"vote-card-poll-reveal = Results appear when the poll closes. {anonymous}")
-    return ui.note(md_tr(t"vote-card-poll-how = React below to vote. You have one vote and can change it. {seen}"))
+    return ui.note(md_tr(t"vote-card-poll-how = React to vote. {seen}"))

@@ -4436,7 +4436,7 @@ poll-choices-empty = One of the choices is empty. Check for an extra comma.
 
 poll-choices-quote = A choice has an unmatched " mark. Remove it, or put each choice on its own line.
 
-poll-close-consequence = Voting ends now and the result is final. This cannot be undone.
+poll-close-consequence = This cannot be undone.
 
 poll-close-question = Close this poll early?
 
@@ -4446,33 +4446,31 @@ poll-command-choices-name = choices
 
 poll-command-denied = You don't have permission to create polls in this server.
 
-poll-command-duration = How long voting lasts, like 30m, 2h15m or 2 days. Default: 24h.
+poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h.
 
 poll-command-duration-name = duration
 
 poll-command-network-denied = You don't have permission to post polls to every server.
 
-poll-command-preview = See and edit the poll before posting it. Default: post right away.
+poll-command-preview = Edit the poll before posting it.
 
 poll-command-preview-name = preview
 
-poll-command-question = What to ask. Leave empty to write the poll in a form.
+poll-command-question = What to ask. Leave empty to open a form.
 
 poll-command-question-name = question
 
-poll-command-results = When totals show and whether voters are named. Default: live, anonymous.
+poll-command-results = How results show. Default: live, anonymous.
 
 poll-command-results-name = results
 
-poll-command-where = This channel, or also every server if you're allowed. Default: this channel.
+poll-command-where = Where to post. Default: this channel.
 
 poll-command-where-name = where
 
 poll-compose-edit = Edit
 
-poll-compose-final = Only you can see this preview. You can't edit a poll after posting it.
-
-poll-compose-intro = Ask a question. People vote by reacting to it.
+poll-compose-final = You can't edit a poll after posting it.
 
 poll-compose-network = This also posts in every server's vote channel.
 
@@ -4492,11 +4490,11 @@ poll-final-count-pending = Voting has ended. The result will appear on the poll 
 
 poll-form-choices = Choices, one per line
 
-poll-form-choices-help = 2 to 10. Start a line with an emoji to vote with that emoji.
+poll-form-choices-help = 2 to 10. Start a line with an emoji to use it.
 
 poll-form-duration = Voting time
 
-poll-form-duration-help = For example 30m, 2h15m or 2 days. At most 30 days.
+poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days.
 
 poll-form-results = Results
 
@@ -4504,19 +4502,13 @@ poll-form-title = Your poll
 
 poll-form-where = Post in
 
-poll-posted = Posting your poll in { $channel }. To end it early, press **Close poll** under it.
+poll-posted = Posting your poll in { $channel }.
 
-poll-results-hidden = Hidden until the poll closes
+poll-results-hidden = Hidden until the poll closes, anonymous
 
-poll-results-hidden-help = Totals appear at the end. Votes are anonymous.
+poll-results-live-anonymous = Live, anonymous
 
-poll-results-live-anonymous = Live, votes are anonymous
-
-poll-results-live-anonymous-help = Everyone sees the totals, but not who voted for what.
-
-poll-results-live-names = Live, voters are named
-
-poll-results-live-names-help = Everyone sees the totals and who voted for what.
+poll-results-live-names = Live, voters named
 
 poll-review-action-finalize = Finalize
 
@@ -4582,19 +4574,15 @@ poll-review-summary =
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
-poll-weight-form-help = For example 2 or 0.5. Leave empty to remove the role's weight.
+poll-weight-form-help = Leave empty to remove.
 
-poll-weight-form-multiplier = Votes count this many times
+poll-weight-form-multiplier = Multiplier
 
 poll-weight-form-title = Role weights
 
 poll-where-channel = This channel
 
-poll-where-channel-help = Only members of this server can vote.
-
-poll-where-every-server = Every server
-
-poll-where-every-server-help = Also post in every server's vote channel.
+poll-where-every-server = This channel and every server's vote channel
 
 portfolio-best = Personal bests
 
@@ -5349,7 +5337,7 @@ settings-discord-unavailable = Discord is unavailable, so names cannot be looked
 
 settings-follow-server-language = Following this server's Discord language
 
-settings-poll-weighting-explained = New polls start with these role multipliers. Whoever writes a poll can change them for that poll.
+settings-poll-weighting-explained = Defaults for new polls. Authors can change them per poll.
 
 settings-review-weighting-explained = Build reviews are weighted by the network's own server, so these multipliers do not apply here.
 
@@ -6387,7 +6375,7 @@ volume-title = Measure cumulative volume
 
 vote-banned = You cannot vote on this because you are banned from the server that runs this vote.
 
-vote-card-anonymous-reactions = Votes are anonymous, so your reaction is removed once counted. Use My vote to check or withdraw it.
+vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.
 
 vote-card-approved = Approved
 
@@ -6428,7 +6416,7 @@ vote-card-poll-due = { $closed } Scheduled for { $due }.
 
 vote-card-poll-ended = Closed { $ended }.
 
-vote-card-poll-how = React below to vote. You have one vote and can change it. { $seen }
+vote-card-poll-how = React to vote. { $seen }
 
 vote-card-poll-more-voters = { $shown } and { $more } more
 
@@ -6440,7 +6428,7 @@ vote-card-poll-paused = Voting has ended, but some votes could not be counted. S
 
 vote-card-poll-reveal = Results appear when the poll closes. { $anonymous }
 
-vote-card-poll-role-weights = Role weights: { $roles }. Your highest one applies.
+vote-card-poll-role-weights = Role weights: { $roles }
 
 vote-card-poll-tied = Poll closed. Tie between { $nominees }
 
@@ -6494,7 +6482,7 @@ vote-mine-cast = You voted { $emoji } **{ $choice }**.
 
 vote-mine-change = React with another option to change your vote.
 
-vote-mine-none = You have not voted on this. React to the card to vote.
+vote-mine-none = You haven't voted.
 
 vote-mine-withdraw = Withdraw vote
 
