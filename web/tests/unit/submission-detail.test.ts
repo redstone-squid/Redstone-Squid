@@ -71,10 +71,10 @@ it("says who did what in a review, with the fields a reason points at", () => {
   const { detail } = submissionScenarios().reviewer;
   render(SubmissionConversation, { detail, readOnly: true });
   const said = screen.getByRole("list", { name: "Conversation" });
-  expect(within(said).getByText("Moderator asked for changes")).toBeVisible();
+  expect(said).toHaveTextContent("Moderator asked for changes");
   expect(within(said).getByText(/Missing evidence.*Fields: Links/)).toBeVisible();
   // A note must stand out from a message, which the submitter can read.
-  expect(within(said).getByText("Moderator left a note")).toBeVisible();
+  expect(said).toHaveTextContent("Moderator left a note");
   expect(within(said).getAllByText("Staff only")).toHaveLength(1);
   expect(screen.queryByRole("textbox")).toBeNull();
 });

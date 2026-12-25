@@ -2,7 +2,9 @@
   import type { SubmissionView, TimelineEntry } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import type { SubmissionFailure } from "./status";
-  import { formatList } from "@/locales/format";
+  import { formatList, formatMessageParts } from "@/locales/format";
+  import { creatorRoute } from "@/navigation/accounts";
+  import { hoverCard } from "@/ui/overlays/hover-card";
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
@@ -52,8 +54,7 @@
     return entry.author === null ? m.conversationSquid() : m.conversationSomeone();
   }
 
-  function title(entry: TimelineEntry): string {
-    const author = who(entry);
+  function sentence(entry: TimelineEntry, author: string): string {
     switch (entry.event) {
       case "approved": {
         return m.conversationApproved({ author });
@@ -76,6 +77,18 @@
     }
   }
 
+  /** The sentence for an entry, linking its author when they are named. */
+  function title(entry: TimelineEntry) {
+    const { author } = entry;
+    const link = author?.name != null && {
+      href: creatorRoute({ id: author.account_id }).href(),
+      hoverCard: hoverCard("creator", author.account_id),
+    };
+    return formatMessageParts({ author: who(entry) }, (markers) =>
+      sentence(entry, markers.author),
+    ).map(({ name, value }) => ({ label: value, ...(name !== null && link) }));
+  }
+
   const tones = {
     approved: "success",
     rejected: "danger",
@@ -89,7 +102,7 @@
       id: entry.id,
       datetime: entry.created_at,
       dateLabel: m.conversationWritten({ date: entry.created_at }),
-      title: title(entry),
+      title: [title(entry)],
       ...(entry.event === null ? {} : { tone: tones[entry.event] }),
     })),
   );
