@@ -5,6 +5,7 @@ fingerprint lookups, and coordination between preview publication and storage cl
 """
 
 import hashlib
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from squid.core.schematics.application.jobs import SchematicJobService, VideoLis
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.models import (
+    ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
     SchematicFormat,
     SchematicLicense,
@@ -125,6 +127,34 @@ async def test_storing_the_same_bytes_twice_yields_one_row_and_one_digest(
 
     assert first == second
     assert await repository(actor=TEST_WORKER.effective).get_file(first) == b"schematic-bytes"
+
+
+async def test_a_new_analysis_replaces_outdated_ones_and_redraws_only_changed_builds(
+    repository: partial[SchematicStorageService], async_session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    store = repository(actor=TEST_WORKER.effective)
+    sha256 = await store.put_file(b"s" * 256, source_format=SchematicFormat.LITEMATIC)
+    current = replace(
+        make_analysis(sha256=sha256, analyzer_version="new", block_counts={"minecraft:repeater": 42}),
+        analysis_schema_version=ANALYSIS_SCHEMA_VERSION,
+    )
+    misread = make_analysis(sha256=sha256, analyzer_version="old", block_counts={"minecraft:stone": 42})
+    await store.record_analysis(1, sha256, misread, primary=True, original_filename="first.litematic")
+    await store.record_analysis(2, sha256, replace(current, analyzer_version="old"), primary=True)
+    async with async_session_factory.begin() as session:
+        await session.execute(text("DELETE FROM schematic_render_queue"))
+    before = [await store.get_featured(build_id) for build_id in (1, 2)]
+
+    assert [set(file.build_ids) for file in await store.outdated_files("new")] == [{1, 2}]
+    assert await store.replace_analysis(current) == 2
+
+    assert [await store.get_featured(build_id) for build_id in (1, 2)] == [
+        replace(stored, analysis=current) for stored in before if stored is not None
+    ]
+    async with async_session_factory() as session:
+        assert (await session.scalars(text("SELECT build_id FROM schematic_render_queue"))).all() == [1]
+    assert await store.outdated_files("new") == ()
+    assert await store.replace_analysis(current) == 0
 
 
 async def test_promoting_a_new_primary_demotes_the_previous_one(repository: partial[SchematicStorageService]) -> None:

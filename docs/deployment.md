@@ -54,6 +54,21 @@ space with `pg_stat_user_tables` and `pg_total_relation_size`. PostgreSQL can
 reuse freed pages. Reserve a table rewrite for a maintenance window if the
 filesystem actually needs the space.
 
+## Schematic analyses
+
+After a release that changes `nucleation` or `ANALYSIS_SCHEMA_VERSION`, analyze stored schematics again.
+Until then they keep their old block counts and signs, and duplicate checks miss them.
+
+```sh
+docker exec -it redstone-squid-worker python -m squid.worker.reanalyze --dry-run
+docker exec -it redstone-squid-worker python -m squid.worker.reanalyze
+```
+
+The bot can stay up. Each file is saved separately, so an interrupted run continues where it stopped.
+Files that fail keep their old analysis, are listed at the end, and make the command exit with status 1.
+Builds whose blocks or size changed get a new preview. Drafts keep the analysis they were uploaded with, so
+run it again once drafts from the previous release have been submitted.
+
 ## Recovery
 
 - **Bad release** — Run `just rollback`, then `just status`. Migrations stay

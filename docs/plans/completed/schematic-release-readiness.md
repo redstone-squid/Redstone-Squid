@@ -49,10 +49,8 @@ Keep existing analyses labelled with their original analyzer version; never rela
 and metric-shortlisted candidates are compared from bytes with the current engine. Direct fingerprint matches exclude
 older analyses until they are recomputed.
 
-Inventory existing analyses by `analyzer_version`. Re-analyze retained artifacts with 0.12.2, replacing their metrics,
-fingerprints, and version together through `record_analysis` while preserving attachment identity, primary status,
-filename, uploader, and publication facts. Verify the remaining old-version row count and duplicate detection after
-the backfill. There is no automated backfill command in this change.
+`python -m squid.worker.reanalyze` recomputes the older analyses. See
+[Schematic analyses](../../deployment.md#schematic-analyses).
 
 ## Validation of content preservation
 

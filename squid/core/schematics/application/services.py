@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import anyio
 
 from squid.core.actors import Actor, WorkerActor
-from squid.core.errors import DataIntegrityError, SquidError
+from squid.core.errors import DataIntegrityError, InfrastructureError, SquidError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
 from squid.core.permissions.domain.catalogue import (
     BUILD_SCHEMATIC_DOWNLOAD_PRIVATE,
@@ -18,6 +18,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.schematics.application.attachments import (
     AttachmentListSort,
+    OutdatedSchematic,
     PublicSchematicDownload,
     SchematicPublication,
     StoredSchematic,
@@ -43,6 +44,7 @@ from squid.core.schematics.application.video_service import SchematicVideoServic
 from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorDetection
 from squid.core.schematics.domain.formats import inflated_size_at_most, sniff_schematic_format
 from squid.core.schematics.domain.models import (
+    ANALYSIS_SCHEMA_VERSION,
     AnalyzerCapabilities,
     FingerprintPreset,
     SchematicAnalysis,
@@ -152,14 +154,9 @@ class SchematicService:
         sha256 = await self._store.put_file(request.data, source_format=source_format)
 
         self._refuse_poisoned(sha256)
-
-        with self._quarantining(sha256, operation="analyze"):
-            analysis = await self._analyzer.analyze(
-                request.data,
-                limits=self._limits,
-                with_lattice=request.with_lattice,
-                source_format=source_format,
-            )
+        analysis = await self._analyze(
+            sha256, request.data, source_format=source_format, with_lattice=request.with_lattice
+        )
         metrics = analysis.metrics
         names = {state.partition("[")[0] for state in metrics.block_counts or ()}
         if (
@@ -175,6 +172,39 @@ class SchematicService:
                 door = DoorDetection(reason="Door simulation was unavailable.")
             analysis = replace(analysis, door=door)
         return IngestedSchematic(sha256, analysis)
+
+    async def _analyze(
+        self, sha256: str, data: bytes, *, source_format: SchematicFormat, with_lattice: bool = True
+    ) -> SchematicAnalysis:
+        with self._quarantining(sha256, operation="analyze"):
+            return await self._analyzer.analyze(
+                data, limits=self._limits, with_lattice=with_lattice, source_format=source_format
+            )
+
+    async def outdated_files(self) -> tuple[OutdatedSchematic, ...]:
+        """List attached files whose stored analysis this release would no longer produce."""
+        self._actor.require_worker()
+        capabilities = await self.capabilities()
+        if capabilities.analyzer_version is None:
+            raise SchematicSupportUnavailableError(developer_action=capabilities.unavailable_reason)
+        return await self._store.outdated_files(capabilities.analyzer_version)
+
+    async def reanalyze(self, file: OutdatedSchematic) -> int:
+        """Analyze a stored file again under the upload limits, returning how many attachments it updated.
+
+        Returns 0 if every build dropped or refreshed the file meanwhile. A failure leaves the old analysis.
+        """
+        self._actor.require_worker()
+        data = await self._store.get_file(file.sha256)
+        if data is None:
+            return 0
+        # The stored format stands in for the uploaded name, which only matters when the bytes are inconclusive.
+        source_format = self._vet(data, filename=f"schematic.{file.source_format}")
+        analysis = await self._analyze(file.sha256, data, source_format=source_format)
+        if analysis.analysis_schema_version != ANALYSIS_SCHEMA_VERSION:
+            msg = "The schematic worker runs another release. Deploy it before analyzing files again."
+            raise InfrastructureError(msg, resource="schematic")
+        return await self._store.replace_analysis(analysis)
 
     async def attach(
         self,

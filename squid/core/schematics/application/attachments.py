@@ -95,6 +95,15 @@ class StoredSchematic:
 
 
 @dataclass(frozen=True, slots=True)
+class OutdatedSchematic:
+    """A file whose stored analysis came from another engine version or an older reader of ours."""
+
+    sha256: str
+    source_format: SchematicFormat
+    build_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PublicSchematicDownload:
     """Original bytes plus the typed facts required by a download response."""
 

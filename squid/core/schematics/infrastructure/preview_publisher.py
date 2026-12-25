@@ -37,10 +37,13 @@ class PostgresSchematicPreviewRepository:
 
         The caller must already hold the build-row lock used by publication.
         """
-        session = self._active_session()
-        await self._clear_generated_preview_link(session, build_id)
+        await self._clear_generated_preview_link(self._active_session(), build_id)
+        await self.queue_render(build_id)
+
+    async def queue_render(self, build_id: int) -> None:
+        """Render the featured attachment again, keeping the current image until the new one is published."""
         render_job = insert(SchematicRenderQueueItem).values(build_id=build_id)
-        await session.execute(
+        await self._active_session().execute(
             render_job.on_conflict_do_update(
                 index_elements=[SchematicRenderQueueItem.build_id],
                 set_={
