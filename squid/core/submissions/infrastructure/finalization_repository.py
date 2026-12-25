@@ -83,7 +83,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         statement = _attempts_for_draft(draft_id).where(SubmissionFinalizationJob.id == attempt_id)
         session = self._active_session()
         row = (await session.execute(statement)).one_or_none()
-        return None if row is None else _snapshot(*row)
+        return None if row is None else _finalization_job_snapshot(*row)
 
     @override
     async def list_attempts(
@@ -95,7 +95,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         page = await KeysetOrder("newest", number, number, descending=True).page(
             session, _attempts_for_draft(draft_id), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=tuple(_snapshot(*row) for row in page.items))
+        return replace(page, items=tuple(_finalization_job_snapshot(*row) for row in page.items))
 
     @override
     async def enqueue(
@@ -142,7 +142,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 raise InvalidStateError(msg)
             original_input = await session.get(SubmissionFinalizationInput, job.id)
             result = await session.get(SubmissionFinalizationResult, job.id)
-            return _snapshot(job, original_input, result)
+            return _finalization_job_snapshot(job, original_input, result)
         if status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
             msg = f"drafts in {status.value} state cannot be finalized"
             raise ValidationError(msg, resource="submission_draft")
@@ -173,7 +173,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
             created_at=now,
         )
         session.add(original_input)
-        return _snapshot(job, original_input, None)
+        return _finalization_job_snapshot(job, original_input, None)
 
     @override
     async def record_preparation_attention(
@@ -202,7 +202,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
                 raise InvalidStateError(msg)
             original_input = await session.get(SubmissionFinalizationInput, job.id)
             result = await session.get(SubmissionFinalizationResult, job.id)
-            return _snapshot(job, original_input, result)
+            return _finalization_job_snapshot(job, original_input, result)
         if status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
             msg = f"drafts in {status.value} state cannot request finalization"
             raise ValidationError(msg, resource="submission_draft")
@@ -506,7 +506,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
             raise InvalidStateError(msg)
         existing = await session.get(SubmissionFinalizationResult, model.id)
         if existing is not None:
-            if _result(existing) != result:
+            if FinalizedBuild(existing.build_id) != result:
                 msg = "submission target returned conflicting results for one source draft"
                 raise DataIntegrityError(msg)
         else:
@@ -608,7 +608,7 @@ def _clear_claim(job: SubmissionFinalizationJob) -> None:
     job.claim_expires_at = None
 
 
-def _snapshot(
+def _finalization_job_snapshot(
     job: SubmissionFinalizationJob,
     original_input: SubmissionFinalizationInput | None,
     result: SubmissionFinalizationResult | None,
@@ -627,7 +627,7 @@ def _snapshot(
         dead_at=job.dead_at,
         last_error=job.last_error,
         issues=decode_issues(job.attention_issues),
-        result=_result(result) if result is not None else None,
+        result=FinalizedBuild(result.build_id) if result is not None else None,
         attempt_number=job.attempt_number,
         input_sha256=_input_digest(original_input),
         submission_id=result.submission_id if result else None,
@@ -640,10 +640,6 @@ def _input_digest(original_input: SubmissionFinalizationInput | None) -> str | N
     if original_input.payload_sha256 != submission_payload_digest(original_input.payload):
         return None
     return original_input.payload_sha256
-
-
-def _result(model: SubmissionFinalizationResult) -> FinalizedBuild:
-    return FinalizedBuild(model.build_id)
 
 
 def _unique_issues(issues: Sequence[SubmissionAttentionIssue]) -> tuple[SubmissionAttentionIssue, ...]:

@@ -936,7 +936,7 @@ class PostgresVoteRepository:
                 session, {vote.account_id for vote, _ in ballots if vote.account_id is not None}
             )
             for vote, choice in ballots:
-                voter = _voter(vote)
+                voter = Voter(account_id=vote.account_id, discord_user_id=vote.discord_user_id)
                 name = None if vote.account_id is None else names.get(vote.account_id)
                 selections[vote.vote_session_id].append(
                     VoteSelection(voter, vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name)
@@ -1038,10 +1038,6 @@ def _reviews[S: Select[Any]](statement: S, filters: ReviewFilters) -> S:
         ballot = select(Vote.id).where(Vote.vote_session_id == VoteSession.id, Vote.account_id == filters.not_voted_by)
         statement = statement.where(~ballot.exists())
     return statement
-
-
-def _voter(vote: Vote) -> Voter:
-    return Voter(account_id=vote.account_id, discord_user_id=vote.discord_user_id)
 
 
 def _voter_columns(voter: Voter) -> dict[str, int | None]:

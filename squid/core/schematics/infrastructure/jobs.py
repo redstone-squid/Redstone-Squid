@@ -87,7 +87,7 @@ class PostgresSchematicJobRepository:
 
     async def get(self, job_id: int) -> SchematicJobSnapshot | None:
         row = await self._active_session().get(SchematicJob, job_id)
-        return None if row is None else _snapshot(row)
+        return None if row is None else _schematic_job_snapshot(row)
 
     async def list_videos(
         self, account_id: int, *, filters: VideoListFilters, selector: PageSelector, page_size: int
@@ -104,7 +104,7 @@ class PostgresSchematicJobRepository:
             page_size=page_size,
             total=total or 0,
         )
-        return replace(page, items=tuple(_snapshot(row) for row in page.items))
+        return replace(page, items=tuple(_schematic_job_snapshot(row) for row in page.items))
 
     async def claim(self, *, limit: int, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
         is_render = SchematicJob.operation.in_(RENDER_OPERATIONS)
@@ -244,7 +244,7 @@ class PostgresSchematicJobRepository:
         )
 
 
-def _snapshot(row: SchematicJob) -> SchematicJobSnapshot:
+def _schematic_job_snapshot(row: SchematicJob) -> SchematicJobSnapshot:
     return SchematicJobSnapshot(
         id=row.id,
         completed_at=row.completed_at,

@@ -343,7 +343,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 )
             ).all()
         )
-        return _snapshot(row[0], row[1], artifacts)
+        return _media_job_snapshot(row[0], row[1], artifacts)
 
     @override
     async def list_for_draft(self, draft_id: UUID) -> Sequence[MediaJobSnapshot]:
@@ -390,7 +390,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 status=MediaJobStatus.DISCARDED if upload.id in discarded else snapshot.status,
             )
             for job, upload in rows
-            for snapshot in (_snapshot(job, upload, by_upload.get(upload.id, ())),)
+            for snapshot in (_media_job_snapshot(job, upload, by_upload.get(upload.id, ())),)
         )
 
     @override
@@ -914,7 +914,7 @@ def _stored_artifact(record: MediaArtifactRecord) -> StoredMediaArtifact:
     )
 
 
-def _snapshot(
+def _media_job_snapshot(
     job: MediaProcessingJobRecord,
     upload: MediaUploadRecord,
     artifacts: Sequence[MediaArtifactRecord],

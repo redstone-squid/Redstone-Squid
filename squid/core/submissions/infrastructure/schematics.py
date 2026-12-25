@@ -88,7 +88,7 @@ class PostgresDraftSchematics:
             session.add(existing)
             await session.flush()
         link = await _link(session, model, source.id)
-        return _snapshot(existing, link)
+        return _draft_schematic(existing, link)
 
     async def finish_upload(self, upload_id: UUID, *, succeeded: bool) -> None:
         session = self._active_session()
@@ -117,7 +117,7 @@ class PostgresDraftSchematics:
             .where(DraftSchematicLink.draft_id == draft_id)
             .order_by(DraftSchematicSource.created_at, DraftSchematicSource.id)
         )
-        return tuple(_snapshot(source, link) for source, link in rows)
+        return tuple(_draft_schematic(source, link) for source, link in rows)
 
     async def analysis_for_draft(self, draft_id: UUID, upload_id: UUID) -> SchematicAnalysis | None:
         payload = await self._active_session().scalar(
@@ -444,7 +444,7 @@ def _changed(draft: SubmissionDraft) -> None:
     draft.updated_at = Instant.now()
 
 
-def _snapshot(source: DraftSchematicSource, link: DraftSchematicLink) -> DraftSchematic:
+def _draft_schematic(source: DraftSchematicSource, link: DraftSchematicLink) -> DraftSchematic:
     return DraftSchematic(
         source.id, source.filename, source.sha256, source.byte_size, source.state, link.is_primary, link.discarded
     )

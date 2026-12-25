@@ -67,17 +67,17 @@ class PostgresRecalculationProposals:
         if existing is not None:
             if existing.run_id != proposal.run_id or existing.owner_account_id != proposal.owner_account_id:
                 raise AuthorizationError
-            return _snapshot(existing)
+            return _recalculation_proposal(existing)
         values = asdict(proposal)
         values["spec"] = proposal.spec.to_json()
         model = SubmissionRecalculationProposal(**values)
         session.add(model)
-        return _snapshot(model)
+        return _recalculation_proposal(model)
 
     async def get(self, proposal_id: UUID) -> RecalculationProposal | None:
         session = self._active_session()
         model = await session.get(SubmissionRecalculationProposal, proposal_id)
-        return _snapshot(model) if model is not None else None
+        return _recalculation_proposal(model) if model is not None else None
 
     async def list_for_source(self, source_message_id: int) -> tuple[RecalculationProposal, ...]:
         session = self._active_session()
@@ -88,7 +88,7 @@ class PostgresRecalculationProposals:
             )
             .order_by(SubmissionRecalculationProposal.created_at.desc(), SubmissionRecalculationProposal.id)
         )
-        return tuple(_snapshot(row) for row in rows)
+        return tuple(_recalculation_proposal(row) for row in rows)
 
     async def list_page(
         self,
@@ -116,7 +116,7 @@ class PostgresRecalculationProposals:
         page = await order.page(
             session, _filtered(select(proposal), filters, now), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=tuple(_snapshot(row) for row in page.items))
+        return replace(page, items=tuple(_recalculation_proposal(row) for row in page.items))
 
     async def match(self, proposal: RecalculationProposal) -> RecalculationProposal:
         session = self._active_session()
@@ -131,10 +131,10 @@ class PostgresRecalculationProposals:
             if (model.build_id, model.expected_revision) != (proposal.build_id, proposal.expected_revision):
                 message = "This candidate already has a retained review; renew it to change the target or revision."
                 raise ConflictError(message)
-            return _snapshot(model)
+            return _recalculation_proposal(model)
         model.build_id, model.expected_revision = proposal.build_id, proposal.expected_revision
         model.before, model.after = proposal.before, proposal.after
-        return _snapshot(model)
+        return _recalculation_proposal(model)
 
     async def get_for_update(self, proposal_id: UUID) -> RecalculationProposal | None:
         model = await self._active_session().scalar(
@@ -142,7 +142,7 @@ class PostgresRecalculationProposals:
             .where(SubmissionRecalculationProposal.id == proposal_id)
             .with_for_update()
         )
-        return _snapshot(model) if model is not None else None
+        return _recalculation_proposal(model) if model is not None else None
 
     async def mark_approved(self, proposal_id: UUID, *, account_id: int, revision: int) -> RecalculationProposal:
         session = self._active_session()
@@ -153,7 +153,7 @@ class PostgresRecalculationProposals:
         model.applied_revision = revision
         model.applied_at = Instant.now().round("microsecond", mode="floor")
         await session.flush()
-        return _snapshot(model)
+        return _recalculation_proposal(model)
 
 
 def _filtered[S: Select[Any]](statement: S, filters: RecalculationProposalFilters, now: Instant) -> S:
@@ -170,7 +170,7 @@ def _filtered[S: Select[Any]](statement: S, filters: RecalculationProposalFilter
     return statement
 
 
-def _snapshot(model: SubmissionRecalculationProposal) -> RecalculationProposal:
+def _recalculation_proposal(model: SubmissionRecalculationProposal) -> RecalculationProposal:
     return RecalculationProposal(
         model.id,
         model.run_id,
