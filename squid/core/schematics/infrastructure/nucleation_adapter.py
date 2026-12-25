@@ -206,10 +206,8 @@ def convert(
         )
         return _base64_bytes(payload.data_b64, "converted schematic data"), _loss_entries(payload.loss)
 
-    source_version = schematic.source_data_version()
-    if source_version == _UNKNOWN_DATA_VERSION:
-        source_version = schematic.canonical_data_version()
-    losses = _loss_entries(_json_value(schematic.convert_to_data_version(data_version, source_version)))
+    # Unlike convert_to_data_version, this also changes the version written to the exported file.
+    losses = _loss_entries(_json_value(schematic.convert_to_version(data_version)))
     return _export(schematic, target), losses
 
 
@@ -542,6 +540,7 @@ def _load(
     """Create a fresh native handle, translating load failures into InvalidSchematicError.
 
     Binary Java structures use the local decoder; other formats use the engine's from_data constructor.
+    Blocks from a file without a data version follow the engine's canonical version, and exports say so.
     """
     limits = limits or SchematicLimits()
     # A Java structure usually names its palette after every block, beyond the default sniffed prefix.
@@ -549,9 +548,13 @@ def _load(
     if resolved_format is SchematicFormat.STRUCTURE_NBT:
         return _load_java_structure(data, limits)
     try:
-        return nucleation.Schematic.from_data(data)
+        schematic = nucleation.Schematic.from_data(data)
+        if schematic.source_data_version() == _UNKNOWN_DATA_VERSION:
+            schematic.set_mc_version(schematic.canonical_data_version())
     except Exception as exc:
         raise InvalidSchematicError(context={"engine_error": str(exc)}) from exc
+    else:
+        return schematic
 
 
 def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Schematic:
@@ -566,6 +569,8 @@ def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Sch
         structure = decode_java_structure(data, limits)
         schematic = nucleation.Schematic.create("Java Structure")
         schematic.set_source_data_version(structure.data_version)
+        # Exporters write this one, and would otherwise claim a version of their own.
+        schematic.set_mc_version(structure.data_version)
         # add_entity drops all NBT, and set_block_with_nbt does once any value is not a string, so pass text NBT.
         for block in structure.blocks:
             schematic.set_block_from_string(*block.position, block.state)
