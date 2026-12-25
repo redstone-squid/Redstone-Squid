@@ -71,7 +71,8 @@ class ImageHostRateLimited(Exception):
                     delay = timedelta(seconds=int(retry_after))
                 else:
                     delay = parsedate_to_datetime(retry_after) - datetime.now(UTC)
-                self.delay = max(self.delay, delay)
+                # The host picks this value. Postgres can store a date too far ahead for Python to read back.
+                self.delay = max(self.delay, min(delay, timedelta(days=7)))
             except TypeError, ValueError, OverflowError:
                 pass
 
