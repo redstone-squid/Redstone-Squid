@@ -82,10 +82,14 @@ class JavaStructure:
     entities: tuple[JavaStructureEntity, ...]
 
 
+def read_java_nbt(data: bytes, limits: SchematicLimits) -> dict[str, NbtValue]:
+    """Decode a raw or compressed Java NBT file's root compound within byte, depth, and value budgets."""
+    return _NbtReader(_inflate(data, limits.max_inflated_bytes), max_values=_MAX_NBT_VALUES).read_root()
+
+
 def decode_java_structure(data: bytes, limits: SchematicLimits) -> JavaStructure:
     """Decode a raw or compressed Java structure within explicit byte, depth, and value budgets."""
-    payload = _inflate(data, limits.max_inflated_bytes)
-    root = _NbtReader(payload, max_values=_MAX_NBT_VALUES).read_root()
+    root = read_java_nbt(data, limits)
 
     data_version = _integer(root.get("DataVersion"), "DataVersion")
     if data_version < 0:
@@ -416,5 +420,6 @@ __all__ = [
     "JavaStructureDecodeError",
     "JavaStructureEntity",
     "decode_java_structure",
+    "read_java_nbt",
     "snbt",
 ]

@@ -56,6 +56,7 @@ from squid.core.schematics.infrastructure.java_structure import (
     decode_java_structure,
     snbt,
 )
+from squid.core.schematics.infrastructure.legacy_schematic import LegacyBlock, decode_legacy_blocks
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,9 @@ ANALYSIS_SCHEMA_VERSION = 4
 
 _UNKNOWN_DATA_VERSION = -1
 """What the engine reports for a schematic that declares no source data version."""
+
+_OLDEST_DATA_VERSION = 99
+"""The version the engine's converter gives data saved before Minecraft recorded data versions."""
 
 # The engine calls its Sponge exporter "schematic". Legacy MCEdit and binary Java
 # structure formats are accepted as inputs but have no exporter in this adapter.
@@ -554,12 +558,49 @@ def _load(
         return _load_java_structure(data, limits)
     try:
         schematic = nucleation.Schematic.from_data(data)
+        if resolved_format is SchematicFormat.LEGACY_SCHEMATIC:
+            _restore_legacy_blocks(schematic, decode_legacy_blocks(data, limits))
         if schematic.source_data_version() == _UNKNOWN_DATA_VERSION:
             schematic.set_mc_version(schematic.canonical_data_version())
     except Exception as exc:
         raise InvalidSchematicError(context={"engine_error": str(exc)}) from exc
     else:
         return schematic
+
+
+def _restore_legacy_blocks(schematic: nucleation.Schematic, cells: Mapping[LegacyBlock, Sequence[int]]) -> None:
+    """Replace the blocks the engine guessed for a pre-1.13 file, and update its containers and signs.
+
+    Nucleation 0.12.2 reads repeaters, comparators, observers, droppers and every other ID missing from
+    its importer's short list as stone, and drops most orientations. Its version converter does know every
+    numeric ID, but only applies them to falling blocks, so convert one falling block for each distinct ID.
+    """
+    canonical = schematic.canonical_data_version()
+    schematic.convert_to_data_version(canonical, _OLDEST_DATA_VERSION)
+    # Setting a block discards the block entity already there.
+    block_entities = cast(
+        list[dict[str, Any]], _json_array(schematic.get_all_block_entities_snbt_json(), "block entities")
+    )
+
+    falling = nucleation.Schematic.create("")
+    blocks = list(cells)
+    for index, (block_id, value) in enumerate(blocks):
+        falling.add_entity_from_snbt(
+            f'{{id:"minecraft:falling_block",Pos:[{index}.0d,0.0d,0.0d],TileID:{block_id},Data:{value}b}}'
+        )
+    falling.convert_to_data_version(canonical, _OLDEST_DATA_VERSION)
+    for entity in cast(list[dict[str, Any]], _json_array(falling.get_entities_json(), "falling blocks")):
+        state = _plain_nbt(entity["nbt"]["BlockState"])
+        name = state["id"]
+        # The converter answers air for a modded ID and a placeholder for a skull. Keep the engine's stone there.
+        if not name.startswith("minecraft:") or name == "minecraft:air":
+            continue
+        properties = ",".join(f"{key}={value}" for key, value in state.get("properties", {}).items())
+        schematic.set_blocks(cells[blocks[int(entity["position"][0])]], f"{name}[{properties}]" if properties else name)
+
+    for block_entity in block_entities:
+        x, y, z = block_entity["position"]
+        schematic.set_block_entity(x, y, z, block_entity["id"], block_entity["snbt"])
 
 
 def _plain_nbt(value: Any) -> Any:
