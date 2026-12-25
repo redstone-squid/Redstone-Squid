@@ -486,8 +486,11 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request[Any, RedstoneSquid]]:
         entries = self.entries
+        controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
+        # Without this, an inbox that failed to load would claim to be empty.
+        feedback = controls.feedback(quiet_refresh=True)
         if not entries:
-            return (
+            return feedback or (
                 ui.section(
                     ui.paragraph(
                         tr(t"notifications-inbox-empty-help = Follow creators or records in Following to get updates.")
@@ -495,7 +498,6 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     title=ui.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
             )
-        controls = self.session.controls(key="inbox-pages", chronology=ui.sources.Chronology.NEWEST_FIRST)
         visible = {str(item.id) for item in entries}
         selected = tuple(item for item in self.selected_inbox_ids if item in visible)
         return (
@@ -527,6 +529,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                 ),
                 key="inbox-items",
             ),
+            *feedback,
             *self._selected_details(),
             ui.actions(
                 ui.action(
