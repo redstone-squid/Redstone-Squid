@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SchematicSharingSummary, SubmissionSchematicLicense } from "@/generated/types.gen";
-  import type { SharingPlan } from "./schematic-sharing";
+  import type { SharingPlan } from "./edit-changes.svelte";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";

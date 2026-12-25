@@ -1,47 +1,35 @@
 <script lang="ts">
-  import type { FormFieldResponse } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Diff from "@/ui/data/Diff.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import type { DraftForm } from "./draft-form";
-  import type { AttachmentSelection } from "./DraftAttachments.svelte";
-  import type { PlannedChange } from "./schematic-sharing";
+  import type { AttachmentSelection } from "./draft-actions.svelte";
+  import type { EditChanges } from "./edit-changes.svelte";
 
   type Props = {
     name: string;
     category?: { before: string; after: string };
     answers: ReturnType<DraftForm["changes"]>;
-    removed: { name: string }[];
+    changes: EditChanges;
     additions?: AttachmentSelection;
-    planned: PlannedChange[];
-    licenseField?: FormFieldResponse;
-    comment: string;
     canComment: boolean;
     readonly: boolean;
   };
-  let {
-    name,
-    category,
-    answers,
-    removed,
-    additions,
-    planned,
-    licenseField,
-    comment = $bindable(),
-    canComment,
-    readonly,
-  }: Props = $props();
+  let { name, category, answers, changes, additions, canComment, readonly }: Props = $props();
 
+  const planned = $derived(changes.planned);
+  const removed = $derived(changes.media.filter((item) => item.status === "removed"));
   const licenseLabel = (license: string | null) =>
     license == null
       ? m.draftSchematicReviewers()
       : m.draftSchematicPublic({
           license:
-            licenseField?.options.find((option) => option.value === license)?.label ?? license,
+            changes.licenseField?.options.find((option) => option.value === license)?.label ??
+            license,
         });
-  const changes = $derived.by(() => {
+  const diff = $derived.by(() => {
     const rows = [...answers];
     if (category) rows.unshift({ label: m.draftCategory(), ...category, kind: "changed" });
     for (const [label, deleted, added] of [
@@ -75,11 +63,11 @@
   });
 </script>
 
-{#if changes.length > 0 || comment.trim() !== ""}
+{#if diff.length > 0 || changes.comment.trim() !== ""}
   <Section title={m.draftChangesTitle()} surface>
-    {#if changes.length > 0}
+    {#if diff.length > 0}
       <Diff
-        rows={changes}
+        rows={diff}
         caption={m.draftChangesCaption({ build: name })}
         labels={{
           field: m.submissionDiffField(),
@@ -96,7 +84,7 @@
     {#if canComment}
       <TextareaField
         label={m.draftEditComment()}
-        bind:value={comment}
+        bind:value={changes.comment}
         maxlength={1000}
         disabled={readonly}
       />

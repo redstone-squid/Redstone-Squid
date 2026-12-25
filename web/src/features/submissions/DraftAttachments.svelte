@@ -1,13 +1,4 @@
 <script lang="ts" module>
-  /** The names of a draft's files, without removed ones. */
-  export type AttachmentSelection = {
-    media: string[];
-    schematics: string[];
-    /** The server lacks a change shown here: an upload in flight or failed, or a removal that can be undone. */
-    unsent: boolean;
-    /** A change is unsent, or a file is still processing or unreadable. */
-    unsettled: boolean;
-  };
   /** A schematic measurement as the form would show it. */
   export type Suggestion = { label: string; value: string };
 </script>
@@ -41,6 +32,8 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import type { MediaItem, MediaLabels, MediaStatus } from "@/ui/patterns/media";
   import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
+  import type { AttachmentSelection } from "./draft-actions.svelte";
+  import { mediaSource } from "./draft-form";
 
   /**
    * A draft's schematic and its images and videos, dropped in one place and told apart by
@@ -171,7 +164,7 @@
       (item) => item.status !== "removed" && item.name.toLowerCase().endsWith(".mcstructure"),
     ),
   );
-  const source = (url: string) => (baseUrl === "" ? url : new URL(url, baseUrl).href);
+  const source = (url: string) => mediaSource(url, baseUrl);
   const mediaItems = $derived<MediaItem[]>([
     ...media.media
       .filter((item) => item.status !== "discarded")
