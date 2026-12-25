@@ -118,7 +118,8 @@ def sniff_schematic_format(
     # capitalised name appears, and legacy MCEdit files have no palette at all.
     if _names_present(prefix, ("Palette",)):
         return SchematicFormat.SPONGE_SCHEM
-    if _names_present(prefix, ("Blocks", "Data")):
+    # Sponge v3 also has Blocks and Data, but there Blocks is a compound. Its Palette may lie past the prefix.
+    if _names_present(prefix, ("Blocks", "Data")) and b"\x0a\x00\x06Blocks" not in prefix:
         return SchematicFormat.LEGACY_SCHEMATIC
     # Vanilla structure blocks use lowercase member names.
     if _names_present(prefix, ("blocks", "palette", "size")):
