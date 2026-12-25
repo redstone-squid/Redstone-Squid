@@ -3,7 +3,11 @@
   import SearchX from "@lucide/svelte/icons/search-x";
   import SearchResultRow from "./SearchResultRow.svelte";
   import { recordHref } from "@/features/catalogue/records/presentation";
-  import type { BaselineRestriction, SearchResultPage } from "@/generated/types.gen";
+  import type {
+    BaselineRestriction,
+    SearchResultPage,
+    SuggestionItem,
+  } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import List from "@/ui/data/List.svelte";
@@ -15,11 +19,13 @@
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import ResultsView from "@/ui/patterns/ResultsView.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
+  import Section from "@/ui/patterns/Section.svelte";
   import BaselineHint from "./BaselineHint.svelte";
+  import PeopleResults from "./PeopleResults.svelte";
   import { SEARCH_SCOPES, searchRoute, type SearchPageScope } from "./search-route";
 
   /**
-   * The search page: the search box, scope tabs, and one page of ranked results. `results` is
+   * The search page: the search box, scope tabs, matching `people` and one page of ranked results. `results` is
    * null before the first search or when the query needs correcting.
    */
   type Props = {
@@ -28,11 +34,22 @@
     queryError?: string;
     scope: SearchPageScope;
     results: SearchResultPage | null;
+    people?: SuggestionItem[];
     prevHref: string | null;
     nextHref: string | null;
     baseline: BaselineRestriction | null | undefined;
   };
-  let { url, query, queryError, scope, results, prevHref, nextHref, baseline }: Props = $props();
+  let {
+    url,
+    query,
+    queryError,
+    scope,
+    results,
+    people = [],
+    prevHref,
+    nextHref,
+    baseline,
+  }: Props = $props();
 
   const title = $derived(scope === "builds" ? m.navSearchBuilds() : m.searchTitle());
   const nav = $derived(searchRoute.at(url));
@@ -72,6 +89,9 @@
   {#if results}
     <Layout pattern="stack" gap="md" data-list>
       <Tabs label={m.searchScopes()} items={tabs} />
+      {#if people.length > 0}
+        <Section title={m.searchPeople()}><PeopleResults {people} /></Section>
+      {/if}
       {#if results.items.length > 0}
         <ResultsToolbar
           count={results.total_is_bounded
@@ -79,30 +99,32 @@
             : m.searchResultCount({ count: results.total })}
         />
       {/if}
-      <ResultsView view="cards" status={results.items.length > 0 ? "ready" : "empty"}>
-        {#snippet cards()}
-          <List label={m.searchResults()}>
-            {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : item.metadata.id)}
-              <SearchResultRow hit={item} />
-            {/each}
-          </List>
-        {/snippet}
-        {#snippet empty()}
-          <EmptyState
-            icon={SearchX}
-            title={m.searchNoResults({ query })}
-            description={m.searchNoResultsHint()}
-          >
-            {#snippet actions()}
-              {#if scope !== "all"}
-                <Button href={nav.update({ scope: null, page: null })}
-                  >{m.searchEverything()}</Button
-                >
-              {/if}
-            {/snippet}
-          </EmptyState>
-        {/snippet}
-      </ResultsView>
+      {#if results.items.length > 0 || people.length === 0}
+        <ResultsView view="cards" status={results.items.length > 0 ? "ready" : "empty"}>
+          {#snippet cards()}
+            <List label={m.searchResults()}>
+              {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : item.metadata.id)}
+                <SearchResultRow hit={item} />
+              {/each}
+            </List>
+          {/snippet}
+          {#snippet empty()}
+            <EmptyState
+              icon={SearchX}
+              title={m.searchNoResults({ query })}
+              description={m.searchNoResultsHint()}
+            >
+              {#snippet actions()}
+                {#if scope !== "all"}
+                  <Button href={nav.update({ scope: null, page: null })}
+                    >{m.searchEverything()}</Button
+                  >
+                {/if}
+              {/snippet}
+            </EmptyState>
+          {/snippet}
+        </ResultsView>
+      {/if}
       <Pagination
         {prevHref}
         {nextHref}

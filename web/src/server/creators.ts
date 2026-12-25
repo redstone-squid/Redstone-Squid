@@ -1,3 +1,4 @@
+import { accessSubjectRoute, subjectKey } from "@/navigation/access";
 import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
@@ -86,12 +87,16 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
     );
   }
 
+  const accessKey = (context.locals.session?.permissions ?? []).includes("perm.subject.inspect")
+    ? subjectKey({ account_id: profile.id })
+    : null;
   const title = profile.hidden ? m.creatorHidden() : (profile.name ?? m.creatorUnnamed());
   const page = {
     title,
     canonicalPath: creatorRoute({ id: profile.id }).path,
     noindex: profile.hidden || context.url.searchParams.size > 0,
     profile,
+    accessHref: accessKey === null ? null : accessSubjectRoute({ key: accessKey }).href(),
     signInHref: signInHref(context.locals.requestedPath),
   };
   if (profile.hidden)

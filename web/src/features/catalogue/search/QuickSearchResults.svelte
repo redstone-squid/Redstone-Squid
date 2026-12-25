@@ -21,7 +21,7 @@
   import { Debounced } from "runed";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
-  import { searchExecute } from "@/generated/sdk.gen";
+  import { searchExecute, suggestionsGet } from "@/generated/sdk.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Code from "@/ui/content/Code.svelte";
@@ -32,6 +32,7 @@
   import { pageQueryClient } from "@/ui/lib/query-client";
   import { metadataHref } from "@/features/catalogue/links";
   import { recordHref } from "@/features/catalogue/records/presentation";
+  import PeopleResults from "./PeopleResults.svelte";
   import { recentPages } from "./recent-pages";
   import { searchRoute } from "./search-route";
   import SearchResultRow from "./SearchResultRow.svelte";
@@ -39,7 +40,7 @@
   /**
    * What the header's search offers for `text`: recently opened builds and records while it is
    * empty, then what the current page's shortcuts do and the site's pages, filtered by name,
-   * then matching builds and records. Arrow keys move between the search field and every entry
+   * then matching people, builds and records. Arrow keys move between the search field and every entry
    * in `root`. `onaction` closes the search and runs a page action. Render it on opening, since
    * the page's actions and the pages visited change between openings.
    */
@@ -99,22 +100,45 @@
     }),
     () => pageQueryClient(),
   );
-  const hits = $derived(
-    query.current === ""
-      ? []
-      : (search.data?.items ?? []).filter(
-          (item) => !("metadata" in item) || metadataHref(item.metadata) !== undefined,
+  const peopleSearch = createQuery(
+    () => ({
+      queryKey: ["quick-search-people", query.current],
+      queryFn: async ({ signal }) =>
+        unwrap(
+          await suggestionsGet({
+            client: api.client,
+            path: { source: "creator_profiles" },
+            query: { q: query.current.slice(0, 200), limit: 3 },
+            signal,
+          }),
         ),
+      enabled: query.current !== "",
+      placeholderData: keepPreviousData,
+      staleTime: 60_000,
+    }),
+    () => pageQueryClient(),
   );
+  const people = $derived(query.current === "" ? [] : (peopleSearch.data?.items ?? []));
+  const hits = $derived.by(() => {
+    if (query.current === "") return [];
+    const names = new Set(people.map((person) => person.label));
+    return (search.data?.items ?? []).filter(
+      (item) =>
+        !("metadata" in item) ||
+        (metadataHref(item.metadata) !== undefined &&
+          // The person's own page says more than the page of builds credited to the name.
+          !(item.metadata.metadata_kind === "creator" && names.has(item.metadata.title))),
+    );
+  });
   const showHits = $derived(hits.length > 0 && !search.isError);
   const seeAllHref = $derived(searchRoute.href({ query: { q: text.trim() } }));
   const status = $derived.by(() => {
     if (query.current === "") return "";
     if (search.isError) return m.quickSearchFailed();
     if (search.isPending) return m.quickSearchSearching();
-    return hits.length === 0
-      ? m.quickSearchNoMatches()
-      : m.quickSearchResults({ count: hits.length });
+    const count = people.length + hits.length;
+    if (count > 0) return m.quickSearchResults({ count });
+    return peopleSearch.isPending ? m.quickSearchSearching() : m.quickSearchNoMatches();
   });
 
   // Up and down move between the field and the links below it.
@@ -153,13 +177,23 @@
       {/each}
     </ul>
   {/if}
-  <p role="status" class={showHits ? "sr-only" : "text-sm text-fg-muted"}>{status}</p>
+  <p
+    role="status"
+    class={showHits || (people.length > 0 && !search.isError) ? "sr-only" : "text-sm text-fg-muted"}
+  >
+    {status}
+  </p>
+  {#if people.length > 0}
+    <PeopleResults {people} surface={false} />
+  {/if}
   {#if showHits}
     <List label={m.searchTitle()} surface={false}>
       {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : "record" in hit ? recordHref(hit.record) : hit.metadata.id)}
         <SearchResultRow {hit} compact />
       {/each}
     </List>
+  {/if}
+  {#if showHits || people.length > 0}
     <Link href={seeAllHref}>{m.quickSearchSeeAll({ query: query.current })}</Link>
   {/if}
 </Layout>

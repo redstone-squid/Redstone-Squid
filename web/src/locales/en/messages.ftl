@@ -9,14 +9,14 @@ nav-search-builds = Search builds
 quick-search-keys = Ctrl K
 quick-search-keys-apple = ⌘K
 quick-search-close = Close command palette
-quick-search-filter = Find a page, build or record
-quick-search-searching = Searching builds and records…
+quick-search-filter = Find a page, person, build or record
+quick-search-searching = Searching…
 quick-search-results =
     { $count ->
-        [one] One build or record
-       *[other] { $count } builds and records
+        [one] One result
+       *[other] { $count } results
     }
-quick-search-no-matches = No builds or records match.
+quick-search-no-matches = Nothing matches.
 quick-search-failed = Search is unavailable right now. Press Enter to open the search page.
 quick-search-see-all = See all results for “{ $query }”
 nav-submit = Submit
@@ -118,6 +118,8 @@ search-result-count = { $count ->
     }
 search-result-count-at-least = { NUMBER($count) }+ results
 search-results = Search results
+search-people = People
+search-person = Creator
 search-no-results = No results for “{ $query }”
 search-no-results-hint = Check the spelling, use fewer words, or remove a filter.
 search-everything = Search everything
@@ -1787,6 +1789,7 @@ creator-following = Following
 creator-unfollow = Stop following this creator
 creator-edit-profile = Edit profile
 creator-clear = Clear profile
+creator-manage-access = Manage access
 creator-clear-title = Clear { $name }’s profile?
 creator-clear-description = This removes the display name, pronouns, bio, links and avatar, and makes the profile visible. Builds and credits stay.
 creator-clear-cancel = Keep profile

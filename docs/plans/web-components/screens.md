@@ -441,7 +441,7 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 - Claimant, name, credit count and date. A row expands into the claimed credits (build, role, current owner) with checkboxes, and the claimant's linked identities as evidence. Approve the selected credits ("Replace current owner" sends `reassign`, after a confirm), or reject. Items 26, 80.
 
 **X5. Profile moderation (on P13)**
-- A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. No lookup page: staff reach profiles from builds and claims.
+- A staff "Clear profile" action with `If-Match`. Its button opens `?confirm=clear`, where a danger notice lists what is cleared above the POST form. Staff find people with the site search. "Manage access" opens the person's access page (X6).
 
 **X6. Access `/admin/access`**
 - Search for a person, Discord role, role or permission; each has a page saying who may do what and why. Every change opens a form over the page, then a review of who gains and loses what, and saves only if nothing changed since. Rules through Discord roles apply only in their server, never on the website. Discord keeps what needs the bot owner: "Always deny" and editing built-in roles. Item 45.

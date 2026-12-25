@@ -43,7 +43,8 @@
    *
    * Follow and moderation are POST forms answered by the page. `signInHref` is for anonymous
    * visitors, whose `viewer` is null. `moderation` carries the profile's ETag for staff who
-   * may clear it; with `confirming`, the header asks before clearing.
+   * may clear it; with `confirming`, the header asks before clearing. `accessHref` is the
+   * person's access page, for staff who may open it.
    */
   type Props = {
     url: URL;
@@ -57,6 +58,7 @@
     lastPage?: { page: number; href: string } | null;
     signInHref: string;
     moderation: { etag: string; confirming: boolean } | null;
+    accessHref?: string | null;
     publicCollections?: CollectionSummary[] | null;
     /** The Add to collection picker, beside the follow button. */
     collections?: Snippet;
@@ -77,6 +79,7 @@
     lastPage = null,
     signInHref,
     moderation,
+    accessHref = null,
     publicCollections = null,
     collections,
     filters,
@@ -173,6 +176,9 @@
     {#if moderation !== null && !moderation.confirming}
       <Button href={nav.update({ confirm: "clear" })} variant="quiet">{m.creatorClear()}</Button>
     {/if}
+  {/if}
+  {#if accessHref !== null}
+    <Button href={accessHref} variant="quiet">{m.creatorManageAccess()}</Button>
   {/if}
 {/snippet}
 

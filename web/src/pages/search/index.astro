@@ -2,14 +2,26 @@
 import { ApiError } from "@/api-client/api-error";
 import { readSearchState, searchRoute } from "@/features/catalogue/search/search-route";
 import SearchPage from "@/features/catalogue/search/SearchPage.svelte";
-import { browserSessionGet, searchExecute } from "@/generated/sdk.gen";
-import type { SearchResultPage } from "@/generated/types.gen";
+import { browserSessionGet, searchExecute, suggestionsGet } from "@/generated/sdk.gen";
+import type { SearchResultPage, SuggestionPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
 const { q, scope } = readSearchState(Astro.url);
+const address = readPageAddress(Astro.url.searchParams);
+// People come above the first page of everything. The results still show if finding them fails.
+const findPeople: Promise<SuggestionPage | null> =
+  q === "" || scope !== "all" || address.offset !== 0
+    ? Promise.resolve(null)
+    : load(
+        suggestionsGet({
+          client: Astro.locals.api,
+          path: { source: "creator_profiles" },
+          query: { q: q.slice(0, 200), limit: 5 },
+        }),
+      ).catch(() => null);
 let queryError: string | undefined;
 const results: SearchResultPage | null =
   q === ""
@@ -22,7 +34,7 @@ const results: SearchResultPage | null =
             scope,
             counts: true,
             lenient: true,
-            ...readPageAddress(Astro.url.searchParams),
+            ...address,
           },
         }),
       ).catch((error: unknown) => {
@@ -36,6 +48,7 @@ const results: SearchResultPage | null =
         queryError = error.message;
         return null;
       });
+const people = (await findPeople)?.items ?? [];
 const baseline =
   q === ""
     ? (Astro.locals.session ?? (await load(browserSessionGet({ client: Astro.locals.api }))))
@@ -53,6 +66,7 @@ const baseline =
     query={q}
     {scope}
     {results}
+    {people}
     {queryError}
     prevHref={results?.prev ? pageHref(Astro.url, results.prev) : null}
     nextHref={results?.next ? pageHref(Astro.url, results.next) : null}

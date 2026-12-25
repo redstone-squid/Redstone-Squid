@@ -129,6 +129,18 @@ it("distinguishes an untouched search from an empty scoped result", async () => 
   );
 });
 
+/** Answer the people lookup with `people`, and the catalogue search with `results`. */
+function stubSearch(results: () => Response, people: { value: string; label: string }[] = []) {
+  const fetch = vi.fn((request: Request) =>
+    Promise.resolve(
+      new URL(request.url).pathname.endsWith("/suggest/creator_profiles")
+        ? Response.json({ items: people })
+        : results(),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+}
+
 const commands = [{ label: "Browse records", href: "/records" }];
 function openSearch() {
   const { component } = render(QuickSearchDialog, {
@@ -140,8 +152,7 @@ function openSearch() {
 }
 
 it("filters pages and cycles keyboard focus through matching destinations", async () => {
-  const fetch = vi.fn().mockResolvedValue(Response.json(searchResults()));
-  vi.stubGlobal("fetch", fetch);
+  stubSearch(() => Response.json(searchResults()), [{ value: "account-1", label: "Doorsmith" }]);
   const input = await openSearch();
   input.focus();
   await fireEvent.keyDown(input, { key: "ArrowUp" });
@@ -161,14 +172,18 @@ it("filters pages and cycles keyboard focus through matching destinations", asyn
   expect(
     screen.getByRole("link", { name: m.quickSearchSeeAll({ query: "door" }) }),
   ).toHaveAttribute("href", "/search?q=door");
-  expect(fetch).toHaveBeenCalledTimes(1);
+  const people = await screen.findByRole("list", { name: m.searchPeople() });
+  expect(within(people).getByRole("link", { name: "Doorsmith" })).toHaveAttribute(
+    "href",
+    "/creators/account-1",
+  );
 });
 
 it.each([
   [200, { items: [] }, m.quickSearchNoMatches("en")],
   [403, { status: 403, title: "Forbidden" }, m.quickSearchFailed("en")],
 ] as const)("announces the search response for HTTP %i", async (status, data, message) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status })));
+  stubSearch(() => Response.json(data, { status }));
   const input = await openSearch();
   await fireEvent.input(input, { target: { value: `query-${String(status)}` } });
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));

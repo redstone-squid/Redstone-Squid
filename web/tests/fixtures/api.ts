@@ -1533,6 +1533,17 @@ async function routeRequest(request: Request): Promise<Response> {
       suggestions: ["door", "door type", "door seamless"],
     } satisfies SearchSuggestions);
   }
+  if (url.pathname === "/v1/suggest/creator_profiles") {
+    const query = (url.searchParams.get("q") ?? "").toLowerCase();
+    return json({
+      source: "creator_profiles",
+      revision: null,
+      replacement: null,
+      items: ["CircuitSage"]
+        .filter((name) => name.toLowerCase().includes(query))
+        .map((label) => ({ value: profileId, label, description: null, kind: "creator" })),
+    } satisfies SuggestionPage);
+  }
   if (url.pathname === "/v1/suggest/build_titles") {
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
     return json({
