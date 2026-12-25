@@ -14,7 +14,6 @@ select and validate one process's values without reading the environment again.
 
 import base64
 import binascii
-import json
 import logging
 import os
 import re
@@ -28,13 +27,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, cast, override
 from urllib.parse import urlsplit
 
-from google.oauth2.service_account import Credentials
 from pydantic import (
     AnyHttpUrl,
     BaseModel,
     ConfigDict,
     Field,
-    PrivateAttr,
     SecretStr,
     ValidationError,
     field_validator,
@@ -105,14 +102,6 @@ def _validate_relative_log_file(value: str | None) -> str | None:
         msg = "Must be a relative path contained by the log directory."
         raise ValueError(msg)
     return value
-
-
-def _parse_google_credentials(raw_credentials: str) -> dict[str, object]:
-    credentials_info = json.loads(raw_credentials)
-    if not isinstance(credentials_info, dict):
-        msg = "Google credentials must contain a JSON object."
-        raise TypeError(msg)
-    return cast(dict[str, object], credentials_info)
 
 
 class _FrozenModel(BaseModel):
@@ -619,46 +608,6 @@ class WorkerConfig(_FrozenModel):
     _validate_log_file = field_validator("log_file")(_validate_relative_log_file)
 
 
-class GoogleConfig(_FrozenModel):
-    """Optional Google service-account credential configuration."""
-
-    credentials_json: SecretStr | None = Field(default=None, repr=False)
-    credentials_file: Path | None = None
-    _credentials_info: dict[str, object] | None = PrivateAttr(default=None)
-
-    _empty_credentials_json = field_validator("credentials_json", mode="before")(_empty_to_none)
-    _empty_credentials_file = field_validator("credentials_file", mode="before")(_empty_to_none)
-
-    @model_validator(mode="after")
-    def _load_credentials(self) -> Self:
-        if self.credentials_json is not None and self.credentials_file is not None:
-            msg = "Configure either credentials_json or credentials_file, not both."
-            raise ValueError(msg)
-
-        if self.credentials_json is None and self.credentials_file is None:
-            return self
-
-        try:
-            if self.credentials_json is not None:
-                raw_credentials = self.credentials_json.get_secret_value()
-            else:
-                assert self.credentials_file is not None
-                raw_credentials = self.credentials_file.read_text(encoding="utf-8")
-            typed_info = _parse_google_credentials(raw_credentials)
-            Credentials.from_service_account_info(typed_info)
-        except (OSError, TypeError, ValueError) as exc:
-            msg = "Must contain valid Google service-account credentials."
-            raise ValueError(msg) from exc
-
-        object.__setattr__(self, "_credentials_info", typed_info)
-        return self
-
-    @property
-    def credentials_info(self) -> Mapping[str, object] | None:
-        """Return validated service-account data without exposing it in model output."""
-        return self._credentials_info
-
-
 def attachment_review_archive_root() -> Path:
     return Path(os.environ.get("ATTACHMENT_REVIEW_ARCHIVE", "/var/lib/app/attachment-review"))
 
@@ -1135,7 +1084,6 @@ class BotProcessConfig(_ProcessSettings):
 
     discord: DiscordConfig
     bot: BotConfig = BotConfig()
-    google: GoogleConfig = GoogleConfig()
     build: BuildConfig = BuildConfig()
 
     @property
@@ -1234,7 +1182,9 @@ DEFAULT_DOTENV_PATH = Path(".env")
 """Default dotenv path for the load_* functions, relative to the process's current directory."""
 
 
-_RETIRED_ENVIRONMENT_KEYS = frozenset({"SQUID_CURSOR_SECRET"})
+_RETIRED_ENVIRONMENT_KEYS = frozenset(
+    {"SQUID_CURSOR_SECRET", "SQUID_GOOGLE_CREDENTIALS_FILE", "SQUID_GOOGLE_CREDENTIALS_JSON"}
+)
 """Retired settings accepted silently during configuration auditing.
 
 Old deployment files may still contain them. Accepting them avoids a startup
@@ -1496,7 +1446,6 @@ __all__ = [
     "DatabaseConfig",
     "DiagnosticsConfig",
     "EmbeddingConfig",
-    "GoogleConfig",
     "IdempotencyEncryptionConfig",
     "LoggingConfig",
     "NotificationConfig",

@@ -15,8 +15,6 @@ api-errors-invalid-request = 请求无效
 api-errors-service-unavailable = 服务不可用
 api-request-validation-failed = 请求未通过验证。
 account-view-cancel = 取消
-admin-build-spreadsheet = 构造电子表格
-admin-open-spreadsheet = 打开电子表格
 admin-synced-commands =
     { $scope ->
         [guild] 已向当前服务器同步 { $count } 个命令。
@@ -97,7 +95,6 @@ give-redstoner-in = { $reason }，位于 { $url }
 redstoner-role-restored = { $member } — 开玩笑的，你的身份组还给你。
 help-no-details-provided = 未提供详细信息
 help-regulations = 规章
-help-submission-form = 提交表单
 help-the-command-to-get-help-for = 要获取帮助的命令。
 bot-settings-view-not-set = _未设置_
 bot-submission-build-browse-cancel = 取消
@@ -829,7 +826,6 @@ bot-ui-no-results = 无结果
 bot-ui-not-answered-yet = 尚未回答
 bot-ui-off = 关闭
 bot-ui-on = 开启
-bot-ui-open-link = 打开链接
 bot-ui-page-of = 第 { $page } / { $pages } 页
 bot-ui-remove = 移除
 bot-ui-review = 审核

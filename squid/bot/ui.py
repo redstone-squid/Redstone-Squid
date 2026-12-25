@@ -49,7 +49,6 @@ __all__ = [
     "card_node",
     "error_node",
     "info_node",
-    "link_node",
     "render_payload",
     "text_node",
     "tr",
@@ -58,8 +57,6 @@ __all__ = [
     "user_markdown_paragraph",
 ]
 
-
-_OPEN_LINK = tr(t"bot-ui-open-link = Open link")
 
 PALETTES = ui.PaletteRegistry(
     {
@@ -174,19 +171,3 @@ def error_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.Layout
 def info_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Build an informational card for composition inside a component render."""
     return card_node(title, description, accent_colour=ui.Tone.SUCCESS)
-
-
-def link_node(
-    title: ui.TextLike,
-    url: str,
-    *,
-    description: ui.TextLike | None = None,
-    label: ui.TextLike = _OPEN_LINK,
-) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Build a link card for composition inside a component render."""
-    return ui.section(
-        ui.heading(title),
-        description and ui.paragraph(description).truncate(),
-        ui.actions(ui.link(label, url, key="open-link"), key="link", overflow="menu"),
-        accent=ui.Tone.SUCCESS,
-    )

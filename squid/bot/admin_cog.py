@@ -20,7 +20,7 @@ from squid.bot.actors import installation_audience
 from squid.bot.cases_cog import CaseCog
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
-from squid.bot.ui import link_node, render_payload, text_node
+from squid.bot.ui import render_payload, text_node
 from squid.bot.utils.autocomplete import suggests
 from squid.bot.utils.permissions import Grants, enforce, requires
 from squid.core.accounts.domain import IdentityProvider
@@ -402,16 +402,6 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         synced = ret
         total = len(guilds)
         return text_node(md_tr(t"admin-synced-the-tree-to = Synced the tree to {synced}/{total}."))
-
-    @sd.prefix_command(name="gdb", hidden=True)
-    @commands.is_owner()
-    async def get_sheets_link(self, request: Request[Self, BotT]) -> CommandResult:
-        """Sends the google sheets link"""
-        return link_node(
-            tr(t"admin-build-spreadsheet = Build spreadsheet"),
-            "https://docs.google.com/spreadsheets/d/1BiyHD6PE1Jyn1EtlT0o2DqciUzWPSdwHmeRcUJtanUs/edit#gid=2075219221",
-            label=tr(t"admin-open-spreadsheet = Open spreadsheet"),
-        )
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid):

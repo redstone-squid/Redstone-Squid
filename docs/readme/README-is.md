@@ -40,8 +40,6 @@ pip install -r requirements.txt
 
 ### Persónuskilríkisskrár
 
-Google þjónustur krefjast Google þjónustureiknings. Þú getur lesið um þjónustureikninga Google á https://cloud.google.com/iam/docs/understanding-service-accounts. Sæktu persónuskilríki JSON skrána og endurnefna hana `client_secret.json` og færðu hana í `Google` skrána.
-
 Discord krefst discord bot reikning. Þú getur lært hvernig á að búa til vélmennareikninga á https://github.com/reactiflux/discord-irc/wiki/Creating-a-discord-bot-&-getting-a-token. Þú þarft táknið til að vera sett í skrá sem heitir `auth.ini` í rótarskránni með eftirfarandi innihaldi:
 ```
 [discord]
@@ -101,7 +99,6 @@ Ef þú vilt spyrjast fyrir um allar stillingar í einu geturðu keyrt:
 
 * `!invite_link` gefur notandanum hlekk sem hann getur notað til að bæta botni við netþjóna sína.
 * `!source_code` tengir notanda við þessa GitHub geymslu.
-* `!submit_record` veitir notanda Google eyðublaðið sem er notað til að safna innsendingum.
 * Rætt hefur verið um `!settings` hér að ofan.
 * `!submissions` er netþjónssértækt, hlutverksákveðið sett af skipunum sem notað er til að skoða, staðfesta og hafna innsendingum. _Fjallað verður um þetta hér að neðan._
 * `!help <skipun>` veitir notanda hjálparskilaboð. Ef skipun er veitt verða hjálparskilaboð fyrir þá skipun veitt.

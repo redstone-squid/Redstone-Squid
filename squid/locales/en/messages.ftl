@@ -690,11 +690,7 @@ accounts-verification-code-invalid = The verification code is invalid or expired
 
 add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.
 
-admin-build-spreadsheet = Build spreadsheet
-
 admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
-
-admin-open-spreadsheet = Open spreadsheet
 
 admin-paste-empty = Select a message with Apps → Archive Message first.
 
@@ -1282,8 +1278,6 @@ bot-ui-not-answered-yet = Not answered yet
 bot-ui-off = Off
 
 bot-ui-on = On
-
-bot-ui-open-link = Open link
 
 bot-ui-page-of = Page { $page } of { $pages }
 
@@ -3436,8 +3430,6 @@ help-redstone-squid-help = Redstone Squid help
 help-regulations = Regulations
 
 help-source = Source
-
-help-submission-form = Submission form
 
 help-the-command-to-get-help-for = The command to get help for.
 

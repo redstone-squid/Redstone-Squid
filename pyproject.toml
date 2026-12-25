@@ -16,7 +16,6 @@ dependencies = [
     "aiodns>=1.1; sys_platform != 'win32'",
     "brotli",
     "discord-py>=2.7,<3",
-    "gspread>=6.1.4",
     "jishaku>=2.6.0",
     "httpx>=0.28,<1",
     "uvicorn>=0.34.0",

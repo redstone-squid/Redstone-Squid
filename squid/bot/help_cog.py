@@ -31,7 +31,6 @@ type _Content = (
     ui.LayoutNode[ComponentsV2Target, Request] | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]
 )
 
-SUBMISSION_FORM_URL = "https://forms.gle/i9Nf6apGgPGTUohr9"
 REGULATIONS_URL = "https://docs.google.com/document/d/1kDNXIvQ8uAMU5qRFXIk6nLxbVliIjcMu1MjHjLJrRH4/edit"
 PROJECT_URL = "https://github.com/redstone-squid/Redstone-Squid"
 
@@ -169,7 +168,6 @@ class HelpScreen(Screen):
                     key="invite",
                 ),
                 ui.link(tr(t"help-source = Source"), project_url, key="source"),
-                ui.link(tr(t"help-submission-form = Submission form"), SUBMISSION_FORM_URL, key="form"),
                 ui.link(
                     tr(t"help-documentation = Documentation"),
                     f"{project_url}/blob/master/docs/public/index.md",
