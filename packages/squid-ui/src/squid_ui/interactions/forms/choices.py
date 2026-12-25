@@ -108,6 +108,8 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
         if self._optional(raw):
             return ()
         selected = self._submitted_keys(raw)
+        if isinstance(raw, list | tuple) and len(selected) != len(raw):
+            _invalid(self.chrome.form_invalid_choices)
         values = tuple(option.value for option in self.options if option.key in selected)
         if len(values) != len(selected):
             _invalid(self.chrome.form_invalid_choices)
