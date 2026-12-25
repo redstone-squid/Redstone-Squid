@@ -30,7 +30,7 @@
 <Layout pattern="stack" gap="xl">
   <PageHeader title={m.collectionsTitle()}>
     {#snippet actions()}
-      <Button href={newCollectionRoute.href()} variant="primary" icon={Plus}
+      <Button href={newCollectionRoute.href()} variant="primary" icon={Plus} data-form-dialog
         >{m.collectionsNew()}</Button
       >
     {/snippet}

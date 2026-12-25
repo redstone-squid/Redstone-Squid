@@ -39,7 +39,11 @@
                 >{/if}
             {/snippet}
             {#snippet trailing()}
-              <Button size="sm" variant="quiet" href={savedFilterRoute({ id: filter.id }).href()}
+              <Button
+                size="sm"
+                variant="quiet"
+                href={savedFilterRoute({ id: filter.id }).href()}
+                data-form-dialog
                 >{m.savedFiltersEdit()}<VisuallyHidden>: {filter.name}</VisuallyHidden></Button
               >
             {/snippet}

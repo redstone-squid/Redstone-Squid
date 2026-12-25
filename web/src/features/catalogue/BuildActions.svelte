@@ -56,6 +56,7 @@
               label: m.buildIterationSubmit(),
               href: buildIterationRoute({ id: build.id }).href(),
               icon: GitBranchPlus,
+              formDialog: true,
             },
           ]
         : []),
@@ -65,10 +66,16 @@
               label: m.buildCategoryChange(),
               href: buildCategoryRoute({ id: build.id }).href(),
               icon: Shapes,
+              formDialog: true,
             },
           ]
         : []),
-      { label: m.buildReport(), href: buildReportRoute({ id: build.id }).href(), icon: Flag },
+      {
+        label: m.buildReport(),
+        href: buildReportRoute({ id: build.id }).href(),
+        icon: Flag,
+        formDialog: true,
+      },
     ]}
   />
   {@render collections?.()}

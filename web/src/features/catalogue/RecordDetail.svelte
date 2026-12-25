@@ -317,7 +317,7 @@
                 },
               ]
             : []),
-          { label: m.recordReport(), href: recordReportHref(record), icon: Flag },
+          { label: m.recordReport(), href: recordReportHref(record), icon: Flag, formDialog: true },
         ]}
       />
       {@render collections?.()}

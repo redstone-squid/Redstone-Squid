@@ -86,6 +86,7 @@
             <a
               href={item.href}
               data-hotkey={item.hotkey}
+              data-form-dialog={item.formDialog === true ? "" : undefined}
               hreflang={item.lang}
               aria-current={item.current === true ? "true" : undefined}
               class={cn(itemClass, item.danger === true && "text-danger")}

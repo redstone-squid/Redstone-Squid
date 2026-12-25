@@ -51,6 +51,8 @@ server-rendered HTML. The shared upgrades in `src/layouts/navigation.ts` need no
 - A form that posts to its own page submits in the background and the page updates in place.
   Handle the POST as usual, with a redirect or a rendered error. Give a success notice
   `tone="success"`, so it also shows when it is scrolled out of view.
+- A short form with its own page opens in a dialog from a link marked `data-form-dialog`
+  (`formDialog` on a `Menu` item). Don't send visitors to such a page from an unmarked link.
 - Links that show another view of the same page swap it when inside `data-in-place`, as
   `SegmentedControl` and `ResultsToolbar` are.
 

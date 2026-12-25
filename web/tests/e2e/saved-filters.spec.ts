@@ -10,11 +10,18 @@ test("a default saved filter opens from the header and leaves the plain address 
   await page.goto("/builds?kind=door");
   await page.getByRole("button", { name: m.savedFilters("en") }).click();
   await page.getByRole("link", { name: m.savedFiltersSave("en") }).click();
-  await page.getByLabel(m.savedFiltersName("en")).fill("Just doors");
-  await page.getByRole("checkbox").check();
+  const dialog = page.getByRole("dialog", { name: m.savedFiltersNew("en") });
+  await dialog.getByLabel(m.savedFiltersName("en")).fill("Just doors");
+  await dialog.getByRole("checkbox").check();
   await expect(page).toPassAxe();
-  await page.getByRole("button", { name: m.savedFiltersSubmit("en"), exact: true }).click();
+  await dialog.getByRole("button", { name: m.savedFiltersSubmit("en"), exact: true }).click();
+  // The page underneath stays and picks up the saved filter.
+  await expect(dialog).toBeHidden();
   await expect(page).toHaveURL("/builds?kind=door");
+  const menu = page.getByRole("button", { name: m.savedFilters("en") });
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await expect(page.getByRole("link", { name: /^Just doors/ })).toBeVisible();
 
   await page.goto("/builds");
   await expect(page).toHaveURL("/builds");
@@ -24,10 +31,11 @@ test("a default saved filter opens from the header and leaves the plain address 
 
   await page.goto("/me/filters");
   await expect(page).toPassAxe();
-  await page.getByRole("link", { name: /^Edit/ }).click();
-  await page.goto(`${page.url()}/open`);
+  const edit = page.getByRole("link", { name: /^Edit/ });
+  await page.goto(`${String(await edit.getAttribute("href"))}/open`);
   await expect(page).toHaveURL("/builds?kind=door");
   await page.goBack();
+  await edit.click();
   await page.getByRole("button", { name: m.savedFiltersDelete("en") }).click();
   await expect(page.getByText(m.savedFiltersEmpty("en"))).toBeVisible();
   await openNavigation(page, "en");

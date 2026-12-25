@@ -98,6 +98,14 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
+    // Loads when a visitor opens a short form, such as saving a filter, over the page.
+    entries: ["src/layouts/form-dialog.ts"],
+    label: "Form dialog, on demand",
+    initialKiB: 128,
+    completeKiB: 128,
+    renderer: false,
+  },
+  {
     // Loads on the first hover over a link to a build, record, tag or creator: Svelte, the
     // catalogue cards, the message catalog and the API client.
     entries: ["src/features/catalogue/link-preview-cards.ts"],

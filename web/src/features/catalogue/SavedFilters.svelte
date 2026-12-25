@@ -32,6 +32,7 @@
       actions.push({
         label: m.savedFiltersSave(),
         href: newSavedFilterRoute.href({ query: { from: here } }),
+        formDialog: true,
       });
     if (own.length > 0)
       actions.push({ label: m.savedFiltersManage(), href: savedFiltersRoute.href() });

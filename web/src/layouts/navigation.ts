@@ -72,7 +72,10 @@ document.addEventListener("click", (event) => {
   const open = () => {
     location.assign(link.href);
   };
-  if (link.closest("[data-in-place]") !== null) {
+  if (link.matches("[data-form-dialog]")) {
+    event.preventDefault();
+    void import("./form-dialog").then(({ showFormDialog }) => showFormDialog(link)).catch(open);
+  } else if (link.closest("[data-in-place]") !== null) {
     const url = new URL(link.href);
     if (!isThisPage(url) || hasUnsavedEdits()) return;
     event.preventDefault();

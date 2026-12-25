@@ -63,6 +63,8 @@ export type MenuItem =
       disabled?: boolean;
       current?: boolean;
       lang?: string;
+      /** `href` is a form page to open in a dialog. */
+      formDialog?: boolean;
       /** The key that picks it; see `lib/hotkeys`. Only `nojs` menus are on the page while closed. */
       hotkey?: string;
     }
