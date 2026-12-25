@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from whenever import TimeDelta
+
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels
 from squid.core.door_ranges.application.snapshots import (
     RangeAttempt,
@@ -18,6 +20,12 @@ from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.doors.live import DoorRecordCategory
 from squid.core.records.application.ports import DoorCandidateReader, RecordSettingsRepository
 from squid.core.unit_of_work import UnitOfWork
+
+KEPT_INACTIVE_RUNS = 10
+"""How many settled runs each query keeps besides its active one."""
+
+ABANDONED_AFTER = TimeDelta(hours=24)
+"""When an unfinished run counts as settled. Analysis takes seconds, so its process has stopped."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +75,13 @@ class RangePublicationRepository(Protocol):
 
     async def discard(self, run_id: int) -> None:
         """Remove an attempt that saved no snapshot, leaving the one before it as the latest."""
+        ...
+
+    async def trim_history(self, *, limit: int) -> int:
+        """Remove up to `limit` runs beyond the history every query keeps, and return how many went.
+
+        Active runs and runs still in progress always stay.
+        """
         ...
 
     async def finish(self, run_id: int, result: DoorLineAnalysis) -> None:

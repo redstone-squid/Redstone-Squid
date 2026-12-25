@@ -14,7 +14,12 @@ from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels, RangeTag
-from squid.core.door_ranges.application.ports import RangeListFilters, RangeRefreshClaim
+from squid.core.door_ranges.application.ports import (
+    ABANDONED_AFTER,
+    KEPT_INACTIVE_RUNS,
+    RangeListFilters,
+    RangeRefreshClaim,
+)
 from squid.core.door_ranges.application.snapshots import (
     RangeAttempt,
     RangePublication,
@@ -194,6 +199,38 @@ class PostgresRangePublicationRepository:
             .where(DoorRangeRegistration.id == run.query_id, DoorRangeRegistration.generation == run.generation)
             .values(generation=run.generation - 1)
         )
+
+    async def trim_history(self, *, limit: int) -> int:
+        session = self._active_session()
+        # An attempt whose process was killed never completes. Count it once it cannot still be running.
+        settled = or_(DoorRangeRun.completed_at.is_not(None), DoorRangeRun.started_at < Instant.now() - ABANDONED_AFTER)
+        ranked = (
+            select(
+                DoorRangeRun.id,
+                func.row_number()
+                .over(partition_by=DoorRangeRun.query_id, order_by=DoorRangeRun.generation.desc())
+                .label("position"),
+            )
+            .where(~DoorRangeRun.is_active, settled)
+            .subquery()
+        )
+        # A settled run never becomes active again, and newer runs only push it further back, so
+        # the ranking needs no lock. Another worker trimming at the same time takes other rows.
+        run_ids = (
+            await session.scalars(
+                select(DoorRangeRun.id)
+                .where(
+                    DoorRangeRun.id.in_(select(ranked.c.id).where(ranked.c.position > KEPT_INACTIVE_RUNS)),
+                    ~DoorRangeRun.is_active,
+                )
+                .order_by(DoorRangeRun.id)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        await session.execute(delete(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id.in_(run_ids)))
+        await session.execute(delete(DoorRangeRun).where(DoorRangeRun.id.in_(run_ids)))
+        return len(run_ids)
 
     async def finish(self, run_id: int, result: DoorLineAnalysis) -> None:
         await self._complete(run_id, result)

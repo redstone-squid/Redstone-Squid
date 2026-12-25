@@ -10,7 +10,7 @@ COMMENT ON TABLE public.door_range_snapshots IS 'Immutable arithmetic facts capt
 ALTER TABLE ONLY public.door_range_snapshots
     ADD CONSTRAINT door_range_snapshots_pkey PRIMARY KEY (run_id);
 
-CREATE TRIGGER door_range_snapshots_immutable BEFORE DELETE OR UPDATE ON public.door_range_snapshots FOR EACH ROW EXECUTE FUNCTION public.reject_door_range_snapshot_mutation();
+CREATE TRIGGER door_range_snapshots_immutable BEFORE UPDATE ON public.door_range_snapshots FOR EACH ROW EXECUTE FUNCTION public.reject_door_range_snapshot_mutation();
 
 ALTER TABLE ONLY public.door_range_snapshots
     ADD CONSTRAINT door_range_snapshots_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.door_range_runs(id) ON DELETE RESTRICT;

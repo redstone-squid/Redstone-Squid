@@ -29,6 +29,8 @@ from squid.core.worker_context import worker_execution
 
 logger = logging.getLogger(__name__)
 
+_TRIM_BATCH = 100
+
 
 class RangePublicationService:
     """Analyze door width ranges live, and publish registered queries.
@@ -36,7 +38,8 @@ class RangePublicationService:
     Registration opts a query into door recomputation. Each attempt reserves its
     generation before reading candidates, saves its snapshot before arithmetic,
     and activates only if no newer attempt has been reserved. Failed analyses
-    remain inspectable while readers retain the previous exact result.
+    remain inspectable while readers retain the previous exact result. Each query
+    keeps its active run and the `KEPT_INACTIVE_RUNS` most recent others.
 
     Results name their tags and version and summarize their public holders. The process
     shares `publishing`, which serializes publication, and `live_lookups`, which bounds live analyses.
@@ -165,7 +168,7 @@ class RangePublicationService:
         return None if publication is None else PublishedDoorPoint.from_publication(publication, width)
 
     async def process_queue(self, *, limit: int = 20) -> tuple[int, int]:
-        """Attempt due ranges independently, retaining failed work for retry.
+        """Attempt due ranges independently, retaining failed work for retry, then trim old runs.
 
         Each refresh is its own invocation, run by the service `attempts` opens.
         """
@@ -201,13 +204,22 @@ class RangePublicationService:
                         await uow.door_ranges.fail_refresh(claim, error)
                         failed += 1
                     await uow.commit()
+        await self._trim_history()
         return succeeded, failed
+
+    async def _trim_history(self) -> None:
+        """Remove runs past the kept history, committing each batch so no delete holds locks for long."""
+        removed = _TRIM_BATCH
+        while removed == _TRIM_BATCH:
+            async with self._uow_factory() as uow:
+                removed = await uow.door_ranges.trim_history(limit=_TRIM_BATCH)
+                await uow.commit()
 
     async def publish(self, query: DoorRangeQuery) -> RangePublication:
         """Capture and compute a fresh attempt, returning active and latest outcomes.
 
-        An attempt that fails on the same inputs as the failure before it is not kept, since
-        snapshots cannot be deleted and the queue retries a failing query every hour.
+        An attempt that fails on the same inputs as the failure before it is not kept. The queue
+        retries a failing query every hour, which would push every other run out of the history.
         """
         async with self._publishing:
             async with self._uow_factory() as uow:
@@ -238,8 +250,8 @@ class RangePublicationService:
                     captured_at = datetime.now(UTC)
                 candidates = query.matching_sources(sources, version_id)
                 if len(candidates) > DEFAULT_REGION_LIMITS.candidates:
-                    # The analyzer would reject these inputs. Snapshots cannot be
-                    # deleted, so do not save one that can never produce a result.
+                    # The analyzer would reject these inputs, so do not save a large
+                    # snapshot that can never produce a result.
                     await self._fail(attempt.id, "too_many_sources")
                     return await self._published(query_id)
                 snapshot = RangeSnapshotDocument(

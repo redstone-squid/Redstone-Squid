@@ -7,7 +7,7 @@ from unittest.mock import create_autospec
 
 import anyio
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -17,11 +17,11 @@ from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerAc
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
-from squid.core.door_ranges.application.ports import DoorRangeAnalyzer
+from squid.core.door_ranges.application.ports import KEPT_INACTIVE_RUNS, DoorRangeAnalyzer
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.application.snapshots import RangeSnapshotDocument
 from squid.core.door_ranges.infrastructure.wire import failed_analysis
-from squid.core.door_ranges.models import DoorRangeRecomputeQueueItem, DoorRangeSnapshot
+from squid.core.door_ranges.models import DoorRangeRecomputeQueueItem, DoorRangeRun, DoorRangeSnapshot
 from squid.core.errors import InvalidStateError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.errors import PermissionDeniedError
@@ -91,14 +91,12 @@ async def test_snapshots_are_immutable_and_old_workers_cannot_replace_newer_atte
         assert await uow.door_ranges.get_snapshot(first.id) == document
         with pytest.raises(InvalidStateError):
             await uow.door_ranges.finish(first.id, result)
-    for statement in (
-        update(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id == first.id).values(content_hash="changed"),
-        delete(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id == first.id),
-    ):
-        async with migrated_session_factory() as session:
-            with pytest.raises(IntegrityError, match="immutable"):
-                await session.execute(statement)
-            await session.rollback()
+    async with migrated_session_factory() as session:
+        with pytest.raises(IntegrityError, match="immutable"):
+            await session.execute(
+                update(DoorRangeSnapshot).where(DoorRangeSnapshot.run_id == first.id).values(content_hash="changed")
+            )
+        await session.rollback()
     # Changed source evidence and results become visible in one commit.
     replacement_sources = (family(branch(volume="20n")),)
     replacement_document = document.model_copy(
@@ -171,6 +169,68 @@ async def test_cancelled_publication_records_failure_and_preserves_previous_resu
     assert replacement.latest is not None
     assert replacement.latest.id != first.active.id
     assert replacement.latest.error is None
+
+
+async def test_trimming_keeps_active_recent_and_running_attempts(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    timed_out = failed_analysis(RegionAnalysisStatus.TIMED_OUT, "timeout")
+    exact = analyze_door_widths((), height=3)
+
+    async def begin(query: DoorRangeQuery) -> int:
+        async with factory() as uow:
+            query_id = await uow.door_ranges.register(query)
+            run = await uow.door_ranges.begin(query_id, await uow.record_settings.active_rules_revision_id())
+            document = RangeSnapshotDocument(query=query, sources=(), captured_at=datetime.now(UTC))
+            await uow.door_ranges.save_snapshot(run.id, document)
+            await uow.commit()
+        return run.id
+
+    async def finish(run_id: int, result: DoorLineAnalysis) -> None:
+        async with factory() as uow:
+            await uow.door_ranges.finish(run_id, result)
+            await uow.commit()
+
+    async def trim() -> int:
+        async with factory() as uow:
+            removed = await uow.door_ranges.trim_history(limit=4)
+            await uow.commit()
+        return removed
+
+    query = DoorRangeQuery(height=3)
+    active = await begin(query)
+    await finish(active, exact)
+    running = await begin(query)
+    settled = [await begin(query) for _ in range(KEPT_INACTIVE_RUNS + 9)]
+    for run_id in settled:
+        await finish(run_id, timed_out)
+    other = await begin(DoorRangeQuery(height=4))
+    await finish(other, timed_out)
+
+    # Two workers trim while a third starts and completes an attempt.
+    async with anyio.create_task_group() as group:
+        group.start_soon(trim)
+        group.start_soon(trim)
+        latest = await begin(query)
+        await finish(latest, timed_out)
+    while await trim():
+        pass
+    kept = {active, running, other, latest, *settled[-(KEPT_INACTIVE_RUNS - 1) :]}
+    async with migrated_session_factory() as session:
+        assert set(await session.scalars(select(DoorRangeRun.id))) == kept
+        assert set(await session.scalars(select(DoorRangeSnapshot.run_id))) == kept
+
+    # The overtaken attempt can still finish, but cannot be published and is already old.
+    await finish(running, exact)
+    assert await trim() == 1
+    async with factory() as uow:
+        publication = await uow.door_ranges.get(await uow.door_ranges.register(query))
+    assert publication is not None
+    assert publication.active is not None
+    assert publication.latest is not None
+    assert (publication.active.id, publication.latest.id) == (active, latest)
+    assert await begin(query) > latest
 
 
 async def test_registration_deduplicates_and_refresh_preserves_new_queue_work(

@@ -12189,7 +12189,7 @@ CREATE TRIGGER door_range_recompute_queue_work_activity AFTER INSERT OR DELETE O
 -- Name: door_range_snapshots door_range_snapshots_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER door_range_snapshots_immutable BEFORE DELETE OR UPDATE ON public.door_range_snapshots FOR EACH ROW EXECUTE FUNCTION public.reject_door_range_snapshot_mutation();
+CREATE TRIGGER door_range_snapshots_immutable BEFORE UPDATE ON public.door_range_snapshots FOR EACH ROW EXECUTE FUNCTION public.reject_door_range_snapshot_mutation();
 
 
 --
