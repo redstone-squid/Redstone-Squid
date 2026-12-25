@@ -32804,6 +32804,68 @@
         "operationId": "permissions_audit",
         "parameters": [
           {
+            "name": "account_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only rows about this account."
+            },
+            "description": "Only rows about this account.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "discord_role_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "pattern": "^[1-9][0-9]{0,19}$",
+              "description": "Only rows about this Discord role."
+            },
+            "description": "Only rows about this Discord role.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "role_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only changes to this role or who has it."
+            },
+            "description": "Only changes to this role or who has it.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "guild_id",
             "in": "query",
             "schema": {
@@ -33042,6 +33104,762 @@
         },
         "x-required-api-scopes": [
           "perm.audit.view"
+        ]
+      }
+    },
+    "/v1/permissions/holders": {
+      "get": {
+        "tags": [
+          "permissions"
+        ],
+        "summary": "ListHolders",
+        "description": "List who a stored rule or role allows or denies one permission.\n\nMembers who hold it only through a Discord role are not listed; the Discord role is.",
+        "operationId": "permissions_holders",
+        "parameters": [
+          {
+            "name": "node",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HolderDetail"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          },
+          {
+            "ApiCredential": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "perm.subject.inspect"
+        ]
+      }
+    },
+    "/v1/permissions/servers": {
+      "get": {
+        "tags": [
+          "permissions"
+        ],
+        "summary": "ListServers",
+        "description": "List the home server first, then other servers that stored rules concern.",
+        "operationId": "permissions_servers",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ServerDetail"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          },
+          {
+            "ApiCredential": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "perm.subject.inspect"
+        ]
+      }
+    },
+    "/v1/permissions/changes/preview": {
+      "post": {
+        "tags": [
+          "permissions"
+        ],
+        "summary": "PreviewChanges",
+        "description": "Say who would gain and lose what, saving nothing. A change the caller may not make is refused as if saved.",
+        "operationId": "permissions_changes_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePreviewDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          },
+          {
+            "ApiCredential": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "perm.subject.inspect"
+        ]
+      }
+    },
+    "/v1/permissions/changes": {
+      "post": {
+        "tags": [
+          "permissions"
+        ],
+        "summary": "ApplyChanges",
+        "description": "Save every change or none. Answers 409 when permissions changed since the preview.",
+        "operationId": "permissions_changes_apply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Request fulfilled, nothing follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          },
+          {
+            "DeviceSession": []
+          },
+          {
+            "ApiCredential": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "perm.subject.inspect"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
         ]
       }
     },
@@ -64385,6 +65203,30 @@
         ],
         "title": "AccountMergeDetail"
       },
+      "AccountRef": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name"
+        ],
+        "title": "AccountRef"
+      },
       "AccountSubject": {
         "properties": {
           "kind": {
@@ -64402,11 +65244,22 @@
                 "type": "null"
               }
             ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "account_id"
+          "account_id",
+          "name"
         ],
         "title": "AccountSubject"
       },
@@ -64541,6 +65394,67 @@
         ],
         "title": "ApproveNameRequest"
       },
+      "AssignChange": {
+        "properties": {
+          "role_id": {
+            "type": "integer"
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubjectRequest"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubjectRequest"
+              }
+            ]
+          },
+          "scope_guild_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "datetime with the constraint that the value must have timezone info"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 500
+          },
+          "kind": {
+            "type": "string",
+            "const": "assign"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "role_id",
+          "subject"
+        ],
+        "title": "AssignChange"
+      },
       "AssignmentDetail": {
         "properties": {
           "id": {
@@ -64570,6 +65484,16 @@
               }
             ]
           },
+          "scope_guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "expires_at": {
             "oneOf": [
               {
@@ -64585,11 +65509,10 @@
             "type": "string",
             "format": "date-time"
           },
-          "granted_by_account_id": {
+          "granted_by": {
             "oneOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "$ref": "#/components/schemas/AccountRef"
               },
               {
                 "type": "null"
@@ -64611,11 +65534,12 @@
         "required": [
           "expires_at",
           "granted_at",
-          "granted_by_account_id",
+          "granted_by",
           "id",
           "reason",
           "role_id",
           "scope_guild_id",
+          "scope_guild_name",
           "subject"
         ],
         "title": "AssignmentDetail"
@@ -64706,6 +65630,26 @@
         "title": "AttachmentListSort",
         "default": "id"
       },
+      "AuditAction": {
+        "type": "string",
+        "enum": [
+          "grant",
+          "revoke",
+          "role_create",
+          "role_delete",
+          "role_withdraw",
+          "role_rank",
+          "role_include",
+          "role_exclude",
+          "role_pattern_remove",
+          "role_compose",
+          "role_decompose",
+          "role_assign",
+          "role_unassign"
+        ],
+        "title": "AuditAction",
+        "description": "Permission mutations recorded transactionally with their effects."
+      },
       "AuditEntryDetail": {
         "properties": {
           "id": {
@@ -64716,44 +65660,25 @@
             "format": "date-time"
           },
           "action": {
-            "type": "string"
+            "$ref": "#/components/schemas/AuditAction"
           },
-          "actor_account_id": {
+          "actor": {
             "oneOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "$ref": "#/components/schemas/AccountRef"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "subject_kind": {
+          "subject": {
             "oneOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/AccountSubject"
               },
               {
-                "type": "null"
-              }
-            ]
-          },
-          "subject_id": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "subject_guild_id": {
-            "oneOf": [
-              {
-                "type": "string",
-                "pattern": "^[1-9][0-9]{0,19}$"
+                "$ref": "#/components/schemas/DiscordRoleSubject"
               },
               {
                 "type": "null"
@@ -64780,11 +65705,31 @@
               }
             ]
           },
+          "role_slug": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope_guild_id": {
             "oneOf": [
               {
                 "type": "string",
                 "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -64828,7 +65773,7 @@
         "type": "object",
         "required": [
           "action",
-          "actor_account_id",
+          "actor",
           "at",
           "effect",
           "expires_at",
@@ -64836,10 +65781,10 @@
           "pattern",
           "reason",
           "role_id",
+          "role_slug",
           "scope_guild_id",
-          "subject_guild_id",
-          "subject_id",
-          "subject_kind"
+          "scope_guild_name",
+          "subject"
         ],
         "title": "AuditEntryDetail"
       },
@@ -67930,6 +68875,135 @@
         ],
         "title": "ChallengePreviewResponse"
       },
+      "ChangePreviewDetail": {
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "subjects": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AccountSubject"
+                },
+                {
+                  "$ref": "#/components/schemas/DiscordRoleSubject"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/EffectDetail"
+            },
+            "type": "array"
+          },
+          "memberships_known": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "effects",
+          "memberships_known",
+          "revision",
+          "subjects"
+        ],
+        "title": "ChangePreviewDetail"
+      },
+      "ChangePreviewRequest": {
+        "properties": {
+          "changes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/GrantChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RevokeChange"
+                },
+                {
+                  "$ref": "#/components/schemas/AssignChange"
+                },
+                {
+                  "$ref": "#/components/schemas/UnassignChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RolePatternChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleRankChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleDeleteChange"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1
+          },
+          "guild_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "ChangePreviewRequest"
+      },
+      "ChangesRequest": {
+        "properties": {
+          "changes": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/GrantChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RevokeChange"
+                },
+                {
+                  "$ref": "#/components/schemas/AssignChange"
+                },
+                {
+                  "$ref": "#/components/schemas/UnassignChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RolePatternChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleRankChange"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleDeleteChange"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes",
+          "revision"
+        ],
+        "title": "ChangesRequest"
+      },
       "ChannelType": {
         "type": "string",
         "enum": [
@@ -69805,15 +70879,37 @@
             "type": "string",
             "pattern": "^[1-9][0-9]{0,19}$"
           },
+          "guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "discord_role_id": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "discord_role_id",
-          "guild_id"
+          "guild_id",
+          "guild_name",
+          "name"
         ],
         "title": "DiscordRoleSubject"
       },
@@ -72078,6 +73174,69 @@
         ],
         "title": "EditionClaims"
       },
+      "EffectDetail": {
+        "properties": {
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubject"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubject"
+              }
+            ]
+          },
+          "guild_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gained": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lost": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionDetail"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gained",
+          "guild_id",
+          "guild_name",
+          "kept",
+          "lost",
+          "subject"
+        ],
+        "title": "EffectDetail"
+      },
       "EmptyParams": {
         "additionalProperties": false,
         "properties": {},
@@ -74191,6 +75350,78 @@
         ],
         "title": "GeneralDetails"
       },
+      "GrantChange": {
+        "properties": {
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubjectRequest"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubjectRequest"
+              }
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny",
+              "forbid"
+            ],
+            "default": "allow"
+          },
+          "scope_guild_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "datetime with the constraint that the value must have timezone info"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maxLength": 500
+          },
+          "kind": {
+            "type": "string",
+            "const": "grant"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "pattern",
+          "subject"
+        ],
+        "title": "GrantChange"
+      },
       "GrantDetail": {
         "properties": {
           "id": {
@@ -74228,6 +75459,16 @@
               }
             ]
           },
+          "scope_guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "expires_at": {
             "oneOf": [
               {
@@ -74243,11 +75484,10 @@
             "type": "string",
             "format": "date-time"
           },
-          "granted_by_account_id": {
+          "granted_by": {
             "oneOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "$ref": "#/components/schemas/AccountRef"
               },
               {
                 "type": "null"
@@ -74270,11 +75510,12 @@
           "effect",
           "expires_at",
           "granted_at",
-          "granted_by_account_id",
+          "granted_by",
           "id",
           "pattern",
           "reason",
           "scope_guild_id",
+          "scope_guild_name",
           "subject"
         ],
         "title": "GrantDetail"
@@ -74514,6 +75755,52 @@
           "label"
         ],
         "title": "HistoryChange"
+      },
+      "HolderDetail": {
+        "properties": {
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubject"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubject"
+              }
+            ]
+          },
+          "guild_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guild_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "guild_id",
+          "guild_name",
+          "subject"
+        ],
+        "title": "HolderDetail"
       },
       "IdentityDetail": {
         "properties": {
@@ -83366,6 +84653,46 @@
         ],
         "title": "ReviewedNameView"
       },
+      "RevokeChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "revoke"
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubjectRequest"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubjectRequest"
+              }
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "scope_guild_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "pattern",
+          "subject"
+        ],
+        "title": "RevokeChange"
+      },
       "RoleCreateRequest": {
         "properties": {
           "slug": {
@@ -83411,6 +84738,23 @@
           "slug"
         ],
         "title": "RoleCreateRequest"
+      },
+      "RoleDeleteChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "role_delete"
+          },
+          "role_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "role_id"
+        ],
+        "title": "RoleDeleteChange"
       },
       "RoleDetail": {
         "properties": {
@@ -83470,11 +84814,25 @@
               "type": "integer"
             },
             "type": "array"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "can_assign": {
+            "type": "boolean"
           }
         },
         "type": "object",
         "required": [
           "builtin",
+          "can_assign",
+          "can_manage",
           "description",
           "excludes",
           "guild_id",
@@ -83482,6 +84840,7 @@
           "included_role_ids",
           "includes",
           "name",
+          "permissions",
           "protected",
           "rank",
           "slug"
@@ -83496,6 +84855,41 @@
         ],
         "title": "RoleListSort",
         "default": "highest_rank"
+      },
+      "RolePatternChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "role_pattern"
+          },
+          "role_id": {
+            "type": "integer"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "include",
+              "exclude",
+              null
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "mode",
+          "pattern",
+          "role_id"
+        ],
+        "title": "RolePatternChange"
       },
       "RolePatternRequest": {
         "properties": {
@@ -83518,6 +84912,28 @@
           "pattern"
         ],
         "title": "RolePatternRequest"
+      },
+      "RoleRankChange": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 0.0
+          },
+          "kind": {
+            "type": "string",
+            "const": "role_rank"
+          },
+          "role_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "rank",
+          "role_id"
+        ],
+        "title": "RoleRankChange"
       },
       "RoleRankRequest": {
         "properties": {
@@ -83554,13 +84970,21 @@
               "account_grant"
             ]
           },
-          "source": {
-            "type": "string"
-          },
-          "via": {
+          "role_id": {
             "oneOf": [
               {
-                "type": "string"
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discord_role_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
               },
               {
                 "type": "null"
@@ -83603,13 +85027,13 @@
         "type": "object",
         "required": [
           "decisive",
+          "discord_role_id",
           "effect",
           "lost_on",
           "origin",
           "pattern",
-          "scope_guild_id",
-          "source",
-          "via"
+          "role_id",
+          "scope_guild_id"
         ],
         "title": "RuleDetail"
       },
@@ -85510,6 +86934,41 @@
           "section_id"
         ],
         "title": "SectionProgressResponse"
+      },
+      "ServerDetail": {
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "home": {
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/DiscordRoleDetail"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "guild_id",
+          "home",
+          "name",
+          "roles"
+        ],
+        "title": "ServerDetail"
       },
       "ServerListSort": {
         "type": "string",
@@ -88006,6 +89465,44 @@
         ],
         "title": "TooShortParams",
         "type": "object"
+      },
+      "UnassignChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unassign"
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountSubjectRequest"
+              },
+              {
+                "$ref": "#/components/schemas/DiscordRoleSubjectRequest"
+              }
+            ]
+          },
+          "role_id": {
+            "type": "integer"
+          },
+          "scope_guild_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "role_id",
+          "subject"
+        ],
+        "title": "UnassignChange"
       },
       "UnlinkedCreditDetail": {
         "properties": {

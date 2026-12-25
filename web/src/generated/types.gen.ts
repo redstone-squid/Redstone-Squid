@@ -54,11 +54,20 @@ export type AccountMergeDetail = {
 };
 
 /**
+ * AccountRef
+ */
+export type AccountRef = {
+    account_id: string;
+    name: string | null;
+};
+
+/**
  * AccountSubject
  */
 export type AccountSubject = {
     kind?: 'account';
     account_id: string | null;
+    name: string | null;
 };
 
 /**
@@ -112,6 +121,18 @@ export type ApproveNameRequest = {
 };
 
 /**
+ * AssignChange
+ */
+export type AssignChange = {
+    role_id: number;
+    subject: AccountSubjectRequest | DiscordRoleSubjectRequest;
+    scope_guild_id?: string | null;
+    expires_at?: string | null;
+    reason?: string | null;
+    kind: 'assign';
+};
+
+/**
  * AssignmentDetail
  */
 export type AssignmentDetail = {
@@ -119,9 +140,10 @@ export type AssignmentDetail = {
     role_id: number;
     subject: AccountSubject | DiscordRoleSubject;
     scope_guild_id: string | null;
+    scope_guild_name: string | null;
     expires_at: string | null;
     granted_at: string;
-    granted_by_account_id: string | null;
+    granted_by: AccountRef | null;
     reason: string | null;
 };
 
@@ -154,19 +176,26 @@ export type AttachSchematicRequest = {
 export type AttachmentListSort = 'id';
 
 /**
+ * AuditAction
+ *
+ * Permission mutations recorded transactionally with their effects.
+ */
+export type AuditAction = 'grant' | 'revoke' | 'role_create' | 'role_delete' | 'role_withdraw' | 'role_rank' | 'role_include' | 'role_exclude' | 'role_pattern_remove' | 'role_compose' | 'role_decompose' | 'role_assign' | 'role_unassign';
+
+/**
  * AuditEntryDetail
  */
 export type AuditEntryDetail = {
     id: number;
     at: string;
-    action: string;
-    actor_account_id: string | null;
-    subject_kind: string | null;
-    subject_id: string | null;
-    subject_guild_id: string | null;
+    action: AuditAction;
+    actor: AccountRef | null;
+    subject: AccountSubject | DiscordRoleSubject | null;
     pattern: string | null;
     role_id: number | null;
+    role_slug: string | null;
     scope_guild_id: string | null;
+    scope_guild_name: string | null;
     effect: 'allow' | 'deny' | 'forbid' | null;
     expires_at: string | null;
     reason: string | null;
@@ -860,6 +889,32 @@ export type ChallengePreviewResponse = {
 };
 
 /**
+ * ChangePreviewDetail
+ */
+export type ChangePreviewDetail = {
+    revision: number;
+    subjects: Array<AccountSubject | DiscordRoleSubject>;
+    effects: Array<EffectDetail>;
+    memberships_known: boolean;
+};
+
+/**
+ * ChangePreviewRequest
+ */
+export type ChangePreviewRequest = {
+    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleRankChange | RoleDeleteChange>;
+    guild_id?: string | null;
+};
+
+/**
+ * ChangesRequest
+ */
+export type ChangesRequest = {
+    changes: Array<GrantChange | RevokeChange | AssignChange | UnassignChange | RolePatternChange | RoleRankChange | RoleDeleteChange>;
+    revision: number;
+};
+
+/**
  * ChannelType
  */
 export type ChannelType = 'text' | 'announcement' | 'forum' | 'media' | 'voice' | 'stage' | 'thread' | 'category' | 'other';
@@ -1468,7 +1523,9 @@ export type DiscordRoleDetail = {
 export type DiscordRoleSubject = {
     kind?: 'discord_role';
     guild_id: string;
+    guild_name: string | null;
     discord_role_id: string;
+    name: string | null;
 };
 
 /**
@@ -2098,6 +2155,18 @@ export type EditionClaims = {
 };
 
 /**
+ * EffectDetail
+ */
+export type EffectDetail = {
+    subject: AccountSubject | DiscordRoleSubject;
+    guild_id: string | null;
+    guild_name: string | null;
+    gained: Array<string>;
+    lost: Array<string>;
+    kept: Array<DecisionDetail>;
+};
+
+/**
  * EmptyParams
  */
 export type EmptyParams = {
@@ -2605,6 +2674,19 @@ export type GeneralDetails = {
 };
 
 /**
+ * GrantChange
+ */
+export type GrantChange = {
+    subject: AccountSubjectRequest | DiscordRoleSubjectRequest;
+    pattern: string;
+    effect?: 'allow' | 'deny' | 'forbid';
+    scope_guild_id?: string | null;
+    expires_at?: string | null;
+    reason?: string | null;
+    kind: 'grant';
+};
+
+/**
  * GrantDetail
  */
 export type GrantDetail = {
@@ -2613,9 +2695,10 @@ export type GrantDetail = {
     pattern: string;
     effect: 'allow' | 'deny' | 'forbid';
     scope_guild_id: string | null;
+    scope_guild_name: string | null;
     expires_at: string | null;
     granted_at: string;
-    granted_by_account_id: string | null;
+    granted_by: AccountRef | null;
     reason: string | null;
 };
 
@@ -2669,6 +2752,16 @@ export type HistoryChange = {
     after: Array<unknown> | {
         [key: string]: unknown;
     } | string | boolean | number | number | null;
+};
+
+/**
+ * HolderDetail
+ */
+export type HolderDetail = {
+    subject: AccountSubject | DiscordRoleSubject;
+    guild_id: string | null;
+    guild_name: string | null;
+    decision: DecisionDetail;
 };
 
 /**
@@ -5089,6 +5182,16 @@ export type ReviewedNameView = {
 };
 
 /**
+ * RevokeChange
+ */
+export type RevokeChange = {
+    kind: 'revoke';
+    subject: AccountSubjectRequest | DiscordRoleSubjectRequest;
+    pattern: string;
+    scope_guild_id?: string | null;
+};
+
+/**
  * RoleCreateRequest
  */
 export type RoleCreateRequest = {
@@ -5097,6 +5200,14 @@ export type RoleCreateRequest = {
     description?: string | null;
     guild_id?: string | null;
     rank?: number;
+};
+
+/**
+ * RoleDeleteChange
+ */
+export type RoleDeleteChange = {
+    kind: 'role_delete';
+    role_id: number;
 };
 
 /**
@@ -5114,6 +5225,9 @@ export type RoleDetail = {
     includes: Array<string>;
     excludes: Array<string>;
     included_role_ids: Array<number>;
+    permissions: Array<string>;
+    can_manage: boolean;
+    can_assign: boolean;
 };
 
 /**
@@ -5122,11 +5236,30 @@ export type RoleDetail = {
 export type RoleListSort = 'id' | 'highest_rank';
 
 /**
+ * RolePatternChange
+ */
+export type RolePatternChange = {
+    kind: 'role_pattern';
+    role_id: number;
+    pattern: string;
+    mode: 'include' | 'exclude' | null;
+};
+
+/**
  * RolePatternRequest
  */
 export type RolePatternRequest = {
     pattern: string;
     mode?: 'include' | 'exclude';
+};
+
+/**
+ * RoleRankChange
+ */
+export type RoleRankChange = {
+    rank: number;
+    kind: 'role_rank';
+    role_id: number;
 };
 
 /**
@@ -5143,8 +5276,8 @@ export type RuleDetail = {
     pattern: string;
     effect: 'allow' | 'deny' | 'forbid';
     origin: 'guild_admin_bridge' | 'role' | 'discord_role_grant' | 'account_grant';
-    source: string;
-    via: string | null;
+    role_id: number | null;
+    discord_role_id: string | null;
     scope_guild_id: string | null;
     decisive: boolean;
     lost_on: 'specificity' | 'scope' | 'subject' | 'origin' | 'effect' | 'tie' | null;
@@ -5681,6 +5814,16 @@ export type SectionProgressResponse = {
     section_id: string;
     required: number;
     filled: number;
+};
+
+/**
+ * ServerDetail
+ */
+export type ServerDetail = {
+    guild_id: string;
+    name: string | null;
+    home: boolean;
+    roles: Array<DiscordRoleDetail>;
 };
 
 /**
@@ -6396,6 +6539,16 @@ export type TooShortParams = {
      * Min Length
      */
     min_length: number;
+};
+
+/**
+ * UnassignChange
+ */
+export type UnassignChange = {
+    kind: 'unassign';
+    subject: AccountSubjectRequest | DiscordRoleSubjectRequest;
+    role_id: number;
+    scope_guild_id?: string | null;
 };
 
 /**
@@ -14527,6 +14680,18 @@ export type PermissionsAuditData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Only rows about this account.
+         */
+        account_id?: string | null;
+        /**
+         * Only rows about this Discord role.
+         */
+        discord_role_id?: string | null;
+        /**
+         * Only changes to this role or who has it.
+         */
+        role_id?: number | null;
         guild_id?: Array<string> | null;
         /**
          * Maximum number of items to return.
@@ -14578,6 +14743,190 @@ export type PermissionsAuditResponses = {
 };
 
 export type PermissionsAuditResponse = PermissionsAuditResponses[keyof PermissionsAuditResponses];
+
+export type PermissionsHoldersData = {
+    body?: never;
+    path?: never;
+    query: {
+        node: string;
+    };
+    url: '/v1/permissions/holders';
+};
+
+export type PermissionsHoldersErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type PermissionsHoldersError = PermissionsHoldersErrors[keyof PermissionsHoldersErrors];
+
+export type PermissionsHoldersResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<HolderDetail>;
+};
+
+export type PermissionsHoldersResponse = PermissionsHoldersResponses[keyof PermissionsHoldersResponses];
+
+export type PermissionsServersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/permissions/servers';
+};
+
+export type PermissionsServersErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type PermissionsServersError = PermissionsServersErrors[keyof PermissionsServersErrors];
+
+export type PermissionsServersResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<ServerDetail>;
+};
+
+export type PermissionsServersResponse = PermissionsServersResponses[keyof PermissionsServersResponses];
+
+export type PermissionsChangesPreviewData = {
+    body: ChangePreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/permissions/changes/preview';
+};
+
+export type PermissionsChangesPreviewErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type PermissionsChangesPreviewError = PermissionsChangesPreviewErrors[keyof PermissionsChangesPreviewErrors];
+
+export type PermissionsChangesPreviewResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: ChangePreviewDetail;
+};
+
+export type PermissionsChangesPreviewResponse = PermissionsChangesPreviewResponses[keyof PermissionsChangesPreviewResponses];
+
+export type PermissionsChangesApplyData = {
+    body: ChangesRequest;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/permissions/changes';
+};
+
+export type PermissionsChangesApplyErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Conflict
+     */
+    409: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type PermissionsChangesApplyError = PermissionsChangesApplyErrors[keyof PermissionsChangesApplyErrors];
+
+export type PermissionsChangesApplyResponses = {
+    /**
+     * Request fulfilled, nothing follows
+     */
+    204: void;
+};
+
+export type PermissionsChangesApplyResponse = PermissionsChangesApplyResponses[keyof PermissionsChangesApplyResponses];
 
 export type RecordsExportData = {
     body?: never;

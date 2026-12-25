@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.api.security import UNBOUNDED, Caller
 from squid.api.v1.permissions import create_grant
-from squid.api.v1.schemas.permissions import AccountSubject, GrantRequest
+from squid.api.v1.schemas.permissions import AccountRef, AccountSubject, GrantRequest
 from squid.core.permissions.application import PermissionAdministrationService
 from squid.core.permissions.domain import Decision, Effect, Reason
 from squid.core.permissions.domain.models import AccountGrantSubject, ExternalRoleGrantSubject
@@ -80,7 +80,9 @@ async def test_a_grant_names_accounts_by_public_id_both_ways() -> None:
     admin = create_autospec(PermissionAdministrationService, instance=True)
     admin.rules_for.return_value = (stored,)
     accounts = SimpleNamespace(
-        resolve_public_id=AsyncMock(return_value=7), public_ids=AsyncMock(return_value={7: public, 1: granter})
+        resolve_public_id=AsyncMock(return_value=7),
+        public_ids=AsyncMock(return_value={7: public, 1: granter}),
+        staff_names=AsyncMock(return_value={7: "Cy"}),
     )
     caller = Caller(kind="account", subject="test", nodes=UNBOUNDED, account_id=1)
     request = GrantRequest.model_validate(
@@ -90,5 +92,5 @@ async def test_a_grant_names_accounts_by_public_id_both_ways() -> None:
     detail = await create_grant.fn(request, admin, cast(Any, SimpleNamespace(accounts=accounts)), caller)
 
     assert admin.grant.call_args.kwargs["subject"] == AccountGrantSubject(7)
-    assert detail.subject == AccountSubject(account_id=public)
-    assert detail.granted_by_account_id == granter
+    assert detail.subject == AccountSubject(account_id=public, name="Cy")
+    assert detail.granted_by == AccountRef(account_id=granter, name=None)

@@ -5,7 +5,7 @@ permissions here; core refuses guild delegates, who use `/access` in their serve
 `guild_id` filters lists, and on writes it names the guild a rule applies in.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Self
@@ -25,23 +25,51 @@ from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.security import Caller, requires
 from squid.api.v1.schemas.permissions import (
+    AccountRef,
     AccountSubjectRequest,
+    AssignChange,
     AssignmentDetail,
     AssignmentRequest,
     AuditEntryDetail,
+    ChangePreviewDetail,
+    ChangePreviewRequest,
+    ChangeRequest,
+    ChangesRequest,
     DecisionDetail,
+    GrantChange,
     GrantDetail,
     GrantRequest,
+    HolderDetail,
     PermissionDomainDetail,
+    RevokeChange,
     RoleCreateRequest,
+    RoleDeleteChange,
     RoleDetail,
+    RolePatternChange,
     RolePatternRequest,
+    RoleRankChange,
     RoleRankRequest,
+    ServerDetail,
+    SubjectNames,
     SubjectRequest,
+    UnassignChange,
+    audit_subject,
 )
+from squid.api.v1.schemas.settings import DiscordRoleDetail
 from squid.api.validation import request_instant
-from squid.core.errors import ValidationError
+from squid.core.errors import NotFoundError, ValidationError
 from squid.core.pagination import ChronologicalSort
+from squid.core.permissions.application.administration import PermissionAdministrationService, subject_of
+from squid.core.permissions.application.changes import (
+    AssignRole,
+    DeleteRole,
+    PermissionChange,
+    RemoveGrant,
+    SetGrant,
+    SetRolePattern,
+    SetRoleRank,
+    UnassignRole,
+)
 from squid.core.permissions.domain import CATALOGUE, Effect
 from squid.core.permissions.domain.catalogue import (
     PERM_AUDIT_VIEW,
@@ -53,6 +81,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.permissions.domain.models import (
     AccountGrantSubject,
     AssignmentListSort,
+    AuditFilters,
     ExternalRoleGrantSubject,
     GrantListSort,
     GrantSubject,
@@ -61,6 +90,7 @@ from squid.core.permissions.domain.models import (
     PermissionSubjectFilters,
     RoleListSort,
 )
+from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
 from squid.core.snowflake import SNOWFLAKE_PATTERN
 from squid.core.validation import FieldErrorCode, SimpleIssue
 
@@ -76,6 +106,7 @@ GuildQuery = Annotated[
     QueryParameter(pattern=SNOWFLAKE_PATTERN, description="Only rows about this guild, or resolve in it."),
 ]
 SnowflakeList = FromQuery[list[Annotated[str, Meta(pattern=SNOWFLAKE_PATTERN)]] | None]
+_MODES = {"include": PatternMode.INCLUDE, "exclude": PatternMode.EXCLUDE, None: None}
 _EFFECTS = {"allow": Effect.ALLOW, "deny": Effect.DENY, "forbid": Effect.FORBID}
 
 
@@ -159,8 +190,76 @@ async def _subject(application: Application, caller: Caller, subject: SubjectReq
     return ExternalRoleGrantSubject(guild_id=int(subject.guild_id), discord_role_id=int(subject.discord_role_id))
 
 
-async def _accounts(application: Application, caller: Caller, ids: Iterable[int | None]) -> dict[int, UUID]:
-    return await application.accounts.public_ids({value for value in ids if value is not None})
+async def _names(
+    application: Application,
+    subjects: Iterable[GrantSubject] = (),
+    *,
+    accounts: Iterable[int | None] = (),
+    guilds: Iterable[int | None] = (),
+) -> SubjectNames:
+    named = tuple(subjects)
+    account_ids = {id_ for id_ in (*accounts, *(subject.account_id for subject in named)) if id_ is not None}
+    guild_ids = {id_ for id_ in (*guilds, *(subject.guild_id for subject in named)) if id_ is not None}
+    public = await application.accounts.public_ids(account_ids)
+    names = await application.accounts.staff_names(account_ids)
+    return SubjectNames(
+        {id_: AccountRef(account_id=public_id, name=names.get(id_)) for id_, public_id in public.items()},
+        await application.settings.discord_guilds(guild_ids) if guild_ids else {},
+    )
+
+
+async def _row_names(
+    application: Application, rows: Sequence[PermissionGrant | PermissionRoleAssignment]
+) -> SubjectNames:
+    return await _names(
+        application,
+        [subject_of(row) for row in rows],
+        accounts=[row.granted_by_account_id for row in rows],
+        guilds=[row.scope_guild_id for row in rows],
+    )
+
+
+async def _role(admin: PermissionAdministrationService, role_id: int) -> RoleDetail:
+    found = next((access for access in await admin.role_access() if access.role.id == role_id), None)
+    if found is None:
+        msg = f"No permission role {role_id}."
+        raise NotFoundError(msg, resource="permission_role")
+    return RoleDetail.of(found)
+
+
+async def _change(application: Application, caller: Caller, change: ChangeRequest) -> PermissionChange:
+    match change:
+        case GrantChange():
+            return SetGrant(
+                await _subject(application, caller, change.subject),
+                change.pattern,
+                _EFFECTS[change.effect],
+                scope_guild_id=_int(change.scope_guild_id),
+                expires_at=_instant(change.expires_at),
+                reason=change.reason,
+            )
+        case RevokeChange():
+            return RemoveGrant(
+                await _subject(application, caller, change.subject), change.pattern, _int(change.scope_guild_id)
+            )
+        case AssignChange():
+            return AssignRole(
+                await _subject(application, caller, change.subject),
+                change.role_id,
+                scope_guild_id=_int(change.scope_guild_id),
+                expires_at=_instant(change.expires_at),
+                reason=change.reason,
+            )
+        case UnassignChange():
+            return UnassignRole(
+                await _subject(application, caller, change.subject), change.role_id, _int(change.scope_guild_id)
+            )
+        case RolePatternChange():
+            return SetRolePattern(change.role_id, change.pattern, _MODES[change.mode])
+        case RoleRankChange():
+            return SetRoleRank(change.role_id, change.rank)
+        case RoleDeleteChange():
+            return DeleteRole(change.role_id)
 
 
 @get(
@@ -200,12 +299,8 @@ async def list_grants(
     query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
     grants = await admin.rules_for(filters=query)
     page = sort.page(grants, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
-    accounts = await _accounts(
-        application,
-        caller,
-        (id_ for grant in page.items for id_ in (grant.subject_account_id, grant.granted_by_account_id)),
-    )
-    return Page[GrantDetail].from_domain(page, lambda grant: GrantDetail.of(grant, accounts))
+    names = await _row_names(application, page.items)
+    return Page[GrantDetail].from_domain(page, lambda grant: GrantDetail.of(grant, names))
 
 
 @post(
@@ -243,9 +338,7 @@ async def create_grant(
         )
         if grant.pattern == data.pattern and grant.scope_guild_id == scope
     )
-    return GrantDetail.of(
-        stored, await _accounts(application, caller, (stored.subject_account_id, stored.granted_by_account_id))
-    )
+    return GrantDetail.of(stored, await _row_names(application, (stored,)))
 
 
 @delete(
@@ -282,10 +375,17 @@ async def list_roles(
     offset: OffsetParam = None,
 ) -> Page[RoleDetail]:
     """List roles, highest rank first. Selecting guilds includes their roles and all global roles."""
-    roles = await admin.roles(filters=GuildListFilters(tuple(map(int, guild_id or ()))))
+    roles = {
+        access.role.id: access
+        for access in await admin.role_access(filters=GuildListFilters(tuple(map(int, guild_id or ()))))
+    }
     return Page[RoleDetail].from_domain(
-        sort.page(roles, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size),
-        RoleDetail.of,
+        sort.page(
+            [access.role for access in roles.values()],
+            selector=resolve_selector(offset=offset, cursor=cursor),
+            page_size=page_size,
+        ),
+        lambda role: RoleDetail.of(roles[role.id]),
     )
 
 
@@ -298,7 +398,7 @@ async def list_roles(
     guards=[requires(PERM_SUBJECT_INSPECT)],
 )
 async def get_role(role_id: FromPath[int], admin: PermissionAdmin, caller: CurrentCaller) -> RoleDetail:
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @post(
@@ -317,7 +417,7 @@ async def create_role(data: JSONBody[RoleCreateRequest], admin: PermissionAdmin,
     role = await admin.create_role(
         slug=data.slug, name=data.name, description=data.description, guild_id=_int(data.guild_id), rank=data.rank
     )
-    return RoleDetail.of(await admin.role_by_id(role.id))
+    return await _role(admin, role.id)
 
 
 @patch(
@@ -335,7 +435,7 @@ async def set_role_rank(
     """Change who may manage the role. Rank never changes which rule wins."""
     caller.require_account_id()
     await admin.set_rank(await admin.role_by_id(role_id), data.rank)
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @delete(
@@ -371,7 +471,7 @@ async def add_role_pattern(
     mode = PatternMode.INCLUDE if data.mode == "include" else PatternMode.EXCLUDE
     role = await admin.role_by_id(role_id)
     await admin.add_pattern(role, data.pattern, mode=mode)
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @delete(
@@ -393,7 +493,7 @@ async def remove_role_pattern(
     """Remove an included or excluded pattern."""
     caller.require_account_id()
     await admin.remove_pattern(await admin.role_by_id(role_id), pattern)
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @post(
@@ -414,7 +514,7 @@ async def add_role_include(
     role = await admin.role_by_id(role_id)
     included = await admin.role_by_id(data.role_id)
     await admin.add_include(role, included)
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @delete(
@@ -434,7 +534,7 @@ async def remove_role_include(
     role = await admin.role_by_id(role_id)
     included = await admin.role_by_id(included_id)
     await admin.remove_include(role, included)
-    return RoleDetail.of(await admin.role_by_id(role_id))
+    return await _role(admin, role_id)
 
 
 @get(
@@ -461,10 +561,8 @@ async def list_assignments(
     query = await SubjectQuery.filters(application, caller, account_id, discord_role_id, guild_id)
     assignments = await admin.assignments_for(filters=query)
     page = sort.page(assignments, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
-    accounts = await _accounts(
-        application, caller, (id_ for row in page.items for id_ in (row.subject_account_id, row.granted_by_account_id))
-    )
-    return Page[AssignmentDetail].from_domain(page, lambda row: AssignmentDetail.of(row, accounts))
+    names = await _row_names(application, page.items)
+    return Page[AssignmentDetail].from_domain(page, lambda row: AssignmentDetail.of(row, names))
 
 
 @post(
@@ -495,9 +593,7 @@ async def create_assignment(
         )
         if row.role_id == role.id and row.scope_guild_id == scope
     )
-    return AssignmentDetail.of(
-        stored, await _accounts(application, caller, (stored.subject_account_id, stored.granted_by_account_id))
-    )
+    return AssignmentDetail.of(stored, await _row_names(application, (stored,)))
 
 
 @delete(
@@ -556,6 +652,9 @@ async def list_audit(
     admin: PermissionAdmin,
     application: Application,
     caller: CurrentCaller,
+    account_id: AccountQuery = None,
+    discord_role_id: DiscordRoleQuery = None,
+    role_id: Annotated[int | None, QueryParameter(description="Only changes to this role or who has it.")] = None,
     guild_id: SnowflakeList = None,
     page_size: PageSizeParam = 20,
     offset: OffsetParam = None,
@@ -564,20 +663,125 @@ async def list_audit(
 ) -> Page[AuditEntryDetail]:
     """List permission changes newest first. Anchors keep a reader's place while changes arrive."""
     page = await admin.audit_page(
-        filters=GuildListFilters(tuple(map(int, guild_id or ()))),
+        filters=AuditFilters(
+            tuple(map(int, guild_id or ())),
+            account_id=None if account_id is None else await application.accounts.resolve_public_id(account_id),
+            discord_role_id=_int(discord_role_id),
+            role_id=role_id,
+        ),
         selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
         page_size=page_size,
     )
-    accounts = await _accounts(
+    names = await _names(
         application,
-        caller,
-        (
-            id_
-            for entry in page.items
-            for id_ in (entry.actor_account_id, entry.subject_id if entry.subject_kind == "account" else None)
-        ),
+        [subject for entry in page.items if (subject := audit_subject(entry)) is not None],
+        accounts=[entry.actor_account_id for entry in page.items],
+        guilds=[entry.scope_guild_id for entry in page.items],
     )
-    return Page[AuditEntryDetail].from_domain(page, lambda entry: AuditEntryDetail.of(entry, accounts))
+    return Page[AuditEntryDetail].from_domain(page, lambda entry: AuditEntryDetail.of(entry, names))
+
+
+@get(
+    "/holders",
+    responses=responses(400, 401, 403, 404, 422),
+    operation_id="permissions_holders",
+    security=_READ,
+    opt=contract(cli=transport_only(), scopes=("perm.subject.inspect",)),
+    guards=[requires(PERM_SUBJECT_INSPECT)],
+)
+async def list_holders(
+    node: Annotated[str, QueryParameter(min_length=1, max_length=200)],
+    admin: PermissionAdmin,
+    application: Application,
+    caller: CurrentCaller,
+) -> list[HolderDetail]:
+    """List who a stored rule or role allows or denies one permission.
+
+    Members who hold it only through a Discord role are not listed; the Discord role is.
+    """
+    holders = await admin.holders(node)
+    names = await _names(
+        application,
+        [context.subject for context, _decision in holders],
+        guilds=[context.guild_id for context, _decision in holders],
+    )
+    return [
+        HolderDetail(
+            subject=names.subject(context.subject),
+            guild_id=context.guild_id,
+            guild_name=names.guild(context.guild_id),
+            decision=DecisionDetail.of(decision),
+        )
+        for context, decision in holders
+    ]
+
+
+@get(
+    "/servers",
+    responses=responses(401, 403),
+    operation_id="permissions_servers",
+    security=_READ,
+    opt=contract(cli=transport_only(), scopes=("perm.subject.inspect",)),
+    guards=[requires(PERM_SUBJECT_INSPECT)],
+)
+async def list_servers(admin: PermissionAdmin, application: Application, caller: CurrentCaller) -> list[ServerDetail]:
+    """List the home server first, then other servers that stored rules concern."""
+    home = application.settings.owner_guild_id
+    rows = (
+        *await admin.rules_for(filters=PermissionSubjectFilters()),
+        *await admin.assignments_for(filters=PermissionSubjectFilters()),
+    )
+    others = {id_ for row in rows for id_ in (row.subject_guild_id, row.scope_guild_id)} - {None, home}
+    ids = [id_ for id_ in (home, *sorted(id_ for id_ in others if id_ is not None)) if id_ is not None]
+    guilds = await application.settings.discord_guilds(ids)
+    return [
+        ServerDetail(
+            guild_id=id_,
+            name=guild.name if (guild := guilds.get(id_)) else None,
+            home=id_ == home,
+            # Everyone holds the role that shares the server's ID.
+            roles=DiscordRoleDetail.listing([role for role in guild.roles if role.id != id_] if guild else ()),
+        )
+        for id_ in ids
+    ]
+
+
+@post(
+    "/changes/preview",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 409, 422),
+    operation_id="permissions_changes_preview",
+    security=_WRITE,
+    opt=contract(cli=transport_only(), scopes=("perm.subject.inspect",)),
+    guards=[requires(PERM_SUBJECT_INSPECT)],
+)
+async def preview_changes(
+    data: JSONBody[ChangePreviewRequest], admin: PermissionAdmin, application: Application, caller: CurrentCaller
+) -> ChangePreviewDetail:
+    """Say who would gain and lose what, saving nothing. A change the caller may not make is refused as if saved."""
+    caller.require_account_id()
+    changes = [await _change(application, caller, change) for change in data.changes]
+    preview = await admin.preview(changes, guild_id=_int(data.guild_id))
+    names = await _names(application, preview.subjects, guilds=[effect.context.guild_id for effect in preview.effects])
+    return ChangePreviewDetail.of(preview, names)
+
+
+@post(
+    "/changes",
+    status_code=204,
+    responses=responses(400, 401, 403, 404, 409, 422),
+    operation_id="permissions_changes_apply",
+    before_request=reserve_idempotent_before_request,
+    security=_WRITE,
+    opt=contract(cli=transport_only(), scopes=("perm.subject.inspect",)),
+    guards=[requires(PERM_SUBJECT_INSPECT)],
+)
+async def apply_changes(
+    data: JSONBody[ChangesRequest], admin: PermissionAdmin, application: Application, caller: CurrentCaller
+) -> None:
+    """Save every change or none. Answers 409 when permissions changed since the preview."""
+    caller.require_account_id()
+    await admin.apply([await _change(application, caller, change) for change in data.changes], revision=data.revision)
 
 
 router = Router(
@@ -604,5 +808,9 @@ router = Router(
         delete_assignment,
         explain,
         list_audit,
+        list_holders,
+        list_servers,
+        preview_changes,
+        apply_changes,
     ],
 )
