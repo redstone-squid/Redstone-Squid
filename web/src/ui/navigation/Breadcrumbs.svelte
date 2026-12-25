@@ -22,7 +22,8 @@
         {#if item.href !== undefined && !last}
           <a
             class="truncate rounded-xs text-fg-muted no-underline hover:text-fg hover:underline"
-            href={item.href}>{item.label}</a
+            href={item.href}
+            data-hotkey={index === items.length - 2 ? "u" : undefined}>{item.label}</a
           >
         {:else}
           <span class={cn("truncate", last && "text-fg")} aria-current={last ? "page" : undefined}

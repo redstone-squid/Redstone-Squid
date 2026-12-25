@@ -10,7 +10,7 @@ import { requireSession } from "@/server/session";
 import { handleSettingsPost } from "@/server/settings";
 
 requireSession(Astro);
-const { locale, requestedPath, theme, contrast } = Astro.locals;
+const { locale, requestedPath, theme, contrast, shortcuts } = Astro.locals;
 const baselines = await load(titleBaselineGet({ client: Astro.locals.api }));
 
 const result = await handleSettingsPost(Astro, "preferences", {
@@ -32,6 +32,7 @@ if (result instanceof Response) return result;
     {baselines}
     {theme}
     {contrast}
+    {shortcuts}
     back={requestedPath}
     languages={PUBLIC_LOCALES.map((language) => ({
       label: LOCALES[language].label,

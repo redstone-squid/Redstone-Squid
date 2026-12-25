@@ -65,6 +65,7 @@
     variant="quiet"
     icon={Star}
     iconOnly
+    data-hotkey="s"
     label={m.favouritesAdd()}
   />
 {:else}
@@ -77,6 +78,7 @@
       variant="quiet"
       icon={Star}
       iconOnly
+      data-hotkey="s"
       iconClass={saved ? "fill-favourite text-favourite" : undefined}
       label={saved ? m.favouritesAdded() : m.favouritesAdd()}
     />

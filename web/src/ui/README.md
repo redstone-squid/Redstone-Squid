@@ -62,6 +62,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Background behind a "?", names of icon buttons            | a field's `help`, `overlays/Popover`, `overlays/Tooltip` (never essential)                                           |
 | A preview of where a link goes, on hover or focus         | `hoverCard` on `Link`, `ListItem`, `Chip`, `Timeline`; kinds from `overlays/hover-card`                              |
 | Focus, island fetching, partial page updates              | `lib/focus`, `lib/query-client`, `lib/page-swap`                                                                     |
+| Keyboard shortcuts for elements on the page               | `data-hotkey`, `lib/hotkeys`                                                                                         |
 
 Features and layouts build on these: lint rejects raw `<button>`, `<input>`, `<select>`,
 `<textarea>`, `<table>`, `<dialog>`, `<img>` and `<style>` there, and imports of `bits-ui`,

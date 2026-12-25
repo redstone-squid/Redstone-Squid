@@ -36,9 +36,9 @@ const budgets: EntryBudget[] = [
     ],
     label: "Shared page scripts",
     // Most of this is the command palette shortcut, the link hover cards, and Vite's helper for
-    // loading the palette and the cards' content on demand.
-    initialKiB: 5,
-    completeKiB: 7,
+    // loading the rest on demand: the key listener, and the visitor's place in a listing.
+    initialKiB: 6,
+    completeKiB: 11,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
@@ -78,6 +78,14 @@ const budgets: EntryBudget[] = [
     label: "Command palette, on demand",
     initialKiB: 168,
     completeKiB: 168,
+    renderer: false,
+  },
+  {
+    // Loads when a visitor asks which keyboard shortcuts work.
+    entries: ["src/features/catalogue/shortcut-help.ts"],
+    label: "Keyboard shortcuts, on demand",
+    initialKiB: 128,
+    completeKiB: 128,
     renderer: false,
   },
   {

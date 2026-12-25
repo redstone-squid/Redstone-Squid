@@ -321,8 +321,11 @@
       {#if owned && editing}
         <Button href={route.href()} variant="primary" icon={Check}>{m.collectionDone()}</Button>
       {:else if owned}
-        <Button href={route.href({ query: { edit: "1" } })} variant="primary" icon={Pencil}
-          >{m.collectionEdit()}</Button
+        <Button
+          href={route.href({ query: { edit: "1" } })}
+          variant="primary"
+          icon={Pencil}
+          data-hotkey="e">{m.collectionEdit()}</Button
         >
       {/if}
       {#if collection.visibility !== "private"}{@render share?.()}{/if}

@@ -1,4 +1,5 @@
 import * as m from "@/locales/messages.gen";
+import { shareSessionWithIslands, signInAs } from "@tests/support/session";
 import { expect, test } from "@tests/support/test";
 
 test("keeps the visitor's place in a filtered listing across its pages", async ({
@@ -28,4 +29,71 @@ test("keeps the visitor's place in a filtered listing across its pages", async (
   await direct.goto("/builds/1");
   await expect(direct.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(direct.getByRole("navigation", { name: m.listPosition("en") })).toBeHidden();
+});
+
+test("reaches pages and actions by keyboard until single-letter shortcuts are turned off", async ({
+  context,
+  page,
+}) => {
+  await signInAs(context, "member");
+  await shareSessionWithIslands(page, "member");
+  await page.goto("/builds");
+  // The listener loads after the page; its list of destinations shows that it is ready.
+  const hints = page.locator("[popover=manual]").filter({ hasText: m.favouritesTitle("en") });
+  await expect(async () => {
+    await page.keyboard.press("g");
+    await expect(hints).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press("Escape");
+  await expect(hints).toBeHidden();
+
+  await page.keyboard.press("j");
+  await expect(page.locator("a[data-card-link][href='/builds/1']")).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(page.locator("a[data-card-link][href='/builds/2']")).toBeFocused();
+  await page.keyboard.press("k");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/builds/1");
+
+  // An action opens its own dialog after the palette closes.
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: m.commandPaletteTitle("en") });
+  await palette.getByRole("searchbox").fill("#2");
+  await expect(
+    palette.getByRole("link", { name: m.submissionBuildNumber({ id: 2 }, "en") }),
+  ).toHaveAttribute("href", "/builds/2");
+  await palette.getByRole("searchbox").fill(m.collectionsAddAction("en"));
+  await palette.getByRole("button", { name: m.collectionsAddAction("en") }).click();
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox").first()).toBeFocused();
+  await page.keyboard.type("gr");
+  await expect(page).toHaveURL("/builds/1");
+  // On a phone the field is the palette's, since the header's is in a closed menu.
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("n");
+  await expect(page).toHaveURL("/notifications");
+
+  await page.getByRole("button", { name: m.shortcutsTitle("en") }).click();
+  const help = page.getByRole("dialog", { name: m.shortcutsTitle("en") });
+  await expect(help.getByText(m.favouritesTitle("en"))).toBeVisible();
+  await expect(page).toPassAxe();
+  await help.getByRole("button", { name: m.shortcutsOff("en") }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-shortcuts", "off");
+  await page.keyboard.press("g");
+  await page.keyboard.press("b");
+  await expect(hints).toBeHidden();
+  await expect(page).toHaveURL("/notifications");
+  // Ctrl+K stays on, and offers the build opened earlier.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(palette.getByRole("link", { name: /Thunderbolt/ })).toHaveAttribute(
+    "href",
+    "/builds/1",
+  );
 });

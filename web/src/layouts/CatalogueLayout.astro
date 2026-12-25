@@ -1,17 +1,16 @@
 ---
-import { searchRoute } from "@/features/catalogue/search-route";
 import { buildsRoute } from "@/features/catalogue/builds-route";
 import { myBuildsRoute } from "@/navigation/builds";
 import { aboutRoute, homeRoute, privacyRoute, termsRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
+import Keyboard from "@lucide/svelte/icons/keyboard";
 import Logo from "@/ui/favicon.svg";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
-import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import { recordsEntry } from "@/features/catalogue/records-route";
-import { listingHref } from "@/features/catalogue/saved-filters";
+import { listingEntry, siteCommands } from "./commands";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
 import AppearanceSwitch from "./AppearanceSwitch.astro";
@@ -32,43 +31,21 @@ const apiOrigin = new URL(config.apiBaseUrl).origin;
 // `Astro.csp` is undefined under `astro dev`, which applies no policy.
 if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${apiOrigin}`);
 const activePath = unprefixedPath(Astro.url.pathname);
+const { session } = Astro.locals;
 // Each link marks the sections under its paths as current; Rules spans the three tag listings.
 const nav = [
-  [m.navBuilds, buildsRoute, []],
-  [m.navRecords, recordsEntry, []],
-  [m.navRules, patternsRoute, [restrictionsRoute.path, tagsRoute.path]],
-  [m.navAbout, aboutRoute, []],
-] as const;
-// The visitor's default filter opens from the header; a plain /builds address stays unfiltered,
-// so clearing the filters and links from other people show everything.
-const defaults = Astro.locals.session?.default_filters ?? [];
-const opened = { [buildsRoute.path]: "builds", [recordsEntry.path]: "records" };
-const entryHref = (route: { path: string; href: () => string }) => {
-  const saved = defaults.find((filter) => filter.filter.listing === opened[route.path]);
-  return saved === undefined ? route.href() : listingHref(saved.filter);
-};
+  { label: m.navBuilds(), href: listingEntry(session, "builds"), paths: [buildsRoute.path] },
+  { label: m.navRecords(), href: listingEntry(session, "records"), paths: [recordsEntry.path] },
+  {
+    label: m.navRules(),
+    href: patternsRoute.href(),
+    paths: [patternsRoute.path, restrictionsRoute.path, tagsRoute.path],
+  },
+  { label: m.navAbout(), href: aboutRoute.href(), paths: [aboutRoute.path] },
+];
 const isCurrent = (paths: readonly string[]) =>
   paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));
-const palette = {
-  apiBaseUrl: config.apiBaseUrl,
-  commands: (
-    [
-      ...nav,
-      [m.navSearch, searchRoute],
-      [m.navSubmit, myBuildsRoute],
-      [m.siteName, homeRoute],
-    ] as const
-  )
-    .map(([label, route]) => ({ label: label(), href: entryHref(route) }))
-    .concat(
-      Astro.locals.session?.user
-        ? SETTINGS_SECTIONS.map((section) => ({
-            label: m.settingsCommand({ section: section.label() }),
-            href: settingsHref(section),
-          }))
-        : [],
-    ),
-};
+const palette = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(session) };
 ---
 
 <!doctype html>
@@ -80,7 +57,11 @@ const palette = {
   <head>
     <DocumentHead {...Astro.props} />
   </head>
-  <body data-command-palette={JSON.stringify(palette)} data-api-base-url={config.apiBaseUrl}>
+  <body
+    data-command-palette={JSON.stringify(palette)}
+    data-api-base-url={config.apiBaseUrl}
+    data-shortcuts={Astro.locals.shortcuts ? undefined : "off"}
+  >
     <SkipLink href="#main-content" label={m.navSkip()} />
     <header class="border-b border-line bg-surface view-transition-header">
       <Container>
@@ -88,11 +69,7 @@ const palette = {
           label={m.navPrimary()}
           menuLabel={m.navMenu()}
           home={{ label: m.siteName(), href: homeRoute.href() }}
-          links={nav.map(([label, route, sections]) => ({
-            label: label(),
-            href: entryHref(route),
-            current: isCurrent([route.path, ...sections]),
-          }))}
+          links={nav.map(({ label, href, paths }) => ({ label, href, current: isCurrent(paths) }))}
         >
           <Logo class="size-8" width="32" height="32" aria-hidden="true" />
           <Fragment slot="actions">
@@ -103,7 +80,7 @@ const palette = {
             </Button>
             <AccountMenu />
           </Fragment>
-          <Fragment slot="pinned">{Astro.locals.session?.user && <NotificationBell />}</Fragment>
+          <Fragment slot="pinned">{session?.user && <NotificationBell />}</Fragment>
         </NavBar>
       </Container>
     </header>
@@ -132,6 +109,17 @@ const palette = {
           </a>
           <p class="mt-4 max-w-prose text-sm text-fg-muted">{m.footerNote()}</p>
           <AppearanceSwitch />
+          <Button
+            variant="quiet"
+            size="sm"
+            icon={Keyboard}
+            class="invisible"
+            data-needs-script
+            data-open-shortcuts
+            data-hotkey="?"
+          >
+            {m.shortcutsTitle()}
+          </Button>
         </div>
         <nav aria-label={m.navCommunity()} class="flex flex-wrap items-start gap-6">
           <a

@@ -88,7 +88,11 @@ const row =
         </li>
       )}
     </ul>
-    <form method="post" action={signOutRoute.href({ query: { return: requestedPath } })}>
+    <form
+      data-sign-out
+      method="post"
+      action={signOutRoute.href({ query: { return: requestedPath } })}
+    >
       <Button
         type="submit"
         variant="quiet"

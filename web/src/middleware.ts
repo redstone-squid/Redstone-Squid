@@ -72,6 +72,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
   context.locals.contrast = followDevice
     ? undefined
     : parseContrast(readPreference(context, "contrast"));
+  context.locals.shortcuts = readPreference(context, "shortcuts") !== "off";
   const log = (event: string, fields: Record<string, unknown>) =>
     JSON.stringify({
       event,

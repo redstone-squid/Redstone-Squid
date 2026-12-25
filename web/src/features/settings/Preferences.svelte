@@ -22,11 +22,12 @@
     baselines: BaselinePreferences;
     theme: "light" | "dark" | undefined;
     contrast: "more" | "standard" | undefined;
+    shortcuts: boolean;
     languages: { label: string; href: string; lang: string; current: boolean }[];
     /** This page's address, to come back to after saving the theme. */
     back: string;
   };
-  let { baselines, theme, contrast, languages, back }: Props = $props();
+  let { baselines, theme, contrast, shortcuts, languages, back }: Props = $props();
 
   const catalogueDefault = $derived.by(() => {
     const names = baselines.options
@@ -104,6 +105,19 @@
               { value: "system", icon: Monitor, label: m.footerSystem() },
               { value: "more", label: m.footerContrastMore() },
               { value: "standard", label: m.footerContrastStandard() },
+            ]}
+          />
+        </Layout>
+        <Layout pattern="split">
+          <Text as="span" weight="semibold" size="sm">{m.shortcutsSingleKeys()}</Text>
+          <SegmentedControl
+            mode="submit"
+            label={m.shortcutsSingleKeys()}
+            name="shortcuts"
+            value={shortcuts ? "on" : "off"}
+            items={[
+              { value: "on", label: m.shortcutsOn() },
+              { value: "off", label: m.shortcutsOff() },
             ]}
           />
         </Layout>

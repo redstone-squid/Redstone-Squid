@@ -3,6 +3,8 @@ import { searchRoute } from "@/features/catalogue/search-route";
 import Search from "@lucide/svelte/icons/search";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
+import Code from "@/ui/content/Code.svelte";
+import VisuallyHidden from "@/ui/content/VisuallyHidden.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
 const { action, hidden, resetHref } = searchRoute.form(["q"], { scope: "builds" });
@@ -17,6 +19,7 @@ const label = m.navSearchBuilds();
   variant="quiet"
   size="sm"
   class="@max-4xl:hidden @5xl:hidden"
+  data-open-palette
 />
 <SearchBox
   {action}
@@ -29,3 +32,15 @@ const label = m.navSearchBuilds();
   compact
   class="w-full @4xl:hidden @5xl:block @5xl:w-56"
 />
+<Button
+  size="xs"
+  variant="quiet"
+  class="invisible @max-5xl:hidden"
+  data-needs-script
+  data-open-palette
+>
+  <VisuallyHidden>{m.commandPaletteTitle()}</VisuallyHidden>
+  <Code variant="key">
+    <span data-keys>{m.commandPaletteKeys()}</span>
+  </Code>
+</Button>

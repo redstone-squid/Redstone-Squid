@@ -308,7 +308,14 @@
         trigger={{ label: m.catalogueMore(), icon: Ellipsis, iconOnly: true, variant: "quiet" }}
         items={[
           ...(collectionHref !== undefined
-            ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]
+            ? [
+                {
+                  label: m.collectionsAddAction(),
+                  href: collectionHref,
+                  icon: ListPlus,
+                  hotkey: "c",
+                },
+              ]
             : []),
           { label: m.recordReport(), href: recordReportHref(record), icon: Flag },
         ]}

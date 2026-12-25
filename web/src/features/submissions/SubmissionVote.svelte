@@ -110,7 +110,7 @@
         <Notice tone="warning">{m.submissionAwaitsStaff()}</Notice>
       {/if}
       {#if vote?.viewer?.eligible === true}
-        <form method="post">
+        <form method="post" data-hotkey-focus="v" data-hotkey-label={m.shortcutsVote()}>
           <input type="hidden" name="vote_session_id" value={vote.id} />
           <Layout pattern="cluster" gap="xs">
             {#each vote.options as option (option.id)}
@@ -137,7 +137,12 @@
         <Notice tone="warning">{m.submissionVoteBanned()}</Notice>
       {/if}
       {#if deciding}
-        <Layout pattern="stack" gap="md">
+        <Layout
+          pattern="stack"
+          gap="md"
+          data-hotkey-focus="d"
+          data-hotkey-label={m.shortcutsDecide()}
+        >
           <!-- Kept apart from the ballot above, whose buttons also approve and reject. -->
           <Heading level={3} size="sm">{m.submissionDecideTitle()}</Heading>
           {#if detail.submission.kind === "edit"}

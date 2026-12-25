@@ -4,6 +4,8 @@
  * items on either side and back to the listing. `public/list-position.js` reads the same entry.
  */
 
+import { ITEM_LINKS } from "@/ui/lib/hotkeys";
+
 const STORAGE_KEY = "list";
 
 /** One page of a listing. Addresses are a path and query on this site. */
@@ -20,7 +22,6 @@ type SavedList = {
   focus?: string;
 };
 
-const ITEM_LINKS = "[data-card-link], [data-row-link]";
 /** Pages that show the controls. Search and collections also list tags and people. */
 const ITEM_PAGE = /\/(?:builds\/\d+|records\/[^/]+\/\d[^/]*|submissions\/[^/]+)$/;
 
@@ -130,6 +131,8 @@ export function showPosition(controls: HTMLElement): void {
       .replace("%2", String(list.total));
   }
 
+  // Up now means the listing rather than the parent breadcrumb.
+  controls.parentElement?.querySelector("ol [data-hotkey=u]")?.removeAttribute("data-hotkey");
   const back = controls.querySelector<HTMLAnchorElement>("[data-list-back]");
   if (back !== null) {
     back.href = list.href;

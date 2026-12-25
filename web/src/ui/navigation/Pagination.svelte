@@ -50,6 +50,7 @@
         href={prevHref ?? ""}
         disabled={prevHref === null}
         rel="prev"
+        data-hotkey="["
         icon={ChevronLeft}>{labels.previous}</Button
       >
       {#if pages.length > 1}
@@ -79,6 +80,7 @@
         href={nextHref ?? ""}
         disabled={nextHref === null}
         rel="next"
+        data-hotkey="]"
         iconEnd={ChevronRight}>{labels.next}</Button
       >
     </div>

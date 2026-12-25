@@ -37,7 +37,7 @@
 
 {#if approved}{@render favourite?.()}{/if}
 {#if editable}
-  <Button href={buildEditRoute({ id: build.id }).href()} icon={Pencil}>
+  <Button href={buildEditRoute({ id: build.id }).href()} icon={Pencil} data-hotkey="e">
     {build.viewer?.edit_mode === "propose" ? m.submissionEdit() : m.submissionEditBuild()}
   </Button>
 {/if}
@@ -48,7 +48,7 @@
     trigger={{ label: m.catalogueMore(), icon: Ellipsis, iconOnly: true, variant: "quiet" }}
     items={[
       ...(collectionHref !== undefined
-        ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus }]
+        ? [{ label: m.collectionsAddAction(), href: collectionHref, icon: ListPlus, hotkey: "c" }]
         : []),
       ...(editable
         ? [
