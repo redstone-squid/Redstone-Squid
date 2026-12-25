@@ -1,18 +1,45 @@
-// The command palette's shortcut and buttons, and the on-demand parts of site navigation.
+// The header search, and the on-demand parts of site navigation.
 import type { Destination } from "@/ui/lib/hotkeys";
 
-const { commandPalette, shortcuts } = document.body.dataset;
+const { quickSearchProps, shortcuts } = document.body.dataset;
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 // A missing chunk leaves the page working as it does without JavaScript.
 const ignore = () => undefined;
 
-function openPalette(): void {
-  if (commandPalette === undefined) return;
-  const trigger = document.activeElement;
-  void import("@/features/catalogue/command-palette").then(({ showCommandPalette }) => {
-    showCommandPalette(commandPalette, trigger);
+const SEARCH_FIELD = "[data-quick-search] input[type=search]";
+
+function openPanel(field: HTMLInputElement): void {
+  if (quickSearchProps === undefined) return;
+  void import("@/features/catalogue/quick-search").then(({ showSearchPanel }) => {
+    showSearchPanel(quickSearchProps, field);
   }, ignore);
 }
+
+/** Focus the header's search field, or search in a dialog when it is hidden or scrolled away. */
+function openSearch(): void {
+  if (quickSearchProps === undefined) return;
+  const trigger = document.activeElement;
+  const field = document.querySelector<HTMLInputElement>(SEARCH_FIELD);
+  if (field !== null && field.getBoundingClientRect().bottom > 0) {
+    field.focus();
+    // A hidden field, or one behind an open dialog, takes no focus.
+    if (document.activeElement === field) {
+      field.select();
+      openPanel(field);
+      return;
+    }
+  }
+  void import("@/features/catalogue/quick-search").then(({ showSearchDialog }) => {
+    showSearchDialog(quickSearchProps, trigger);
+  }, ignore);
+}
+
+document.addEventListener("focusin", ({ target, relatedTarget }) => {
+  if (!(target instanceof HTMLInputElement) || !target.matches(SEARCH_FIELD)) return;
+  // Coming back from the results must not reopen them after Escape.
+  if (relatedTarget instanceof Node && target.closest("search")?.contains(relatedTarget)) return;
+  openPanel(target);
+});
 
 document.addEventListener("keydown", (event) => {
   if (
@@ -28,7 +55,7 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   event.preventDefault();
-  openPalette();
+  openSearch();
 });
 
 /** Whether an island guards unsaved edits, so leaving must ask first. */
@@ -59,9 +86,9 @@ document.addEventListener("submit", (event) => {
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  if (event.target.closest("[data-open-palette]") !== null) {
+  if (event.target.closest("[data-open-search]") !== null) {
     event.preventDefault();
-    openPalette();
+    openSearch();
   } else if (event.target.closest("[data-open-shortcuts]") !== null)
     void import("@/features/catalogue/shortcut-help").then(({ showShortcutHelp }) => {
       showShortcutHelp({ destinations, mac, enabled: shortcuts !== "off" });
@@ -86,19 +113,18 @@ document.addEventListener("click", (event) => {
 if ((history.state as { swapped?: boolean } | null)?.swapped === true)
   void import("@/ui/lib/page-swap").catch(ignore);
 
-const { commands: destinations } = JSON.parse(commandPalette ?? '{"commands":[]}') as {
+const { commands: destinations } = JSON.parse(quickSearchProps ?? '{"commands":[]}') as {
   commands: Destination[];
 };
 if (shortcuts !== "off")
   void import("@/ui/lib/hotkeys").then(({ startHotkeys }) => {
-    startHotkeys(destinations, openPalette);
+    startHotkeys(destinations, openSearch);
   }, ignore);
 
 /** Prepare the header and main content, again after they are replaced in place. */
 function prepareContent(): void {
   for (const button of document.querySelectorAll<HTMLElement>("[data-needs-script]")) {
-    const keys = button.querySelector("[data-keys]");
-    if (mac && keys !== null) keys.textContent = keys.textContent.replace("Ctrl ", "⌘");
+    if (mac && button.matches("kbd")) button.textContent = button.textContent.replace("Ctrl ", "⌘");
     button.classList.remove("invisible");
   }
   const position = document.querySelector<HTMLElement>("[data-list-position]");

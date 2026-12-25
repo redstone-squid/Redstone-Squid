@@ -6,19 +6,18 @@ nav-rules = Rules
 nav-search = Search
 nav-clear-search = Clear search
 nav-search-builds = Search builds
-command-palette-title = Command palette
-command-palette-keys = Ctrl K
-command-palette-close = Close command palette
-command-palette-filter = Find a page, build or record
-command-palette-searching = Searching builds and records…
-command-palette-results =
+quick-search-keys = Ctrl K
+quick-search-close = Close command palette
+quick-search-filter = Find a page, build or record
+quick-search-searching = Searching builds and records…
+quick-search-results =
     { $count ->
         [one] One build or record
        *[other] { $count } builds and records
     }
-command-palette-no-matches = No builds or records match.
-command-palette-failed = Search is unavailable right now. Press Enter to open the search page.
-command-palette-see-all = See all results for “{ $query }”
+quick-search-no-matches = No builds or records match.
+quick-search-failed = Search is unavailable right now. Press Enter to open the search page.
+quick-search-see-all = See all results for “{ $query }”
 nav-submit = Submit
 shortcuts-title = Keyboard shortcuts
 shortcuts-close = Close keyboard shortcuts

@@ -1,7 +1,6 @@
 import { recordsEntry } from "@/features/catalogue/records-route";
 import { buildsRoute } from "@/features/catalogue/builds-route";
 import { listingHref } from "@/features/catalogue/saved-filters";
-import { searchRoute } from "@/features/catalogue/search-route";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import type { SessionSnapshot } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
@@ -19,7 +18,7 @@ import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import type { Destination } from "@/ui/lib/hotkeys";
 
 /**
- * A listing's address in the header and palette. The visitor's default filter opens from there;
+ * A listing's address in the header and its search. The visitor's default filter opens from there;
  * a plain /builds address stays unfiltered, so clearing the filters and links from other people
  * show everything.
  */
@@ -33,7 +32,7 @@ export function listingEntry(
 }
 
 /**
- * The pages this visitor can open from anywhere, in palette order. `key` follows `g` as a
+ * The pages this visitor can open from anywhere, in the order search lists them. `key` follows `g` as a
  * shortcut, so each must be unique.
  */
 export function siteCommands(session: SessionSnapshot | null): Destination[] {
@@ -44,7 +43,6 @@ export function siteCommands(session: SessionSnapshot | null): Destination[] {
     { label: m.tagsRestrictions(), href: restrictionsRoute.href() },
     { label: m.tagsCommunity(), href: tagsRoute.href() },
     { label: m.navAbout(), href: aboutRoute.href() },
-    { label: m.navSearch(), href: searchRoute.href() },
     { label: m.navSubmit(), href: myBuildsRoute.href() },
     { label: m.navHome(), href: homeRoute.href(), key: "h" },
     ...(session?.user

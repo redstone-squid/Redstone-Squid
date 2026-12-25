@@ -1,4 +1,4 @@
-/** The builds and records opened most recently in this browser, newest first, for the palette. */
+/** The builds and records opened most recently in this browser, newest first, for the header search. */
 
 const STORAGE_KEY = "recent";
 const LIMIT = 8;
@@ -24,6 +24,6 @@ export function rememberPage(): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(pages));
   } catch {
-    // Blocked or full storage only costs the palette's list.
+    // Blocked or full storage only costs the search's list.
   }
 }

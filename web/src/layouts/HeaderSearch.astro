@@ -4,43 +4,34 @@ import Search from "@lucide/svelte/icons/search";
 import * as m from "@/locales/messages.gen";
 import Button from "@/ui/actions/Button.svelte";
 import Code from "@/ui/content/Code.svelte";
-import VisuallyHidden from "@/ui/content/VisuallyHidden.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
-const { action, hidden, resetHref } = searchRoute.form(["q"], { scope: "builds" });
-const label = m.navSearchBuilds();
+const { action, hidden, resetHref } = searchRoute.form(["q"]);
 ---
 
 <Button
   href={resetHref}
   icon={Search}
   iconOnly
-  {label}
+  label={m.navSearch()}
   variant="quiet"
   size="sm"
   class="@max-4xl:hidden @5xl:hidden"
-  data-open-palette
+  data-open-search
 />
 <SearchBox
   {action}
-  {label}
-  aria-label={label}
-  placeholder={label}
-  submitLabel={label}
+  label={m.searchTitle()}
+  aria-label={m.searchTitle()}
+  placeholder={m.navSearch()}
+  submitLabel={m.navSearch()}
   clearLabel={m.navClearSearch()}
   {hidden}
   compact
   class="w-full @4xl:hidden @5xl:block @5xl:w-56"
-/>
-<Button
-  size="xs"
-  variant="quiet"
-  class="invisible @max-5xl:hidden"
-  data-needs-script
-  data-open-palette
+  data-quick-search
 >
-  <VisuallyHidden>{m.commandPaletteTitle()}</VisuallyHidden>
-  <Code variant="key">
-    <span data-keys>{m.commandPaletteKeys()}</span>
+  <Code slot="shortcut" variant="key" class="invisible @max-5xl:hidden" data-needs-script>
+    {m.quickSearchKeys()}
   </Code>
-</Button>
+</SearchBox>

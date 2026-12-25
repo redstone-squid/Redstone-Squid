@@ -23,7 +23,7 @@ export type SettingsSection = {
 type SettingsGroup = { heading: () => string; sections: SettingsSection[] };
 
 /**
- * Every settings page, in the order the sidebar and command palette show them.
+ * Every settings page, in the order the sidebar and header search show them.
  * See docs/plans/web-components/settings.md for what belongs on each page.
  */
 export const SETTINGS_GROUPS: SettingsGroup[] = [

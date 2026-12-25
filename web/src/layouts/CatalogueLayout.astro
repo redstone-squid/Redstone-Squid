@@ -45,7 +45,7 @@ const nav = [
 ];
 const isCurrent = (paths: readonly string[]) =>
   paths.some((path) => activePath === path || activePath.startsWith(`${path}/`));
-const palette = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(session) };
+const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(session) };
 ---
 
 <!doctype html>
@@ -58,7 +58,7 @@ const palette = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(session)
     <DocumentHead {...Astro.props} />
   </head>
   <body
-    data-command-palette={JSON.stringify(palette)}
+    data-quick-search-props={JSON.stringify(quickSearch)}
     data-api-base-url={config.apiBaseUrl}
     data-post-failed={m.errorOffline()}
     data-shortcuts={Astro.locals.shortcuts ? undefined : "off"}

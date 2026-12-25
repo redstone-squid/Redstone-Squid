@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import CommandPalette from "@/features/catalogue/CommandPalette.svelte";
+import QuickSearchDialog from "@/features/catalogue/QuickSearchDialog.svelte";
 import SearchPage from "@/features/catalogue/SearchPage.svelte";
 import { readSearchState } from "@/features/catalogue/search-route";
 import type { SearchResultPage } from "@/generated/types.gen";
@@ -130,8 +130,8 @@ it("distinguishes an untouched search from an empty scoped result", async () => 
 });
 
 const commands = [{ label: "Browse records", href: "/records" }];
-function openPalette() {
-  const { component } = render(CommandPalette, {
+function openSearch() {
+  const { component } = render(QuickSearchDialog, {
     commands,
     apiBaseUrl: "https://api.test",
   });
@@ -139,10 +139,10 @@ function openPalette() {
   return screen.findByRole("searchbox");
 }
 
-it("filters palette commands and cycles keyboard focus through matching destinations", async () => {
+it("filters pages and cycles keyboard focus through matching destinations", async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json(searchResults()));
   vi.stubGlobal("fetch", fetch);
-  const input = await openPalette();
+  const input = await openSearch();
   input.focus();
   await fireEvent.keyDown(input, { key: "ArrowUp" });
   expect(input).toHaveFocus();
@@ -159,17 +159,17 @@ it("filters palette commands and cycles keyboard focus through matching destinat
   );
   expect(screen.queryByText("Browse records")).toBeNull();
   expect(
-    screen.getByRole("link", { name: m.commandPaletteSeeAll({ query: "door" }) }),
+    screen.getByRole("link", { name: m.quickSearchSeeAll({ query: "door" }) }),
   ).toHaveAttribute("href", "/search?q=door");
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it.each([
-  [200, { items: [] }, m.commandPaletteNoMatches("en")],
-  [403, { status: 403, title: "Forbidden" }, m.commandPaletteFailed("en")],
-] as const)("announces the palette response for HTTP %i", async (status, data, message) => {
+  [200, { items: [] }, m.quickSearchNoMatches("en")],
+  [403, { status: 403, title: "Forbidden" }, m.quickSearchFailed("en")],
+] as const)("announces the search response for HTTP %i", async (status, data, message) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data, { status })));
-  const input = await openPalette();
+  const input = await openSearch();
   await fireEvent.input(input, { target: { value: `query-${String(status)}` } });
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(message));
   expect(screen.queryByRole("list", { name: m.searchTitle() })).toBeNull();

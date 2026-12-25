@@ -274,6 +274,13 @@
  * Browsers without anchor positioning skip these rules and center the popover in the viewport,
  * so place it from script there.
  */
+@utility search-anchor {
+  anchor-name: --search;
+  anchor-scope: --search;
+}
+@utility search-anchored {
+  position-anchor: --search;
+}
 @utility dropdown-start {
   @supports (position-area: block-end) {
     inset: auto;

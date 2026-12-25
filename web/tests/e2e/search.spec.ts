@@ -5,29 +5,28 @@ import * as m from "@/locales/messages.gen";
 test.describe("native header search", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("narrow header menu holds the build search field", async ({ page }) => {
+  test("narrow header menu holds the search field", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/about");
     await openHeader(page, "en");
-    const query = page
-      .getByRole("banner")
-      .getByRole("searchbox", { name: m.navSearchBuilds("en") });
+    const query = page.getByRole("banner").getByRole("searchbox", { name: m.searchTitle("en") });
     await query.fill("door");
     await query.press("Enter");
-    await expect(page).toHaveURL("/search?scope=builds&q=door");
+    await expect(page).toHaveURL("/search?q=door");
   });
 });
 
-test("palette lists matching builds and records as the visitor types", async ({ page }) => {
+test("header search lists matching builds and records as the visitor types", async ({ page }) => {
   await page.goto("/about");
   const modifier = await page.evaluate(() =>
     /Mac|iPhone|iPad/.test(navigator.platform) ? "Meta" : "Control",
   );
   await page.keyboard.press(`${modifier}+k`);
-  const palette = page.getByRole("dialog", { name: m.commandPaletteTitle("en") });
-  const filter = palette.getByRole("searchbox");
+  // The header's own field, or on a phone one in a dialog.
+  const filter = page.getByRole("searchbox", { name: m.searchTitle("en") });
+  await expect(filter).toBeFocused();
   await filter.fill("door");
-  const hits = palette.getByRole("list", { name: m.searchTitle("en") });
+  const hits = page.getByRole("list", { name: m.searchTitle("en") });
   const title = "Thunderbolt Copper Bolt 5×5";
   const build = hits.getByRole("link", { name: title, exact: true });
   await expect(build).toBeVisible();
@@ -50,7 +49,6 @@ test("palette lists matching builds and records as the visitor types", async ({ 
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(filter).toBeFocused();
-  // No page is called "door", so Enter opens the full results.
   await filter.press("Enter");
   await expect(page).toHaveURL("/search?q=door");
 });

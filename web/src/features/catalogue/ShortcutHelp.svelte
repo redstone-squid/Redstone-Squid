@@ -39,7 +39,7 @@
     {
       title: m.shortcutsAnywhere(),
       shortcuts: [
-        { keys: [mac ? "⌘" : "Ctrl", "K"], label: m.commandPaletteTitle() },
+        { keys: [mac ? "⌘" : "Ctrl", "K"], label: m.navSearch() },
         ...(enabled
           ? [
               { keys: ["/"], label: m.navSearch() },

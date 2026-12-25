@@ -1,11 +1,11 @@
 # Website navigation
 
-Finished on 2026-12-25. Visitors keep their place in a list, the command palette reaches every
+Finished on 2026-12-25. Visitors keep their place in a list, the search reaches every
 page, and regulars have keys for both.
 
 ## Rules
 
-- Everything a key does is also a visible link or button, or an entry in the palette.
+- Everything a key does is also a visible link or button, or an entry in the search.
 - Links stay ordinary links. Without JavaScript, pages work as before.
 - Keys act on what the page already shows, so permissions and translated labels have one source.
 - No key approves, rejects, votes, deletes or submits a review. `v` and `d` only move focus.
@@ -25,29 +25,31 @@ favourites, records, search, collections and the Builds review queue.
 - Switching language drops the controls, because the saved addresses are in the old language.
 - After a review decision the reviewer stays on the submission, to see the outcome.
 
-## Palette
+## Search
 
-The header shows a `Ctrl K` button, and its search icon on narrower screens opens the palette.
-It lists recent builds and records, what this page's keys do, and every page the visitor can
-open. `#1234` offers that build. Recent pages are public ones only, kept in `localStorage`.
+`Ctrl+K` focuses the header's search field, which shows its results below it. When the field is
+hidden or scrolled away, the same search opens in a dialog, as it does from the search icon on
+narrower screens. Enter always opens the full results, except that `#1234` opens that build.
+The field is a plain form, so it works before its script loads. It lists recent builds and records, what this page's keys do, and every page the visitor can
+open. Recent pages are public ones only, kept in `localStorage`.
 Signing out clears them and the saved list.
 
 ## Keys
 
-| Keys | Action |
-|---|---|
-| `Ctrl+K` / `⌘K` | Open the palette |
-| `/` | Focus this page's search, or the header's |
-| `?` | List the keys that work here |
-| `g` then `h` `b` `r` `t` | Home, builds, records, patterns |
+| Keys                         | Action                                                          |
+| ---------------------------- | --------------------------------------------------------------- |
+| `Ctrl+K` / `⌘K`              | Search the site                                                 |
+| `/`                          | Focus this page's search, or search the site                    |
+| `?`                          | List the keys that work here                                    |
+| `g` then `h` `b` `r` `t`     | Home, builds, records, patterns                                 |
 | `g` then `n` `f` `c` `m` `q` | Notifications, favourites, collections, my builds, review queue |
-| `j` `k` | Next and previous item in a list |
-| `[` `]` | Previous and next item, or page of results on a listing |
-| `u` | Back to the list, or the parent breadcrumb |
-| `e` `s` `c` | Edit, favourite, add to collection |
-| `v` `d` | Focus the vote and the decision on a submission |
+| `j` `k`                      | Next and previous item in a list                                |
+| `[` `]`                      | Previous and next item, or page of results on a listing         |
+| `u`                          | Back to the list, or the parent breadcrumb                      |
+| `e` `s` `c`                  | Edit, favourite, add to collection                              |
+| `v` `d`                      | Focus the vote and the decision on a submission                 |
 
-To add a key, put `data-hotkey` on the element, or `hotkey` on a menu item. The palette and the
+To add a key, put `data-hotkey` on the element, or `hotkey` on a menu item. The search and the
 `?` list pick it up. `src/layouts/commands.ts` holds the pages and their `g` keys.
 
 Pausing after `g` lists every destination, rather than marking nav links, since most of them sit

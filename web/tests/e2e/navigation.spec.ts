@@ -55,16 +55,20 @@ test("reaches pages and actions by keyboard until single-letter shortcuts are tu
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/builds/1");
 
-  // An action opens its own dialog after the palette closes.
+  // An action opens its own dialog after the search closes.
   await page.keyboard.press("ControlOrMeta+k");
-  const palette = page.getByRole("dialog", { name: m.commandPaletteTitle("en") });
-  await palette.getByRole("searchbox").fill("#2");
+  const search = page.getByRole("searchbox", { name: m.searchTitle("en") });
+  await expect(search).toBeFocused();
+  await search.fill("#2");
   await expect(
-    palette.getByRole("link", { name: m.submissionBuildNumber({ id: 2 }, "en") }),
+    page.getByRole("link", { name: m.submissionBuildNumber({ id: 2 }, "en") }),
   ).toHaveAttribute("href", "/builds/2");
-  await palette.getByRole("searchbox").fill(m.collectionsAddAction("en"));
-  await palette.getByRole("button", { name: m.collectionsAddAction("en") }).click();
-  await expect(palette).toBeHidden();
+  await search.fill(m.collectionsAddAction("en"));
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: m.collectionsAddAction("en") })
+    .click();
+  await expect(page.getByRole("dialog", { name: m.navSearch("en") })).toBeHidden();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -73,7 +77,7 @@ test("reaches pages and actions by keyboard until single-letter shortcuts are tu
   await expect(page.getByRole("searchbox").first()).toBeFocused();
   await page.keyboard.type("gr");
   await expect(page).toHaveURL("/builds/1");
-  // On a phone the field is the palette's, since the header's is in a closed menu.
+  // On a phone the field is in a dialog, since the header's is in a closed menu.
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("g");
@@ -92,7 +96,7 @@ test("reaches pages and actions by keyboard until single-letter shortcuts are tu
   await expect(page).toHaveURL("/notifications");
   // Ctrl+K stays on, and offers the build opened earlier.
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(palette.getByRole("link", { name: /Thunderbolt/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /Thunderbolt/ })).toHaveAttribute(
     "href",
     "/builds/1",
   );

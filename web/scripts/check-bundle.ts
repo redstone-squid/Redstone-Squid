@@ -22,7 +22,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
 // inventory in sync with page composition; locale routes share the same code.
 const budgets: EntryBudget[] = [
   {
-    // Loads on every page, so it must stay tiny: the document head, the command palette shortcut,
+    // Loads on every page, so it must stay tiny: the document head, the header search,
     // thumbnail previews, the notification bell's badge and the footer appearance switch.
     entries: [
       "src/layouts/DocumentHead.astro?astro&type=script&index=0&lang.ts",
@@ -35,7 +35,7 @@ const budgets: EntryBudget[] = [
       "src/layouts/NotificationBell.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
-    // Most of this is the command palette shortcut, the link hover cards, and Vite's helper for
+    // Most of this is the header search, the link hover cards, and Vite's helper for
     // loading the rest on demand: the key listener, the visitor's place in a listing, and
     // updating the page in place.
     initialKiB: 7,
@@ -73,10 +73,10 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
-    // Loads when a visitor opens the palette with the keyboard shortcut. About 160 KiB: Svelte,
+    // Loads when a visitor focuses the header search or presses its shortcut. About 160 KiB: Svelte,
     // the dialog primitive, the shared message catalog, the API client and the query cache.
-    entries: ["src/features/catalogue/command-palette.ts"],
-    label: "Command palette, on demand",
+    entries: ["src/features/catalogue/quick-search.ts"],
+    label: "Header search, on demand",
     initialKiB: 168,
     completeKiB: 168,
     renderer: false,

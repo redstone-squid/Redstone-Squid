@@ -20,7 +20,7 @@ const TEXT_ENTRY =
   "input:not([type=checkbox], [type=radio], [type=button], [type=submit]), textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], [role=combobox]";
 /** Things that sit above the page and have their own keys. */
 const OVERLAYS =
-  "dialog[open], [role=dialog]:not([popover]), [role=alertdialog], [role=menu], [popover=auto]:popover-open, .pswp";
+  "dialog[open], [role=dialog]:not([popover]), [role=alertdialog], [role=menu], [popover=auto]:popover-open, [popover=manual]:focus-within, .pswp";
 const HINT_DELAY = 500;
 
 const isVisible = (element: Element) => element.checkVisibility();
@@ -78,11 +78,9 @@ function moveThroughList(step: 1 | -1): boolean {
 }
 
 function focusSearch(): boolean {
-  const field = ["main", "header"]
-    .flatMap((region) => [
-      ...document.querySelectorAll<HTMLInputElement>(`${region} input[type=search]`),
-    ])
-    .find(isVisible);
+  const field = [...document.querySelectorAll<HTMLInputElement>("main input[type=search]")].find(
+    isVisible,
+  );
   field?.focus();
   field?.select();
   return field !== undefined;
@@ -113,7 +111,7 @@ function showHints(destinations: Destination[]): HTMLElement {
   return panel;
 }
 
-/** Listen for shortcuts. `openSearch` runs for `/` on a page without a visible search field. */
+/** Listen for shortcuts. `openSearch` runs for `/` on a page without a search field of its own. */
 export function startHotkeys(destinations: Destination[], openSearch: () => void): void {
   let going = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

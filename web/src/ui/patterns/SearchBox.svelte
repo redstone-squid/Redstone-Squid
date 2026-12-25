@@ -1,5 +1,6 @@
 <script lang="ts">
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import type { Snippet } from "svelte";
   import Search from "@lucide/svelte/icons/search";
   import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
@@ -15,6 +16,7 @@
    * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit
    * button, and makes the field small; for a plain input the button sits inside its border.
    * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
+   * `shortcut` is the key that focuses a compact field, shown in it while it is empty.
    * `error`, such as the server rejecting the query's syntax, shows under the whole form so the
    * submit button stays level with the field; only the plain field is marked invalid by it.
    */
@@ -31,6 +33,8 @@
     error?: string;
     suggestions?: SuggestionSource;
     compact?: boolean;
+    shortcut?: Snippet;
+    "data-quick-search"?: boolean;
     maxlength?: number;
     "aria-label"?: string;
     class?: string;
@@ -48,6 +52,8 @@
     error,
     suggestions,
     compact = false,
+    shortcut,
+    "data-quick-search": quickSearch,
     maxlength,
     "aria-label": landmarkLabel,
     class: className,
@@ -68,7 +74,11 @@
   </button>
 {/snippet}
 
-<search aria-label={landmarkLabel} class={cn("block min-w-0", className)}>
+<search
+  aria-label={landmarkLabel}
+  data-quick-search={quickSearch}
+  class={cn("group/search relative block min-w-0 search-anchor", className)}
+>
   <form method="get" {action} class="flex min-w-0 items-end gap-2">
     {#each hidden as [key, hiddenValue], index (index)}
       <input type="hidden" name={key} value={hiddenValue} />
@@ -119,6 +129,13 @@
       <Button type="submit" variant="primary">{submitLabel}</Button>
     {/if}
   </form>
+  {#if shortcut}
+    <!-- Clicks pass through to the field. -->
+    <span
+      class="pointer-events-none absolute inset-y-0 end-control-sm flex items-center pe-1 group-has-[input:not(:placeholder-shown)]/search:hidden"
+      aria-hidden="true">{@render shortcut()}</span
+    >
+  {/if}
   {#if invalid}
     <p id={errorId} class={cn(fieldErrorClass, "mt-1.5")}>
       <CircleAlert class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{error}
