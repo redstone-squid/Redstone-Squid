@@ -92,7 +92,12 @@ class HelpScreen(Screen):
         self._guild = guild
         self._commands = tuple(_public_commands(commands_))
         self.navigation = widgets.Navigation()
-        self._subcommands: dict[str, widgets.Browser[AnyCommand, ComponentsV2Target, Request]] = {}
+        parents = {_parent_name(item) for item in self._commands}
+        self._subcommands = {
+            item.qualified_name: self._commands_browser(item)
+            for item in self._commands
+            if item.qualified_name in parents
+        }
         self._browser = self._commands_browser(
             None,
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
@@ -135,12 +140,9 @@ class HelpScreen(Screen):
     def _detail(self, command: AnyCommand) -> Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]:
         signature = getattr(command, "signature", "")
         heading = md(t"{self._name(command)} {signature}") if signature else self._name(command)
-        name = command.qualified_name
-        if name not in self._subcommands and any(_parent_name(item) == name for item in self._commands):
-            self._subcommands[name] = self._commands_browser(command)
         return (
             ui.section(ui.paragraph(_description(command, detailed=True)), title=ui.heading(heading)),
-            self._subcommands.get(name),
+            self._subcommands.get(command.qualified_name),
         )
 
     @override
