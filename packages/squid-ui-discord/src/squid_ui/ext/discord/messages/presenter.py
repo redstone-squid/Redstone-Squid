@@ -50,11 +50,9 @@ from squid_ui.ext.discord.messages.wiring import (
     _disable_controls,
     _Wiring,
 )
-from squid_ui.ext.discord.native_items import OverflowItem
 from squid_ui.ext.discord.planning.discord import CLASSIC_TARGET_ID, V2_TARGET_ID
 from squid_ui.ext.discord.primitives.nodes import Button, Row
 from squid_ui.ext.discord.rendering.classic import ClassicRenderer
-from squid_ui.ext.discord.rendering.controls import RoutedItem, RoutedSelectItem
 from squid_ui.ext.discord.rendering.pipeline import MountedRenderer, RenderedMessage
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import DiscordTarget
@@ -190,7 +188,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self.publication.supersede()
         return self.stage(disabled=disabled).views[0]
 
-    def stage(self, *, disabled: bool = False) -> _Candidate[RenderTargetT]:
+    def stage(self, *, disabled: bool = False, keep_routed: bool = False) -> _Candidate[RenderTargetT]:
         """Render and draw one candidate generation, publishing none of it.
 
         Runs no `on_load`, because it cannot: the paths that can await one stage through
@@ -203,29 +201,19 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         with self.root.presentation_scope():
             render = runtime.prepare(terminal=self.root.finished)
             try:
-                candidate = self.draw(self.plan_tree(render), disabled=disabled)
+                candidate = self.draw(self.plan_tree(render), disabled=disabled, keep_routed=keep_routed)
             except BaseException:
                 runtime.discard(render)
                 raise
         self.publication.stage_only(candidate)
         return candidate
 
-    def stage_terminal(self, *, retain_routed: bool) -> _Candidate[RenderTargetT]:
+    def stage_terminal(self, *, keep_routed: bool) -> _Candidate[RenderTargetT]:
         """Stage the disabled view a closing root leaves behind, replacing any staged render."""
         self.publication.supersede()
         if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
             return self.draw(self.plan_renewal(), disabled=True)
-        candidate = self.stage(disabled=True)
-        if retain_routed:
-            for view in candidate.views:
-                children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
-                for item in children:
-                    target = item.item if isinstance(item, discord.ui.DynamicItem) else item
-                    if isinstance(target, OverflowItem):
-                        target = target.button
-                    if isinstance(target, RoutedItem | RoutedSelectItem):
-                        target.disabled = False
-        return candidate
+        return self.stage(disabled=True, keep_routed=keep_routed)
 
     def _document_for(self, tree: ComponentTree[RenderTargetT, Any]) -> Document[RenderTargetT, Any]:
         """Build the authored document once for an identical runtime tree and status."""
@@ -345,6 +333,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         planned: _PlannedRender[RenderTargetT],
         *,
         disabled: bool = False,
+        keep_routed: bool = False,
         profile: OperationRecorder = NOOP_OPERATION,
     ) -> _Candidate[RenderTargetT]:
         """Draw every planned message into a candidate generation."""
@@ -364,7 +353,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                         raise TypeError(error)
                     cleanup.callback(view.stop)
                     if disabled:
-                        _disable_controls(view)
+                        _disable_controls(view, keep_routed=keep_routed)
                     drawn.append(_DrawnMessage(message, view, rendered))
             if wiring.keys != set(planned.handlers) or drawn[0].rendered.assets != planned.assets:
                 message = "Discord drawing changed the planned action or attachment shape"

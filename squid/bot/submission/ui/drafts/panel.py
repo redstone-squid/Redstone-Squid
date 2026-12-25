@@ -76,12 +76,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     """
 
     # live_updates redraws the panel for changes made elsewhere: editor messages, or finalization
-    # through the draft's topic. retain_routed_on_timeout keeps Reopen usable after it expires.
+    # through the draft's topic.
     policy = ResponseSpec(
         audience="personal",
         timeout=600,
         live_updates=True,
-        retain_routed_on_timeout=True,
         session=SessionSpec("draft"),
         max_messages=2,
     )

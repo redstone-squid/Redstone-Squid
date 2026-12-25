@@ -61,7 +61,6 @@ class ResponseOverrides(TypedDict, total=False):
     timeout: float | None
     expiry: ExpiryPolicy | None
     live_updates: bool
-    retain_routed_on_timeout: bool
     max_messages: int
     session: SessionSpec | None
     allowed_mentions: discord.AllowedMentions | None
@@ -84,7 +83,6 @@ class ResponseSpec:
     refresh() calls redraw it. A message pressed or closed while still showing state from
     before an outside change logs a warning naming the screen.
     """
-    retain_routed_on_timeout: Setting[bool] = UNSET
     max_messages: Setting[int] = UNSET
     """The most messages one presentation may occupy; the default of 1 never splits it.
 
@@ -122,7 +120,6 @@ class ResponseSpec:
             timeout=value(self.timeout, fallback=180),
             expiry=value(self.expiry, fallback=None),
             live_updates=value(self.live_updates, fallback=False),
-            retain_routed_on_timeout=value(self.retain_routed_on_timeout, fallback=False),
             max_messages=value(self.max_messages, fallback=1),
             session=value(self.session, fallback=None),
             allowed_mentions=value(self.allowed_mentions, fallback=None),
@@ -140,7 +137,6 @@ class ResolvedResponse:
     timeout: float | None
     expiry: ExpiryPolicy | None
     live_updates: bool
-    retain_routed_on_timeout: bool
     max_messages: int
     session: SessionSpec | None
     allowed_mentions: discord.AllowedMentions | None

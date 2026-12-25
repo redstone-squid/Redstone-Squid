@@ -23,7 +23,7 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.emoji import discord_emoji
 from squid_ui.ext.discord.entities import CONVERSATION_TYPES, default_value, entity_ref
 from squid_ui.ext.discord.native_items import OverflowItem
-from squid_ui.ext.discord.rendering.controls import select_option
+from squid_ui.ext.discord.rendering.controls import RoutedItem, RoutedSelectItem, select_option
 from squid_ui.interactions import ActionBinding, ActionMode
 
 if TYPE_CHECKING:
@@ -322,11 +322,15 @@ class _Wiring:
         return _WiredSelect(node, self.root, key, generation)
 
 
-def _disable_controls(view: discord.ui.LayoutView | discord.ui.View) -> None:
+def _disable_controls(view: discord.ui.LayoutView | discord.ui.View, *, keep_routed: bool = False) -> None:
+    """Disable every control except links. ``keep_routed`` also leaves controls that go to a route as drawn."""
     children = view.walk_children() if isinstance(view, discord.ui.LayoutView) else view.children
     for item in children:
         target = item.item if isinstance(item, discord.ui.DynamicItem) else item
         if isinstance(target, discord.ui.Button | OverflowItem) and target.url is not None:
+            continue
+        control = target.button if isinstance(target, OverflowItem) else target
+        if keep_routed and isinstance(control, RoutedItem | RoutedSelectItem):
             continue
         if isinstance(target, discord.ui.Button | discord.ui.Select) or hasattr(target, "disabled"):
             # Guarded by `hasattr`, which neither checker narrows through.

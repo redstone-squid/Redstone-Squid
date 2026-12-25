@@ -100,7 +100,8 @@ ui.action(tr(t"... = Edit"), edit_build.to(build_id=12), key="edit")
 
 Pass a method when the press changes this screen. It can use the screen's state, and stops working
 with it. Pass an endpoint when the press goes somewhere else or the button must outlive the screen,
-as on posted cards. It knows only its arguments, so it checks permission on every press.
+as on posted cards. It knows only its arguments, so it checks permission on every press. When a
+screen times out, its endpoint buttons keep working and the rest are disabled.
 
 `to(...)` opens a screen in a new message. When the reader is moving on rather than opening
 something to use alongside, such as **Account** in personal settings or **Reopen draft** on a closed

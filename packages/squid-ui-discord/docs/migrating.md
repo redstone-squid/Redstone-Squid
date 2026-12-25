@@ -381,7 +381,7 @@ Use one request API for commands, native callbacks, and component events:
 | `ext.testing.stage` / `invoke` | `sd.testing.stage` / `invoke` |
 | `run_managed_result` | A command's `pending=` card and returned document |
 | Application `MessageRootDefaults.on_error` | `Config.errors=sd.ErrorPolicy(render=..., observe=...)` |
-| `Screen.root_options` | Typed screen fields such as `chrome` and `retain_routed_on_timeout` |
+| `Screen.root_options` | Typed screen fields such as `chrome` and `timeout` |
 
 `sd.request` is asynchronous for every source. The root and session fields are optional because
 commands and native callbacks need not originate on a live panel. A component event supplies its

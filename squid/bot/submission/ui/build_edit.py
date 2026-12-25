@@ -257,9 +257,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     save for further edits. It never closes itself; Discord's Dismiss or the timeout does.
     """
 
-    policy = ResponseSpec(
-        timeout=900, live_updates=True, retain_routed_on_timeout=True, session=SessionSpec("build-edit"), max_messages=2
-    )
+    policy = ResponseSpec(timeout=900, live_updates=True, session=SessionSpec("build-edit"), max_messages=2)
 
     _base_revision: int = ui.state(0)
     comment: str = ui.state("")

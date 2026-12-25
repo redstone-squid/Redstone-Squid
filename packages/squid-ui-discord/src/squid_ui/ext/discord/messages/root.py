@@ -242,7 +242,6 @@ class MessageRoot[
         """Which kind of Discord message this mount owns, for its whole life."""
         self.strict = config.strict
         self.timeout = config.timeout
-        self.retain_routed_on_timeout = config.retain_routed_on_timeout
         if config.max_messages < 1:
             message = "max_messages must be at least 1"
             raise ValueError(message)
@@ -724,7 +723,6 @@ class MessageRoot[
         self,
         *,
         disable: bool = True,
-        retain_routed: bool = False,
         wait: bool = True,
         reason: CloseReason = CloseReason.CLOSED,
     ) -> None:
@@ -736,13 +734,13 @@ class MessageRoot[
 
         Cancellation before acceptance leaves the panel unchanged. After acceptance,
         cancelling this caller only stops its wait. Use ``wait()`` to observe completion
-        later, including failures. Stateless routes may remain usable with ``retain_routed``.
+        later, including failures. On a timeout, controls that go to a route stay usable.
 
         Inside an action transaction, use ``event.finish_on_success()`` for the current
         panel or ``event.on_success(other_panel.finish)`` for another. Immediate closure
         is rejected there because a later rollback could not reopen the panel.
         """
-        await self._finish(disable=disable, retain_routed=retain_routed, reason=reason, wait=wait)
+        await self._finish(disable=disable, reason=reason, wait=wait)
 
     async def wait(self) -> None:
         """Wait for accepted shutdown, including cleanup and callbacks, without initiating it.
@@ -774,7 +772,6 @@ class MessageRoot[
         *,
         wait: bool,
         disable: bool = True,
-        retain_routed: bool = False,
         interaction: discord.Interaction | None = None,
         delete: bool = False,
         reason: CloseReason = CloseReason.CLOSED,
@@ -786,9 +783,7 @@ class MessageRoot[
             )
             raise RuntimeError(message)
         async with self._presenter.lock:
-            self._accept_finish_locked(
-                disable=disable, retain_routed=retain_routed, interaction=interaction, delete=delete, reason=reason
-            )
+            self._accept_finish_locked(disable=disable, interaction=interaction, delete=delete, reason=reason)
 
         if wait:
             await self.wait()
@@ -808,7 +803,6 @@ class MessageRoot[
         self,
         *,
         disable: bool = True,
-        retain_routed: bool = False,
         interaction: discord.Interaction | None = None,
         delete: bool = False,
         reason: CloseReason = CloseReason.CLOSED,
@@ -827,7 +821,7 @@ class MessageRoot[
         self._close_reason = reason
         if not delete and disable and (self.handle is not None or interaction is not None):
             with self._shutdown_failures:
-                candidate = self._presenter.stage_terminal(retain_routed=retain_routed)
+                candidate = self._presenter.stage_terminal(keep_routed=reason is CloseReason.TIMEOUT)
         # Session callbacks are one-shot. Keeping a bound method here would
         # retain its entire session manager through a finished root.
         callbacks, self._finishing_hooks = self._finishing_hooks, []
@@ -883,7 +877,7 @@ class MessageRoot[
         await self.finish(wait=False, reason=CloseReason.FAILURE)
 
     async def handle_timeout(self) -> None:
-        await self.finish(disable=True, retain_routed=self.retain_routed_on_timeout, reason=CloseReason.TIMEOUT)
+        await self.finish(disable=True, reason=CloseReason.TIMEOUT)
 
     async def handle_error(self, interaction: discord.Interaction, error: Exception, source: str) -> None:
         if isinstance(error, UnsolvableLayoutError | LayoutSearchExhaustedError):

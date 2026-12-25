@@ -199,7 +199,6 @@ class MessageRootBehaviorOptions(TypedDict, total=False):
     palette: Palette
     strict: bool
     timeout: float | None
-    retain_routed_on_timeout: bool
     max_messages: int
     on_error: ErrorHook | None
     presentation_variables: tuple[ContextVar[Any], ...]
@@ -252,7 +251,6 @@ class MessageRootConfig[
     strict: bool = False
     timeout: float | None = 900
     """Idle seconds since initial delivery or accepted interaction; None disables the timer."""
-    retain_routed_on_timeout: bool = False
     max_messages: int = 1
     """The most messages this root may occupy. Above 1, a document too large for one
     message, or that would fit only by losing content, continues in follow-up messages.
