@@ -375,8 +375,7 @@ class AccountService:
         # ORM identity columns may still be None before flush.
         if absorbed is None or absorbed.public_account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
             return None
-        record = await uow.accounts.get_creator_profile_record(absorbed.public_account_id)
-        aliases = () if record is None else record.aliases
+        aliases = await uow.accounts.credited_aliases(absorbed_account_id)
         return MergePreview(
             absorbed_public_account_id=absorbed.public_account_id,
             alias_names=tuple(alias.name for alias in aliases),
