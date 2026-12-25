@@ -165,7 +165,7 @@ async def extract_video_preview(video_data: bytes, *, timeout_seconds: float = 1
 
 
 def is_trusted_preview_url(url: str) -> bool:
-    """Require an allowed Discord HTTPS host, no credentials, and the default HTTPS port."""
+    """Require an allowed media HTTPS host, no credentials, and the default HTTPS port."""
     try:
         parsed = urlsplit(url)
         port = parsed.port
@@ -211,29 +211,38 @@ def _parse_page(url: str, payload: bytes, charset: str | None) -> Preview:
     preview = _empty_preview()
     soup = bs4.BeautifulSoup(payload, "html.parser", from_encoding=charset or "utf-8")
 
-    def meta_content(property_name: str, attribute_type: str = "property") -> str | None:
-        tag = soup.find("meta", attrs={attribute_type: property_name})
+    properties: dict[str, str] = {}
+    names: dict[str, str] = {}
+    for tag in soup.find_all("meta", content=True):
         if not isinstance(tag, bs4.element.Tag):
-            return None
+            continue
         content = tag.get("content")
-        return content.strip() if isinstance(content, str) else None
+        if not isinstance(content, str) or not (value := content.strip()):
+            continue
+        for attribute, fields in (("property", properties), ("name", names)):
+            key = tag.get(attribute)
+            if isinstance(key, str):
+                fields.setdefault(key.casefold(), value)
 
-    preview["title"] = meta_content("og:title") or meta_content("twitter:title", "name")
-    preview["description"] = meta_content("og:description") or meta_content("twitter:description", "name")
-    image = meta_content("og:image") or meta_content("twitter:image", "name")
-    preview["image"] = image if image is not None and is_trusted_preview_url(image) else None
-    video = meta_content("og:video:secure_url") or meta_content("og:video")
-    if video is not None and is_trusted_preview_url(video):
-        video_type = mimetypes.guess_type(urlsplit(video).path)[0]
-        if video_type is not None and video_type.startswith("video/"):
-            preview["video"] = video
-    preview["site_name"] = meta_content("og:site_name") or urlsplit(url).hostname
-    canonical_url = meta_content("og:url")
-    preview["url"] = canonical_url if canonical_url is not None and is_trusted_preview_url(canonical_url) else url
+    preview["title"] = properties.get("og:title") or names.get("twitter:title")
     if preview["title"] is None and soup.title is not None and soup.title.string is not None:
         preview["title"] = soup.title.string.strip()
-    if preview["description"] is None:
-        preview["description"] = meta_content("description", "name")
+    preview["description"] = (
+        properties.get("og:description") or names.get("twitter:description") or names.get("description")
+    )
+    for image in (properties.get("og:image"), names.get("twitter:image")):
+        if image and is_trusted_preview_url(image):
+            preview["image"] = image
+            break
+    for video in (properties.get("og:video:secure_url"), properties.get("og:video")):
+        if video and is_trusted_preview_url(video):
+            video_type = mimetypes.guess_type(urlsplit(video).path)[0]
+            if video_type and video_type.startswith("video/"):
+                preview["video"] = video
+                break
+    preview["site_name"] = properties.get("og:site_name") or urlsplit(url).hostname
+    canonical_url = properties.get("og:url")
+    preview["url"] = canonical_url if canonical_url and is_trusted_preview_url(canonical_url) else url
     return preview
 
 
