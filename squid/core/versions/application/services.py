@@ -136,7 +136,7 @@ class VersionService:
         version numbers raise InvalidVersionError.
         """
         edition = self._edition_from_spec(version_spec)
-        normalized_spec = version_spec.replace("Java", "").replace("Bedrock", "").strip()
+        normalized_spec = re.sub(r"(^|[,!~\uff5e\u2013\u2014-])\s*(?:Java|Bedrock)\s*", r"\1", version_spec).strip()
         if not normalized_spec and version_spec.strip() in {"Java", "Bedrock"}:
             return []
         normalized_spec = re.sub(r"(?<=\d)\s*[~\uff5e\u2013\u2014]\s*(?=\d)", " - ", normalized_spec)
@@ -205,8 +205,11 @@ class VersionService:
     @staticmethod
     def _parse_version_numbers(value: str) -> tuple[int, int] | tuple[int, int, int]:
         msg = f"Invalid version number: {value!r}."
+        parts = value.split(".")
+        if not all(part.isdecimal() for part in parts):
+            raise InvalidVersionError(msg, context={"version": value})
         try:
-            numbers = tuple(map(int, value.split(".")))
+            numbers = tuple(map(int, parts))
         except ValueError as exc:
             raise InvalidVersionError(msg, context={"version": value}) from exc
         if len(numbers) == 2 or len(numbers) == 3:
