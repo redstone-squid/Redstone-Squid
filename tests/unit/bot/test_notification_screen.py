@@ -173,7 +173,7 @@ async def test_following_a_creator_refreshes_the_subscription_browser() -> None:
         (7, SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=creator))
     ]
     assert harness.notifications.subscription_reads == 2
-    assert len(responder.notices) == 1
+    assert not responder.notices
 
 
 async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() -> None:

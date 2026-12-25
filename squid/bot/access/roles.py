@@ -360,10 +360,9 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
             key="delete-role",
         )
 
-    async def _delete_role(self, slug: str, revision: int, event: ActionEvent[RedstoneSquid]) -> None:
+    async def _delete_role(self, slug: str, revision: int, _event: ActionEvent[RedstoneSquid]) -> None:
         label = md_tr(t"access-view-deleted-internal-role = Deleted internal role **{slug}**.")
         await self._access.save(ROLE_DELETE, RoleDeletionValues(role_id=self._role_id), revision, label)
-        await event.notice(label)
 
 
 class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):

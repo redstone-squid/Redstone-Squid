@@ -415,7 +415,6 @@ account-history-profile = 编辑资料
 account-history-profile-draft = 编辑配置草稿
 account-history-unlink = 取消关联身份
 account-history-visibility = 改变身份可见度
-account-identity-unlinked = 已取消关联 { $removed_label }。你已有的作品署名仍然有效。
 account-link-heading = 关联 Minecraft
 account-link-help = 在社区服务器的 Minecraft 游戏中运行 `/link`，然后在此输入验证码。
 account-linked-identity-remove-warning = 要移除 { $identity_label } 吗？你已有的作品署名仍然有效。
@@ -452,7 +451,6 @@ account-view-links-2 = 链接
 account-view-none-yet = _还没有。_
 account-view-profile = 个人资料
 account-view-profile-link = 个人资料链接
-account-view-profile-saved = 个人资料已保存。
 account-view-pronouns = 代词
 account-view-public-page = 查看公开页面
 account-view-remove-this-linked-account = 取消关联此账户？
@@ -602,8 +600,6 @@ bot-notifications-view-follow-creator = 关注作者
 bot-notifications-view-follow-matching-records = 关注匹配的纪录
 bot-notifications-view-follow-record = 关注纪录
 bot-notifications-view-following = 关注
-bot-notifications-view-following-that-creator = 已关注该作者。
-bot-notifications-view-following-that-record = 已关注该纪录。
 bot-notifications-view-mark-selected-read = 将所选标为已读
 bot-notifications-view-mark-selected-unread = 将所选标为未读
 bot-notifications-view-read = 已读
@@ -674,7 +670,6 @@ bot-starboard-screen-boards = 星标墙列表
 bot-starboard-screen-channel = 频道
 bot-starboard-screen-create = 创建
 bot-starboard-screen-create-starboard = 创建星标墙
-bot-starboard-screen-created-starboard = 已创建星标墙 **{ $created_name }**。
 bot-starboard-screen-delete = 删除
 bot-starboard-screen-delete-board = 删除星标墙
 bot-starboard-screen-delete-starboard = 删除星标墙
@@ -690,7 +685,6 @@ bot-starboard-screen-removal-threshold = 移除阈值
 bot-starboard-screen-role-weights = 身份组权重
 bot-starboard-screen-settings = 设置
 bot-starboard-screen-starboard-configuration = 星标墙配置
-bot-starboard-screen-starboard-deleted = 星标墙已删除。
 bot-starboard-screen-starboards = 星标墙
 bot-starboard-screen-up = 加分
 bot-submission-build-browse-approve = 批准
@@ -777,12 +771,6 @@ bot-tags-view-mapped = 已在 { $mapped } 个作品上将 **{ $name }** 映射�
 bot-tags-view-mapped-partly = 已在 { $mapped } 个作品上将 **{ $name }** 映射到 **{ $tag_name }**。{ $failed } 个作品无法使用该标签，例如版本冲突：{ $builds }
 bot-tags-view-dropped = 已从 { $removed } 个作品中移除 **{ $name }**。
 bot-tags-view-dropped-partly = 已从 { $removed } 个作品中移除 **{ $name }**。{ $failed } 个作品无法更改：{ $builds }
-bot-tags-view-moderated =
-    { $action ->
-        [approve] 核定数**{ $tag_name }**.
-        [reject] 驳回**{ $tag_name }**.
-       *[archive] 存档**{ $tag_name }**.
-    }
 bot-tags-view-moderation = 审核
 bot-tags-view-new-alias = 新建别名
 bot-tags-view-no-public-build-tags-are-available = 没有可用的公开作品标签。
@@ -794,7 +782,6 @@ bot-tags-view-query-field = 查询字段
 bot-tags-view-query-field-help = 用于搜索表达式。留空则根据名称生成。
 bot-tags-view-query-field-override = 高级：查询字段
 bot-tags-view-reject = 拒绝
-bot-tags-view-restriction-alias-added = 已添加限制别名。
 bot-tags-view-restriction-aliases = 限制别名
 bot-tags-view-tag-is-awaiting-staff-approval = 标签 #{ $tag_id } 正在等待工作人员批准。
 bot-tags-view-tag-proposals-awaiting-review = 待审核的标签提议
@@ -1811,7 +1798,6 @@ notifications-filter-version-scope =
         [all_time] 所有版本
        *[up_to_date] 最新数据
     }
-notifications-follow-filter-confirmation = 已关注符合此筛选条件的纪录。
 notifications-following-empty = 尚未关注任何内容。可在下方开始关注。
 notifications-following-heading = 我的关注
 notifications-following-help = 关注作者或纪录，获取新作品和新纪录的通知。
@@ -2086,10 +2072,8 @@ report-inbox-better-build =
 report-inbox-build = { $title }
 report-inbox-change-category = 更改作品类型
 report-inbox-dismiss = 驳回
-report-inbox-dismissed = 已驳回。
 report-inbox-empty = 没有报告在等待。
 report-inbox-fixed = 标记为已修正
-report-inbox-fixed-done = 已标记为已修正，并关闭了相关举报。
 report-inbox-heading = 报告
 report-inbox-holder = 由{ $holder }持有
 report-inbox-incorrect-data =

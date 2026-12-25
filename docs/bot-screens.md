@@ -79,6 +79,16 @@ screen until it is answered. Give `requires` so confirming rechecks the
 permission. Put the consequence, such as "This cannot be undone", in `note`.
 The [starboard](../squid/bot/starboard/screen.py) shows both.
 
+## Replies to a press
+
+Send a message with `event.notice` only when it says something the screen doesn't: a refusal, a
+partial failure, a queued job, or a change the reader can't see. After a save the updated screen
+is the confirmation.
+
+A button on a private prompt outside a screen, such as the **Close poll** question, ends the prompt.
+Show its outcome with `request.replace(...)`, or call `request.dismiss()` when the reader can
+already see the result elsewhere. `request.respond` would leave the old prompt and its buttons behind.
+
 ## Rows of controls
 
 Each select menu takes a row. Use `action_row()` for up to five visible buttons

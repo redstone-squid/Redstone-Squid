@@ -277,10 +277,6 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
         self.selected_id = None
         if identity.discord_id == self._actor_id and self._on_access_changed is not None:
             await self._on_access_changed()
-        removed_label = _identity_label(identity)
-        await event.notice(
-            md_tr(t"account-identity-unlinked = Unlinked {removed_label}. Any build credit you hold is unaffected.")
-        )
 
     def _picker_label(self, identity: AccountIdentity) -> ui.TextLike:
         provider = provider_label(identity.provider)

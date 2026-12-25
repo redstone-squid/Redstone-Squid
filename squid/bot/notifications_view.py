@@ -312,9 +312,8 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             confirm=tr(t"notification-follow = Follow"),
         )
 
-    async def _creator_picked(self, event: ActionEvent, item: Suggestion) -> None:
+    async def _creator_picked(self, _event: ActionEvent, item: Suggestion) -> None:
         await self._save_follow(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=UUID(item.value)))
-        await event.notice(tr(t"bot-notifications-view-following-that-creator = Following that creator."))
 
     async def _follow_record(self, event: PressEvent[RedstoneSquid]) -> None:
         await pick(
@@ -325,12 +324,11 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             confirm=tr(t"notification-follow = Follow"),
         )
 
-    async def _record_picked(self, event: ActionEvent, item: Suggestion) -> None:
+    async def _record_picked(self, _event: ActionEvent, item: Suggestion) -> None:
         # The lookup carries the record ID, never a definition's.
         await self._save_follow(
             SubscriptionTarget(SubscriptionKind.RECORD, record_id=int(item.value), record_scope="all_time")
         )
-        await event.notice(tr(t"bot-notifications-view-following-that-record = Following that record."))
 
     async def _choose_filter_tag(self, event: PressEvent[RedstoneSquid]) -> None:
         await pick(event, "showcase_tag_ids", tr(t"notification-choose-tag = Choose filter tag"), self._tag_picked)
@@ -372,7 +370,6 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             else (TagPredicate(tag_id, "present" if tag_value is None else "exact", tag_value),),
         )
         await self._save_follow(SubscriptionTarget(SubscriptionKind.RECORD_FILTER, record_filter=record_filter))
-        await event.notice(tr(t"notifications-follow-filter-confirmation = Following records matching that filter."))
 
     @staticmethod
     def _optional_text(value: object) -> str | None:

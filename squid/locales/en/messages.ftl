@@ -372,8 +372,6 @@ account-history-unlink = Unlink identity
 
 account-history-visibility = Change identity visibility
 
-account-identity-unlinked = Unlinked { $removed_label }. Any build credit you hold is unaffected.
-
 account-joined = Joined { $joined }
 
 account-link-heading = Connect Minecraft
@@ -461,8 +459,6 @@ account-view-on-profile = On profile
 account-view-profile = Profile
 
 account-view-profile-link = Profile link
-
-account-view-profile-saved = Profile saved.
 
 account-view-pronouns = Pronouns
 
@@ -808,10 +804,6 @@ bot-notifications-view-follow-record = Follow record
 
 bot-notifications-view-following = Following
 
-bot-notifications-view-following-that-creator = Following that creator.
-
-bot-notifications-view-following-that-record = Following that record.
-
 bot-notifications-view-mark-selected-read = Mark selected read
 
 bot-notifications-view-mark-selected-unread = Mark selected unread
@@ -944,8 +936,6 @@ bot-starboard-screen-create = Create
 
 bot-starboard-screen-create-starboard = Create starboard
 
-bot-starboard-screen-created-starboard = Created starboard **{ $created_name }**.
-
 bot-starboard-screen-delete = Delete
 
 bot-starboard-screen-delete-board = Delete board
@@ -975,8 +965,6 @@ bot-starboard-screen-role-weights = Role weights
 bot-starboard-screen-settings = Settings
 
 bot-starboard-screen-starboard-configuration = Starboard configuration
-
-bot-starboard-screen-starboard-deleted = Starboard deleted.
 
 bot-starboard-screen-starboards = Starboards
 
@@ -1163,13 +1151,6 @@ bot-tags-view-mapped = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } 
 
 bot-tags-view-mapped-partly = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds. { $failed } could not take the tag, such as an edition conflict: { $builds }
 
-bot-tags-view-moderated =
-    { $action ->
-        [approve] Approved **{ $tag_name }**.
-        [reject] Rejected **{ $tag_name }**.
-       *[archive] Archived **{ $tag_name }**.
-    }
-
 bot-tags-view-new-alias = New alias
 
 bot-tags-view-patterns = Patterns
@@ -1193,8 +1174,6 @@ bot-tags-view-query-field-help = Used in search expressions. Leave empty to deri
 bot-tags-view-query-field-override = Advanced: query field
 
 bot-tags-view-reject = Reject
-
-bot-tags-view-restriction-alias-added = Restriction alias added.
 
 bot-tags-view-restrictions = Restrictions
 
@@ -4091,8 +4070,6 @@ notifications-filter-version-scope =
        *[up_to_date] Up to date
     }
 
-notifications-follow-filter-confirmation = Following records matching that filter.
-
 notifications-following-empty = Nothing followed yet. Add your first follow below.
 
 notifications-following-heading = Your follows
@@ -4969,13 +4946,9 @@ report-inbox-change-category = Change build kind
 
 report-inbox-dismiss = Dismiss
 
-report-inbox-dismissed = Dismissed.
-
 report-inbox-empty = No reports are waiting.
 
 report-inbox-fixed = Mark fixed
-
-report-inbox-fixed-done = Marked fixed and closed its reports.
 
 report-inbox-heading = Reports
 

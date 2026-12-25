@@ -263,15 +263,13 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             case _:
                 return md_tr(t"report-inbox-line = No details — {reporter}, {when}")
 
-    async def _fixed(self, event: ui.PressEvent) -> None:
-        await self._resolve(
-            event, ReportStatus.ACTIONED, tr(t"report-inbox-fixed-done = Marked fixed and closed its reports.")
-        )
+    async def _fixed(self, _event: ui.PressEvent) -> None:
+        await self._resolve(ReportStatus.ACTIONED)
 
-    async def _dismiss(self, event: ui.PressEvent) -> None:
-        await self._resolve(event, ReportStatus.DISMISSED, tr(t"report-inbox-dismissed = Dismissed."))
+    async def _dismiss(self, _event: ui.PressEvent) -> None:
+        await self._resolve(ReportStatus.DISMISSED)
 
-    async def _resolve(self, event: ui.ActionEvent[Any], status: ReportStatus, notice: Text) -> None:
+    async def _resolve(self, status: ReportStatus) -> None:
         assert self.case is not None
         group = self.case.group
         if group.record_id is not None:
@@ -280,7 +278,6 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             assert group.build_id is not None
             await self._reports().resolve_build(group.build_id, group.kind, status)
         self.cases.refresh()
-        await event.notice(notice)
 
     async def _take_down(self, event: ui.SubmitEvent[Any]) -> None:
         assert self.case is not None and self.case.group.build_id is not None

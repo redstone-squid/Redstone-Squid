@@ -52,7 +52,7 @@ class StarboardScreen(Screen):
 
     _snapshots: Mapping[int, StarboardSnapshot] = ui.state({})
     _browser: widgets.Browser[StarboardConfig, ComponentsV2Target, Request] | None = ui.state(default=None)
-    _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, Request] | None = ui.state(default=None)
+    _tabs: widgets.Tabs[ComponentsV2Target, Request] | None = ui.state(default=None)
 
     policy = ResponseSpec(timeout=300, session=SessionSpec("starboard", scope=ScopeKind.USER_GUILD))
 
@@ -177,8 +177,8 @@ class StarboardScreen(Screen):
         await self.edits.bind(STARBOARD_CREATE, EditTarget.starboard(identity), 0).save(
             values.values(), tr(t"starboard-history-create = Create starboard")
         )
-        created_name = created.name
-        await event.notice(md_tr(t"bot-starboard-screen-created-starboard = Created starboard **{created_name}**."))
+        assert self._tabs is not None
+        self._tabs.focus("boards")
 
     @requires_grant(STARBOARD_BOARD_EDIT)
     async def _edit[ContextT](self, before: StarboardSnapshot, setting: str, event: ui.SubmitEvent[ContextT]) -> None:
@@ -232,9 +232,8 @@ class StarboardScreen(Screen):
         delete = self.edits.bind(STARBOARD_DELETE, EditTarget.starboard(snapshot.id), snapshot.revision)
         title = tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
 
-        async def confirmed(event: ui.ActionEvent[Any]) -> None:
+        async def confirmed(_event: ui.ActionEvent[Any]) -> None:
             await delete.save(EditValues.of({}), title)
-            await event.notice(tr(t"bot-starboard-screen-starboard-deleted = Starboard deleted."))
 
         self.confirmation.ask(
             title,

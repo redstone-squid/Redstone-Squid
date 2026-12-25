@@ -192,7 +192,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
 
     async def _profile_committed(
         self,
-        event: widgets.TransitionEvent[widgets.EditorState, Request],
+        _event: widgets.TransitionEvent[widgets.EditorState, Request],
         values: widgets.EditorValues,
         _changed: frozenset[str],
     ) -> None:
@@ -200,4 +200,3 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
         self.history.clear()
         self._active = False
         self._close()
-        await event.source.notice(tr(t"account-view-profile-saved = Profile saved."))

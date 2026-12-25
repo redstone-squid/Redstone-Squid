@@ -437,7 +437,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         except AliasAlreadyAddedError:
             await event.notice(tr(t"tags-alias-already-exists = That alias is already on this restriction."))
             return
-        await event.notice(tr(t"bot-tags-view-restriction-alias-added = Restriction alias added."))
 
     async def _revise[ContextT](self, tag: TagDefinition, event: ui.SubmitEvent[ContextT]) -> None:
         change = CommunityTag(
@@ -487,7 +486,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             key="tag-moderation",
         )
 
-    async def _moderate(self, tag: TagDefinition, action: _Moderation, event: ActionEvent[RedstoneSquid]) -> None:
+    async def _moderate(self, tag: TagDefinition, action: _Moderation, _event: ActionEvent[RedstoneSquid]) -> None:
         status = {
             "approve": TagModerationStatus.APPROVED,
             "reject": TagModerationStatus.REJECTED,
@@ -502,16 +501,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 ModerationValues(status=status).edit_values(),
                 _action_label(action),
             )
-        tag_name = tag.display_name
-        await event.notice(
-            md_tr(t"""
-            bot-tags-view-moderated = {{ {action} ->
-                [approve] Approved **{tag_name}**.
-                [reject] Rejected **{tag_name}**.
-               *[archive] Archived **{tag_name}**.
-            }}
-            """)
-        )
 
 
 type _Moderation = Literal["approve", "reject", "archive"]

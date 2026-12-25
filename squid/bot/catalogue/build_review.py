@@ -103,7 +103,7 @@ class BuildReview(ui.Reactive):
         self.decision = None
         if choice == "cancel" or not await self._confirm(event.source, BUILD_SUBMISSION_APPROVE):
             return
-        await self._save(event.source, edit, EditValues.of({"submission_status": BuildStatus.APPROVED.value}))
+        await self._save(edit, EditValues.of({"submission_status": BuildStatus.APPROVED.value}))
 
     async def _reject(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:
         if not await self._confirm(event, BUILD_SUBMISSION_REJECT):
@@ -115,7 +115,7 @@ class BuildReview(ui.Reactive):
             "message": form.message or None,
         }
         await self._save(
-            event, self.edits.bind(BUILD_STATUS_EDIT, EditTarget.build(build_id), revision), EditValues.of(values)
+            self.edits.bind(BUILD_STATUS_EDIT, EditTarget.build(build_id), revision), EditValues.of(values)
         )
 
     async def _request_changes(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:
@@ -137,10 +137,8 @@ class BuildReview(ui.Reactive):
         return True
 
     @staticmethod
-    async def _save(event: ui.ActionEventView[AppRequest], edit: BoundEdit, values: EditValues) -> None:
-        message = tr(t"build-review-state-updated = Build review state updated.")
-        await edit.save(values, message)
-        await event.notice(message)
+    async def _save(edit: BoundEdit, values: EditValues) -> None:
+        await edit.save(values, tr(t"build-review-state-updated = Build review state updated."))
 
 
 def _reason_options(use: ReasonUse) -> tuple[ui.forms.ChoiceOption[str], ...]:

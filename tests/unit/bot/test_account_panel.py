@@ -412,7 +412,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
 
     assert stored(snapshot).profiles[ACCOUNT_ID].display_name == "Builder"
     assert panel._profile_editor is None
-    assert len(notices(source)) == 1
+    assert not notices(source)
 
 
 class _Recorder:
