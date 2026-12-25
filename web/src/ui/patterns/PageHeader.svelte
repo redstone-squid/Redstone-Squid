@@ -60,7 +60,8 @@
 <header class="@container grid min-w-0 gap-4">
   {#if breadcrumbs}
     <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <Breadcrumbs label={breadcrumbs.label} items={breadcrumbs.items} />
+      <!-- A size container has no width of its own, so it needs one to share the row. -->
+      <Breadcrumbs class="grow basis-64" label={breadcrumbs.label} items={breadcrumbs.items} />
       {@render position?.()}
     </div>
   {:else}{@render position?.()}{/if}
