@@ -6,17 +6,29 @@ from uuid import UUID
 
 import pytest
 
-from squid.bot.catalogue import library
+from squid.bot.catalogue import save_build
 from squid.bot.catalogue.discovery import SimilarScreen
-from squid.bot.catalogue.library import LibraryScreen, SaveBuildScreen
-from squid.core.builds.application.queries import PublicBuildSummary
+from squid.bot.catalogue.library import LibraryScreen
+from squid.bot.catalogue.save_build import SaveBuildScreen
+from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.collections.favourites import FavouriteService
 from squid.core.collections.models import CollectionVisibility
-from squid.core.collections.service import CollectionDetail, CollectionItem, CollectionService, CollectionSummary
+from squid.core.collections.service import (
+    CatalogueTarget,
+    CollectionDetail,
+    CollectionItem,
+    CollectionRecord,
+    CollectionService,
+    CollectionSummary,
+    CollectionTag,
+)
 from squid.core.pagination import Page
+from squid.core.records.domain import RecordCriterion
+from squid.core.tags.domain import TagSemanticKind
 from squid_ui.ext.discord.testing import stage
+from tests.support.catalogue import catalogue_name
 from tests.support.services import bot_application
 
 pytestmark = pytest.mark.usefixtures("discord_screen_context")
@@ -30,7 +42,7 @@ async def test_bookmark_can_be_undone_in_place() -> None:
     collections.list_owned.return_value = EMPTY
     app = bot_application(favourites=favourites, collections=collections)
     screen = SaveBuildScreen(app, 1, 42, bookmarked=False)
-    with patch.object(library, "_acting", AsyncMock(return_value=app)):
+    with patch.object(save_build, "acting", AsyncMock(return_value=app)):
         async with stage(screen) as ui:
             await ui.press("bookmark")
             favourites.save.assert_awaited_once_with(42)
@@ -55,12 +67,27 @@ async def test_discovery_and_saved_searches_fit_alongside_builds() -> None:
         ui.assert_within_limits()
 
 
-async def test_an_opened_collection_returns_to_the_list_through_one_back() -> None:
+async def test_an_opened_collection_shows_every_entry_and_returns_through_one_back() -> None:
     build = PublicBuildSummary.from_build(Door(id=3, submission_status=BuildStatus.APPROVED))
     summary = CollectionSummary(
-        UUID(int=1), "Fast doors", CollectionVisibility.PRIVATE, 1, None, None, datetime.now(UTC), 1, (), None
+        UUID(int=1), "Fast doors", CollectionVisibility.PRIVATE, 1, None, None, datetime.now(UTC), 4, (), None
     )
-    detail = CollectionDetail(**vars(summary), entries=(CollectionItem(UUID(int=2), None, None, build),), owned=True)
+    record = CollectionRecord(
+        catalogue_name("Smallest 2x2 Door"),
+        "Java",
+        "smallest-2x2-door",
+        RecordCriterion.SMALLEST,
+        None,
+        (PublicBuildMention.from_summary(build),),
+    )
+    tag = CollectionTag("Hipster", "hipster", TagSemanticKind.PATTERN, None)
+    entries = (
+        CollectionItem(UUID(int=2), "Try this first", CatalogueTarget(kind="build", id=3), build),
+        CollectionItem(UUID(int=3), None, CatalogueTarget(kind="record", id=5), record),
+        CollectionItem(UUID(int=4), None, CatalogueTarget(kind="tag", id=7), tag),
+        CollectionItem(UUID(int=5), None, None, None),
+    )
+    detail = CollectionDetail(**vars(summary), entries=entries, owned=True)
     favourites = AsyncMock(spec=FavouriteService)
     favourites.page.return_value = EMPTY
     collections = AsyncMock(spec=CollectionService)
@@ -70,7 +97,11 @@ async def test_an_opened_collection_returns_to_the_list_through_one_back() -> No
     async with stage(screen) as ui:
         await ui.press("library-tabs.collections")
         await ui.select("collections.open", [str(summary.id)])
-        assert ui.is_visible("build-3")
+        for text in ("Try this first", "Smallest 2x2 Door", "Hipster", "No longer available"):
+            assert ui.has_text(text)
+        # The record's holder is also saved on its own, and each keeps its button.
+        assert ui.is_visible("record-5-build-3")
+        ui.assert_within_limits()
         await ui.press("back")
         assert ui.is_visible("collections.open")
         assert not ui.is_visible("back")

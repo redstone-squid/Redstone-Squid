@@ -45,7 +45,7 @@ def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic
     return ui.routed_action(
         tr(t"record-history-action = Record history"),
         HistoryScreen.open.custom_id(record_id=record_id, release_id=release.version_id if release else None),
-        key="record-history",
+        key=f"record-history-{record_id}",
     )
 
 

@@ -7,45 +7,35 @@ from uuid import UUID
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
+from squid.bot.accounts.creator_page import CreatorPage
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.discovery import build_entry
+from squid.bot.catalogue.browse import BuildBrowseScreen
+from squid.bot.catalogue.build_records import HOLDER_LIMIT, history_action
+from squid.bot.catalogue.discovery import build_entry, open_build
+from squid.bot.catalogue.save_build import NEW_COLLECTION, acting, collection_settings
 from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageSource
-from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.collections.models import CollectionVisibility
 from squid.core.collections.service import (
-    AddEntry,
     CatalogueTarget,
-    CollectionCreate,
     CollectionDetail,
+    CollectionItem,
+    CollectionPerson,
+    CollectionRecord,
     CollectionSummary,
-    RemoveEntry,
+    CollectionTag,
 )
 from squid.core.errors import ValidationError
 from squid.runtime import BotApplication
 from squid_i18n import Text
-from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, Screen, SubmitEvent
+from squid_ui.ext.discord import ResponseSpec, Screen, SubmitEvent
 
-router = AppRoutes()
-
-_NEW_COLLECTION = ui.forms.FormSpec[AppRequest](
-    tr(t"library-new = New collection"),
-    (
-        ui.forms.TextField(key="title", label=tr(t"library-title = Name"), maximum=80),
-        ui.forms.ChoiceField(
-            key="sharing",
-            label=tr(t"library-sharing = Who can open it?"),
-            required=False,
-            options=(
-                ui.forms.ChoiceOption("private", tr(t"library-private = Only me"), "private"),
-                ui.forms.ChoiceOption("link", tr(t"library-link = Anyone with the link"), "link"),
-            ),
-        ),
-    ),
-)
+# Longer notes may continue on the next page; a message holds 4,000 characters in all.
+_WHOLE_NOTE_LIMIT = 1000
 
 
 class LibraryScreen(Screen[None, Any, RedstoneSquid]):
@@ -82,7 +72,7 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                     (
                         self.collections,
                         ui.action_row(
-                            ui.form_trigger(_NEW_COLLECTION.title, _NEW_COLLECTION, key="new", on_submit=self._create)
+                            ui.form_trigger(NEW_COLLECTION.title, NEW_COLLECTION, key="new", on_submit=self._create)
                         ),
                     ),
                 ),
@@ -145,8 +135,8 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     async def _create(self, event: SubmitEvent[RedstoneSquid]) -> None:
-        app = await _acting(event, self.account_id)
-        created = await app.collections.create(_collection_settings(event, None))
+        app = await acting(event, self.account_id)
+        created = await app.collections.create(collection_settings(event, None))
         self.collections.session.refresh()
         self._open(
             _CollectionView(
@@ -162,82 +152,8 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
         return ScreenFrame(body=self.opened if self.opened is not None else self.tabs)
 
 
-class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
-    """Bookmark one build and add it to or remove it from the viewer's collections."""
-
-    policy = ResponseSpec(audience="personal", timeout=900)
-    bookmarked: bool = ui.state(False)
-
-    def __init__(self, app: BotApplication, account_id: int, build_id: int, *, bookmarked: bool) -> None:
-        self.account_id = account_id
-        self.target = CatalogueTarget(kind="build", id=build_id)
-        self.bookmarked = bookmarked
-        self.collections = widgets.BrowseSession[CollectionSummary](
-            PageSource(lambda selector, size: app.collections.list_owned(selector, size, self.target)),
-            identity=lambda item: str(item.id),
-            pagination=ui.pages.auto(size=5),
-        )
-
-    @router.route("/builds/{build_id}/save")
-    @classmethod
-    async def open(cls, request: AppRequest, build_id: int) -> Self:
-        await ensure_account(request)
-        actor = await request.client.actors.resolve(request, refresh=True)
-        app = request.client.application_for(actor)
-        await app.build_queries.require_public(build_id)
-        bookmarked = bool(await app.favourites.matching([build_id]))
-        return cls(app, actor.require_account_id(), build_id, bookmarked=bookmarked)
-
-    async def _bookmark(self, event: PressEvent[RedstoneSquid]) -> None:
-        service = (await _acting(event, self.account_id)).favourites
-        if self.bookmarked:
-            await service.remove(self.target.id)
-        else:
-            await service.save(self.target.id)
-        self.bookmarked = not self.bookmarked
-
-    async def _toggle(self, item: CollectionSummary, event: PressEvent[RedstoneSquid]) -> None:
-        app = await _acting(event, self.account_id)
-        change = RemoveEntry(item.entry_id) if item.entry_id else AddEntry(target=self.target)
-        await app.collections.edit(item.id, item.revision, change)
-        self.collections.refresh()
-
-    def _row(self, item: CollectionSummary) -> AppNode:
-        name = truncate_display_text(item.title, 64)
-        label = tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
-        return ui.action_row(ui.action(label, partial(self._toggle, item), key=f"collection-{item.id}"))
-
-    async def _create(self, event: SubmitEvent[RedstoneSquid]) -> None:
-        app = await _acting(event, self.account_id)
-        await app.collections.create(_collection_settings(event, self.target))
-        self.collections.refresh()
-
-    @override
-    def render(self) -> ScreenFrame[AppRequest]:
-        controls = self.collections.controls(key="collections")
-        collections = controls.loaded.batch.items if controls.loaded is not None else ()
-        build_id = self.target.id
-        return ScreenFrame(
-            title=tr(t"library-save = Save build #{build_id!s}"),
-            body=(
-                ui.action_row(
-                    ui.action(
-                        tr(t"library-unsave = Remove bookmark")
-                        if self.bookmarked
-                        else tr(t"library-bookmark = Bookmark"),
-                        self._bookmark,
-                        key="bookmark",
-                    )
-                ),
-                controls.paginated(*map(self._row, collections), key="collection-items"),
-                *controls.feedback(),
-            ),
-            actions=(ui.form_trigger(_NEW_COLLECTION.title, _NEW_COLLECTION, key="new", on_submit=self._create),),
-        )
-
-
 class _CollectionView(ui.Component[Any, AppRequest]):
-    """One collection's sharing and builds, loaded when first shown unless supplied."""
+    """One collection's sharing and entries, loaded when first shown unless supplied."""
 
     detail: CollectionDetail | None = ui.state(None, opaque=True)
 
@@ -271,30 +187,96 @@ class _CollectionView(ui.Component[Any, AppRequest]):
                 if self.site
                 else ui.paragraph(tr(t"library-code = Collection ID · {collection_id!s}"))
             )
-        builds = tuple(item.card for item in detail.entries if isinstance(item.card, PublicBuildSummary))
         return (
             ui.heading(Text(detail.title)),
+            bool(detail.description) and ui.paragraph(Text(detail.description or "")),
             sharing,
-            ui.paginated(*(build_entry(build) for build in builds), key=f"collection-{detail.id}", page_size=4)
-            if builds
-            else ui.paragraph(tr(t"library-empty = No builds saved here yet.")),
+            ui.paginated(*map(_entry, detail.entries), key=f"collection-{detail.id}", page_size=4)
+            if detail.entries
+            else ui.paragraph(tr(t"library-collection-empty = Nothing saved here yet.")),
         )
 
 
-async def _acting(event: ActionEvent[RedstoneSquid], account_id: int) -> BotApplication:
-    """The application for the presser, refusing a press after the account changed."""
-    request = event.context
-    actor = await request.client.actors.resolve(request, refresh=True)
-    if actor.require_account_id() != account_id:
-        raise ScreenUnavailable(tr(t"library-changed = Your account changed. Reopen Saved builds."))
-    return request.client.application_for(actor)
+def _entry(item: CollectionItem) -> AppNode:
+    """An entry and the owner's note. Builds are the common case, so only other kinds are named."""
+    match item.target, item.card:
+        case _, PublicBuildSummary() as build:
+            entry = build_entry(build)
+        case CatalogueTarget(id=record_id), CollectionRecord() as record:
+            entry = _record_entry(record_id, record)
+        case CatalogueTarget(id=tag_id), CollectionTag() as tag:
+            entry = _tag_entry(tag_id, tag)
+        case _, CollectionPerson() as person:
+            entry = _creator_entry(person)
+        case _:
+            entry = ui.note(tr(t"library-entry-unavailable = No longer available"))
+    if not item.note:
+        return entry
+    note = ui.paragraph(Text(item.note))
+    if len(item.note) <= _WHOLE_NOTE_LIMIT:
+        return ui.cluster(entry, note).unbreakable()
+    return ui.cluster(ui.cluster(entry).keep_with_next(), note)
 
 
-def _collection_settings(event: SubmitEvent[RedstoneSquid], target: CatalogueTarget | None) -> CollectionCreate:
-    return CollectionCreate(
-        title=str(event.values["title"]),
-        visibility=CollectionVisibility.UNLISTED
-        if event.values.get("sharing") == "link"
-        else CollectionVisibility.PRIVATE,
-        first_entry=AddEntry(target=target) if target else None,
-    )
+def _record_entry(record_id: int, record: CollectionRecord) -> AppNode:
+    holders = record.holders
+    shown = holders[:HOLDER_LIMIT]
+    lines = [Text(truncate_display_text(record.catalogue_name.inline, 180))]
+    if record.deciding_value is not None:
+        lines.append(Text(record.deciding_value.display))
+    for holder in shown:
+        name = f"#{holder.build_id} {holder.given_name or holder.catalogue_name.inline}"
+        creators = ", ".join(creator.name for creator in holder.creators)
+        lines.append(Text(truncate_display_text(" · ".join(filter(None, (name, creators))), 180)))
+    if (remaining := len(holders) - HOLDER_LIMIT) > 0:
+        lines.append(tr(t"record-more-holders = {remaining} more holders"))
+    if not holders:
+        lines.append(tr(t"record-browse-no-holders = No build holds this record yet."))
+    return ui.cluster(
+        ui.note(tr(t"library-kind-record = Record")),
+        ui.paragraph(Text.join("\n", lines)),
+        ui.actions(
+            *(
+                ui.action(
+                    tr(t"record-browse-open-holder = Open build #{build_id!s}"),
+                    partial(open_build, build_id),
+                    key=f"record-{record_id}-build-{build_id}",
+                )
+                for build_id in (holder.build_id for holder in shown)
+            ),
+            history_action(record_id, None),
+            key=f"record-{record_id}",
+            overflow="menu",
+        ),
+    ).unbreakable()
+
+
+def _tag_entry(tag_id: int, tag: CollectionTag) -> AppNode:
+    lines = [tag.name]
+    if tag.definition:
+        lines.append(truncate_display_text(tag.definition.split("\n")[0], 180))
+    return ui.cluster(
+        ui.note(tr(t"library-kind-tag = Tag")),
+        ui.paragraph(Text("\n".join(lines))),
+        ui.action_row(
+            ui.routed_action(
+                tr(t"library-tag-builds = Browse builds"),
+                BuildBrowseScreen.open_tag_builds.custom_id(tag_id=tag_id),
+                key=f"tag-{tag_id}",
+            )
+        ),
+    ).unbreakable()
+
+
+def _creator_entry(person: CollectionPerson) -> AppNode:
+    return ui.cluster(
+        ui.note(tr(t"library-kind-creator = Creator")),
+        ui.paragraph(Text(person.name) if person.name else tr(t"creator-page-fallback-name = Creator")),
+        ui.action_row(
+            ui.routed_action(
+                tr(t"library-open-creator = Creator page"),
+                CreatorPage.open.custom_id(public_id=person.id),
+                key=f"creator-{person.id}",
+            )
+        ),
+    ).unbreakable()

@@ -3653,11 +3653,21 @@ library-changed = Your account changed. Reopen Saved builds.
 
 library-code = Collection ID · { $collection_id }
 
+library-collection-empty = Nothing saved here yet.
+
 library-collections = Collections
 
 library-empty = No builds saved here yet.
 
+library-entry-unavailable = No longer available
+
 library-invalid = Enter a collection link or ID.
+
+library-kind-creator = Creator
+
+library-kind-record = Record
+
+library-kind-tag = Tag
 
 library-link = Anyone with the link
 
@@ -3666,6 +3676,8 @@ library-loading = Loading collection…
 library-new = New collection
 
 library-no-collections = You have no collections yet.
+
+library-open-creator = Creator page
 
 library-private = Only me
 
@@ -3682,6 +3694,8 @@ library-searches = Saved searches
 library-share = Share link
 
 library-sharing = Who can open it?
+
+library-tag-builds = Browse builds
 
 library-title = Name
 

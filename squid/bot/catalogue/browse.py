@@ -17,10 +17,10 @@ from squid.bot.catalogue.build_label import build_label, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.build_review import BuildReview
 from squid.bot.catalogue.discovery import similar_builds
-from squid.bot.catalogue.library import SaveBuildScreen
 from squid.bot.catalogue.record_browser import record_browser
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.catalogue.rows import RECORD_MARKER, build_row
+from squid.bot.catalogue.save_build import SaveBuildScreen
 from squid.bot.catalogue.schematics.tools import BuildSchematics
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.filters import CatalogueSearch, GuidedSearch

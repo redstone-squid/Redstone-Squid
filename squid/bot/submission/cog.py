@@ -15,8 +15,9 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
-from squid.bot.catalogue.library import LibraryScreen, SaveBuildScreen
+from squid.bot.catalogue.library import LibraryScreen
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
+from squid.bot.catalogue.save_build import SaveBuildScreen
 from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_target_context
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.errors import handle_context_error
