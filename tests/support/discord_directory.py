@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from squid.core.settings.application.discord import (
     ChannelType,
     DiscordChannel,
+    DiscordGuild,
     DiscordRole,
     DiscordUnavailableError,
     DiscordUser,
@@ -25,6 +26,10 @@ class FakeDirectory:
     def _require(self) -> None:
         if not self.available:
             raise DiscordUnavailableError
+
+    async def guild(self, guild_id: int) -> DiscordGuild | None:
+        self._require()
+        return DiscordGuild(OWNER_GUILD, "Redstone Squid", (REDSTONER,)) if guild_id == OWNER_GUILD else None
 
     async def guild_channels(self, guild_id: int) -> Sequence[DiscordChannel]:
         self._require()

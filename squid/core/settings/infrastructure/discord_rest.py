@@ -9,6 +9,7 @@ from discord.errors import DiscordException, Forbidden, NotFound
 from squid.core.settings.application.discord import (
     ChannelType,
     DiscordChannel,
+    DiscordGuild,
     DiscordRole,
     DiscordUnavailableError,
     DiscordUser,
@@ -36,15 +37,18 @@ class DiscordRestDirectory:
     def __init__(self, client: RestOnlyClient) -> None:
         self._client = client
 
+    async def guild(self, guild_id: int) -> DiscordGuild | None:
+        payload = await self._request(self._client.http.get_guild(guild_id, with_counts=False))
+        if payload is None:
+            return None
+        return DiscordGuild(id=guild_id, name=str(payload["name"]), roles=_roles(payload.get("roles")))
+
     async def guild_channels(self, guild_id: int) -> Sequence[DiscordChannel]:
         payload = await self._request(self._client.http.get_all_guild_channels(guild_id))
         return [_channel(item) for item in sorted(payload or (), key=lambda item: int(item.get("position", 0)))]
 
     async def guild_roles(self, guild_id: int) -> Sequence[DiscordRole]:
-        payload = await self._request(self._client.http.get_roles(guild_id))
-        # Discord lists roles lowest first; pickers show the highest first, as Discord's own UI does.
-        ordered = sorted(payload or (), key=lambda item: int(item.get("position", 0)), reverse=True)
-        return [DiscordRole(id=int(item["id"]), name=str(item["name"])) for item in ordered]
+        return _roles(await self._request(self._client.http.get_roles(guild_id)))
 
     async def channel(self, channel_id: int) -> DiscordChannel | None:
         payload = await self._request(self._client.http.get_channel(channel_id))
@@ -65,6 +69,12 @@ class DiscordRestDirectory:
             return None
         except (DiscordRestClosedError, DiscordException, TimeoutError, aiohttp.ClientError, OSError) as error:
             raise DiscordUnavailableError from error
+
+
+def _roles(payload: Any) -> tuple[DiscordRole, ...]:
+    """Put the highest role first, as Discord's own UI does."""
+    ordered = sorted(payload or (), key=lambda item: int(item.get("position", 0)), reverse=True)
+    return tuple(DiscordRole(id=int(item["id"]), name=str(item["name"])) for item in ordered)
 
 
 def _channel(payload: Any) -> DiscordChannel:

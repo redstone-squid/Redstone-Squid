@@ -6,11 +6,13 @@ not store a role ID in a channel field. Discord is reached through
 `DiscordDirectory`, so the same checks run in every process that has a bot token.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from typing import Protocol
 
+from squid.core.cache import TtlCache
 from squid.core.errors import ServiceUnavailableError
 from squid.core.i18n import tr
 from squid.core.settings.domain.runtime import RUNTIME_FIELDS, DiscordKind, RuntimeSettings
@@ -43,6 +45,15 @@ class DiscordRole:
 
 
 @dataclass(frozen=True, slots=True)
+class DiscordGuild:
+    """A server and its roles, highest first."""
+
+    id: int
+    name: str
+    roles: tuple[DiscordRole, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class DiscordUser:
     id: int
     name: str
@@ -57,6 +68,10 @@ class DiscordUnavailableError(ServiceUnavailableError):
 
 class DiscordDirectory(Protocol):
     """Discord reads the bot can make. Each raises DiscordUnavailableError when Discord cannot answer."""
+
+    async def guild(self, guild_id: int) -> DiscordGuild | None:
+        """Return a guild the bot is in, or None."""
+        ...
 
     async def guild_channels(self, guild_id: int) -> Sequence[DiscordChannel]: ...
 
@@ -79,6 +94,26 @@ class RuntimeDiscordReferences:
     def __init__(self, directory: DiscordDirectory | None, *, owner_guild_id: int | None) -> None:
         self._directory = directory
         self._owner_guild_id = owner_guild_id
+        self._guilds: TtlCache[int, DiscordGuild | None] = TtlCache(ttl_seconds=60)
+
+    @property
+    def owner_guild_id(self) -> int | None:
+        return self._owner_guild_id
+
+    async def guilds(self, guild_ids: Collection[int]) -> Mapping[int, DiscordGuild]:
+        """Name guilds and their roles, leaving out those the bot cannot see or Discord cannot answer for."""
+        directory = self._directory
+        if directory is None:
+            return {}
+        guilds: dict[int, DiscordGuild] = {}
+        for guild_id in guild_ids:
+            try:
+                guild = await self._guilds.get(guild_id, partial(directory.guild, guild_id))
+            except DiscordUnavailableError:
+                break
+            if guild is not None:
+                guilds[guild_id] = guild
+        return guilds
 
     async def channels(self) -> Sequence[DiscordChannel]:
         """List the owner guild's channels, in Discord's order."""

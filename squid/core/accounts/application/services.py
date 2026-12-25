@@ -435,6 +435,13 @@ class AccountService:
         async with self._uow_factory() as uow:
             return await uow.accounts.public_ids_for(account_ids)
 
+    async def staff_names(self, account_ids: Collection[int]) -> dict[int, str]:
+        """Name accounts even when their profile is hidden. Only show the result to staff."""
+        if not account_ids:
+            return {}
+        async with self._uow_factory() as uow:
+            return await uow.accounts.staff_names_for(account_ids)
+
     async def get_creator_profile(self, public_id: UUID) -> CreatorProfile | None:
         """Return a public creator profile, following permanent merge redirects."""
         async with self._uow_factory() as uow:

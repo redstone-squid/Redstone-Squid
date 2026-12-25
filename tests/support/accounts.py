@@ -271,6 +271,9 @@ class FakeAccountRepository:
             if account.public_account_id in public_ids and account.deleted_at is None
         }
 
+    async def staff_names_for(self, account_ids: Collection[int]) -> dict[int, str]:
+        return {}
+
     async def public_ids_for(self, account_ids: Collection[int]) -> dict[int, UUID]:
         return {
             account_id: account.public_account_id

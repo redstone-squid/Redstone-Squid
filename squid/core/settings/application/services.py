@@ -10,9 +10,14 @@ from squid.core.catalogue.domain.baseline import BaselinePreferences, TitleBasel
 from squid.core.errors import ValidationError
 from squid.core.i18n import SUPPORTED_LOCALES
 from squid.core.permissions.application.services import PermissionService
-from squid.core.permissions.domain.catalogue import SETTINGS_RUNTIME_EDIT, SETTINGS_RUNTIME_VIEW
+from squid.core.permissions.domain.catalogue import (
+    PERM_SUBJECT_INSPECT,
+    SETTINGS_RUNTIME_EDIT,
+    SETTINGS_RUNTIME_VIEW,
+)
 from squid.core.settings.application.discord import (
     DiscordChannel,
+    DiscordGuild,
     DiscordRole,
     RuntimeDiscordReferences,
 )
@@ -143,6 +148,15 @@ class SettingsService:
         """List the roles runtime settings can pick from. Raises DiscordUnavailableError."""
         await self._permissions.require(self._actor, SETTINGS_RUNTIME_VIEW)
         return await self._discord.roles()
+
+    @property
+    def owner_guild_id(self) -> int | None:
+        return self._discord.owner_guild_id
+
+    async def discord_guilds(self, guild_ids: Collection[int]) -> Mapping[int, DiscordGuild]:
+        """Name guilds and their roles for permission administrators; unreadable guilds are left out."""
+        await self._permissions.require(self._actor, PERM_SUBJECT_INSPECT)
+        return await self._discord.guilds(guild_ids)
 
     async def guild_snapshot(self, guild_id: int) -> tuple[GuildSettings, int]:
         async with self._uow_factory() as uow:

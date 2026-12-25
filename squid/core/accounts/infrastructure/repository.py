@@ -687,6 +687,9 @@ class PostgresAccountRepository:
         )
         return {account_id: public_id for account_id, public_id in rows}
 
+    async def staff_names_for(self, account_ids: Collection[int]) -> dict[int, str]:
+        return await account_names(self._active_session(), account_ids, private=True)
+
     @staticmethod
     async def _account_for_public_id(session: AsyncSession, public_id: uuid.UUID) -> Account | None:
         # A deleted account keeps its row and public ID, but no longer answers to it.
