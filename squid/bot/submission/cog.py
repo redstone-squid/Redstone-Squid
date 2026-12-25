@@ -15,14 +15,13 @@ from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
 from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
-from squid.bot.catalogue.library import LibraryScreen
+from squid.bot.catalogue.library import LibraryScreen, open_saved_search
 from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.save_build import SaveBuildScreen
 from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_target_context
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import open_submission_form, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
@@ -46,20 +45,6 @@ from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
-
-
-router = AppRoutes()
-
-
-@router.route("/saved-search/{identifier}")
-async def open_saved_search(request: AppRequest, identifier: int) -> BuildBrowseScreen:
-    actor = await request.client.actors.resolve(request, refresh=True)
-    follows = await request.client.application_for(actor).notifications.subscriptions()
-    for follow in follows:
-        if follow.id == identifier and follow.search_query:
-            return await BuildBrowseScreen.create_search(request, query=follow.search_query)
-    search = request.mention("search")
-    raise ScreenUnavailable(tr(t"library-query-gone = That search is no longer saved. Run it again with {search}."))
 
 
 class SearchModeChoice(StrEnum):

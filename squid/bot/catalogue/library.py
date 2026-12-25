@@ -16,7 +16,7 @@ from squid.bot.catalogue.discovery import build_entry, open_build
 from squid.bot.catalogue.save_build import NEW_COLLECTION, acting, collection_settings
 from squid.bot.frame import ScreenFrame
 from squid.bot.page_source import PageSource
-from squid.bot.routes import AppContent, AppNode, AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.collections.models import CollectionVisibility
@@ -33,10 +33,22 @@ from squid.core.errors import ValidationError
 from squid.runtime import BotApplication
 from squid_i18n import Text
 from squid_ui.ext.discord import ResponseSpec, Screen, SubmitEvent
-from squid_ui.routing import RouteRef
+
+router = AppRoutes()
 
 # Longer notes may continue on the next page; a message holds 4,000 characters in all.
 _WHOLE_NOTE_LIMIT = 1000
+
+
+@router.route("/saved-search/{identifier}")
+async def open_saved_search(request: AppRequest, identifier: int) -> BuildBrowseScreen:
+    actor = await request.client.actors.resolve(request, refresh=True)
+    follows = await request.client.application_for(actor).notifications.subscriptions()
+    for follow in follows:
+        if follow.id == identifier and follow.search_query:
+            return await BuildBrowseScreen.create_search(request, query=follow.search_query)
+    search = request.mention("search")
+    raise ScreenUnavailable(tr(t"library-query-gone = That search is no longer saved. Run it again with {search}."))
 
 
 class LibraryScreen(Screen[None, Any, RedstoneSquid]):
@@ -124,7 +136,7 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                     ui.action_row(
                         ui.action(
                             truncate_display_text(query, 75),
-                            RouteRef(f"ui:/saved-search/{identifier}"),
+                            open_saved_search.to(identifier=identifier),
                             key=f"search-{identifier}",
                         )
                     )
