@@ -11,7 +11,7 @@ from typing import Literal, Self, override
 import discord
 
 import squid_ui as ui
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.ui import tr
@@ -101,7 +101,7 @@ class AttachmentReview(Screen[None]):
             )
         failures = build.extra_info.get("attachment_failures", [])
         build_id = build.id
-        label = build_label(build)
+        label = build_reference(build)
         nodes: list[ScreenNode] = [
             ui.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}"))
         ]

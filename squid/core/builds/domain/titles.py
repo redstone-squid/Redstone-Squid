@@ -7,7 +7,7 @@ from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.expansion_titles import OpeningTitle
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.catalogue.domain import DoorCategory, ExtenderCategory, FormattedTitle, RulesTitleFormatter, TitleTag
-from squid.core.catalogue.domain.titles import OPENING_FORMULAS_NOTE, TitleTerm
+from squid.core.catalogue.domain.titles import TitleTerm
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.domain.official import Expansion, Trait
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -82,13 +82,8 @@ def format_build_category(build: Build) -> FormattedTitle:
                     animated_restrictions=tuple(terms["animated_restrictions"]),
                     size=opening.size,
                     expansion=expansion,
-                    expansion_note=(
-                        OPENING_FORMULAS_NOTE
-                        if opening.has_formula_details
-                        else f"{opening.even_parameter} even"
-                        if opening.even_parameter
-                        else None
-                    ),
+                    expansion_note=f"{opening.even_parameter} even" if opening.even_parameter else None,
+                    opening=opening.formulas,
                     types=patterns,
                     orientation=build.orientation or "Door*",
                     component_restrictions=components,

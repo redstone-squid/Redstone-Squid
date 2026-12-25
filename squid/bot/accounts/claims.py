@@ -151,7 +151,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                         key=str(credit.credit_id),
                         description=truncate_display_text(
                             credit.given_name
-                            or ("" if credit.catalogue_name is None else credit.catalogue_name.inline),
+                            or ("" if credit.catalogue_name is None else credit.catalogue_name.reference),
                             100,
                         )
                         or None,

@@ -42,6 +42,7 @@ class BaselineRestriction:
             return CatalogueName(
                 FormalHeading(omit(name.formal.first_line), omit(name.formal.second_line or "") or None),
                 omit(name.inline),
+                name.opening,
             )
 
         def insert(line: str) -> str:
@@ -50,7 +51,7 @@ class BaselineRestriction:
             return f"{self.opposite} {line}"
 
         return CatalogueName(
-            FormalHeading(insert(name.formal.first_line), name.formal.second_line), insert(name.inline)
+            FormalHeading(insert(name.formal.first_line), name.formal.second_line), insert(name.inline), name.opening
         )
 
 

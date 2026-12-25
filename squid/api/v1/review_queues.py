@@ -397,7 +397,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     return CatalogueIssue(
         id=build_id,
         revision=build.revision,
-        title=build.catalogue_name.inline,
+        title=build.catalogue_name.reference,
         description=build.description,
         credits=list(build.creators_ign),
         timings={field: ticks for field, ticks, _ in build.timings()},

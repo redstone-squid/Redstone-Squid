@@ -225,7 +225,7 @@ def _record_entry(record_id: int, record: CollectionRecord) -> AppNode:
     if record.deciding_value is not None:
         lines.append(Text(record.deciding_value.display))
     for holder in shown:
-        name = f"#{holder.build_id} {holder.given_name or holder.catalogue_name.inline}"
+        name = f"#{holder.build_id} {holder.given_name or holder.catalogue_name.reference}"
         creators = ", ".join(creator.name for creator in holder.creators)
         lines.append(Text(truncate_display_text(" · ".join(filter(None, (name, creators))), 180)))
     if (remaining := len(holders) - HOLDER_LIMIT) > 0:

@@ -8,7 +8,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
 from squid.core.builds.application import BuildQueryService
@@ -88,7 +88,7 @@ class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
                     tr(t"build-report-sent = Thanks. Moderators will look at your report."), tone=ui.Tone.SUCCESS
                 ),
             )
-        title = build_label(self.build).resolve()
+        title = build_reference(self.build).resolve()
         note = ui.forms.TextAreaField(
             key="note",
             label=tr(t"build-report-note = Anything moderators should know?"),
@@ -211,7 +211,7 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[_Node, ...]:
-        title = build_label(self.build).resolve()
+        title = build_reference(self.build).resolve()
         catalogue = self.build.release_catalogue
         works = ", ".join(map(str, self.build.version_ranges))
         fails = ", ".join(

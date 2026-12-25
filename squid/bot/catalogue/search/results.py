@@ -9,7 +9,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import MAX_CATALOGUE_PAGE_SIZE
-from squid.bot.catalogue.build_label import build_count, build_label, build_subtitle
+from squid.bot.catalogue.build_label import build_count, build_label, build_reference, build_subtitle
 from squid.bot.catalogue.build_records import history_action, measurements_text
 from squid.bot.catalogue.record_display import BuildOpener, RecordResults, record_result_line
 from squid.bot.catalogue.rows import RECORD_MARKER, build_row, catalogue_row
@@ -625,7 +625,7 @@ def _excerpt(match: FieldMatch) -> Text:
 def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
     lines: list[Text] = []
     for holder in hit.holders:
-        line = build_row(holder.build_id, build_label(holder))
+        line = build_row(holder.build_id, build_reference(holder))
         if holder.creators:
             line += " · " + ", ".join(creator.name for creator in holder.creators)
         lines.append(line)
@@ -636,7 +636,7 @@ def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
 
 def _hit_label(hit: SearchHit) -> Text:
     if isinstance(hit, BuildSearchHit):
-        return build_label(hit)
+        return build_reference(hit)
     return Text(hit.catalogue_name.inline if isinstance(hit, RecordSearchHit) else hit.title)
 
 

@@ -20,6 +20,7 @@ from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_ui.ext.discord.testing import stage
+from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 
@@ -126,9 +127,7 @@ async def test_without_resolve_permission_reports_are_read_only() -> None:
 
 
 async def test_a_record_report_lists_every_holder_and_links_the_record() -> None:
-    holders = [
-        SimpleNamespace(catalogue_name=SimpleNamespace(inline=name)) for name in ("Fast 2x2 Door", "Slim 2x2 Door")
-    ]
+    holders = [SimpleNamespace(catalogue_name=catalogue_name(name)) for name in ("Fast 2x2 Door", "Slim 2x2 Door")]
     record = SimpleNamespace(
         record_id=40,
         edition="Java",

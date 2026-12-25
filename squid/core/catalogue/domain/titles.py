@@ -17,7 +17,7 @@ from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.tags.domain.official import Expansion, Trait
 from squid.core.tags.official import OFFICIAL_TAGS
-from squid_i18n import current_localization
+from squid_i18n import Text, current_localization
 
 
 class TitleSection(StrEnum):
@@ -36,6 +36,40 @@ class TitleSection(StrEnum):
     FIXED_NOUN = "fixed_noun"
     COMPONENT = "component"
     MISCELLANEOUS = "miscellaneous"
+
+
+@dataclass(frozen=True, slots=True)
+class OpeningConfiguration:
+    """One configuration's opening as the submitter's formula, such as `(2n+1) x 3`."""
+
+    formula: str
+    label: str | None = None
+    condition: str | None = None
+    """When the formula applies, such as `n mod 2 = 0`."""
+
+
+@dataclass(frozen=True, slots=True)
+class ComplexOpening:
+    """An expandable opening that a title is too short to state.
+
+    Titles leave the size out, so screens show this beside or under them.
+    """
+
+    term: str
+    """The title's word for the expansion, such as `Expandable`, in the reader's language."""
+    configurations: tuple[OpeningConfiguration, ...]
+    """Empty when the submitter only described the opening in words."""
+
+    def summary(self) -> Text:
+        """The formula if it is short, otherwise only how many there are or that it is complex."""
+        match self.configurations:
+            case (OpeningConfiguration(formula=formula),) if len(formula) <= 40:
+                return Text(formula)
+            case (_, _, *_):
+                count = len(self.configurations)
+                return tr(t"catalogue-opening-configurations = {count} configurations")
+            case _:
+                return tr(t"catalogue-opening-complex = complex size")
 
 
 class TitleDiagnosticCode(StrEnum):
@@ -71,6 +105,8 @@ class TitleToken:
     tag_id: int | None = None
     translations: tuple[tuple[str, str], ...] = ()
     tag_key: str | None = None
+    opening: tuple[OpeningConfiguration, ...] | None = None
+    """On an expansion term, the opening's formulas when the title cannot state its size."""
 
     def __post_init__(self) -> None:
         if not self.value.strip():
@@ -103,12 +139,11 @@ class TitleToken:
             if match[2] == "wide":
                 return tr(t"catalogue-title-wide = {number} wide").resolve()
             return tr(t"catalogue-title-high = {number} high").resolve()
-        if self.section is TitleSection.MISCELLANEOUS:
-            if self.value == OPENING_FORMULAS_NOTE:
-                return tr(t"catalogue-title-opening-formulas = see opening formulas").resolve()
-            if match := re.fullmatch(r"([a-zA-Z]\w{0,3}) even", self.value):
-                parameter = match[1]
-                return tr(t"catalogue-title-even = {parameter} even").resolve()
+        if self.section is TitleSection.MISCELLANEOUS and (
+            match := re.fullmatch(r"([a-zA-Z]\w{0,3}) even", self.value)
+        ):
+            parameter = match[1]
+            return tr(t"catalogue-title-even = {parameter} even").resolve()
         # Orientation and size words are grammar, even where a tag alias spells the same word.
         if self.section not in {TitleSection.ORIENTATION, TitleSection.SIZE} and (
             tag := OFFICIAL_TAGS.named(self.value)
@@ -152,6 +187,13 @@ class CatalogueName:
 
     formal: FormalHeading
     inline: str
+    opening: ComplexOpening | None = None
+    """The opening of a door whose title leaves out its size."""
+
+    @property
+    def reference(self) -> str:
+        """The one-line name with any complex opening, for plain text that has no room for a second line."""
+        return self.inline if self.opening is None else f"{self.inline}, {self.opening.summary().resolve()}"
 
     def without_criterion(self, criterion: str) -> CatalogueName:
         """Drop a record name's leading criterion term, leaving its category's name."""
@@ -159,6 +201,7 @@ class CatalogueName:
         return CatalogueName(
             FormalHeading(self.formal.first_line.removeprefix(term), self.formal.second_line),
             self.inline.removeprefix(term),
+            self.opening,
         )
 
     def distinct(self, given_name: str | None) -> str | None:
@@ -193,15 +236,21 @@ type TitleTerm = TitleTag | str
 """A resolved tag, or a name that matched no tag and is shown as written."""
 
 
+class StoredOpening(TypedDict):
+    formula: str
+    label: str | None
+    condition: str | None
+
+
 class StoredTitleTerm(TypedDict):
     tag_id: NotRequired[int]
     translations: NotRequired[dict[str, str]]
     section: str
     value: str
+    opening: NotRequired[list[StoredOpening]]
 
 
 _SUBTITLE_SECTIONS = {TitleSection.COMPONENT, TitleSection.MISCELLANEOUS, TitleSection.ELIGIBILITY}
-OPENING_FORMULAS_NOTE = "see opening formulas"
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +267,11 @@ class FormattedTitle:
             part: StoredTitleTerm = {"section": token.section.value, "value": token.value}
             if token.tag_id is not None:
                 part.update(tag_id=token.tag_id, translations=dict(token.translations))
+            if token.opening is not None:
+                part["opening"] = [
+                    {"formula": item.formula, "label": item.label, "condition": item.condition}
+                    for item in token.opening
+                ]
             parts.append(part)
         return parts
 
@@ -234,6 +288,9 @@ class FormattedTitle:
                     section,
                     tag_id=part.get("tag_id"),
                     translations=tuple(part.get("translations", {}).items()),
+                    opening=tuple(OpeningConfiguration(**item) for item in part["opening"])
+                    if "opening" in part
+                    else None,
                 )
             )
         return cls(tuple(heading), tuple(subtitle))
@@ -290,7 +347,14 @@ class FormattedTitle:
         return CatalogueName(
             FormalHeading(line("", ""), listed((*components, *qualifiers)) or None),
             line(sections.get(TitleSection.COMPONENT, ""), notes),
+            self._opening(),
         )
+
+    def _opening(self) -> ComplexOpening | None:
+        for token in self.title_tokens:
+            if token.opening is not None:
+                return ComplexOpening(token.label(), token.opening)
+        return None
 
     def for_edition(self, edition: str) -> FormattedTitle:
         """Name the edition whose records this category belongs to."""
@@ -353,7 +417,8 @@ class FormattedTitle:
         if qualifiers:
             words.append(f"({', '.join(term.value for term in qualifiers)})")
         subtitle = ", ".join(term.value for term in (*components, *qualifiers))
-        return CatalogueName(FormalHeading(" ".join([*prefix, *category]), subtitle or None), " ".join(words))
+        formal = FormalHeading(" ".join([*prefix, *category]), subtitle or None)
+        return CatalogueName(formal, " ".join(words), self._opening())
 
 
 @dataclass(frozen=True, slots=True)
@@ -361,6 +426,7 @@ class DoorCategory:
     """Facts used by the piston-door title grammar.
 
     `expansion` is how far the door expands, which may be inferred rather than assigned.
+    `opening` holds its formulas when `size` cannot express them.
     """
 
     wiring_restrictions: tuple[TitleTerm, ...]
@@ -373,6 +439,7 @@ class DoorCategory:
     trapdoor_placement: TrapdoorPlacement | None = None
     expansion: Expansion | None = None
     expansion_note: str | None = None
+    opening: tuple[OpeningConfiguration, ...] | None = None
     record_opening: bool = False
 
 
@@ -424,9 +491,11 @@ class RulesTitleFormatter:
             declared = OFFICIAL_TAGS.expansion(category.expansion)
             term = next((token for token in wiring if token.tag_key == declared.key), None)
             expansion = (
-                replace(term, section=TitleSection.EXPANSION)
-                if term
-                else _fixed_token(declared.name, TitleSection.EXPANSION),
+                replace(
+                    term or _fixed_token(declared.name, TitleSection.EXPANSION),
+                    section=TitleSection.EXPANSION,
+                    opening=category.opening,
+                ),
             )
             wiring = tuple(token for token in wiring if token.tag_key not in OFFICIAL_TAGS.expansion_keys)
         animated = self._terms(category.animated_restrictions, TitleSection.ANIMATED, diagnostics)

@@ -9,7 +9,7 @@ from typing import Any, Self, override
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
-from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.catalogue.discovery import open_build
 from squid.bot.frame import ScreenFrame
 from squid.bot.navigation.screen_input import COMPARE
@@ -117,7 +117,9 @@ class HistoryScreen(Screen[None, Any, Any]):
             lines = []
             for holder in group:
                 creators = ", ".join(creator.name for creator in holder.creators)
-                name = f"#{holder.build_id} {build_label(holder).resolve()}" + (f" · {creators}" if creators else "")
+                name = f"#{holder.build_id} {build_reference(holder).resolve()}" + (
+                    f" · {creators}" if creators else ""
+                )
                 lines.append(truncate_display_text(name, 240))
             opens = ui.actions(
                 *(
@@ -339,7 +341,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             for holder in holders:
                 build_id = holder.build_id
                 same = build_id == self.build_id
-                label = holder.given_name or (holder.catalogue_name.inline if holder.catalogue_name else "")
+                label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
                 name = truncate_display_text(f"#{build_id} {label}", 200)
                 lines: list[ui.TextLike] = [tr(t"record-result-holder = Holder {name}")]
                 if holder.deltas and not shared:
@@ -453,7 +455,7 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
     def render(self) -> ScreenFrame[AppRequest]:
         ui.provide(widgets.navigation.current, self.navigation)
         preview = self.content.preview
-        name = preview.catalogue_name.inline if preview.catalogue_name else ""
+        name = preview.catalogue_name.reference if preview.catalogue_name else ""
         return ScreenFrame(
             title=None if self.content.comparison else f"#{self.content.build_id} {name}", body=self.content
         )

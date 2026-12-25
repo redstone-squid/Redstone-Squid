@@ -11,7 +11,7 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
@@ -128,7 +128,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         group, build, record = case.group, case.build, case.record
         nodes: list[_Node] = []
         if build is not None:
-            title = build_label(build, formal=True).resolve()
+            title = build_reference(build, formal=True).resolve()
             nodes.append(ui.heading(tr(t"report-inbox-build = {title}"), level=3))
             nodes.append(ui.paragraph(_summary(group)))
         else:
@@ -302,7 +302,7 @@ def _record_summary(group: ReportGroup, record: PublicRecordDetail) -> list[_Nod
     if record.holder_builds:
         lines = []
         for build in record.holder_builds:
-            holder = build.catalogue_name.inline
+            holder = build.catalogue_name.reference
             lines.append(tr(t"report-inbox-holder = Held by {holder}"))
         nodes.append(ui.paragraph(Text.join("\n", lines)).truncate())
     return nodes

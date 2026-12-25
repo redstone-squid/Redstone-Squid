@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, final, override
 import discord
 
 import squid_ui as ui
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
@@ -124,7 +124,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                         # The build changed after review began, which closes this vote; its card stops
                         # describing a revision nobody can see any more.
                         card = ui.section(
-                            ui.paragraph(ui.md(t"**{build_label(build)}**")),
+                            ui.paragraph(ui.md(t"**{build_reference(build)}**")),
                             ui.note(
                                 tr(
                                     t"build-review-superseded = The build changed after this review started, so the vote was closed."

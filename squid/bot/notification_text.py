@@ -1,5 +1,6 @@
 """Shared notification summaries and details for DMs and the inbox."""
 
+import squid_ui as ui
 from squid.core.conversations.domain import EventKind
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
@@ -14,11 +15,11 @@ _EXCERPT = 1000
 _RECORDS_SHOWN = 3
 
 
-def _build_name(build: NotifiedBuild) -> Text:
+def _build_name(build: NotifiedBuild, *, opening: bool) -> Text:
     if build.given_name is not None:
         return Text(build.given_name)
     if build.catalogue_name is not None:
-        return Text(build.catalogue_name.inline)
+        return Text(build.catalogue_name.reference if opening else build.catalogue_name.inline)
     build_id = build.id
     return tr(t"notifications-build-number = Build #{build_id!s}")
 
@@ -36,9 +37,14 @@ def _record_event(message: NotificationMessage) -> Text:
     return tr(t"notifications-record-gained = New record")
 
 
-def notification_summary(message: NotificationMessage) -> Text:
-    """Say what happened, then to what, so a label cut to Discord's limit keeps the news."""
-    build = tr(t"notifications-build = A build") if message.build is None else _build_name(message.build)
+def notification_summary(message: NotificationMessage, *, opening: bool = True) -> Text:
+    """Say what happened, then to what, so a label cut to Discord's limit keeps the news.
+
+    `opening` adds an opening too complex for the build's title.
+    """
+    build = (
+        tr(t"notifications-build = A build") if message.build is None else _build_name(message.build, opening=opening)
+    )
     match message.kind:
         case NotificationKind.BUILD_CONFIRMED:
             return tr(t"notifications-confirmed-summary = Approved: {build}")
@@ -103,7 +109,10 @@ def notification_details(message: NotificationMessage) -> Text:
     listed one per line, and gained ones add their holder's given name and frontier points.
     """
     listed = len(message.records) > 1
-    lines: list[Text] = [_record_event(message) if listed else notification_summary(message)]
+    lines: list[Text] = [_record_event(message) if listed else notification_summary(message, opening=False)]
+    named = message.build.catalogue_name if message.build and message.build.given_name is None else None
+    if not message.records and named and named.opening:
+        lines.append(ui.subtext(named.opening.summary()))
     if (entry := message.entry) is not None:
         if titles := [REASONS[code].title for code in entry.reasons if code in REASONS]:
             reasons = Text.join(", ", titles)

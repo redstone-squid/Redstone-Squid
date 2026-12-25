@@ -264,7 +264,7 @@ class DraftSchematicService:
         async with self._uow_factory() as uow:
             builds = await uow.builds.get_many(list({candidate.build_id for _, candidate in matches}))
             titles = {
-                build.id: build.catalogue_name.distinct(build.display_name) or build.catalogue_name.inline
+                build.id: build.catalogue_name.distinct(build.display_name) or build.catalogue_name.reference
                 for build in builds
             }
         matches.sort(key=lambda match: (match[1].rank, match[1].build_id))

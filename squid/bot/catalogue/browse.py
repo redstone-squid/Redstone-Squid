@@ -13,7 +13,7 @@ import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import CATALOGUE_PAGE_SIZE, MAX_CATALOGUE_PAGE_SIZE, build
 from squid.bot.catalogue.build_feedback import report_action, versions_action
-from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.catalogue.build_records import BuildRecordsScreen
 from squid.bot.catalogue.build_review import BuildReview
 from squid.bot.catalogue.discovery import similar_builds
@@ -1156,7 +1156,7 @@ class BuildCreatorsScreen(Screen[None, Any, RedstoneSquid]):
 
     @override
     def render(self) -> tuple[AppNode, ...]:
-        title = build_label(self.build).resolve()
+        title = build_reference(self.build).resolve()
         return (
             ui.heading(tr(t"build-creators-heading = Creators of {title}")),
             credit_choices(self.build.credits, self.owners),
@@ -1235,7 +1235,7 @@ def _has_or(expression: QueryExpression) -> bool:
 
 def _build_label(build: Build | CatalogueBuildRow) -> str:
     """A plain-text label for selection menus, which cannot show the title's Markdown."""
-    name = build_label(build).resolve()
+    name = build_reference(build).resolve()
     return truncate_display_text(f"#{build.id} {name}", 100)
 
 

@@ -62,12 +62,27 @@ def build_label(
 
 
 def build_subtitle(build: LabelledBuild, *, render_name: Callable[[str], Text] = Text) -> Text | None:
-    """The inline catalogue name for the line under a creator's name, or None when that name is absent.
+    """The line under a build's label: what its catalogue name adds.
 
-    Screens about a build show it; record rows leave it out because the record names the category.
+    A creator's name is followed by the catalogue name, and a catalogue name by any opening too
+    complex for it. Record rows leave this out because the record names the category.
     """
     name = build.catalogue_name
-    return render_name(name.inline) if _given_name(build, name) else None
+    opening = name.opening.summary() if name.opening else None
+    if not _given_name(build, name):
+        return opening
+    title = render_name(name.inline)
+    return Text(t"{title}, {opening}") if opening else title
+
+
+def build_reference(build: LabelledBuild, *, formal: bool = False) -> Text:
+    """`build_label` with any complex opening after a comma, where no subtitle can follow."""
+    label = build_label(build, formal=formal)
+    name = build.catalogue_name
+    if name.opening is None or _given_name(build, name):
+        return label
+    opening = name.opening.summary()
+    return Text(t"{label}, {opening}")
 
 
 def _given_name(build: LabelledBuild, name: CatalogueName) -> str | None:

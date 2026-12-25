@@ -17,7 +17,7 @@ from discord.ext.commands import Cog
 from whenever import Instant, TimeDelta
 
 import squid_ui as ui
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.errors import render_request_error
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import text_node, truncate_display_text
@@ -231,7 +231,7 @@ class CaseCog(Cog):
                 if isinstance(existing, discord.Thread):
                     return existing
         build = await application.build_queries.get(case.build_id)
-        name = _plain(build_label(build)) if build is not None else str(case.build_id)
+        name = _plain(build_reference(build)) if build is not None else str(case.build_id)
         lines = [
             _plain(
                 tr(t"case-forum-intro = Messages typed here are notes for staff. Use Reply to write to the submitter.")

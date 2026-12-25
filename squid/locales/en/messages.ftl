@@ -1413,6 +1413,8 @@ build-card-field-duplicate = Possible duplicate
 
 build-card-field-images = Images
 
+build-card-field-opening-formulas = Door size formula
+
 build-card-field-reported-dimensions = Reported dimensions
 
 build-card-field-sample-dimensions = Sample dimensions
@@ -1943,6 +1945,10 @@ catalogue-command-private = Only show the results to you, using your title prefe
 
 catalogue-command-private-name = private
 
+catalogue-opening-complex = complex size
+
+catalogue-opening-configurations = { $count } configurations
+
 catalogue-piston-extender-length = Piston extender length must be positive.
 
 catalogue-save-search = Save search
@@ -2060,8 +2066,6 @@ catalogue-title-line = { $criterion } { $edition } { $opposite } { $components }
 catalogue-title-list-join = { $left }, { $right }
 
 catalogue-title-notes = ({ $misc })
-
-catalogue-title-opening-formulas = see opening formulas
 
 catalogue-title-token-blank = A title token cannot be blank.
 

@@ -7,7 +7,7 @@ from typing import Any, Self, override
 import squid_ui as ui
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
-from squid.bot.catalogue.build_label import build_label, build_subtitle
+from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import start_variation
 from squid.bot.ui import truncate_display_text
@@ -106,7 +106,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         children: list[Node] = []
         for relative in self.relatives:
             source = self.build.predecessor_id == relative.id
-            label = build_label(relative)
+            label = build_reference(relative)
             creators = ", ".join(creator.name for creator in relative.creators)
             title = Text(t"#{relative.id!s} · {label}")
             if creators:

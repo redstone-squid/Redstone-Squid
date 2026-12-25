@@ -99,6 +99,20 @@ class ExpansionBranchFacts(ExpansionFact):
     completion_time: SourceText | None = None
     evidence: tuple[ExpansionEvidence, ...] = Field(default=(), max_length=64)
 
+    def opening_formula(self) -> str | None:
+        """The opening as the submitter's axis formulas, such as `(2n+1) x 3`, or None when none is known.
+
+        Compound formulas get parentheses, unknown axes show `?`, and a depth of 1 is left out.
+        """
+        axes = (self.opening_width, self.opening_height, self.opening_depth)
+        if not any(axes):
+            return None
+        shown = axes[:2] if self.opening_depth in (None, "1") else axes
+        return " \N{MULTIPLICATION SIGN} ".join(
+            "?" if axis is None else f"({axis})" if re.search(r".[-+−*/]", axis) else axis  # noqa: RUF001
+            for axis in shown
+        )
+
     def reported_build_dimensions(self) -> ExpansionBuildDimensions | None:
         """Read older branches whose evidence labels a dimension triple as Size."""
         if self.build_dimensions is not None or self.volume is None:

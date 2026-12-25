@@ -11,7 +11,7 @@ import discord
 import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.draft_intake import receive_attachments
@@ -51,7 +51,7 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
             return (
                 ui.note(tr(t"variation-created-account = Draft created. Reopen it from the Builds tab of {account}.")),
             )
-        label = build_label(self.build)
+        label = build_reference(self.build)
         identifier = self.build.id
         title = tr(t"variation-describe = Describe your changes")
         return (

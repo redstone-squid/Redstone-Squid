@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.submission.parse import format_dimensions
 from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
@@ -119,7 +119,7 @@ def render_build_edit(build: Build, target: BuildEditVoteTarget) -> ui.semantic.
     ]
     reason = (ui.quote(user_inline_text(target.comment)).truncate(),) if target.comment else ()
     return ui.section(
-        ui.paragraph(ui.md(t"**{build_label(build)}**")),
+        ui.paragraph(ui.md(t"**{build_reference(build)}**")),
         *reason,
         ui.paragraph(Text.join("\n", lines)).truncate(),
         title=tr(t"build-edit-vote-title = Proposed edit"),

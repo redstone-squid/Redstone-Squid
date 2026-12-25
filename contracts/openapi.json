@@ -67606,6 +67606,16 @@
           },
           "inline": {
             "type": "string"
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ComplexOpening"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -69034,6 +69044,25 @@
           "result"
         ],
         "title": "CompatibilityRun"
+      },
+      "ComplexOpening": {
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "configurations": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningConfiguration"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurations",
+          "term"
+        ],
+        "title": "ComplexOpening"
       },
       "ControlKind": {
         "type": "string",
@@ -76371,6 +76400,38 @@
           "terms"
         ],
         "title": "OpeningCondition"
+      },
+      "OpeningConfiguration": {
+        "properties": {
+          "formula": {
+            "type": "string"
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "formula"
+        ],
+        "title": "OpeningConfiguration"
       },
       "OpeningGrid": {
         "properties": {

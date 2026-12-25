@@ -12,6 +12,7 @@ from squid.core.builds.domain.expansion_math import (
     Junction,
     Polynomial,
 )
+from squid.core.catalogue.domain.titles import OpeningConfiguration
 
 type OpeningSample = tuple[int | None, int | None, int | None]
 
@@ -19,7 +20,8 @@ type OpeningSample = tuple[int | None, int | None, int | None]
 @dataclass(frozen=True, slots=True)
 class OpeningTitle:
     size: str = ""
-    has_formula_details: bool = False
+    formulas: tuple[OpeningConfiguration, ...] | None = None
+    """Every configuration's opening, when `size` cannot express what the submitter gave."""
     even_parameter: str | None = None
 
     @classmethod
@@ -43,7 +45,13 @@ class OpeningTitle:
         opening_texts = {
             (branch.opening_width, branch.opening_height, branch.opening_depth) for branch in expansion.branches
         }
-        has_details = bool(expansion.raw_description) or any(any(axes) for axes in opening_texts)
+        formulas = tuple(
+            OpeningConfiguration(formula, branch.label, branch.domain)
+            for branch in expansion.branches
+            if (formula := branch.opening_formula()) is not None
+        )
+        if not formulas and not expansion.raw_description:
+            formulas = None
         try:
             parser = ExpressionParser(tuple(parameter.name for parameter in expansion.parameters))
             openings = {
@@ -52,14 +60,14 @@ class OpeningTitle:
                 if w is not None and h is not None
             }
         except ExpressionError:
-            return cls(has_formula_details=has_details)
+            return cls(formulas=formulas)
         if len(openings) != 1 or any(w is None or h is None for w, h, _ in opening_texts):
-            return cls(has_formula_details=has_details)
+            return cls(formulas=formulas)
         (opening,) = openings
         w, h, d = opening
         rendered = tuple(_compact_axis(axis) for axis in opening)
         if any(value is None for value in rendered) or not any(axis.degree for axis in opening):
-            return cls(has_formula_details=has_details)
+            return cls(formulas=formulas)
         width_text, height_text, depth_text = rendered
         if depth_text == "1":
             if w.degree == 0:

@@ -770,6 +770,7 @@ export type CatalogueIssue = {
 export type CatalogueName = {
     formal: FormalHeading;
     inline: string;
+    opening?: ComplexOpening | null;
 };
 
 /**
@@ -1188,6 +1189,14 @@ export type CompatibilityRun = {
     result: CompatibilityResult;
     evidence: Array<CompatibilityEvidence>;
     only_on?: string | null;
+};
+
+/**
+ * ComplexOpening
+ */
+export type ComplexOpening = {
+    term: string;
+    configurations: Array<OpeningConfiguration>;
 };
 
 /**
@@ -3232,6 +3241,15 @@ export type OpeningCondition = {
         number
     ]>;
     sign: -1 | 0 | 1;
+};
+
+/**
+ * OpeningConfiguration
+ */
+export type OpeningConfiguration = {
+    formula: string;
+    label?: string | null;
+    condition?: string | null;
 };
 
 /**

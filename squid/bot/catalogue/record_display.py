@@ -6,7 +6,7 @@ from functools import partial
 from typing import override
 
 import squid_ui as ui
-from squid.bot.catalogue.build_label import build_label
+from squid.bot.catalogue.build_label import build_reference
 from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
@@ -38,7 +38,7 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> tuple[T
     holders = record.holders
     ids = record.holder_build_ids
     if len(ids) > 1:
-        names = {holder.build_id: build_label(holder) for holder in holders}
+        names = {holder.build_id: build_reference(holder) for holder in holders}
         rows = [
             Text(f"#{build_id} ") + names[build_id] if build_id in names else Text(f"#{build_id}")
             for build_id in ids[:HOLDER_LIMIT]

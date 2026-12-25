@@ -30,6 +30,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditRole
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
 from squid.core.builds.models import Build, Door
 from squid.core.i18n import tr
@@ -244,7 +245,7 @@ def build_card(
     iteration_note = user_inline_text(str(build.iteration_note))
     return ui.section(
         # A creator's name heads the card, so the whole catalogue name moves under it.
-        ui.note(_card_name(name.inline))
+        ui.note(_card_name(name.reference))
         if name.distinct(build.display_name)
         else ui.note(_card_name(heading.second_line))
         if heading.second_line
@@ -313,8 +314,35 @@ def _review_warnings(build: Build) -> Iterator[ui.semantic.Field]:
         )
 
 
+def _branch_context(expansion: DoorParameterization, index: int) -> str:
+    """Name the 1-based configuration and its condition before one of its values; empty for a lone plain one."""
+    branch = expansion.branches[index - 1]
+    label = branch.label or (
+        tr(t"build-card-configuration = Configuration {index}").resolve() if len(expansion.branches) > 1 else ""
+    )
+    context = " · ".join(part for part in (label, branch.domain) if part)
+    return f"{context}: " if context else ""
+
+
+def _evidence_field(title: Text, lines: Sequence[str]) -> ui.semantic.Field:
+    excerpt = [truncate_display_text(line, 100) for line in lines[:5]]
+    if (count := len(lines) - 5) > 0:
+        excerpt.append(tr(t"build-card-evidence-omitted = …and {count} more").resolve())
+    return ui.field(title, "\n".join(lines), fallbacks=("\n".join(excerpt),))
+
+
 def _performance(build: Build) -> Iterator[ui.semantic.Field]:
     parameterized = isinstance(build, Door) and build.parameterization is not None
+    if isinstance(build, Door) and build.parameterization is not None:
+        openings = [
+            _branch_context(build.parameterization, index) + formula
+            for index, branch in enumerate(build.parameterization.branches, start=1)
+            if (formula := branch.opening_formula()) is not None
+        ]
+        if raw := build.parameterization.raw_description:
+            openings.append(raw)
+        if openings:
+            yield _evidence_field(tr(t"build-card-field-opening-formulas = Door size formula"), openings)
     if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
         dimensions = f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"
         yield ui.field(
@@ -335,13 +363,7 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
         reported: list[str] = []
         volumes: list[str] = []
         for index, branch in enumerate(build.parameterization.branches, start=1):
-            label = branch.label or (
-                tr(t"build-card-configuration = Configuration {index}").resolve()
-                if len(build.parameterization.branches) > 1
-                else ""
-            )
-            context = " · ".join(part for part in (label, branch.domain) if part)
-            prefix = f"{context}: " if context else ""
+            prefix = _branch_context(build.parameterization, index)
             axes = branch.reported_build_dimensions()
             if axes is not None:
                 reported.append(
@@ -357,10 +379,7 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
             (tr(t"build-card-field-configuration-volumes = Configuration volumes"), volumes),
         ):
             if lines:
-                excerpt = [truncate_display_text(line, 100) for line in lines[:5]]
-                if (count := len(lines) - 5) > 0:
-                    excerpt.append(tr(t"build-card-evidence-omitted = …and {count} more").resolve())
-                yield ui.field(title, "\n".join(lines), fallbacks=("\n".join(excerpt),))
+                yield _evidence_field(title, lines)
 
     timings = tuple(build.timings())
     unit = TimeUnit.for_timings(ticks for _, ticks, _ in timings)
