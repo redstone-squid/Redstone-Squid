@@ -8,7 +8,7 @@ from uuid import UUID
 
 import squid_ui as ui
 from squid.bot.accounts.portfolio import PortfolioScreen
-from squid.bot.accounts.profile_render import alias_credit_label
+from squid.bot.accounts.profile_render import credited_names
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
@@ -141,11 +141,9 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         claims = builds.claims
         return (
             ui.section(
-                ui.paragraph(
-                    Text.join("\n", (alias_credit_label(name.name, name.build_count) for name in names))
-                    if names
-                    else tr(t"account-credits-none = No published build credits you yet.")
-                ),
+                ui.fallback(*map(ui.paragraph, credited_names(names)))
+                if names
+                else ui.paragraph(tr(t"account-credits-none = No published build credits you yet.")),
                 ui.paragraph(
                     tr(
                         t"account-claim-help = If your builds are credited to another name you used, "

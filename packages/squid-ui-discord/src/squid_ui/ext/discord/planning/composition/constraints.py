@@ -151,7 +151,7 @@ def constrain_offers[R](
                     LocalCapacityExceeded(identity, *issue) for issue in v2.collapsible_overflows(label, description)
                 )
             case EntityRealization(node=node) if offer.fragments is None:
-                errors = select_violations(resolve_select(node), component, identity)
+                errors = select_violations(resolve_select(node, component), component, identity)
             case SelectRealization(node=node):
                 # Shared select offers preserve each option across all cuts.
                 # A native extension can supply its own fragment constructor.
@@ -160,7 +160,7 @@ def constrain_offers[R](
                 paged = offer.region is not None and offer.region.max_units is not None
                 if offer.fragments is None or (paged and not custom) or component.select_options == 0:
                     context.work.consume(len(node.options))
-                    errors = select_violations(resolve_select(node), component, identity, paged=paged)
+                    errors = select_violations(resolve_select(node, component), component, identity, paged=paged)
             case TextSequenceRealization() if (
                 v2 is not None
                 and offer.region is not None

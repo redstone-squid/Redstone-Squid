@@ -4,10 +4,14 @@ Public rendering accepts the account service's already-filtered view. Private
 rendering can include the caller's hidden identities and avatar.
 """
 
+from collections.abc import Sequence
+
 import squid_ui as ui
+from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
 from squid.core.accounts.application.presentation import claimant_label
 from squid.core.accounts.domain import (
+    CreditedAlias,
     IdentityDetails,
     IdentityProvider,
     ProfileLink,
@@ -45,9 +49,18 @@ def identity_label(identity: AccountIdentity) -> Text:
     return md_tr(t"bot-profile-render-value = {provider} — {name}")
 
 
-def render_links(links: tuple[ProfileLink, ...]) -> Text:
-    """Render links as text links, one per line."""
-    return Text.join("\n", (text_link(link.label, link.url) for link in links))
+def links_field(links: tuple[ProfileLink, ...]) -> ui.semantic.Field:
+    """Show text links one per line; when space is short, long URLs leave only their labels, then all do."""
+    return ui.field(
+        tr(t"bot-profile-render-links = Links"),
+        Text.join("\n", (text_link(link.label, link.url) for link in links)),
+        fallbacks=(
+            Text.join(
+                "\n", (text_link(link.label, link.url) if len(link.url) <= 150 else link.label for link in links)
+            ),
+            Text.join("\n", (link.label for link in links)),
+        ),
+    )
 
 
 def own_profile_fields(profile: AccountProfile) -> list[ui.semantic.Field]:
@@ -56,7 +69,7 @@ def own_profile_fields(profile: AccountProfile) -> list[ui.semantic.Field]:
     if profile.pronouns:
         fields.append(ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
     if profile.links:
-        fields.append(ui.field(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
+        fields.append(links_field(profile.links))
     return fields
 
 
@@ -83,7 +96,7 @@ def public_profile_fields(profile: PublicCreatorProfile) -> list[ui.semantic.Fie
     if profile.pronouns:
         fields.append(ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
     if profile.links:
-        fields.append(ui.field(tr(t"bot-profile-render-links = Links"), render_links(profile.links)))
+        fields.append(links_field(profile.links))
     if profile.identities:
         fields.append(
             ui.field(
@@ -92,12 +105,8 @@ def public_profile_fields(profile: PublicCreatorProfile) -> list[ui.semantic.Fie
             )
         )
     if profile.aliases:
-        fields.append(
-            ui.field(
-                tr(t"bot-profile-render-creator-credit = Creator credit"),
-                Text.join("\n", (alias_credit_label(alias.name, alias.build_count) for alias in profile.aliases)),
-            )
-        )
+        full, short = credited_names(profile.aliases)
+        fields.append(ui.field(tr(t"bot-profile-render-creator-credit = Creator credit"), full, fallbacks=(short,)))
     return fields
 
 
@@ -105,6 +114,15 @@ def _public_identity_label(identity: IdentityDetails) -> Text:
     provider = provider_label(identity.provider)
     name = identity.display_name or identity.subject
     return md_tr(t"bot-profile-render-value = {provider} — {name}")
+
+
+def credited_names(names: Sequence[CreditedAlias]) -> tuple[Text, Text]:
+    """List every name, one per line, and a list of the first ten for when they do not all fit."""
+    lines = [alias_credit_label(name.name, name.build_count) for name in names]
+    short: list[TextLike] = [*lines[:10]]
+    if (hidden := len(lines) - 10) > 0:
+        short.append(CHROME.and_n_more(hidden))
+    return Text.join("\n", lines), Text.join("\n", short)
 
 
 def alias_credit_label(name: str, count: int) -> Text:

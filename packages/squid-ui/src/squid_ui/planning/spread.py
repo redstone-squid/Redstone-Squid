@@ -40,6 +40,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.planning.caches import ExactPlanCache
+from squid_ui.planning.errors import CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult
@@ -57,7 +58,8 @@ from squid_ui.target_types import RenderTarget, Structure
 
 # Planning failures that a smaller document could avoid. An overflow can also come from
 # one oversized child; cutting cannot help then, and the original error is raised.
-_DOES_NOT_FIT = (UnsolvableLayoutError, LayoutSearchExhaustedError)
+# An overfull search is reported as unsupported when any of its text cannot be shortened.
+_DOES_NOT_FIT = (UnsolvableLayoutError, LayoutSearchExhaustedError, CompositionUnsupportedError)
 
 # Bound the number of spreads compared after we find the fewest messages that fit.
 _BALANCE_COMBINATIONS = 6

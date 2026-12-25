@@ -3505,6 +3505,8 @@ inference-candidate = Candidate { $number }: { $category }
 
 inference-candidate-uncategorized = Candidate { $number }: choose a build kind
 
+inference-candidates-expired = This recovery has expired. Use { $submit } to add the build yourself.
+
 inference-candidates-heading = Inferred candidates
 
 inference-candidates-hint = Choose a candidate. Missing facts and file assignments require review.

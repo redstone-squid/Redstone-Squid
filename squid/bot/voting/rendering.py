@@ -307,7 +307,7 @@ def _poll_body(
             return [*_poll_tally(snapshot, choices, discord_ids), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
-                ui.paragraph(_poll_outcome(snapshot)),
+                ui.paragraph(_poll_outcome(snapshot)).truncate(),
                 *_poll_tally(snapshot, choices, discord_ids),
             ]
             if poll.voting_ended_at is not None:

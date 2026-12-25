@@ -304,7 +304,7 @@ def _record_summary(group: ReportGroup, record: PublicRecordDetail) -> list[_Nod
         for build in record.holder_builds:
             holder = build.catalogue_name.inline
             lines.append(tr(t"report-inbox-holder = Held by {holder}"))
-        nodes.append(ui.paragraph(Text.join("\n", lines)))
+        nodes.append(ui.paragraph(Text.join("\n", lines)).truncate())
     return nodes
 
 

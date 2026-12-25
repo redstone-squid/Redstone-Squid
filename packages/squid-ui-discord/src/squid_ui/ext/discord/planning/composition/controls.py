@@ -43,7 +43,7 @@ class ControlProjection:
     def select(
         self, control: SelectRealization | EntityRealization, identity: OccurrenceId
     ) -> tuple[scene.Select | scene.RoutedSelect | scene.EntitySelect, str | None]:
-        select = resolve_select(control.node)
+        select = resolve_select(control.node, self.limits)
         if isinstance(control, EntityRealization) and Capability.ACTIONS_ENTITY not in self.context.capabilities:
             self.violations.append(UnsupportedCapability(identity, "native entity discovery"))
         self.violations.extend(select_violations(select, self.limits, identity))

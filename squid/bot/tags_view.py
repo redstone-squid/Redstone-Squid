@@ -14,7 +14,7 @@ from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
-from squid.bot.ui import tr
+from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
 from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
@@ -232,7 +232,12 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         body.append(
             ui.fields(
                 ui.field(tr(t"bot-tags-view-builds = Builds"), str(tag.build_count)),
-                bool(aliases) and ui.field(tr(t"bot-tags-view-aliases = Also called"), aliases),
+                bool(aliases)
+                and ui.field(
+                    tr(t"bot-tags-view-aliases = Also called"),
+                    aliases,
+                    fallbacks=(truncate_display_text(aliases, 500),),
+                ),
                 bool(broader) and ui.field(tr(t"bot-tags-view-broader = Broader tags"), broader),
                 tag.edition is not None and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
                 value is not None and ui.field(tr(t"bot-tags-view-value = Value"), value),

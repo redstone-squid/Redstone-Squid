@@ -346,10 +346,15 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
                 )
             if branch.volume:
                 volumes.append(prefix + branch.volume)
-        if reported:
-            yield ui.field(tr(t"build-card-field-reported-dimensions = Reported dimensions"), "\n".join(reported))
-        if volumes:
-            yield ui.field(tr(t"build-card-field-configuration-volumes = Configuration volumes"), "\n".join(volumes))
+        for title, lines in (
+            (tr(t"build-card-field-reported-dimensions = Reported dimensions"), reported),
+            (tr(t"build-card-field-configuration-volumes = Configuration volumes"), volumes),
+        ):
+            if lines:
+                excerpt = [truncate_display_text(line, 100) for line in lines[:5]]
+                if (count := len(lines) - 5) > 0:
+                    excerpt.append(tr(t"build-card-evidence-omitted = …and {count} more").resolve())
+                yield ui.field(title, "\n".join(lines), fallbacks=("\n".join(excerpt),))
 
     timings = tuple(build.timings())
     unit = TimeUnit.for_timings(ticks for _, ticks, _ in timings)
@@ -412,7 +417,11 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
         if build.server_coordinates:
             yield ui.field(tr(t"build-card-field-coordinates = Coordinates"), build.server_coordinates)
         if build.server_command:
-            yield ui.field(tr(t"build-card-field-command = Command"), build.server_command)
+            yield ui.field(
+                tr(t"build-card-field-command = Command"),
+                build.server_command,
+                fallbacks=(truncate_display_text(build.server_command, 200),),
+            )
 
     # Keep URLs whole when Discord needs a shorter field.
     for label, urls in (
