@@ -18,6 +18,7 @@ from squid_ui.ext.discord.testing import interaction_harness, query
 from squid_ui.pages import RoutedPage
 from squid_ui.planning import Target, plan
 from squid_ui.planning.pagination.navigation import page_jump_form, page_jump_nav, page_select_nav
+from squid_ui.routing import RouteRef
 from squid_ui.selectors import select as select_node
 from squid_ui_widgets import testing as wt
 
@@ -30,7 +31,7 @@ async def test_routed_jump_button_opens_form_after_router_recreation(target: Tar
             key="rows",
             page_size=1,
             page=RoutedPage(
-                2, lambda page: f"page:{page}", jump_route=lambda page, pages: jump.id(page=page, pages=pages)
+                2, lambda page: RouteRef(f"page:{page}"), jump_route=lambda page, pages: jump.to(page=page, pages=pages)
             ),
         ),
         target=target,
@@ -72,13 +73,13 @@ async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_trans
     machine = widgets.RankedList(tuple("x" * 1500 for _ in range(8)), key="ranked", label=str, value=len, page_size=4)
     encoded: dict[str, tuple[widgets.TransitionRoute[widgets.RankedListState], int, int]] = {}
 
-    def jump(route: widgets.TransitionRoute[widgets.RankedListState], page: int, pages: int) -> str:
+    def jump(route: widgets.TransitionRoute[widgets.RankedListState], page: int, pages: int) -> RouteRef:
         key = f"ranking:jump:{route.state.page}:{page}:{pages}"
         encoded[key] = route, page, pages
-        return key
+        return RouteRef(key)
 
     driver = widgets.RouteDriver[widgets.RankedListState](
-        lambda route: f"ranking:{route.phase}:{route.state.page}",
+        lambda route: RouteRef(f"ranking:{route.phase}:{route.state.page}"),
         jump_route=jump,
     )
     result = plan(driver.render(machine, machine.initial_state), target=DISCORD_V2_DPY27, nav=page_jump_nav)
@@ -89,7 +90,7 @@ async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_trans
     form = page_jump_form(page, pages)
     submitted = await form.evaluate({"page": str(pages)})
     assert not submitted.errors
-    restored = widgets.RouteDriver[widgets.RankedListState](lambda _route: "unused")
+    restored = widgets.RouteDriver[widgets.RankedListState](lambda _route: RouteRef("unused"))
     state = restored.transition(
         machine, route.state, route.action, values=(str(cast(int, submitted.values["page"]) - 1),)
     )
@@ -99,7 +100,9 @@ async def test_routed_widget_encodes_resolved_form_range_and_uses_existing_trans
 def test_discord_draws_persistent_buttons_and_jump_options() -> None:
     rendered = render_message(
         Lines(("one", "two", "three")).paged(
-            key="rows", page_size=1, page=RoutedPage(1, lambda value: f"page:{value}", lambda: "page:seek")
+            key="rows",
+            page_size=1,
+            page=RoutedPage(1, lambda value: RouteRef(f"page:{value}"), lambda: RouteRef("page:seek")),
         ),
         nav=page_select_nav,
     )

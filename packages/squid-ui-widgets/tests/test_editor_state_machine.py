@@ -8,6 +8,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, FormTrigger
+from squid_ui.routing import RouteRef
 from squid_ui.runtime.expansion import render_static_document
 from squid_ui.selectors import index_tree, query, select
 
@@ -164,9 +165,9 @@ def test_nested_forms_keep_router_shell_parity() -> None:
     state = editor.transition(editor.initial_state, "edit:links")
     routes: list[widgets.TransitionRoute[widgets.EditorState]] = []
 
-    def route(request: widgets.TransitionRoute[widgets.EditorState]) -> str:
+    def route(request: widgets.TransitionRoute[widgets.EditorState]) -> RouteRef:
         routes.append(request)
-        return f"editor:{len(routes)}"
+        return RouteRef(f"editor:{len(routes)}")
 
     rendered = widgets.RouteDriver(route).render(editor, state)
 
@@ -207,7 +208,7 @@ def test_nested_machine_keeps_document_assets_and_key_in_both_drivers(monkeypatc
 
     for result in (
         render_static_document(editor.build_component(initial=editing), ui.text.NEUTRAL),
-        widgets.RouteDriver(lambda _request: "route").render(editor, editing),
+        widgets.RouteDriver(lambda _request: RouteRef("route")).render(editor, editing),
     ):
         document = ui.Document.of(result)
         assert document.assets == (asset,)

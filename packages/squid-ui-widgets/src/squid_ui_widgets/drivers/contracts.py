@@ -21,6 +21,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.forms import FormLike, FormSpec
 from squid_ui.palette import Role
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import RenderTarget
 
 type FormValues = Mapping[str, object]
@@ -54,7 +55,7 @@ class TransitionEvent[StateT, ContextT = object]:
 
 
 type TransitionHandler[StateT, ContextT = object] = Callable[[TransitionEvent[StateT, ContextT]], Awaitable[None]]
-type RouteEncoder[StateT] = Callable[[TransitionRoute[StateT]], str]
+type RouteEncoder[StateT] = Callable[[TransitionRoute[StateT]], RouteRef]
 
 
 class _MissingInitialState:

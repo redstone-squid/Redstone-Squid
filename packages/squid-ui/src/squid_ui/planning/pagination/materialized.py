@@ -11,6 +11,7 @@ from squid_ui.layout import Fact, Known, PageCoordinate
 from squid_ui.pages import FIRST_PAGE, PageEvent, PageOwnership, PagePosition, RoutedPage
 from squid_ui.planning.pagination.navigation import NavigationContext, NavigationState
 from squid_ui.presentation_state import PresentationState
+from squid_ui.routing import RouteRef
 
 MATERIALIZED_PREVIOUS_KEY = "__cursor_previous"
 MATERIALIZED_NEXT_KEY = "__cursor_next"
@@ -101,8 +102,8 @@ def materialized_navigation(
     if route_prefix is not None:
         return NavigationContext(
             state,
-            f"{route_prefix}.{max(0, page - 1)}",
-            f"{route_prefix}.{min(extent - 1, page + 1)}",
+            RouteRef(f"{route_prefix}.{max(0, page - 1)}"),
+            RouteRef(f"{route_prefix}.{min(extent - 1, page + 1)}"),
             chrome=chrome,
         )
     if isinstance(owner, RoutedPage):

@@ -208,9 +208,9 @@ class _RouteRecorder[StateT]:
 
     routes: list[TransitionRoute[StateT]] = field(default_factory=list)
 
-    def __call__(self, request: TransitionRoute[StateT]) -> str:
+    def __call__(self, request: TransitionRoute[StateT]) -> RouteRef:
         self.routes.append(request)
-        return self.id_for(len(self.routes) - 1)
+        return RouteRef(self.id_for(len(self.routes) - 1))
 
     def id_for(self, index: int) -> str:
         return f"route:{index}"

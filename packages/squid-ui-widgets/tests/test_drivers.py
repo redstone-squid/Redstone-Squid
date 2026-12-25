@@ -12,6 +12,7 @@ from typing import override
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 from squid_ui_widgets import testing as wt
 from squid_ui_widgets.drivers import FormPresentingMachine
 
@@ -124,7 +125,7 @@ class TestComponentDriverWiring:
 class TestRouteDriverTransition:
     def test_it_applies_a_submission_the_same_way(self) -> None:
         driver: widgets.RouteDriver[widgets.TabsState, ComponentsV2Target] = widgets.RouteDriver(
-            lambda request: request.action
+            lambda request: RouteRef(request.action)
         )
         machine = Probe()
 

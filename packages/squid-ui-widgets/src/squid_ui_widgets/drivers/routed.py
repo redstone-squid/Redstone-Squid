@@ -1,4 +1,4 @@
-"""Render a state machine using host-encoded routes."""
+"""Render a state machine using the host's routes."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -46,7 +46,7 @@ class RouteDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT =
 
     route: RouteEncoder[StateT]
     chrome: Chrome = default_chrome
-    jump_route: Callable[[TransitionRoute[StateT], int, int], str] | None = None
+    jump_route: Callable[[TransitionRoute[StateT], int, int], RouteRef] | None = None
     """Encode a page-form button from its input transition, current page, and page count.
 
     The host presents ``page_jump_form(page, pages)``, validates against current
@@ -83,7 +83,7 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         current: StateT,
         route: RouteEncoder[StateT],
         chrome: Chrome,
-        jump_route: Callable[[TransitionRoute[StateT], int, int], str] | None,
+        jump_route: Callable[[TransitionRoute[StateT], int, int], RouteRef] | None,
     ) -> None:
         self.machine = machine
         self.current = current
@@ -120,8 +120,8 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         """Encode the deterministic next state into a routed control."""
         del navigation  # Routes carry their next state, so no press is ever stale.
         next_state = self.machine.transition(self.current, action_name)
-        route_id = self.route(TransitionRoute(action_name, next_state, "next"))
-        return action(label, RouteRef(route_id), key=key, tone=tone, emphasis=emphasis, available=available)
+        route = self.route(TransitionRoute(action_name, next_state, "next"))
+        return action(label, route, key=key, tone=tone, emphasis=emphasis, available=available)
 
     def choices(
         self,
@@ -138,10 +138,10 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
     ) -> Choices[Any]:
         """Encode an input-phase route for a choice control."""
         del navigation
-        route_id = self.route(TransitionRoute(action_name, self.current, "input"))
+        route = self.route(TransitionRoute(action_name, self.current, "input"))
         return choices(
             *entries,
-            on_change=RouteRef(route_id),
+            on_change=route,
             key=key,
             selection=selected,
             placeholder=placeholder,
@@ -162,20 +162,20 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
     ) -> Action:
         """Encode an input-phase route for a form trigger."""
         del spec
-        route_id = self.route(TransitionRoute(action_name, self.current, "input"))
-        return action(label, RouteRef(route_id), key=key, tone=tone, emphasis=emphasis)
+        route = self.route(TransitionRoute(action_name, self.current, "input"))
+        return action(label, route, key=key, tone=tone, emphasis=emphasis)
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
-        def turn(target: int) -> str:
+        def turn(target: int) -> RouteRef:
             next_state = self.machine.transition(self.current, action_name, values=(str(target),))
             return self.route(TransitionRoute(action_name, next_state, "next"))
 
-        def seek() -> str:
+        def seek() -> RouteRef:
             return self.route(TransitionRoute(action_name, self.current, "input"))
 
         jump_route = self.jump_route
 
-        def jump(current_page: int, pages: int) -> str:
+        def jump(current_page: int, pages: int) -> RouteRef:
             assert jump_route is not None
             return jump_route(TransitionRoute(action_name, self.current, "input"), current_page, pages)
 

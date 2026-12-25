@@ -11,7 +11,7 @@ picker.
 | `page=0` or another initial index | The runtime keeps a cursor after the first delivery. |
 | `page=InitialPage(anchor=...)` | The runtime starts at the named item if present, then remembers the reader’s turns. |
 | `page=value, on_change=handler` | The application stores the new value when the handler receives a page request. |
-| `page=RoutedPage(value, route)` | The host encodes destinations in persistent route IDs and redraws after dispatch. |
+| `page=RoutedPage(value, route)` | The host points each destination at a route and redraws after dispatch. |
 
 Indexes start at zero. Negative indexes count from the end. The planner
 clamps the requested page after it knows the number of pages.

@@ -99,12 +99,12 @@ class NavigationState:
 
 @dataclass(frozen=True, slots=True)
 class NavigationContext:
-    """Cursor facts and navigation bindings: Python callbacks or persistent route IDs."""
+    """Cursor facts and navigation bindings: Python callbacks or routes."""
 
     state: NavigationState
-    on_previous: Callable[..., Awaitable[None]] | str
-    on_next: Callable[..., Awaitable[None]] | str
-    on_seek: Callable[[ActionEvent, int], Awaitable[None]] | str | None = None
+    on_previous: Callable[..., Awaitable[None]] | RouteRef
+    on_next: Callable[..., Awaitable[None]] | RouteRef
+    on_seek: Callable[[ActionEvent, int], Awaitable[None]] | RouteRef | None = None
     """Jump to a one-based page, or `None` when the source cannot address one.
 
     Sources must declare seeking. Rendered-page jumps additionally require established
@@ -113,7 +113,7 @@ class NavigationContext:
 
     chrome: Chrome = dataclass_field(default=default_chrome, kw_only=True)
     available: bool = dataclass_field(default=True, kw_only=True)
-    jump_route: str | None = None
+    jump_route: RouteRef | None = None
     """Persistent button route that opens a page-number form, when provided by the host."""
     fetch_size: sem.FormTrigger | None = dataclass_field(default=None, kw_only=True)
     """Optional batch-size form to include alongside the navigation buttons."""
@@ -126,10 +126,10 @@ class NavigationContext:
         return None if self.index is None else self.index + 1
 
     def _step(
-        self, label: TextLike, binding: Callable[..., Awaitable[None]] | str, key: str, enabled: bool
+        self, label: TextLike, binding: Callable[..., Awaitable[None]] | RouteRef, key: str, enabled: bool
     ) -> sem.Action:
-        if isinstance(binding, str):
-            return sem.Action(key, label, RouteRef(binding), available=self.available and enabled)
+        if isinstance(binding, RouteRef):
+            return sem.Action(key, label, binding, available=self.available and enabled)
         return sem.Action(
             key,
             label,
@@ -159,8 +159,8 @@ class NavigationContext:
         return sem.Choices(
             state.seek_key,
             choices,
-            sem.RoutedSelection(current, RouteRef(seek))
-            if isinstance(seek, str)
+            sem.RoutedSelection(current, seek)
+            if isinstance(seek, RouteRef)
             else Controlled(current, SeekPageSelection(seek), CommandPolicy(NAVIGATION_MODE)),
             placeholder=placeholder,
             available=self.available,
@@ -194,7 +194,7 @@ class NavigationContext:
             label = f"{page} / {self.extent} · {self.part[0]}/{self.part[1]}"
         key = f"{self.state.seek_key}.jump"
         if self.jump_route is not None:
-            return sem.Action(key, label, RouteRef(self.jump_route), available=self.available)
+            return sem.Action(key, label, self.jump_route, available=self.available)
         assert callable(self.on_seek)
         size = self.fetch_size
         field = IntField(

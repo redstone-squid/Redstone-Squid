@@ -5,6 +5,7 @@ import squid_ui_widgets as widgets
 from squid_ui import testing as engine
 from squid_ui.authoring.semantic import Action, Choices
 from squid_ui.content.text import NEUTRAL, Text, TextLike
+from squid_ui.routing import RouteRef
 from squid_ui.selectors import index_tree, query, select
 from squid_ui_widgets import testing as wt
 
@@ -95,9 +96,9 @@ def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection(
     )
     routes: list[widgets.TransitionRoute[widgets.MultiChoiceState]] = []
 
-    def route(request: widgets.TransitionRoute[widgets.MultiChoiceState]) -> str:
+    def route(request: widgets.TransitionRoute[widgets.MultiChoiceState]) -> RouteRef:
         routes.append(request)
-        return f"pick:{len(routes)}"
+        return RouteRef(f"pick:{len(routes)}")
 
     rendered = widgets.RouteDriver(route).render(pattern, pattern.initial_state)
     assert query(index_tree(rendered), "Choices").exists()

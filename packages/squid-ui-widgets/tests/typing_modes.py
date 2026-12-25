@@ -13,6 +13,7 @@ from squid_ui.ext.discord.primitives import Panel, Text
 from squid_ui.ext.discord.target import classic, v2
 from squid_ui.ext.discord.target_types import ClassicTarget, ComponentsV2Target
 from squid_ui.planning import plan
+from squid_ui.routing import RouteRef
 
 v2_tab = widgets.Tab("details", "Details", Panel((Text("V2 only"),)))
 assert_type(v2_tab, widgets.Tab[ComponentsV2Target])
@@ -35,7 +36,7 @@ def accepts_classic(component: ui.Component[ClassicTarget]) -> None:
 accepts_classic(portable_tabs)
 accepts_classic(v2_component)  # pyright: ignore[reportArgumentType]  # pyrefly: ignore[bad-argument-type]
 
-routed = widgets.RouteDriver[widgets.TabsState, ComponentsV2Target](lambda route: route.action).render(
+routed = widgets.RouteDriver[widgets.TabsState, ComponentsV2Target](lambda route: RouteRef(route.action)).render(
     v2_tabs.machine, v2_tabs.machine_state
 )
 assert_type(routed, DocumentLike[ComponentsV2Target])

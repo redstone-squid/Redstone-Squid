@@ -8,6 +8,7 @@ from squid_reactivity import Reactive, state, transaction
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.layout import ElementRef
+from squid_ui.routing import RouteRef
 
 if TYPE_CHECKING:
     from squid_ui.planning.pagination.navigation import NavFactory
@@ -90,7 +91,7 @@ class PageEvent[ContextT = object](ActionEvent[ContextT]):
 
 @dataclass(frozen=True, slots=True)
 class RoutedPage:
-    """An application-owned page whose navigation uses persistent route IDs.
+    """An application-owned page whose navigation goes to routes.
 
     `route` receives a clamped zero-based target page. `seek_route`, when supplied,
     returns one input route for a jump menu whose submitted value is the target page.
@@ -98,14 +99,14 @@ class RoutedPage:
 
     Planning may call these factories repeatedly, including for discarded candidates.
     They must be safe to repeat; prefer deterministic encoding without registration.
-    Only the returned IDs go into the scene, so no Python callback survives delivery.
+    Only the returned routes go into the scene, so no Python callback survives delivery.
     """
 
     value: int
-    route: Callable[[int], str]
-    seek_route: Callable[[], str] | None = None
-    jump_route: Callable[[int, int], str] | None = None
-    """Encode a form-opening button from the resolved zero-based page and page count.
+    route: Callable[[int], RouteRef]
+    seek_route: Callable[[], RouteRef] | None = None
+    jump_route: Callable[[int, int], RouteRef] | None = None
+    """Point a form-opening button at a route from the resolved zero-based page and page count.
 
     The host opens ``page_jump_form(page, pages)`` and validates its submission
     against current data before seeking. This is separate from the select input route.
