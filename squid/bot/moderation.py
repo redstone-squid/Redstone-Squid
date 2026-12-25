@@ -28,7 +28,16 @@ from squid.core.permissions.domain.catalogue import (
     REPORT_LIST,
 )
 from squid_i18n import Text
-from squid_ui.ext.discord import Cog, CommandResult, Option, PressEvent, Request, ResponseSpec, Screen
+from squid_ui.ext.discord import (
+    Cog,
+    CommandResult,
+    Option,
+    PressEvent,
+    Request,
+    ResponseSpec,
+    Screen,
+    ScreenResultEvent,
+)
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
@@ -139,6 +148,12 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
     async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
         self.queues[Queue(self.tabs.machine_state.selected)].refresh()
 
+    async def _compare(self, keep: int, duplicate: int, event: PressEvent[RedstoneSquid]) -> None:
+        async def merged(_event: ScreenResultEvent[None]) -> None:
+            self.queues[Queue.DUPLICATE].refresh()
+
+        await self.open_child(event, await MergePreview.load(event.context, keep, duplicate), on_result=merged)
+
     def _queue(self, queue: Queue) -> AppContent:
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
         items = controls.loaded.batch.items if controls.loaded is not None else ()
@@ -191,9 +206,9 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                     key=f"files-{key}",
                 ),
                 *(
-                    ui.routed_action(
+                    ui.action(
                         tr(t"moderation-compare = Compare #{other}"),
-                        MergePreview.open.custom_id(keep=other, duplicate=key),
+                        partial(self._compare, other, key),
                         key=f"compare-{key}-{other}",
                     )
                     for other in item.matches[:2]
@@ -223,6 +238,11 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
 
 class MergePreview(Screen[None, Any, RedstoneSquid]):
+    """Compare two builds and merge one into the other.
+
+    Opened from the review inbox, it closes once answered. From `/merge` it stays to show the outcome.
+    """
+
     policy = ResponseSpec(audience="personal", timeout=300)
     pair: DuplicatePair = ui.state(opaque=True)
     done: bool = ui.state(False)
@@ -234,6 +254,10 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
     @router.route("/review/{duplicate}/into/{keep}")
     @classmethod
     async def open(cls, request: AppRequest, keep: int, duplicate: int) -> Self:
+        return await cls.load(request, keep, duplicate)
+
+    @classmethod
+    async def load(cls, request: AppRequest, keep: int, duplicate: int) -> Self:
         await enforce(request, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT)
         actor = await request.client.actors.resolve(request, refresh=True)
         return cls(await request.client.application_for(actor).build_moderation.preview(keep, duplicate))
@@ -241,15 +265,21 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
     async def _swap(self, _event: ui.PressEvent[AppRequest]) -> None:
         self.pair = DuplicatePair(self.pair.duplicate, self.pair.keep)
 
-    async def _cancel(self, _event: ui.PressEvent[AppRequest]) -> None:
-        self.cancelled = True
+    async def _cancel(self, event: PressEvent[RedstoneSquid]) -> None:
+        if self.parent is not None:
+            self.cancel(event)
+        else:
+            self.cancelled = True
 
     async def _merge(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context
         await ensure_account(request)
         actor = await request.client.actors.resolve(request, refresh=True)
         await request.client.open(invocation_context().with_actor(actor)).build_moderation.merge(self.pair)
-        self.done = True
+        if self.parent is not None:
+            self.complete(event, None)
+        else:
+            self.done = True
 
     @staticmethod
     def _summary(build: Build, heading: Text) -> Node:
