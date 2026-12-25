@@ -4,6 +4,8 @@ import faviconUrl from "@/ui/favicon.svg?url&no-inline";
 import paginationTransition from "../../public/pagination-transition.js?raw";
 // eslint-disable-next-line no-restricted-imports -- the public script is outside the src alias.
 import listPosition from "../../public/list-position.js?raw";
+// eslint-disable-next-line no-restricted-imports -- the public script is outside the src alias.
+import appleKeys from "../../public/apple-keys.js?raw";
 import { DEFAULT_LOCALE, LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { SPECULATION_RULES } from "./speculation-rules";
@@ -93,3 +95,5 @@ const jsonLd = Astro.props.structuredData
 <script is:inline set:html={paginationTransition} />
 {/* eslint-disable-next-line astro/no-set-html-directive, astro/no-unsafe-inline-scripts -- the CSP pins this bundled script by hash. */}
 <script is:inline set:html={listPosition} />
+{/* eslint-disable-next-line astro/no-set-html-directive, astro/no-unsafe-inline-scripts -- the CSP pins this bundled script by hash. */}
+<script is:inline set:html={appleKeys} />

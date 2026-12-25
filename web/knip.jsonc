@@ -6,6 +6,7 @@
     // Generated modules import the formatters used in each catalogue.
     "src/locales/*.gen.ts",
     "public/pagination-transition.js",
+    "public/apple-keys.js",
     "public/list-position.js",
     "src/layouts/register-service-worker.ts",
     "src/layouts/browser-telemetry.ts",

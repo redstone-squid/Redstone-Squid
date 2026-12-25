@@ -7,6 +7,7 @@ nav-search = 搜索
 nav-clear-search = 清除搜索
 nav-search-builds = 搜索作品
 quick-search-keys = Ctrl K
+quick-search-keys-apple = ⌘K
 quick-search-close = 关闭命令面板
 quick-search-filter = 查找页面、作品或纪录
 quick-search-searching = 正在搜索作品和纪录…

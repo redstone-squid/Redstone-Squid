@@ -7,6 +7,7 @@ nav-search = Search
 nav-clear-search = Clear search
 nav-search-builds = Search builds
 quick-search-keys = Ctrl K
+quick-search-keys-apple = ⌘K
 quick-search-close = Close command palette
 quick-search-filter = Find a page, build or record
 quick-search-searching = Searching builds and records…

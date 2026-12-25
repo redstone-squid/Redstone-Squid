@@ -2,7 +2,7 @@
 import type { Destination } from "@/ui/lib/hotkeys";
 
 const { quickSearchProps, shortcuts } = document.body.dataset;
-const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+const mac = "appleKeys" in document.documentElement.dataset;
 // A missing chunk leaves the page working as it does without JavaScript.
 const ignore = () => undefined;
 
@@ -121,12 +121,8 @@ if (shortcuts !== "off")
     startHotkeys(destinations, openSearch);
   }, ignore);
 
-/** Prepare the header and main content, again after they are replaced in place. */
+/** Fill in the listing controls, again after the page is replaced in place. */
 function prepareContent(): void {
-  for (const button of document.querySelectorAll<HTMLElement>("[data-needs-script]")) {
-    if (mac && button.matches("kbd")) button.textContent = button.textContent.replace("Ctrl ", "⌘");
-    button.classList.remove("invisible");
-  }
   const position = document.querySelector<HTMLElement>("[data-list-position]");
   if (position !== null)
     void import("@/features/catalogue/list-position").then(({ showPosition }) => {

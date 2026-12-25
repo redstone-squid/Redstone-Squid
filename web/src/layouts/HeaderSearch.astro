@@ -31,7 +31,8 @@ const { action, hidden, resetHref } = searchRoute.form(["q"]);
   class="w-full @4xl:hidden @5xl:block @5xl:w-56"
   data-quick-search
 >
-  <Code slot="shortcut" variant="key" class="invisible @max-5xl:hidden" data-needs-script>
-    {m.quickSearchKeys()}
+  <Code slot="shortcut" variant="key" class="@max-5xl:hidden noscript:hidden">
+    <span class="in-data-apple-keys:hidden">{m.quickSearchKeys()}</span>
+    <span class="hidden in-data-apple-keys:inline">{m.quickSearchKeysApple()}</span>
   </Code>
 </SearchBox>

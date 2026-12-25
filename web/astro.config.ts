@@ -69,6 +69,7 @@ export default defineConfig({
           SPECULATION_RULES,
           readFileSync(new URL("./public/pagination-transition.js", import.meta.url)),
           readFileSync(new URL("./public/list-position.js", import.meta.url)),
+          readFileSync(new URL("./public/apple-keys.js", import.meta.url)),
         ].map(
           (source) => `sha256-${createHash("sha256").update(source).digest("base64")}` as const,
         ),
