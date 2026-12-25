@@ -238,9 +238,19 @@ class BrowseSession[ItemT](Reactive):
             raise ValueError(message)
         self.go_to_page(max(1, self.total_pages))
 
-    def refresh(self) -> None:
-        """Fetch current data even if an earlier read of the same page is still running."""
+    def refresh(self, *, discard: bool = False) -> None:
+        """Reload the current page, superseding any earlier read.
+
+        Use discard after a mutation invalidates the displayed rows. Drop focus
+        and retire their controls immediately, keeping the page address for retry.
+        """
         current = self.snapshot
+        if discard and current is not None:
+            with transaction():
+                self.snapshot = None
+                self.revision += 1
+                self._start(_Request(None, "refresh", position=current.loaded.position))
+            return
         if current is None:
             # Until the first batch arrives, the request owns the starting position or item.
             pending = self._request or _Request(None, "refresh")

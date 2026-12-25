@@ -99,8 +99,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
 
     @property
     def case(self) -> ReportCase | None:
-        snapshot = self.cases.snapshot
-        items = snapshot.loaded.batch.items if snapshot is not None else ()
+        items = self.cases.items
         return items[0] if items else None
 
     @router.route("/reports")
@@ -277,12 +276,12 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         else:
             assert group.build_id is not None
             await self._reports().resolve_build(group.build_id, group.kind, status)
-        self.cases.refresh()
+        self.cases.refresh(discard=True)
 
     async def _take_down(self, event: ui.SubmitEvent[Any]) -> None:
         assert self.case is not None and self.case.group.build_id is not None
         await self._reports().take_down(self.case.group.build_id, message=cast(str | None, event.values.get("reason")))
-        self.cases.refresh()
+        self.cases.refresh(discard=True)
         await event.notice(
             tr(t"report-inbox-taken-down = Taken down. Its maintainers were told, and its reports are closed.")
         )
