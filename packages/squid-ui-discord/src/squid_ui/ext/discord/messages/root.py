@@ -54,6 +54,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Ada
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import GuardLedger
+from squid_ui.palette import Palette
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget, Target
 from squid_ui.presentation_state import PresentationState
@@ -508,6 +509,13 @@ class MessageRoot[
     def localize(self, localization: Localization) -> None:
         """Change the locale used by the next render of this live message root."""
         self.runtime.set_context(chrome.localization, localization)
+
+    def use_palette(self, palette: Palette) -> None:
+        """Change the presentation colours used by the next render."""
+        if palette == self.palette:
+            return
+        self.palette = palette
+        self.invalidate()
 
     def reset_cursor(self, key: str | None = None) -> None:
         """Forget one cursor position, or every position when key is omitted."""
