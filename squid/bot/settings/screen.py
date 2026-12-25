@@ -414,6 +414,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 scope_note and ui.note(scope_note),
                 title=ui.heading(md_tr(t"bot-settings-view-voting-2 = Voting — {kind_label}")),
             ),
+            *self._role_multipliers(),
             ui.choices(
                 *(ui.choice(label, key=kind.value) for kind, label in KIND_LABELS.items()),
                 key="vote-kind",
@@ -567,21 +568,28 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             if preset is not None and preset.menu.aliases
             else md_tr(t"bot-settings-view-none = _None_")
         )
-        weight_lines: list[Text] = []
+        return [ui.field(tr(t"bot-settings-view-emojis = Emojis"), emojis)]
+
+    def _role_multipliers(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        title = tr(t"bot-settings-view-role-multipliers = Role multipliers")
+        rows: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         for weight in self.configuration.weights:
             role = self._role_display(weight.role_id)
             multiplier = weight.multiplier
-            weight_lines.append(
-                md_tr(
-                    t"bot-settings-role-multiplier = {role} — "
-                    t"{NUMBER(multiplier, use_grouping=False, maximum_significant_digits=6)}x",
+            rows.append(
+                ui.paragraph(
+                    md_tr(
+                        t"bot-settings-role-multiplier = {role} — "
+                        t"{NUMBER(multiplier, use_grouping=False, maximum_significant_digits=6)}x",
+                    )
                 )
             )
-        weights = ui.text.Text.join("\n", weight_lines) if weight_lines else md_tr(t"bot-settings-view-none = _None_")
-        return [
-            ui.field(tr(t"bot-settings-view-emojis = Emojis"), emojis),
-            ui.field(tr(t"bot-settings-view-role-multipliers = Role multipliers"), weights),
-        ]
+        if not rows:
+            return (ui.fields(ui.field(title, md_tr(t"bot-settings-view-none = _None_"))),)
+        return (
+            ui.heading(title, level=3).keep_with_next(),
+            ui.paginated(*rows, key="role-multipliers", title="", page_size=10),
+        )
 
     def _role_display(self, role_id: int) -> ui.TextLike:
         role = self._guild.get_role(role_id)
