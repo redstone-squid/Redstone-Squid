@@ -23,6 +23,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 SESSION_SECONDS = 300
 RECENT_LIMIT = 100
 _LOG_CHARACTERS = 4000
+_TRACEBACK_CHARACTERS = 20_000
 
 
 # The line naming an exception, which an exception group prefixes with "| ".
@@ -152,6 +153,9 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
         report = self.report
         identifier = ui.inline_code(report.correlation_id)
         traceback = report.traceback.strip()
+        if len(traceback) > _TRACEBACK_CHARACTERS:
+            # Much longer ones cannot be paged. The attachment carries all of it.
+            traceback = "...\n" + traceback[-_TRACEBACK_CHARACTERS:].lstrip("\n")
         traceback_text = (
             _color_problems(traceback, _EXCEPTION_LINE)
             if traceback
