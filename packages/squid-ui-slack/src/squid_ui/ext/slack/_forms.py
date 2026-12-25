@@ -150,6 +150,8 @@ class SlackFormRenderer:
         if isinstance(field, forms.ScaleField):
             options = tuple(scene.SlackOption(self.plain(field.label_for(value)), str(value)) for value in field.points)
             selected = tuple(option.value for option in options if option.value == initial)
+            if initial and not selected:
+                return scene.SlackTextInput(field.key, initial, placeholder)
             return self._choice_element(field, options, selected)
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
