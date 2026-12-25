@@ -152,7 +152,7 @@ class VoteService:
                 return VoteRejection.WRONG_GUILD
             voter = UserActor(
                 account_id=actor.account_id,
-                discord_user_id=None if member is None else member.discord_user_id,
+                discord_user_id=actor.discord_user_id if member is None else member.discord_user_id,
                 guild_id=owner_guild_id,
                 discord_role_ids=frozenset() if member is None else member.role_ids,
                 discord_guild_admin=member is not None and member.manage_server,
