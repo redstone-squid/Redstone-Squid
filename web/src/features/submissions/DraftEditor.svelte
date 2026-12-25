@@ -124,20 +124,20 @@
   /** Width in pixels from which the preview sits beside the form; Tailwind's `@5xl`. */
   const WIDE_EDITOR = 1024;
 
-  const form = new DraftForm(manifest, draft, options);
-  const api = new BrowserApi(baseUrl);
   // Saving replaces the address but not the page, so the editor tracks the draft from here.
-  const opened = untrack(() => ({ id: draft.id, unsaved }));
-  let draftId = $state(opened.id);
+  const opened = untrack(() => ({ draft, unsaved }));
+  const form = untrack(() => new DraftForm(manifest, draft, options));
+  const api = untrack(() => new BrowserApi(baseUrl));
+  let draftId = $state(opened.draft.id);
   let saved = $state(!opened.unsaved);
-  const sync = new DraftSync(draft, {
+  const sync = new DraftSync(opened.draft, {
     transport: draftTransport(
       api,
       opened.unsaved
         ? {
             origin: "web",
-            category: draft.category,
-            source_build_id: draft.source_build_id,
+            category: opened.draft.category,
+            source_build_id: opened.draft.source_build_id,
             client_capabilities: WEB_CAPABILITIES,
           }
         : undefined,
@@ -178,7 +178,7 @@
   onMount(() => changes?.restore(draftId));
   $effect(() => changes?.keep(draftId));
 
-  const owner = draft.viewer.role !== "editor";
+  const owner = $derived(draft.viewer.role !== "editor");
   const readonly = $derived(!draft.viewer.can_edit || draftActions.submitting);
   const values = $derived(snapshot.values);
   const additions = $derived(attachments?.selection());
@@ -230,7 +230,7 @@
       preventScroll: true,
     });
   }
-  const unresolved = draft.unresolved_fields ?? [];
+  const unresolved = $derived(draft.unresolved_fields ?? []);
   const conflicts = $derived(
     compatibilityConflicts(form, values, visibleFields, edit?.testedReleases),
   );
@@ -260,7 +260,7 @@
       form.field("door_expansion") !== undefined,
     ),
   );
-  const lookups = untrack(() => publicLookups(api, draft.source_build_id));
+  const lookups = publicLookups(api, opened.draft.source_build_id);
   const expansion = {
     get measured() {
       return measured;

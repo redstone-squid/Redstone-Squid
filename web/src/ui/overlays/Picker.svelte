@@ -124,6 +124,7 @@
     {id}
     popover="auto"
     role="dialog"
+    tabindex="-1"
     aria-label={label}
     data-align={align}
     ontoggle={opened}

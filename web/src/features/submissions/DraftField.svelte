@@ -178,7 +178,7 @@
       : typeof saved === "string" || typeof saved === "number"
         ? String(saved)
         : "";
-  let text = $state(format(value));
+  let text = $state(untrack(() => format(value)));
   // Adopt a saved value that changed elsewhere, such as a resolved conflict; reading the
   // typed text untracked keeps keystrokes from re-running this.
   $effect(() => {
@@ -217,7 +217,7 @@
     { id: "rt", label: m.draftUnitRedstoneTicks(), factor: 2 },
     { id: "s", label: m.draftUnitSeconds(), factor: 20 },
   ];
-  let ticks = $state<number | null>(typeof value === "number" ? value : null);
+  let ticks = $state<number | null>(untrack(() => (typeof value === "number" ? value : null)));
   $effect(() => {
     if (local === null) ticks = typeof value === "number" ? value : null;
   });

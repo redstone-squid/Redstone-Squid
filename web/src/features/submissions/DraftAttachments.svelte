@@ -74,10 +74,10 @@
     onfiles,
   }: Props = $props();
 
-  const api = new BrowserApi(baseUrl);
+  const api = untrack(() => new BrowserApi(baseUrl));
   const path = $derived({ draft_id: draftId });
-  let schematics = $state(initialSchematics);
-  let media = $state(initialMedia);
+  let schematics = $state(untrack(() => initialSchematics));
+  let media = $state(untrack(() => initialMedia));
   let analysis = $state<SchematicSubmissionSuggestions>();
   let error = $state("");
   /** Files this page is uploading or failed to upload, by upload id. */
