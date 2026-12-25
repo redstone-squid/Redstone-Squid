@@ -74,7 +74,7 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
     poll: null,
     own_selection: null,
     voters: null,
-    viewer: { eligible: true, weight: 1 },
+    viewer: { eligible: true, weight: 1, refusal: null },
     ...overrides,
   };
 }

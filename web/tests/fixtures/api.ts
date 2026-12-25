@@ -1784,7 +1784,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         poll: null,
         own_selection: null,
         voters: null,
-        viewer: { eligible: true, weight: 1 },
+        viewer: { eligible: true, weight: 1, refusal: null },
       } satisfies VoteSessionDetail);
     }
     case "/v1/submissions/inbox": {

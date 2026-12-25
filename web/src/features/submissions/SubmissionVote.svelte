@@ -72,7 +72,10 @@
     down: { label: m.submissionReject, icon: ThumbsDown },
   };
   const deciding = $derived(detail.can_approve === true || detail.can_reject === true);
-  const reviewing = $derived(vote?.tallies != null || vote?.viewer?.eligible === true || deciding);
+  const banned = $derived(vote?.viewer?.refusal === "banned");
+  const reviewing = $derived(
+    vote?.tallies != null || vote?.viewer?.eligible === true || banned || deciding,
+  );
 </script>
 
 {#if reviewing}
@@ -130,6 +133,8 @@
             {/if}
           </Layout>
         </form>
+      {:else if banned}
+        <Notice tone="warning">{m.submissionVoteBanned()}</Notice>
       {/if}
       {#if deciding}
         <Layout pattern="stack" gap="md">

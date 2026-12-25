@@ -1882,6 +1882,7 @@ submission-quorum = { $missing ->
     [one] Needs 1 more voter before the score can decide it.
    *[other] Needs { NUMBER($missing) } more voters before the score can decide it.
 }
+submission-vote-banned = You cannot vote because you are banned from the Discord server that runs this vote.
 submission-awaits-staff = The vote has not reached a decision in time, so staff will decide.
 submission-decide-approve = Approve submission
 submission-decide-reject = Reject submission
