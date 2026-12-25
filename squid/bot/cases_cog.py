@@ -411,7 +411,7 @@ async def _send_reply(submission_id: UUID, interaction: discord.Interaction[Any]
     bot = request.client
     try:
         actor = await bot.actors.resolve(request, refresh=True)
-        signed = isinstance(form, StaffReplyForm) and bool(form.signed)
+        signed = isinstance(form, StaffReplyForm) and form.signed
         await bot.application_for(actor).conversations.post(
             submission_id, EntryKind.MESSAGE, form.body, signed_as_staff=signed
         )
