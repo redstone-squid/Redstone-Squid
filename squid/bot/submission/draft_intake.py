@@ -80,6 +80,7 @@ class DraftUploads:
             await register_uploaded_file(application, self.draft_id, source_id, file)
         except Exception:
             logger.warning("Could not replace draft file %s", original, exc_info=True)
+            await application.submission_intake.fail(self.draft_id, source_id)
             return None
         await self.edits.execute(command, label)
         return source_id
