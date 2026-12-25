@@ -708,7 +708,9 @@ def _path_text(path: str) -> Text:
 def _text(
     key: str, label: Text, value: str | None, *, maximum: int = 500, hint: Text | None = None
 ) -> ui.forms.TextField[Literal[False]]:
-    return ui.forms.TextField(key=key, label=label, description=hint, required=False, maximum=maximum, default=value)
+    # Leave room for imported text longer than *maximum*, which the form would otherwise cut on save.
+    limit = max(maximum, len(value or ""))
+    return ui.forms.TextField(key=key, label=label, description=hint, required=False, maximum=limit, default=value)
 
 
 def _blank(value: object) -> str | None:
