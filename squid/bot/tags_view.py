@@ -252,9 +252,9 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         return (
             ui.section(*body, title=ui.heading(tag.display_name, level=3)),
             ui.actions(
-                ui.routed_action(
+                ui.action(
                     tr(t"bot-tags-view-show-builds = Show builds"),
-                    BuildBrowseScreen.open_tag_builds.custom_id(tag_id=tag.id),
+                    BuildBrowseScreen.open_tag_builds.to(tag_id=tag.id),
                     key="tag-builds",
                 ),
                 can_alias

@@ -20,6 +20,7 @@ from squid.runtime import JobHandle
 from squid_i18n import Text, discord_text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord import Cog, Request
+from squid_ui.routing import RouteRef
 
 logger = logging.getLogger(__name__)
 
@@ -85,13 +86,15 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                         if action is None:
                             await dm.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
                         else:
+                            # A direct message outlives any screen, so its button always goes to a route.
+                            assert isinstance(action.destination, RouteRef)
                             view = discord.ui.LayoutView(timeout=None)
                             view.add_item(discord.ui.TextDisplay(content))
                             view.add_item(
                                 discord.ui.ActionRow(
                                     discord.ui.Button(
                                         label=Text(action.label).document(localization_for(DEFAULT_LOCALE)).plain(),
-                                        custom_id=action.route_id,
+                                        custom_id=action.destination.route_id,
                                     )
                                 )
                             )

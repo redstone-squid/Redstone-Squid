@@ -22,6 +22,7 @@ from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.interactions.forms import FieldError, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled
+from squid_ui.routing import RouteRef
 from squid_ui.sources import CountPrecision
 from squid_ui.target_types import Renderable
 
@@ -126,9 +127,9 @@ class NavigationContext:
 
     def _step(
         self, label: TextLike, binding: Callable[..., Awaitable[None]] | str, key: str, enabled: bool
-    ) -> sem.Action | sem.RoutedAction:
+    ) -> sem.Action:
         if isinstance(binding, str):
-            return sem.RoutedAction(key, label, binding, available=self.available and enabled)
+            return sem.Action(key, label, RouteRef(binding), available=self.available and enabled)
         return sem.Action(
             key,
             label,
@@ -136,14 +137,14 @@ class NavigationContext:
             available=self.available and enabled,
         )
 
-    def previous(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction | None:
+    def previous(self, label: TextLike | None = None) -> sem.Action | None:
         if not self.state.backward:
             return None
         return self._step(
             label or self.state.previous_label, self.on_previous, self.state.previous_key, self.has_previous
         )
 
-    def next(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction:
+    def next(self, label: TextLike | None = None) -> sem.Action:
         return self._step(label or self.state.next_label, self.on_next, self.state.next_key, self.has_next)
 
     def select(self) -> sem.Choices | sem.RoutedChoices | None:
@@ -186,7 +187,7 @@ class NavigationContext:
                     return True
         return False
 
-    def jump(self) -> sem.FormTrigger | sem.RoutedAction | None:
+    def jump(self) -> sem.FormTrigger | sem.Action | None:
         """Show the current position and open the page and size fields together."""
         page = self.page
         if (
@@ -201,7 +202,7 @@ class NavigationContext:
             label = f"{page} / {self.extent} · {self.part[0]}/{self.part[1]}"
         key = f"{self.state.seek_key}.jump"
         if self.jump_route is not None:
-            return sem.RoutedAction(key, label, self.jump_route, available=self.available)
+            return sem.Action(key, label, RouteRef(self.jump_route), available=self.available)
         assert callable(self.on_seek)
         size = self.fetch_size
         field = IntField(
@@ -344,7 +345,7 @@ class NavigationActions(sem.Actions[Any]):
     """Page controls whose unavailable movements can be omitted on button-limited targets."""
 
 
-def _controls(context: NavigationContext, *extra: sem.RoutedAction | sem.FormTrigger[Any]) -> sem.Actions[Any]:
+def _controls(context: NavigationContext, *extra: sem.Action | sem.FormTrigger[Any]) -> sem.Actions[Any]:
     previous = context.previous()
     return NavigationActions(
         (

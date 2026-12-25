@@ -14,7 +14,6 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     List,
     Paginated,
-    RoutedAction,
     RoutedChoices,
     Tone,
 )
@@ -134,7 +133,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
         navigation: bool = False,
-    ) -> Action[ContextT] | RoutedAction: ...
+    ) -> Action[ContextT]: ...
 
     def choices(
         self,
@@ -159,7 +158,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> FormTrigger[ContextT] | RoutedAction: ...
+    ) -> FormTrigger[ContextT] | Action[ContextT]: ...
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
         """Bind an authored list or region to a zero-based page in machine state.

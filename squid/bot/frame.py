@@ -17,9 +17,7 @@ from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type _Node = ui.LayoutNode[ComponentsV2Target, Request]
-type _Control[ContextT] = (
-    ui.semantic.Action[ContextT] | ui.semantic.RoutedAction | ui.semantic.FormTrigger[ContextT] | ui.semantic.Link
-)
+type _Control[ContextT] = ui.semantic.Action[ContextT] | ui.semantic.FormTrigger[ContextT] | ui.semantic.Link
 type _Content[ContextT] = (
     ui.LayoutNode[ComponentsV2Target, ContextT] | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, ContextT]]]
 )

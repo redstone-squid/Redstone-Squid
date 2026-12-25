@@ -115,9 +115,9 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                         tr(t"inference-candidates-saved = Draft saved. Open it to review facts and supplied files.")
                     ),
                     ui.action_row(
-                        ui.routed_action(
+                        ui.action(
                             tr(t"inference-candidates-open-draft = Open draft"),
-                            DraftEditorScreen.open_draft.custom_id(draft_id=UUID(self.opened)),
+                            DraftEditorScreen.open_draft.to(draft_id=UUID(self.opened)),
                             key="open-draft",
                         )
                     ),

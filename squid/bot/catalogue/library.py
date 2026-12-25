@@ -33,6 +33,7 @@ from squid.core.errors import ValidationError
 from squid.runtime import BotApplication
 from squid_i18n import Text
 from squid_ui.ext.discord import ResponseSpec, Screen, SubmitEvent
+from squid_ui.routing import RouteRef
 
 # Longer notes may continue on the next page; a message holds 4,000 characters in all.
 _WHOLE_NOTE_LIMIT = 1000
@@ -121,9 +122,9 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
             and ui.paginated(
                 *(
                     ui.action_row(
-                        ui.routed_action(
+                        ui.action(
                             truncate_display_text(query, 75),
-                            f"ui:/saved-search/{identifier}",
+                            RouteRef(f"ui:/saved-search/{identifier}"),
                             key=f"search-{identifier}",
                         )
                     )
@@ -259,9 +260,9 @@ def _tag_entry(tag_id: int, tag: CollectionTag) -> AppNode:
         ui.note(tr(t"library-kind-tag = Tag")),
         ui.paragraph(Text("\n".join(lines))),
         ui.action_row(
-            ui.routed_action(
+            ui.action(
                 tr(t"library-tag-builds = Browse builds"),
-                BuildBrowseScreen.open_tag_builds.custom_id(tag_id=tag_id),
+                BuildBrowseScreen.open_tag_builds.to(tag_id=tag_id),
                 key=f"tag-{tag_id}",
             )
         ),
@@ -273,9 +274,9 @@ def _creator_entry(person: CollectionPerson) -> AppNode:
         ui.note(tr(t"library-kind-creator = Creator")),
         ui.paragraph(Text(person.name) if person.name else tr(t"creator-page-fallback-name = Creator")),
         ui.action_row(
-            ui.routed_action(
+            ui.action(
                 tr(t"library-open-creator = Creator page"),
-                CreatorPage.open.custom_id(public_id=person.id),
+                CreatorPage.open.to(public_id=person.id),
                 key=f"creator-{person.id}",
             )
         ),

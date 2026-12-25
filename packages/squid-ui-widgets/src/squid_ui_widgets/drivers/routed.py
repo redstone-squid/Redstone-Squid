@@ -5,13 +5,13 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui.authoring.semantic import (
+    Action,
     Choice,
     DocumentLike,
     Emphasis,
     LayoutNode,
     List,
     Paginated,
-    RoutedAction,
     RoutedChoices,
     Tone,
 )
@@ -19,12 +19,13 @@ from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
-    routed_action,
+    action,
     routed_choices,
 )
 from squid_ui.interactions.forms import FormLike
 from squid_ui.pages import RoutedPage
 from squid_ui.palette import Role
+from squid_ui.routing import RouteRef
 from squid_ui.runtime.definition import Component
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers.contracts import FormValues, RouteEncoder, StateMachine, TransitionRoute
@@ -115,12 +116,12 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
         navigation: bool = False,
-    ) -> RoutedAction:
+    ) -> Action:
         """Encode the deterministic next state into a routed control."""
         del navigation  # Routes carry their next state, so no press is ever stale.
         next_state = self.machine.transition(self.current, action_name)
         route_id = self.route(TransitionRoute(action_name, next_state, "next"))
-        return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis, available=available)
+        return action(label, RouteRef(route_id), key=key, tone=tone, emphasis=emphasis, available=available)
 
     def choices(
         self,
@@ -158,11 +159,11 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> RoutedAction:
+    ) -> Action:
         """Encode an input-phase route for a form trigger."""
         del spec
         route_id = self.route(TransitionRoute(action_name, self.current, "input"))
-        return routed_action(label, route_id, key=key, tone=tone, emphasis=emphasis)
+        return action(label, RouteRef(route_id), key=key, tone=tone, emphasis=emphasis)
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
         def turn(target: int) -> str:

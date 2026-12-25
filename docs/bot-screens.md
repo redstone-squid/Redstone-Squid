@@ -89,10 +89,23 @@ A button on a private prompt outside a screen, such as the **Close poll** questi
 Show its outcome with `request.replace(...)`, or call `request.dismiss()` when the reader can
 already see the result elsewhere. `request.respond` would leave the old prompt and its buttons behind.
 
-A routed button opens its screen in a new message. When the reader is moving on rather than opening
+## Where a button goes
+
+`ui.action` takes either a method of the screen or an endpoint.
+
+```python
+ui.action(tr(t"... = Refresh"), self._refresh, key="refresh")
+ui.action(tr(t"... = Edit"), edit_build.to(build_id=12), key="edit")
+```
+
+Pass a method when the press changes this screen. It can use the screen's state, and stops working
+with it. Pass an endpoint when the press goes somewhere else or the button must outlive the screen,
+as on posted cards. It knows only its arguments, so it checks permission on every press.
+
+`to(...)` opens a screen in a new message. When the reader is moving on rather than opening
 something to use alongside, such as **Account** in personal settings or **Reopen draft** on a closed
-panel, build its ID with `takeover_id(...)` instead of `custom_id(...)`. The new screen then replaces the
-private message the button was on. The old screen's unsaved state is lost, so keep `custom_id` while there is any.
+panel, use `takeover(...)`. The new screen then replaces the private message the button was on.
+The old screen's unsaved state is lost, so keep `to` while there is any.
 
 ## Rows of controls
 
@@ -187,7 +200,7 @@ Use the decorated method to open the screen directly or construct a link.
 ```python
 await BuildBrowseScreen.open_detail(request, build_id=12)
 address = BuildBrowseScreen.open_detail.address(build_id=12)  # /builds/12
-custom_id = BuildBrowseScreen.open_detail.custom_id(build_id=12)  # ui:/builds/12
+destination = BuildBrowseScreen.open_detail.to(build_id=12)  # for ui.action
 router = request.client.ui_router
 await router.dispatch(request, address)
 ```

@@ -160,9 +160,9 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         return ui.cluster(
             ui.paragraph(_draft_line(draft)),
             ui.action_row(
-                ui.routed_action(
+                ui.action(
                     tr(t"build-drafts-open = Open"),
-                    DraftEditorScreen.open_draft.custom_id(draft_id=draft.snapshot.id),
+                    DraftEditorScreen.open_draft.to(draft_id=draft.snapshot.id),
                     key=f"open-draft-{draft.snapshot.id}",
                 ),
                 ui.action(
@@ -189,9 +189,9 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         return ui.cluster(
             ui.paragraph(title),
             ui.action_row(
-                ui.routed_action(
+                ui.action(
                     tr(t"build-drafts-review = Review"),
-                    reopen_inference.custom_id(run_id=run.id),
+                    reopen_inference.to(run_id=run.id),
                     key=f"review-inference-{run.id}",
                 ),
                 run.source_url is not None

@@ -16,7 +16,6 @@ type AllocationNode = (
     | sem.Item[Any, Any]
     | sem.ActionRow[Any]
     | sem.Action[Any]
-    | sem.RoutedAction
     | sem.Link
     | sem.Toggle[Any]
     | sem.FormTrigger[Any]
@@ -153,7 +152,6 @@ class AllocationMatch:
                 | sem.Media()
                 | sem.Figure()
                 | sem.Table()
-                | sem.RoutedAction()
                 | sem.Link()
                 | sem.Navigation()
                 | TextPresentation(),

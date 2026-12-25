@@ -50,6 +50,7 @@ from squid_ui.ext.discord import (
     SessionSpec,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -111,10 +112,10 @@ class SettingsPanel(Screen):
         actor: Callable[[], Awaitable[Actor]],
         guild: discord.Guild,
         grants: Grants,
-        personal_settings_id: str,
+        personal_settings: RouteRef,
         owner_guild_id: int | None = None,
     ) -> None:
-        self._personal_settings_id = personal_settings_id
+        self._personal_settings = personal_settings
         self._guild = guild
         self._owner_guild_id = owner_guild_id
         self.settings = SettingsEditor(client, guild.id, grants, actor)
@@ -165,8 +166,8 @@ class SettingsPanel(Screen):
             interrupt=self.confirmation.pending,
             edits=self.edits,
             actions=(
-                ui.routed_action(
-                    tr(t"personal-settings = Personal settings"), self._personal_settings_id, key="personal-settings"
+                ui.action(
+                    tr(t"personal-settings = Personal settings"), self._personal_settings, key="personal-settings"
                 ),
             ),
         )

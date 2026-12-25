@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import override
 
-from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Emphasis, LayoutNode, RoutedAction, Tone
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Emphasis, LayoutNode, Tone
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import stack, status
@@ -45,7 +45,7 @@ class DecisionControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = ob
     selected: DecisionOption | None
     _driver: MachineControls[RenderTargetT, ContextT]
 
-    def choose(self, key: str) -> Action[ContextT] | RoutedAction:
+    def choose(self, key: str) -> Action[ContextT]:
         """Build one option through this decision's mounted or routed driver."""
         option = self.options[key]
         return self._driver.action(

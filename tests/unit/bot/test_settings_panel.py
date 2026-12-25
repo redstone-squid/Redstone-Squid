@@ -194,7 +194,7 @@ def make_component_panel(
         )
 
     panel = SettingsPanel(
-        personal_settings_id=PersonalSettings.open.custom_id(),
+        personal_settings=PersonalSettings.open.to(),
         client=FakeClient.serving(bot_application(settings=settings, edits=Edits())),
         actor=actor,
         guild=make_guild(channels=channels if channels is not None else {12: "general"}),

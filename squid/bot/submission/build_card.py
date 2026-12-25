@@ -469,9 +469,9 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
 def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
     if build.submission_status is BuildStatus.APPROVED and build.extra_info.get("attachment_failures"):
         return ui.actions(
-            ui.routed_action(
+            ui.action(
                 tr(t"attachment-review-open = Review attachments"),
-                review_attachments.custom_id(build_id=build.id),
+                review_attachments.to(build_id=build.id),
                 key="review",
             ),
             key="attachment-review",
@@ -492,16 +492,16 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
         updated = timestamp_text(build.edited_time.to_stdlib(), style="R")
         footer = Text(t"{footer} • {tr(t'build-card-updated = Updated {updated}')}")
     note = ui.note(footer)
-    actions: list[ui.semantic.Link | ui.semantic.RoutedAction] = []
+    actions: list[ui.semantic.Link | ui.semantic.Action] = []
     if web_url:
         actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url, key="view-web"))
     for source in build.source_messages:
         if source.channel_id is not None and source.guild_id is not None and (jump_url := source.link):
             if not web_url:
                 actions.append(
-                    ui.routed_action(
+                    ui.action(
                         tr(t"build-source-open = Preview original"),
-                        preview_build_source.custom_id(channel_id=source.channel_id, message_id=source.id),
+                        preview_build_source.to(channel_id=source.channel_id, message_id=source.id),
                         key="preview",
                     )
                 )

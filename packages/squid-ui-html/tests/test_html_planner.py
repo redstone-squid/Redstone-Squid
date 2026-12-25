@@ -32,6 +32,7 @@ from squid_ui.interactions.forms import (
 )
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.result import PlanResult
+from squid_ui.routing import RouteRef
 
 
 async def _ignore(_event: object) -> None: ...
@@ -103,7 +104,7 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
             ui.actions(
                 ui.action("Save", _pressed, key="save"),
                 ui.link("Docs", "https://example.invalid/docs", key="docs"),
-                ui.routed_action("Durable", "build:1:open", key="open"),
+                ui.action("Durable", RouteRef("build:1:open"), key="open"),
                 key="actions",
                 overflow="menu",
             ),

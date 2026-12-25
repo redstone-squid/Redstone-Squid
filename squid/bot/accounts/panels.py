@@ -141,9 +141,9 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 ),
                 # Strangers see a filtered projection, so check visibility changes on the real page.
                 self.account.public_id is not None
-                and ui.routed_action(
+                and ui.action(
                     tr(t"account-view-public-page = View public page"),
-                    CreatorPage.open.custom_id(public_id=self.account.public_id),
+                    CreatorPage.open.to(public_id=self.account.public_id),
                     key="public_page",
                 ),
                 key="profile-actions",

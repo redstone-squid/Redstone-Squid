@@ -32,8 +32,8 @@ async def test_class_and_function_endpoints_share_dispatch_and_middleware() -> N
     assert await Screen.open(seen, tab="claims") == (Screen, "claims")
     assert await router.dispatch(seen, router.resolve("/builds/12/vote")) == 12
     assert seen == ["/account", "/builds/{build_id}/vote"]
-    assert Screen.open.custom_id(tab="claims") == "ui:/account#claims"
-    assert vote.custom_id(build_id=12) == "ui:/builds/12/vote"
+    assert Screen.open.to(tab="claims").route_id == "ui:/account#claims"
+    assert vote.to(build_id=12).route_id == "ui:/builds/12/vote"
     assert router.resolve(Screen.open.address()).endpoint is Screen.open
 
 
@@ -78,7 +78,7 @@ def test_invalid_addresses(address: str) -> None:
     with pytest.raises(InvalidAddress):
         router.resolve(address)
     with pytest.raises(LayoutInvariantError, match="100"):
-        item.custom_id(id=10**100)
+        item.to(id=10**100)
 
 
 async def test_group_middleware_runs_for_direct_calls_and_can_short_circuit() -> None:

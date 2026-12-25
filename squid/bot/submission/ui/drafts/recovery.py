@@ -73,7 +73,7 @@ def draft_name(draft: StoredDraft) -> str:
     return str(draft.snapshot.answers.get("display_name") or draft.snapshot.id)
 
 
-def help_frame(name: str, draft_id: UUID, *actions: ui.semantic.RoutedAction) -> ScreenFrame[AppRequest]:
+def help_frame(name: str, draft_id: UUID, *actions: ui.semantic.Action) -> ScreenFrame[AppRequest]:
     """Text to paste when asking for help with a draft, and where to ask."""
     identifier = str(draft_id)
     return ScreenFrame(
@@ -122,8 +122,8 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
         from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 
         name = draft_name(self.draft) if self.draft is not None else str(self.draft_id)
-        drafts = ui.routed_action(
-            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.takeover_id(), key="drafts"
+        drafts = ui.action(
+            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open_drafts.takeover(), key="drafts"
         )
         if self.mode == "done":
             return ScreenFrame(body=ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), actions=(drafts,))
@@ -136,9 +136,9 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
             ),
             interrupt=self.deletion.confirmation.pending,
             actions=(
-                ui.routed_action(
+                ui.action(
                     tr(t"draft-recovery-retry = Try again"),
-                    DraftEditorScreen.open_draft.takeover_id(draft_id=self.draft_id),
+                    DraftEditorScreen.open_draft.takeover(draft_id=self.draft_id),
                     key="retry",
                 ),
                 ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help"),

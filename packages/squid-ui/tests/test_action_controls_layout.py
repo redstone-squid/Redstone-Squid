@@ -17,6 +17,7 @@ from squid_ui.ext.discord.planning.discord import classic_target, components_v2_
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.interactions import ActionEvent, SubmitEvent, forms
 from squid_ui.planning.target import AdapterProfile
+from squid_ui.routing import RouteRef
 
 V2 = components_v2_target(AdapterProfile(DiscordAdapter, "tests.actions", ">=1"))
 
@@ -100,7 +101,7 @@ def test_controls_keep_their_emoji_as_buttons_and_menu_options() -> None:
                 ui.toggle("Alerts", key="alerts", on_change=_ignore, emoji="2️⃣"),
                 ui.form_trigger("Edit", FORM, key="edit", on_submit=_submitted, emoji="3️⃣"),
                 ui.link("Docs", "https://example.invalid/docs", key="docs", emoji="4️⃣"),
-                ui.routed_action("Open", "test.open", key="open", emoji="5️⃣"),
+                ui.action("Open", RouteRef("test.open"), key="open", emoji="5️⃣"),
             ),
             ui.actions(ui.action("Fold", _pressed, key="fold", emoji="6️⃣"), key="menu", overflow="menu_first"),
             ui.choices(ui.choice("Door", key="door", emoji="7️⃣"), key="kind", on_change=picked),

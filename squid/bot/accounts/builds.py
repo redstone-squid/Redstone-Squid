@@ -98,8 +98,8 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         )
         if not drafts:
             return (section,)
-        drafts_screen = SavedDraftsScreen.open_drafts.custom_id()
-        open_drafts = ui.routed_action(tr(t"account-builds-open-drafts = Open drafts"), drafts_screen, key="drafts")
+        drafts_screen = SavedDraftsScreen.open_drafts.to()
+        open_drafts = ui.action(tr(t"account-builds-open-drafts = Open drafts"), drafts_screen, key="drafts")
         return (section, ui.action_row(open_drafts))
 
     def _published(self, published: Page[PortfolioBuild]) -> tuple[Node, ...]:
@@ -123,14 +123,14 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                 on_change=self._open_build,
             ),
             ui.action_row(
-                ui.routed_action(
+                ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.open.custom_id(public_id=self._public_id),
+                    PortfolioScreen.open.to(public_id=self._public_id),
                     key="portfolio",
                 ),
-                ui.routed_action(
+                ui.action(
                     tr(t"account-builds-catalogue = Browse in catalogue"),
-                    BuildBrowseScreen.open_creator_builds.custom_id(public_id=self._public_id),
+                    BuildBrowseScreen.open_creator_builds.to(public_id=self._public_id),
                     key="builds",
                 ),
             ),

@@ -175,19 +175,19 @@ class _NeighbourBuildSource:
 def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     if not view.approved:
         return
-    yield ui.routed_action(
+    yield ui.action(
         tr(t"build-records-action = Records"),
-        BuildRecordsScreen.open.custom_id(build_id=view.id),
+        BuildRecordsScreen.open.to(build_id=view.id),
         key="records",
     )
-    yield ui.routed_action(
+    yield ui.action(
         tr(t"build-save-action = Save"),
-        SaveBuildScreen.open.custom_id(build_id=view.id),
+        SaveBuildScreen.open.to(build_id=view.id),
         key="save",
     )
-    yield ui.routed_action(
+    yield ui.action(
         tr(t"build-similar-action = Similar builds"),
-        similar_builds.custom_id(build_id=view.id),
+        similar_builds.to(build_id=view.id),
         key="similar",
     )
 

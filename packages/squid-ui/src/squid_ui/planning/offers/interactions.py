@@ -65,7 +65,6 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.semantic_index import ItemBranch
 from squid_ui.planning.structure import disclosure_state, navigation_current, opened_item
-from squid_ui.routing import RouteRef
 from squid_ui.target_types import Capability
 
 
@@ -777,7 +776,7 @@ def action_display(key: str, action: sem.Action[Any], label: str) -> ControlReal
 
 def action_control_offers[RenderTargetT](
     scope: OfferScope[RenderTargetT],
-    value: sem.Action[Any] | sem.RoutedAction | sem.Link | sem.FormTrigger[Any] | sem.Toggle[Any],
+    value: sem.Action[Any] | sem.Link | sem.FormTrigger[Any] | sem.Toggle[Any],
 ) -> Offers[RenderTargetT]:
     occurrence, context = scope.occurrence, scope.context
     if scope.adapt_disabled and controls.unavailable_command(value):
@@ -830,14 +829,6 @@ def action_control_offers[RenderTargetT](
             payload = ControlRealization(
                 label,
                 controls.Action(key, value.mode),
-                style=controls.button_style(value.tone, value.emphasis),
-                disabled=not value.available,
-                emoji=value.emoji,
-            )
-        case sem.RoutedAction():
-            payload = ControlRealization(
-                label,
-                RouteRef(value.route_id),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
                 emoji=value.emoji,

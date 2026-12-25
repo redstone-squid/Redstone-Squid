@@ -118,7 +118,6 @@ class InputPreparation:
                 | sem.Figure()
                 | sem.Table()
                 | sem.Action()
-                | sem.RoutedAction()
                 | sem.Link()
                 | sem.ActionRow()
                 | TextPresentation()

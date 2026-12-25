@@ -575,27 +575,27 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
         return (ui.cluster(details, ui.action_row(button)).unbreakable(),) if button else (details,)
 
 
-def notification_action(message: NotificationMessage) -> ui.semantic.RoutedAction | None:
+def notification_action(message: NotificationMessage) -> ui.semantic.Action | None:
     """Open the notification's subject from either the inbox or its Discord DM.
 
     A message from staff to the submitter offers Reply instead; staff answer in the case forum.
     """
     if message.entry is not None and message.submission_id is not None and message.kind not in STAFF_KINDS:
-        return ui.routed_action(
+        return ui.action(
             tr(t"notifications-case-reply-button = Reply"),
-            reply.custom_id(submission_id=message.submission_id),
+            reply.to(submission_id=message.submission_id),
             key="case-reply",
         )
     if message.draft is not None:
-        return ui.routed_action(
+        return ui.action(
             tr(t"notifications-open-draft-button = Open draft"),
-            DraftEditorScreen.open_draft.custom_id(draft_id=message.draft.id),
+            DraftEditorScreen.open_draft.to(draft_id=message.draft.id),
             key="open-draft",
         )
     if message.build is not None:
-        return ui.routed_action(
+        return ui.action(
             tr(t"notifications-open-build = Open build"),
-            BuildBrowseScreen.open_detail.custom_id(build_id=message.build.id),
+            BuildBrowseScreen.open_detail.to(build_id=message.build.id),
             key="open-build",
         )
     return None

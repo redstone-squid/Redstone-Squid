@@ -75,7 +75,6 @@ from squid_ui.factories.controls import (
     nav_option,
     navigation,
     rating,
-    routed_action,
     routed_choices,
     toggle,
 )
@@ -125,7 +124,6 @@ __all__ = [
     "progress",
     "quote",
     "rating",
-    "routed_action",
     "routed_choices",
     "section",
     "stack",

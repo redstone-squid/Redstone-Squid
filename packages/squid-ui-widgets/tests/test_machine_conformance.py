@@ -15,13 +15,12 @@ from squid_ui.authoring.semantic import (
     Action,
     Choices,
     FormTrigger,
-    RoutedAction,
     RoutedChoices,
 )
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui_widgets import testing as wt
 
-KEYED_CONTROLS = (Action, Choices, FormTrigger, RoutedAction, RoutedChoices)
+KEYED_CONTROLS = (Action, Choices, FormTrigger, RoutedChoices)
 # The catalogue intentionally erases unrelated state and target parameters so every
 # advertised machine can share the same behavioral-law parametrization.
 type ConformanceMachine = widgets.StateMachine[Any, Any]

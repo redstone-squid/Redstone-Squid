@@ -719,38 +719,18 @@ class Link:
 
 
 @dataclass(frozen=True, slots=True)
-class RoutedAction:
-    """A control dispatched by a host route rather than an in-memory mounted handler.
-
-    For example, a button on a posted card can keep working after a process restart
-    because its route ID identifies the operation without retaining a Python callback.
-    Use Route.id to validate the ID format and length. The host must keep the route
-    registered and authorize each request; mounted action lifecycle policies do not
-    follow automatically from using a route.
-    """
-
-    key: str
-    label: TextLike
-    route_id: str
-    tone: Tone | Role = Tone.NEUTRAL
-    emphasis: Emphasis = Emphasis.NORMAL
-    available: bool = True
-    emoji: Emoji | None = field(default=None, kw_only=True)
-
-
-@dataclass(frozen=True, slots=True)
 class ActionRow[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("controls",))
 
     key: str | None
-    controls: tuple[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT], ...]
+    controls: tuple[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT], ...]
 
 
 @dataclass(frozen=True, slots=True)
 class ActionGroup[ContextT = object]:
     """Secondary commands that belong together, for the ``more`` argument of `actions`."""
 
-    controls: tuple[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT], ...]
+    controls: tuple[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT], ...]
     label: TextLike | None = None
 
 
@@ -768,14 +748,14 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     Shown as buttons, the controls keep their order and share rows, so a toggle or form can sit
     beside the actions it belongs with. When space is
-    short, the planner may fold plain actions into a select menu; links, routed controls,
-    toggles, and forms always stay buttons.
+    short, the planner may fold plain actions into a select menu; links, controls that go to
+    a route, toggles, and forms always stay buttons.
     """
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
     items: tuple[
-        Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT],
+        Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT],
         ...,
     ]
     key: str
@@ -1382,7 +1362,6 @@ __all__ = [
     "Press",
     "ProgressBar",
     "Quote",
-    "RoutedAction",
     "RoutedChoices",
     "Section",
     "SemanticNode",

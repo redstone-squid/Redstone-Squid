@@ -11,7 +11,6 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     FormTrigger,
     LayoutNode,
-    RoutedAction,
     Tone,
 )
 from squid_ui.content.text import Text, TextLike
@@ -316,14 +315,14 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     def answered(self) -> bool:
         return self.machine._unanswered(self.steps, self.state.answers) is None
 
-    def goto(self, key: str) -> Action[ContextT] | RoutedAction:
+    def goto(self, key: str) -> Action[ContextT]:
         """Edit a live step and return to Review after submission."""
         step = next((step for step in self.steps if step.key == key), None)
         if self.machine.review is None or step is None:
             raise KeyError(key)
         return self._driver.action(step.label, f"goto:{key}", key=f"{self.machine.key}.goto.{key}", navigation=True)
 
-    def finish(self) -> Action[ContextT] | RoutedAction:
+    def finish(self) -> Action[ContextT]:
         """Confirm the draft once every live form has an answer."""
         return self._driver.action(
             self._driver.chrome.finish,
@@ -333,13 +332,13 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             available=self.answered,
         )
 
-    def back(self) -> Action[ContextT] | RoutedAction | None:
+    def back(self) -> Action[ContextT] | None:
         """Go to the previous step or leave an edit opened from Review."""
         if self.index is None or (self.index == 0 and not self.state.reviewing):
             return None
         return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
 
-    def primary(self) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
+    def primary(self) -> Action[ContextT] | FormTrigger[ContextT]:
         """Open the relevant prefilled form, advance the wizard or finish Review."""
         if self.index is None:
             return self.finish()

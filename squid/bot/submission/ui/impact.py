@@ -67,10 +67,10 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
     @classmethod
     def review_action(
         cls, build_id: int, *, submission: UUID | None = None, vote: int | None = None
-    ) -> ui.semantic.RoutedAction:
-        return ui.routed_action(
+    ) -> ui.semantic.Action:
+        return ui.action(
             cls.label,
-            review_impact.custom_id(build_id=build_id, submission=submission, vote=vote),
+            review_impact.to(build_id=build_id, submission=submission, vote=vote),
             key="impact",
         )
 

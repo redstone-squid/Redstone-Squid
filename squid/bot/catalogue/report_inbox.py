@@ -191,18 +191,18 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             resolves
             and group.kind is ReportKind.WRONG_CATEGORY
             and BUILD_SUBMISSION_RECLASSIFY in self.grants
-            and ui.routed_action(
+            and ui.action(
                 tr(t"report-inbox-change-category = Change build kind"),
-                BuildCategoryEditor.open.custom_id(build_id=build.id),
+                BuildCategoryEditor.open.to(build_id=build.id),
                 key="change-category",
             ),
             resolves
             and group.kind is not ReportKind.INVALID
             and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=ui.Tone.SUCCESS),
             resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
-            ui.routed_action(
+            ui.action(
                 tr(t"report-inbox-open-build = Open build"),
-                BuildBrowseScreen.open_detail.custom_id(build_id=build.id),
+                BuildBrowseScreen.open_detail.to(build_id=build.id),
                 key="open-build",
             ),
             key="decisions",

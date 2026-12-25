@@ -17,6 +17,7 @@ from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.palette import Role, Tone
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import RenderTarget
 
 
@@ -169,7 +170,7 @@ class Roster[ContextT = object]:
     """Lay out a placement: one section per slot with its members and join control, then the waitlist.
 
     ``on_join`` receives the slot key. For a card that must keep working after a restart,
-    pass ``routes`` instead: one route id per slot key. With neither, slots have no join
+    pass ``routes`` instead: one ``endpoint.to(...)`` per slot key. With neither, slots have no join
     control. Members of a long slot continue onto later pages under the repeated slot
     heading, with the join control repeated too. Pass the active chrome,
     ``ui.use(ui.chrome.current, default=ui.chrome.default)`` in a component, to localize
@@ -179,7 +180,7 @@ class Roster[ContextT = object]:
     placement: RosterPlacement
     key: str
     on_join: Callable[[str, ui.PressEvent[ContextT]], Awaitable[None]] | None = None
-    routes: Mapping[str, str] | None = None
+    routes: Mapping[str, RouteRef] | None = None
     locked: bool = False
     chrome: Chrome = default_chrome
 
@@ -197,7 +198,7 @@ class Roster[ContextT = object]:
         capacity = group.slot.capacity
         return self.placement.rejects_overflow and capacity is not None and len(group.members) >= capacity
 
-    def join(self, slot: str) -> ui.semantic.Action[ContextT] | ui.semantic.RoutedAction | None:
+    def join(self, slot: str) -> ui.semantic.Action[ContextT] | None:
         """Build the slot's join button, disabled while locked or full."""
         target = self.placement.group(slot).slot
         available = not self.locked and not self.full(slot)
@@ -205,7 +206,7 @@ class Roster[ContextT = object]:
         if self.on_join is not None:
             return ui.action(target.label, partial(self.on_join, slot), key=key, available=available, tone=target.tone)
         if self.routes is not None:
-            return ui.routed_action(target.label, self.routes[slot], key=key, available=available, tone=target.tone)
+            return ui.action(target.label, self.routes[slot], key=key, available=available, tone=target.tone)
         return None
 
     def section(self, slot: str) -> ui.LayoutNode[RenderTarget, ContextT]:

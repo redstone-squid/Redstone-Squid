@@ -235,10 +235,10 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             body=self._welcome_nodes() if welcome else self._tabs,
             interrupt=self.confirmation.pending,
             actions=(
-                ui.routed_action(
+                ui.action(
                     tr(t"personal-settings = Personal settings"),
                     # Settings open beside a profile being edited, so unsaved answers survive.
-                    settings.custom_id() if editing_profile else settings.takeover_id(),
+                    settings.to() if editing_profile else settings.takeover(),
                     key="settings",
                 ),
                 # Export, deletion and sign-ins need a recent browser sign-in, so they live on the site.

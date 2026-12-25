@@ -435,9 +435,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         return (
             ui.status(reason, tone=ui.Tone.WARNING),
             ui.actions(
-                ui.routed_action(
+                ui.action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
-                    build_controls.recover_build_editor.takeover_id(build_id=self._build_id, session=self.session_id),
+                    build_controls.recover_build_editor.takeover(build_id=self._build_id, session=self.session_id),
                     key="restart",
                 ),
                 key="build-edit-recovery",
@@ -460,9 +460,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             if (fields := [field for field in section.fields if field.id in changed])
         ]
 
-    def _actions(self, has_changes: bool) -> list[ui.semantic.Action | ui.semantic.RoutedAction]:
+    def _actions(self, has_changes: bool) -> list[ui.semantic.Action]:
         """The last row: the main step first, then the ways out."""
-        actions: list[ui.semantic.Action | ui.semantic.RoutedAction] = []
+        actions: list[ui.semantic.Action] = []
         if self.confirming:
             fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
             decision = decide_build_edit(
@@ -497,9 +497,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         if self._can_reclassify and not self.confirming:
             # A kind change saves a new revision, which would strand staged answers.
             actions.append(
-                ui.routed_action(
+                ui.action(
                     tr(t"build-editor-change-kind = Change kind"),
-                    BuildCategoryEditor.open.custom_id(build_id=self._build_id),
+                    BuildCategoryEditor.open.to(build_id=self._build_id),
                     key="change-kind",
                     available=not has_changes,
                 )

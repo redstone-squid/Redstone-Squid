@@ -41,10 +41,10 @@ def measurements_text(metrics: Mapping[str, RecordMetric]) -> Text:
     return Text.join(" · ", (Text(t"{SEARCH_FIELDS[key]} {metric.display}") for key, metric in metrics.items()))
 
 
-def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic.RoutedAction:
-    return ui.routed_action(
+def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic.Action:
+    return ui.action(
         tr(t"record-history-action = Record history"),
-        HistoryScreen.open.custom_id(record_id=record_id, release_id=release.version_id if release else None),
+        HistoryScreen.open.to(record_id=record_id, release_id=release.version_id if release else None),
         key=f"record-history-{record_id}",
     )
 

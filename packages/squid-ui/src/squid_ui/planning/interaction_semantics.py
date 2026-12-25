@@ -36,7 +36,6 @@ class ItemBack[ContextT]:
 type Interaction[ContextT] = (
     NativeValue
     | sem.Action[ContextT]
-    | sem.RoutedAction
     | sem.Link
     | sem.Choices[ContextT]
     | sem.EntityPicker[ContextT]
@@ -103,12 +102,6 @@ def interaction_changes[ContextT](
             other = target if isinstance(target, sem.Action) else None
             changes = (
                 ("route_id", other is None or route != other.destination),
-                ("available", other is None or source.available != other.available),
-            )
-        case sem.RoutedAction():
-            other = target if isinstance(target, sem.RoutedAction) else None
-            changes = (
-                ("route_id", other is None or source.route_id != other.route_id),
                 ("available", other is None or source.available != other.available),
             )
         case sem.Link():

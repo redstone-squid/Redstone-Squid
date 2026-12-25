@@ -61,7 +61,8 @@ class TestContribution:
 
 class TestPreflight:
     def test_a_duplicate_custom_id_fails_before_anything_moves(self) -> None:
-        from squid_ui.authoring.semantic import Actions, RoutedAction
+        from squid_ui.authoring.semantic import Action, Actions
+        from squid_ui.routing import RouteRef
 
         message = host(controls=[button("shared")])
         assert isinstance(message.view, discord.ui.View)
@@ -69,7 +70,7 @@ class TestPreflight:
 
         with pytest.raises(ExistingLayoutError, match="already used in this message"):
             classic.contribute(
-                Actions((RoutedAction("r", "Go", "shared"),), key="k"),
+                Actions((Action("r", "Go", RouteRef("shared")),), key="k"),
                 to=message,
             )
 

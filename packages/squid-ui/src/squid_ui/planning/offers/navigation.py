@@ -42,7 +42,6 @@ from squid_ui.planning.realizations import (
     TextSequenceRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
-from squid_ui.routing import RouteRef
 from squid_ui.target_types import Capability
 
 _FORM_CAPABILITIES = frozenset({Capability.FORMS_MODAL, Capability.FORMS_INLINE})
@@ -159,8 +158,8 @@ def navigation_candidate[R](
             if (disabled_controls or not controls.unavailable_command(child))
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
-    elif isinstance(node, sem.Action | sem.RoutedAction):
-        press = node.destination if isinstance(node, sem.Action) else RouteRef(node.route_id)
+    elif isinstance(node, sem.Action):
+        press = node.destination
         label = Text(node.label).document(context.localization).plain()
         payload = ControlRealization(
             label,

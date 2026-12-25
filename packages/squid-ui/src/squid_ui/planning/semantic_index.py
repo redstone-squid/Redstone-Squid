@@ -193,7 +193,6 @@ def _key(value: object) -> str | None:
             | sem.TableRow()
             | sem.Field()
             | sem.Action()
-            | sem.RoutedAction()
             | sem.Link()
             | sem.ActionRow()
             | sem.Actions()
@@ -423,7 +422,6 @@ def semantic_graph[RenderTargetT, ContextT](
                 | sem.Column()
                 | sem.ListItem()
                 | sem.Action()
-                | sem.RoutedAction()
                 | sem.Link()
             ):
                 add(value, path, parent, atomic=True)

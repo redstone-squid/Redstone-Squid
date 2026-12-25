@@ -14,7 +14,6 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     List,
     Paginated,
-    RoutedAction,
     RoutedChoices,
     Tone,
 )
@@ -107,7 +106,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         emphasis: Emphasis = Emphasis.NORMAL,
         available: bool = True,
         navigation: bool = False,
-    ) -> Action[ContextT] | RoutedAction:
+    ) -> Action[ContextT]:
         """Delegate a child action through namespaced action and control keys."""
         return self.parent.action(
             label,
@@ -158,7 +157,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         label: TextLike,
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
-    ) -> FormTrigger[ContextT] | RoutedAction:
+    ) -> FormTrigger[ContextT] | Action[ContextT]:
         """Delegate a child form through namespaced action and control keys."""
         return self.parent.form(
             spec,

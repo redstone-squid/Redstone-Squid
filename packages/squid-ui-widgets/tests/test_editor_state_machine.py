@@ -7,7 +7,7 @@ import pytest
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import Action, FormTrigger, RoutedAction
+from squid_ui.authoring.semantic import Action, FormTrigger
 from squid_ui.runtime.expansion import render_static_document
 from squid_ui.selectors import index_tree, query, select
 
@@ -170,7 +170,7 @@ def test_nested_forms_keep_router_shell_parity() -> None:
 
     rendered = widgets.RouteDriver(route).render(editor, state)
 
-    assert query(index_tree(rendered), select(RoutedAction).key("editor.links.add")).exists()
+    assert query(index_tree(rendered), select(Action).key("editor.links.add")).exists()
     mounted = engine.render_index(editor.build_component(initial=state))
     assert query(mounted, select(FormTrigger).key("editor.links.add")).exists()
     request = next(route for route in routes if route.action == "section:links:add")

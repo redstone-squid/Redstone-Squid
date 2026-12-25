@@ -97,15 +97,15 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
         nodes.append(
             ui.actions(
                 not profile.hidden
-                and ui.routed_action(
+                and ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.open.custom_id(public_id=self.public_id),
+                    PortfolioScreen.open.to(public_id=self.public_id),
                     key="portfolio",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                ui.routed_action(
+                ui.action(
                     tr(t"creator-page-builds = Builds"),
-                    BuildBrowseScreen.open_creator_builds.custom_id(public_id=self.public_id),
+                    BuildBrowseScreen.open_creator_builds.to(public_id=self.public_id),
                     key="builds",
                 ),
                 not profile.hidden
@@ -155,9 +155,9 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
             )
         nodes.append(
             ui.action_row(
-                ui.routed_action(
+                ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.credited.custom_id(alias_id=self.alias_id),
+                    PortfolioScreen.credited.to(alias_id=self.alias_id),
                     key="portfolio",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),

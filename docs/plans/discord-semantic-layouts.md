@@ -71,7 +71,7 @@ heading thumbnail on `ui.section` continues to serve card headings.
 
 Migrate the message preview, catalogue search summary, and submission editor
 rows first. Then migrate the direct sections in notifications, inference,
-saved drafts, and message intake with `ui.routed_action`. Preserve the route
+saved drafts, and message intake with `ui.action`. Preserve the route
 IDs used by already-published messages.
 
 ## 4. Add a divider and finish paged text

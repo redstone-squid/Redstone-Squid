@@ -21,9 +21,9 @@ class BuildIndexingStickyMessage(StickyMessage):
                     title=ui.heading(tr(t"discord-indexing-heading = Automatically index my Discord builds")),
                 ),
                 ui.actions(
-                    ui.routed_action(
+                    ui.action(
                         tr(t"discord-indexing-manage = Manage automatic indexing"),
-                        PersonalSettings.open.custom_id(tab="indexing"),
+                        PersonalSettings.open.to(tab="indexing"),
                         key="manage",
                         tone=ui.Tone.INFO,
                     ),

@@ -51,19 +51,19 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
         actions = ui.actions(
             bool(build.credits)
-            and ui.routed_action(
+            and ui.action(
                 tr(t"build-post-creators = Creators"),
-                BuildCreatorsScreen.open.custom_id(build_id=build.id),
+                BuildCreatorsScreen.open.to(build_id=build.id),
                 key="creators",
             ),
-            ui.routed_action(
+            ui.action(
                 tr(t"build-post-versions = Works in"),
-                BuildVersionsScreen.open.custom_id(build_id=build.id),
+                BuildVersionsScreen.open.to(build_id=build.id),
                 key="versions",
             ),
-            ui.routed_action(
+            ui.action(
                 tr(t"build-post-report = Report"),
-                BuildReportScreen.open.custom_id(build_id=build.id),
+                BuildReportScreen.open.to(build_id=build.id),
                 key="report",
             ),
             key="build-post-actions",

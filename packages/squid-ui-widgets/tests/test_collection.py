@@ -5,8 +5,9 @@ from collections.abc import Mapping
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
-from squid_ui.authoring.semantic import Action, Choices, FormTrigger, RoutedAction
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger
 from squid_ui.content.text import NEUTRAL, Text, TextLike
+from squid_ui.routing import RouteRef
 from squid_ui_widgets import testing as wt
 
 
@@ -117,7 +118,7 @@ def test_custom_identity_and_routed_form_parity() -> None:
 
     edit = state.entry_action("edit")
     assert editor.form_for(state, edit) is not None
-    assert isinstance(engine.find(render.nodes, RoutedAction, key=f"collection.{edit}"), RoutedAction)
+    assert isinstance(engine.find(render.nodes, Action, key=f"collection.{edit}").destination, RouteRef)
     assert render.route_for(edit) == widgets.TransitionRoute(edit, state, "input")
 
 

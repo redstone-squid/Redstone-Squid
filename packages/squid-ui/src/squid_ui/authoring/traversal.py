@@ -24,7 +24,6 @@ from squid_ui.authoring.semantic import (
     Navigation,
     Paginated,
     PreparedSlot,
-    RoutedAction,
     Table,
     Toggle,
 )
@@ -107,7 +106,7 @@ _SCOPED_KEYS = (
     Download,
 )
 
-type _Control = Action | Link | RoutedAction | Toggle | FormTrigger
+type _Control = Action | Link | Toggle | FormTrigger
 
 
 def namespace_keys[RenderTargetT, ContextT = object](

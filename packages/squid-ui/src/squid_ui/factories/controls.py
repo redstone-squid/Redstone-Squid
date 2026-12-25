@@ -26,7 +26,6 @@ from squid_ui.authoring.semantic import (
     NavigationDisplay,
     NavOption,
     Press,
-    RoutedAction,
     RoutedChoices,
     Toggle,
     Tone,
@@ -279,27 +278,8 @@ def link(
     return Link(key, label, url, emphasis, emoji=normalize_emoji(emoji))
 
 
-def routed_action(
-    label: TextLike,
-    route_id: str,
-    *,
-    key: str,
-    tone: Tone | Role = Tone.NEUTRAL,
-    emphasis: Emphasis = Emphasis.NORMAL,
-    available: bool = True,
-    emoji: EmojiLike | None = None,
-) -> RoutedAction:
-    """A control the router dispatches, surviving the process that drew it.
-
-    Build ``route_id`` with a `squid_ui.routing.Route` rather than by hand, so an id
-    over Discord's budget fails here and not at send time.
-    """
-    label = Text(label)
-    return RoutedAction(key, label, route_id, tone, emphasis, available, emoji=normalize_emoji(emoji))
-
-
 def action_row[ContextT = object](
-    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
     key: str | None = None,
 ) -> ActionRow[ContextT]:
     """Show controls side by side, such as Save and Cancel.
@@ -307,26 +287,24 @@ def action_row[ContextT = object](
     Each control stays visible. On Discord, a row can hold up to five buttons.
     Use separate rows for separate steps. An empty row uses no space.
     """
-    return ActionRow(key, _collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)))
+    return ActionRow(key, _collect(entries, (Action, Link, Toggle, FormTrigger)))
 
 
 def action_group[ContextT](
-    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
     label: TextLike | None = None,
 ) -> ActionGroup[ContextT]:
     """Set some secondary commands of `actions` apart. The label only shows inside an overflow menu."""
-    return ActionGroup(_collect(entries, (Action, Link, RoutedAction, Toggle, FormTrigger)), label)
+    return ActionGroup(_collect(entries, (Action, Link, Toggle, FormTrigger)), label)
 
 
 def actions[ContextT](
-    *entries: Conditional[Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT]],
+    *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
     key: str,
     overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
     flexibility: Flexibility = Flexibility.NORMAL,
     more: Iterable[
-        Conditional[
-            Action[ContextT] | Link | RoutedAction | Toggle[ContextT] | FormTrigger[ContextT] | ActionGroup[ContextT]
-        ]
+        Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT] | ActionGroup[ContextT]]
     ] = (),
 ) -> Actions[ContextT]:
     """Lay out a set of commands that can use more than one row.
@@ -339,7 +317,7 @@ def actions[ContextT](
     eight of them behind a "\N{HORIZONTAL ELLIPSIS}" button; elsewhere they follow the others as buttons.
     Use `action_group` to set some of them apart in the menu.
     """
-    kinds = (Action, Link, RoutedAction, Toggle, FormTrigger)
+    kinds = (Action, Link, Toggle, FormTrigger)
     groups: list[ActionGroup[ContextT]] = []
     joins_previous = False
     for entry in _collect(tuple(more), (*kinds, ActionGroup)):

@@ -44,7 +44,6 @@ def interaction[RenderTargetT, ContextT](value: SemanticValue[RenderTargetT, Con
     match value:
         case (
             sem.Action()
-            | sem.RoutedAction()
             | sem.Link()
             | sem.Toggle()
             | sem.FormTrigger()

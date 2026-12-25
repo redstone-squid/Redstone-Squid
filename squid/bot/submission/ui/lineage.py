@@ -44,19 +44,19 @@ class BuildLineage(ui.Reactive):
         successors, _ = await self.client.current_application().build_queries.iterations(view.build)
         return bool(successors)
 
-    def lineage(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+    def lineage(self, view: build.View) -> Iterator[ui.semantic.Action]:
         if view.approved and (lineage := self.has_lineage.latest_ready) is not None and lineage.value:
-            yield ui.routed_action(
+            yield ui.action(
                 tr(t"build-lineage-action = Iterations"),
-                LineageScreen.open_detail.custom_id(build_id=view.id),
+                LineageScreen.open_detail.to(build_id=view.id),
                 key="lineage",
             )
 
-    def variation(self, view: build.View) -> Iterator[ui.semantic.RoutedAction]:
+    def variation(self, view: build.View) -> Iterator[ui.semantic.Action]:
         if view.approved and BUILD_SUBMISSION_CREATE in self.grants:
-            yield ui.routed_action(
+            yield ui.action(
                 tr(t"build-variation-action = Submit a variation"),
-                start_variation.custom_id(build_id=view.id),
+                start_variation.to(build_id=view.id),
                 key="variation",
             )
 
@@ -120,9 +120,9 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                         key=f"build-{relative.id}",
                         mode=ui.NAVIGATION_MODE,
                     ),
-                    ui.routed_action(
+                    ui.action(
                         tr(t"lineage-explore = Explore lineage"),
-                        self.open_detail.takeover_id(build_id=relative.id),
+                        self.open_detail.takeover(build_id=relative.id),
                         key=f"lineage-{relative.id}",
                     ),
                 ),

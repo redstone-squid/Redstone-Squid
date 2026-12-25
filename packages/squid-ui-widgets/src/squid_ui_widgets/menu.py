@@ -12,7 +12,6 @@ from squid_ui.authoring.semantic import (
     ControlOverflow,
     DocumentLike,
     LayoutNode,
-    RoutedAction,
     RoutedChoices,
 )
 from squid_ui.content.text import TextLike
@@ -107,7 +106,7 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
     def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         return self._driver.content(self.current.content) if self.current is not None else ()
 
-    def open(self, key: str) -> Action[ContextT] | RoutedAction:
+    def open(self, key: str) -> Action[ContextT]:
         """Build a button for one child destination."""
         entry = next((entry for entry in self.entries if entry.key == key), None)
         if entry is None:
@@ -135,20 +134,20 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             navigation=True,
         )
 
-    def back(self) -> Action[ContextT] | RoutedAction | None:
+    def back(self) -> Action[ContextT] | None:
         return (
             self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
             if self.path
             else None
         )
 
-    def home(self) -> Action[ContextT] | RoutedAction | None:
+    def home(self) -> Action[ContextT] | None:
         """Return to the top level from two or more levels down."""
         if len(self.path) < 2:
             return None
         return self._driver.action(self._driver.chrome.home, "home", key=f"{self.machine.key}.home", navigation=True)
 
-    def close(self) -> Action[ContextT] | RoutedAction | None:
+    def close(self) -> Action[ContextT] | None:
         if not self.machine.show_close:
             return None
         return self._driver.action(self._driver.chrome.close, "close", key=f"{self.machine.key}.close", navigation=True)

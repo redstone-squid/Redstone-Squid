@@ -24,7 +24,6 @@ from squid_ui.authoring.semantic import (
     Document,
     DocumentLike,
     LayoutNode,
-    RoutedAction,
     RoutedChoices,
 )
 from squid_ui.chrome import Chrome
@@ -32,6 +31,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.planning import PlanResult, Target, plan
 from squid_ui.planning.identity import has_routed_page
 from squid_ui.planning.pagination.navigation import NavFactory, default_nav
+from squid_ui.routing import RouteRef
 from squid_ui.scene.model import RoutedSceneNode, SceneNode
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import (
@@ -193,7 +193,7 @@ class RoutedRender[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT 
                 for node in engine.walk(self.planned.scene)
                 if isinstance(node, SceneNode) and isinstance(node, RoutedSceneNode)
             ]
-        return [node.route_id for node in engine.walk(self.nodes) if isinstance(node, RoutedAction | RoutedChoices)]
+        return [node.route_id for node in engine.walk(self.nodes) if isinstance(node, RouteRef | RoutedChoices)]
 
     def route_for(self, action: str) -> TransitionRoute[StateT]:
         """The single route this render asked for under `action`."""

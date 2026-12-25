@@ -91,7 +91,7 @@ class EntitySelect:
 
 def unavailable_command(item: object) -> bool:
     """Whether a disabled button can be omitted without losing a displayed value."""
-    return isinstance(item, sem.Action | sem.RoutedAction | sem.FormTrigger) and not item.available
+    return isinstance(item, sem.Action | sem.FormTrigger) and not item.available
 
 
 def button_style(tone: Tone | Role, emphasis: Emphasis) -> ActionStyle:

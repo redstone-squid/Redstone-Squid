@@ -185,9 +185,9 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 [
                     ui.paragraph(tr(t"redstoner-panel-title = Redstoner role controls")),
                     ui.actions(
-                        ui.routed_action(
+                        ui.action(
                             tr(t"redstoner-panel-remove = I'm not a redstoner"),
-                            remove_own_redstoner_role.custom_id(),
+                            remove_own_redstoner_role.to(),
                             key="remove-redstoner",
                             tone=ui.Tone.DANGER,
                         ),

@@ -7,7 +7,7 @@ from typing import Any, Concatenate, cast, get_type_hints, overload
 
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.routing.address import AddressParts, AddressRoute, InvalidAddress
-from squid_ui.routing.controls import RouteRef
+from squid_ui.routing.controls import MAX_ROUTE_ID_LENGTH, RouteRef
 from squid_ui.routing.pattern import RouteTable
 
 CONTROL_PREFIX = "ui:"
@@ -73,7 +73,7 @@ class Endpoint[Context, Meta, **P]:
 
     def to(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
         """Point a control at this endpoint. A screen it opens gets its own message."""
-        return RouteRef(self.custom_id(*args, **kwargs))
+        return self._control(CONTROL_PREFIX, self.address(*args, **kwargs))
 
     def takeover(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
         """Like `to`, but the opened screen replaces the private message holding the control.
@@ -81,27 +81,15 @@ class Endpoint[Context, Meta, **P]:
         On a message others can see it opens separately, as `to` does. The replaced
         screen loses unsaved state.
         """
-        return RouteRef(self.takeover_id(*args, **kwargs))
-
-    def custom_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
-        """Encode the canonical address for a persistent control."""
-        return self._control(CONTROL_PREFIX, self.address(*args, **kwargs))
-
-    def takeover_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
-        """Like `custom_id`, but the opened screen replaces the private message holding the control.
-
-        On a message others can see it opens separately, as `custom_id` does. The replaced
-        screen loses unsaved state.
-        """
         return self._control(TAKEOVER_PREFIX, self.address(*args, **kwargs))
 
     @staticmethod
-    def _control(prefix: str, address: str) -> str:
-        custom_id = prefix + address
-        if len(custom_id) > 100:
-            message = "Persistent control address exceeds the 100-character custom ID limit"
+    def _control(prefix: str, address: str) -> RouteRef:
+        route_id = prefix + address
+        if len(route_id) > MAX_ROUTE_ID_LENGTH:
+            message = f"Persistent control address exceeds the {MAX_ROUTE_ID_LENGTH}-character ID limit"
             raise LayoutInvariantError(message)
-        return custom_id
+        return RouteRef(route_id)
 
     async def __call__(self, request: Context, /, *args: P.args, **kwargs: P.kwargs) -> Any:
         arguments = self.address_route.arguments(args, kwargs)

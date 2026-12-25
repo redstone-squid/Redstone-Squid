@@ -181,15 +181,12 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             ui.note(issues(item)),
             *((ui.media(preview, key=f"preview-{key}"),) if preview else ()),
             ui.action_row(
-                ui.routed_action(
+                ui.action(
                     tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
-                    BuildBrowseScreen.open_detail.custom_id(build_id=key),
+                    BuildBrowseScreen.open_detail.to(build_id=key),
                     key=f"view-{key}",
                 ),
-                can_edit
-                and ui.routed_action(
-                    tr(t"moderation-edit = Edit"), edit_build.custom_id(build_id=key), key=f"edit-{key}"
-                ),
+                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.to(build_id=key), key=f"edit-{key}"),
                 can_edit
                 and self.site is not None
                 and (queue in {Queue.NOTES, Queue.CONFLICT} or bool(build.extra_info.get("attachment_failures")))
@@ -200,9 +197,9 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                 ),
                 can_edit
                 and bool(build.extra_info.get("attachment_failures"))
-                and ui.routed_action(
+                and ui.action(
                     tr(t"moderation-media-fix = Fix attachments"),
-                    review_attachments.custom_id(build_id=key),
+                    review_attachments.to(build_id=key),
                     key=f"files-{key}",
                 ),
                 *(
@@ -224,13 +221,11 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             actions=(
                 ui.action(tr(t"moderation-refresh = Refresh"), self._refresh, key="refresh"),
                 REPORT_LIST in self.grants
-                and ui.routed_action(
-                    tr(t"moderation-reports = Reports"), ReportInboxScreen.open.custom_id(), key="reports"
-                ),
+                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.to(), key="reports"),
                 BUILD_SUBMISSION_EDIT in self.grants
-                and ui.routed_action(
+                and ui.action(
                     tr(t"moderation-drafts = Drafts to correct"),
-                    SavedDraftsScreen.open_drafts.custom_id(inbox=True),
+                    SavedDraftsScreen.open_drafts.to(inbox=True),
                     key="drafts",
                 ),
             ),
@@ -295,9 +290,9 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
         keep, duplicate = self.pair.keep.id, self.pair.duplicate.id
         if self.cancelled:
             return (ui.note(tr(t"moderation-cancelled = Merge cancelled.")),)
-        view = ui.routed_action(
+        view = ui.action(
             tr(t"moderation-inspect = Open #{keep}"),
-            BuildBrowseScreen.open_detail.custom_id(build_id=keep),
+            BuildBrowseScreen.open_detail.to(build_id=keep),
             key="inspect",
         )
         if self.done:
@@ -311,9 +306,9 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
             self._summary(self.pair.duplicate, tr(t"moderation-remove = Withdraw #{duplicate}")),
             ui.action_row(
                 view,
-                ui.routed_action(
+                ui.action(
                     tr(t"moderation-duplicate-open = Open #{duplicate}"),
-                    BuildBrowseScreen.open_detail.custom_id(build_id=duplicate),
+                    BuildBrowseScreen.open_detail.to(build_id=duplicate),
                     key="inspect-duplicate",
                 ),
             ),

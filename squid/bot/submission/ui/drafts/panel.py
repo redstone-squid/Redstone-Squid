@@ -192,9 +192,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             return (
                 ui.status(message),
                 ui.actions(
-                    ui.routed_action(
+                    ui.action(
                         tr(t"draft-editor-reopen = Reopen draft"),
-                        DraftEditorScreen.open_draft.takeover_id(draft_id=ws.draft_id, session=self.session_id),
+                        DraftEditorScreen.open_draft.takeover(draft_id=ws.draft_id, session=self.session_id),
                         key="reopen",
                     ),
                     key="draft-reopen",
@@ -365,11 +365,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 (
                     ui.divider().keep_with_next(),
                     ui.actions(
-                        ui.routed_action(
+                        ui.action(
                             tr(t"draft-editor-edit-build = Edit build"),
-                            build_controls.edit_build.custom_id(
-                                build_id=ws.result.result.build_id, session=self.session_id
-                            ),
+                            build_controls.edit_build.to(build_id=ws.result.result.build_id, session=self.session_id),
                             key="edit_build",
                         ),
                         key="draft-done-actions",

@@ -11,7 +11,6 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     Emphasis,
     LayoutNode,
-    RoutedAction,
     RoutedChoices,
     is_layout_node,
     omitted,
@@ -139,7 +138,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
     def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
         return self._driver.content(self.current.content)
 
-    def select(self, key: str) -> Action[ContextT] | RoutedAction:
+    def select(self, key: str) -> Action[ContextT]:
         """Build a button for one tab. The selected tab is disabled."""
         tab = next((tab for tab in self.machine.tabs if tab.key == key), None)
         if tab is None:

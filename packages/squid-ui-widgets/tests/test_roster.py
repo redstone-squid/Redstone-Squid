@@ -18,6 +18,7 @@ from squid_ui.ext.slack.target_types import SlackAdapter
 from squid_ui.planning import plan
 from squid_ui.planning.target import AdapterProfile, Target
 from squid_ui.presentation_state import PresentationState
+from squid_ui.routing import RouteRef
 from squid_ui.selectors import query, select
 from tests.support.planning import retained_allocation
 
@@ -82,7 +83,10 @@ def test_roster_renders_routed_slots() -> None:
         overflow=widgets.RosterOverflow.REJECT,
     )
     node = widgets.Roster(
-        placement=placement, key="raid", routes={"tank": "raid:tank", "healer": "raid:healer"}, chrome=CHROME
+        placement=placement,
+        key="raid",
+        routes={"tank": RouteRef("raid:tank"), "healer": RouteRef("raid:healer")},
+        chrome=CHROME,
     ).render()
     result = plan(node, target=squid_ui.ext.discord.DISCORD_V2_DPY27)
     text = [match.node.content for match in query(result.scene, select(discord_scene.Text)).all()]

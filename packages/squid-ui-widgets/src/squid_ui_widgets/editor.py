@@ -16,7 +16,6 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     FormTrigger,
     LayoutNode,
-    RoutedAction,
     Status,
     Tone,
 )
@@ -566,7 +565,7 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     _driver: MachineControls[RenderTargetT, ContextT]
 
-    def edit(self, key: str) -> Action[ContextT] | FormTrigger[ContextT] | RoutedAction:
+    def edit(self, key: str) -> Action[ContextT] | FormTrigger[ContextT]:
         """Open a nested workspace or submit the section's prefilled form."""
         section_key = MachineKeySegment(key)
         if self.state.editing is not None or section_key not in self.machine._sections:
@@ -581,13 +580,13 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key, navigation=True
         )
 
-    def back(self) -> Action[ContextT] | RoutedAction | None:
+    def back(self) -> Action[ContextT] | None:
         """Return to the overview when a nested section is open."""
         if self.state.editing is None:
             return None
         return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
 
-    def save(self) -> Action[ContextT] | RoutedAction | None:
+    def save(self) -> Action[ContextT] | None:
         """Offer Save for an explicit, dirty overview. Issues disable the action."""
         if self.state.editing is not None or self.machine.commit is CommitMode.IMMEDIATE or not self.dirty_sections:
             return None

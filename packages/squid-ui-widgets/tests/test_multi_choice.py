@@ -109,7 +109,7 @@ def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection(
     staged = widgets.MultiChoiceState(("role-0",), (), ())
     routes.clear()
     rendered = widgets.RouteDriver(route).render(pattern, staged)
-    assert query(index_tree(rendered), 'RoutedAction[key="choices.apply"]').exists()
+    assert query(index_tree(rendered), 'Action[key="choices.apply"]').exists()
     apply = next(request for request in routes if request.action == "apply")
     assert apply == widgets.TransitionRoute("apply", widgets.MultiChoiceState(("role-0",), ("role-0",), ()), "next")
 

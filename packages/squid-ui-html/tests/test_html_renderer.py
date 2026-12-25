@@ -16,6 +16,7 @@ from squid_ui.ext.html import DEFAULT_CSS, Renderer
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.interactions import ActionEvent, SubmitEvent
 from squid_ui.interactions.forms import BoolField, DateTimeField, FormSpec, TextField, TimeField
+from squid_ui.routing import RouteRef
 
 
 async def _ignore(_event: object) -> None: ...
@@ -43,7 +44,7 @@ def test_renderer_draws_native_controls_and_host_dispatch_metadata() -> None:
     document = ui.stack(
         ui.actions(
             ui.action("Save", _pressed, key="save"),
-            ui.routed_action("Open", "build:1:open", key="open"),
+            ui.action("Open", RouteRef("build:1:open"), key="open"),
             key="actions",
             overflow="menu",
         ),
