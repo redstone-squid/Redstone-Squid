@@ -14,7 +14,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.chrome import CHROME
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.i18n import tr
-from squid_i18n import NEUTRAL, Text, current_localization, resolve_text
+from squid_i18n import Text, current_localization
 from squid_ui.ext.discord import MessageRootDefaults, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
@@ -102,17 +102,14 @@ def user_inline_text(content: str) -> Text:
 
 
 def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Render user Markdown in its own Discord text component.
+    """Render user Markdown in its own Discord text component, or an excerpt when it does not fit.
 
-    Parse the fragment independently so unmatched delimiters are rendered as
-    literal text. Use visible text for the excerpt when block formatting cannot
-    be shortened.
+    Unmatched delimiters, including those an excerpt cuts in half, are rendered as literal text.
     """
-    markdown = ui.md(content)
-    return ui.fallback(
-        ui.paragraph(markdown).truncate(),
-        ui.paragraph(resolve_text(markdown, NEUTRAL).plain().rstrip()).truncate(),
-    )
+    # Use a few fixed lengths rather than `.truncate()`: finding the exact length that fits beside a
+    # card's other fields can take the planner many seconds, which stalls the whole bot.
+    excerpts = [ui.paragraph(ui.md(truncate_display_text(content, limit))) for limit in (2000, 500, 100)]
+    return ui.fallback(ui.paragraph(ui.md(content)), *excerpts)
 
 
 def truncate_display_text(content: str, limit: int) -> str:
