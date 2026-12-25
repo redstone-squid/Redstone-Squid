@@ -76,26 +76,28 @@
       {/snippet}
     </EmptyState>
   {:else}
-    {#if view === "table"}
-      <BuildTable builds={builds.items} caption={title} captionHidden />
-    {:else}
-      <Layout as="ul" pattern="grid">
-        {#each builds.items as build (build.id)}
-          <Layout as="li" pattern="stack" gap="xs">
-            <BuildCard {build} headingLevel={2} />
-            <form method="post">
-              <input type="hidden" name="build_id" value={build.id} />
-              <Button type="submit" name="favourite" value="remove" variant="quiet" size="sm">
-                {m.favouritesRemove()}<VisuallyHidden>: {buildName(build)}</VisuallyHidden>
-              </Button>
-            </form>
-          </Layout>
-        {/each}
-      </Layout>
-    {/if}
-    <Pagination
-      {...pagination}
-      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-    />
+    <Layout pattern="stack" gap="xl" data-list>
+      {#if view === "table"}
+        <BuildTable builds={builds.items} caption={title} captionHidden />
+      {:else}
+        <Layout as="ul" pattern="grid">
+          {#each builds.items as build (build.id)}
+            <Layout as="li" pattern="stack" gap="xs">
+              <BuildCard {build} headingLevel={2} />
+              <form method="post">
+                <input type="hidden" name="build_id" value={build.id} />
+                <Button type="submit" name="favourite" value="remove" variant="quiet" size="sm">
+                  {m.favouritesRemove()}<VisuallyHidden>: {buildName(build)}</VisuallyHidden>
+                </Button>
+              </form>
+            </Layout>
+          {/each}
+        </Layout>
+      {/if}
+      <Pagination
+        {...pagination}
+        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+      />
+    </Layout>
   {/if}
 </Layout>

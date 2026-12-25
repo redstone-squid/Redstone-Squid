@@ -23,3 +23,16 @@ document.addEventListener("keydown", (event) => {
     () => undefined,
   );
 });
+
+// Only listings, and pages that can be opened from one, load the code that keeps the place.
+const controls = document.querySelector<HTMLElement>("[data-list-position]");
+if (controls !== null || document.querySelector("[data-list]") !== null) {
+  void import("@/features/catalogue/list-position").then(
+    ({ rememberList, showPosition }) => {
+      rememberList();
+      if (controls !== null) showPosition(controls);
+    },
+    // Without the chunk, links work as usual and the controls stay disabled.
+    () => undefined,
+  );
+}

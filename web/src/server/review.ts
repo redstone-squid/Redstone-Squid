@@ -125,6 +125,7 @@ export async function loadReviewQueue(context: Context) {
     nextHref: listing.next && pageHref(context.url, listing.next, address.page_size),
     pages: links.pages,
     range: links.range,
+    position: links.position,
   };
 
   // A failed decision posts to the address of the one before it, whose outcome is old news.

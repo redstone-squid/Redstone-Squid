@@ -420,6 +420,7 @@
   {:else}
     <!-- Forms and drags inside bubble here, so one handler serves every entry. -->
     <div
+      data-list
       role="presentation"
       {onsubmit}
       {onfocusout}

@@ -3,6 +3,7 @@ import { buildRoute, submissionRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/presentation";
+import ListPosition from "@/features/catalogue/ListPosition.svelte";
 import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
@@ -163,6 +164,7 @@ const schematic = primary
       {failure}
       buildHref={buildRoute({ id: row.build_id }).href()}
     >
+      <ListPosition slot="position" />
       <SubmissionRecords preview={records} />
     </SubmissionEdit>
   ) : build ? (
@@ -185,6 +187,7 @@ const schematic = primary
     </BuildDetail>
   ) : (
     <SubmissionReview {historical} {title} {detail} {vote} {failure}>
+      <ListPosition slot="position" />
       <SubmissionRecords preview={records} />
     </SubmissionReview>
   )}

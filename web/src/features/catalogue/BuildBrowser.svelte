@@ -129,7 +129,7 @@
 <Layout pattern="stack" gap="md">
   <div data-swap="builds-kinds"><Tabs label={m.buildsKind()} items={kinds} /></div>
   {@render filters?.()}
-  <div data-swap="builds-results">
+  <div data-swap="builds-results" data-list>
     {#if listing.items.length > 0}
       <ResultsToolbar count={m.buildsCount({ count: listing.total })} {sort} view={views} {extra} />
       {#if !filtered && state.kind === null && pagination.prevHref == null}{@render lead?.()}{/if}

@@ -327,6 +327,7 @@
                           {#if rowHref !== undefined}
                             <a
                               href={rowHref(row.original)}
+                              data-row-link
                               class={cn(
                                 "text-fg underline-offset-2 hover:underline",
                                 column.truncate === true && "block truncate",

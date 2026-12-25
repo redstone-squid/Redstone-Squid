@@ -36,6 +36,7 @@
   import BuildRow from "./BuildRow.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
+  import ListPosition from "./ListPosition.svelte";
   import OpeningRegions from "./OpeningRegions.svelte";
   import RecordFrontier from "./RecordFrontier.svelte";
   import {
@@ -284,6 +285,7 @@
     related={related.length > 0 ? { label: m.recordRelated(), items: related } : undefined}
     pinActions
   >
+    {#snippet position()}<ListPosition />{/snippet}
     {#snippet meta()}
       {@render variants?.()}
       {#if retiredAt !== null}

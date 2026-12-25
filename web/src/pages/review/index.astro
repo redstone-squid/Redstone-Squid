@@ -107,7 +107,7 @@ const title = m.submissionReviewQueue();
         count: item.count,
       }))}
     />
-    <Layout pattern="stack" gap="lg">
+    <Layout pattern="stack" gap="lg" data-list={listing.tab === "builds" ? "" : undefined}>
       {tab !== "attention" && <SegmentedControl label={m.reviewView()} items={views} />}
       {description && <p>{description}</p>}
       {!page.history && tab === "builds" && (

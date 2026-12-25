@@ -180,7 +180,7 @@
       <Tabs label={m.recordBuildKind()} items={kinds} />
     </div>
     {@render filters?.()}
-    <div data-swap="records-results">
+    <div data-swap="records-results" data-list>
       {#if listing.items.length > 0}
         <ResultsToolbar {sort}>
           {#snippet extra()}

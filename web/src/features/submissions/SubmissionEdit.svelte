@@ -25,14 +25,25 @@
     vote: VoteSessionDetail | null;
     buildHref: string;
     failure?: SubmissionFailure;
+    /** Controls for the queue the visitor came from. */
+    position?: Snippet;
     children?: Snippet;
   };
-  let { historical = false, title, detail, vote, buildHref, failure, children }: Props = $props();
+  let {
+    historical = false,
+    title,
+    detail,
+    vote,
+    buildHref,
+    failure,
+    position,
+    children,
+  }: Props = $props();
   const rows = $derived(changeRows(detail.changes ?? []));
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} eyebrow={m.submissionEdit()}>
+  <PageHeader {title} eyebrow={m.submissionEdit()} {position}>
     {#snippet actions()}<Button size="sm" href={buildHref}>{m.submissionEditViewBuild()}</Button
       >{/snippet}
     {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}

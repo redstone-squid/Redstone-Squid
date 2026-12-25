@@ -1473,6 +1473,7 @@ async function routeRequest(request: Request): Promise<Response> {
             },
     } satisfies BuildDetail);
   if (url.pathname === "/v1/builds/2") return json(schematicDetail);
+  if (url.pathname === "/v1/builds/3") return json({ ...detail, ...builds[2] });
   if (url.pathname === "/v1/builds/1/schematics/sharing") return json([]);
   if (url.pathname === "/v1/builds/1/schematics") {
     return json({

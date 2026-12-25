@@ -11,7 +11,7 @@
    * a `byline` naming who made the subject, `meta` (badges, dates), `actions`, a `notice` such
    * as a status banner, and `related`, the subject's own related records as `RelatedLinks`
    * along the header's foot. `pinActions` keeps the actions beside the title on narrow screens
-   * too, for icon buttons small enough to fit there. Scripts that replace the page content move
+   * too, for icon buttons small enough to fit there. `position` shares the breadcrumbs' row. Scripts that replace the page content move
    * focus to the heading.
    */
   type Props = {
@@ -19,6 +19,7 @@
     eyebrow?: string;
     description?: string;
     breadcrumbs?: { label: string; items: { label: string; href?: string }[] };
+    position?: Snippet;
     size?: "display" | "xl";
     media?: Snippet;
     byline?: Snippet;
@@ -34,6 +35,7 @@
     eyebrow,
     description,
     breadcrumbs,
+    position,
     size = "xl",
     media,
     byline,
@@ -56,7 +58,12 @@
   places them beside the title's last line. Related links span the whole header, clear of a narrow column.
 -->
 <header class="@container grid min-w-0 gap-4">
-  {#if breadcrumbs}<Breadcrumbs label={breadcrumbs.label} items={breadcrumbs.items} />{/if}
+  {#if breadcrumbs}
+    <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <Breadcrumbs label={breadcrumbs.label} items={breadcrumbs.items} />
+      {@render position?.()}
+    </div>
+  {:else}{@render position?.()}{/if}
   {#if notice}{@render notice()}{/if}
   <div class="flex min-w-0 items-start gap-4">
     {#if media}<div class="shrink-0">{@render media()}</div>{/if}

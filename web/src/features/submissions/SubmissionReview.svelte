@@ -24,15 +24,17 @@
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
     failure?: SubmissionFailure;
+    /** Controls for the queue the visitor came from. */
+    position?: Snippet;
     children?: Snippet;
   };
-  let { historical = false, title, detail, vote, failure, children }: Props = $props();
+  let { historical = false, title, detail, vote, failure, position, children }: Props = $props();
   const submitted = $derived(factRows(detail.facts));
   const changes = $derived(changeRows(detail.changes ?? []));
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} eyebrow={m.submissionNew()}>
+  <PageHeader {title} eyebrow={m.submissionNew()} {position}>
     {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}
   </PageHeader>
   <Layout pattern="panes" align="start">

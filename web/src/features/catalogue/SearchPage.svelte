@@ -70,7 +70,7 @@
     <BaselineHint option={baseline} {url} {query} {scope} />
   </Layout>
   {#if results}
-    <Layout pattern="stack" gap="md">
+    <Layout pattern="stack" gap="md" data-list>
       <Tabs label={m.searchScopes()} items={tabs} />
       {#if results.items.length > 0}
         <ResultsToolbar

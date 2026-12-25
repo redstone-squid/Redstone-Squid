@@ -18,6 +18,7 @@
   import BuildReference from "./BuildReference.svelte";
   import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
+  import ListPosition from "./ListPosition.svelte";
   import RecordFamilies from "./RecordFamilies.svelte";
   import { buildTitle, editionLabel } from "./presentation";
 
@@ -119,6 +120,7 @@
       ? undefined
       : { label: m.buildRelated(), items: relatedRecords }}
   >
+    {#snippet position()}{#if !preview}<ListPosition />{/if}{/snippet}
     {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
     {#snippet meta()}
       {#if build.original_message_url != null && !preview}

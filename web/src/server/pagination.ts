@@ -77,6 +77,7 @@ export function pageLinks(
     prevHref: listing.prev ? pageHref(url, listing.prev, page_size) : null,
     nextHref: listing.next ? pageHref(url, listing.next, page_size) : null,
     pages,
+    position: { start: first - 1, total: listing.total },
     range:
       listing.items.length > 0
         ? m.navPageRange({ first, last: first + listing.items.length - 1, total: listing.total })

@@ -12,13 +12,15 @@
    * there is only one page. `range` is the formatted position, such as "21–40 of 312".
    * `pages` adds numbered links for listings addressed by offset, hidden below 32rem wide;
    * `name` is each link's full accessible name, such as "Page 3", and `null` marks skipped
-   * pages with an ellipsis.
+   * pages with an ellipsis. `position` is the listing's size and the index this page starts at,
+   * for scripts that number single items.
    */
   type Props = {
     prevHref?: string | null;
     nextHref?: string | null;
     pages?: (Page | null)[];
     range?: string;
+    position?: { start: number; total: number };
     labels: { nav: string; previous: string; next: string };
     class?: string;
   };
@@ -27,6 +29,7 @@
     nextHref = null,
     pages = [],
     range,
+    position,
     labels,
     class: className,
   }: Props = $props();
@@ -36,6 +39,8 @@
 {#if visible}
   <nav
     data-pagination
+    data-start={position?.start}
+    data-total={position?.total}
     aria-label={labels.nav}
     class={cn("@container grid min-w-0 gap-3 print:hidden", className)}
   >

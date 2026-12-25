@@ -90,7 +90,7 @@
       {#if record !== undefined}
         {@const shown = value(record)}
         <Layout pattern="stack" gap="2xs">
-          <Link href={recordHref(record, recordScope)} variant="standalone"
+          <Link href={recordHref(record, recordScope)} variant="standalone" data-row-link
             >{#if shown !== null && typeof shown === "object"}<Timestamp
                 {...shown}
               />{:else}{shown ?? recordCriterionLabel(record.criterion)}{/if}</Link
