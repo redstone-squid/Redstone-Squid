@@ -4,6 +4,7 @@
   import { IsMounted } from "runed";
   import { cn } from "@/ui/cn";
   import Chart from "./Chart.svelte";
+  import PlotFocus from "./PlotFocus.svelte";
   import { axisClasses } from "./styles";
   import type { ChartAxis, ChartTable, FrontierMark } from "./types";
 
@@ -112,26 +113,6 @@
   let active = $state<number>();
   const mounted = new IsMounted();
   const activeMark = $derived(active === undefined ? undefined : marks[active]);
-
-  function onkeydown(event: KeyboardEvent) {
-    const last = marks.length - 1;
-    const moves: Record<string, number> = {
-      ArrowRight: Math.min(last, (active ?? -1) + 1),
-      ArrowDown: Math.min(last, (active ?? -1) + 1),
-      ArrowLeft: Math.max(0, (active ?? 1) - 1),
-      ArrowUp: Math.max(0, (active ?? 1) - 1),
-      Home: 0,
-      End: last,
-    };
-    if (event.key in moves) {
-      event.preventDefault();
-      active = moves[event.key];
-    } else if (event.key === "Enter" && activeMark?.href !== undefined) {
-      location.assign(activeMark.href);
-    } else if (event.key === "Escape") {
-      active = undefined;
-    }
-  }
 </script>
 
 <Chart
@@ -146,20 +127,17 @@
 >
   {#snippet plot({ width, height: plotHeight })}
     {#if interactive && mounted.current}
-      <!-- The plot takes focus over the drawing; the live region says what is focused. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        tabindex="0"
-        role="application"
-        aria-label={title}
-        class="pointer-events-none absolute inset-0 z-sticky rounded-sm"
-        {onkeydown}
-        onfocus={() => (active ??= 0)}
-        onblur={() => (active = undefined)}
-      ></div>
-      <p class="sr-only" role="status">
+      <PlotFocus
+        label={title}
+        value={active}
+        max={marks.length - 1}
+        vertical
+        href={activeMark?.href}
+        onmove={(index) => (active = index)}
+        onclear={() => (active = undefined)}
+      >
         {#if activeMark !== undefined}{describe(activeMark)}{/if}
-      </p>
+      </PlotFocus>
     {/if}
     <ChartCore
       ssr

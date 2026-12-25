@@ -5,6 +5,7 @@
   import { SvelteMap } from "svelte/reactivity";
   import { cn } from "@/ui/cn";
   import Chart from "./Chart.svelte";
+  import PlotFocus from "./PlotFocus.svelte";
   import { axisClasses, toneFill, toneStroke } from "./styles";
   import type { ChartAxis, ChartStatus, ChartTable, Series, SeriesPoint } from "./types";
 
@@ -136,24 +137,6 @@
       href: column.points.find((point) => point?.href !== undefined)?.href,
     };
   });
-
-  function onkeydown(event: KeyboardEvent) {
-    const last = columns.length - 1;
-    const moves: Record<string, number> = {
-      ArrowRight: Math.min(last, (active ?? -1) + 1),
-      ArrowLeft: Math.max(0, (active ?? 1) - 1),
-      Home: 0,
-      End: last,
-    };
-    if (event.key in moves) {
-      event.preventDefault();
-      active = moves[event.key];
-    } else if (event.key === "Enter" && tooltip?.href !== undefined) {
-      location.assign(tooltip.href);
-    } else if (event.key === "Escape") {
-      active = undefined;
-    }
-  }
 </script>
 
 <Chart
@@ -172,22 +155,18 @@
 >
   {#snippet plot({ width, height: plotHeight })}
     {#if interactive && mounted.current}
-      <!-- The plot takes focus over the drawing; the live region says what is focused. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        tabindex="0"
-        role="application"
-        aria-label={title}
-        class="pointer-events-none absolute inset-0 z-sticky rounded-sm"
-        {onkeydown}
-        onfocus={() => (active ??= 0)}
-        onblur={() => (active = undefined)}
-      ></div>
-      <p class="sr-only" role="status">
+      <PlotFocus
+        label={title}
+        value={active}
+        max={columns.length - 1}
+        href={tooltip?.href}
+        onmove={(index) => (active = index)}
+        onclear={() => (active = undefined)}
+      >
         {#if tooltip !== undefined}{tooltip.heading}: {tooltip.rows
             .map((row) => `${row.line.label} ${row.value}`)
             .join(", ")}{/if}
-      </p>
+      </PlotFocus>
     {/if}
     <ChartCore
       ssr

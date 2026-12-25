@@ -4,6 +4,7 @@
   import { IsMounted } from "runed";
   import { cn } from "@/ui/cn";
   import Chart from "./Chart.svelte";
+  import PlotFocus from "./PlotFocus.svelte";
   import { axisClasses, toneFill } from "./styles";
   import type { ChartAxis, ChartStatus, ChartTable, RangeSegment } from "./types";
 
@@ -89,21 +90,6 @@
 
   // Pointer and keyboard handling only exist once hydrated.
   const mounted = new IsMounted();
-
-  function onkeydown(event: KeyboardEvent) {
-    const current = selected ?? start;
-    const moves: Record<string, number> = {
-      ArrowRight: Math.min(end, current + 1),
-      ArrowLeft: Math.max(start, current - 1),
-      Home: start,
-      End: end,
-    };
-    const next = moves[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      onselect?.(next);
-    }
-  }
   const selectedSegment = $derived(
     selected === undefined
       ? undefined
@@ -130,20 +116,12 @@
 >
   {#snippet plot({ width, height: plotHeight })}
     {#if onselect !== undefined && mounted.current}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        tabindex="0"
-        role="application"
-        aria-label={title}
-        class="pointer-events-none absolute inset-0 z-sticky rounded-sm"
-        {onkeydown}
-      ></div>
-      <p class="sr-only" role="status">
+      <PlotFocus label={title} value={selected ?? start} min={start} max={end} onmove={onselect}>
         {#if selected !== undefined}{labels.selected}
           {formatX(selected)}{#if selectedSegment !== undefined}: {selectedSegment.label}, {formatY(
               selectedSegment.value,
             )}{/if}{/if}
-      </p>
+      </PlotFocus>
     {/if}
     <ChartCore
       ssr
