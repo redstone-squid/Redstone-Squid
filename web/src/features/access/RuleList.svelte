@@ -14,6 +14,7 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
+  import ByPerson from "./ByPerson.svelte";
   import { subjectHref, subjectName, type AccessDirectory } from "./directory";
 
   /**
@@ -61,9 +62,6 @@
       rule.scope_guild_id === null || discordRole
         ? null
         : m.accessOnlyIn({ server: directory.serverName(rule.scope_guild_id) }),
-      rule.granted_by === null
-        ? null
-        : m.accessBy({ name: rule.granted_by.name ?? m.accessPersonUnknown() }),
     ].filter((fact) => fact !== null);
   }
 </script>
@@ -87,6 +85,12 @@
   >
 {/snippet}
 
+{#snippet terms(rule: AssignmentDetail | GrantDetail)}
+  {@const items = facts(rule)}
+  {#if items.length > 0}<MetaList size="xs" {items} />{/if}
+  {#if rule.granted_by !== null}<ByPerson person={rule.granted_by} message={m.accessBy} />{/if}
+{/snippet}
+
 <List surface divided {label}>
   {#each assignments as assignment (assignment.id)}
     {@const role = directory.role(assignment.role_id)}
@@ -108,7 +112,7 @@
     >
       {#snippet meta()}
         {#if expired(assignment)}<Badge>{m.accessExpired()}</Badge>{/if}
-        <MetaList size="xs" items={facts(assignment)} />
+        {@render terms(assignment)}
       {/snippet}
       {#snippet trailing()}
         {#if role?.can_assign && subject !== null}
@@ -157,7 +161,7 @@
         <Badge tone={effect.tone}>{effect.label()}</Badge>
         {#if by === "subject"}<Code>{grant.pattern}</Code>{/if}
         {#if expired(grant)}<Badge>{m.accessExpired()}</Badge>{/if}
-        <MetaList size="xs" items={facts(grant)} />
+        {@render terms(grant)}
       {/snippet}
       {#snippet trailing()}
         {#if canGrant && subject !== null && grant.effect !== "forbid"}

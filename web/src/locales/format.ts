@@ -80,6 +80,29 @@ export function formatListParts(
   return cached(listFormats, locale, () => new Intl.ListFormat(locale)).formatToParts(items);
 }
 
+/**
+ * The pieces of a message, so the variables in `values` can render as their own elements, such
+ * as links. `format` gets a marker to pass for each one; `name` is null for the text around them.
+ */
+export function formatMessageParts<Name extends string>(
+  values: Record<Name, string>,
+  format: (markers: Record<Name, string>) => string,
+): { name: Name | null; value: string }[] {
+  // Private-use characters, which no message contains and the pseudo-locale leaves alone.
+  const first = 0xe0_00;
+  const names = Object.keys(values) as Name[];
+  const markers = Object.fromEntries(
+    names.map((name, index) => [name, String.fromCodePoint(first + index)]),
+  ) as Record<Name, string>;
+  return format(markers)
+    .split(/([\uE000-\uF8FF])/)
+    .filter((text) => text !== "")
+    .map((text) => {
+      const name = names[(text.codePointAt(0) ?? 0) - first];
+      return name === undefined ? { name: null, value: text } : { name, value: values[name] };
+    });
+}
+
 /** Format a variable used as plain text: numbers get locale grouping, strings pass through. */
 export function formatValue(locale: Locale, value: string | number): string {
   return typeof value === "number" ? formatNumber(locale, value) : value;

@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { cn } from "@/ui/cn";
 
-  type Line = {
+  type Part = {
     label: string;
     href?: string;
     /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
@@ -12,8 +12,11 @@
     id: string | number;
     datetime: string;
     dateLabel: string;
-    /** Several lines name several things, such as builds that share a record. */
-    title: string | Line[];
+    /**
+     * Several lines name several things, such as builds that share a record. A line of several
+     * parts is one sentence with links in it.
+     */
+    title: string | (Part | Part[])[];
     description?: string;
     tone?: "default" | "accent" | "success" | "warning" | "danger";
   };
@@ -51,9 +54,10 @@
         <time class="text-xs text-fg-muted" datetime={entry.datetime}>{entry.dateLabel}</time>
         {#each typeof entry.title === "string" ? [{ label: entry.title }] : entry.title as line, index (index)}
           <p class="font-semibold wrap-break-word">
-            {#if line.href !== undefined}<a href={line.href} data-hover-card={line.hoverCard}
-                >{line.label}</a
-              >{:else}{line.label}{/if}
+            {#each Array.isArray(line) ? line : [line] as part, index (index)}{#if part.href !== undefined}<a
+                  href={part.href}
+                  data-hover-card={part.hoverCard}>{part.label}</a
+                >{:else}{part.label}{/if}{/each}
           </p>
         {/each}
         {#if entry.description}<p class="text-sm text-fg-muted">{entry.description}</p>{/if}

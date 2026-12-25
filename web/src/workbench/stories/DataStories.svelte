@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatListParts } from "@/locales/format";
   import * as m from "@/locales/messages-data.gen";
   import Bell from "@lucide/svelte/icons/bell";
   import Button from "@/ui/actions/Button.svelte";
@@ -255,7 +256,10 @@
         dateLabel: m.story12Jan2026(),
         title: [
           { label: m.storyCopperBolt55(), href: "#timeline" },
-          { label: m.storyIrisDoor(), href: "#timeline" },
+          formatListParts([m.storyIrisDoor(), m.storyFlushPistonDoor()]).map(({ type, value }) => ({
+            label: value,
+            href: type === "element" ? "#timeline" : undefined,
+          })),
         ],
         tone: "accent",
         description: m.story8Gt3GtFaster(),

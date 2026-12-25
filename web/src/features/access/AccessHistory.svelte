@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { formatMessageParts } from "@/locales/format";
   import type { AuditAction, AuditEntryDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { accessRoleRoute } from "@/navigation/access";
+  import { accessPermissionRoute, accessRoleRoute } from "@/navigation/access";
   import Timeline from "@/ui/data/Timeline.svelte";
-  import { subjectHref, subjectName, type AccessDirectory } from "./directory";
+  import ByPerson from "./ByPerson.svelte";
+  import { subjectLink, subjectName, type AccessDirectory } from "./directory";
 
-  /** Permission changes, newest first, each a sentence linked to who or what it changed. */
+  /** Permission changes, newest first, each a sentence linking who and what it names. */
   type Props = { entries: AuditEntryDetail[]; directory: AccessDirectory; label: string };
   let { entries, directory, label }: Props = $props();
 
@@ -25,37 +27,40 @@
     role_assign: m.accessLogAssign,
     role_unassign: m.accessLogUnassign,
   };
+  const roleLink = (role: { id: number } | undefined) =>
+    role && { href: accessRoleRoute({ id: role.id }).href() };
+  const actors = $derived(new Map(entries.map(({ id, actor }) => [id, actor])));
   const items = $derived(
     entries.map((entry) => {
       const role = directory.role(entry.role_id);
+      const other = directory.roles.find((item) => item.slug === entry.other_role_slug);
       const sentence =
         entry.action === "grant" && entry.effect !== null && entry.effect !== "allow"
           ? m.accessLogDeny
           : sentences[entry.action];
-      const actor = entry.actor?.name;
+      const links = {
+        subject: entry.subject && subjectLink(entry.subject),
+        role: roleLink(role),
+        other: roleLink(other),
+        pattern:
+          entry.pattern !== null && directory.node(entry.pattern) !== undefined
+            ? { href: accessPermissionRoute({ name: entry.pattern }).href() }
+            : undefined,
+      };
       return {
         id: entry.id,
         datetime: entry.at,
-        dateLabel:
-          actor == null
-            ? m.accessLogDate({ date: entry.at })
-            : m.accessLogDateBy({ date: entry.at, name: actor }),
+        dateLabel: m.accessLogDate({ date: entry.at }),
         title: [
-          {
-            label: sentence({
+          formatMessageParts(
+            {
               subject: entry.subject === null ? "" : subjectName(entry.subject),
               role: role?.name ?? entry.role_slug ?? m.accessRoleUnknown(),
-              other:
-                directory.roles.find((item) => item.slug === entry.other_role_slug)?.name ??
-                entry.other_role_slug ??
-                m.accessRoleUnknown(),
+              other: other?.name ?? entry.other_role_slug ?? m.accessRoleUnknown(),
               pattern: entry.pattern ?? "",
-            }),
-            href:
-              entry.subject === null
-                ? role && accessRoleRoute({ id: role.id }).href()
-                : subjectHref(entry.subject),
-          },
+            },
+            sentence,
+          ).map(({ name, value }) => ({ label: value, ...(name === null ? {} : links[name]) })),
         ],
         description:
           entry.expires_at === null
@@ -68,4 +73,9 @@
   );
 </script>
 
-<Timeline {items} {label} />
+<Timeline {items} {label}>
+  {#snippet details({ id })}
+    {@const actor = actors.get(Number(id))}
+    {#if actor}<ByPerson person={actor} message={m.accessLogBy} />{/if}
+  {/snippet}
+</Timeline>

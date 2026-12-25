@@ -18,6 +18,7 @@ import {
 } from "@/navigation/access";
 import { auditSubject, loadAccess, loadRules, loadSubject } from "@/server/access";
 import { load } from "@/server/api";
+import { creatorRoute } from "@/navigation/accounts";
 import Button from "@/ui/actions/Button.svelte";
 import Link from "@/ui/content/Link.svelte";
 import Text from "@/ui/content/Text.svelte";
@@ -111,6 +112,8 @@ const canClear =
 const now = new Date().toISOString();
 const from = Astro.locals.requestedPath;
 const title = subjectName(subject);
+// Null for a Discord role, or an account that was merged away.
+const profile = "guild_id" in subject ? null : subject.account_id;
 const list = { directory, canGrant: access.canGrant, from, now };
 ---
 
@@ -129,16 +132,22 @@ const list = { directory, canGrant: access.canGrant, from, now };
       }}
     >
       {!assignable && !access.canGrant && <Badge slot="meta">{m.accessViewOnly()}</Badge>}
-      {canClear && (
-        <Button
-          slot="actions"
-          size="sm"
-          href={accessChangeRoute.href({ query: { kind: "clear", subject: key, from } })}
-          data-form-dialog
-        >
-          {m.accessRemoveAll()}
-        </Button>
-      )}
+      <Fragment slot="actions">
+        {profile !== null && (
+          <Button size="sm" href={creatorRoute({ id: profile }).href()}>
+            {m.accessProfile()}
+          </Button>
+        )}
+        {canClear && (
+          <Button
+            size="sm"
+            href={accessChangeRoute.href({ query: { kind: "clear", subject: key, from } })}
+            data-form-dialog
+          >
+            {m.accessRemoveAll()}
+          </Button>
+        )}
+      </Fragment>
     </PageHeader>
     <DoneNotice {done} />
     {discordDown && <Notice tone="warning">{m.accessDiscordUnavailable()}</Notice>}

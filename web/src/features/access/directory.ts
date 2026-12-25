@@ -1,4 +1,5 @@
 import type {
+  AccountRef,
   DecisionDetail,
   PermissionNodeDetail,
   RoleDetail,
@@ -7,6 +8,7 @@ import type {
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { accessSubjectRoute, subjectKey } from "@/navigation/access";
+import { hoverCard } from "@/ui/overlays/hover-card";
 
 /** Names for the roles, servers and permissions an access page mentions by ID. */
 export class AccessDirectory {
@@ -100,4 +102,15 @@ export function subjectName(subject: PermissionsSubjectResponse): string {
 export function subjectHref(subject: PermissionsSubjectResponse): string | undefined {
   const key = subjectKey(subject);
   return key === null ? undefined : accessSubjectRoute({ key }).href();
+}
+
+/** Where a mention of someone leads: their access page, with a person's creator hover card. */
+export function subjectLink(subject: PermissionsSubjectResponse | AccountRef): {
+  href?: string;
+  hoverCard?: string;
+} {
+  if ("guild_id" in subject) return { href: subjectHref(subject) };
+  return subject.account_id === null
+    ? {}
+    : { href: subjectHref(subject), hoverCard: hoverCard("creator", subject.account_id) };
 }
