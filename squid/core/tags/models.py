@@ -312,7 +312,7 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
 
     @property
     def alias_names(self) -> list[str]:
-        return sorted(alias.alias for alias in self.aliases)
+        return sorted(alias.alias for alias in self.aliases if alias.normalized_alias != self.normalized_name)
 
     def __post_init__(self) -> None:
         self.build_count = 0
