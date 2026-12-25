@@ -9,7 +9,8 @@ tell the user instead of working around it.
 
 - `src/pages`: routes. Load data in frontmatter, set the status, pass plain props down.
   `src/pages/records/` is the reference screen.
-- `src/features/<area>`: components and browser logic for one area. They never fetch or read
+- `src/features/<area>`: components and browser logic for one area. Pages load their data;
+  only hydrated islands and page scripts call the API or post forms. They never read
   `Astro.locals`.
 - `src/ui`: the design system, which knows nothing about builds, records or the API. See its
   README before writing a component; a new one needs two real users and a workbench story.

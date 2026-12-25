@@ -1,3 +1,5 @@
+import { postForm } from "@/api-client/post-form";
+
 // Decisions replace the page's content in place, so listen on the document.
 function showUnavailable(media: EventTarget | null): void {
   if (!(media instanceof HTMLVideoElement) || !media.matches("[data-preview] video")) return;
@@ -32,25 +34,14 @@ async function assign(form: HTMLFormElement) {
   error.hidden = true;
   try {
     for (let attempt = 0; attempt < 30; attempt++) {
-      const response = await fetch(window.location.href, {
-        method: "POST",
-        body: new FormData(form),
-        headers: { Accept: "application/json" },
-      });
-      if (response.status === 204) {
+      const { status: code, message } = await postForm(form);
+      if (code === 204) {
         const { swapPage } = await import("@/ui/lib/page-swap");
         await swapPage(new URL(window.location.href));
         return;
       }
-      if (response.status !== 202) {
-        const result: unknown = await response.json();
-        if (
-          result !== null &&
-          typeof result === "object" &&
-          "message" in result &&
-          typeof result.message === "string"
-        )
-          error.textContent = result.message;
+      if (code !== 202) {
+        if (message !== null) error.textContent = message;
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 3000));
