@@ -1,5 +1,6 @@
 """Schematic checks and file tools for the draft editor."""
 
+import logging
 from collections.abc import Iterator
 from typing import override
 
@@ -14,6 +15,8 @@ from squid.core.submissions.domain.schematics import DraftSchematicState
 from squid_reactivity import transaction
 from squid_ui.content.text import TextLike
 from squid_ui.ext.discord import PressEvent, ScreenNode
+
+logger = logging.getLogger(__name__)
 
 _POLL_SECONDS = 2
 _READING_LIMIT_SECONDS = 180
@@ -43,6 +46,9 @@ class SchematicFill(ui.ManagedService):
                     if await self._analysed():
                         with transaction() as tx:
                             await self.workspace.infer_schematic(tx)
+            except Exception:
+                # Keep reading schematics added later; "Infer from schematic" can retry this one.
+                logger.exception("Could not fill draft %s from its schematic", self.workspace.draft_id)
             finally:
                 self.reading = False
 
