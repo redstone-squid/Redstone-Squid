@@ -24,6 +24,7 @@ class TitleSection(StrEnum):
     """A semantic section of a catalogue title."""
 
     CRITERION = "criterion"
+    EDITION = "edition"
     WIRING = "wiring"
     ANIMATED = "animated"
     SIZE = "size"
@@ -251,6 +252,7 @@ class FormattedTitle:
             sections[token.section] = tr(t"catalogue-title-join = {left} {right}").resolve() if left else right
 
         criterion = sections.get(TitleSection.CRITERION, "")
+        edition = sections.get(TitleSection.EDITION, "")
         wiring = sections.get(TitleSection.WIRING, "")
         animated = sections.get(TitleSection.ANIMATED, "")
         size = sections.get(TitleSection.SIZE, "")
@@ -278,7 +280,9 @@ class FormattedTitle:
             return value
 
         def line(components: str, notes: str) -> str:
-            value = tr(t"catalogue-title-inline = {criterion} {opposite} {components} {category} {notes}").resolve()
+            value = tr(
+                t"catalogue-title-line = {criterion} {edition} {opposite} {components} {category} {notes}"
+            ).resolve()
             return value.strip()
 
         misc = listed(qualifiers)
@@ -287,6 +291,10 @@ class FormattedTitle:
             FormalHeading(line("", ""), listed((*components, *qualifiers)) or None),
             line(sections.get(TitleSection.COMPONENT, ""), notes),
         )
+
+    def for_edition(self, edition: str) -> FormattedTitle:
+        """Name the edition whose records this category belongs to."""
+        return replace(self, title_tokens=(_fixed_token(edition, TitleSection.EDITION), *self.title_tokens))
 
     def _subtitle_groups(self) -> tuple[tuple[TitleToken, ...], tuple[TitleToken, ...]]:
         """The component terms, then the qualifiers a one-line title puts in parentheses."""
@@ -334,8 +342,13 @@ class FormattedTitle:
     def _english_name(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
         components, qualifiers = self._subtitle_groups()
         criterion = [term.value for term in self.title_tokens if term.section is TitleSection.CRITERION]
-        category = [term.value for term in self.title_tokens if term.section is not TitleSection.CRITERION]
-        prefix = ([] if omit_criterion else criterion) + ([opposite] if opposite else [])
+        edition = [term.value for term in self.title_tokens if term.section is TitleSection.EDITION]
+        category = [
+            term.value
+            for term in self.title_tokens
+            if term.section not in {TitleSection.CRITERION, TitleSection.EDITION}
+        ]
+        prefix = ([] if omit_criterion else criterion) + edition + ([opposite] if opposite else [])
         words = [*prefix, *(term.value for term in components), *category]
         if qualifiers:
             words.append(f"({', '.join(term.value for term in qualifiers)})")

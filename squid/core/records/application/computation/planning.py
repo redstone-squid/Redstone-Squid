@@ -4,7 +4,6 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
-from squid.core.catalogue.domain.titles import TitleSection, TitleToken
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
@@ -396,10 +395,7 @@ class RecordPlanner:
             if first.extender.length is not None:
                 dimensions = (first.extender.length,)
         if edition == "Bedrock":
-            category_text = replace(
-                category_text,
-                subtitle_tokens=(*category_text.subtitle_tokens, TitleToken("Bedrock", TitleSection.MISCELLANEOUS)),
-            )
+            category_text = category_text.for_edition(edition)
         return CategoryCandidates(
             identity=identity,
             tags=tags,

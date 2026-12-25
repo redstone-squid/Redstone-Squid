@@ -8,6 +8,9 @@ once they are.
 from squid.core.i18n import tr
 
 TITLE_TERMS = {
+    "edition": {
+        "bedrock": tr(t"catalogue-term-bedrock = Bedrock"),
+    },
     "type": {
         "full checkerboard": tr(t"catalogue-term-full-checkerboard = Full Checkerboard"),
         "full stargate": tr(t"catalogue-term-full-stargate = Full Stargate"),

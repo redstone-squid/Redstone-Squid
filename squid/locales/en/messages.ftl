@@ -1961,6 +1961,8 @@ catalogue-search-help-close = Close help
 
 catalogue-search-muted = Saved. Turn on alerts in { $notifications }.
 
+catalogue-term-bedrock = Bedrock
+
 catalogue-term-ceiling-trapdoor = Ceiling Trapdoor
 
 catalogue-term-clean = Clean
@@ -2051,9 +2053,9 @@ catalogue-title-formal = { $wiring } { $animated } { $size } { $expansion } { $o
 
 catalogue-title-high = { $number } high
 
-catalogue-title-inline = { $criterion } { $opposite } { $components } { $category } { $notes }
-
 catalogue-title-join = { $left } { $right }
+
+catalogue-title-line = { $criterion } { $edition } { $opposite } { $components } { $category } { $notes }
 
 catalogue-title-list-join = { $left }, { $right }
 
