@@ -13,9 +13,6 @@ from enum import StrEnum
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldDefinition, FieldRegistry, FieldType
 from squid.core.search.application.parser import render_value as render_value
 
-_TOKEN_BREAKS = frozenset(" \t\n()[]")
-"""Token boundaries outside quotes; field operators stay within the token."""
-
 _OPERATOR = re.compile(r":|[<>]=?")
 
 BOOLEAN_KEYWORDS = ("AND", "OR", "NOT")
@@ -62,14 +59,28 @@ def analyze(
     span ends at the cursor, so any text after it is left for the caller to handle.
     """
     position = len(query) if cursor is None else max(0, min(cursor, len(query)))
-    if (open_bracket := _open_range(query, position)) is not None:
-        # A range spans whitespace, so it has to be detected before tokenizing. Only syntax can be
-        # suggested inside one; the field it belongs to is whatever opened the bracket.
-        field = _field_before(query, open_bracket, registry)
-        start = _token_start(query, position)
+    start = 0
+    in_quote = escaped = False
+    range_head: str | None = None
+    for index, character in enumerate(query[:position]):
+        if escaped:
+            escaped = False
+        elif in_quote and character == "\\":
+            escaped = True
+        elif character == '"':
+            in_quote = not in_quote
+        elif not in_quote:
+            if character == "[":
+                range_head = query[start:index]
+            elif character == "]":
+                range_head = None
+            if character.isspace() or character in "()[]":
+                start = index + 1
+
+    if range_head is not None:
+        field, _ = _split_field(range_head, registry)
         return CompletionContext(CompletionKind.RANGE, query[start:position], start, position, field)
 
-    start = _token_start(query, position)
     token = query[start:position]
 
     field, operator_end = _split_field(token, registry)
@@ -78,9 +89,11 @@ def analyze(
 
     value = token[operator_end:]
     quoted = value.startswith('"')
+    if quoted:
+        value = re.sub(r'\\(["\\])', r"\1", value[1:] if in_quote else value[1:].removesuffix('"'))
     return CompletionContext(
         CompletionKind.FIELD_VALUE,
-        value.removeprefix('"'),
+        value,
         start + operator_end,
         position,
         field,
@@ -91,52 +104,6 @@ def analyze(
 def completes_values(field: FieldDefinition) -> bool:
     """Return whether the field supports fixed or indexed text completions."""
     return field.value_type is FieldType.TEXT
-
-
-def _token_start(query: str, position: int) -> int:
-    """Find where the token under the caret begins.
-
-    Whitespace inside an open quote belongs to the value. For example,
-    `creator:"Red Stone` is one token even though the name contains a space.
-    """
-    if (quote := _open_quote(query, position)) is not None:
-        return _token_start(query, quote)
-    start = position
-    while start > 0 and query[start - 1] not in _TOKEN_BREAKS:
-        start -= 1
-    return start
-
-
-def _open_quote(query: str, position: int) -> int | None:
-    """Return the offset of an unclosed quote before the caret, if there is one."""
-    opened: int | None = None
-    index = 0
-    while index < position:
-        character = query[index]
-        if character == "\\":
-            index += 2
-            continue
-        if character == '"':
-            opened = None if opened is not None else index
-        index += 1
-    return opened
-
-
-def _open_range(query: str, position: int) -> int | None:
-    """Return the offset of an unclosed `[` before the caret, if there is one."""
-    for index in range(position - 1, -1, -1):
-        if query[index] == "]":
-            return None
-        if query[index] == "[":
-            return index
-    return None
-
-
-def _field_before(query: str, bracket: int, registry: FieldRegistry) -> FieldDefinition | None:
-    """Resolve the field whose operator immediately precedes an opening bracket."""
-    head = query[:bracket]
-    field, _ = _split_field(head[_token_start(head, bracket) :], registry)
-    return field
 
 
 def _split_field(token: str, registry: FieldRegistry) -> tuple[FieldDefinition | None, int]:
