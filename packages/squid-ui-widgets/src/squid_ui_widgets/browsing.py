@@ -111,6 +111,12 @@ class BrowseSession[ItemT](Reactive):
             _chronology=chronology,
         )
 
+    @property
+    def items(self) -> tuple[ItemT, ...]:
+        """Items on the displayed page, empty until the first successful load."""
+        snapshot = self.snapshot
+        return snapshot.loaded.batch.items if snapshot is not None else ()
+
     @computed
     def focus(self) -> str | None:
         return None if self.snapshot is None else self.snapshot.focus

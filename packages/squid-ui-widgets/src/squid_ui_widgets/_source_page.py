@@ -172,6 +172,12 @@ class BrowseControls[ItemT]:
     def loaded(self) -> LoadedBatch[ItemT] | None:
         return self.snapshot.loaded if self.snapshot is not None else None
 
+    @property
+    def items(self) -> tuple[ItemT, ...]:
+        """Items on the displayed page, empty until the first successful load."""
+        snapshot = self.snapshot
+        return snapshot.loaded.batch.items if snapshot is not None else ()
+
     def open(self, key: str) -> PressHandler:
         """Bind an overview row to the item it shows."""
 
