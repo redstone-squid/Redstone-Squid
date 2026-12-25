@@ -54,6 +54,7 @@ class SubmissionSchematicLicense(StrEnum):
     CC_BY_NC_4_0 = "cc_by_nc_4_0"
     CC_BY_NC_SA_4_0 = "cc_by_nc_sa_4_0"
     CC_BY_NC_ND_4_0 = "cc_by_nc_nd_4_0"
+    ALL_RIGHTS_RESERVED = "all_rights_reserved"
 
 
 class SchematicArtifactState(StrEnum):

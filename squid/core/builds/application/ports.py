@@ -14,6 +14,7 @@ from squid.core.builds.history import BuildEditActor, HistoryOperation
 from squid.core.builds.models import Build
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
+from squid.core.schematics.domain.models import SchematicLicense
 from squid.core.submissions.domain.build_edit import DraftFileEdit
 from squid.core.unit_of_work import UnitOfWork
 
@@ -34,6 +35,7 @@ class BuildSchematicSummary:
     download_url: str
     filename: str | None
     multiple_files: bool
+    license: SchematicLicense
 
 
 class BuildEditing(Protocol):

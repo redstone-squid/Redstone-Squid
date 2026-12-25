@@ -17,11 +17,19 @@
   type Props = {
     schematic: SchematicSharingSummary;
     licenses: SelectOption[];
+    licenseHint?: string;
     rightsLabel: string;
     disabled?: boolean;
     plan: SharingPlan;
   };
-  let { schematic, licenses, rightsLabel, disabled = false, plan = $bindable() }: Props = $props();
+  let {
+    schematic,
+    licenses,
+    licenseHint,
+    rightsLabel,
+    disabled = false,
+    plan = $bindable(),
+  }: Props = $props();
 
   const name = $derived(m.draftSchematicNumber({ id: schematic.id }));
   const licenseName = $derived(
@@ -56,7 +64,9 @@
   ]);
   const hint = $derived(
     plan.action === "withdraw"
-      ? m.draftSchematicWithdrawHint({ license: licenseName })
+      ? schematic.license === "all_rights_reserved"
+        ? m.draftSchematicWithdrawReservedHint()
+        : m.draftSchematicWithdrawHint({ license: licenseName })
       : plan.action === "remove"
         ? m.draftSchematicRemoveHint()
         : !schematic.can_license && schematic.sharing !== "public"
@@ -92,6 +102,7 @@
   {#if plan.action === "publish"}
     <SelectField
       label={m.draftSchematicLicense({ name })}
+      hint={licenseHint}
       {disabled}
       options={licenses}
       placeholder={m.draftSchematicLicensePlaceholder()}

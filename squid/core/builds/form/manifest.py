@@ -38,6 +38,7 @@ from squid.core.builds.form.fields import (
 )
 from squid.core.errors import JSONValue
 from squid.core.i18n import localization_for, tr
+from squid.core.schematics.domain.models import SchematicLicense
 from squid_i18n import Localization, Text, localization_scope
 
 DOOR_GEOMETRY_SECTION_ID: Final = "door_geometry"
@@ -50,7 +51,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 26
+CURRENT_SUBMISSION_SCHEMA_REVISION = 27
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -305,10 +306,16 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
         FormField(
             id="schematic_license",
             label=localize(tr(t"submissions-public-schematic-license = Schematic license")),
+            help_text=localize(
+                tr(
+                    t"submissions-schematic-license-help = All rights reserved: "
+                    t"people can view and download it here, but not share or change it."
+                )
+            ),
             control=ControlKind.CHOICE,
             value_kind=ValueKind.STRING,
             required=True,
-            options=_license_options(localize),
+            options=tuple(ChoiceOption(license.value, localize(license.label)) for license in SchematicLicense),
             visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
             purposes=_SUBMIT_ONLY,
         ),
@@ -316,8 +323,8 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             id="rights_attestation",
             label=localize(
                 tr(
-                    t"submissions-i-permission-distribute = I "
-                    t"have permission to distribute this schematic under the selected license."
+                    t"submissions-i-permission-publish = I "
+                    t"have permission to publish this schematic here on these terms."
                 )
             ),
             control=ControlKind.BOOLEAN,
@@ -866,19 +873,4 @@ def _duration_field(field_id: str, label: Text, localize: Callable[[Text], str])
         value_kind=ValueKind.GAME_TICKS,
         unit=FieldUnit.GAME_TICKS,
         constraints=FieldConstraints(minimum=None if field_id.endswith("_reset_time") else 0),
-    )
-
-
-def _license_options(localize: Callable[[Text], str]) -> tuple[ChoiceOption, ...]:
-    return tuple(
-        ChoiceOption(value, localize(label))
-        for value, label in (
-            ("cc0_1_0", tr(t"submissions-application-forms-cc = CC0 1.0")),
-            ("cc_by_4_0", tr(t"submissions-application-forms-cc-by = CC BY 4.0")),
-            ("cc_by_sa_4_0", tr(t"submissions-cc-by-sa = CC BY-SA 4.0")),
-            ("cc_by_nd_4_0", tr(t"submissions-cc-by-nd = CC BY-ND 4.0")),
-            ("cc_by_nc_4_0", tr(t"submissions-cc-by-nc = CC BY-NC 4.0")),
-            ("cc_by_nc_sa_4_0", tr(t"submissions-cc-by-nc-sa = CC BY-NC-SA 4.0")),
-            ("cc_by_nc_nd_4_0", tr(t"submissions-cc-by-nc-nd = CC BY-NC-ND 4.0")),
-        )
     )

@@ -21,6 +21,7 @@ const VALUE_TYPES: Record<string, string | null> = {
   record_fact: "RecordFact",
   credit_role: "CreditRole",
   submission_origin: "SubmissionOrigin",
+  schematic_license: "SchematicLicense",
   search_build_kind: null,
   record_state: null,
   search_field: null,

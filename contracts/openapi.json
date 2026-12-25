@@ -86112,10 +86112,11 @@
           "cc_by_nd_4_0",
           "cc_by_nc_4_0",
           "cc_by_nc_sa_4_0",
-          "cc_by_nc_nd_4_0"
+          "cc_by_nc_nd_4_0",
+          "all_rights_reserved"
         ],
         "title": "SchematicLicense",
-        "description": "Licenses a submitter may grant for a public schematic download."
+        "description": "Terms a submitter may publish a schematic under."
       },
       "SchematicMetrics": {
         "properties": {
@@ -86492,10 +86493,17 @@
             "type": "integer"
           },
           "license": {
-            "type": "string"
+            "$ref": "#/components/schemas/SchematicLicense"
           },
           "license_url": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "download_url": {
             "type": "string"
@@ -88241,7 +88249,8 @@
           "cc_by_nd_4_0",
           "cc_by_nc_4_0",
           "cc_by_nc_sa_4_0",
-          "cc_by_nc_nd_4_0"
+          "cc_by_nc_nd_4_0",
+          "all_rights_reserved"
         ],
         "title": "SubmissionSchematicLicense",
         "description": "Licenses offered by the pinned submission manifest."

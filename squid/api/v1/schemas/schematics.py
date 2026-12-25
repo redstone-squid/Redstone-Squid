@@ -102,8 +102,9 @@ class SchematicSummary(BaseModel):
     source_data_version: int | None
     analyzer_version: str
     analysis_schema_version: int
-    license: str
-    license_url: str
+    license: SchematicLicense
+    license_url: str | None
+    """The license's page, or null when all rights are reserved."""
     download_url: str
 
     @classmethod
@@ -139,7 +140,7 @@ class SchematicSummary(BaseModel):
             source_data_version=metrics.source_data_version,
             analyzer_version=analysis.analyzer_version,
             analysis_schema_version=analysis.analysis_schema_version,
-            license=license.value,
+            license=license,
             license_url=license.uri,
             download_url=download_url,
         )

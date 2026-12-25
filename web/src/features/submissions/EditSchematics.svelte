@@ -24,6 +24,7 @@
   <SchematicSharingField
     schematic={item}
     licenses={licenseField?.options ?? []}
+    licenseHint={licenseField?.help_text ?? undefined}
     rightsLabel={rightsField?.label ?? m.draftSchematic()}
     disabled={disabled || !owner}
     bind:plan={() => changes.plan(item.id), (plan) => changes.setPlan(item.id, plan)}
@@ -41,6 +42,7 @@
     <SelectField
       {disabled}
       label={licenseField.label}
+      hint={licenseField.help_text ?? undefined}
       options={licenseField.options}
       placeholder={licenseField.label}
       bind:value={changes.license}

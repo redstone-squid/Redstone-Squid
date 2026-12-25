@@ -5087,6 +5087,8 @@ schematic-world-format-help = Minecraft world-format number, such as 3953; this 
 
 schematic-world-format-version = World-format data version
 
+schematics-all-rights-reserved = All rights reserved
+
 schematics-build-no-primary = This build has no primary schematic to preview.
 
 schematics-build-schematic-previewed = This build's schematic cannot be previewed.
@@ -5645,7 +5647,7 @@ submissions-finalized-build-identity = finalized build identity is invalid
 
 submissions-form-revision-protocol = form revision and protocol bounds must be positive and ordered
 
-submissions-i-permission-distribute = I have permission to distribute this schematic under the selected license.
+submissions-i-permission-publish = I have permission to publish this schematic here on these terms.
 
 submissions-invalid-draft-field-id = invalid draft field ID: { $field_id }
 
@@ -5746,6 +5748,8 @@ submissions-reviewer-schematics-carry = reviewer-only schematics cannot carry a 
 submissions-schema-id-stable = schema_id must be a stable lowercase identifier
 
 submissions-schema-revision-positive = schema_revision must be positive and revision cannot be negative
+
+submissions-schematic-license-help = All rights reserved: people can view and download it here, but not share or change it.
 
 submissions-section-blank-title = section { $section_id } has a blank title
 

@@ -1,5 +1,5 @@
 ---
-description: Last updated 15 December 2026
+description: Last updated 25 December 2026
 ---
 
 These terms apply when you use the Redstone Squid website, Discord bot or API. By using them,
@@ -10,6 +10,11 @@ you agree to these terms. If you have any questions, ask them on the Discord ser
 Only submit builds, images, videos and schematics that you made or have permission to share,
 and credit their creators honestly. You keep ownership of your work. By submitting it, you let
 Redstone Squid store, process and publish it as part of the catalogue.
+
+Public schematics can be viewed and downloaded by anyone, under the license shown beside them.
+When all rights are reserved, you may view and download the file for yourself, but not share or
+change it without its creator's permission. Redstone Squid may still make previews, videos and
+converted copies of it for the catalogue.
 
 ## The service
 

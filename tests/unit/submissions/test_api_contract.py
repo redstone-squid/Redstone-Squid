@@ -266,8 +266,8 @@ def test_manifest_wire_contract_changes_with_its_revision() -> None:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
 
     assert (CURRENT_SUBMISSION_SCHEMA_REVISION, hashlib.sha256(canonical).hexdigest()) == (
-        26,
-        "279dbe3dca6485684d3ca16905942660609354e7f47adabd4ac1331339c1565e",
+        27,
+        "3ad9e3135b281a793ca1bd854117795a64b42ff84f6c5837694bb26f05c936a8",
     )
 
 

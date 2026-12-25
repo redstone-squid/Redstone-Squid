@@ -19,6 +19,7 @@ from squid.core.builds.form import SubmissionOrigin
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.schematics.domain.models import SchematicLicense
 from squid.core.tags.domain import PatternGroup
 from squid_i18n import Text
 
@@ -264,6 +265,7 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "build_status": {status.name.casefold(): label for status, label in BUILD_STATUSES.items()},
     "credit_role": {role.value: label for role, label in CREDIT_ROLES.items()},
     "submission_origin": {origin.value: label for origin, label in SUBMISSION_ORIGINS.items()},
+    "schematic_license": {license.value: license.label for license in SchematicLicense},
     "search_build_kind": SEARCH_BUILD_KINDS,
     "record_state": RECORD_STATES,
     "search_field": SEARCH_FIELDS,

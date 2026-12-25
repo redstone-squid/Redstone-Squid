@@ -5489,9 +5489,9 @@ export type SchematicFormat = 'litematic' | 'schem' | 'schematic' | 'nbt' | 'mcs
 /**
  * SchematicLicense
  *
- * Licenses a submitter may grant for a public schematic download.
+ * Terms a submitter may publish a schematic under.
  */
-export type SchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0';
+export type SchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0' | 'all_rights_reserved';
 
 /**
  * SchematicMetrics
@@ -5605,8 +5605,8 @@ export type SchematicSummary = {
     source_data_version: number | null;
     analyzer_version: string;
     analysis_schema_version: number;
-    license: string;
-    license_url: string;
+    license: SchematicLicense;
+    license_url: string | null;
     download_url: string;
 };
 
@@ -6093,7 +6093,7 @@ export type SubmissionOrigin = 'discord' | 'web' | 'cli' | 'paper' | 'fabric';
  *
  * Licenses offered by the pinned submission manifest.
  */
-export type SubmissionSchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0';
+export type SubmissionSchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0' | 'all_rights_reserved';
 
 /**
  * SubmissionSchematicVisibility

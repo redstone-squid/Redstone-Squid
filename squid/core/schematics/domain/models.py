@@ -8,8 +8,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal
 
+from squid.core.i18n import tr
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.values import Vector3 as Vector3
+from squid_i18n import Text
 
 SCHEMATIC_FILE_SCHEMA_MAX_BYTES = 16 * 1024 * 1024
 """Fixed compressed-byte ceiling encoded in the database schema."""
@@ -53,7 +55,7 @@ class SchematicVisibility(StrEnum):
 
 
 class SchematicLicense(StrEnum):
-    """Licenses a submitter may grant for a public schematic download."""
+    """Terms a submitter may publish a schematic under."""
 
     CC0_1_0 = "cc0_1_0"
     CC_BY_4_0 = "cc_by_4_0"
@@ -62,10 +64,34 @@ class SchematicLicense(StrEnum):
     CC_BY_NC_4_0 = "cc_by_nc_4_0"
     CC_BY_NC_SA_4_0 = "cc_by_nc_sa_4_0"
     CC_BY_NC_ND_4_0 = "cc_by_nc_nd_4_0"
+    ALL_RIGHTS_RESERVED = "all_rights_reserved"
+    """Anyone can view and download the file here, but gets no license to share or change it."""
 
     @property
-    def uri(self) -> str:
-        """Return the canonical Creative Commons deed URI."""
+    def label(self) -> Text:
+        match self:
+            case SchematicLicense.CC0_1_0:
+                return tr(t"submissions-application-forms-cc = CC0 1.0")
+            case SchematicLicense.CC_BY_4_0:
+                return tr(t"submissions-application-forms-cc-by = CC BY 4.0")
+            case SchematicLicense.CC_BY_SA_4_0:
+                return tr(t"submissions-cc-by-sa = CC BY-SA 4.0")
+            case SchematicLicense.CC_BY_ND_4_0:
+                return tr(t"submissions-cc-by-nd = CC BY-ND 4.0")
+            case SchematicLicense.CC_BY_NC_4_0:
+                return tr(t"submissions-cc-by-nc = CC BY-NC 4.0")
+            case SchematicLicense.CC_BY_NC_SA_4_0:
+                return tr(t"submissions-cc-by-nc-sa = CC BY-NC-SA 4.0")
+            case SchematicLicense.CC_BY_NC_ND_4_0:
+                return tr(t"submissions-cc-by-nc-nd = CC BY-NC-ND 4.0")
+            case SchematicLicense.ALL_RIGHTS_RESERVED:
+                return tr(t"schematics-all-rights-reserved = All rights reserved")
+
+    @property
+    def uri(self) -> str | None:
+        """Return the canonical Creative Commons deed URI, or None when all rights are reserved."""
+        if self is SchematicLicense.ALL_RIGHTS_RESERVED:
+            return None
         code = self.value.replace("_", "-")
         if self is SchematicLicense.CC0_1_0:
             return "https://creativecommons.org/publicdomain/zero/1.0/"

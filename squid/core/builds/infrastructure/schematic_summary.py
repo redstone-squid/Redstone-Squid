@@ -19,6 +19,8 @@ class SchematicServiceSummaryProvider:
         stored = next((attachment for attachment in attachments if attachment.is_primary), None)
         if stored is None:
             return None
+        license = stored.publication.license
+        assert license is not None, "a public schematic has a license"
         dimensions = stored.analysis.metrics.dimensions
         return BuildSchematicSummary(
             width=dimensions.width,
@@ -28,4 +30,5 @@ class SchematicServiceSummaryProvider:
             download_url=f"{self._public_base_url}/v1/builds/{build_id}/schematics/{stored.id}/content",
             filename=stored.original_filename,
             multiple_files=len(attachments) > 1,
+            license=license,
         )

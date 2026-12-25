@@ -100,7 +100,7 @@ class BuildSchematic(Base, kw_only=True):
         CheckConstraint(
             "license_code IS NULL OR license_code IN ("
             "'cc0_1_0', 'cc_by_4_0', 'cc_by_sa_4_0', 'cc_by_nd_4_0', "
-            "'cc_by_nc_4_0', 'cc_by_nc_sa_4_0', 'cc_by_nc_nd_4_0')",
+            "'cc_by_nc_4_0', 'cc_by_nc_sa_4_0', 'cc_by_nc_nd_4_0', 'all_rights_reserved')",
             name="build_schematics_license_check",
         ),
         # The analyzer already guarantees these; the checks catch a bad write from elsewhere.

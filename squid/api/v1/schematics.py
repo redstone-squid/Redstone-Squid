@@ -154,9 +154,9 @@ async def get_schematic_content(
             if build.submission_status is BuildStatus.APPROVED
             else "private, no-store",
             "Content-Disposition": f'attachment; filename="{filename}"',
-            "Link": f'<{download.license.uri}>; rel="license"',
             "X-Content-Type-Options": "nosniff",
-        },
+        }
+        | ({"Link": f'<{uri}>; rel="license"'} if (uri := download.license.uri) is not None else {}),
     )
 
 

@@ -380,7 +380,7 @@ describe("DraftEditor", () => {
       screen.getByRole("combobox", { name: "Schematic license" }),
       "cc_by_4_0",
     );
-    await user.click(screen.getByRole("checkbox", { name: /permission to distribute/ }));
+    await user.click(screen.getByRole("checkbox", { name: /permission to publish/ }));
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
     await vi.waitFor(() =>
       expect(sent).toMatchObject({
@@ -448,7 +448,7 @@ describe("DraftEditor", () => {
     );
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
     expect(sent).toBeUndefined();
-    await user.click(screen.getByRole("checkbox", { name: /permission to distribute/ }));
+    await user.click(screen.getByRole("checkbox", { name: /permission to publish/ }));
     const changes = screen.getByRole("table", { name: /Changes to/ });
     expect(within(changes).getByText("Downloads of Schematic #6")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
