@@ -497,6 +497,7 @@ def _resolve_simulation_input(
         return manual, "manual"
 
     # The compiler rejects the whole schematic when any sign has an "@" that is not an annotation.
+    # https://github.com/Schem-at/Nucleation/issues/81
     signs = nucleation.Schematic.create("")
     for sign in _signs(schematic):
         signs.set_block_entity(
@@ -574,6 +575,7 @@ def _restore_legacy_blocks(schematic: nucleation.Schematic, cells: Mapping[Legac
     Nucleation 0.12.2 reads repeaters, comparators, observers, droppers and every other ID missing from
     its importer's short list as stone, and drops most orientations. Its version converter does know every
     numeric ID, but only applies them to falling blocks, so convert one falling block for each distinct ID.
+    https://github.com/Schem-at/Nucleation/issues/83
     """
     canonical = schematic.canonical_data_version()
     schematic.convert_to_data_version(canonical, _OLDEST_DATA_VERSION)
@@ -630,6 +632,7 @@ def _load_java_structure(data: bytes, limits: SchematicLimits) -> nucleation.Sch
         # Exporters write this one, and would otherwise claim a version of their own.
         schematic.set_mc_version(structure.data_version)
         # add_entity drops all NBT, and set_block_with_nbt does once any value is not a string, so pass text NBT.
+        # https://github.com/Schem-at/Nucleation/issues/79
         for block in structure.blocks:
             schematic.set_block_from_string(*block.position, block.state)
             if block.nbt is not None:
@@ -782,6 +785,7 @@ def _signs(schematic: nucleation.Schematic) -> tuple[SchematicSign, ...]:
 
     The engine's own reader only understands lines written as `{"text": ...}`. Minecraft 1.20.3 writes
     plain text as a JSON string, 1.21.5 writes unencoded text, and coloured text sits in nested parts.
+    https://github.com/Schem-at/Nucleation/issues/80
     """
     raw = _optional_engine_evidence(schematic.get_all_block_entities_json, "sign")
     if raw is None:

@@ -183,6 +183,7 @@ def snbt(value: NbtValue) -> str:
             return "[" + ",".join(map(snbt, value)) + "]"
         case float():
             # The text format has no NaN or infinity, and the parser needs a decimal point before an exponent.
+            # https://github.com/Schem-at/Nucleation/issues/82
             number = f"{value if math.isfinite(value) else 0.0:.16e}"
             return f"{number}f" if isinstance(value, NbtFloat) else f"{number}d"
         case NbtByte():
