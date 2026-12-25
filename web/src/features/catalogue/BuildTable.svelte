@@ -4,10 +4,12 @@
   import { formatList } from "@/locales/format";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
+  import { openingSummary } from "@/locales/openings";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import Text from "@/ui/content/Text.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn, DataTableSort, SortDirection } from "@/ui/table/types";
   import BuildPreview from "./BuildPreview.svelte";
@@ -134,7 +136,14 @@
     {#if column.id === "build"}
       <Layout pattern="cluster" gap="xs" align="center" wrap={false}>
         <BuildPreview {build} thumbnail="square" class="size-8 shrink-0 rounded-xs" />
-        <span><BuildLabel {build} /></span>
+        <span>
+          <BuildLabel {build} />
+          {#if build.catalogue_name.opening != null}
+            <Text as="span" size="xs" tone="muted" class="block"
+              >{openingSummary(build.catalogue_name.opening)}</Text
+            >
+          {/if}
+        </span>
         {#if highlight?.ids.includes(build.id)}
           <Badge tone="success">{highlight.label}</Badge>
         {/if}

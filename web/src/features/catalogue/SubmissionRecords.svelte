@@ -102,6 +102,7 @@
               {#if holder.catalogue_name}<BuildLabel
                   build={{ ...holder, catalogue_name: holder.catalogue_name }}
                   subtitle={false}
+                  hint
                 />{:else}{m.submissionBuildNumber({ id: holder.build_id })}{/if}
             </Link>
           </Text>

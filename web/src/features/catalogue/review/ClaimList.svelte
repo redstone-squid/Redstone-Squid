@@ -1,7 +1,9 @@
 <script lang="ts">
+  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
   import { buildHref, waitingSince, linkPreview } from "@/features/catalogue/presentation";
   import type { CreditClaimReview, IdentityProvider } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { catalogueReference } from "@/locales/openings";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -35,7 +37,10 @@
   <Layout pattern="stack" gap="xs">
     {#each claim.credits as credit (credit.credit_id)}
       <Link href={buildHref(credit.build_id)} hoverCard={linkPreview.build(credit.build_id)}>
-        {credit.catalogue_name?.inline ?? m.submissionBuildNumber({ id: credit.build_id })}
+        {#if credit.catalogue_name}<OpeningHint
+            title={credit.catalogue_name.inline}
+            opening={credit.catalogue_name.opening}
+          />{:else}{m.submissionBuildNumber({ id: credit.build_id })}{/if}
       </Link>
     {/each}
   </Layout>
@@ -74,8 +79,9 @@
                       name="credit_id"
                       value={credit.credit_id}
                       checked
-                      label={credit.catalogue_name?.inline ??
-                        m.submissionBuildNumber({ id: credit.build_id })}
+                      label={credit.catalogue_name
+                        ? catalogueReference(credit.catalogue_name)
+                        : m.submissionBuildNumber({ id: credit.build_id })}
                       hint={credit.owner
                         ? m.reviewClaimOwner({
                             owner: credit.owner.name ?? m.reportsFormerMember(),

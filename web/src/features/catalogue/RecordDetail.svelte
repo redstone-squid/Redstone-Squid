@@ -41,6 +41,8 @@
   import {
     buildHref,
     buildName,
+    buildTitle,
+    holderBuild,
     editionLabel,
     recordHref,
     recordMeasurements,
@@ -245,7 +247,7 @@
     {
       id: "holders",
       header: m.storyRecordHolders(),
-      value: (run) => formatList((run.holders ?? []).map(buildName)),
+      value: (run) => formatList((run.holders ?? []).map(buildTitle)),
     },
     {
       id: "measurement",
@@ -421,7 +423,8 @@
               {#each run.holders ?? [] as holder (holder.build_id)}
                 <Link
                   href={buildHref(holder.build_id)}
-                  hoverCard={linkPreview.build(holder.build_id)}>{buildName(holder)}</Link
+                  hoverCard={linkPreview.build(holder.build_id)}
+                  ><BuildLabel build={holderBuild(holder)} subtitle={false} hint /></Link
                 >
               {/each}
             </Layout>

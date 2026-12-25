@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
   import { buildHref, linkPreview } from "@/features/catalogue/presentation";
   import type { RecalculationProposalResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -27,13 +28,17 @@
 <List {label}>
   {#each proposals as proposal (proposal.id)}
     <ListItem
-      title={proposal.build?.catalogue_name.inline ??
-        (proposal.build_id == null
-          ? m.reviewUnmatched()
-          : m.submissionBuildNumber({ id: proposal.build_id }))}
       href={proposal.build_id == null ? undefined : buildHref(proposal.build_id)}
       hoverCard={proposal.build_id == null ? undefined : linkPreview.build(proposal.build_id)}
     >
+      {#snippet title()}
+        {#if proposal.build}<OpeningHint
+            title={proposal.build.catalogue_name.inline}
+            opening={proposal.build.catalogue_name.opening}
+          />{:else}{proposal.build_id == null
+            ? m.reviewUnmatched()
+            : m.submissionBuildNumber({ id: proposal.build_id })}{/if}
+      {/snippet}
       {#snippet meta()}
         <Badge>{m.reviewChangedFields({ count: proposal.rows.length })}</Badge>
       {/snippet}

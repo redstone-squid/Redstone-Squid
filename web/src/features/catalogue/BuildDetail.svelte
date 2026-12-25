@@ -19,7 +19,7 @@
   import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import RecordFamilies from "./RecordFamilies.svelte";
-  import { buildName, editionLabel } from "./presentation";
+  import { buildTitle, editionLabel } from "./presentation";
 
   /**
    * A build's page: its media, headline timings and size, the records it holds and held,
@@ -74,7 +74,7 @@
             : name,
           href: contendersHref(first),
         },
-        { label: buildName(build) },
+        { label: buildTitle(build) },
       ],
     };
   });

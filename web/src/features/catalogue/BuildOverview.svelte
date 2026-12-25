@@ -209,6 +209,9 @@
         </Layout>
       {/if}
     {/each}
+    {#if parameterization?.raw_description}
+      <Text size="sm" class="whitespace-pre-line">{parameterization.raw_description}</Text>
+    {/if}
     {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
       {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
     {/each}

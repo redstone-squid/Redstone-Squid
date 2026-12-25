@@ -1842,6 +1842,7 @@ story-sponsor-description = 面向红石玩家的公共生存服务器。
 story-thumbnails = 缩略图
 story-with-creators = 附创作者
 story-inline-mention = 行内
+story-complex-opening = 标题无法表示的门洞
 story-compact-rows = 紧凑
 story-orientation-flush = 平整
 story-tiles = 卡片
@@ -1858,6 +1859,10 @@ records-region-conditions = 开口 w × h × d 满足 { $conditions }
 records-region-except = 排除 { $opening }
 records-region-no-holder = 暂无公开的纪录保持作品
 build-opening-formulas = 门洞尺寸公式
+build-opening-fact = 门洞 { $opening }
+build-opening-configurations = { NUMBER($count) } 种配置
+build-opening-complex = 复杂尺寸
+build-title-opening = { $title }，{ $opening }
 
 ## Drafts and the draft editor
 

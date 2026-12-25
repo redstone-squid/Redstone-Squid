@@ -10,7 +10,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import {
-    buildName,
+    buildTitle,
     holderBuild,
     recordHref,
     releaseRangeText,
@@ -47,7 +47,7 @@
 <List>
   {#each families as family (`${family.name.inline}|${family.criterion}|${family.edition}`)}
     {@const shown = familyHolders(family)}
-    {@const description = shown.length > 0 ? formatList(shown.map(buildName)) : undefined}
+    {@const description = shown.length > 0 ? formatList(shown.map(buildTitle)) : undefined}
     {#snippet thumbnail()}
       {#if shown[0]}
         <BuildPreview build={holderBuild(shown[0])} thumbnail="square" class="size-10 rounded-xs" />

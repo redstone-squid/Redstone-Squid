@@ -5,6 +5,7 @@
   import { durationText } from "@/locales/durations";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
+  import { openingSummary } from "@/locales/openings";
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -26,6 +27,7 @@
   };
   let { build, missingFacts = [], density = "comfortable", highlight, children }: Props = $props();
   const volume = $derived(catalogueVolume(build));
+  const opening = $derived(build.catalogue_name.opening);
   const facts = $derived([
     ...(Object.values(build.dimensions).some((axis) => axis !== null)
       ? [measurement(buildSize(build.dimensions), build.dimensions_approximate)]
@@ -53,6 +55,9 @@
     />
   {/snippet}
   {#if build.creators.length > 0}<CreatorLinks creators={build.creators} {highlight} />{/if}
+  {#if opening != null}
+    <Text size="xs" tone="muted">{m.buildOpeningFact({ opening: openingSummary(opening) })}</Text>
+  {/if}
   {#if density === "comfortable"}<MetaList size="xs" items={facts} />{/if}
   {#if missingFacts.length > 0}
     <Text size="sm" tone="warning">{m.buildMissingFacts({ facts: formatList(missingFacts) })}</Text>

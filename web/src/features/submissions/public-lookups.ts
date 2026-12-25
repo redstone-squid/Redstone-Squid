@@ -3,13 +3,14 @@ import type { BrowserApi } from "@/api-client/mutation";
 import { buildsGet, buildsList, buildsReviewDoorExpansion } from "@/generated/sdk.gen";
 import type { DoorParameterization, PublicBuildSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { catalogueReference } from "@/locales/openings";
 import type { ComboboxOption } from "@/ui/forms/field";
 import type { Opening } from "./expansion";
 
 const buildChoice = (build: PublicBuildSummary): ComboboxOption => ({
   value: String(build.id),
   label: m.draftBuildChoice({
-    name: build.given_name ?? build.catalogue_name.inline,
+    name: build.given_name ?? catalogueReference(build.catalogue_name),
     id: build.id,
   }),
 });

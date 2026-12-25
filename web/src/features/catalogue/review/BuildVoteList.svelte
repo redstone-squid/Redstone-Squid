@@ -4,6 +4,7 @@
   import { buildHref, categoryLabel } from "@/features/catalogue/presentation";
   import type { ReviewVoteSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { catalogueReference } from "@/locales/openings";
   import Text from "@/ui/content/Text.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
@@ -28,8 +29,9 @@
 <List {label}>
   {#each votes as vote (vote.id)}
     <ListItem
-      title={vote.build?.catalogue_name.inline ??
-        m.submissionBuildNumber({ id: vote.build_id ?? 0 })}
+      title={vote.build
+        ? catalogueReference(vote.build.catalogue_name)
+        : m.submissionBuildNumber({ id: vote.build_id ?? 0 })}
       href={href(vote)}
       description={m.reviewSubmittedBy({
         name: vote.submitted_by?.name ?? m.reportsFormerMember(),

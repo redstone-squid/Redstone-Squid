@@ -15,7 +15,6 @@
   import RecordFrontierChart from "./RecordFrontierChart.svelte";
   import {
     buildHref,
-    buildName,
     frontierTiebreak,
     linkPreview,
     metricValue,
@@ -63,7 +62,11 @@
 {#snippet buildLink(build: PublicBuildSummary | number)}
   {@const id = typeof build === "number" ? build : build.id}
   <Link href={buildHref(id)} hoverCard={linkPreview.build(id)}
-    >{typeof build === "number" ? m.recordHistoryBuild({ id }) : buildName(build)}</Link
+    >{#if typeof build === "number"}{m.recordHistoryBuild({ id })}{:else}<BuildLabel
+        {build}
+        subtitle={false}
+        hint
+      />{/if}</Link
   >
 {/snippet}
 

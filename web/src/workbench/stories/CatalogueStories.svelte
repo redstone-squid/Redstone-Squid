@@ -135,6 +135,9 @@
     <Variant label={m.storyWithCreators()}>
       <BuildMention build={builds.standard} layout="block" />
     </Variant>
+    <Variant label={m.storyComplexOpening()}>
+      <BuildMention build={builds.complexOpening} />
+    </Variant>
     <Variant label={m.storyNoPreview()}>
       <BuildMention build={builds.noPreview} layout="block" />
     </Variant>
@@ -184,6 +187,9 @@
     </Variant>
     <Variant label={m.storyLongTitleManyCreators()}>
       <BuildCard build={builds.crowded} />
+    </Variant>
+    <Variant label={m.storyComplexOpening()}>
+      <BuildCard build={builds.complexOpening} detailed />
     </Variant>
   </Layout>
   <Variant label={m.storyCompactGallery()}>

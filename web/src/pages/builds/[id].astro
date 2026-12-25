@@ -7,7 +7,7 @@ import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
 import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
 import VersionReport from "@/features/catalogue/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
-import { buildName, buildShareImage } from "@/features/catalogue/presentation";
+import { buildShareImage, buildTitle } from "@/features/catalogue/presentation";
 import {
   buildsDecideVersionResults,
   buildsGet,
@@ -110,7 +110,7 @@ const schematic = primary
 ---
 
 <CatalogueLayout
-  title={buildName(build)}
+  title={buildTitle(build)}
   description={description || undefined}
   canonicalPath={route.path}
   image={buildShareImage(build)}

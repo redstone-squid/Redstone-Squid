@@ -1977,6 +1977,7 @@ story-sponsor-description = A public survival server for redstone builders.
 story-thumbnails = Thumbnails
 story-with-creators = With creators
 story-inline-mention = Inline
+story-complex-opening = Opening too complex for the title
 story-compact-rows = Compact
 story-orientation-flush = Flush
 story-tiles = Tiles
@@ -1993,6 +1994,10 @@ records-region-conditions = Where the opening w × h × d has { $conditions }
 records-region-except = Except { $opening }
 records-region-no-holder = No public record-holding build
 build-opening-formulas = Door size formula
+build-opening-fact = Doorway { $opening }
+build-opening-configurations = { NUMBER($count) } configurations
+build-opening-complex = complex size
+build-title-opening = { $title }, { $opening }
 
 ## Drafts and the draft editor
 

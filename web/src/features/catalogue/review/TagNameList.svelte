@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
   import Check from "@lucide/svelte/icons/check";
   import { onMount, tick } from "svelte";
   import { postInPlace } from "@/api-client/post-in-place";
@@ -98,7 +99,10 @@
             {m.reviewTagUsedOn()}
             {#each item.examples as build (build.id)}
               <Link href={buildHref(build.id)} hoverCard={linkPreview.build(build.id)}
-                >{build.catalogue_name.inline}</Link
+                ><OpeningHint
+                  title={build.catalogue_name.inline}
+                  opening={build.catalogue_name.opening}
+                /></Link
               >
             {/each}
           </Layout>

@@ -6,7 +6,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import BuildRow from "./BuildRow.svelte";
   import RecordRow from "./RecordRow.svelte";
-  import { buildLabelParts, buildName, HOLDER_LIMIT, metadataHref } from "./presentation";
+  import { buildLabelParts, buildTitle, HOLDER_LIMIT, metadataHref } from "./presentation";
 
   type Props = {
     hit: SearchResultPage["items"][number];
@@ -30,7 +30,7 @@
           .slice(0, HOLDER_LIMIT)
           .some(
             (holder) =>
-              holder.build_id === match.holder_build_id && buildName(holder) === match.text,
+              holder.build_id === match.holder_build_id && buildTitle(holder) === match.text,
           );
       }
       return match.field === "title" && hit.record.catalogue_name.inline === match.text;

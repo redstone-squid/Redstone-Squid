@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
   import { buildHref, linkPreview } from "@/features/catalogue/presentation";
   import type { ReviewItem } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -12,11 +13,16 @@
 <List {label}>
   {#each items as item (item.id)}
     <ListItem
-      title={item.build?.catalogue_name.inline ??
-        m.submissionBuildNumber({ id: Number(item.subject_id) })}
       href={buildHref(Number(item.subject_id))}
       hoverCard={linkPreview.build(Number(item.subject_id))}
       description={m.reviewVersionPending({ version: item.description ?? "" })}
-    />
+    >
+      {#snippet title()}
+        {#if item.build}<OpeningHint
+            title={item.build.catalogue_name.inline}
+            opening={item.build.catalogue_name.opening}
+          />{:else}{m.submissionBuildNumber({ id: Number(item.subject_id) })}{/if}
+      {/snippet}
+    </ListItem>
   {/each}
 </List>

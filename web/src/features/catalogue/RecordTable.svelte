@@ -10,7 +10,7 @@
   import type { DataTableColumn, DataTableSort, SortDirection } from "@/ui/table/types";
   import BuildMention from "./BuildMention.svelte";
   import {
-    buildName,
+    buildTitle,
     holderBuild,
     recordHref,
     recordMeasurements,
@@ -63,7 +63,7 @@
     {
       id: "holder",
       header: m.catalogueBuild(),
-      value: (record) => record.holders.map(buildName).join(", "),
+      value: (record) => record.holders.map(buildTitle).join(", "),
       width: "md",
     },
     {

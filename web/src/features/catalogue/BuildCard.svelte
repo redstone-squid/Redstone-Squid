@@ -14,7 +14,8 @@
    * A public build as a card linking to its page. `priority` loads the preview first, for the
    * first card above the fold. `missingFacts` names facts the build lacks for a comparison the
    * card is shown in. `compact` keeps the image, title, and creators, for galleries where the
-   * measurements would crowd the grid.
+   * measurements would crowd the grid. `detailed` lists every formula of a complex opening, for
+   * a hover card.
    */
   type Props = {
     build: PublicBuildSummary;
@@ -23,6 +24,7 @@
     priority?: boolean;
     missingFacts?: string[];
     compact?: boolean;
+    detailed?: boolean;
   };
   let {
     build,
@@ -31,6 +33,7 @@
     priority = false,
     missingFacts = [],
     compact = false,
+    detailed = false,
   }: Props = $props();
 </script>
 
@@ -42,7 +45,7 @@
   {#if compact}
     {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
   {:else}
-    <BuildFacts {build} />
+    <BuildFacts {build} {detailed} />
   {/if}
   {#if build.holds_record}
     <Text size="sm">{m.buildHoldsRecord()}</Text>

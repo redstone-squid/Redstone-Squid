@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { openingSummary } from "@/locales/openings";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import BuildOpening from "./BuildOpening.svelte";
   import CreatorLinks from "./CreatorLinks.svelte";
   import { buildSize, catalogueVolume, measurement, timing } from "./presentation";
 
-  let { build }: { build: PublicBuildSummary } = $props();
+  /** A build's creators and measurements. `detailed` lists every formula of a complex opening. */
+  let { build, detailed = false }: { build: PublicBuildSummary; detailed?: boolean } = $props();
+  const opening = $derived(build.catalogue_name.opening);
   const volume = $derived(catalogueVolume(build));
   const size = $derived(
     Object.values(build.dimensions).some((axis) => axis !== null)
@@ -21,10 +25,14 @@
 </script>
 
 {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
+{#if detailed && opening != null}<BuildOpening {opening} />{/if}
 <DescriptionList
   layout="inline"
   size="sm"
   items={[
+    ...(opening == null || detailed
+      ? []
+      : [{ term: m.buildDoorSize(), value: openingSummary(opening) }]),
     ...(size === null ? [] : [size]),
     {
       term: m.buildOpening(),

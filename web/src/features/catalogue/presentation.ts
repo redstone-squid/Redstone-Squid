@@ -24,6 +24,7 @@ import type {
   ReleaseRange,
   CollectionVisibility,
 } from "@/generated/types.gen";
+import { withOpening } from "@/locales/openings";
 import { formatList, formatListParts } from "@/locales/format";
 import { durationText, TICKS_PER_SECOND, timeUnit, type TimeUnit } from "@/locales/durations";
 import type { TimeText } from "@/ui/content/types";
@@ -82,8 +83,17 @@ export function buildLabelParts(build: NamedBuild, formal = false) {
   return { title, subtitle, needsVerification: build.details_need_verification === true };
 }
 
-/** Text equivalent for selectors, image descriptions, and other string-only contexts. */
-export const buildName = (build: NamedBuild): string => buildLabelParts(build).title;
+/** A build's heading as plain text, where its opening shows nearby or would only confuse a list. */
+export const buildTitle = (build: NamedBuild): string => buildLabelParts(build).title;
+
+/**
+ * Text equivalent for selectors, image descriptions, and other string-only contexts. A catalogue
+ * name is followed by the opening it leaves out, since similar doors otherwise read the same.
+ */
+export const buildName = (build: NamedBuild): string =>
+  build.given_name == null
+    ? withOpening(build.catalogue_name, buildTitle(build))
+    : buildTitle(build);
 
 export const buildHref = (id: number): string => buildRoute({ id }).href();
 

@@ -34,7 +34,7 @@
 </script>
 
 {#if preview.kind === "build"}
-  <BuildCard build={preview.build} as="div" />
+  <BuildCard build={preview.build} as="div" detailed />
 {:else if preview.kind === "record"}
   <RecordCard record={preview.record} as="div" />
 {:else if preview.kind === "tag"}

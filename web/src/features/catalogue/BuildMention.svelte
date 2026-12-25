@@ -31,7 +31,7 @@
        Chromium's intrinsic sizing into minutes of layout at narrow widths. -->
   <span class="flex min-w-0 flex-col">
     <Link href={buildHref(build.id)} hoverCard={linkPreview.build(build.id)} variant="standalone"
-      ><BuildLabel {build} subtitle={false} /></Link
+      ><BuildLabel {build} subtitle={false} hint /></Link
     >
     {#if layout === "block" && build.creators?.length}
       <CreatorLinks as="span" size="xs" creators={build.creators} />

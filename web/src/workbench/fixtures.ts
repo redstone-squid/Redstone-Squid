@@ -104,6 +104,21 @@ export function buildScenarios() {
       opening_time: null,
       preview: image("/fixtures/slim-extender.svg"),
     }),
+    complexOpening: {
+      ...long,
+      id: 7,
+      given_name: null,
+      catalogue_name: {
+        ...fixtureName("Flush Expandable Door"),
+        opening: {
+          term: "Expandable",
+          configurations: [
+            { formula: "(2n+1) × (n*n+3)", label: null, condition: "n mod 2 = 1" },
+            { formula: "2n × (n*n+4)", label: null, condition: "n mod 2 = 0" },
+          ],
+        },
+      },
+    },
     crowded: {
       ...long,
       id: 6,
