@@ -189,7 +189,8 @@ class HtmlFormRenderer:
         if isinstance(field, form_types.TextField):
             common += _attributes(
                 (scene.HtmlAttributeName.MINLENGTH, field.minimum),
-                (scene.HtmlAttributeName.MAXLENGTH, field.maximum),
+                # HTML counts UTF-16 units before trimming. Let TextField enforce positive limits.
+                (scene.HtmlAttributeName.MAXLENGTH, 0 if field.maximum == 0 else None),
             )
         prefill = spec.prefill_for(field)
         label_text = (self.text(cast(TextLike, field.label)),)
