@@ -8,77 +8,23 @@ import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
 import VersionReport from "@/features/catalogue/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
 import { buildShareImage, buildTitle } from "@/features/catalogue/presentation";
-import {
-  buildsDecideVersionResults,
-  buildsGet,
-  buildsPendingVersionResults,
-  buildsReportCompatibility,
-} from "@/generated/sdk.gen";
+import { buildsGet, buildsPendingVersionResults } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import { PostedForm } from "@/server/posted-form";
-import { isFavourite, writeFavourite } from "@/server/favourites";
-import { requireWriteSession, signInHref } from "@/server/session";
+import { answerBuildPost } from "@/server/build-posts";
+import { isFavourite } from "@/server/favourites";
+import { signInHref } from "@/server/session";
 import { ApiError } from "@/api-client/api-error";
-import { errorMessage } from "@/api-client/mutation";
 
-// The favourite toggle and the version forms post here: members add results, and maintainers
-// and moderators settle waiting ones. Version forms redirect back with `done` naming the notice.
 const id = Number(Astro.params.id);
 if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
 const client = Astro.locals.api;
 const route = buildRoute({ id });
-let failure: string | null = null;
-let added = { version: "", works: "" };
-if (Astro.request.method === "POST") {
-  const form = await PostedForm.read(Astro.request);
-  if (form.data.has("favourite")) {
-    await writeFavourite(Astro, form);
-    return Astro.redirect(route.href(), 303);
-  }
-  const writes = requireWriteSession(Astro);
-  try {
-    if (form.text("intent") === "decide") {
-      const outcome = form.text("outcome");
-      const compatible = outcome === "works" ? true : outcome === "fails" ? false : null;
-      const version = form.text("version");
-      await load(
-        buildsDecideVersionResults({
-          client,
-          headers: writes,
-          path: { build_id: id },
-          body: { version, compatible },
-        }),
-      );
-      return Astro.redirect(
-        route.href({ query: { done: "decided", version }, fragment: "versions" }),
-        303,
-      );
-    }
-    added = { version: form.text("version"), works: form.text("works") };
-    if (added.works !== "works" && added.works !== "fails")
-      return new Response(null, { status: 400 });
-    const result = await load(
-      buildsReportCompatibility({
-        client,
-        headers: writes,
-        path: { build_id: id },
-        body: { version: added.version, compatible: added.works === "works" },
-      }),
-    );
-    return Astro.redirect(
-      route.href({ query: { done: result.counted ? "added" : "pending" }, fragment: "versions" }),
-      303,
-    );
-  } catch (caught) {
-    const error = ApiError.from(caught);
-    if (error.status === 401) throw error;
-    failure = errorMessage(error);
-    Astro.response.status = error.status;
-  }
-}
+const posted = Astro.request.method === "POST" ? await answerBuildPost(Astro, id) : null;
+if (posted instanceof Response) return posted;
+if (posted) Astro.response.status = posted.status;
 const [build, results, favourite] = await Promise.all([
   load(buildsGet({ client, path: { build_id: id } })),
   load(buildsPendingVersionResults({ client, path: { build_id: id } })),
@@ -143,13 +89,18 @@ const schematic = primary
         preview: build.preview,
       }}
     />
-    <BuildVersions slot="versions" {build} {results} form={{ notice, failure }}>
+    <BuildVersions
+      slot="versions"
+      {build}
+      {results}
+      form={{ notice, failure: posted?.message ?? null }}
+    >
       {Astro.locals.session?.user && (
         <VersionReport
           slot="report"
           client:visible
           build={{ id, compatibility_evidence: build.compatibility_evidence }}
-          version={added.version || undefined}
+          version={posted?.version}
           apiBaseUrl={api}
         />
       )}
