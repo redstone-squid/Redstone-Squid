@@ -84491,7 +84491,7 @@
           "reviewer": {
             "oneOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/HistoryActor"
               },
               {
                 "type": "null"

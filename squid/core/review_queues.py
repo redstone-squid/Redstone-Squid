@@ -13,6 +13,7 @@ from squid.core.builds.application import BuildCompatibilityService, BuildQueryS
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
 from squid.core.builds.application.tag_review import TagReview
+from squid.core.builds.history import HistoryActor
 from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
@@ -91,7 +92,7 @@ class ReviewRecord:
     outcome: str
     occurred_at: datetime
     filed: bool = False
-    reviewer: str | None = None
+    reviewer: HistoryActor | None = None
     subject: str | None = None
     participant: str | None = None
     build_id: int | None = None

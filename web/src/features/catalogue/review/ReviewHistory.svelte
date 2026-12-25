@@ -2,8 +2,10 @@
   import { reviewRoute, type ReviewTab } from "@/navigation/review";
   import { submissionRoute } from "@/navigation/builds";
   import { buildHref } from "@/features/catalogue/builds/presentation";
+  import { creatorHref, linkPreview } from "@/features/catalogue/links";
+  import { formatMessageParts } from "@/locales/format";
   import { statusLabel } from "@/locales/review";
-  import type { ReviewRecord } from "@/generated/types.gen";
+  import type { HistoryActor, ReviewRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -61,6 +63,15 @@
   {/if}
 {/snippet}
 
+{#snippet reviewedBy(reviewer: HistoryActor & { name: string })}
+  <span
+    >{#each formatMessageParts({ name: reviewer.name }, m.reviewedBy) as { name, value }, i (i)}{#if name === null}{value}{:else}<Link
+          href={creatorHref(reviewer)}
+          hoverCard={linkPreview.creator(reviewer)}>{value}</Link
+        >{/if}{/each}</span
+  >
+{/snippet}
+
 <List {label}>
   {#each items as item (item.id)}
     {@const subject =
@@ -98,7 +109,10 @@
           {/if}
           {#if item.kind}<Badge>{kinds.get(item.kind)?.() ?? item.kind}</Badge>{/if}
           {#if item.revision}<Badge>{m.reviewTagRevision({ revision: item.revision })}</Badge>{/if}
-          {#if item.reviewer}{m.reviewedBy({ name: item.reviewer })}{/if}
+          {#if item.reviewer?.name != null}{@render reviewedBy({
+              ...item.reviewer,
+              name: item.reviewer.name,
+            })}{/if}
         </Layout>
       {/snippet}
       {#if item.target}<Text

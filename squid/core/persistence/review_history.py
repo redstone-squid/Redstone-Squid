@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from squid.core.accounts.infrastructure.names import account_names
+from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.accounts.models import AliasClaim, CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
@@ -110,7 +110,7 @@ class PostgresReviewArchive:
                     reviewer = row.reviewer_id
             if reviewer is not None:
                 people.add(reviewer)
-        names = await account_names(session, people)
+        actors = await history_actors(session, people)
         visible: set[int] = set()
         if queue == "tags" and not all_builds:
             ids = {key for (action,) in rows for key in (*action.mapped, *action.failed)}
@@ -130,8 +130,8 @@ class PostgresReviewArchive:
                         outcome=row.status.value,
                         subject=details[0],
                         occurred_at=row.resolved_at.to_stdlib(),
-                        participant=names.get(row.account_id),
-                        reviewer=names.get(row.resolved_by_account_id or 0),
+                        participant=actors[row.account_id].name,
+                        reviewer=actors.get(row.resolved_by_account_id or 0),
                         accepted=tuple(c["build_id"] for key, c in row.selected_credits.items() if key in approved),
                         declined=tuple(c["build_id"] for key, c in row.selected_credits.items() if key not in approved),
                     )
@@ -145,7 +145,7 @@ class PostgresReviewArchive:
                         occurred_at=row.resolved_at.to_stdlib(),
                         build_id=row.build_id,
                         record_id=row.record_id,
-                        reviewer=names.get(row.reviewer_id or 0),
+                        reviewer=actors.get(row.reviewer_id or 0),
                         batch=str(row.resolution_id) if row.resolution_id else None,
                     )
                 case Conversation():
@@ -164,7 +164,7 @@ class PostgresReviewArchive:
                         occurred_at=row.recorded_at.to_stdlib(),
                         build_id=row.build_id,
                         revision=details[0],
-                        reviewer=names.get(row.actor_account_id or 0),
+                        reviewer=actors.get(row.actor_account_id or 0),
                     )
                 case BuildVersionReport():
                     return ReviewRecord(
@@ -174,7 +174,7 @@ class PostgresReviewArchive:
                         build_id=row.build_id,
                         occurred_at=(row.settled_at or row.reported_at).to_stdlib(),
                         filed=row.settled_at is None,
-                        reviewer=names.get(row.reviewer_id or 0),
+                        reviewer=actors.get(row.reviewer_id or 0),
                         kind=row.outcome,
                         target=row.settlement,
                         batch=str(row.settlement_id) if row.settlement_id else None,
@@ -186,7 +186,7 @@ class PostgresReviewArchive:
                         subject=row.name,
                         kind=row.kind,
                         target=row.target,
-                        reviewer=names.get(row.reviewer_id or 0),
+                        reviewer=actors.get(row.reviewer_id or 0),
                         occurred_at=row.created_at.to_stdlib(),
                         accepted=tuple(key for key in row.mapped if all_builds or key in visible),
                         declined=tuple(key for key in row.failed if all_builds or key in visible),

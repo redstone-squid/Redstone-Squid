@@ -1711,6 +1711,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           outcome: "approved",
           subject: "CircuitSage",
           participant: "squidder",
+          reviewer: actor,
           occurred_at: week,
           accepted: [1],
           declined: [2],

@@ -5111,7 +5111,7 @@ export type ReviewRecord = {
     outcome: string;
     occurred_at: string;
     filed?: boolean;
-    reviewer?: string | null;
+    reviewer?: HistoryActor | null;
     subject?: string | null;
     participant?: string | null;
     build_id?: number | null;
