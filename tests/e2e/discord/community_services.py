@@ -72,6 +72,10 @@ class CommunityVotes(ActorBound, VoteService):
     async def emoji_preset(self, guild_id: int, kind: VoteKind) -> EmojiPreset:
         return EmojiPreset(guild_id, kind, DEFAULT_VOTE_MENU)
 
+    @override
+    async def list_role_weights(self, guild_id: int, kind: VoteKind) -> Sequence[RoleWeight]:
+        return ()
+
 
 class ObservedMessages(MessageService):
     def __init__(self) -> None:
