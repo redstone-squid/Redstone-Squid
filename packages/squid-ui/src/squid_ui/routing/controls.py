@@ -29,6 +29,15 @@ class RouteRef:
     """
 
     route_id: str
+    in_place_id: str | None = None
+    """The ID that asks for the result in place, for routes that support the choice."""
+
+    def in_place(self) -> RouteRef:
+        """The same destination, showing what it opens where the control is."""
+        if self.in_place_id is None:
+            message = f"route {self.route_id!r} cannot open in place"
+            raise ValueError(message)
+        return RouteRef(self.in_place_id)
 
 
 @dataclass(frozen=True, slots=True)

@@ -153,11 +153,13 @@ async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool, mo
         monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
 
     pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
-    await dispatch_type(discord.ui.Button(custom_id=Page.open.takeover(missing=True).route_id)).callback(pressed.source)
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.to(missing=True).in_place().route_id)).callback(
+        pressed.source
+    )
     assert (len(pressed.edits), len(pressed.sends), first.root.finished) == (0, 1, False)
 
     pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
-    await dispatch_type(discord.ui.Button(custom_id=Page.open.takeover().route_id)).callback(pressed.source)
+    await dispatch_type(discord.ui.Button(custom_id=Page.open.to().in_place().route_id)).callback(pressed.source)
     await first.root.wait()
     assert (len(pressed.edits), len(pressed.sends), len(pressed.deletions)) == (1, 0, 0)
     assert (opened.edits, opened.deletions) == ([], [])

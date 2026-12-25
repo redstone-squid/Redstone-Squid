@@ -78,14 +78,16 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
             ui.actions(
                 ui.action(
                     tr(t"account-workspace-account = Account"),
-                    AccountWorkspace.open_account.takeover(),
+                    AccountWorkspace.open_account.to(),
                     key="account",
+                    in_place=True,
                 ),
                 self.show_server
                 and ui.action(
                     tr(t"bot-settings-view-server-settings = Server settings"),
-                    open_server_settings.takeover(),
+                    open_server_settings.to(),
                     key="server-settings",
+                    in_place=True,
                 ),
                 key="switch-settings",
                 overflow="menu",
@@ -246,5 +248,5 @@ async def open_server_settings(request: AppRequest) -> SettingsPanel:
         guild=guild,
         grants=await Grants.load(request, *SERVER_GRANTS),
         owner_guild_id=request.client.owner_server_id,
-        personal_settings=PersonalSettings.open.takeover(),
+        personal_settings=PersonalSettings.open.to(),
     )

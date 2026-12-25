@@ -193,8 +193,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 ui.actions(
                     ui.action(
                         tr(t"draft-editor-reopen = Reopen draft"),
-                        DraftEditorScreen.open_draft.takeover(draft_id=ws.draft_id, session=self.session_id),
+                        DraftEditorScreen.open_draft.to(draft_id=ws.draft_id, session=self.session_id),
                         key="reopen",
+                        in_place=True,
                     ),
                     key="draft-reopen",
                     overflow="menu",

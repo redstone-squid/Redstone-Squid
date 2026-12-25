@@ -44,7 +44,7 @@ from squid_ui.ext.discord.sessions import SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.factories import paragraph
 from squid_ui.profiling import NoOpProfiler, OperationKind, TraceResult, TraceStatus
-from squid_ui.routing import CONTROL_PREFIX, TAKEOVER_PREFIX, InvalidAddress, MountedRouter
+from squid_ui.routing import CONTROL_PREFIX, IN_PLACE_PREFIX, InvalidAddress, MountedRouter
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.services import UIExecutionHost
 
@@ -158,7 +158,7 @@ class DiscordUIRuntime[ClientT: discord.Client]:
         if (
             runtime is not None
             and runtime.routes is not None
-            and custom_id.startswith((CONTROL_PREFIX, TAKEOVER_PREFIX))
+            and custom_id.startswith((CONTROL_PREFIX, IN_PLACE_PREFIX))
         ):
             await AddressControl(discord.ui.Button(custom_id=custom_id)).callback(interaction)
             return
@@ -386,10 +386,10 @@ class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui
         runtime = context.runtime
         router = runtime.routes
         assert router is not None
-        if self.custom_id.startswith(TAKEOVER_PREFIX):
+        if self.custom_id.startswith(IN_PLACE_PREFIX):
             context._take_over_pressed()
         try:
-            match = router.resolve(self.custom_id.removeprefix(CONTROL_PREFIX).removeprefix(TAKEOVER_PREFIX))
+            match = router.resolve(self.custom_id.removeprefix(CONTROL_PREFIX).removeprefix(IN_PLACE_PREFIX))
         except InvalidAddress:
             await context.respond(paragraph(plain("This control is no longer available.")), audience="personal")
             return

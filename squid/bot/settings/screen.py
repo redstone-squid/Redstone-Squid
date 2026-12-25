@@ -167,7 +167,10 @@ class SettingsPanel(Screen):
             edits=self.edits,
             actions=(
                 ui.action(
-                    tr(t"personal-settings = Personal settings"), self._personal_settings, key="personal-settings"
+                    tr(t"personal-settings = Personal settings"),
+                    self._personal_settings,
+                    key="personal-settings",
+                    in_place=True,
                 ),
             ),
         )

@@ -11,8 +11,8 @@ from squid_ui.routing.controls import MAX_ROUTE_ID_LENGTH, RouteRef
 from squid_ui.routing.pattern import RouteTable
 
 CONTROL_PREFIX = "ui:"
-TAKEOVER_PREFIX = "ui>"
-"""Marks a control whose screen replaces the private message it was pressed on."""
+IN_PLACE_PREFIX = "ui>"
+"""Marks a control that asks for the result where the control is, rather than separately."""
 
 type Proceed = Callable[[], Awaitable[Any]]
 type Middleware[Context, Meta] = Callable[[Context, RouteMatch[Context, Meta], Proceed], Awaitable[Any]]
@@ -72,24 +72,13 @@ class Endpoint[Context, Meta, **P]:
         return self.address_route.build(*args, **kwargs)
 
     def to(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
-        """Point a control at this endpoint. A screen it opens gets its own message."""
-        return self._control(CONTROL_PREFIX, self.address(*args, **kwargs))
-
-    def takeover(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
-        """Like `to`, but the opened screen replaces the private message holding the control.
-
-        On a message others can see it opens separately, as `to` does. The replaced
-        screen loses unsaved state.
-        """
-        return self._control(TAKEOVER_PREFIX, self.address(*args, **kwargs))
-
-    @staticmethod
-    def _control(prefix: str, address: str) -> RouteRef:
-        route_id = prefix + address
+        """Point a control at this endpoint."""
+        address = self.address(*args, **kwargs)
+        route_id = CONTROL_PREFIX + address
         if len(route_id) > MAX_ROUTE_ID_LENGTH:
             message = f"Persistent control address exceeds the {MAX_ROUTE_ID_LENGTH}-character ID limit"
             raise LayoutInvariantError(message)
-        return RouteRef(route_id)
+        return RouteRef(route_id, IN_PLACE_PREFIX + address)
 
     async def __call__(self, request: Context, /, *args: P.args, **kwargs: P.kwargs) -> Any:
         arguments = self.address_route.arguments(args, kwargs)

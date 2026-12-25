@@ -222,7 +222,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     @override
     def render(self) -> ScreenFrame[AppRequest]:
         welcome = self._account is None
-        settings = PersonalSettings.open
         editing_profile = self._panels is not None and self._panels[0].editing
         return ScreenFrame(
             title=tr(t"account-workspace-account = Account"),
@@ -238,8 +237,9 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"personal-settings = Personal settings"),
                     # Settings open beside a profile being edited, so unsaved answers survive.
-                    settings.to() if editing_profile else settings.takeover(),
+                    PersonalSettings.open.to(),
                     key="settings",
+                    in_place=not editing_profile,
                 ),
                 # Export, deletion and sign-ins need a recent browser sign-in, so they live on the site.
                 self._client.notification_site_url is not None

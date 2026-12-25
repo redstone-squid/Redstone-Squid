@@ -435,8 +435,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ui.actions(
                 ui.action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
-                    build_controls.recover_build_editor.takeover(build_id=self._build_id, session=self.session_id),
+                    build_controls.recover_build_editor.to(build_id=self._build_id, session=self.session_id),
                     key="restart",
+                    in_place=True,
                 ),
                 key="build-edit-recovery",
                 overflow="menu",

@@ -127,6 +127,7 @@ def action(
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
+    in_place: bool = False,
     emoji: EmojiLike | None = None,
 ) -> Action: ...
 
@@ -144,6 +145,7 @@ def action[ContextT = object](
     guard: Guard | None = None,
     busy: BusySpec | None = None,
     record: HistoryRecorder | None = None,
+    in_place: bool = False,
     emoji: EmojiLike | None = None,
 ) -> Action[ContextT]:
     """Show a command such as Save that runs a callback or goes to an endpoint.
@@ -151,6 +153,7 @@ def action[ContextT = object](
     Pass a callback to change the screen the button is on. Pass ``endpoint.to(...)`` to go
     somewhere else or to keep working after this screen closes. An endpoint sees none of the
     screen's state, checks permission itself, and takes none of the callback options below.
+    What it opens appears separately unless ``in_place`` asks for it where the button is.
 
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
@@ -169,7 +172,10 @@ def action[ContextT = object](
         if has_policy or allow_grouping is not None:
             msg = "callback options do not apply to a route; set them where the route is handled"
             raise ValueError(msg)
-        target = destination
+        target = destination.in_place() if in_place else destination
+    elif in_place:
+        msg = "in_place applies only to a route; a callback already acts on the screen it is on"
+        raise ValueError(msg)
     elif isinstance(destination, Command):
         if has_policy:
             msg = "set dispatch policy on the command or the action, not both"

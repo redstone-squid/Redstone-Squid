@@ -103,10 +103,11 @@ with it. Pass an endpoint when the press goes somewhere else or the button must 
 as on posted cards. It knows only its arguments, so it checks permission on every press. When a
 screen times out, its endpoint buttons keep working and the rest are disabled.
 
-`to(...)` opens a screen in a new message. When the reader is moving on rather than opening
+An endpoint opens its screen in a new message. When the reader is moving on rather than opening
 something to use alongside, such as **Account** in personal settings or **Reopen draft** on a closed
-panel, use `takeover(...)`. The new screen then replaces the private message the button was on.
-The old screen's unsaved state is lost, so keep `to` while there is any.
+panel, pass `in_place=True` to `ui.action`. The new screen then replaces the private message the
+button was on. On a message others can see it still opens separately, and text replies always do.
+The old screen's unsaved state is lost, so leave `in_place` off while there is any.
 
 ## Rows of controls
 
