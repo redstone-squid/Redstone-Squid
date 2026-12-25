@@ -6,7 +6,7 @@ from typing import Any
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.presentations import Alternatives, TextPresentation
+from squid_ui.authoring.presentations import Alternatives, Shortening, TextPresentation
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.constraints import constrain_offers
@@ -241,6 +241,9 @@ class V2CompositionRules[RenderTargetT]:
                         for child in offer.children
                     )
                 )
+            case TextRealization(shortening=Shortening(), ellipsis=True) as payload if payload.role != "code":
+                # A long text offers one shortening per character, too many to draw them all here.
+                count = int(bool(payload.visible_nodes))
             case TextRealization() as payload:
                 rendered = discord_text(payload, context.escape_text)
                 count = int(bool(rendered))
