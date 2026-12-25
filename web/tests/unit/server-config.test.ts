@@ -5,7 +5,7 @@ import { getRuntimeConfig } from "@/server/config";
 const productionEnvironment = {
   API_BASE_URL: "https://api.squid.test/",
   SITE_URL: "https://squid.test/",
-  DISCORD_COMMUNITY_URL: "https://discord.gg/redstone",
+  DISCORD_COMMUNITY_URL: "https://discord.gg/Khj8MyA",
   BOT_INVITE_URL: "https://discord.com/oauth2/authorize?client_id=123",
 };
 
@@ -15,7 +15,7 @@ describe("runtime configuration", () => {
       apiBaseUrl: "http://127.0.0.1:8000",
       apiInternalUrl: "http://127.0.0.1:8000",
       siteUrl: "http://127.0.0.1:4321",
-      discordCommunityUrl: "https://discord.gg/redstone",
+      discordCommunityUrl: "https://discord.gg/Khj8MyA",
       botInviteUrl: "https://discord.com/oauth2/authorize",
       turnstileSiteKey: null,
     });
@@ -28,7 +28,7 @@ describe("runtime configuration", () => {
       apiBaseUrl: "https://api.squid.test",
       apiInternalUrl: "http://api:8000",
       siteUrl: "https://squid.test",
-      discordCommunityUrl: "https://discord.gg/redstone",
+      discordCommunityUrl: "https://discord.gg/Khj8MyA",
       botInviteUrl: "https://discord.com/oauth2/authorize?client_id=123",
       turnstileSiteKey: null,
     });

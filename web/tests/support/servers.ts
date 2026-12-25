@@ -17,6 +17,6 @@ export const appEnvironment = {
   // another loopback address. The fixture API listens on all interfaces.
   API_BASE_URL: `http://127.0.0.2:${API_PORT}`,
   SITE_URL: "https://squid.test",
-  DISCORD_COMMUNITY_URL: "https://discord.gg/redstone",
+  DISCORD_COMMUNITY_URL: "https://discord.gg/Khj8MyA",
   BOT_INVITE_URL: "https://discord.com/oauth2/authorize?client_id=fixture",
 };

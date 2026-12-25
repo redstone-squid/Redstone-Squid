@@ -1,7 +1,7 @@
 const DEVELOPMENT_DEFAULTS = {
   API_BASE_URL: "http://127.0.0.1:8000",
   SITE_URL: "http://127.0.0.1:4321",
-  DISCORD_COMMUNITY_URL: "https://discord.gg/redstone",
+  DISCORD_COMMUNITY_URL: "https://discord.gg/Khj8MyA",
   BOT_INVITE_URL: "https://discord.com/oauth2/authorize",
 } as const;
 

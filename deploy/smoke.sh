@@ -84,7 +84,7 @@ docker run --detach --name "$WEB_CONTAINER" --network host \
     --add-host api.squid.test:127.0.0.1 \
     --env SITE_URL=https://squid.test \
     --env API_BASE_URL="http://api.squid.test:$API_PORT" \
-    --env DISCORD_COMMUNITY_URL=https://discord.gg/redstone \
+    --env DISCORD_COMMUNITY_URL=https://discord.gg/Khj8MyA \
     --env 'BOT_INVITE_URL=https://discord.com/oauth2/authorize?client_id=fixture' \
     "$WEB_IMAGE" >/dev/null
 if ! wait_for_command "catalogue readiness" curl --fail --silent --show-error http://127.0.0.1:4321/about; then

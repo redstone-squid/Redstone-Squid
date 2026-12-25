@@ -13,7 +13,7 @@ const config: RuntimeConfig = {
   apiBaseUrl: "https://catalogue.test",
   apiInternalUrl: API,
   siteUrl: "https://catalogue.test",
-  discordCommunityUrl: "https://discord.gg/redstone",
+  discordCommunityUrl: "https://discord.gg/Khj8MyA",
   botInviteUrl: "https://discord.com/oauth2/authorize",
   turnstileSiteKey: null,
 };

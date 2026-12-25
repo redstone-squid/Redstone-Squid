@@ -82,7 +82,7 @@ def help_frame(name: str, draft_id: UUID, *actions: ui.semantic.Action) -> Scree
         ),
         actions=(
             ui.link(
-                tr(t"draft-recovery-community = Open community Discord"), "https://discord.gg/redstone", key="community"
+                tr(t"draft-recovery-community = Open community Discord"), "https://discord.gg/Khj8MyA", key="community"
             ),
             *actions,
         ),
