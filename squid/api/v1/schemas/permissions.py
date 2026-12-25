@@ -396,7 +396,7 @@ class EffectDetail(BaseModel):
     gained: list[str]
     lost: list[str]
     kept: list[DecisionDetail]
-    """Permissions that lose the rule that gave them but stay allowed through another."""
+    """Permissions that lose a rule allowing them but stay allowed."""
 
 
 class ChangePreviewDetail(BaseModel):

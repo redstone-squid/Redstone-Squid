@@ -391,7 +391,8 @@ function preview(state: State, changes: Change[]) {
                 before.allowed &&
                 after.allowed &&
                 before.trace.some(
-                  (rule) => rule.decisive && !after.trace.some((left) => same(rule, left)),
+                  (rule) =>
+                    rule.effect === "allow" && !after.trace.some((left) => same(rule, left)),
                 ),
             )
             .map(({ after }) => after),

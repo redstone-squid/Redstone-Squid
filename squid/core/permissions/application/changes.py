@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from whenever import Instant
 
-from squid.core.permissions.domain import Decision, Effect, Reason
+from squid.core.permissions.domain import Decision, Effect
 from squid.core.permissions.domain.models import GrantSubject, PatternMode
 from squid.core.permissions.models import PermissionRole
 
@@ -152,7 +152,7 @@ class AccessEffect:
     gained: tuple[str, ...]
     lost: tuple[str, ...]
     kept: tuple[Decision, ...]
-    """Permissions that lose the rule that gave them but stay allowed through another."""
+    """Permissions that lose a rule allowing them but stay allowed."""
 
     @classmethod
     def between(cls, context: SubjectContext, before: Sequence[Decision], after: Sequence[Decision]) -> AccessEffect:
@@ -162,7 +162,7 @@ class AccessEffect:
             context,
             gained=tuple(new.node for old, new in pairs if new.allowed and not old.allowed),
             lost=tuple(new.node for old, new in pairs if old.allowed and not new.allowed),
-            kept=tuple(new for old, new in pairs if old.allowed and new.allowed and _replaced(old, new)),
+            kept=tuple(new for old, new in pairs if old.allowed and new.allowed and _lost_a_rule(old, new)),
         )
 
     @property
@@ -170,17 +170,18 @@ class AccessEffect:
         return not (self.gained or self.lost or self.kept)
 
 
-def _replaced(before: Decision, after: Decision) -> bool:
-    """Whether another rule now allows what `before`'s deciding rule did."""
-    rule = before.decisive_rule
-    if rule is None or after.reason is not Reason.RULE:
-        return False
-    # An edited expiry leaves the same rule in place.
-    identity = (rule.source, rule.via, rule.pattern, rule.scope_guild_id)
-    return all(
-        identity != (step.rule.source, step.rule.via, step.rule.pattern, step.rule.scope_guild_id)
-        for step in after.trace
-    )
+def _lost_a_rule(before: Decision, after: Decision) -> bool:
+    """Whether a rule that allowed the permission is gone, even one that was not deciding."""
+
+    def allowing(decision: Decision) -> set[tuple[object, ...]]:
+        # An edited expiry leaves the same rule in place.
+        return {
+            (step.rule.source, step.rule.via, step.rule.pattern, step.rule.scope_guild_id)
+            for step in decision.trace
+            if step.rule.effect is Effect.ALLOW
+        }
+
+    return not allowing(before) <= allowing(after)
 
 
 @dataclass(frozen=True, slots=True)
