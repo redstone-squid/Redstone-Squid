@@ -12,6 +12,7 @@ callers share the request while it is in use.
 import asyncio
 import weakref
 from collections.abc import Awaitable, Callable, Hashable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, overload
 
@@ -28,12 +29,16 @@ from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.command_tree import CommandTree
 from squid_ui.ext.discord.contracts import FacadeContent, Private, RequestSource, Visibility
 from squid_ui.ext.discord.delivery import (
+    DeleteHandle,
     DeliveryAbandoned,
     DeliveryResult,
+    EditHandle,
+    MessageDeletedError,
     MessageDestination,
     Replyable,
     _InteractionDestination,
     handle_for,
+    handle_from,
     reply_to,
     respond_to,
     send_to,
@@ -523,6 +528,49 @@ class Request(Generic[OwnerT, ClientT]):
                 message = "the interaction was deferred outside this request ledger"
                 raise RuntimeError(message)
         return overrides
+
+    def _pressed_reply(self) -> EditHandle | None:
+        """The private message holding the pressed control, unless a mounted screen owns it."""
+        interaction = self.interaction
+        if interaction is None or self.root is not None:
+            return None
+        message = interaction.message
+        return handle_from(interaction) if message is not None and message.flags.ephemeral else None
+
+    async def replace(self, content: FacadeContent[ClientT]) -> None:
+        """Show static content in place of the private message whose button was pressed.
+
+        Use it for the outcome of a prompt. Presses on public messages or mounted screens, and
+        requests that did not come from a button, get a new private reply instead.
+        """
+        async with self._ledger.lock:
+            if (handle := self._pressed_reply()) is not None:
+                localization = self.localization
+                if (personal := self.runtime.config.personal_localization) is not None:
+                    localization = await personal(self)
+                try:
+                    await handle.write(self.scope.render(content, localization=localization))
+                except MessageDeletedError:
+                    pass  # The reader dismissed the prompt first, so send the outcome separately.
+                else:
+                    self._ledger.audience = "personal"
+                    return
+        await self.respond(content, audience="personal")
+
+    async def dismiss(self) -> bool:
+        """Delete the private message whose button was pressed.
+
+        Returns False, leaving the request unanswered, where `replace` would send a new reply.
+        """
+        async with self._ledger.lock:
+            interaction = self.interaction
+            if interaction is None or (handle := self._pressed_reply()) is None:
+                return False
+            await defer_once(interaction)
+            with suppress(MessageDeletedError):
+                await cast(DeleteHandle, handle).delete()
+            self._ledger.audience = "personal"
+            return True
 
     async def defer(self, policy: Deferral = "private") -> None:
         """Acknowledge an interaction so the first later response completes it.

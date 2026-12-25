@@ -7,6 +7,7 @@ import discord
 import pytest
 
 import squid_ui.ext.discord as sd
+from squid_ui import paragraph
 from squid_ui.ext.discord import Scope, Sent
 from squid_ui.ext.discord.testing import ContextHarness, InteractionHarness, StagedForm
 from squid_ui.interactions.forms import Form, FormResult, IntField, TextField
@@ -147,3 +148,19 @@ async def test_typed_form_parses_values_before_dispatch(raw: str, valid: bool) -
         assert not accepted
         assert rejected[0].attempted["amount"] == "bad"
         assert rejected[0].errors
+
+
+@pytest.mark.parametrize("private", [True, False])
+async def test_a_prompt_outcome_only_takes_over_a_private_message(private: bool) -> None:
+    ui, _ = installed()
+
+    def press() -> InteractionHarness:
+        return InteractionHarness(user_id=7, client=ui.runtime.client, ephemeral=private)
+
+    replaced = press()
+    await (await ui.request(replaced.source)).replace(paragraph("Withdrawn"))
+    assert (len(replaced.edits), len(replaced.sends)) == ((1, 0) if private else (0, 1))
+
+    dismissed = press()
+    assert await (await ui.request(dismissed.source)).dismiss() is private
+    assert (len(dismissed.deletions), len(dismissed.sends)) == (int(private), 0)

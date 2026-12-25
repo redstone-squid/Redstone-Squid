@@ -141,14 +141,14 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
         return
     actor, selection = ballot
     if selection is None:
-        await request.respond(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")), audience="personal")
+        await request.replace(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")))
         return
     result = await bot.application_for(actor).votes.clear_vote(snapshot.id)
     if result.rejection is not None:
         await _refuse(request, result.rejection)
         return
     await bot.refresh_posts("vote_session", str(snapshot.id))
-    await request.respond(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")), audience="personal")
+    await request.replace(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")))
 
 
 @polls.route("/close")
@@ -186,10 +186,8 @@ async def confirm_close_poll(request: AppRequest, vote_session_id: int) -> None:
     actor = await _closing_actor(request, snapshot)
     if actor is None:
         return
-    # Count reactions added while the bot was offline before the result is fixed. Reading
-    # every voter can outlast Discord's three-second reply window, hence the deferral.
+    # Count reactions added while the bot was offline before the result is fixed.
     vote_cog = cast("VoteCog | None", bot.get_cog("VoteCog"))
-    await request.defer()
     result = await bot.application_for(actor).votes.close(
         snapshot.id, recount=vote_cog.reactions.count_cards if vote_cog else None
     )
@@ -198,16 +196,17 @@ async def confirm_close_poll(request: AppRequest, vote_session_id: int) -> None:
         return
     await bot.refresh_posts("vote_session", str(result.session.id))
     if not result.just_closed:
-        await request.respond(
+        await request.replace(
             text_node(
                 tr(
                     t"poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted."
                 )
-            ),
-            audience="personal",
+            )
         )
         return
-    await request.respond(text_node(tr(t"bot-voting-controls-poll-closed = Poll closed.")), audience="personal")
+    # The poll shows its result, so only a caller without a prompt to close needs telling.
+    if not await request.dismiss():
+        await request.respond(text_node(tr(t"bot-voting-controls-poll-closed = Poll closed.")), audience="personal")
 
 
 async def _closing_actor(request: AppRequest, snapshot: VoteSessionSnapshot) -> Actor | None:
@@ -227,10 +226,7 @@ async def _closing_actor(request: AppRequest, snapshot: VoteSessionSnapshot) -> 
 
 
 async def _refuse(request: Request[Any, Any], rejection: VoteRejection) -> None:
-    await request.respond(
-        text_node(describe_rejection(rejection)),
-        audience="personal",
-    )
+    await request.replace(text_node(describe_rejection(rejection)))
 
 
 async def _clicked_session(request: AppRequest) -> VoteSessionSnapshot | None:
