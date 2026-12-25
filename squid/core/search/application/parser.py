@@ -146,6 +146,11 @@ class SearchQueryParser:
         unsupported operators raise QuerySyntaxError, unless the parser is lenient.
         Field values are converted using the registry before they enter the tree.
         """
+        if len(source) > self._max_length:
+            _fail(f"query exceeds {self._max_length} characters", self._max_length)
+        if "\0" in source:
+            # PostgreSQL text cannot hold one, even as a value to compare.
+            _fail("queries cannot contain null characters", source.index("\0"))
         try:
             return self._parse(source)
         except QuerySyntaxError:
@@ -162,11 +167,6 @@ class SearchQueryParser:
         return combine_clauses(BooleanOperator.AND, *islice(words, self._max_tokens))
 
     def _parse(self, source: str) -> SearchQuery:
-        if len(source) > self._max_length:
-            _fail(f"query exceeds {self._max_length} characters", self._max_length)
-        if "\0" in source:
-            # PostgreSQL text cannot hold one, even as a value to compare.
-            _fail("queries cannot contain null characters", source.index("\0"))
         self._tokens = self._expand_record_prefix(self._tokenize(source))
         self._index = 0
         if self._peek().kind is _TokenKind.END:
