@@ -394,7 +394,9 @@ class PermissionAdministrationService:
             RoleGraph(specs, catalogue=self._catalogue)
         except RoleGraphError as error:
             raise ValidationError(str(error)) from error
-        # Check inherited capabilities just as we check direct include patterns.
+        # Including a role gives it to every holder, so it takes the same rank and
+        # capabilities as assigning it.
+        self._require_rank(actor, included)
         self._require_authority(actor, self.resolved_leaves(included, roles))
 
     async def check_assignment(
