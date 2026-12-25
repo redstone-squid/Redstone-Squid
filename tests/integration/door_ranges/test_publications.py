@@ -208,12 +208,12 @@ async def test_trimming_keeps_active_recent_and_running_attempts(
     other = await begin(DoorRangeQuery(height=4))
     await finish(other, timed_out)
 
-    # Two workers trim while a third starts and completes an attempt.
+    # Two workers trim while a third completes an attempt.
+    latest = await begin(query)
     async with anyio.create_task_group() as group:
         group.start_soon(trim)
         group.start_soon(trim)
-        latest = await begin(query)
-        await finish(latest, timed_out)
+        group.start_soon(finish, latest, timed_out)
     while await trim():
         pass
     kept = {active, running, other, latest, *settled[-(KEPT_INACTIVE_RUNS - 1) :]}
