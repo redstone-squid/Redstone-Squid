@@ -7,7 +7,7 @@ from squid.core.actors import Actor
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.errors import DataIntegrityError
-from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
+from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.domain.models import (
     FingerprintPreset,
     SchematicAnalysis,
@@ -35,6 +35,8 @@ class SchematicMetadataRepository(Protocol):
         uploaded_by_account_id: int | None = None,
         publication: SchematicPublication | None = None,
     ) -> int: ...
+    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]: ...
+    async def replace_analysis(self, analysis: SchematicAnalysis) -> int: ...
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]: ...
 
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]: ...
@@ -146,6 +148,16 @@ class SchematicStorageService:
             )
             await uow.commit()
             return value
+
+    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+        async with self._uow_factory() as uow:
+            return await uow.schematic_metadata.outdated_files(analyzer_version)
+
+    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+        async with self._uow_factory() as uow:
+            replaced = await uow.schematic_metadata.replace_analysis(analysis)
+            await uow.commit()
+            return replaced
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
         async with self._uow_factory() as uow:

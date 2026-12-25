@@ -29,6 +29,7 @@ from squid.core.schematics.application.video import VideoRenderRequest
 from squid.core.schematics.domain.doors.detection import MAX_WORLD_VOLUME, DoorDetection, detect_cycle
 from squid.core.schematics.domain.formats import sniff_schematic_format
 from squid.core.schematics.domain.models import (
+    ANALYSIS_SCHEMA_VERSION,
     AnalyzerCapabilities,
     AutostackLattice,
     FingerprintPreset,
@@ -59,9 +60,6 @@ from squid.core.schematics.infrastructure.java_structure import (
 from squid.core.schematics.infrastructure.legacy_schematic import LegacyBlock, decode_legacy_blocks
 
 logger = logging.getLogger(__name__)
-
-ANALYSIS_SCHEMA_VERSION = 4
-"""Bumped whenever the set of facts we derive changes, independently of the engine version."""
 
 _UNKNOWN_DATA_VERSION = -1
 """What the engine reports for a schematic that declares no source data version."""

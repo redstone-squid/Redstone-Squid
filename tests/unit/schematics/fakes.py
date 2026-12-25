@@ -2,7 +2,7 @@
 
 from whenever import Instant
 
-from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
+from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorDetection
@@ -228,6 +228,12 @@ class FakeSchematicStore(ActorBound):
         )
         self.stored.append(stored)
         return stored.id
+
+    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+        raise NotImplementedError
+
+    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+        raise NotImplementedError
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
         visible = [s for s in await self.list_for_build(build_id) if s.publication.is_public_downloadable]

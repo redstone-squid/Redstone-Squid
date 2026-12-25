@@ -20,6 +20,8 @@ from squid.bot.submission.ui.sections import (
     present_chunk_form,
 )
 from squid.core.i18n import tr
+from squid.core.schematics.domain.formats import format_from_filename
+from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid_i18n import Text, md_tr
@@ -197,7 +199,10 @@ class FilesEditorScreen(Screen[None]):
 
 
 def files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | None = None, heading: bool = True) -> Text:
-    """List each file with its kind, adding a status only when the file needs attention."""
+    """List each file with its kind, adding a status only when the file needs attention.
+
+    While the draft can change, warn about Bedrock files, which the engine partly misreads.
+    """
     lines: list[TextLike] = [md_tr(t"draft-editor-files-title = **Files**")] if heading else []
     editable = ws.phase in EDITABLE_PHASES
     if files is None:
@@ -238,6 +243,12 @@ def files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | None
             marker = ui.Tone.WARNING.status_marker if item.status is IntakeStatus.FAILED else ""
             parts.append(Text(t"{marker}{status}"))
         lines.append(Text.join(" · ", parts))
+    if editable and any(format_from_filename(item.filename) is SchematicFormat.MCSTRUCTURE for item in files):
+        warning = tr(
+            t"draft-editor-bedrock-file = Bedrock files may show some blocks in the wrong state. "
+            t"Upload a .litematic or .schem if you have one."
+        )
+        lines.append(Text(t"{ui.Tone.WARNING.status_marker}{warning}"))
     return Text.join("\n", lines)
 
 

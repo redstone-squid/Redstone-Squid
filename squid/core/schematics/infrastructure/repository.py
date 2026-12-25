@@ -7,10 +7,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.models import Build
-from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
+from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.domain.models import (
+    ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
     SchematicAnalysis,
+    SchematicFormat,
     SchematicMetrics,
     SimulationResult,
 )
@@ -110,6 +112,74 @@ class PostgresSchematicRepository:
         await session.flush()
         assert schematic_id is not None
         return schematic_id
+
+    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+        rows = await self._active_session().execute(
+            select(
+                BuildSchematic.file_sha256,
+                SchematicFile.source_format,
+                func.array_agg(BuildSchematic.build_id.distinct()),
+            )
+            .join(SchematicFile, SchematicFile.sha256 == BuildSchematic.file_sha256)
+            .where(_outdated(analyzer_version, ANALYSIS_SCHEMA_VERSION))
+            .group_by(BuildSchematic.file_sha256, SchematicFile.source_format)
+            .order_by(func.min(BuildSchematic.id))
+        )
+        return tuple(
+            OutdatedSchematic(sha256, SchematicFormat(source_format), tuple(build_ids))
+            for sha256, source_format, build_ids in rows
+        )
+
+    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+        """Update every outdated attachment of the analyzed file, returning how many there were.
+
+        Render a build again, or refresh its Discord posts, only if the new analysis changes what they show.
+        """
+        session = self._active_session()
+        metrics = analysis.metrics
+        outdated = (BuildSchematic.file_sha256 == metrics.sha256) & _outdated(
+            analysis.analyzer_version, analysis.analysis_schema_version
+        )
+        # Lock builds before attachments, as record_analysis does.
+        await session.execute(
+            select(Build.id)
+            .where(Build.id.in_(select(BuildSchematic.build_id).where(outdated)))
+            .order_by(Build.id)
+            .with_for_update()
+        )
+        attachments = (
+            await session.scalars(select(BuildSchematic).where(outdated).order_by(BuildSchematic.id).with_for_update())
+        ).all()
+        if not attachments:
+            return 0
+        # Older releases could mistake the format, which names the downloaded file.
+        await session.execute(
+            update(SchematicFile)
+            .where(SchematicFile.sha256 == metrics.sha256, SchematicFile.source_format != metrics.source_format.value)
+            .values(source_format=metrics.source_format.value)
+        )
+        redrawn: list[int] = []
+        resized: list[int] = []
+        for row in attachments:
+            old_size = (row.width, row.height, row.length)
+            new_size = (metrics.dimensions.width, metrics.dimensions.height, metrics.dimensions.length)
+            if row.block_counts is not None:
+                same_blocks = row.block_counts == metrics.block_counts
+            else:
+                same_blocks = (row.block_count, row.palette_size) == (metrics.block_count, metrics.palette_size)
+            if row.is_primary and old_size != new_size:
+                resized.append(row.build_id)
+            if row.is_primary and (old_size != new_size or not same_blocks):
+                redrawn.append(row.build_id)
+            for column, value in to_row_values(analysis).items():
+                setattr(row, column, value)
+        await session.flush()
+        for build_id in redrawn:
+            await self._previews.queue_render(build_id)
+        for build_id in resized:
+            # Build cards show the size, and rendering may be off.
+            await session.execute(select(func.upsert_discord_sync_request("build", str(build_id), "refresh")))
+        return len(attachments)
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
         # Public-download rows have complete rights and publication metadata by constraint.
@@ -242,6 +312,14 @@ class PostgresSchematicRepository:
             to_stored_schematic(row, source_format=source_format, byte_size=byte_size)
             for row, source_format, byte_size in rows
         ]
+
+
+def _outdated(analyzer_version: str, schema_version: int) -> ColumnElement[bool]:
+    """Match attachments analyzed by another engine version or by another version of our reader."""
+    return or_(
+        BuildSchematic.analyzer_version != analyzer_version,
+        BuildSchematic.analysis_schema_version != schema_version,
+    )
 
 
 def _dimension_within(value: int, span: int) -> ColumnElement[bool]:

@@ -355,7 +355,7 @@ class SchematicPreviewService:
 
 
 def _render_recipe_hash(stored: StoredSchematic, request: RenderRequest, pack_sha256: str) -> str:
-    """Hash the source, engine version, resource pack, dimensions, and framing into a cache key."""
+    """Hash the source, analysis versions, resource pack, dimensions, and framing into a cache key."""
     dimensions = stored.analysis.metrics.dimensions
     recipe = {
         "file_sha256": stored.file_sha256,
@@ -363,6 +363,7 @@ def _render_recipe_hash(stored: StoredSchematic, request: RenderRequest, pack_sh
         "request": request.recipe_fields(),
         "schematic_dimensions": [dimensions.width, dimensions.height, dimensions.length],
         "analyzer_version": stored.analysis.analyzer_version,
+        "analysis_schema_version": stored.analysis.analysis_schema_version,
     }
     encoded = json.dumps(recipe, separators=(",", ":"), sort_keys=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()

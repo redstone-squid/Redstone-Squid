@@ -4,7 +4,7 @@ from typing import Protocol
 
 from whenever import Instant
 
-from squid.core.schematics.application.attachments import SchematicPublication, StoredSchematic
+from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorDetection
@@ -102,6 +102,17 @@ class SchematicRepository(Protocol):
         original_filename: str | None = None,
         publication: SchematicPublication | None = None,
     ) -> int: ...
+
+    async def outdated_files(self, analyzer_version: str) -> tuple[OutdatedSchematic, ...]:
+        """List attached files analyzed by another engine version or an older reader of ours."""
+        ...
+
+    async def replace_analysis(self, analysis: SchematicAnalysis) -> int:
+        """Store a new analysis on every outdated attachment of its file, returning how many there were.
+
+        Uploader, publication, and attachment time stay as they are.
+        """
+        ...
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]: ...
 
