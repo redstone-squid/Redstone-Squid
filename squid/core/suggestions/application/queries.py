@@ -38,6 +38,15 @@ class DocumentEntry:
     status: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class AccountEntry:
+    """An account staff can pick: its usual name, and the name or ID that matched the query."""
+
+    public_id: UUID
+    name: str
+    matched: str
+
+
 class SuggestionRepository(Protocol):
     """Read candidate data inside the caller's transaction.
 
@@ -54,7 +63,7 @@ class SuggestionRepository(Protocol):
     async def conversion_versions(self) -> Sequence[tuple[int, str]]: ...
 
     async def version_ids(self) -> Sequence[tuple[int, str]]: ...
-    async def accounts(self, query: str, *, limit: int) -> Sequence[tuple[UUID, str]]: ...
+    async def accounts(self, query: str, *, limit: int) -> Sequence[AccountEntry]: ...
     async def creator_profiles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]: ...
     async def filter_values(
         self, field_name: str, prefix: str, *, scope: SearchScope = SearchScope.ALL, limit: int
@@ -89,7 +98,7 @@ class SuggestionQueryService:
         async with self._uow_factory() as uow:
             return await uow.suggestions.version_ids()
 
-    async def accounts(self, query: str, *, limit: int) -> Sequence[tuple[UUID, str]]:
+    async def accounts(self, query: str, *, limit: int) -> Sequence[AccountEntry]:
         async with self._uow_factory() as uow:
             return await uow.suggestions.accounts(query, limit=limit)
 

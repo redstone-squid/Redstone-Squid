@@ -35,8 +35,14 @@ class AccountProvider:
         rows = await self._repository.accounts(request.query, limit=request.limit or MAX_QUERY_SUGGESTIONS)
         return SuggestionResult(
             items=tuple(
-                Suggestion(value=str(account_id), label=name, description=str(account_id), kind="account")
-                for account_id, name in rows
+                Suggestion(
+                    value=str(entry.public_id),
+                    label=entry.name,
+                    # The ID tells apart accounts that share a name.
+                    description=str(entry.public_id) if entry.matched == entry.name else entry.matched,
+                    kind="account",
+                )
+                for entry in rows
             )
         )
 
@@ -54,15 +60,15 @@ class RecordTitleReader(Protocol):
 
 
 class CreatorProfileProvider:
-    """Suggest creators by name while submitting the public UUID a subscription stores."""
+    """Suggest creators by name, ranked by the database, while submitting their public UUID."""
 
     def __init__(self, reader: CreatorProfileReader) -> None:
         self._reader = reader
 
-    async def candidates(self, request: SuggestionRequest) -> tuple[Candidate, ...]:
+    async def suggest(self, request: SuggestionRequest) -> SuggestionResult:
         profiles = await self._reader.creator_profiles(request.query, limit=request.limit or MAX_QUERY_SUGGESTIONS)
-        return tuple(
-            Candidate.create(creator_id, label=name, kind="creator", terms=(name,)) for creator_id, name in profiles
+        return SuggestionResult(
+            items=tuple(Suggestion(value=creator_id, label=name, kind="creator") for creator_id, name in profiles)
         )
 
 
