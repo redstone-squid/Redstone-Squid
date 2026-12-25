@@ -14744,6 +14744,64 @@ export type PermissionsAuditResponses = {
 
 export type PermissionsAuditResponse = PermissionsAuditResponses[keyof PermissionsAuditResponses];
 
+export type PermissionsSubjectData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only rows about this account.
+         */
+        account_id?: string | null;
+        /**
+         * Only rows about this Discord role.
+         */
+        discord_role_id?: string | null;
+        /**
+         * Only rows about this guild, or resolve in it.
+         */
+        guild_id?: string | null;
+    };
+    url: '/v1/permissions/subject';
+};
+
+export type PermissionsSubjectErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type PermissionsSubjectError = PermissionsSubjectErrors[keyof PermissionsSubjectErrors];
+
+export type PermissionsSubjectResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: AccountSubject | DiscordRoleSubject;
+};
+
+export type PermissionsSubjectResponse = PermissionsSubjectResponses[keyof PermissionsSubjectResponses];
+
 export type PermissionsHoldersData = {
     body?: never;
     path?: never;

@@ -50,6 +50,7 @@ from squid.api.v1.schemas.permissions import (
     RoleRankChange,
     RoleRankRequest,
     ServerDetail,
+    SubjectDetail,
     SubjectNames,
     SubjectRequest,
     UnassignChange,
@@ -682,6 +683,27 @@ async def list_audit(
 
 
 @get(
+    "/subject",
+    responses=responses(400, 401, 403, 404, 422),
+    operation_id="permissions_subject",
+    security=_READ,
+    opt=contract(cli=transport_only(), scopes=("perm.subject.inspect",)),
+    guards=[requires(PERM_SUBJECT_INSPECT)],
+)
+async def get_subject(
+    application: Application,
+    caller: CurrentCaller,
+    account_id: AccountQuery = None,
+    discord_role_id: DiscordRoleQuery = None,
+    guild_id: GuildQuery = None,
+) -> SubjectDetail:
+    """Name one account, or one Discord role with its guild, whether or not it has any access."""
+    query = await SubjectQuery.read(application, caller, account_id, discord_role_id, guild_id)
+    subject = query.subject()
+    return (await _names(application, (subject,))).subject(subject)
+
+
+@get(
     "/holders",
     responses=responses(400, 401, 403, 404, 422),
     operation_id="permissions_holders",
@@ -808,6 +830,7 @@ router = Router(
         delete_assignment,
         explain,
         list_audit,
+        get_subject,
         list_holders,
         list_servers,
         preview_changes,
