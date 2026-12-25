@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from "@/locales/messages-submissions.gen";
-  import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import DraftList from "@/features/submissions/DraftList.svelte";
   import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
   import { draftSummaries, previewScenarios } from "@/workbench/submission-fixtures";
@@ -36,7 +36,7 @@
 
 <Story
   name="SubmissionRecords"
-  source="features/catalogue/SubmissionRecords.svelte"
+  source="features/catalogue/records/SubmissionRecords.svelte"
   description={m.storySubmissionrecordsDescription()}
 >
   <Variant label={m.storyEveryOutcome()}>

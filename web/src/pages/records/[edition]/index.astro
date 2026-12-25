@@ -1,13 +1,13 @@
 ---
-import RecordFilters from "@/features/catalogue/RecordFilters.svelte";
-import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
+import RecordFilters from "@/features/catalogue/records/RecordFilters.svelte";
+import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
 import {
   readEdition,
   readRecordsState,
   recordsFilterQuery,
   recordsRoute,
-} from "@/features/catalogue/records-route";
-import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
+} from "@/features/catalogue/records/records-route";
+import RecordsPage from "@/features/catalogue/records/RecordsPage.svelte";
 import { recordsChoices, recordsList, recordsVersions } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";

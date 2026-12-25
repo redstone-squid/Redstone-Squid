@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { expect, it } from "vitest";
-import { readBuildsState } from "@/features/catalogue/builds-route";
-import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
+import { readBuildsState } from "@/features/catalogue/builds/builds-route";
+import CreatorProfile from "@/features/catalogue/creators/CreatorProfile.svelte";
 import * as m from "@/locales/messages.gen";
 
 const url = new URL("https://squid.test/creators/123");

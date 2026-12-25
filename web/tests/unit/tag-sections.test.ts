@@ -1,9 +1,13 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, it } from "vitest";
-import CommunityTags from "@/features/catalogue/CommunityTags.svelte";
-import TagPage from "@/features/catalogue/TagPage.svelte";
+import CommunityTags from "@/features/catalogue/tags/CommunityTags.svelte";
+import TagPage from "@/features/catalogue/tags/TagPage.svelte";
 import * as m from "@/locales/messages.gen";
-import { appliesToText, patternSections, restrictionSections } from "@/features/catalogue/tags";
+import {
+  appliesToText,
+  patternSections,
+  restrictionSections,
+} from "@/features/catalogue/tags/tags";
 import type { TagSummary } from "@/generated/types.gen";
 
 function tag(id: number, fields: Partial<TagSummary>): TagSummary {

@@ -1,8 +1,12 @@
 ---
-import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import BuildScopePicker from "@/features/catalogue/BuildScopePicker.svelte";
-import { buildsQuery, buildsRoute, readBuildsState } from "@/features/catalogue/builds-route";
-import BuildsPage from "@/features/catalogue/BuildsPage.svelte";
+import BuildFilters from "@/features/catalogue/builds/BuildFilters.svelte";
+import BuildScopePicker from "@/features/catalogue/builds/BuildScopePicker.svelte";
+import {
+  buildsQuery,
+  buildsRoute,
+  readBuildsState,
+} from "@/features/catalogue/builds/builds-route";
+import BuildsPage from "@/features/catalogue/builds/BuildsPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { loadBuildListing } from "@/server/builds";

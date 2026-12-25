@@ -4,7 +4,7 @@ import {
   readRecordScope,
   recordsEntry,
   recordsRoute,
-} from "@/features/catalogue/records-route";
+} from "@/features/catalogue/records/records-route";
 import { readPreference } from "@/server/cookies";
 
 const [savedEdition, savedScope] = (readPreference(Astro, "records_scope") ?? "").split(":");

@@ -1,18 +1,19 @@
 ---
-import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
-import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
-import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
-import RecordVariants from "@/features/catalogue/RecordVariants.svelte";
+import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
+import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
+import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import { isFavourite, writeFavourite } from "@/server/favourites";
 import { signInHref } from "@/server/session";
-import RecordFrontierChart from "@/features/catalogue/RecordFrontierChart.svelte";
-import { buildShareImage, recordDestination } from "@/features/catalogue/presentation";
+import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
+import { buildShareImage } from "@/features/catalogue/builds/presentation";
+import { recordDestination } from "@/features/catalogue/records/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
-import { recordDetail } from "@/features/catalogue/records-route";
+import { recordDetail } from "@/features/catalogue/records/records-route";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";

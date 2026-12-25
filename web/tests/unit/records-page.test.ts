@@ -1,19 +1,19 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
-import RecordCategoryTable from "@/features/catalogue/RecordCategoryTable.svelte";
-import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
-import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
-import RecordReleases from "@/features/catalogue/RecordReleases.svelte";
-import RecordScopePicker from "@/features/catalogue/RecordScopePicker.svelte";
-import RecordsPage from "@/features/catalogue/RecordsPage.svelte";
-import { openingLabel } from "@/features/catalogue/door-opening";
-import { HOLDER_LIMIT } from "@/features/catalogue/presentation";
+import OpeningFilter from "@/features/catalogue/filters/OpeningFilter.svelte";
+import RecordCategoryTable from "@/features/catalogue/records/RecordCategoryTable.svelte";
+import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.svelte";
+import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
+import RecordReleases from "@/features/catalogue/records/RecordReleases.svelte";
+import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
+import RecordsPage from "@/features/catalogue/records/RecordsPage.svelte";
+import { openingLabel } from "@/features/catalogue/filters/door-opening";
+import { HOLDER_LIMIT } from "@/features/catalogue/records/presentation";
 import {
   readRecordsState,
   recordsFilterQuery,
   recordsRoute,
-} from "@/features/catalogue/records-route";
+} from "@/features/catalogue/records/records-route";
 import type { PublicRecordSummary, RecordListPage } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {

@@ -1,0 +1,99 @@
+import * as m from "@/locales/messages.gen";
+import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
+import {
+  type Edition,
+  type RecordScope,
+  recordDetailRoute,
+  recordReportRoute,
+} from "./records-route";
+import type { BuildKind, CatalogueName, PublicRecordSummary } from "@/generated/types.gen";
+import { durationText } from "@/locales/durations";
+import { recordFactLabel } from "@/locales/vocabulary.gen";
+
+type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
+export type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null };
+
+/**
+ * A record's unlocalized path: its edition's catalogue, its ID, then its name as a slug for people
+ * reading the URL. Only the ID identifies the record; the record page redirects a stale slug or
+ * the wrong edition to this path.
+ */
+function recordSlug(record: RecordLink) {
+  return record.catalogue_name.inline
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "");
+}
+
+export const recordDestination = (record: RecordLink) =>
+  recordDetailRoute(record.edition, record.record_id, recordSlug(record));
+
+export const recordReportHref = (record: RecordLink): string =>
+  recordReportRoute(record.edition, record.record_id, recordSlug(record)).href();
+
+/** The listing's scope, or the release the result names. */
+export const scopeOf = (record: ScopedRecordLink, recordScope?: RecordScope): RecordScope =>
+  recordScope?.edition === record.edition
+    ? recordScope
+    : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
+
+/** Open the record at the listing's scope, or at the release the result names. */
+export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope): string =>
+  recordDestination(record).href({}, { recordScope: scopeOf(record, recordScope) });
+
+/**
+ * How many holders a screen lists, one per line, before summarising the rest as "N more".
+ * Ties are rare, so a list this long fits nearly every record whole.
+ */
+export const HOLDER_LIMIT = 6;
+
+/** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
+export const timingMethods = (kind: BuildKind) =>
+  kind === "extender"
+    ? (["retraction", "extension", "retraction_reset", "extension_reset"] as const)
+    : ([
+        "opening",
+        "opening_visible",
+        "closing",
+        "closing_visible",
+        "opening_reset",
+        "closing_reset",
+      ] as const);
+
+/** A record's size, such as "3x3" or "Length 4"; one without a size uses its full name. */
+export function seriesSizeLabel({
+  door_opening: opening,
+  length,
+  catalogue_name,
+}: Pick<PublicRecordSummary, "door_opening" | "length" | "catalogue_name">): string {
+  if (opening != null) return doorOpeningName(opening.width, opening.height, opening.depth);
+  if (length != null) return m.recordsSeriesLength({ length });
+  return catalogue_name.inline;
+}
+
+/**
+ * Which timing a frontier point beats the previous point on, as an index into its build kind's
+ * `timingMethods`: 0 when it is faster, later when it ties on the first timing, and -1 for the
+ * first point. `text` says what a later timing saved, such as "Closing 2 gt faster".
+ */
+export function frontierTiebreak(
+  kind: BuildKind,
+  point: { timings: (number | null)[] },
+  previous: { timings: (number | null)[] } | undefined,
+): { decisive: number; text?: string } {
+  if (previous === undefined) return { decisive: -1 };
+  const decisive = point.timings.findIndex((ticks, i) => ticks !== previous.timings[i]);
+  const before = previous.timings[decisive];
+  const after = point.timings[decisive];
+  if (decisive <= 0 || after == null) return { decisive };
+  const fact = recordFactLabel(timingMethods(kind)[decisive] ?? timingMethods(kind)[0]);
+  return {
+    decisive,
+    text:
+      before == null
+        ? m.recordFrontierMeasured({ fact })
+        : m.recordFrontierSaved({ fact, amount: durationText(before - after) }),
+  };
+}

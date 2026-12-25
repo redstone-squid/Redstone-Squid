@@ -1,7 +1,7 @@
 <script lang="ts">
   import { voteResultLabel } from "@/locales/review";
   import { submissionRoute } from "@/navigation/builds";
-  import { buildHref, categoryLabel } from "@/features/catalogue/presentation";
+  import { buildHref, categoryLabel } from "@/features/catalogue/builds/presentation";
   import type { ReviewVoteSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { catalogueReference } from "@/locales/openings";

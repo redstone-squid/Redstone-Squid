@@ -11,7 +11,8 @@ tell the user instead of working around it.
   `src/pages/records/` is the reference screen.
 - `src/features/<area>`: components and browser logic for one area. Pages load their data;
   only hydrated islands and page scripts call the API or post forms. They never read
-  `Astro.locals`.
+  `Astro.locals`. `features/catalogue` has a folder per subject; what several share, such as
+  links and measurements, sits at its root.
 - `src/ui`: the design system, which knows nothing about builds, records or the API. See its
   README before writing a component; a new one needs two real users and a workbench story.
 - `src/layouts`, `src/server` (server only), `src/navigation`, `src/locales`,

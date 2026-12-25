@@ -1,6 +1,7 @@
 <script lang="ts">
-  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
-  import { buildHref, waitingSince, linkPreview } from "@/features/catalogue/presentation";
+  import OpeningHint from "@/features/catalogue/builds/OpeningHint.svelte";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
+  import { linkPreview } from "@/features/catalogue/links";
   import type { CreditClaimReview, IdentityProvider } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { catalogueReference } from "@/locales/openings";
@@ -31,6 +32,12 @@
     java: m.recordsEditionJava,
     bedrock: m.recordsEditionBedrock,
   };
+
+  /** "Waiting 3 days" since `date`, for items in the review queue. */
+  const waitingSince = (date: string): string =>
+    m.reviewWaiting({
+      days: Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 86_400_000)),
+    });
 </script>
 
 {#snippet credits(claim: CreditClaimReview)}

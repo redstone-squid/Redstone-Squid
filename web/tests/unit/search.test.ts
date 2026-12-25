@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import QuickSearchDialog from "@/features/catalogue/QuickSearchDialog.svelte";
-import SearchPage from "@/features/catalogue/SearchPage.svelte";
-import { readSearchState } from "@/features/catalogue/search-route";
+import QuickSearchDialog from "@/features/catalogue/search/QuickSearchDialog.svelte";
+import SearchPage from "@/features/catalogue/search/SearchPage.svelte";
+import { readSearchState } from "@/features/catalogue/search/search-route";
 import type { SearchResultPage } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { buildFixtures, recordFixtures } from "@/workbench/fixtures";

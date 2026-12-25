@@ -5,8 +5,8 @@
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Trophy from "@lucide/svelte/icons/trophy";
-  import BuildCard from "@/features/catalogue/BuildCard.svelte";
-  import RecordCard from "@/features/catalogue/RecordCard.svelte";
+  import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
+  import RecordCard from "@/features/catalogue/records/RecordCard.svelte";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";

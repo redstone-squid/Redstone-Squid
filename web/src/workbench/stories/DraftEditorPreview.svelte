@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
-  import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import DraftEditor from "@/features/submissions/DraftEditor.svelte";
   import type { RecordPreview } from "@/generated/types.gen";
   import type { draftEditorScenarios } from "@/workbench/submission-fixtures";

@@ -320,6 +320,6 @@ class OpeningChoice:
 
 
 # Fixed so the website can draw them before it knows which ones have builds; keep in step with
-# OPENING_PICKS in web/src/features/catalogue/door-opening.ts.
+# OPENING_PICKS in web/src/features/catalogue/filters/door-opening.ts.
 SUGGESTED_OPENINGS = ("2x2", "3x3", "4x4", "5x5", "6x6", "7x7", "nxn", "nx(n+1)", "wide", "tall")
 """The openings listings suggest, in display order. Each listing offers those it has builds for."""

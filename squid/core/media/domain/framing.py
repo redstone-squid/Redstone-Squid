@@ -11,7 +11,7 @@ SAMPLE_SIZE = 128
 PREVIEW_RATIO = Fraction(8, 5)
 """The shape of the website's build preview frame, which medium previews and schematic renders fill.
 
-The website sizes the frame with `PREVIEW_FRAME` in `web/src/features/catalogue/preview-frame.ts`;
+The website sizes the frame with `PREVIEW_FRAME` in `web/src/features/catalogue/builds/preview-frame.ts`;
 change both together. Stored previews and renders keep the old shape until they are regenerated:
 raise `PREVIEW_VERSION` and re-queue schematic renders in a migration.
 """

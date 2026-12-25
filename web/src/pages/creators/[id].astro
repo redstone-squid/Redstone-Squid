@@ -2,10 +2,11 @@
 import { localizePath } from "@/locales/locale";
 import { addToCollectionRoute, creatorRoute } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
-import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
-import { creatorShareDescription, previewUrl } from "@/features/catalogue/presentation";
-import CreatorProfile from "@/features/catalogue/CreatorProfile.svelte";
+import BuildFilters from "@/features/catalogue/builds/BuildFilters.svelte";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds/builds-route";
+import { creatorShareDescription } from "@/features/catalogue/creators/presentation";
+import { previewUrl } from "@/features/catalogue/builds/media";
+import CreatorProfile from "@/features/catalogue/creators/CreatorProfile.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";

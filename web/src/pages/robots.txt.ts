@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { NO_FILTERS } from "@/features/catalogue/catalogue-filters";
+import { NO_FILTERS } from "@/features/catalogue/filters/catalogue-filters";
 
 export const GET: APIRoute = ({ locals }) => {
   const { config } = locals;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
-  import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
-  import SubmissionRecords from "@/features/catalogue/SubmissionRecords.svelte";
+  import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
+  import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
   import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
   import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";

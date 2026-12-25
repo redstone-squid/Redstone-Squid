@@ -1,6 +1,6 @@
-import { recordsEntry } from "@/features/catalogue/records-route";
-import { buildsRoute } from "@/features/catalogue/builds-route";
-import { listingHref } from "@/features/catalogue/saved-filters";
+import { recordsEntry } from "@/features/catalogue/records/records-route";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
+import { listingHref } from "@/features/catalogue/filters/saved-filters";
 import { SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import type { SessionSnapshot } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";

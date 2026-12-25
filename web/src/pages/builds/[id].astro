@@ -1,13 +1,13 @@
 ---
 import { buildRoute } from "@/navigation/builds";
-import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
+import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
-import BuildMedia from "@/features/catalogue/BuildMedia.svelte";
-import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
-import VersionReport from "@/features/catalogue/VersionReport.svelte";
-import FavouriteToggle from "@/features/catalogue/FavouriteToggle.svelte";
-import { buildShareImage, buildTitle } from "@/features/catalogue/presentation";
+import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
+import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
+import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
+import { buildShareImage, buildTitle } from "@/features/catalogue/builds/presentation";
 import { buildsGet, buildsPendingVersionResults } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";

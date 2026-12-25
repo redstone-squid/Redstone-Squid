@@ -1,10 +1,10 @@
 ---
 import { creditedNameRoute, UNATTRIBUTED } from "@/navigation/accounts";
 import { ApiError } from "@/api-client/api-error";
-import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
-import { creatorShareDescription } from "@/features/catalogue/presentation";
-import CreditedName from "@/features/catalogue/CreditedName.svelte";
+import BuildFilters from "@/features/catalogue/builds/BuildFilters.svelte";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds/builds-route";
+import { creatorShareDescription } from "@/features/catalogue/creators/presentation";
+import CreditedName from "@/features/catalogue/creators/CreditedName.svelte";
 
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { readPreference } from "@/server/cookies";

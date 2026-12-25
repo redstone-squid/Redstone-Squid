@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, it } from "vitest";
-import BuildFilters from "@/features/catalogue/BuildFilters.svelte";
-import { contendersHref } from "@/features/catalogue/category-links";
+import BuildFilters from "@/features/catalogue/builds/BuildFilters.svelte";
+import { contendersHref } from "@/features/catalogue/filters/category-links";
 import * as m from "@/locales/messages.gen";
 
 it("shows the builds page's opening and tags, each removable on its own", () => {

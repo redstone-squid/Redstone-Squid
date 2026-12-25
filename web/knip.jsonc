@@ -14,7 +14,7 @@
     "src/layouts/appearance-switch.ts",
     "src/layouts/navigation.ts",
     "src/features/notifications/bell.ts",
-    "src/features/catalogue/link-previews.ts",
+    "src/features/catalogue/link-previews/link-previews.ts",
     "src/features/catalogue/review/assign.ts",
   ],
   "ignore": ["src/generated/**", "**/*.gen.ts"],

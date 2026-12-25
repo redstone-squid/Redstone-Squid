@@ -31,7 +31,7 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 
 - Almost every record has exactly one holder, so design screens around one. When there are more,
   list every holder, one per line, rather than counting them as "+1". Summarise only those past
-  `HOLDER_LIMIT` (`web/src/features/catalogue/presentation.ts`).
+  `HOLDER_LIMIT` (`web/src/features/catalogue/records/presentation.ts`).
 
 ## Concurrency
 

@@ -2,29 +2,29 @@
   import type { CreditedNameSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages-catalogue.gen";
   import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
-  import BuildCard from "@/features/catalogue/BuildCard.svelte";
-  import BuildDetail from "@/features/catalogue/BuildDetail.svelte";
-  import BuildFacts from "@/features/catalogue/BuildFacts.svelte";
-  import BuildMention from "@/features/catalogue/BuildMention.svelte";
-  import BuildPreview from "@/features/catalogue/BuildPreview.svelte";
-  import BuildRow from "@/features/catalogue/BuildRow.svelte";
-  import BuildTable from "@/features/catalogue/BuildTable.svelte";
-  import BuildVersions from "@/features/catalogue/BuildVersions.svelte";
-  import { readBuildsState } from "@/features/catalogue/builds-route";
-  import CreditedName from "@/features/catalogue/CreditedName.svelte";
-  import BuildOverview from "@/features/catalogue/BuildOverview.svelte";
-  import HolderTimeline from "@/features/catalogue/HolderTimeline.svelte";
-  import OpeningFilter from "@/features/catalogue/OpeningFilter.svelte";
-  import { recordMeasurements } from "@/features/catalogue/presentation";
-  import RecordCard from "@/features/catalogue/RecordCard.svelte";
-  import RecordDetail from "@/features/catalogue/RecordDetail.svelte";
-  import RecordList from "@/features/catalogue/RecordList.svelte";
-  import RecordFamilies from "@/features/catalogue/RecordFamilies.svelte";
-  import RecordRow from "@/features/catalogue/RecordRow.svelte";
-  import RecordSeriesCards from "@/features/catalogue/RecordSeriesCards.svelte";
-  import RecordTable from "@/features/catalogue/RecordTable.svelte";
-  import SchematicViewer from "@/features/catalogue/SchematicViewer.svelte";
-  import VersionReport from "@/features/catalogue/VersionReport.svelte";
+  import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
+  import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
+  import BuildFacts from "@/features/catalogue/builds/BuildFacts.svelte";
+  import BuildMention from "@/features/catalogue/builds/BuildMention.svelte";
+  import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
+  import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
+  import BuildTable from "@/features/catalogue/builds/BuildTable.svelte";
+  import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
+  import { readBuildsState } from "@/features/catalogue/builds/builds-route";
+  import CreditedName from "@/features/catalogue/creators/CreditedName.svelte";
+  import BuildOverview from "@/features/catalogue/builds/BuildOverview.svelte";
+  import HolderTimeline from "@/features/catalogue/records/HolderTimeline.svelte";
+  import OpeningFilter from "@/features/catalogue/filters/OpeningFilter.svelte";
+  import { recordMeasurements } from "@/features/catalogue/measurements";
+  import RecordCard from "@/features/catalogue/records/RecordCard.svelte";
+  import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
+  import RecordList from "@/features/catalogue/records/RecordList.svelte";
+  import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
+  import RecordRow from "@/features/catalogue/records/RecordRow.svelte";
+  import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.svelte";
+  import RecordTable from "@/features/catalogue/records/RecordTable.svelte";
+  import SchematicViewer from "@/features/catalogue/builds/SchematicViewer.svelte";
+  import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
@@ -74,7 +74,7 @@
 
 <Story
   name="OpeningFilter"
-  source="features/catalogue/OpeningFilter.svelte"
+  source="features/catalogue/filters/OpeningFilter.svelte"
   description={m.storyOpeningfilterDescription()}
 >
   <Variant label={m.storyOpeningSuggested()}>
@@ -106,7 +106,7 @@
 
 <Story
   name="BuildPreview"
-  source="features/catalogue/BuildPreview.svelte"
+  source="features/catalogue/builds/BuildPreview.svelte"
   description={m.storyBuildpreviewDescription()}
 >
   <Layout pattern="grid">
@@ -127,7 +127,7 @@
 
 <Story
   name="BuildMention"
-  source="features/catalogue/BuildMention.svelte"
+  source="features/catalogue/builds/BuildMention.svelte"
   description={m.storyBuildmentionDescription()}
 >
   <Layout pattern="grid">
@@ -149,7 +149,7 @@
 
 <Story
   name="BuildFacts"
-  source="features/catalogue/BuildFacts.svelte"
+  source="features/catalogue/builds/BuildFacts.svelte"
   description={m.storyBuildfactsDescription()}
 >
   <Layout pattern="grid">
@@ -163,7 +163,7 @@
 
 <Story
   name="BuildCard"
-  source="features/catalogue/BuildCard.svelte"
+  source="features/catalogue/builds/BuildCard.svelte"
   description={m.storyBuildcardDescription()}
 >
   <Layout pattern="grid">
@@ -203,7 +203,7 @@
 
 <Story
   name="BuildRow"
-  source="features/catalogue/BuildRow.svelte"
+  source="features/catalogue/builds/BuildRow.svelte"
   description={m.storyBuildrowDescription()}
 >
   <Variant label={m.storyComfortable()}>
@@ -231,7 +231,7 @@
 
 <Story
   name="BuildTable"
-  source="features/catalogue/BuildTable.svelte"
+  source="features/catalogue/builds/BuildTable.svelte"
   description={m.storyBuildtableDescription()}
 >
   <Variant label={m.storySortedWithRecord()}>
@@ -252,7 +252,7 @@
 
 <Story
   name="BuildOverview"
-  source="features/catalogue/BuildOverview.svelte"
+  source="features/catalogue/builds/BuildOverview.svelte"
   description={m.storyBuildoverviewDescription()}
 >
   <Variant label={m.storyRecordHolder()}>
@@ -268,7 +268,7 @@
 
 <Story
   name="BuildDetail"
-  source="features/catalogue/BuildDetail.svelte"
+  source="features/catalogue/builds/BuildDetail.svelte"
   description={m.storyBuilddetailDescription()}
 >
   <Variant label={m.storyDoorWithEverything()}>
@@ -279,7 +279,7 @@
   </Variant>
 </Story>
 
-<Story name="BuildVersions" source="features/catalogue/BuildVersions.svelte">
+<Story name="BuildVersions" source="features/catalogue/builds/BuildVersions.svelte">
   {#each [[m.storyVersionsUntested(), versions.untested], [m.storyVersionsTested(), versions.tested], [m.storyVersionsUnconfirmed(), versions.unconfirmed]] as const as [label, { build, results, signedIn }] (label)}
     {#snippet report()}<VersionReport {build} apiBaseUrl="" />{/snippet}
     <Variant {label}>
@@ -290,7 +290,7 @@
 
 <Story
   name="RecordCard"
-  source="features/catalogue/RecordCard.svelte"
+  source="features/catalogue/records/RecordCard.svelte"
   description={m.storyRecordcardDescription()}
 >
   <Layout pattern="grid" min="card-wide">
@@ -317,7 +317,7 @@
 
 <Story
   name="RecordRow"
-  source="features/catalogue/RecordRow.svelte"
+  source="features/catalogue/records/RecordRow.svelte"
   description={m.storyRecordrowDescription()}
 >
   <Variant label={m.storyFromARecordSummary()}>
@@ -330,7 +330,7 @@
 
 <Story
   name="RecordFamilies"
-  source="features/catalogue/RecordFamilies.svelte"
+  source="features/catalogue/records/RecordFamilies.svelte"
   description={m.storyRecordfamiliesDescription()}
 >
   <Variant label={m.storyOnABuildPage()}>
@@ -343,7 +343,7 @@
 
 <Story
   name="RecordTable"
-  source="features/catalogue/RecordTable.svelte"
+  source="features/catalogue/records/RecordTable.svelte"
   description={m.storyRecordtableDescription()}
 >
   <RecordTable records={recordTableFixtures()} caption={m.recordsTitle()} />
@@ -351,7 +351,7 @@
 
 <Story
   name="RecordSeriesCards"
-  source="features/catalogue/RecordSeriesCards.svelte"
+  source="features/catalogue/records/RecordSeriesCards.svelte"
   description={m.storyRecordseriescardsDescription()}
 >
   <Variant label={recordCriterionLabel("smallest")}>
@@ -364,7 +364,7 @@
 
 <Story
   name="RecordList"
-  source="features/catalogue/RecordList.svelte"
+  source="features/catalogue/records/RecordList.svelte"
   description={m.storyRecordlistDescription()}
 >
   <Variant label={m.storyWithAdjacentPages()}>
@@ -389,7 +389,7 @@
 
 <Story
   name="HolderTimeline"
-  source="features/catalogue/HolderTimeline.svelte"
+  source="features/catalogue/records/HolderTimeline.svelte"
   description={m.storyHoldertimelineDescription()}
 >
   <Layout pattern="grid" min="card-wide">
@@ -404,7 +404,7 @@
 
 <Story
   name="RecordDetail"
-  source="features/catalogue/RecordDetail.svelte"
+  source="features/catalogue/records/RecordDetail.svelte"
   description={m.storyRecorddetailDescription()}
 >
   <Variant label={m.storyOneHolderWithHistory()}>
@@ -457,7 +457,7 @@
 
 <Story
   name="CreditedName"
-  source="features/catalogue/CreditedName.svelte"
+  source="features/catalogue/creators/CreditedName.svelte"
   description={m.storyCreditednameDescription()}
 >
   <Variant label={m.storyBuildsAndRecords()}>{@render creditedName(creator.name)}</Variant>
@@ -471,7 +471,7 @@
 <Story
   name="Schematic viewer"
   heading={m.storySchematicViewer()}
-  source="features/catalogue/SchematicViewer.svelte"
+  source="features/catalogue/builds/SchematicViewer.svelte"
   description={m.storySchematicViewerDescription()}
 >
   <SchematicViewer

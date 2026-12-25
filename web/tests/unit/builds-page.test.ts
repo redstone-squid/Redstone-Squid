@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildsQuery, readBuildsState } from "@/features/catalogue/builds-route";
+import { buildsQuery, readBuildsState } from "@/features/catalogue/builds/builds-route";
 
 describe("builds page state", () => {
   it("falls back to every build, newest first, for missing or unknown query values", () => {

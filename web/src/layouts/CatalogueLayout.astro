@@ -1,5 +1,5 @@
 ---
-import { buildsRoute } from "@/features/catalogue/builds-route";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { myBuildsRoute } from "@/navigation/builds";
 import { aboutRoute, homeRoute, privacyRoute, termsRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
@@ -9,7 +9,7 @@ import Logo from "@/ui/favicon.svg";
 import type { ComponentProps } from "astro/types";
 import AccountMenu from "./AccountMenu.astro";
 import NotificationBell from "./NotificationBell.astro";
-import { recordsEntry } from "@/features/catalogue/records-route";
+import { recordsEntry } from "@/features/catalogue/records/records-route";
 import { listingEntry, siteCommands } from "./commands";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
@@ -143,4 +143,4 @@ const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(sess
 </html>
 
 <script src="./navigation.ts"></script>
-<script src="../features/catalogue/link-previews.ts"></script>
+<script src="../features/catalogue/link-previews/link-previews.ts"></script>

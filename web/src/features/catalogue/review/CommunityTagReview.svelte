@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildHref } from "@/features/catalogue/presentation";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
   import type { TagProposalDetail, TagUse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { reviewRoute } from "@/navigation/review";

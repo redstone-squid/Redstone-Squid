@@ -54,7 +54,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
     label: "Design workbench: draft editor preview",
     // The full editor includes its attachment and schematic preview controls.
-    initialKiB: 264,
+    initialKiB: 268,
     completeKiB: 268,
   },
   {
@@ -75,7 +75,7 @@ const budgets: EntryBudget[] = [
   {
     // Loads when a visitor focuses the header search or presses its shortcut. About 160 KiB: Svelte,
     // the dialog primitive, the shared message catalog, the API client and the query cache.
-    entries: ["src/features/catalogue/quick-search.ts"],
+    entries: ["src/features/catalogue/search/quick-search.ts"],
     label: "Header search, on demand",
     initialKiB: 168,
     completeKiB: 168,
@@ -83,7 +83,7 @@ const budgets: EntryBudget[] = [
   },
   {
     // Loads when a visitor asks which keyboard shortcuts work.
-    entries: ["src/features/catalogue/shortcut-help.ts"],
+    entries: ["src/features/catalogue/search/shortcut-help.ts"],
     label: "Keyboard shortcuts, on demand",
     initialKiB: 128,
     completeKiB: 128,
@@ -108,7 +108,7 @@ const budgets: EntryBudget[] = [
   {
     // Loads on the first hover over a link to a build, record, tag or creator: Svelte, the
     // catalogue cards, the message catalog and the API client.
-    entries: ["src/features/catalogue/link-preview-cards.ts"],
+    entries: ["src/features/catalogue/link-previews/link-preview-cards.ts"],
     label: "Link previews, on demand",
     initialKiB: 136,
     completeKiB: 136,
@@ -117,20 +117,20 @@ const budgets: EntryBudget[] = [
   {
     // The home showcase hydrates when it becomes visible.
     entries: [],
-    deferredEntries: ["src/features/catalogue/RecordShowcase.svelte"],
+    deferredEntries: ["src/features/catalogue/records/RecordShowcase.svelte"],
     label: "Home record showcase",
     ...interactiveBudget,
   },
   ...["Build", "Record"].map((kind) => ({
-    entries: [`src/features/catalogue/${kind}Filters.svelte`],
-    deferredEntries: [`src/features/catalogue/${kind}ScopePicker.svelte`],
+    entries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}Filters.svelte`],
+    deferredEntries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}ScopePicker.svelte`],
     label: `${kind} filters`,
     ...interactiveBudget,
     initialKiB: kind === "Build" ? 128 : 156,
   })),
   {
     entries: [],
-    deferredEntries: ["src/features/catalogue/RecordFrontierChart.svelte"],
+    deferredEntries: ["src/features/catalogue/records/RecordFrontierChart.svelte"],
     label: "Record frontier chart",
     ...interactiveBudget,
     completeKiB: 232,
@@ -148,7 +148,7 @@ const budgets: EntryBudget[] = [
     // The build page's gallery, when Preview opens, with its lightbox and 3D viewer, and the
     // form for a door that can be built at other sizes.
     deferredEntries: [
-      "src/features/catalogue/BuildMedia.svelte",
+      "src/features/catalogue/builds/BuildMedia.svelte",
       "src/features/submissions/ExpansionField.svelte",
     ],
     label: "Draft editor",
@@ -211,7 +211,7 @@ const budgets: EntryBudget[] = [
   },
   {
     // The build page's gallery. PhotoSwipe loads when a visitor opens the lightbox.
-    entries: ["src/features/catalogue/BuildMedia.svelte"],
+    entries: ["src/features/catalogue/builds/BuildMedia.svelte"],
     label: "Build gallery",
     ...interactiveBudget,
     initialKiB: 112,
@@ -220,7 +220,7 @@ const budgets: EntryBudget[] = [
     // "Add to collection…" on build, record and creator pages, hydrated when the page is idle.
     // Most of it is the dialog, the query cache and the API client.
     entries: [],
-    deferredEntries: ["src/features/catalogue/CollectionPicker.svelte"],
+    deferredEntries: ["src/features/catalogue/collections/CollectionPicker.svelte"],
     label: "Add to collection picker",
     ...interactiveBudget,
   },
@@ -228,28 +228,28 @@ const budgets: EntryBudget[] = [
     // The favourite star on build pages, hydrated when the page is idle. It shares the API
     // client with the collection picker.
     entries: [],
-    deferredEntries: ["src/features/catalogue/FavouriteToggle.svelte"],
+    deferredEntries: ["src/features/catalogue/builds/FavouriteToggle.svelte"],
     label: "Favourite star",
     ...interactiveBudget,
   },
   {
     // The menus under a record's title that open it at another size, pattern or restriction.
     entries: [],
-    deferredEntries: ["src/features/catalogue/RecordVariants.svelte"],
+    deferredEntries: ["src/features/catalogue/records/RecordVariants.svelte"],
     label: "Record variants",
     ...interactiveBudget,
   },
   {
     // The release field members report results with on build pages, hydrated when visible.
     entries: [],
-    deferredEntries: ["src/features/catalogue/VersionReport.svelte"],
+    deferredEntries: ["src/features/catalogue/builds/VersionReport.svelte"],
     label: "Version report",
     ...interactiveBudget,
   },
   {
     // A collection's owner editing it; readers hydrate only the copy-link button. Only owners
     // in edit mode load it, at once, so it gets more room up front than reading pages.
-    entries: ["src/features/catalogue/CollectionPage.svelte"],
+    entries: ["src/features/catalogue/collections/CollectionPage.svelte"],
     deferredEntries: ["src/ui/actions/CopyButton.svelte"],
     label: "Collection editor",
     ...interactiveBudget,

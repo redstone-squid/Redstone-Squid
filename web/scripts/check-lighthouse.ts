@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { recordDetailRoute } from "@/features/catalogue/records-route";
+import { recordDetailRoute } from "@/features/catalogue/records/records-route";
 import {
   API_PORT,
   APP_URL,

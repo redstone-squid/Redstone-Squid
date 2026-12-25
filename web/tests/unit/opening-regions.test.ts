@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import OpeningRegions from "@/features/catalogue/OpeningRegions.svelte";
+import OpeningRegions from "@/features/catalogue/records/OpeningRegions.svelte";
 import type { DoorWinningRegion, PublicBuildSummary } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";

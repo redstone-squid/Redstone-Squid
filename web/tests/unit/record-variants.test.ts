@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import RecordVariants from "@/features/catalogue/RecordVariants.svelte";
+import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
 import type { CatalogueName, RecordVariants as Variants } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 

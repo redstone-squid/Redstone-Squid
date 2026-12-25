@@ -16,7 +16,8 @@ import type {
   StoredDraftResponse,
   TimelineEntry,
 } from "@/generated/types.gen";
-import { buildName, editionLabel, releaseRangeText } from "@/features/catalogue/presentation";
+import { buildName } from "@/features/catalogue/builds/presentation";
+import { editionLabel, releaseRangeText } from "@/features/catalogue/releases";
 import type { OptionSets } from "@/features/submissions/draft-form";
 import type { EditTarget, RequestedChanges } from "@/features/submissions/edit-target";
 import { formatList } from "@/locales/format";

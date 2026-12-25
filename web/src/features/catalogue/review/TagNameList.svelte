@@ -1,9 +1,10 @@
 <script lang="ts">
-  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
+  import OpeningHint from "@/features/catalogue/builds/OpeningHint.svelte";
   import Check from "@lucide/svelte/icons/check";
   import { onMount, tick } from "svelte";
   import { postInPlace } from "@/api-client/post-in-place";
-  import { buildHref, linkPreview } from "@/features/catalogue/presentation";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
+  import { linkPreview } from "@/features/catalogue/links";
   import type { ReviewedNameView } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";

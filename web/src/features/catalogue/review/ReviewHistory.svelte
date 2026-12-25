@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRoute, type ReviewTab } from "@/navigation/review";
   import { submissionRoute } from "@/navigation/builds";
-  import { buildHref } from "@/features/catalogue/presentation";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
   import { statusLabel } from "@/locales/review";
   import type { ReviewRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";

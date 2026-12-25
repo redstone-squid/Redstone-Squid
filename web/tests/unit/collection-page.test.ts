@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, it } from "vitest";
-import CollectionPage from "@/features/catalogue/CollectionPage.svelte";
+import CollectionPage from "@/features/catalogue/collections/CollectionPage.svelte";
 import type { CollectionDetail } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 

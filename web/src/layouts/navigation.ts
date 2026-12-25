@@ -10,7 +10,7 @@ const SEARCH_FIELD = "[data-quick-search] input[type=search]";
 
 function openPanel(field: HTMLInputElement, previous?: Element | null): void {
   if (quickSearchProps === undefined) return;
-  void import("@/features/catalogue/quick-search").then(({ showSearchPanel }) => {
+  void import("@/features/catalogue/search/quick-search").then(({ showSearchPanel }) => {
     showSearchPanel(quickSearchProps, field, previous);
   }, ignore);
 }
@@ -29,7 +29,7 @@ function openSearch(): void {
       return;
     }
   }
-  void import("@/features/catalogue/quick-search").then(({ showSearchDialog }) => {
+  void import("@/features/catalogue/search/quick-search").then(({ showSearchDialog }) => {
     showSearchDialog(quickSearchProps, trigger);
   }, ignore);
 }
@@ -90,7 +90,7 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     openSearch();
   } else if (event.target.closest("[data-open-shortcuts]") !== null)
-    void import("@/features/catalogue/shortcut-help").then(({ showShortcutHelp }) => {
+    void import("@/features/catalogue/search/shortcut-help").then(({ showShortcutHelp }) => {
       showShortcutHelp({ destinations, mac, enabled: shortcuts !== "off" });
     }, ignore);
   if (event.defaultPrevented || event.button !== 0) return;
@@ -139,7 +139,7 @@ if (controls !== null || document.querySelector("[data-list]") !== null)
     rememberList();
   }, ignore);
 if (controls !== null)
-  void import("@/features/catalogue/recent-pages").then(({ rememberPage }) => {
+  void import("@/features/catalogue/search/recent-pages").then(({ rememberPage }) => {
     rememberPage();
   }, ignore);
 

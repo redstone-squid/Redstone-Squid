@@ -1,7 +1,7 @@
 ---
 import { ApiError } from "@/api-client/api-error";
-import { readSearchState, searchRoute } from "@/features/catalogue/search-route";
-import SearchPage from "@/features/catalogue/SearchPage.svelte";
+import { readSearchState, searchRoute } from "@/features/catalogue/search/search-route";
+import SearchPage from "@/features/catalogue/search/SearchPage.svelte";
 import { browserSessionGet, searchExecute } from "@/generated/sdk.gen";
 import type { SearchResultPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";

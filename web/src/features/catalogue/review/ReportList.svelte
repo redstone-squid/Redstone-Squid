@@ -1,6 +1,7 @@
 <script lang="ts">
   import { buildRoute } from "@/navigation/builds";
-  import { buildName, categoryLabel, recordDestination } from "@/features/catalogue/presentation";
+  import { buildName, categoryLabel } from "@/features/catalogue/builds/presentation";
+  import { recordDestination } from "@/features/catalogue/records/presentation";
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";

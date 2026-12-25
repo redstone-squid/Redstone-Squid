@@ -1,6 +1,6 @@
 ---
 // The bot links here, so a filter's address is only ever built from its stored fields by the site.
-import { listingHref } from "@/features/catalogue/saved-filters";
+import { listingHref } from "@/features/catalogue/filters/saved-filters";
 import { requireSavedFilter } from "@/server/saved-filters";
 
 const { filter } = await requireSavedFilter(Astro, Astro.params.id);

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import OpeningHint from "@/features/catalogue/OpeningHint.svelte";
-  import { buildHref, linkPreview } from "@/features/catalogue/presentation";
+  import OpeningHint from "@/features/catalogue/builds/OpeningHint.svelte";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
+  import { linkPreview } from "@/features/catalogue/links";
   import type { RecalculationProposalResponse } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Diff from "@/ui/data/Diff.svelte";

@@ -1,8 +1,8 @@
 ---
 import { homeRoute } from "@/navigation/site";
-import RecentHolderChanges from "@/features/catalogue/RecentHolderChanges.svelte";
-import RecordShowcase from "@/features/catalogue/RecordShowcase.svelte";
-import { SHOWCASE_ROWS } from "@/features/catalogue/showcase";
+import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
+import RecordShowcase from "@/features/catalogue/records/RecordShowcase.svelte";
+import { SHOWCASE_ROWS } from "@/features/catalogue/records/showcase";
 import { recordsChanges, recordsList } from "@/generated/sdk.gen";
 import type { RecordHolderChange } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -12,7 +12,7 @@ import Button from "@/ui/actions/Button.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
-import { recordsEntry } from "@/features/catalogue/records-route";
+import { recordsEntry } from "@/features/catalogue/records/records-route";
 
 const client = Astro.locals.api;
 const [rows, changes] = await Promise.all([
