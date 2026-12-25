@@ -1622,6 +1622,7 @@ impersonation-option-session-help = 调试会话UUID
 impersonation-started = 调试会话{ $session_id }开场15分钟。
 inference-candidate = 候选作品 { $number }：{ $category }
 inference-candidate-uncategorized = 候选作品 { $number }：请选择作品类型
+inference-candidates-expired = 此恢复记录已过期。请使用 { $submit } 自行添加作品。
 inference-candidates-heading = 识别出的候选作品
 inference-candidates-hint = 请选择一个候选作品。缺失的信息和文件归属需要审核。
 inference-candidates-none = 未在此消息中找到作品。请使用 { $submit } 自行添加。

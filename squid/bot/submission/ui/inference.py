@@ -145,7 +145,12 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         try:
             application = event.context.client.application_for(actor)
             candidates = await application.submission_inference.resume(self.run_id)
-            if candidates is not None:
+            if candidates is None:
+                submit = self.mention("submit")
+                self.notice = tr(
+                    t"inference-candidates-expired = This recovery has expired. Use {submit} to add the build yourself."
+                )
+            else:
                 self.candidates = candidates
                 self.completed = True
                 await admit_candidates(application, candidates)
