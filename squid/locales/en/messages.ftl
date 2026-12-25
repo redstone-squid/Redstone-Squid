@@ -4254,6 +4254,8 @@ permissions-change-which-emojis = Change which emojis count towards a starboard.
 
 permissions-change-wide-settings = Change application-wide runtime settings.
 
+permissions-changed-since-preview = Permissions changed meanwhile. Review the change again.
+
 permissions-clear-user-public = Clear another user's public profile.
 
 permissions-close-network-poll = Close or review a network poll you did not create.
