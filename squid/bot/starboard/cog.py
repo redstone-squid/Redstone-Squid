@@ -90,11 +90,10 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @reaction_handler("remove")
     async def on_reaction_remove(self, event: ReactionEvent) -> None:
-        payload = event.payload
-        assert payload.guild_id is not None  # The subscription is guild-only.
-        if event.emoji not in await self.bot.current_application().starboards.relevant_emojis(payload.guild_id):
-            return
-        self._schedule(await self.bot.current_application().starboards.withdraw_vote(payload.message_id, event.emoji))
+        # An existing vote may predate a board being disabled or changing its emoji.
+        self._schedule(
+            await self.bot.current_application().starboards.withdraw_vote(event.payload.message_id, event.emoji)
+        )
 
     @reaction_handler("clear")
     async def on_reaction_clear(self, event: ReactionClearEvent) -> None:
