@@ -78,9 +78,14 @@ class AllocationMatch:
                         return False
                 return True
             case sem.Action(), sem.Action():
-                if left.on_trigger is not right.on_trigger:
+                before, after = left.destination, right.destination
+                if (
+                    isinstance(before, sem.Press)
+                    and isinstance(after, sem.Press)
+                    and before.handler is not after.handler
+                ):
                     self.rebind.add(id(right))
-                    return replace(left, on_trigger=right.on_trigger) == right
+                    return replace(left, destination=replace(before, handler=after.handler)) == right
                 return left == right
             case (
                 (sem.Toggle(on=before), sem.Toggle(on=after))

@@ -43,7 +43,6 @@ from squid_ui.content.text import Text, TextLike, timestamp_text
 from squid_ui.errors import LayoutError, LayoutInvariantError
 from squid_ui.interactions import (
     ActionMode,
-    BusySpec,
     ChoiceEvent,
     EntityEvent,
     NavigateEvent,
@@ -51,12 +50,14 @@ from squid_ui.interactions import (
     PressHandler,
     ToggleEvent,
 )
+from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
 from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import ContextT as ActionContextT
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
@@ -667,22 +668,40 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
+class Press(Generic[ActionContextT]):  # noqa: UP046 - a portable press also accepts a specific request.
+    """A destination that runs a callback on the screen showing the control."""
+
+    handler: PressHandler[ActionContextT]
+    policy: CommandPolicy = CommandPolicy()
+    record: HistoryRecorder | None = None
+    """Reserve the press under the action label unless the recorder overrides it."""
+
+
+@dataclass(frozen=True, slots=True)
 class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also accepts a specific request.
+    """A command button.
+
+    A `Press` can use the live screen's state and stops working with it. A `RouteRef` carries
+    only its arguments, and works for as long as the host keeps the route.
+    """
+
     key: str
     label: TextLike
-    on_trigger: PressHandler[ActionContextT]
+    destination: Press[ActionContextT] | RouteRef
     tone: Tone | Role = Tone.NEUTRAL
     emphasis: Emphasis = Emphasis.NORMAL
     available: bool = True
     allow_grouping: bool | None = None
-    mode: ActionMode = ActionMode.EXCLUSIVE
-    guard: Guard | None = None
-    """Whether this press may execute now. `available` is the render-time question."""
-    busy: BusySpec | None = None
-    """Interim presentation requested while a slow handler runs."""
-    record: HistoryRecorder | None = None
-    """Reserve the press under the action label unless the recorder overrides it."""
+    """Whether a callback may fold into a select menu. Routes always stay buttons."""
     emoji: Emoji | None = field(default=None, kw_only=True)
+
+    @property
+    def on_trigger(self) -> PressHandler[ActionContextT]:
+        """The callback, for actions known to have one."""
+        if isinstance(self.destination, RouteRef):
+            message = f"action {self.key!r} goes to a route and has no callback"
+            raise TypeError(message)
+        return self.destination.handler
 
 
 @dataclass(frozen=True, slots=True)
@@ -1360,6 +1379,7 @@ __all__ = [
     "Paginated",
     "Paragraph",
     "PortableNode",
+    "Press",
     "ProgressBar",
     "Quote",
     "RoutedAction",

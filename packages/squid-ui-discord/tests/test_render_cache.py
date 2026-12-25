@@ -8,7 +8,7 @@ import discord
 
 import squid_ui.ext.discord.rendering.v2 as renderer_module
 from squid_ui import Component, state
-from squid_ui.authoring.semantic import Action, Actions, Document
+from squid_ui.authoring.semantic import Action, Actions, Document, Press
 from squid_ui.ext.discord import DISCORD_V2_DPY27, Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
@@ -57,7 +57,7 @@ def test_shared_render_program_does_not_retain_authored_callbacks() -> None:
 
     owner = Handler()
     retained = weakref.ref(owner)
-    document = Actions((Action("run", "Run", owner.run),), key="tools")
+    document = Actions((Action("run", "Run", Press(owner.run)),), key="tools")
     result = plan(document, target=DISCORD_V2_DPY27)  # pyrefly: ignore[bad-argument-type]
     cache = RenderProgramCache()
 

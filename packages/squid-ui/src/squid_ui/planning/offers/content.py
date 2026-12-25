@@ -877,10 +877,11 @@ def container_offers[RenderTargetT](
         )
         return tuple(spilled_fields)
     if isinstance(value, sem.Actions) and value.overflow != sem.ControlOverflow.WRAP:
-        eligible = tuple(
-            item
+        presses = tuple(
+            (item, press)
             for item in value.items
             if isinstance(item, sem.Action)
+            and isinstance(press := item.destination, sem.Press)
             and item.available
             and (
                 item.allow_grouping
@@ -888,9 +889,10 @@ def container_offers[RenderTargetT](
                 else item.emphasis != sem.Emphasis.STRONG and item.tone.base in (sem.Tone.NEUTRAL, sem.Tone.INFO)
             )
         )
+        eligible = tuple(item for item, _ in presses)
         if eligible and (len(eligible) > 1 or value.overflow == sem.ControlOverflow.MENU_FIRST):
             key = grouped_control_key(occurrence)
-            routes = {item.key: action_binding(item.key, item) for item in eligible}
+            routes = {item.key: action_binding(item.key, item.label, press) for item, press in presses}
             options = tuple(
                 controls.Option(
                     "".join(tree.plain(node) for node in Text(item.label).document(context.localization).nodes),

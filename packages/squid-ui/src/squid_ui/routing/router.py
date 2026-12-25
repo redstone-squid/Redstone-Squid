@@ -7,6 +7,7 @@ from typing import Any, Concatenate, cast, get_type_hints, overload
 
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.routing.address import AddressParts, AddressRoute, InvalidAddress
+from squid_ui.routing.controls import RouteRef
 from squid_ui.routing.pattern import RouteTable
 
 CONTROL_PREFIX = "ui:"
@@ -69,6 +70,18 @@ class Endpoint[Context, Meta, **P]:
 
     def address(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         return self.address_route.build(*args, **kwargs)
+
+    def to(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
+        """Point a control at this endpoint. A screen it opens gets its own message."""
+        return RouteRef(self.custom_id(*args, **kwargs))
+
+    def takeover(self, /, *args: P.args, **kwargs: P.kwargs) -> RouteRef:
+        """Like `to`, but the opened screen replaces the private message holding the control.
+
+        On a message others can see it opens separately, as `to` does. The replaced
+        screen loses unsaved state.
+        """
+        return RouteRef(self.takeover_id(*args, **kwargs))
 
     def custom_id(self, /, *args: P.args, **kwargs: P.kwargs) -> str:
         """Encode the canonical address for a persistent control."""

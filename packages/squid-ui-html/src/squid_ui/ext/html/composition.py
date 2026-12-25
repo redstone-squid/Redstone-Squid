@@ -55,6 +55,7 @@ from squid_ui.planning.realizations import (
     record_text,
 )
 from squid_ui.planning.resources import ResourceCost
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import Axis
 
 _SUPPORTED = frozenset(
@@ -524,7 +525,7 @@ def _references(
     match destination:
         case controls.Action(key, mode):
             return scene.HtmlActionRef(key, mode), None, None
-        case controls.Route(route_id):
+        case RouteRef(route_id):
             return None, scene.HtmlRouteRef(route_id), None
         case controls.Url(url):
             return None, None, scene.HtmlUrlRef(url)

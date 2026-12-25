@@ -88,15 +88,22 @@ def interaction_changes[ContextT](
                 ("destination", other is None or source.option.key != other.option.key),
                 ("available", other is None or source.option.available != other.option.available),
             )
-        case sem.Action():
+        case sem.Action(destination=sem.Press() as press):
+            other = target if isinstance(target, sem.Action) else None
+            after = other.destination if other is not None and isinstance(other.destination, sem.Press) else None
+            changes = (
+                ("on_trigger", after is None or press.handler != after.handler),
+                ("available", other is None or source.available != other.available),
+                ("mode", after is None or press.policy.mode != after.policy.mode),
+                ("guard", after is None or press.policy.guard != after.policy.guard),
+                ("busy", after is None or press.policy.busy != after.policy.busy),
+                ("record", after is None or press.record != after.record),
+            )
+        case sem.Action(destination=route):
             other = target if isinstance(target, sem.Action) else None
             changes = (
-                ("on_trigger", other is None or source.on_trigger != other.on_trigger),
+                ("route_id", other is None or route != other.destination),
                 ("available", other is None or source.available != other.available),
-                ("mode", other is None or source.mode != other.mode),
-                ("guard", other is None or source.guard != other.guard),
-                ("busy", other is None or source.busy != other.busy),
-                ("record", other is None or source.record != other.record),
             )
         case sem.RoutedAction():
             other = target if isinstance(target, sem.RoutedAction) else None

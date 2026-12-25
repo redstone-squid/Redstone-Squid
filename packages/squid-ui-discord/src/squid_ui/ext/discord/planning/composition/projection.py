@@ -16,6 +16,7 @@ from squid_ui.planning.realizations import (
     TextSequenceRealization,
     TimeRealization,
 )
+from squid_ui.routing import RouteRef
 
 
 def escape_text(value: str) -> str:
@@ -160,7 +161,7 @@ def resolve_select(
         for item in node.options
     )
     match node.destination:
-        case controls.Route(route_id):
+        case RouteRef(route_id):
             return scene.RoutedSelect(options, route_id, placeholder, node.min_values, node.max_values, node.disabled)
         case controls.Action(key, mode):
             return scene.Select(options, key, placeholder, node.min_values, node.max_values, node.disabled, mode)
@@ -173,7 +174,7 @@ def resolve_button(control: ControlRealization) -> scene.Button | scene.RoutedBu
             return scene.Button(
                 control.label, key, control.style, emoji=control.emoji, disabled=control.disabled, mode=mode
             )
-        case controls.Route(route_id):
+        case RouteRef(route_id):
             return scene.RoutedButton(
                 control.label, route_id, control.style, emoji=control.emoji, disabled=control.disabled
             )

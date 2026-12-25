@@ -12,7 +12,16 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.presentations import Alternatives
-from squid_ui.authoring.semantic import Action, Actions, Choices, EntityPicker, FallbackContent, FormTrigger, Toggle
+from squid_ui.authoring.semantic import (
+    Action,
+    Actions,
+    Choices,
+    EntityPicker,
+    FallbackContent,
+    FormTrigger,
+    Press,
+    Toggle,
+)
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
@@ -71,6 +80,8 @@ class ControlTable:
         for reference, unit in graph.units.items():
             if not isinstance(unit.value, Action | Choices | Toggle | FormTrigger | EntityPicker):
                 continue
+            if isinstance(unit.value, Action) and not isinstance(unit.value.destination, Press):
+                continue
             parent = unit.parent
             while parent is not None:
                 ancestor = graph.units[parent]
@@ -94,8 +105,8 @@ class ControlTable:
 
     def route(self, slot: ActionSlot, key: str) -> ActionBinding:
         control = self.by_key[slot.key]
-        assert isinstance(control, Action)
-        return action_binding(key, control)
+        assert isinstance(control, Action) and isinstance(control.destination, Press)
+        return action_binding(key, control.label, control.destination)
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,8 +163,8 @@ class DetachedPage[BodyT: scene.Body]:
             match slot:
                 case ActionSlot():
                     match controls.by_key[key]:
-                        case Action() as action:
-                            bindings[key] = action_binding(key, action)
+                        case Action(label=label, destination=Press() as press):
+                            bindings[key] = action_binding(key, label, press)
                         case Toggle() as toggle:
                             bindings[key] = toggle_binding(key, toggle, slot.toggle_label)
                         case Choices() as choices:

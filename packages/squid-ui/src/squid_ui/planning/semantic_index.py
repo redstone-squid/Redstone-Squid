@@ -108,8 +108,12 @@ class SemanticUnit[RenderTargetT, ContextT]:
     def control_name(self) -> str | None:
         """The short action name, including any owner or generated suffix."""
         value = self.value
-        if isinstance(value, sem.Action) and isinstance(value.on_trigger, ChooseChoice):
-            return f"{value.on_trigger.owner[-1]}.{value.on_trigger.key}"
+        if isinstance(value, sem.Action):
+            match value.destination:
+                case sem.Press(handler=ChooseChoice(owner=owner, key=key)):
+                    return f"{owner[-1]}.{key}"
+                case _:
+                    return value.key
         if isinstance(value, DisclosureToggle):
             return f"{value.details.key}.toggle"
         if isinstance(value, NavigationChoice):
@@ -118,9 +122,7 @@ class SemanticUnit[RenderTargetT, ContextT]:
             return f"{value.items.key}.back"
         if isinstance(value, sem.Items):
             return f"{value.key}.focus"
-        if isinstance(
-            value, sem.Action | sem.Toggle | sem.FormTrigger | sem.Navigation | sem.Choices | sem.EntityPicker
-        ):
+        if isinstance(value, sem.Toggle | sem.FormTrigger | sem.Navigation | sem.Choices | sem.EntityPicker):
             return self.reference.keys[-1]
         return None
 
@@ -312,18 +314,18 @@ def semantic_graph[RenderTargetT, ContextT](
                         sem.Action(
                             choice.key,
                             t"{row.label} · {choice.label}" if row.label is not None else choice.label,
-                            ChooseChoice(
-                                commit,
-                                choice.key,
-                                value.maximum,
-                                root.keys,
-                                selected=choice.key in previous if value.retained else None,
+                            sem.Press(
+                                ChooseChoice(
+                                    commit,
+                                    choice.key,
+                                    value.maximum,
+                                    root.keys,
+                                    selected=choice.key in previous if value.retained else None,
+                                ),
+                                value.selection.policy,
                             ),
                             tone=choice.tone,
                             emoji=choice.emoji,
-                            mode=value.selection.policy.mode,
-                            guard=value.selection.policy.guard,
-                            busy=value.selection.policy.busy,
                             emphasis=sem.Emphasis.STRONG if choice.key in previous else sem.Emphasis.NORMAL,
                             available=value.available
                             and choice.available

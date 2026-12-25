@@ -12,11 +12,13 @@ from squid_ui.authoring.semantic import (
     ControlOverflow,
     Flexibility,
     Paragraph,
+    Press,
     Stack,
 )
 from squid_ui.ext.discord import DISCORD_V2_DPY27
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.interactions import ActionEvent, ActionMode
+from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.planning import plan
 from squid_ui.planning.allocation import AllocationSnapshot
 from squid_ui.planning.allocation_policy import SearchCompletion
@@ -32,7 +34,7 @@ async def _act(event: ActionEvent) -> None: ...
 
 
 def _actions(count: int, *, handler: Callable[[ActionEvent], Awaitable[None]] = _act) -> tuple[Action, ...]:
-    return tuple(Action(f"action.{index}", f"Action {index + 1}", handler) for index in range(count))
+    return tuple(Action(f"action.{index}", f"Action {index + 1}", Press(handler)) for index in range(count))
 
 
 def _visible_action_keys(result: Any) -> set[str]:
@@ -61,7 +63,7 @@ def test_thirty_six_actions_remain_reachable_across_certified_pages() -> None:
 
 
 def test_grouped_route_keeps_the_selected_actions_policy_and_handler() -> None:
-    action = Action("read", "Read", _act, mode=ActionMode.PARALLEL_READ)
+    action = Action("read", "Read", Press(_act, CommandPolicy(ActionMode.PARALLEL_READ)))
     result = plan(Actions((action,), key="demo", overflow=ControlOverflow.MENU_FIRST), target=DISCORD_V2_DPY27)
     picker = next(
         node

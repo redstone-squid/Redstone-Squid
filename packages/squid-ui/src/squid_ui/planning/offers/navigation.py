@@ -42,6 +42,7 @@ from squid_ui.planning.realizations import (
     TextSequenceRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import Capability
 
 _FORM_CAPABILITIES = frozenset({Capability.FORMS_MODAL, Capability.FORMS_INLINE})
@@ -159,16 +160,17 @@ def navigation_candidate[R](
             and (not isinstance(child, sem.FormTrigger) or _FORM_CAPABILITIES.intersection(context.capabilities))
         )
     elif isinstance(node, sem.Action | sem.RoutedAction):
+        press = node.destination if isinstance(node, sem.Action) else RouteRef(node.route_id)
         label = Text(node.label).document(context.localization).plain()
         payload = ControlRealization(
             label,
-            controls.Action(node.key, node.mode) if isinstance(node, sem.Action) else controls.Route(node.route_id),
+            controls.Action(node.key, press.policy.mode) if isinstance(press, sem.Press) else press,
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
             emoji=node.emoji,
         )
-        if isinstance(node, sem.Action):
-            binding = action_binding(node.key, node)
+        if isinstance(press, sem.Press):
+            binding = action_binding(node.key, node.label, press)
     elif isinstance(node, sem.FormTrigger):
         binding, form = form_binding(node.key, node, context.capabilities)
         payload = ControlRealization(
@@ -272,10 +274,12 @@ def control_key[RenderTargetT](
         if name is not None and not name.startswith(("@", "composition.")) and occurrence.graph.name_counts[name] == 1:
             return name
         value = unit.value
-        if isinstance(value, sem.Action) and isinstance(value.on_trigger, ChooseChoice):
-            # Rows describe layout. Moving a choice keeps its owner and option key.
-            choice = value.on_trigger
-            return _control_id([(*choice.owner, "@choice", choice.key)])
+        match value:
+            case sem.Action(destination=sem.Press(handler=ChooseChoice(owner=owner, key=key))):
+                # Rows describe layout. Moving a choice keeps its owner and option key.
+                return _control_id([(*owner, "@choice", key)])
+            case _:
+                pass
         return _control_id([source.keys])
     return grouped_control_key(occurrence)
 

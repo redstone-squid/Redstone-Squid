@@ -140,7 +140,7 @@ def action_section_offers[RenderTargetT](
     if not isinstance(paragraph_node, sem.Paragraph) or not isinstance(row_node, sem.ActionRow):
         return None
     match row_node.controls:
-        case (sem.Action() as action_node,):
+        case (sem.Action(destination=sem.Press() as press) as action_node,):
             pass
         case _:
             return None
@@ -159,7 +159,7 @@ def action_section_offers[RenderTargetT](
         limits,
         context.escape_text is escape_text,
         key,
-        action_node.mode,
+        press.policy.mode,
         controls.button_style(action_node.tone, action_node.emphasis),
         action_node.available,
         action_node.emoji,
@@ -192,7 +192,7 @@ def action_section_offers[RenderTargetT](
         "button",
         prepared.control,
         interaction=True,
-        binding=action_binding(key, action_node),
+        binding=action_binding(key, action_node.label, press),
         minimum_cost=COMPONENT_COSTS[1],
     )
     row_offer = RealizationOffer[RenderTargetT, Realization](

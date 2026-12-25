@@ -55,7 +55,7 @@ def test_callback_changes_require_specific_declarations_without_invocation() -> 
 
     button = ui.action("Open", original, key="open")
     content = ui.actions(button, key="actions", overflow="menu")
-    changed = ui.actions(replace(button, on_trigger=replacement), key="actions", overflow="menu")
+    changed = ui.actions(replace(button, destination=ui.semantic.Press(replacement)), key="actions", overflow="menu")
     choice = alternative(changed, key="changed", fidelity=equivalent())
     group = alternatives(choice, content=content, key="toolbar")
     with pytest.raises(LayoutInvariantError, match="undeclared interaction"):

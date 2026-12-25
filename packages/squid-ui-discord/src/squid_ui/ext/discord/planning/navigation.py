@@ -25,6 +25,7 @@ from squid_ui.planning.realizations import (
     SelectRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
+from squid_ui.routing import RouteRef
 
 
 def navigation_candidate[RenderTargetT](
@@ -75,7 +76,7 @@ def navigation_candidate[RenderTargetT](
         case primitive.RoutedButton():
             payload = ControlRealization(
                 label(node.label) or "",
-                controls.Route(node.route_id),
+                RouteRef(node.route_id),
                 style=node.style,
                 disabled=node.disabled,
                 emoji=node.emoji,
@@ -113,7 +114,7 @@ def navigation_candidate[RenderTargetT](
                 payload = SelectRealization(
                     controls.Select(
                         options,
-                        controls.Route(node.route_id),
+                        RouteRef(node.route_id),
                         label(node.placeholder),
                         node.min_values,
                         node.max_values,

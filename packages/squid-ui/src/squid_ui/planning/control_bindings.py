@@ -24,16 +24,16 @@ type ProjectedControl = (
 )
 
 
-def action_binding(key: str, action: sem.Action[Any]) -> ActionBinding:
+def action_binding(key: str, label: TextLike, press: sem.Press[Any]) -> ActionBinding:
     return ActionBinding(
         key,
-        action.on_trigger,
-        action.mode,
-        guard=action.guard,
-        guard_path=action.on_trigger.owner if isinstance(action.on_trigger, ChooseChoice) else None,
-        busy=action.busy,
-        label=action.label,
-        record=action.record,
+        press.handler,
+        press.policy.mode,
+        guard=press.policy.guard,
+        guard_path=press.handler.owner if isinstance(press.handler, ChooseChoice) else None,
+        busy=press.policy.busy,
+        label=label,
+        record=press.record,
     )
 
 

@@ -65,6 +65,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.semantic_index import ItemBranch
 from squid_ui.planning.structure import disclosure_state, navigation_current, opened_item
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import Capability
 
 
@@ -762,13 +763,15 @@ def _choices_offers[RenderTargetT](
 
 
 def action_display(key: str, action: sem.Action[Any], label: str) -> ControlRealization:
+    destination = action.destination
+    choice = destination.handler if isinstance(destination, sem.Press) else None
     return ControlRealization(
         label,
-        controls.Action(key, action.mode),
+        controls.Action(key, destination.policy.mode) if isinstance(destination, sem.Press) else destination,
         style=controls.button_style(action.tone, action.emphasis),
         disabled=not action.available,
         emoji=action.emoji,
-        selected=action.on_trigger.selected if isinstance(action.on_trigger, ChooseChoice) else None,
+        selected=choice.selected if isinstance(choice, ChooseChoice) else None,
     )
 
 
@@ -818,7 +821,8 @@ def action_control_offers[RenderTargetT](
             binding = toggle_binding(key, value, label)
         case sem.Action():
             payload = action_display(key, value, label)
-            binding = action_binding(key, value)
+            if isinstance(value.destination, sem.Press):
+                binding = action_binding(key, value.label, value.destination)
         case sem.FormTrigger():
             if not {Capability.FORMS_MODAL, Capability.FORMS_INLINE}.intersection(context.capabilities):
                 return ()
@@ -833,7 +837,7 @@ def action_control_offers[RenderTargetT](
         case sem.RoutedAction():
             payload = ControlRealization(
                 label,
-                controls.Route(value.route_id),
+                RouteRef(value.route_id),
                 style=controls.button_style(value.tone, value.emphasis),
                 disabled=not value.available,
                 emoji=value.emoji,

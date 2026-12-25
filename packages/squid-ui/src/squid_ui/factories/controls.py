@@ -1,7 +1,7 @@
 """Build actions, forms, selection controls, and their ownership bindings."""
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, cast, overload
 
 from squid_i18n import Text, TextLike
 from squid_ui.authoring.semantic import (
@@ -25,6 +25,7 @@ from squid_ui.authoring.semantic import (
     Navigation,
     NavigationDisplay,
     NavOption,
+    Press,
     RoutedAction,
     RoutedChoices,
     Toggle,
@@ -47,13 +48,14 @@ from squid_ui.interactions import (
     SubmitEvent,
     ToggleEvent,
 )
-from squid_ui.interactions.commands import Command, CommandLike
+from squid_ui.interactions.commands import Command, CommandLike, CommandPolicy
 from squid_ui.interactions.forms import FormLike, FormSpec
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.history import HistoryControls
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
 from squid_ui.planning.interaction_handlers import PickScalePoint
+from squid_ui.routing import RouteRef
 
 if TYPE_CHECKING:
     from squid_ui.runtime.histories import History, HistoryRecorder
@@ -99,9 +101,40 @@ def form_trigger[ContextT](
     )
 
 
+@overload
 def action[ContextT = object](
     label: TextLike,
-    on_trigger: CommandLike[PressEvent[ContextT]],
+    destination: CommandLike[PressEvent[ContextT]],
+    *,
+    key: str,
+    tone: Tone | Role = Tone.NEUTRAL,
+    emphasis: Emphasis = Emphasis.NORMAL,
+    available: bool = True,
+    allow_grouping: bool | None = None,
+    mode: ActionMode | None = None,
+    guard: Guard | None = None,
+    busy: BusySpec | None = None,
+    record: HistoryRecorder | None = None,
+    emoji: EmojiLike | None = None,
+) -> Action[ContextT]: ...
+
+
+@overload
+def action(
+    label: TextLike,
+    destination: RouteRef,
+    *,
+    key: str,
+    tone: Tone | Role = Tone.NEUTRAL,
+    emphasis: Emphasis = Emphasis.NORMAL,
+    available: bool = True,
+    emoji: EmojiLike | None = None,
+) -> Action: ...
+
+
+def action[ContextT = object](
+    label: TextLike,
+    destination: CommandLike[PressEvent[ContextT]] | RouteRef,
     *,
     key: str,
     tone: Tone | Role = Tone.NEUTRAL,
@@ -114,7 +147,11 @@ def action[ContextT = object](
     record: HistoryRecorder | None = None,
     emoji: EmojiLike | None = None,
 ) -> Action[ContextT]:
-    """Show a command such as Save and call ``on_trigger`` when the reader activates it.
+    """Show a command such as Save that runs a callback or goes to an endpoint.
+
+    Pass a callback to change the screen the button is on. Pass ``endpoint.to(...)`` to go
+    somewhere else or to keep working after this screen closes. An endpoint sees none of the
+    screen's state, checks permission itself, and takes none of the callback options below.
 
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
@@ -128,28 +165,30 @@ def action[ContextT = object](
     Only one entry can be reserved on each history per action.
     """
     label = Text(label)
-    if isinstance(on_trigger, Command):
-        if mode is not None or guard is not None or busy is not None or record is not None:
+    has_policy = mode is not None or guard is not None or busy is not None or record is not None
+    if isinstance(destination, RouteRef):
+        if has_policy or allow_grouping is not None:
+            msg = "callback options do not apply to a route; set them where the route is handled"
+            raise ValueError(msg)
+        target = destination
+    elif isinstance(destination, Command):
+        if has_policy:
             msg = "set dispatch policy on the command or the action, not both"
             raise ValueError(msg)
-        policy = on_trigger.policy
-        mode, guard, busy = policy.mode, policy.guard, policy.busy
-        on_trigger = on_trigger.handler
-    if record is not None and mode is ActionMode.PARALLEL_READ:
-        message = "a parallel-read action changes nothing, so it has nothing to record"
-        raise ValueError(message)
+        target = Press(destination.handler, destination.policy)
+    else:
+        if record is not None and mode is ActionMode.PARALLEL_READ:
+            message = "a parallel-read action changes nothing, so it has nothing to record"
+            raise ValueError(message)
+        target = Press(destination, CommandPolicy(mode or ActionMode.EXCLUSIVE, guard, busy), record)
     return Action(
         key,
         label,
-        on_trigger,
+        target,
         tone,
         emphasis,
         available,
         allow_grouping,
-        mode or ActionMode.EXCLUSIVE,
-        guard,
-        busy,
-        record,
         emoji=normalize_emoji(emoji),
     )
 

@@ -10,6 +10,7 @@ from squid_ui.authoring.semantic import Emphasis
 from squid_ui.content.emoji import Emoji
 from squid_ui.content.entity import ConversationType, EntityRef, EntityType
 from squid_ui.palette import ActionStyle, Role, Tone
+from squid_ui.routing import RouteRef
 from squid_ui.scene.model import ActionMode
 
 
@@ -31,27 +32,20 @@ class Action:
 
 
 @dataclass(frozen=True, slots=True)
-class Route:
-    """Dispatch through a host route, which survives restarts without a mounted callback."""
-
-    route_id: str
-
-
-@dataclass(frozen=True, slots=True)
 class Url:
     """Open a link instead of dispatching anything."""
 
     url: str
 
 
-type Destination = Action | Route | Url
+type Destination = Action | RouteRef | Url
 """Where a resolved control's press or selection goes."""
 
 
 @dataclass(frozen=True, slots=True)
 class Select:
     options: tuple[Option, ...]
-    destination: Action | Route
+    destination: Action | RouteRef
     placeholder: str | None = None
     min_values: Annotated[int, Field(ge=0, strict=True)] = 1
     max_values: Annotated[int, Field(ge=0, strict=True)] = 1

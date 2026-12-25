@@ -58,6 +58,7 @@ from squid_ui.planning.realizations import (
 )
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.planning.separable_regions import regions_are_separable
+from squid_ui.routing import RouteRef
 from squid_ui.selectors.tree import scene_children
 from squid_ui.target_types import Capability
 
@@ -563,7 +564,7 @@ def _references(
     match destination:
         case controls.Action(key, mode):
             return scene.SlackActionRef(key, mode), None, None
-        case controls.Route(route_id):
+        case RouteRef(route_id):
             return None, scene.SlackRouteRef(route_id), None
         case controls.Url(url):
             return None, None, url

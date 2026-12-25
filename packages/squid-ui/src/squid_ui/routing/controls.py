@@ -22,6 +22,16 @@ CONVERTERS: dict[str, Converter] = {
 
 
 @dataclass(frozen=True, slots=True)
+class RouteRef:
+    """A control destination the host's router dispatches, so it still works after a restart.
+
+    `Endpoint.to` and `Route.to` build one with validated arguments. The handler authorizes each press.
+    """
+
+    route_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class Route(RoutePattern):
     """A control route with aliases and the portable 100-character ID limit."""
 
@@ -39,5 +49,9 @@ class Route(RoutePattern):
             raise LayoutInvariantError(message)
         return route_id
 
+    def to(self, /, **params: object) -> RouteRef:
+        """Point a control at this route."""
+        return RouteRef(self.id(**params))
 
-__all__ = ["CONVERTERS", "Converter", "Route"]
+
+__all__ = ["CONVERTERS", "Converter", "Route", "RouteRef"]

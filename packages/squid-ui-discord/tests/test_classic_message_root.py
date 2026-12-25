@@ -11,7 +11,7 @@ import pytest
 
 import squid_ui as ui
 from squid_ui import Component
-from squid_ui.authoring.semantic import Action, Actions, Article, Heading, Paragraph
+from squid_ui.authoring.semantic import Action, Actions, Article, Heading, Paragraph, Press
 from squid_ui.ext.discord import DISCORD_V1_DPY27, DISCORD_V2_DPY27, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.messages.root import AnyMessageRoot
 from squid_ui.ext.discord.target_types import ClassicTarget
@@ -36,7 +36,8 @@ class Screen(Component[ClassicTarget]):
         return [
             Article(Heading("Piston door"), (Paragraph(f"pressed {self.presses}"),)),
             Actions(
-                (Action("press", "Press", press), ui.link("Docs", "https://example.org", key="docs")), key="controls"
+                (Action("press", "Press", Press(press)), ui.link("Docs", "https://example.org", key="docs")),
+                key="controls",
             ),
         ]
 

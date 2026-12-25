@@ -18,7 +18,7 @@ async def pressed(event: ui.PressEvent) -> None: ...
 
 
 def toolbar(*keys: str) -> s.Actions:
-    return s.Actions(tuple(s.Action(key, key.title(), pressed) for key in keys), key="toolbar")
+    return s.Actions(tuple(s.Action(key, key.title(), s.Press(pressed)) for key in keys), key="toolbar")
 
 
 def test_relations_and_scope_do_not_escape_the_subtree() -> None:
@@ -34,7 +34,7 @@ def test_relations_and_scope_do_not_escape_the_subtree() -> None:
 
 
 def test_predicates_text_and_missing_attributes() -> None:
-    control = s.Action("save", tr(t"selector-save = Save {(name := 'Ada')}"), pressed, available=False)
+    control = s.Action("save", tr(t"selector-save = Save {(name := 'Ada')}"), s.Press(pressed), available=False)
     tree = index_tree(s.Actions((control,), key="toolbar"))
     controls = select(s.Action)
     assert query(tree, controls.attr("available", value=False)).one().node is control

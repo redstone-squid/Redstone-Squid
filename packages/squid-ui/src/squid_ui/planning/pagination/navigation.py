@@ -129,7 +129,12 @@ class NavigationContext:
     ) -> sem.Action | sem.RoutedAction:
         if isinstance(binding, str):
             return sem.RoutedAction(key, label, binding, available=self.available and enabled)
-        return sem.Action(key, label, binding, available=self.available and enabled, mode=NAVIGATION_MODE)
+        return sem.Action(
+            key,
+            label,
+            sem.Press(binding, CommandPolicy(NAVIGATION_MODE)),
+            available=self.available and enabled,
+        )
 
     def previous(self, label: TextLike | None = None) -> sem.Action | sem.RoutedAction | None:
         if not self.state.backward:

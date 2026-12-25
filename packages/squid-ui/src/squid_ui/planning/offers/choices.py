@@ -11,6 +11,7 @@ from squid_ui.planning import controls
 from squid_ui.planning.composition import PlanningContext
 from squid_ui.planning.control_bindings import choice_binding
 from squid_ui.planning.realizations import ReferencedText, SelectRealization
+from squid_ui.routing import RouteRef
 
 
 def unavailable_choice(
@@ -34,7 +35,7 @@ def choice_select(
 ) -> tuple[SelectRealization, ActionBinding | None]:
     if isinstance(value, sem.RoutedChoices):
         selected = set(value.selected)
-        destination = controls.Route(value.route_id)
+        destination = RouteRef(value.route_id)
         binding = None
     else:
         selected = set(value.selection.value)
