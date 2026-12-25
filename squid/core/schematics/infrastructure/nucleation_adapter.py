@@ -543,9 +543,11 @@ def _load(
 
     Binary Java structures use the local decoder; other formats use the engine's from_data constructor.
     """
-    resolved_format = source_format or sniff_schematic_format(data)
+    limits = limits or SchematicLimits()
+    # A Java structure usually names its palette after every block, beyond the default sniffed prefix.
+    resolved_format = source_format or sniff_schematic_format(data, max_sniff_bytes=limits.max_inflated_bytes)
     if resolved_format is SchematicFormat.STRUCTURE_NBT:
-        return _load_java_structure(data, limits or SchematicLimits())
+        return _load_java_structure(data, limits)
     try:
         return nucleation.Schematic.from_data(data)
     except Exception as exc:
