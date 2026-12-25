@@ -12,7 +12,6 @@ from squid_ui.authoring.semantic import (
     ControlOverflow,
     DocumentLike,
     LayoutNode,
-    RoutedChoices,
 )
 from squid_ui.content.text import TextLike
 from squid_ui.factories import actions as build_actions
@@ -113,7 +112,7 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             raise KeyError(key)
         return self._driver.action(entry.label, f"open:{key}", key=f"{self.machine.key}.open.{key}", navigation=True)
 
-    def destinations(self) -> Actions[ContextT] | Choices[ContextT] | RoutedChoices | None:
+    def destinations(self) -> Actions[ContextT] | Choices[ContextT] | None:
         """Offer the children as buttons, or as one picker when there are more than five."""
         if not self.entries:
             return None

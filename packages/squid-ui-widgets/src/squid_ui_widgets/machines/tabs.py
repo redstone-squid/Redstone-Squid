@@ -11,7 +11,6 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     Emphasis,
     LayoutNode,
-    RoutedChoices,
     is_layout_node,
     omitted,
 )
@@ -153,7 +152,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             navigation=True,
         )
 
-    def menu(self) -> Choices[ContextT] | RoutedChoices:
+    def menu(self) -> Choices[ContextT]:
         """Offer every tab in a single picker."""
         return self._driver.choices(
             tuple(choice(tab.label, key=tab.key) for tab in self.machine.tabs),

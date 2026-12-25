@@ -59,13 +59,14 @@ def toggle_binding(key: str, control: sem.Toggle[Any], label: TextLike) -> Actio
 def choice_binding(
     key: str,
     control: sem.Choices[Any],
+    selection: sem.ChoiceOwnership[Any],
     window: SelectionWindow | None = None,
     *,
     guard_path: tuple[str, ...] | None = None,
 ) -> ActionBinding:
-    return control.selection.policy.bind(
+    return selection.policy.bind(
         key,
-        SelectChoices(ChoiceCommit(control.selection), window, control.minimum, control.maximum),
+        SelectChoices(ChoiceCommit(selection), window, control.minimum, control.maximum),
         guard_path=guard_path,
     )
 

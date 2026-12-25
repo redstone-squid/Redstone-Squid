@@ -7,9 +7,10 @@ from squid_ui.authoring.semantic import Stack
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike, emoji_text
-from squid_ui.factories import bullet, bullets, choice, choices, paragraph, progress, routed_choices, stack
+from squid_ui.factories import bullet, bullets, choice, choices, paragraph, progress, stack
 from squid_ui.interactions import ChoiceEvent
 from squid_ui.interactions.commands import CommandLike
+from squid_ui.routing import RouteRef
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._content import require_key
 
@@ -43,8 +44,7 @@ def tally[ContextT = object](
     options: Sequence[TallyOption],
     *,
     key: str,
-    on_vote: CommandLike[ChoiceEvent[ContextT]] | None = None,
-    route_id: str | None = None,
+    on_vote: CommandLike[ChoiceEvent[ContextT]] | RouteRef | None = None,
     maximum: int = 1,
     total: int | None = None,
     show_bars: bool = True,
@@ -52,8 +52,8 @@ def tally[ContextT = object](
 ) -> Stack[RenderTarget, ContextT]:
     """Show one count per option, such as votes for each build in a poll.
 
-    Mounted pickers open at the first vote and preserve votes on other pages.
-    Routed tallies must fit one menu. Optional bars show shares of votes.
+    ``on_vote`` takes a callback or ``endpoint.to(...)``. With a callback the picker opens at
+    the first vote and preserves votes on other pages. With an endpoint it must fit one menu. Optional bars show shares of votes.
     Pass ``total`` to display turnout and measure each share against that
     many voters, including when a voter can pick multiple options.
     """
@@ -64,9 +64,6 @@ def tally[ContextT = object](
     keys = {option.key for option in options}
     if len(keys) != len(options):
         message = "Option keys must be unique"
-        raise ValueError(message)
-    if on_vote is not None and route_id is not None:
-        message = "Specify at most one of on_vote or route_id"
         raise ValueError(message)
     resolved_total = sum(option.count for option in options) if total is None else total
     if type(resolved_total) is not int or any(option.count > resolved_total for option in options):
@@ -80,7 +77,7 @@ def tally[ContextT = object](
             *(progress(option.count, label=option.label, maximum=resolved_total) for option in options)
         ).optional()
     lines = bullets(*(bullet(option.line(chrome), key=option.key) for option in options), key=f"{key}.options")
-    if on_vote is None and route_id is None:
+    if on_vote is None:
         return stack(turnout, bars, lines)
     selected = tuple(option.key for option in options if option.mine)
     if type(maximum) is not int or not 1 <= maximum <= len(options) or len(selected) > maximum:
@@ -89,20 +86,15 @@ def tally[ContextT = object](
     # Keep counts visible when the picker is closed. Native option limits
     # then apply only to the labels supplied by the caller.
     entries = tuple(choice(option.label, key=option.key) for option in options)
-    placeholder = chrome.multi_choice_select_options
-    if on_vote is not None:
-        picker = choices(
-            *entries,
-            key=key,
-            selection=selected,
-            minimum=0,
-            maximum=maximum,
-            on_change=on_vote,
-            placeholder=placeholder,
-        )
-        return stack(turnout, bars, picker.windowed(lines, initial=selected[0] if selected else None))
-    assert route_id is not None
-    menu = routed_choices(
-        *entries, route_id=route_id, key=key, selected=selected, minimum=0, maximum=maximum, placeholder=placeholder
+    picker = choices(
+        *entries,
+        key=key,
+        selection=selected,
+        minimum=0,
+        maximum=maximum,
+        on_change=on_vote,
+        placeholder=chrome.multi_choice_select_options,
     )
-    return stack(turnout, bars, lines, menu)
+    if isinstance(on_vote, RouteRef):
+        return stack(turnout, bars, lines, picker)
+    return stack(turnout, bars, picker.windowed(lines, initial=selected[0] if selected else None))

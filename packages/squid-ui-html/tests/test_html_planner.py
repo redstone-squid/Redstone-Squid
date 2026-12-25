@@ -114,11 +114,11 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
                 maximum=3,
                 on_change=_ignore,
             ),
-            ui.routed_choices(
+            ui.choices(
                 ui.choice("One", key="one"),
                 ui.choice("Two", key="two"),
                 key="route-choice",
-                route_id="build:1:choice",
+                on_change=RouteRef("build:1:choice"),
             ),
         ),
         key="semantic",

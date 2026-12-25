@@ -11,7 +11,6 @@ from squid_ui.planning import controls
 from squid_ui.planning.composition import PlanningContext
 from squid_ui.planning.control_bindings import choice_binding
 from squid_ui.planning.realizations import ReferencedText, SelectRealization
-from squid_ui.routing import RouteRef
 
 
 def unavailable_choice(
@@ -25,7 +24,7 @@ def unavailable_choice(
 
 
 def choice_select(
-    value: sem.Choices[Any] | sem.RoutedChoices,
+    value: sem.Choices[Any],
     key: str,
     context: PlanningContext,
     *,
@@ -33,14 +32,13 @@ def choice_select(
     row_labels: tuple[str, ...] | None = None,
     reference: SemanticRef,
 ) -> tuple[SelectRealization, ActionBinding | None]:
-    if isinstance(value, sem.RoutedChoices):
-        selected = set(value.selected)
-        destination = RouteRef(value.route_id)
+    selected = set(value.selection.value)
+    if isinstance(value.selection, sem.RoutedSelection):
+        destination = value.selection.route
         binding = None
     else:
-        selected = set(value.selection.value)
         destination = controls.Action(key, value.selection.policy.mode)
-        binding = choice_binding(key, value, guard_path=reference.keys if value.rows else None)
+        binding = choice_binding(key, value, value.selection, guard_path=reference.keys if value.rows else None)
 
     options: list[controls.Option] = []
     summaries: list[ReferencedText] = []

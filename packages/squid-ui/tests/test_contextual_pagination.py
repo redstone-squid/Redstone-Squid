@@ -12,6 +12,7 @@ from squid_ui.authoring.semantic import Paragraph
 from squid_ui.ext.discord import testing as discord_testing
 from squid_ui.planning import plan
 from squid_ui.planning.pagination.navigation import NavigationContext, NavNode, default_nav
+from squid_ui.routing import RouteRef
 from squid_ui.selectors import select
 
 
@@ -148,11 +149,11 @@ def test_custom_footer_handles_unknown_facts_in_the_same_context() -> None:
 def test_navigation_menu_preserves_choice_availability_and_descriptions() -> None:
     def custom_nav(_ctx: NavigationContext) -> Sequence[NavNode]:
         return (
-            ui.routed_choices(
+            ui.choices(
                 ui.choice("First", key="first", description="First page"),
                 ui.choice("Unavailable", key="hidden", available=False),
                 key="jump",
-                route_id="jump",
+                on_change=RouteRef("jump"),
             ),
         )
 

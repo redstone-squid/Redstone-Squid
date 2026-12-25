@@ -20,12 +20,14 @@ from squid_ui.authoring.semantic import (
     FallbackContent,
     FormTrigger,
     Press,
+    RoutedSelection,
     Toggle,
 )
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.choices import SelectionWindow
+from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeTraits
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
@@ -43,6 +45,7 @@ from squid_ui.planning.offers.navigation import control_key, grouped_control_key
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, prepare_bindings
 from squid_ui.planning.semantic_index import SemanticGraph
+from squid_ui.routing import RouteRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,8 +83,12 @@ class ControlTable:
         for reference, unit in graph.units.items():
             if not isinstance(unit.value, Action | Choices | Toggle | FormTrigger | EntityPicker):
                 continue
-            if isinstance(unit.value, Action) and not isinstance(unit.value.destination, Press):
-                continue
+            match unit.value:
+                case Action(destination=RouteRef()) | Choices(selection=RoutedSelection()):
+                    # The host's router dispatches these, so there is nothing to rebind.
+                    continue
+                case _:
+                    pass
             parent = unit.parent
             while parent is not None:
                 ancestor = graph.units[parent]
@@ -167,8 +174,10 @@ class DetachedPage[BodyT: scene.Body]:
                             bindings[key] = action_binding(key, label, press)
                         case Toggle() as toggle:
                             bindings[key] = toggle_binding(key, toggle, slot.toggle_label)
-                        case Choices() as choices:
-                            bindings[key] = choice_binding(key, choices, slot.window, guard_path=slot.guard_path)
+                        case Choices(selection=Controlled() as selection) as choices:
+                            bindings[key] = choice_binding(
+                                key, choices, selection, slot.window, guard_path=slot.guard_path
+                            )
                         case EntityPicker() as picker:
                             bindings[key] = entity_binding(key, picker, fallback=slot.entity_fallback)
                         case FormTrigger() as trigger:

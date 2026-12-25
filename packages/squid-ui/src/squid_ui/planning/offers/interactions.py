@@ -366,6 +366,7 @@ def _navigation_offers[RenderTargetT](
 @dataclass(frozen=True, slots=True)
 class _ChoiceMenu:
     menu: sem.Choices[Any]
+    selection: sem.ChoiceOwnership[Any]
     key: str
     select: SelectRealization
     reference: SemanticRef
@@ -380,7 +381,7 @@ class _ChoiceMenu:
         self, options: tuple[controls.Option, ...], rows: tuple[ReferencedText, ...] | None = None
     ) -> BoundFragment[Realization]:
         # A single pick always replaces the previous pick, even on a different page.
-        selected = self.menu.selection.value if self.menu.retained and self.menu.maximum > 1 else ()
+        selected = self.selection.value if self.menu.retained and self.menu.maximum > 1 else ()
         window = SelectionWindow(frozenset(option.value for option in options))
         low, high = window.bounds(selected, self.menu.minimum, self.menu.maximum)
         blocked = high < max(1, low)
@@ -413,7 +414,7 @@ class _ChoiceMenu:
             disabled=self.select.node.disabled or blocked,
         )
         return BoundFragment(
-            replace(self.select, node=node, summaries=rows), choice_binding(self.key, self.menu, window)
+            replace(self.select, node=node, summaries=rows), choice_binding(self.key, self.menu, self.selection, window)
         )
 
 
@@ -446,8 +447,10 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     refs = graph.children[occurrence.reference]
     key = control_key(replace(occurrence, reference=refs[-1]), consume=context.work.consume)
     payload, _ = choice_select(menu, key, context, reference=refs[-1])
+    selection = menu.selection
+    assert not isinstance(selection, sem.RoutedSelection), "ChoiceWindow accepts only callbacks"
     fitted = _ChoiceMenu(
-        menu, key, payload, refs[-1], scope.policy.disabled_controls, context.chrome, context.localization
+        menu, selection, key, payload, refs[-1], scope.policy.disabled_controls, context.chrome, context.localization
     )
     count = len(payload.node.options)
     pager = f"{key}.windows.{content_fingerprint(option.value for option in payload.node.options)}"
@@ -723,9 +726,7 @@ def _entity_picker_offers[RenderTargetT](
     return (native, fallback)
 
 
-def _choices_offers[RenderTargetT](
-    scope: OfferScope[RenderTargetT], value: sem.Choices[Any] | sem.RoutedChoices
-) -> Offers[RenderTargetT]:
+def _choices_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Choices[Any]) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
     key = control_key(occurrence, consume=context.work.consume)
@@ -736,7 +737,7 @@ def _choices_offers[RenderTargetT](
     offer = RealizationOffer[RenderTargetT, Realization](
         occurrence, "select", payload, interaction=True, binding=binding
     )
-    if isinstance(value, sem.Choices) and value.maximum == 1 and options:
+    if binding is not None and value.maximum == 1 and options:
 
         def fragment(start: int, end: int) -> SelectRealization:
             # An unavailable selection belongs to the whole menu, independent of the page.

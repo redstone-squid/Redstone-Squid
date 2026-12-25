@@ -26,7 +26,7 @@ from squid_ui.authoring.semantic import (
     NavigationDisplay,
     NavOption,
     Press,
-    RoutedChoices,
+    RoutedSelection,
     Toggle,
     Tone,
 )
@@ -362,7 +362,7 @@ def choices[ContextT = object](
     *entries: Conditional[Choice] | Conditional[ChoiceRow],
     key: str,
     selection: tuple[str, ...] | None = None,
-    on_change: CommandLike[ChoiceEvent[ContextT]],
+    on_change: CommandLike[ChoiceEvent[ContextT]] | RouteRef,
     minimum: int = 1,
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
@@ -374,6 +374,9 @@ def choices[ContextT = object](
     Pass `choice_row` entries instead when position matters, such as a seat map: targets
     then prefer buttons laid out in those rows. With ``on_change`` alone the selection
     stays empty, so each pick acts as a command.
+
+    ``on_change`` can also be ``endpoint.to(...)``, whose handler reads the picked keys from
+    the interaction. Such a menu must fit the target's option limit, because it has no pages.
     """
     collected = _collect(entries, (Choice, ChoiceRow))
     rows = tuple(entry for entry in collected if isinstance(entry, ChoiceRow))
@@ -384,7 +387,9 @@ def choices[ContextT = object](
     return Choices(
         key,
         flat,
-        Controlled.bind(selection or (), on_change),
+        RoutedSelection(selection or (), on_change)
+        if isinstance(on_change, RouteRef)
+        else Controlled.bind(selection or (), on_change),
         minimum,
         maximum,
         flexibility,
@@ -472,30 +477,6 @@ def _stars(point: int, maximum: int) -> str:
     star strings is unreadable, so the number speaks for itself.
     """
     return "\N{BLACK STAR}" * point if maximum <= 5 else str(point)
-
-
-def routed_choices(
-    *entries: Conditional[Choice],
-    route_id: str,
-    key: str,
-    placeholder: TextLike | None = None,
-    minimum: int = 1,
-    maximum: int = 1,
-    available: bool = True,
-    selected: tuple[str, ...] = (),
-) -> RoutedChoices:
-    """A stateless string picker dispatched by ``route_id`` with selected choice keys."""
-    placeholder = None if placeholder is None else Text(placeholder)
-    return RoutedChoices(
-        key,
-        _collect(entries, (Choice,)),
-        route_id,
-        placeholder,
-        minimum,
-        maximum,
-        available,
-        selected,
-    )
 
 
 def nav_option(label: TextLike, *, key: str, available: bool = True) -> NavOption:

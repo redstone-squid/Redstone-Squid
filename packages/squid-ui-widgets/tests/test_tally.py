@@ -8,6 +8,7 @@ import squid_ui as ui
 import squid_ui.ext.discord
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord import scene as discord_scene
+from squid_ui.routing import RouteRef
 from squid_ui.selectors import query, select
 
 OPTIONS = (
@@ -61,7 +62,7 @@ def test_mounted_tally_inherits_select_adaptation_for_many_options() -> None:
 
 def test_routed_tally_uses_one_restart_surviving_selection_route() -> None:
     result = ui.planning.plan(
-        widgets.tally(OPTIONS, key="vote", route_id="poll:vote"),
+        widgets.tally(OPTIONS, key="vote", on_vote=RouteRef("poll:vote")),
         target=squid_ui.ext.discord.DISCORD_V2_DPY27,
     )
     picker = query(result.scene, select(discord_scene.RoutedSelect)).all()[0].node
@@ -71,12 +72,8 @@ def test_routed_tally_uses_one_restart_surviving_selection_route() -> None:
 
 
 def test_tally_rejects_invalid_inputs() -> None:
-    async def vote(_event: ui.ChoiceEvent) -> None: ...
-
     with pytest.raises(ValueError, match="at least one option"):
         widgets.tally((), key="vote")
-    with pytest.raises(ValueError, match="on_vote or route_id"):
-        widgets.tally(OPTIONS, key="vote", on_vote=vote, route_id="poll:vote")
     with pytest.raises(ValueError, match="at least every option count"):
         widgets.tally(OPTIONS, key="vote", total=2)
 

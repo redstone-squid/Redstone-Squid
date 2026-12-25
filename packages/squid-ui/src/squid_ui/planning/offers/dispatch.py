@@ -150,7 +150,7 @@ def _dispatch[RenderTargetT](
             return _choice_rows_offers(scope, value)
         case sem.EntityPicker():
             return _entity_picker_offers(scope, value)
-        case sem.Choices() | sem.RoutedChoices():
+        case sem.Choices():
             return _choices_offers(scope, value)
         case sem.Action() | sem.Link() | sem.FormTrigger() | sem.Toggle():
             return action_control_offers(scope, value)

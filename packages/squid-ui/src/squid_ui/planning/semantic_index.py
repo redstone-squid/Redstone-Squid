@@ -20,6 +20,7 @@ from squid_ui.authoring.presentations import (
 )
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeValue
 from squid_ui.planning.interaction_handlers import ChoiceCommit, ChooseChoice
 from squid_ui.planning.interaction_semantics import (
@@ -203,7 +204,6 @@ def _key(value: object) -> str | None:
             | sem.Details()
             | sem.Items()
             | sem.Toggle()
-            | sem.RoutedChoices()
             | sem.Paginated()
             | adaptations.Paged()
             | sem.Download()
@@ -303,10 +303,10 @@ def semantic_graph[RenderTargetT, ContextT](
                 # Every Wrapper and Container subclass is a member of the closed SemanticValue.
                 root = add(cast(SemanticValue[RenderTargetT, ContextT], value), path, parent, atomic=False)
                 visit(value.node, root, 0)
-            case sem.Choices(rows=rows) if rows:
+            case sem.Choices(rows=rows, selection=Controlled() as selection) if rows:
                 root = add(value, path, parent, atomic=False)
-                previous = set(value.selection.value)
-                commit = ChoiceCommit(value.selection)
+                previous = set(selection.value)
+                commit = ChoiceCommit(selection)
                 for i, row in enumerate(rows):
                     # A press may only lead to a selection within the declared bounds.
                     controls = tuple(
@@ -321,7 +321,7 @@ def semantic_graph[RenderTargetT, ContextT](
                                     root.keys,
                                     selected=choice.key in previous if value.retained else None,
                                 ),
-                                value.selection.policy,
+                                selection.policy,
                             ),
                             tone=choice.tone,
                             emoji=choice.emoji,

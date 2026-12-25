@@ -94,8 +94,7 @@ class _PaginationRealization[R]:
         result: list[CandidateComposition[R, Realization]] = []
         for index, node in enumerate(document.children):
             if not self.disabled_controls and (
-                controls.unavailable_command(node)
-                or (isinstance(node, sem.Choices | sem.RoutedChoices) and not node.available)
+                controls.unavailable_command(node) or (isinstance(node, sem.Choices) and not node.available)
             ):
                 continue
             identity = OccurrenceId(
@@ -179,7 +178,7 @@ def navigation_candidate[R](
             disabled=not node.available,
             emoji=node.emoji,
         )
-    elif isinstance(node, sem.Choices | sem.RoutedChoices):
+    elif isinstance(node, sem.Choices):
         menu, binding = choice_select(node, node.key, context, navigation=True, reference=occurrence.reference)
         if not menu.node.options and menu.summaries:
             payload = TextSequenceRealization(menu.summaries)

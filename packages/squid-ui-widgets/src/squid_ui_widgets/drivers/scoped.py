@@ -14,7 +14,6 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     List,
     Paginated,
-    RoutedChoices,
     Tone,
 )
 from squid_ui.content.text import TextLike
@@ -130,7 +129,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         placeholder: TextLike | None = None,
         available: bool = True,
         navigation: bool = False,
-    ) -> Choices[ContextT] | RoutedChoices:
+    ) -> Choices[ContextT]:
         """Delegate child choices through namespaced action and control keys."""
         return self.parent.choices(
             entries,

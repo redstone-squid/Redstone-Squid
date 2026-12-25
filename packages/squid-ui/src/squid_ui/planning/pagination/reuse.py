@@ -91,6 +91,8 @@ class AllocationMatch:
                 | (sem.Choices(selection=before), sem.Choices(selection=after))
                 | (sem.EntityPicker(selection=before), sem.EntityPicker(selection=after))
             ):
+                if isinstance(before, sem.RoutedSelection) or isinstance(after, sem.RoutedSelection):
+                    return left == right
                 if before.policy != after.policy:
                     return False
                 if before.on_change is not after.on_change:

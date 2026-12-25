@@ -14,7 +14,6 @@ from squid_ui.authoring.semantic import (
     LayoutNode,
     List,
     Paginated,
-    RoutedChoices,
     Tone,
 )
 from squid_ui.chrome import Chrome
@@ -147,7 +146,7 @@ class MachineControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obj
         placeholder: TextLike | None = None,
         available: bool = True,
         navigation: bool = False,
-    ) -> Choices[ContextT] | RoutedChoices: ...
+    ) -> Choices[ContextT]: ...
 
     def form(
         self,

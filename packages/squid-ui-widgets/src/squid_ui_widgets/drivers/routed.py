@@ -7,12 +7,12 @@ from typing import Any
 from squid_ui.authoring.semantic import (
     Action,
     Choice,
+    Choices,
     DocumentLike,
     Emphasis,
     LayoutNode,
     List,
     Paginated,
-    RoutedChoices,
     Tone,
 )
 from squid_ui.chrome import Chrome
@@ -20,7 +20,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     action,
-    routed_choices,
+    choices,
 )
 from squid_ui.interactions.forms import FormLike
 from squid_ui.pages import RoutedPage
@@ -135,15 +135,15 @@ class _RoutedControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         placeholder: TextLike | None = None,
         available: bool = True,
         navigation: bool = False,
-    ) -> RoutedChoices:
+    ) -> Choices[Any]:
         """Encode an input-phase route for a choice control."""
         del navigation
         route_id = self.route(TransitionRoute(action_name, self.current, "input"))
-        return routed_choices(
+        return choices(
             *entries,
-            route_id=route_id,
+            on_change=RouteRef(route_id),
             key=key,
-            selected=selected,
+            selection=selected,
             placeholder=placeholder,
             minimum=minimum,
             maximum=maximum,

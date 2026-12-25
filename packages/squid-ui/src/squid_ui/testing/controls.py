@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from squid_ui._placements import PlacementScopes
-from squid_ui.authoring.semantic import Action, Choices, FormTrigger
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger, RoutedSelection
 from squid_ui.interactions import ActionResponder, ChoiceEvent
 from squid_ui.interactions.scope import InteractionScope
 from squid_ui.runtime.definition import AnyComponent
@@ -52,6 +52,9 @@ async def choose(
 ) -> None:
     """Directly invoke a picker's change handler with the selected keys, without dispatch."""
     picker, scope = _render_control(component, Choices, key)
+    if isinstance(picker.selection, RoutedSelection):
+        message = f"choices {key!r} submit to a route and have no callback"
+        raise TypeError(message)
     event = selection_event(*values, actor=actor, responder=responder)
     await scope.invoke(picker.selection.on_change, ChoiceEvent.from_selection(event, picker.selection.value, values))
 

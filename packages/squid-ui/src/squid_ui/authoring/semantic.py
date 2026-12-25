@@ -807,6 +807,14 @@ def _validate_choices(choices: tuple[Choice, ...], selected: tuple[str, ...], mi
 
 
 @dataclass(frozen=True, slots=True)
+class RoutedSelection:
+    """Submit the picked keys to a route. ``value`` marks the options shown as selected."""
+
+    value: tuple[str, ...]
+    route: RouteRef
+
+
+@dataclass(frozen=True, slots=True)
 class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """Let the reader select between minimum and maximum options.
 
@@ -822,7 +830,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     key: str
     choices: tuple[Choice, ...]
-    selection: ChoiceOwnership[ContextT]
+    selection: ChoiceOwnership[ContextT] | RoutedSelection
     minimum: int = 1
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
@@ -835,6 +843,9 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     def __post_init__(self) -> None:
         if self.rows and tuple(choice for row in self.rows for choice in row.choices) != self.choices:
             message = "Choices.rows must hold exactly the choices, in order"
+            raise ValueError(message)
+        if self.rows and isinstance(self.selection, RoutedSelection):
+            message = "choices that submit to a route cannot be arranged in rows"
             raise ValueError(message)
         _validate_choices(self.choices, self.selection.value, self.minimum, self.maximum)
 
@@ -877,8 +888,13 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
             message = "a choice window needs a menu following its optional bullet list"
             raise ValueError(message)
         menu = self.children[-1]
-        if menu.rows or not menu.choices or any(not choice.available for choice in menu.choices):
-            message = "windowed choices require a flat menu of available options"
+        if (
+            isinstance(menu.selection, RoutedSelection)
+            or menu.rows
+            or not menu.choices
+            or any(not choice.available for choice in menu.choices)
+        ):
+            message = "windowed choices require a flat menu of available options with a callback"
             raise ValueError(message)
         if not menu.retained and menu.minimum > 1:
             message = "windowed commands must allow a single pick on the last page"
@@ -922,25 +938,6 @@ class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
         if any(not self.entity_type.supports(choice.ref.kind) for choice in self.choices):
             message = f"fallback choice is incompatible with {self.entity_type.value} entity picker"
             raise ValueError(message)
-
-
-@dataclass(frozen=True, slots=True)
-class RoutedChoices(Adaptable[RenderTarget]):
-    """An explicitly stateless picker whose values are submitted to one route."""
-
-    STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
-
-    key: str
-    choices: tuple[Choice, ...]
-    route_id: str
-    placeholder: TextLike | None = None
-    minimum: int = 1
-    maximum: int = 1
-    available: bool = True
-    selected: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        _validate_choices(self.choices, self.selected, self.minimum, self.maximum)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1049,7 +1046,6 @@ type SemanticLeaf[ContextT = object] = (
     | FormTrigger[ContextT]
     | Choices[ContextT]
     | EntityPicker[ContextT]
-    | RoutedChoices
 )
 """Portable nodes indexed as a single unit. Choices with explicit rows expand into controls."""
 
@@ -1362,7 +1358,7 @@ __all__ = [
     "Press",
     "ProgressBar",
     "Quote",
-    "RoutedChoices",
+    "RoutedSelection",
     "Section",
     "SemanticNode",
     "Stack",

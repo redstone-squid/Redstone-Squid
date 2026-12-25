@@ -100,7 +100,7 @@ def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection(
         return f"pick:{len(routes)}"
 
     rendered = widgets.RouteDriver(route).render(pattern, pattern.initial_state)
-    assert query(index_tree(rendered), "RoutedChoices").exists()
+    assert query(index_tree(rendered), "Choices").exists()
     selection = next(request for request in routes if request.action.startswith("select_window:roles:"))
     assert selection.phase == "input"
 

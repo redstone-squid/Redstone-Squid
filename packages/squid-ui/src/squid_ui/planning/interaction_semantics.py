@@ -39,7 +39,6 @@ type Interaction[ContextT] = (
     | sem.Link
     | sem.Choices[ContextT]
     | sem.EntityPicker[ContextT]
-    | sem.RoutedChoices
     | sem.FormTrigger[ContextT]
     | sem.Toggle[ContextT]
     | NavigationChoice[ContextT]
@@ -129,16 +128,6 @@ def interaction_changes[ContextT](
                 ("minimum", other is None or source.minimum != other.minimum),
                 ("maximum", other is None or source.maximum != other.maximum),
                 ("conversation_types", other is None or source.conversation_types != other.conversation_types),
-            )
-        case sem.RoutedChoices():
-            other = target if isinstance(target, sem.RoutedChoices) else None
-            changes = (
-                ("choices", other is None or source.choices != other.choices),
-                ("route_id", other is None or source.route_id != other.route_id),
-                ("minimum", other is None or source.minimum != other.minimum),
-                ("maximum", other is None or source.maximum != other.maximum),
-                ("available", other is None or source.available != other.available),
-                ("selected", other is None or source.selected != other.selected),
             )
         case sem.FormTrigger():
             other = target if isinstance(target, sem.FormTrigger) else None

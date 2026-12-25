@@ -53,7 +53,6 @@ def interaction[RenderTargetT, ContextT](value: SemanticValue[RenderTargetT, Con
             | DisclosureToggle()
             | ItemSummary()
             | ItemBack()
-            | sem.RoutedChoices()
         ):
             return value
         case _:

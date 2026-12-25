@@ -147,7 +147,7 @@ class NavigationContext:
     def next(self, label: TextLike | None = None) -> sem.Action:
         return self._step(label or self.state.next_label, self.on_next, self.state.next_key, self.has_next)
 
-    def select(self) -> sem.Choices | sem.RoutedChoices | None:
+    def select(self) -> sem.Choices | None:
         """Offer a representative set of destinations within the target's menu limit."""
         state, seek = self.state, self.on_seek
         if seek is None or state.index is None or state.extent is None or state.extent < 2 or state.page_option is None:
@@ -155,23 +155,15 @@ class NavigationContext:
         label = state.page_option
         choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
         placeholder = state.seek_label or None
-        return (
-            sem.RoutedChoices(
-                state.seek_key,
-                choices,
-                seek,
-                placeholder=placeholder,
-                selected=(str(state.index),),
-                available=self.available,
-            )
+        current = (str(state.index),)
+        return sem.Choices(
+            state.seek_key,
+            choices,
+            sem.RoutedSelection(current, RouteRef(seek))
             if isinstance(seek, str)
-            else sem.Choices(
-                state.seek_key,
-                choices,
-                selection=Controlled((str(state.index),), SeekPageSelection(seek), CommandPolicy(NAVIGATION_MODE)),
-                placeholder=placeholder,
-                available=self.available,
-            )
+            else Controlled(current, SeekPageSelection(seek), CommandPolicy(NAVIGATION_MODE)),
+            placeholder=placeholder,
+            available=self.available,
         )
 
     def render(self, factory: NavFactory) -> Sequence[NavNode]:
