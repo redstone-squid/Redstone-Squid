@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
-from typing import Any
+from typing import Any, Self
 from typing import cast as type_cast
 from uuid import UUID
 
@@ -51,6 +51,7 @@ from squid.core.notifications.domain import (
     NotifiedBuild,
     NotifiedEntry,
     PendingNotificationDelivery,
+    RecordSubscriptionFilter,
     SubscriptionKind,
     SubscriptionTarget,
 )
@@ -985,9 +986,12 @@ class PostgresNotificationRepository:
         changes = _record_changes(event.payload)
         records = await self._record_facts(session, {change.title_id for change in changes})
         release_ids = {id_ for change in changes for id_ in change.releases or ()}
-        versions = {
-            version.id: version for version in await session.scalars(select(Version).where(Version.id.in_(release_ids)))
-        }
+        versions: dict[int, Version] = {}
+        if release_ids:
+            versions = {
+                version.id: version
+                for version in await session.scalars(select(Version).where(Version.id.in_(release_ids)))
+            }
         aliases = await _release_aliases(session, release_ids)
         gains: dict[int, dict[int, _RecordGain]] = defaultdict(dict)
         gained_scopes: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
@@ -1022,7 +1026,13 @@ class PostgresNotificationRepository:
                     (change.title_id, facts.criterion, facts.category, scope) for scope in (change.releases or (None,))
                 )
         grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
-        recipients_by_build = await self._record_gain_recipients(session, grouped)
+        if not grouped and not retired:
+            return
+        retirements = list(retired.values())
+        affected = set(grouped)
+        affected.update(build_id for _, previous in retirements for build_id in previous)
+        filters = await _RecordFilters.load(session, affected)
+        recipients_by_build = await self._record_gain_recipients(session, grouped, filters)
         candidates: list[NotificationCandidate] = []
         holders = await PostgresBuildRepository(self._active_session).get_many(sorted(recipients_by_build))
         snapshots = {
@@ -1053,8 +1063,8 @@ class PostgresNotificationRepository:
                 )
                 for account_id, follows in recipients_by_build[build_id].items()
             )
-        retirements = list(retired.values())
-        for account_id, (follows, followed) in (await self._retirement_recipients(session, retirements)).items():
+        retired_recipients = await self._retirement_recipients(session, retirements, filters)
+        for account_id, (follows, followed) in retired_recipients.items():
             candidates.append(
                 NotificationCandidate(
                     account_id=account_id,
@@ -1093,7 +1103,7 @@ class PostgresNotificationRepository:
         return facts
 
     async def _retirement_recipients(
-        self, session: AsyncSession, retired: Sequence[tuple[_RecordGain, tuple[int, ...]]]
+        self, session: AsyncSession, retired: Sequence[tuple[_RecordGain, tuple[int, ...]]], filters: _RecordFilters
     ) -> dict[int, tuple[set[int], list[_RecordGain]]]:
         """Collect each follower of a retired record, with the follows and records that matched.
 
@@ -1124,29 +1134,10 @@ class PostgresNotificationRepository:
         for account_id, record_id, scope, subscription_id in exact:
             if record_id is not None and scope in by_id[record_id].version_keys:
                 add(account_id, subscription_id, by_id[record_id])
-        filters = (
-            await session.execute(
-                select(
-                    NotificationSubscription.account_id,
-                    NotificationSubscription.record_filter,
-                    NotificationSubscription.id,
-                ).where(
-                    NotificationSubscription.kind == SubscriptionKind.RECORD_FILTER,
-                    NotificationSubscription.enabled.is_(True),
-                )
-            )
-        ).all()
-        if filters:
-            tags = await _build_tags(session, {build_id for _record, previous in retired for build_id in previous})
-            for account_id, record_filter, subscription_id in filters:
-                if record_filter is None:
-                    continue
-                for record, previous in retired:
-                    if any(
-                        record_filter.matches(record.category, record.criterion, record.version_keys, tags[build_id])
-                        for build_id in previous
-                    ):
-                        add(account_id, subscription_id, record)
+        for account_id, criteria, subscription_id in filters.subscriptions:
+            for record, previous in retired:
+                if any(filters.matches(criteria, record, build_id) for build_id in previous):
+                    add(account_id, subscription_id, record)
         return recipients
 
     async def _insert_candidates(
@@ -1299,6 +1290,7 @@ class PostgresNotificationRepository:
     async def _record_gain_recipients(
         session: AsyncSession,
         gains: dict[int, tuple[_RecordGain, ...]],
+        filters: _RecordFilters,
     ) -> dict[int, dict[int, set[int] | None]]:
         """Collect matching follows per build and recipient, using None for credited creators.
 
@@ -1312,101 +1304,106 @@ class PostgresNotificationRepository:
         credits = func.build_credit_accounts().table_valued("build_id", "position", "account_id", "name", "role")
         creator_rows = (
             await session.execute(
-                select(credits.c.build_id, Account.id, Account.public_account_id)
+                select(credits.c.build_id, Account.id)
                 .select_from(credits)
                 .join(Account, Account.id == credits.c.account_id)
                 .where(credits.c.build_id.in_(build_ids))
             )
         ).all()
-        for build_id, account_id, _ in creator_rows:
+        for build_id, account_id in creator_rows:
             recipients[build_id][account_id] = None
         visible = attributed_credits()
-        public_account_ids: dict[int, set[UUID]] = defaultdict(set)
+        builds_by_creator: dict[UUID, set[int]] = defaultdict(set)
         for build_id, public_id in await session.execute(
             select(visible.c.build_id, Account.public_account_id)
             .join(Account, Account.id == visible.c.account_id)
             .where(visible.c.build_id.in_(build_ids))
             .distinct()
         ):
-            public_account_ids[build_id].add(public_id)
+            builds_by_creator[public_id].add(build_id)
 
-        relevant_creators: set[UUID] = set().union(*public_account_ids.values())
-        relevant_records = {gain.record_id for build_gains in gains.values() for gain in build_gains}
-        exact_subscriptions = (
-            await session.execute(
-                select(
-                    NotificationSubscription.account_id,
-                    NotificationSubscription.creator_id,
-                    NotificationSubscription.record_id,
-                    NotificationSubscription.record_scope,
-                    NotificationSubscription.id,
-                ).where(
-                    or_(
-                        NotificationSubscription.creator_id.in_(relevant_creators),
-                        NotificationSubscription.record_id.in_(relevant_records),
-                    ),
-                    NotificationSubscription.enabled.is_(True),
-                )
+        builds_by_scope: dict[tuple[int, str], set[int]] = defaultdict(set)
+        for build_id, build_gains in gains.items():
+            for gain in build_gains:
+                for scope in gain.version_keys:
+                    builds_by_scope[gain.record_id, scope].add(build_id)
+
+        exact_subscriptions = await session.execute(
+            select(
+                NotificationSubscription.account_id,
+                NotificationSubscription.creator_id,
+                NotificationSubscription.record_id,
+                NotificationSubscription.record_scope,
+                NotificationSubscription.id,
+            ).where(
+                or_(
+                    NotificationSubscription.creator_id.in_(builds_by_creator),
+                    NotificationSubscription.record_id.in_({key for key, _ in builds_by_scope}),
+                ),
+                NotificationSubscription.enabled.is_(True),
             )
-        ).all()
-        for account_id, creator_id, record_id, scope, subscription_id in exact_subscriptions:
-            for build_id, build_gains in gains.items():
-                if creator_id in public_account_ids[build_id] or any(
-                    gain.record_id == record_id and scope in gain.version_keys for gain in build_gains
-                ):
-                    follows = recipients[build_id].setdefault(account_id, set())
-                    if follows is not None:
-                        follows.add(subscription_id)
-
-        filter_rows = (
-            await session.execute(
-                select(
-                    NotificationSubscription.account_id,
-                    NotificationSubscription.record_filter,
-                    NotificationSubscription.id,
-                ).where(
-                    NotificationSubscription.kind == SubscriptionKind.RECORD_FILTER,
-                    NotificationSubscription.enabled.is_(True),
-                )
-            )
-        ).all()
-        tags_by_build = await _build_tags(session, build_ids)
-        for account_id, raw_filter, subscription_id in filter_rows:
-            if raw_filter is None:
-                continue
-            record_filter = raw_filter
-            for build_id, build_gains in gains.items():
-                if any(
-                    record_filter.matches(gain.category, gain.criterion, gain.version_keys, tags_by_build[build_id])
-                    for gain in build_gains
-                ):
-                    follows = recipients[build_id].setdefault(account_id, set())
-                    if follows is not None:
-                        follows.add(subscription_id)
-        return recipients
-
-
-async def _build_tags(
-    session: AsyncSession, build_ids: set[int]
-) -> defaultdict[int, dict[int, Decimal | str | bool | None]]:
-    """Each build's tag values by tag ID; a tag without a value maps to None."""
-    tags_by_build: defaultdict[int, dict[int, Decimal | str | bool | None]] = defaultdict(dict)
-    if not build_ids:
-        return tags_by_build
-    assignments = await session.execute(
-        select(
-            TagAssignment.build_id,
-            TagAssignment.tag_id,
-            TagAssignment.numeric_value,
-            TagAssignment.text_value,
-            TagAssignment.boolean_value,
-        ).where(TagAssignment.build_id.in_(build_ids))
-    )
-    for build_id, tag_id, numeric, text_value, boolean in assignments:
-        tags_by_build[build_id][tag_id] = (
-            numeric if numeric is not None else text_value if text_value is not None else boolean
         )
-    return tags_by_build
+        for account_id, creator_id, record_id, scope, subscription_id in exact_subscriptions:
+            if creator_id is not None:
+                matching = builds_by_creator[creator_id]
+            elif record_id is not None and scope is not None:
+                matching = builds_by_scope[record_id, scope]
+            else:
+                continue
+            for build_id in matching:
+                follows = recipients[build_id].setdefault(account_id, set())
+                if follows is not None:
+                    follows.add(subscription_id)
+
+        for account_id, criteria, subscription_id in filters.subscriptions:
+            for build_id, build_gains in gains.items():
+                if any(filters.matches(criteria, gain, build_id) for gain in build_gains):
+                    follows = recipients[build_id].setdefault(account_id, set())
+                    if follows is not None:
+                        follows.add(subscription_id)
+        return {key: accounts for key, accounts in recipients.items() if accounts}
+
+
+@dataclass(frozen=True, slots=True)
+class _RecordFilters:
+    """Enabled filter subscriptions and their tag values for one record publication."""
+
+    subscriptions: list[tuple[int, RecordSubscriptionFilter, int]]
+    tags: dict[int, dict[int, Decimal | str | bool | None]]
+
+    @classmethod
+    async def load(cls, session: AsyncSession, build_ids: set[int]) -> Self:
+        rows = await session.execute(
+            select(
+                NotificationSubscription.account_id,
+                NotificationSubscription.record_filter,
+                NotificationSubscription.id,
+            ).where(
+                NotificationSubscription.kind == SubscriptionKind.RECORD_FILTER,
+                NotificationSubscription.enabled.is_(True),
+            )
+        )
+        subscriptions = [(account, criteria, key) for account, criteria, key in rows if criteria is not None]
+        tag_ids = {predicate.tag_id for _, criteria, _ in subscriptions for predicate in criteria.tags}
+        tags: dict[int, dict[int, Decimal | str | bool | None]] = defaultdict(dict)
+        if tag_ids and build_ids:
+            assignments = await session.execute(
+                select(
+                    TagAssignment.build_id,
+                    TagAssignment.tag_id,
+                    TagAssignment.numeric_value,
+                    TagAssignment.text_value,
+                    TagAssignment.boolean_value,
+                ).where(TagAssignment.build_id.in_(build_ids), TagAssignment.tag_id.in_(tag_ids))
+            )
+            for build_id, tag_id, numeric, text_value, boolean in assignments:
+                tags[build_id][tag_id] = (
+                    numeric if numeric is not None else text_value if text_value is not None else boolean
+                )
+        return cls(subscriptions, tags)
+
+    def matches(self, criteria: RecordSubscriptionFilter, record: _RecordGain, build_id: int) -> bool:
+        return criteria.matches(record.category, record.criterion, record.version_keys, self.tags[build_id])
 
 
 @dataclass(frozen=True, slots=True)
