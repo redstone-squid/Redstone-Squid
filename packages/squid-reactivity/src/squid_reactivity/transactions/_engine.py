@@ -363,7 +363,7 @@ class _TransactionEngine:
     def require_version(self, cell: _Cell[Any], version: int) -> None:
         existing = self.preconditions.get(cell)
         if existing is not None and existing != version:
-            detail = ConflictDetail(cell.label, existing, version)
+            detail = ConflictDetail(cell.target_id, existing, version)
             raise ReactiveConflictError(detail, "incompatible inverse preconditions")
         self.preconditions[cell] = version
 
@@ -453,7 +453,7 @@ class _TransactionEngine:
         for cell, version in required.items():
             if cell.version == version:
                 continue
-            detail = ConflictDetail(cell.label, version, cell.version)
+            detail = ConflictDetail(cell.target_id, version, cell.version)
             message = (
                 f"{cell.label} changed while this transaction was running: expected version "
                 f"{version}, found {cell.version}. Nothing was published."

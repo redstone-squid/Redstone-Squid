@@ -98,7 +98,7 @@ class CellAddress:
                 try:
                     subscription.callback(self)
                 except Exception:
-                    _logger.exception("reactive subscriber failed for %s", self)
+                    _logger.exception("reactive subscriber failed for %s", self._trace_label)
 
 
 @dataclass(eq=False, slots=True, weakref_slot=True)
@@ -149,8 +149,8 @@ class _Cell[ValueT](_ReactiveSource):
 
     @property
     def label(self) -> str:
-        """Return the readable address, or an opaque slot ID for an unaddressed cell."""
-        return self.target_id if self.address is None else str(self.address)
+        """Name the field without formatting its owner or the values it holds."""
+        return self.target_id if self.address is None else self.address._trace_label
 
     def read(self) -> ValueT | _Missing:
         """Return the value this reader should see, staged write included, and record it."""
