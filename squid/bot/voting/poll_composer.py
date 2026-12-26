@@ -175,6 +175,13 @@ class PollDraft:
     def __post_init__(self) -> None:
         object.__setattr__(self, "question", self.question.replace("\\n", "\n").strip())
 
+    @staticmethod
+    def _parse_duration(value: str) -> int:
+        try:
+            return parse_poll_duration(value)
+        except InvalidVoteConfigurationError as error:
+            raise ui.forms.FormValueError(error.message) from error
+
     def form(self, *, allow_network: bool) -> ui.forms.FormSpec[Request[Any, Any]]:
         """Describe the poll's one form, filled in with this draft."""
         try:
@@ -198,7 +205,7 @@ class PollDraft:
                 key="duration",
                 label=tr(t"poll-form-duration = Voting time"),
                 description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
-                parser=parse_poll_duration,
+                parser=self._parse_duration,
             ),
             ui.forms.ChoiceField(
                 key="visibility",
