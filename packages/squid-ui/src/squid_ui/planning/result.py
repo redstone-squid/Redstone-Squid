@@ -8,7 +8,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import cached_property
-from hashlib import sha256
 from typing import TYPE_CHECKING, Any, override
 
 from squid_ui.authoring.presentations import FidelityEffect
@@ -83,8 +82,7 @@ class SceneEncoding:
 
     @cached_property
     def _summary(self) -> tuple[str, int]:
-        data = Codec.dumps(self.scene).encode()
-        return sha256(data).hexdigest(), len(data)
+        return Codec.summary(self.scene)
 
     @property
     def cached_fingerprint(self) -> str | None:

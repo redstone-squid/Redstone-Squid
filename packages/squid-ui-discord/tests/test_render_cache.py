@@ -38,7 +38,7 @@ def test_v2_program_hits_return_fresh_discord_objects_and_skip_certified_audit(m
     monkeypatch.setattr(renderer_module, "conform", counted)
 
     first = renderer.draw(result.scene, plan=result)
-    second = renderer.draw(result.scene, plan=result)
+    second = renderer.draw(result.scene)
 
     assert isinstance(first.view, discord.ui.LayoutView)
     assert isinstance(second.view, discord.ui.LayoutView)

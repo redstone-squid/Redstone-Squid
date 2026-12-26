@@ -262,8 +262,14 @@ class Codec:
         return cls.from_dict(raw)
 
     @classmethod
+    def summary(cls, scene: Scene[Any]) -> tuple[str, int]:
+        """Return the scene's fingerprint and byte count from one wire encoding."""
+        data = cls.dumps(scene).encode()
+        return hashlib.blake2s(data, digest_size=16).hexdigest(), len(data)
+
+    @classmethod
     def fingerprint(cls, scene: Scene[Any]) -> str:
-        return hashlib.blake2s(cls.dumps(scene).encode(), digest_size=16).hexdigest()
+        return cls.summary(scene)[0]
 
     @classmethod
     def to_dict(cls, scene: Scene[Any]) -> dict[str, Any]:
