@@ -38,3 +38,4 @@
   <a href="/records?view=grid">Clear filters</a>
   <a href="/builds">Builds</a>
 </FilterBar>
+<div data-swap="results"></div>

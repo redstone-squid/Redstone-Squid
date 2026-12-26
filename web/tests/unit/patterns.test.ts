@@ -9,7 +9,6 @@ import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
 import ResultsView from "@/ui/patterns/ResultsView.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 import StepFlow from "@/ui/patterns/StepFlow.svelte";
-import { PAGE_SWAP } from "@/ui/lib/page-swap";
 import FilterBarHarness from "./fixtures/FilterBarHarness.svelte";
 import MediaHarness from "./fixtures/MediaHarness.svelte";
 
@@ -53,8 +52,10 @@ describe("FilterBar", () => {
 
   beforeEach(() => {
     history.replaceState(null, "", "/records");
+    const page = `<div data-filter-bar="records" data-filter-data='["Trapdoor"]'></div>
+      <div data-swap="results"></div>`;
     vi.stubGlobal("fetch", (url: URL) =>
-      Promise.resolve(Object.defineProperty(new Response(""), "url", { value: url.href })),
+      Promise.resolve(Object.defineProperty(new Response(page), "url", { value: url.href })),
     );
   });
 
@@ -95,21 +96,13 @@ describe("FilterBar", () => {
   it("swaps for links to the same page only, and hands back the new page's data", async () => {
     const onswap = vi.fn();
     render(FilterBarHarness, { onswap });
-    history.replaceState(null, "", "/records");
 
     await fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
     await waitFor(() => expect(location.search).toBe("?view=grid"));
+    expect(onswap).toHaveBeenLastCalledWith(new URL(location.href), ["Trapdoor"]);
     const other = new MouseEvent("click", { bubbles: true, cancelable: true });
     screen.getByRole("link", { name: "Builds" }).dispatchEvent(other);
     expect(other.defaultPrevented).toBe(false);
-
-    const next = new DOMParser().parseFromString(
-      `<div data-filter-bar="records" data-filter-data='["Trapdoor"]'></div>`,
-      "text/html",
-    );
-    const url = new URL("/records?door_type=Trapdoor", location.href);
-    window.dispatchEvent(new CustomEvent(PAGE_SWAP, { detail: { url, document: next } }));
-    expect(onswap).toHaveBeenCalledWith(url, ["Trapdoor"]);
   });
 });
 
