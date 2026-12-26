@@ -8,7 +8,7 @@
   import { cn } from "@/ui/cn";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
-  import type { ComboboxOption, FieldMessages } from "@/ui/forms/field";
+  import { isComposing, type ComboboxOption, type FieldMessages } from "./field";
   import FieldFrame from "./FieldFrame.svelte";
   import { QueryLoader } from "./query-loader.svelte";
   import { boxClass, boxInputClass, inputClass, popupOptionClass } from "./styles";
@@ -130,6 +130,16 @@
   function remove(item: string): void {
     changed(values.filter((other) => other !== item));
   }
+
+  function keydown(event: KeyboardEvent): void {
+    // bits-ui skips its own selection handler when ours cancels Enter.
+    if (isComposing(event)) {
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
+    if (multiple && event.key === "Backspace" && search === "" && values.length > 0)
+      remove(values.at(-1) ?? "");
+  }
 </script>
 
 {#snippet list()}
@@ -247,10 +257,7 @@
               search = event.currentTarget.value;
               filtering = true;
             }}
-            onkeydown={(event) => {
-              if (event.key === "Backspace" && search === "" && values.length > 0)
-                remove(values.at(-1) ?? "");
-            }}
+            onkeydown={keydown}
           >
             <!-- bits-ui fills the input with a picked item's label, which a multiple combobox
                  should clear instead, so the input shows our own search text. -->
@@ -287,6 +294,7 @@
             {placeholder}
             class={cn(boxInputClass, "px-3 py-2")}
             onclick={openList}
+            onkeydown={keydown}
             oninput={(event) => {
               search = event.currentTarget.value;
               filtering = true;

@@ -5,6 +5,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { onMount } from "svelte";
   import { cn } from "@/ui/cn";
+  import { isComposing } from "@/ui/forms/field";
   import { boxClass, boxInputClass } from "@/ui/forms/styles";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import type { OverlayTrigger, PickerItem, PickerSet } from "./props";
@@ -81,6 +82,7 @@
 
   // The links form one list: arrows step through it, and up from the first returns to the box.
   function step(event: KeyboardEvent): void {
+    if (isComposing(event)) return;
     const items = links();
     if (event.target === search) {
       if (event.key === "ArrowDown") items[0]?.focus();

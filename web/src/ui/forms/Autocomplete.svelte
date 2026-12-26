@@ -4,7 +4,12 @@
   import { onMount, tick } from "svelte";
   import { cn } from "@/ui/cn";
   import Spinner from "@/ui/feedback/Spinner.svelte";
-  import type { FieldMessages, SuggestionSource, Suggestions } from "@/ui/forms/field";
+  import {
+    isComposing,
+    type FieldMessages,
+    type SuggestionSource,
+    type Suggestions,
+  } from "./field";
   import FieldFrame from "./FieldFrame.svelte";
   import { QueryLoader } from "./query-loader.svelte";
   import { inputClass, popupOptionClass } from "./styles";
@@ -133,7 +138,7 @@
     active = -1;
   }
   async function keydown(event: KeyboardEvent): Promise<void> {
-    if (event.isComposing || composing) return;
+    if (isComposing(event) || composing) return;
     if (event.key === "Escape" && open) {
       event.preventDefault();
       dismissed = true;

@@ -2,6 +2,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
+  import { isComposing } from "@/ui/forms/field";
   import TextField from "@/ui/forms/TextField.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
   import type { OverlayTrigger } from "@/ui/overlays/props";
@@ -113,7 +114,9 @@
         autocomplete="off"
         spellcheck="false"
         onkeydown={(event) => {
-          if (event.key === "Enter") void confirm();
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          if (!isComposing(event)) void confirm();
         }}
       />
     {/if}

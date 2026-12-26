@@ -143,7 +143,12 @@
 
   // Up and down move between the field and the links below it.
   function navigate(event: KeyboardEvent): void {
-    if (root === undefined || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    if (
+      root === undefined ||
+      event.isComposing ||
+      (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+    )
+      return;
     const stops = [
       ...root.querySelectorAll<HTMLElement>("input[type=search], a[href], [data-palette-action]"),
     ];

@@ -5,7 +5,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
   import { cn } from "@/ui/cn";
-  import type { ChoiceOption, FieldMessages } from "@/ui/forms/field";
+  import { isComposing, type ChoiceOption, type FieldMessages } from "./field";
   import FieldGroup from "./FieldGroup.svelte";
   import FieldHelp from "./FieldHelp.svelte";
   import { boxClass, boxInputClass, checkboxClass } from "./styles";
@@ -100,7 +100,7 @@
   function pickFirst(event: KeyboardEvent): void {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (query.trim() === "") return;
+    if (isComposing(event) || query.trim() === "") return;
     const index = options.findIndex(
       (option) => option.disabled !== true && shown(option) && !isChecked(option.value),
     );

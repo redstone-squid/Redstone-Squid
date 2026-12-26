@@ -1,5 +1,12 @@
 import type { LucideIcon } from "@lucide/svelte";
 
+/** An input method owns these keys, including Enter while accepting a candidate. */
+export function isComposing(event: KeyboardEvent): boolean {
+  // Safari can send compositionend just before the confirming Enter, leaving only VK_PROCESSKEY.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated, unicorn/prefer-keyboard-event-key
+  return event.isComposing || (event.key === "Enter" && event.keyCode === 229);
+}
+
 /** The text and layout every field accepts. Optional fields pass `detail: "optional"`. */
 export type FieldMessages = {
   label: string;
