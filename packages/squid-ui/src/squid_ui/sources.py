@@ -92,6 +92,8 @@ class SourceCapabilities:
     count: CountPrecision = CountPrecision.NONE
     fixed_groups: bool = False
     prefetch: bool = False
+    optional_count: bool = False
+    """Allow a batch to omit its total when counting would exceed the query budget."""
 
     def group_count[T](self, batch: Batch[T], fetch_size: int) -> int | None:
         """Count declared groups, independently of target fit certification."""
@@ -149,7 +151,7 @@ class SourceCapabilities:
         if self.count is CountPrecision.NONE and batch.item_count is not None:
             message = "an uncountable source returned a total"
             raise ValueError(message)
-        if self.count is not CountPrecision.NONE and batch.item_count is None:
+        if self.count is not CountPrecision.NONE and not self.optional_count and batch.item_count is None:
             message = "a countable source omitted its total"
             raise ValueError(message)
         if (

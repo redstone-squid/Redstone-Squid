@@ -167,7 +167,7 @@ class BrowseSession[ItemT](Reactive):
             if policy.mode == "windows" or not caps.jumpable or (policy.mode == "auto" and not caps.fixed_groups):
                 message = "page controls require numbered pagination; use nav.steps for windows"
                 raise ValueError(message)
-            if policy.controls is nav.select and caps.count is not CountPrecision.EXACT:
+            if policy.controls is nav.select and (caps.count is not CountPrecision.EXACT or caps.optional_count):
                 message = "a page menu requires an exact total"
                 raise ValueError(message)
 
