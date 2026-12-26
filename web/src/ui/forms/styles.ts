@@ -11,7 +11,7 @@ const controlBorder = cn(
 /** A native input, select or textarea. Callers add the inline padding and `min-h-control`. */
 export const inputClass = cn(
   controlBorder,
-  "min-w-0 py-2 placeholder:text-fg-muted",
+  "min-w-0 py-1.5 placeholder:text-fg-muted",
   "hover:not-disabled:not-readonly:not-aria-invalid:border-fg-muted aria-invalid:border-danger",
   "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-fg-muted",
   "readonly:bg-surface-muted",
