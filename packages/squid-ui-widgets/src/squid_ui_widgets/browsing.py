@@ -263,17 +263,12 @@ class BrowseSession[ItemT](Reactive):
 
     def go_to_page(self, page: int, *, size: int | None = None) -> None:
         """Request a one-based page, optionally changing the group size in the same fetch."""
-        if page < 1 or not self.numbered:
+        if type(page) is not int or page < 1 or not self.numbered:
             message = "Page navigation requires numbered pagination and a positive page"
             raise ValueError(message)
         size = self.page_size if size is None else size
-        self._check_size(size)
+        self.pagination.check_size(size)
         self._start(_Request(self.snapshot, "seek", Position(offset=(page - 1) * size), size=size))
-
-    def _check_size(self, size: int) -> None:
-        if size < 1 or (self.pagination.maximum is not None and size > self.pagination.maximum):
-            message = "page size must be positive and within the configured maximum"
-            raise ValueError(message)
 
     def _anchor(self) -> str | None:
         if self.snapshot is None or not (keys := self.snapshot.loaded.keys):
@@ -282,7 +277,7 @@ class BrowseSession[ItemT](Reactive):
 
     def resize(self, size: int) -> None:
         """Keep the first visible item when the source accepts arbitrary offsets."""
-        self._check_size(size)
+        self.pagination.check_size(size)
         if size == self.page_size:
             return
         offset = 0

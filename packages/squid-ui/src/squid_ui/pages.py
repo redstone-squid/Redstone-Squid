@@ -156,7 +156,14 @@ class Pagination:
     footer: bool = False
 
     def __post_init__(self) -> None:
-        if self.size < 1 or (self.maximum is not None and self.maximum < self.size):
+        if self.maximum is not None and type(self.maximum) is not int:
+            message = "page size maximum must be an integer"
+            raise ValueError(message)
+        self.check_size(self.size)
+
+    def check_size(self, size: int) -> None:
+        """Validate an initial or requested page size against this policy."""
+        if type(size) is not int or size < 1 or (self.maximum is not None and size > self.maximum):
             message = "page size must be positive and within the configured maximum"
             raise ValueError(message)
 

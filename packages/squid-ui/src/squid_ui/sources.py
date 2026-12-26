@@ -16,6 +16,12 @@ from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 
 
+def _check_fetch_size(size: int) -> None:
+    if type(size) is not int or size < 1:
+        message = "fetch_size must be a positive integer"
+        raise ValueError(message)
+
+
 class Direction(StrEnum):
     """How a source interprets a position's anchor."""
 
@@ -35,6 +41,11 @@ class Position:
     anchor: str | None = None
     offset: int = 0
     direction: Direction = Direction.AROUND
+
+    def __post_init__(self) -> None:
+        if type(self.offset) is not int:
+            message = "Position.offset must be an integer"
+            raise ValueError(message)
 
 
 ORIGIN = Position()
@@ -84,9 +95,7 @@ class SourceCapabilities:
 
     def group_count[T](self, batch: Batch[T], fetch_size: int) -> int | None:
         """Count declared groups, independently of target fit certification."""
-        if fetch_size < 1:
-            message = "fetch_size must be positive"
-            raise ValueError(message)
+        _check_fetch_size(fetch_size)
         if self.fixed_groups and self.count is CountPrecision.EXACT and batch.item_count is not None:
             return (batch.item_count + fetch_size - 1) // fetch_size
         return None
@@ -104,9 +113,7 @@ class SourceCapabilities:
 
     def validate[T](self, batch: Batch[T], fetch_size: int) -> None:
         """Check the fetched window against the source's declared navigation and count guarantees."""
-        if fetch_size < 1:
-            msg = "fetch_size must be positive"
-            raise ValueError(msg)
+        _check_fetch_size(fetch_size)
         if len(batch.items) > fetch_size:
             message = f"BatchSource returned {len(batch.items)} items for fetch_size {fetch_size}"
             raise ValueError(message)
@@ -184,8 +191,8 @@ class Batch[ItemT]:
         if self.position.offset < 0:
             message = "a resolved Batch.position cannot have a negative offset"
             raise ValueError(message)
-        if self.item_count is not None and self.item_count < 0:
-            message = "Batch.item_count cannot be negative"
+        if self.item_count is not None and (type(self.item_count) is not int or self.item_count < 0):
+            message = "Batch.item_count must be a non-negative integer"
             raise ValueError(message)
 
 
@@ -231,9 +238,7 @@ class CursorSource[ItemT](ABC):
     async def read(self, cursor: str | None, limit: int, /) -> Window[ItemT]: ...
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
-        if fetch_size < 1:
-            message = "fetch_size must be positive"
-            raise ValueError(message)
+        _check_fetch_size(fetch_size)
         window = await self.read(position.anchor, fetch_size)
         return Batch(
             Position(position.anchor),
@@ -254,9 +259,7 @@ class OffsetSource[ItemT](ABC):
     async def read(self, offset: int, limit: int, /) -> Slice[ItemT]: ...
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
-        if fetch_size < 1:
-            message = "fetch_size must be positive"
-            raise ValueError(message)
+        _check_fetch_size(fetch_size)
         offset = max(0, position.offset) // fetch_size * fetch_size
         # A collection may shrink again between the count and the retry.
         # Fall back to the first group if its tail keeps disappearing.
@@ -298,9 +301,7 @@ class ListSource[ItemT](BatchSource[ItemT]):
         return self._capabilities
 
     async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None:
-        if size < 1:
-            message = "size must be positive"
-            raise ValueError(message)
+        _check_fetch_size(size)
         for index, item in enumerate(self.items):
             if identity(item) == key:
                 return Position(offset=index // size * size)
@@ -312,9 +313,7 @@ class ListSource[ItemT](BatchSource[ItemT]):
 
     def window(self, position: Position, fetch_size: int, *, numbered: bool = False) -> Batch[ItemT]:
         """Clamp to an existing item, aligning numbered pages to the group containing it."""
-        if fetch_size < 1:
-            msg = "fetch_size must be positive"
-            raise ValueError(msg)
+        _check_fetch_size(fetch_size)
         offset = min(max(0, position.offset), max(0, len(self.items) - 1))
         if numbered or self.capabilities.fixed_groups:
             offset = offset // fetch_size * fetch_size
@@ -369,9 +368,7 @@ class BatchLoader[ItemT]:
         initial: Position = ORIGIN,
         numbered: bool = False,
     ) -> None:
-        if fetch_size < 1:
-            message = "BatchLoader.fetch_size must be at least 1"
-            raise ValueError(message)
+        _check_fetch_size(fetch_size)
         if numbered and not source.capabilities.jumpable:
             message = "numbered pagination requires arbitrary offset access"
             raise ValueError(message)
