@@ -14,7 +14,6 @@ import discord
 from squid_ui.content.text import discord_text
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.conformance import LimitViolationError, conform
@@ -31,17 +30,17 @@ from squid_ui.ext.discord.native_items import (
     Section,
     SizedThumbnail,
 )
+from squid_ui.ext.discord.planning.discord import V2_DIALECT
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.controls import Control as Control
 from squid_ui.ext.discord.rendering.controls import RoutedItem as RoutedItem
 from squid_ui.ext.discord.rendering.controls import RoutedSelectItem as RoutedSelectItem
 from squid_ui.ext.discord.rendering.controls import Wire as Wire
 from squid_ui.ext.discord.rendering.controls import draw_control
-from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.resources import ResourceIdentity
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.target import AdapterProfileView
+from squid_ui.planning.target import AdapterProfileView, validate_scene
 
 type Accessory = scene.Thumbnail | scene.RowItem
 """What may sit beside a section or inside a row -- `scene.Section.accessory`'s own type."""
@@ -92,8 +91,8 @@ class _V2Program:
     opaque: bool = False
 
     @classmethod
-    def from_scene(cls, document: scene.Scene[scene.ComponentsV2]) -> _V2Program:
-        children = tuple(_compile_item(child) for child in document.expect_body(discord_scene.ComponentsV2).children)
+    def from_body(cls, body: scene.ComponentsV2) -> _V2Program:
+        children = tuple(map(_compile_item, body.children))
         return cls(children, any(map(_opaque, children)))
 
 
@@ -206,23 +205,15 @@ class V2Renderer:
         passed. Custom factories, mounted wiring, and native extensions are audited on
         every draw because their SDK objects can differ between calls.
         """
-        if document.protocol != scene.Codec.protocol:
-            message = f"V2Renderer cannot draw scene protocol {document.protocol}"
-            raise DrawInvariantError(message)
-        if document.target != DISCORD_V2_DPY27.id:
-            message = f"V2Renderer cannot draw target {document.target!r}"
-            raise DrawInvariantError(message)
-        if document.target_version != 1:
-            message = f"V2Renderer cannot draw Discord target version {document.target_version}"
-            raise DrawInvariantError(message)
+        body = validate_scene(document, V2_DIALECT, plan=plan)
         key = None
         if wire is None:
             if self.cache is None:
                 self.cache = RenderProgramCache()
             key = self._cache_key(document, plan)
-            program, certified = self.cache.resolve(key, _V2Program, lambda: _V2Program.from_scene(document))
+            program, certified = self.cache.resolve(key, _V2Program, lambda: _V2Program.from_body(body))
         else:
-            program, certified = _V2Program.from_scene(document), False
+            program, certified = _V2Program.from_body(body), False
         view = self.view_factory()
         for child in program.children:
             view.add_item(self._execute(child, plan=plan, wire=wire))
@@ -245,7 +236,7 @@ class V2Renderer:
     ) -> Hashable:
         fingerprint = plan.report.scene_fingerprint if plan is not None else scene.Codec.fingerprint(document)
         factory = "static" if self.view_factory is StaticView else "custom"
-        return "discord.components-v2", fingerprint, self.limits, factory
+        return V2_DIALECT.id, fingerprint, self.limits, factory
 
     @staticmethod
     def _extension(

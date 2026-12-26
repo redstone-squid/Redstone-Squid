@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from squid_ui import scene
-from squid_ui.errors import LayoutInvariantError
+from squid_ui.errors import DrawInvariantError, LayoutInvariantError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.resources import EMPTY_COST as EMPTY_COST
 from squid_ui.planning.resources import ResourceCost as ResourceCost
@@ -350,6 +350,38 @@ type AnyTarget = Target[Any, Any, Any, Any]
 
 type AssetResolver = Callable[[scene.Asset], str | None]
 """Resolve planned asset metadata to a frontend-consumable reference, if available."""
+
+
+def validate_scene[BodyT: scene.Body](
+    document: scene.Scene[BodyT],
+    dialect: TargetDialect[Any, BodyT, Any],
+    *,
+    plan: PlanResult[BodyT] | None = None,
+) -> BodyT:
+    """Check the scene before using a plan's bindings, assets or cached drawing program.
+
+    A decoded copy can share the original plan when its wire representation matches.
+    """
+    if document.protocol != scene.Codec.protocol:
+        message = f"renderer for {dialect.id!r} cannot draw scene protocol {document.protocol}"
+        raise DrawInvariantError(message)
+    if not isinstance(document.body, dialect.body_type):
+        message = f"renderer for {dialect.id!r} cannot draw a {type(document.body).__name__} body"
+        raise DrawInvariantError(message)
+    if document.target != dialect.id:
+        message = f"renderer for {dialect.id!r} cannot draw target {document.target!r}"
+        raise DrawInvariantError(message)
+    if document.target_version != dialect.version:
+        message = f"renderer for {dialect.id!r} cannot draw target version {document.target_version}"
+        raise DrawInvariantError(message)
+    if (
+        plan is not None
+        and document is not plan.scene
+        and scene.Codec.fingerprint(document) != plan.report.scene_fingerprint
+    ):
+        message = "the supplied plan belongs to a different scene"
+        raise DrawInvariantError(message)
+    return document.body
 
 
 class Renderer[BodyT: scene.Body, OutputT](Protocol):

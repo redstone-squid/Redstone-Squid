@@ -19,14 +19,14 @@ from squid_ui.ext.discord.inspection import audit_classic_payload
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS, ClassicLimits
 from squid_ui.ext.discord.messages.attachments import attachment_assets
 from squid_ui.ext.discord.messages.payload import MessagePayload
+from squid_ui.ext.discord.planning.discord import CLASSIC_DIALECT
 from squid_ui.ext.discord.rendering.cache import RenderProgramCache
 from squid_ui.ext.discord.rendering.controls import Control as Control
 from squid_ui.ext.discord.rendering.controls import Wire as Wire
 from squid_ui.ext.discord.rendering.controls import draw_control
-from squid_ui.ext.discord.target import DISCORD_V1_DPY27
 from squid_ui.ext.discord.target_types import DiscordPyAdapter
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.target import AdapterProfileView
+from squid_ui.planning.target import AdapterProfileView, validate_scene
 
 type ClassicViewFactory = Callable[[], discord.ui.View]
 
@@ -117,7 +117,7 @@ class ClassicRenderer:
         plan: PlanResult[scene.ClassicMessage] | None = None,
         wire: Wire | None = None,
     ) -> MessagePayload:
-        body = self._body(document)
+        body = validate_scene(document, CLASSIC_DIALECT, plan=plan)
         key = None
         if wire is None:
             if self.cache is None:
@@ -156,22 +156,7 @@ class ClassicRenderer:
     ) -> Hashable:
         fingerprint = plan.report.scene_fingerprint if plan is not None else scene.Codec.fingerprint(document)
         factory = "static" if self.view_factory is StaticClassicView else "custom"
-        return "discord.classic", fingerprint, self.limits, factory, self.always_view
-
-    def _body(self, document: scene.Scene[scene.ClassicMessage]) -> scene.ClassicMessage:
-        if document.protocol != scene.Codec.protocol:
-            message = f"ClassicRenderer cannot draw scene protocol {document.protocol}"
-            raise DrawInvariantError(message)
-        if document.target != DISCORD_V1_DPY27.id:
-            message = f"ClassicRenderer cannot draw target {document.target!r}"
-            raise DrawInvariantError(message)
-        if document.target_version != 1:
-            message = f"ClassicRenderer cannot draw Discord target version {document.target_version}"
-            raise DrawInvariantError(message)
-        if not isinstance(document.body, scene.ClassicMessage):
-            message = f"ClassicRenderer cannot draw a {type(document.body).__name__} body"
-            raise DrawInvariantError(message)
-        return document.body
+        return CLASSIC_DIALECT.id, fingerprint, self.limits, factory, self.always_view
 
     def _embed(self, instruction: _ClassicEmbedInstruction, index: int) -> discord.Embed:
         node = instruction.source

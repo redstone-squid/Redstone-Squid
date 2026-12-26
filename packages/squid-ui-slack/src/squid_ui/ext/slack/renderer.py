@@ -12,7 +12,7 @@ not public reachability, and does not upload asset bytes.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
-from typing import TypedDict, override
+from typing import Any, TypedDict, override
 
 from slack_sdk.errors import SlackObjectFormationError
 from slack_sdk.models.blocks import (
@@ -70,8 +70,9 @@ from squid_ui.ext.slack.adapter import (
 from squid_ui.ext.slack.audit import action_id
 from squid_ui.ext.slack.limits import SLACK_COMPONENT_LIMITS
 from squid_ui.ext.slack.surfaces import HomeSurface, MessageSurface, ModalSurface, SlackSurface
+from squid_ui.ext.slack.target import SLACK_HOME_DIALECT, SLACK_MESSAGE_DIALECT, SLACK_MODAL_DIALECT
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.target import AssetResolver, Renderer
+from squid_ui.planning.target import AssetResolver, Renderer, TargetDialect, validate_scene
 
 
 class MessagePayloadKwargs(TypedDict):
@@ -464,31 +465,6 @@ class _Drawer[BodyT: scene.SlackBody]:
         return "\n".join(lines)
 
 
-def _validate_scene[BodyT: scene.SlackBody](
-    document: scene.Scene[BodyT],
-    *,
-    target: str,
-    body_type: type[BodyT],
-    capability: SlackAdapterCapability,
-    profile: SlackSdkProfile,
-) -> BodyT:
-    """Validate scene/profile identity and return the narrowed body."""
-    require_slack_sdk_capability(profile, capability, f"draw {target}")
-    if document.protocol != scene.Codec.protocol:
-        message = f"Slack renderer cannot draw scene protocol {document.protocol}"
-        raise DrawInvariantError(message)
-    if document.target != target:
-        message = f"Slack renderer for {target!r} cannot draw target {document.target!r}"
-        raise DrawInvariantError(message)
-    if document.target_version != 1:
-        message = f"Slack renderer cannot draw target version {document.target_version}"
-        raise DrawInvariantError(message)
-    if not isinstance(document.body, body_type):
-        message = f"Slack renderer cannot draw a {type(document.body).__name__} body"
-        raise DrawInvariantError(message)
-    return document.body
-
-
 def _validate_sdk(value: Block | View) -> None:
     """Ask the Slack SDK to validate one fully drawn object."""
     try:
@@ -496,12 +472,6 @@ def _validate_sdk(value: Block | View) -> None:
     except (SlackObjectFormationError, TypeError, ValueError) as error:
         message = f"Slack SDK rejected planned Block Kit: {error}"
         raise DrawInvariantError(message) from error
-
-
-def _audit[BodyT: scene.SlackBody](surface: SlackSurface[BodyT], body: BodyT) -> None:
-    """Refuse to draw a body that breaks Slack's hard limits for its surface."""
-    if problems := surface.audit(body):
-        raise DrawInvariantError(problems[0].message)
 
 
 class _SlackRenderer[BodyT: scene.SlackBody, OutputT](Renderer[BodyT, OutputT]):
@@ -515,6 +485,20 @@ class _SlackRenderer[BodyT: scene.SlackBody, OutputT](Renderer[BodyT, OutputT]):
     ) -> None:
         self.adapter = adapter
         self.asset_resolver = asset_resolver
+
+    def _body(
+        self,
+        document: scene.Scene[BodyT],
+        plan: PlanResult[BodyT] | None,
+        dialect: TargetDialect[Any, BodyT, Any],
+        capability: SlackAdapterCapability,
+        surface: SlackSurface[BodyT],
+    ) -> BodyT:
+        require_slack_sdk_capability(self.adapter, capability, f"draw {dialect.id}")
+        body = validate_scene(document, dialect, plan=plan)
+        if problems := surface.audit(body):
+            raise DrawInvariantError(problems[0].message)
+        return body
 
 
 class MessageRenderer(_SlackRenderer[scene.SlackMessage, MessagePayload]):
@@ -532,15 +516,8 @@ class MessageRenderer(_SlackRenderer[scene.SlackMessage, MessagePayload]):
         plan: PlanResult[scene.SlackMessage] | None = None,
     ) -> MessagePayload:
         """Draw one planned Slack message."""
-        body = _validate_scene(
-            document,
-            target="slack.block-kit.message",
-            body_type=scene.SlackMessage,
-            capability=SlackAdapterCapability.RENDER_SLACK_MESSAGE,
-            profile=self.adapter,
-        )
         surface = MessageSurface()
-        _audit(surface, body)
+        body = self._body(document, plan, SLACK_MESSAGE_DIALECT, SlackAdapterCapability.RENDER_SLACK_MESSAGE, surface)
         drawer = _Drawer(document, plan, self.asset_resolver)
         blocks = drawer.blocks(body.blocks)
         for block in blocks:
@@ -560,14 +537,9 @@ class ModalRenderer(_SlackRenderer[scene.SlackModalView, View]):
         plan: PlanResult[scene.SlackModalView] | None = None,
     ) -> View:
         """Draw one planned Slack modal view."""
-        body = _validate_scene(
-            document,
-            target="slack.block-kit.modal",
-            body_type=scene.SlackModalView,
-            capability=SlackAdapterCapability.RENDER_SLACK_MODAL,
-            profile=self.adapter,
+        body = self._body(
+            document, plan, SLACK_MODAL_DIALECT, SlackAdapterCapability.RENDER_SLACK_MODAL, ModalSurface()
         )
-        _audit(ModalSurface(), body)
         drawer = _Drawer(document, plan, self.asset_resolver)
         result = View(
             type="modal",
@@ -593,14 +565,7 @@ class HomeRenderer(_SlackRenderer[scene.SlackHomeView, View]):
         plan: PlanResult[scene.SlackHomeView] | None = None,
     ) -> View:
         """Draw one planned Slack App Home view."""
-        body = _validate_scene(
-            document,
-            target="slack.block-kit.home",
-            body_type=scene.SlackHomeView,
-            capability=SlackAdapterCapability.RENDER_SLACK_HOME,
-            profile=self.adapter,
-        )
-        _audit(HomeSurface(), body)
+        body = self._body(document, plan, SLACK_HOME_DIALECT, SlackAdapterCapability.RENDER_SLACK_HOME, HomeSurface())
         drawer = _Drawer(document, plan, self.asset_resolver)
         result = View(
             type="home",

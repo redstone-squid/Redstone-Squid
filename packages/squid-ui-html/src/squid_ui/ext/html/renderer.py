@@ -11,8 +11,9 @@ from squid_ui.ext.html import scene
 from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.ext.html.safety import attribute as _attribute
+from squid_ui.ext.html.target import HTML_DIALECT
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.target import AssetResolver
+from squid_ui.planning.target import AssetResolver, validate_scene
 
 DEFAULT_CSS = """
 :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif }
@@ -155,28 +156,19 @@ class Renderer:
         plan: PlanResult[scene.HtmlBody] | None = None,
     ) -> str:
         """Draw one planned HTML scene as a fragment or standalone document."""
-        if document.protocol != scene.Codec.protocol:
-            message = f"Renderer cannot draw scene protocol {document.protocol}"
-            raise DrawInvariantError(message)
-        if document.target_version != 1:
-            message = f"Renderer cannot draw HTML target version {document.target_version}"
-            raise DrawInvariantError(message)
-        if not isinstance(document.body, scene.HtmlBody):
-            message = f"HTML Renderer cannot draw a {type(document.body).__name__} body"
-            raise DrawInvariantError(message)
-
+        body = validate_scene(document, HTML_DIALECT, plan=plan)
         assets = AssetUrls(document.assets, plan, self.asset_resolver)
         pager_data = json.dumps(
             [pager.browser_state() for pager in document.pagers],
             separators=(",", ":"),
         )
-        body = "".join(self._node(child, assets) for child in document.body.children)
-        locale = document.body.locale
+        content = "".join(self._node(child, assets) for child in body.children)
+        locale = body.locale
         locale_attribute = "" if locale is None else f' lang="{_attribute(locale)}"'
         root = (
             f'<main class="squid-document"{locale_attribute} data-squid-protocol="{document.protocol}" '
             f'data-squid-target="{_attribute(document.target)}" data-squid-pagers="{_attribute(pager_data)}">'
-            f"{body}</main>"
+            f"{content}</main>"
         )
         if not self.standalone:
             return root

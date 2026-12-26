@@ -13,10 +13,11 @@ from squid_ui.ext.discord import scene
 from squid_ui.ext.discord._preview_markdown import DISCORD_MARKDOWN
 from squid_ui.ext.discord._preview_styles import PREVIEW_CSS as PREVIEW_CSS
 from squid_ui.ext.discord.media import ThumbnailSize
+from squid_ui.ext.discord.planning.discord import V2_DIALECT
 from squid_ui.ext.html.assets import AssetUrls
 from squid_ui.ext.html.markup import markdown
 from squid_ui.planning.result import PlanResult
-from squid_ui.planning.target import AssetResolver
+from squid_ui.planning.target import AssetResolver, validate_scene
 
 
 class DiscordPreviewRenderer:
@@ -43,16 +44,7 @@ class DiscordPreviewRenderer:
         *,
         plan: PlanResult[scene.ComponentsV2] | None = None,
     ) -> str:
-        if document.protocol != scene.Codec.protocol:
-            message = f"DiscordPreviewRenderer cannot draw scene protocol {document.protocol}"
-            raise DrawInvariantError(message)
-        if document.target_version != 1:
-            message = f"DiscordPreviewRenderer cannot preview target version {document.target_version}"
-            raise DrawInvariantError(message)
-        if not isinstance(document.body, scene.ComponentsV2):
-            # Check the body shape: classic messages have content and embeds, not this tree.
-            message = f"HTML preview cannot draw a {type(document.body).__name__} body"
-            raise DrawInvariantError(message)
+        body = validate_scene(document, V2_DIALECT, plan=plan)
         pager_data = json.dumps(
             [pager.browser_state() for pager in document.pagers],
             separators=(",", ":"),
@@ -64,7 +56,7 @@ class DiscordPreviewRenderer:
             data_squid_protocol=document.protocol,
             data_squid_target=document.target,
             data_squid_pagers=pager_data,
-        )[tuple(self._node(child, assets) for child in document.body.children)]
+        )[tuple(self._node(child, assets) for child in body.children)]
         if not self.standalone:
             return str(root.__html__())
         head = h.head[
