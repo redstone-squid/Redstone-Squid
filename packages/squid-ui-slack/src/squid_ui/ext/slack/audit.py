@@ -169,6 +169,8 @@ class BlockAudit:
         match value:
             case scene.SlackTextInput():
                 limit = self.limits.components.text_input_length
+                if value.initial_value is not None:
+                    self.length("input.initial_value", value.initial_value, limit)
                 minimum = 0 if value.minimum_length is None else value.minimum_length
                 maximum = limit if value.maximum_length is None else value.maximum_length
                 if minimum < 0 or maximum < max(1, minimum):

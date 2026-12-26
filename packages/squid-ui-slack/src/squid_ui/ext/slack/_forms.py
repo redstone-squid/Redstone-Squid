@@ -178,6 +178,9 @@ class SlackFormRenderer:
         if isinstance(field, forms.MultiChoiceField):
             minimum = max(minimum, field.minimum)
             maximum = len(options) if field.maximum is None else field.maximum
+            # Slack rejects initial selections above the native cap. Keep an overfull retry
+            # editable and let the field parser enforce the original maximum.
+            maximum = max(maximum, len(selected))
             # Checkboxes cannot enforce a cap below the number of options.
             if maximum == len(options) <= self.limits.components.choice_options:
                 return scene.SlackCheckboxes(field.key, options, selected)
