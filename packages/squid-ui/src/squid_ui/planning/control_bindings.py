@@ -63,9 +63,17 @@ def choice_binding(
     *,
     guard_path: tuple[str, ...] | None = None,
 ) -> ActionBinding:
+    visible = window or SelectionWindow(frozenset(choice.key for choice in control.choices if choice.available))
     return selection.policy.bind(
         key,
-        SelectChoices(ChoiceCommit(selection), window, control.minimum, control.maximum),
+        SelectChoices(
+            ChoiceCommit(selection),
+            visible,
+            control.minimum,
+            control.maximum,
+            available=control.available,
+            preserve_hidden=window is not None,
+        ),
         guard_path=guard_path,
     )
 

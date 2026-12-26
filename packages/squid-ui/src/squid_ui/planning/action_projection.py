@@ -151,7 +151,9 @@ class DetachedPage[BodyT: scene.Body]:
                 slots[key] = ActionSlot(
                     key,
                     guard_path=binding.guard_path,
-                    window=binding.handler.window if isinstance(binding.handler, SelectChoices) else None,
+                    window=binding.handler.window
+                    if isinstance(binding.handler, SelectChoices) and binding.handler.preserve_hidden
+                    else None,
                     toggle_label=binding.label if isinstance(control, Toggle) else "",
                     entity_fallback=isinstance(binding.handler, SelectEntityFallback),
                 )

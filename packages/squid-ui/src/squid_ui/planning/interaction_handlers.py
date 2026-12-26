@@ -110,25 +110,22 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 
 @dataclass(frozen=True, slots=True)
 class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
-    window: SelectionWindow | None = None
-    minimum: int = 0
-    maximum: int = 1
+    window: SelectionWindow
+    minimum: int
+    maximum: int
+    available: bool
+    preserve_hidden: bool
 
     async def __call__(self, event: SelectionEvent[ContextT]) -> None:
-        selected = event.values
-        if self.window is not None:
-            previous = self.commit.ownership.value
-            if self.maximum == 1:
-                if not selected and not self.window.visible.issuperset(previous):
-                    return
-                previous = ()
-            merged = self.window.replace(previous, selected)
-            if merged is None:
-                return
-            selected = merged
-        elif len(set(selected)) != len(selected):
+        if not self.available:
             return
-        if self.minimum <= len(selected) <= self.maximum:
+        previous = self.commit.ownership.value if self.preserve_hidden else ()
+        if self.maximum == 1:
+            if not event.values and not self.window.visible.issuperset(previous):
+                return
+            previous = ()
+        selected = self.window.replace(previous, event.values)
+        if selected is not None and self.minimum <= len(selected) <= self.maximum:
             await self.commit.commit(event, selected)
 
 

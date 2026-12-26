@@ -545,6 +545,16 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     return tuple(windows)
 
 
+def _single_choice_fragment(
+    payload: SelectRealization, key: str, menu: sem.Choices[Any], reference: SemanticRef
+) -> BoundFragment[Realization]:
+    """Only the keys in this rendered page may replace a single selection."""
+    assert not isinstance(menu.selection, sem.RoutedSelection)
+    window = SelectionWindow(frozenset(option.value for option in payload.node.options))
+    binding = choice_binding(key, menu, menu.selection, window, guard_path=reference.keys if menu.rows else None)
+    return BoundFragment(payload, binding)
+
+
 def _choice_rows_offers[RenderTargetT](
     scope: OfferScope[RenderTargetT], value: sem.Choices[Any]
 ) -> Offers[RenderTargetT]:
@@ -646,16 +656,17 @@ def _choice_rows_offers[RenderTargetT](
     # fragment then keeps its summaries and at least one valid option.
     boundaries = (0, *available[1:], len(refs))
 
-    def fragment(start: int, end: int) -> Realization:
-        return replace(
+    def fragment(start: int, end: int) -> BoundFragment[Realization]:
+        payload = replace(
             menu.fragment(start, end),
             summaries=unavailable(boundaries[start], boundaries[end]) or None,
         )
+        return _single_choice_fragment(payload, action, value, occurrence.reference)
 
     select = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "choices.select",
-        fragment(0, len(available)),
+        replace(menu, summaries=unavailable(0, len(refs)) or None),
         preference=1,
         fragments=FragmentContract(
             tuple(frozenset(refs[start:end]) for start, end in pairwise(boundaries)),
@@ -739,9 +750,10 @@ def _choices_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.
     )
     if binding is not None and value.maximum == 1 and options:
 
-        def fragment(start: int, end: int) -> SelectRealization:
+        def fragment(start: int, end: int) -> BoundFragment[Realization]:
             # An unavailable selection belongs to the whole menu, independent of the page.
-            return replace(payload.fragment(start, end), summaries=payload.summaries)
+            page = replace(payload.fragment(start, end), summaries=payload.summaries)
+            return _single_choice_fragment(page, key, value, occurrence.reference)
 
         pager = cursor_key(occurrence)
         offer = replace(
@@ -749,7 +761,7 @@ def _choices_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.
             fragments=FragmentContract(
                 (frozenset({occurrence.reference}),) * len(options),
                 tuple(range(1, len(options) + 1)),
-                fragment if payload.summaries else payload.fragment,
+                fragment,
                 continuations=True,
             ),
             region=RegionContract(

@@ -20,6 +20,8 @@ class SelectionWindow:
         submitted = set(values)
         if len(submitted) != len(values) or not self.visible.issuperset(submitted):
             return None
+        if not previous:
+            return values
         kept = tuple(key for key in previous if key not in self.visible or key in submitted)
         added = submitted.difference(previous)
         return (*kept, *(key for key in values if key in added))
