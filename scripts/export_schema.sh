@@ -44,7 +44,13 @@ port="$(docker port "$container" 5432/tcp | head -n 1 | sed 's/.*://')"
 
 # The image starts a temporary server that listens only on its socket while it initializes the database,
 # so wait for the TCP port to answer.
+deadline=$((SECONDS + 60))
 until docker exec "$container" pg_isready --host 127.0.0.1 --username postgres --dbname redstone_squid >/dev/null 2>&1; do
+    if (( SECONDS >= deadline )); then
+        echo "PostgreSQL did not become ready in 60 seconds." >&2
+        docker logs "$container" >&2
+        exit 1
+    fi
     sleep 1
 done
 

@@ -6,6 +6,8 @@ on:
   push:
     branches: [master]
     paths:
+      - "schema/schema_dump.sql"
+      - "schema/structure/**"
       - "squid/core/persistence/**"
       - ".github/workflows/schema-artifacts.yml"
       - "scripts/export_schema.sh"
@@ -13,6 +15,8 @@ on:
       - "pyproject.toml"
   pull_request:
     paths:
+      - "schema/schema_dump.sql"
+      - "schema/structure/**"
       - "squid/core/persistence/**"
       - ".github/workflows/schema-artifacts.yml"
       - "scripts/export_schema.sh"
