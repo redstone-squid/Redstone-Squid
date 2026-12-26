@@ -182,7 +182,7 @@ class FormSpec[ContextT = object]:
             if not isinstance(field, FormField):
                 continue
             try:
-                parser = replace(field, chrome=chrome) if chrome is not None else field
+                parser = field if chrome is None or chrome is field.chrome else replace(field, chrome=chrome)
                 values[field.key] = parser.parse(raw.get(field.key))
             except FormValueError as error:
                 errors.append(FieldError(field, message=error.message))
@@ -231,35 +231,32 @@ class FormSpec[ContextT = object]:
         """Replace unsupported extension fields with one declared fallback.
 
         The optional component budget counts all items, including static FormText. Missing
-        fallbacks raise LayoutInvariantError. Fallbacks retain the original key and field
-        reference so cross-field validation can still identify the declaration.
+        fallbacks raise LayoutInvariantError. Fallbacks keep the original key, required
+        flag and field reference. They can supply their own wording and default.
         """
         if maximum_fields is not None and len(self.items) > maximum_fields:
             message = f"form has {len(self.items)} components; target permits 1-{maximum_fields}"
             raise LayoutInvariantError(message)
-        adapted: list[FormField[Any, Any] | FormText] = []
-        for field in self.items:
-            if isinstance(field, FormText):
-                adapted.append(field)
-                continue
+        adapted = None
+        for index, field in enumerate(self.items):
             if not isinstance(field, ExtensionField) or field.capability in capabilities:
-                adapted.append(field)
                 continue
-            declared = field.fallback
-            if declared is None:
+            fallback = field.fallback
+            if fallback is None:
                 message = f"form field {field.key!r} requires unsupported capability {field.capability!r}"
                 raise LayoutInvariantError(message)
-            fallback = declared.bind(field.key)
-            adapted.append(
-                replace(
-                    fallback,
-                    key=field.key,
-                    label=fallback.label if fallback.label is not None else field.label,
-                    description=fallback.description if fallback.description is not None else field.description,
-                    _declaration=field._declaration or field,
-                )
+            if adapted is None:
+                adapted = list(self.items)
+            adapted[index] = replace(
+                fallback,
+                key=field.key,
+                label=fallback.label if fallback.label is not None else field.label,
+                description=fallback.description if fallback.description is not None else field.description,
+                required=field.required,
+                default=fallback.default if fallback.default is not None else field.default,
+                _declaration=field._declaration or field,
             )
-        return replace(self, items=tuple(adapted))
+        return self if adapted is None else replace(self, items=tuple(adapted))
 
 
 @dataclass(frozen=True, slots=True)
