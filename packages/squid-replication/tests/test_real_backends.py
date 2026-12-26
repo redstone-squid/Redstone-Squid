@@ -12,33 +12,31 @@ pytest.importorskip("pycrdt", reason="install squid-replication[pycrdt] to run t
 from squid_replication.backends.loro import (
     LoroChangeToken,
     LoroTextEngine,
-    LoroTextOperation,
 )
 from squid_replication.backends.pycrdt import (
     PycrdtChangeToken,
     PycrdtTextEngine,
-    PycrdtTextOperation,
 )
 
 
 @pytest.mark.parametrize(
-    ("factory", "operation", "decode"),
+    ("factory", "decode"),
     [
-        (LoroTextEngine, LoroTextOperation, LoroChangeToken.decode),
-        (PycrdtTextEngine, PycrdtTextOperation, PycrdtChangeToken.decode),
+        (LoroTextEngine, LoroChangeToken.decode),
+        (PycrdtTextEngine, PycrdtChangeToken.decode),
     ],
 )
-def test_non_latest_action_inverse_preserves_later_text(factory, operation, decode) -> None:
+def test_non_latest_action_inverse_preserves_later_text(factory, decode) -> None:
     engine = factory()
     action_a = engine.branch()
-    action_a.apply(operation("insert", 0, "A"))
+    action_a.insert(0, "A")
     assert engine.snapshot() == ""
     prepared_a = action_a.prepare(engine.version())
     token = engine.apply(prepared_a)
     assert token is not None
 
     action_b = engine.branch()
-    action_b.apply(operation("insert", 1, "B"))
+    action_b.insert(1, "B")
     engine.apply(action_b.prepare(engine.version()))
     assert engine.snapshot() == "AB"
 
@@ -52,12 +50,7 @@ def test_non_latest_action_inverse_preserves_later_text(factory, operation, deco
 def test_export_import_round_trip_is_idempotent(factory) -> None:
     source = factory()
     branch = source.branch()
-    operation = (
-        LoroTextOperation("insert", 0, "hello")
-        if factory is LoroTextEngine
-        else PycrdtTextOperation("insert", 0, "hello")
-    )
-    branch.apply(operation)
+    branch.insert(0, "hello")
     source.apply(branch.prepare(source.version()))
     update = source.export_since()
     target = factory()
@@ -68,21 +61,19 @@ def test_export_import_round_trip_is_idempotent(factory) -> None:
     assert target.snapshot() == "hello"
 
 
-@pytest.mark.parametrize(
-    ("factory", "operation"),
-    [
-        (LoroTextEngine, LoroTextOperation),
-        (PycrdtTextEngine, PycrdtTextOperation),
-    ],
-)
-def test_stale_same_replica_branch_is_rejected_before_id_collision(factory, operation) -> None:
+@pytest.mark.parametrize("factory", [LoroTextEngine, PycrdtTextEngine])
+def test_stale_same_replica_branch_is_rejected_before_id_collision(factory) -> None:
     engine = factory()
     base = engine.version()
     first = engine.branch()
     second = engine.branch()
-    first.apply(operation("insert", 0, "A"))
-    second.apply(operation("insert", 0, "B"))
+    first.insert(0, "A")
+    second.insert(0, "B")
+    prepared = second.prepare(base)
     engine.apply(first.prepare(base))
+
+    with pytest.raises(RuntimeError, match="changed after this branch was prepared"):
+        engine.apply(prepared)
 
     with pytest.raises(RuntimeError, match="changed after this branch was staged"):
         second.prepare(base)
@@ -94,7 +85,7 @@ def test_loro_actions_reuse_one_peer_identity() -> None:
     engine = LoroTextEngine()
     for index in range(100):
         branch = engine.branch()
-        branch.apply(LoroTextOperation("insert", index, "x"))
+        branch.insert(index, "x")
         engine.apply(branch.prepare(engine.version()))
 
     assert len(engine.doc.oplog_vv.to_spans().inner()) == 1
@@ -104,30 +95,24 @@ def test_pycrdt_actions_keep_the_state_vector_bounded() -> None:
     engine = PycrdtTextEngine()
     for index in range(100):
         branch = engine.branch()
-        branch.apply(PycrdtTextOperation("insert", index, "x"))
+        branch.insert(index, "x")
         engine.apply(branch.prepare(engine.version()))
 
     assert len(engine.version()) < 20
 
 
-@pytest.mark.parametrize(
-    ("factory", "operation"),
-    [
-        (LoroTextEngine, LoroTextOperation),
-        (PycrdtTextEngine, PycrdtTextOperation),
-    ],
-)
-def test_selective_inverse_preserves_remote_text_and_converges(factory, operation) -> None:
+@pytest.mark.parametrize("factory", [LoroTextEngine, PycrdtTextEngine])
+def test_selective_inverse_preserves_remote_text_and_converges(factory) -> None:
     action_replica = factory()
     action = action_replica.branch()
-    action.apply(operation("insert", 0, "A"))
+    action.insert(0, "A")
     token = action_replica.apply(action.prepare(action_replica.version()))
     assert token is not None
 
     remote_replica = factory()
     remote_replica.apply(remote_replica.prepare_remote(action_replica.export_since()))
     remote = remote_replica.branch()
-    remote.apply(operation("insert", 1, "B"))
+    remote.insert(1, "B")
     remote_replica.apply(remote.prepare(remote_replica.version()))
     action_replica.apply(action_replica.prepare_remote(remote_replica.export_since(action_replica.version())))
 
@@ -139,21 +124,15 @@ def test_selective_inverse_preserves_remote_text_and_converges(factory, operatio
     assert remote_replica.snapshot() == "B"
 
 
-@pytest.mark.parametrize(
-    ("factory", "operation"),
-    [
-        (LoroTextEngine, LoroTextOperation),
-        (PycrdtTextEngine, PycrdtTextOperation),
-    ],
-)
-def test_three_replica_inverse_converges_for_every_delivery_order(factory, operation) -> None:
+@pytest.mark.parametrize("factory", [LoroTextEngine, PycrdtTextEngine])
+def test_three_replica_inverse_converges_for_every_delivery_order(factory) -> None:
     replicas = []
     updates = []
     token = None
     for value in "ABC":
         replica = factory()
         branch = replica.branch()
-        branch.apply(operation("insert", 0, value))
+        branch.insert(0, value)
         change = replica.apply(branch.prepare(replica.version()))
         replicas.append(replica)
         updates.append(replica.export_since())
@@ -177,19 +156,21 @@ def test_three_replica_inverse_converges_for_every_delivery_order(factory, opera
 
 
 @pytest.mark.parametrize(
-    ("factory", "operation", "decode"),
+    ("factory", "decode"),
     [
-        (LoroTextEngine, LoroTextOperation, LoroChangeToken.decode),
-        (PycrdtTextEngine, PycrdtTextOperation, PycrdtChangeToken.decode),
+        (LoroTextEngine, LoroChangeToken.decode),
+        (PycrdtTextEngine, PycrdtChangeToken.decode),
     ],
 )
-def test_delete_inverse_token_survives_restart(factory, operation, decode) -> None:
+def test_delete_inverse_token_survives_restart(factory, decode) -> None:
     engine = factory()
     seed = engine.branch()
-    seed.apply(operation("insert", 0, "abc"))
+    seed.insert(0, "éc")
+    seed.insert(1, "🐙")
     engine.apply(seed.prepare(engine.version()))
     deletion = engine.branch()
-    deletion.apply(operation("delete", 1, 1))
+    deletion.delete(1, 1)
+    assert deletion.snapshot() == "éc"
     token = engine.apply(deletion.prepare(engine.version()))
     assert token is not None
 
@@ -197,7 +178,7 @@ def test_delete_inverse_token_survives_restart(factory, operation, decode) -> No
     restarted.apply(restarted.prepare_remote(engine.export_since()))
     restarted.apply(restarted.plan_inverse(decode(token.encode())))
 
-    assert restarted.snapshot() == "abc"
+    assert restarted.snapshot() == "é🐙c"
 
 
 def test_loro_frontier_token_groups_multiple_container_types() -> None:
@@ -319,7 +300,7 @@ def test_loro_shallow_snapshot_expires_an_older_frontier_token() -> None:
     loro = pytest.importorskip("loro")
     engine = LoroTextEngine()
     action = engine.branch()
-    action.apply(LoroTextOperation("insert", 0, "A"))
+    action.insert(0, "A")
     token = engine.apply(action.prepare(engine.version()))
     shallow = engine.doc.export(loro.ExportMode.ShallowSnapshot(loro.Frontiers.decode(token.after)))
     compacted = LoroTextEngine()

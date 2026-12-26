@@ -4,13 +4,6 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
-class PycrdtTextOperation:
-    kind: str
-    index: int
-    value: str | int
-
-
-@dataclass(frozen=True, slots=True)
 class PycrdtChangeToken:
     deletions: bytes
     insertions: bytes
@@ -42,25 +35,24 @@ class PycrdtTextBranch:
         self._base = engine.doc.get_state()
         self._undo = module.UndoManager(scopes=[self.text], capture_timeout_millis=60_000, timestamp=lambda: 0)
 
-    def apply(self, operation: PycrdtTextOperation) -> None:
-        if operation.kind == "insert":
-            assert isinstance(operation.value, str)
-            self.text.insert(operation.index, operation.value)
-        elif operation.kind == "delete":
-            assert isinstance(operation.value, int)
-            del self.text[operation.index : operation.index + operation.value]
-        else:
-            message = f"unknown pycrdt text operation {operation.kind!r}"
-            raise ValueError(message)
+    def insert(self, index: int, value: str) -> None:
+        # Yrs addresses UTF-8 bytes, while the comparison API uses Python string indices.
+        text = self.snapshot()
+        if not 0 <= index <= len(text):
+            message = "Insertion index outside the text"
+            raise IndexError(message)
+        self.text.insert(len(text[:index].encode()), value)
+
+    def delete(self, index: int, count: int) -> None:
+        text = self.snapshot()
+        if not 0 <= index <= index + count <= len(text):
+            message = "Deletion range outside the text"
+            raise IndexError(message)
+        start = len(text[:index].encode())
+        del self.text[start : start + len(text[index : index + count].encode())]
 
     def snapshot(self) -> str:
-        value = self.text.to_py()
-        if value is None:
-            # `to_py` answers `None` only for a `Text` never integrated into a document, and
-            # both of ours are constructed into one; reaching here means the document is gone.
-            message = "pycrdt text is not integrated into a document"
-            raise RuntimeError(message)
-        return value
+        return str(self.text)
 
     def prepare(self, base: object) -> PycrdtPrepared:
         if base != self._base or self._engine.version() != self._base:
@@ -95,13 +87,7 @@ class PycrdtTextEngine:
         self.doc = pycrdt.Doc({"text": self.text}, skip_gc=True)
 
     def snapshot(self) -> str:
-        value = self.text.to_py()
-        if value is None:
-            # `to_py` answers `None` only for a `Text` never integrated into a document, and
-            # both of ours are constructed into one; reaching here means the document is gone.
-            message = "pycrdt text is not integrated into a document"
-            raise RuntimeError(message)
-        return value
+        return str(self.text)
 
     def version(self) -> bytes:
         return self.doc.get_state()
@@ -110,6 +96,9 @@ class PycrdtTextEngine:
         return PycrdtTextBranch(self)
 
     def apply(self, prepared: PycrdtPrepared) -> PycrdtChangeToken | None:
+        if prepared.base is not None and prepared.base != self.version():
+            message = "pycrdt document changed after this branch was prepared"
+            raise RuntimeError(message)
         self.doc.apply_update(prepared.update)
         return prepared.token
 

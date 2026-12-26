@@ -87,13 +87,6 @@ _OPERATION_FIELDS = {
 
 
 @dataclass(frozen=True, slots=True)
-class LoroTextOperation:
-    kind: str
-    index: int
-    value: str | int
-
-
-@dataclass(frozen=True, slots=True)
 class LoroPrepared:
     base: bytes | None
     update: bytes
@@ -124,17 +117,11 @@ class LoroTextBranch:
         self._base_vv = engine.doc.oplog_vv
         self._before = engine.doc.oplog_frontiers.encode()
 
-    def apply(self, operation: LoroTextOperation) -> None:
-        text = self.doc.get_text("text")
-        if operation.kind == "insert":
-            assert isinstance(operation.value, str)
-            text.insert(operation.index, operation.value)
-        elif operation.kind == "delete":
-            assert isinstance(operation.value, int)
-            text.delete(operation.index, operation.value)
-        else:
-            message = f"unknown Loro text operation {operation.kind!r}"
-            raise ValueError(message)
+    def insert(self, index: int, value: str) -> None:
+        self.doc.get_text("text").insert(index, value)
+
+    def delete(self, index: int, count: int) -> None:
+        self.doc.get_text("text").delete(index, count)
 
     def snapshot(self) -> str:
         return self.doc.get_text("text").to_string()
@@ -174,6 +161,9 @@ class LoroTextEngine:
         return LoroTextBranch(self)
 
     def apply(self, prepared: LoroPrepared) -> LoroChangeToken:
+        if prepared.base is not None and prepared.base != self.version():
+            message = "Loro document changed after this branch was prepared"
+            raise RuntimeError(message)
         self.doc.import_(prepared.update)
         return LoroChangeToken(prepared.before, prepared.after)
 
