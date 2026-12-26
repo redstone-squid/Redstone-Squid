@@ -5,6 +5,7 @@ import json
 from squid.bot.notification_text import notification_details
 from squid.core.notifications.domain import NotificationKind, NotificationMessage
 from squid.core.notifications.infrastructure.repository import _record_changes, _record_entry, _RecordGain
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.events import (
     FrontierGain,
     FrontierGainKind,
@@ -32,7 +33,14 @@ def test_new_performance_displaces_two_points_and_keeps_endpoint_results() -> No
             (PublishedPerformance(80, (10,)), PublishedPerformance(100, (8,))),
         ),
     )
-    record = _RecordGain(9, 5, catalogue_name("3x6 frontier"), "frontier", "door", frontier_gains=gains, edition="Java")
+    record = _RecordGain(
+        9,
+        5,
+        catalogue_name("3x6 frontier"),
+        "frontier",
+        CategoryIdentity(DoorShape("3x6", "Door")),
+        frontier_gains=gains,
+    )
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED, {"build_id": 5, "records": [_record_entry(record)]}
     )
@@ -77,7 +85,14 @@ def test_restoration_metrics_and_attribution_reach_the_inbox_and_dm() -> None:
     gains = change.frontier_gains
     assert gains == changes
     assert change.releases is None
-    record = _RecordGain(9, 6, catalogue_name("3x6 frontier"), "frontier", "door", frontier_gains=gains, edition="Java")
+    record = _RecordGain(
+        9,
+        6,
+        catalogue_name("3x6 frontier"),
+        "frontier",
+        CategoryIdentity(DoorShape("3x6", "Door")),
+        frontier_gains=gains,
+    )
     message = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED,
         json.loads(json.dumps({"build_id": 6, "records": [_record_entry(record)]})),

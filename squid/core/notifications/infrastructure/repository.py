@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
 from typing import cast as type_cast
@@ -51,7 +51,6 @@ from squid.core.notifications.domain import (
     NotifiedBuild,
     NotifiedEntry,
     PendingNotificationDelivery,
-    RecordSubscriptionFilter,
     SubscriptionKind,
     SubscriptionTarget,
 )
@@ -167,15 +166,13 @@ class _RecordGain:
     build_id: int
     catalogue_name: CatalogueName
     criterion: str
-    build_kind: str
-    door_size: str | None = None
+    category: CategoryIdentity
     title_parts: list[StoredTitleTerm] | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
     version: Version | None = None
     """The scope a link to the title opens: None for all-time, otherwise the newest changed release."""
     version_keys: frozenset[str] = frozenset({"all_time"})
     """Every scope key the change covers, for matching subscriptions."""
-    edition: Edition = field(kw_only=True)
 
     def at(
         self, releases: tuple[int, ...] | None, versions: Mapping[int, Version], aliases: Mapping[int, set[str]]
@@ -986,7 +983,7 @@ class PostgresNotificationRepository:
         if event.payload.get("baseline") is True:
             return
         changes = _record_changes(event.payload)
-        records, categories = await self._record_facts(session, {change.title_id for change in changes})
+        records = await self._record_facts(session, {change.title_id for change in changes})
         release_ids = {id_ for change in changes for id_ in change.releases or ()}
         versions = {
             version.id: version for version in await session.scalars(select(Version).where(Version.id.in_(release_ids)))
@@ -1022,8 +1019,7 @@ class PostgresNotificationRepository:
                 titles = gains[build_id]
                 titles[change.title_id] = replace(gain, build_id=build_id).merge(titles.get(change.title_id))
                 gained_scopes[build_id].extend(
-                    (change.title_id, facts.criterion, categories[change.title_id], scope)
-                    for scope in (change.releases or (None,))
+                    (change.title_id, facts.criterion, facts.category, scope) for scope in (change.releases or (None,))
                 )
         grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
         recipients_by_build = await self._record_gain_recipients(session, grouped)
@@ -1037,7 +1033,7 @@ class PostgresNotificationRepository:
         for build_id in recipients_by_build:
             headlines = sorted(
                 headline_titles(gained_scopes[build_id]),
-                key=lambda title_id: (len(categories[title_id].restriction_ids), title_id),
+                key=lambda title_id: (len(records[title_id].category.restriction_ids), title_id),
             )
             payload: dict[str, object] = {
                 "build_id": build_id,
@@ -1071,15 +1067,13 @@ class PostgresNotificationRepository:
         await self._insert_candidates(session, event=event, candidates=candidates)
 
     @staticmethod
-    async def _record_facts(
-        session: AsyncSession, title_ids: set[int]
-    ) -> tuple[dict[int, _RecordGain], dict[int, CategoryIdentity]]:
+    async def _record_facts(session: AsyncSession, title_ids: set[int]) -> dict[int, _RecordGain]:
         """Name each title by its newest definition, and give its category.
 
         Scopes and `build_id` are filled in per change.
         """
         if not title_ids:
-            return {}, {}
+            return {}
         rows = await session.execute(
             select(TimelineTitle, RecordDefinition, RecordCategory)
             .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
@@ -1087,20 +1081,16 @@ class PostgresNotificationRepository:
             .where(TimelineTitle.id.in_(title_ids))
         )
         facts: dict[int, _RecordGain] = {}
-        categories: dict[int, CategoryIdentity] = {}
         for title, definition, category in rows:
             facts[title.id] = _RecordGain(
                 title.id,
                 0,
                 definition.source_name,
                 title.base_title,
-                title.build_kind,
-                category.door_size,
+                category.identity,
                 definition.title_parts,
-                edition=type_cast(Edition, title.edition),
             )
-            categories[title.id] = category.identity
-        return facts, categories
+        return facts
 
     async def _retirement_recipients(
         self, session: AsyncSession, retired: Sequence[tuple[_RecordGain, tuple[int, ...]]]
@@ -1152,7 +1142,10 @@ class PostgresNotificationRepository:
                 if record_filter is None:
                     continue
                 for record, previous in retired:
-                    if any(_filter_matches(record_filter, record, tags[build_id]) for build_id in previous):
+                    if any(
+                        record_filter.matches(record.category, record.criterion, record.version_keys, tags[build_id])
+                        for build_id in previous
+                    ):
                         add(account_id, subscription_id, record)
         return recipients
 
@@ -1383,7 +1376,10 @@ class PostgresNotificationRepository:
                 continue
             record_filter = raw_filter
             for build_id, build_gains in gains.items():
-                if any(_filter_matches(record_filter, gain, tags_by_build[build_id]) for gain in build_gains):
+                if any(
+                    record_filter.matches(gain.category, gain.criterion, gain.version_keys, tags_by_build[build_id])
+                    for gain in build_gains
+                ):
                     follows = recipients[build_id].setdefault(account_id, set())
                     if follows is not None:
                         follows.add(subscription_id)
@@ -1470,9 +1466,9 @@ def _record_entry(record: _RecordGain) -> dict[str, object]:
         "catalogue_name": asdict(record.catalogue_name),
         "title_parts": record.title_parts,
         "base_title": record.criterion,
-        "build_kind": record.build_kind,
+        "build_kind": record.category.kind.value,
         "version_id": None if record.version is None else record.version.id,
-        "edition": record.edition,
+        "edition": record.category.edition,
         **({"frontier_gains": [asdict(gain) for gain in record.frontier_gains]} if record.frontier_gains else {}),
     }
 
@@ -1510,50 +1506,6 @@ def _inbox_filter[S: Select[Any]](
     """Apply the visibility rules shared by inbox reads and state transitions."""
     statement = statement.where(*inbox_predicates(account_id, visibility))
     return statement.where(InboxNotification.read_at.is_(None)) if unread_only else statement
-
-
-def _filter_matches(
-    record_filter: RecordSubscriptionFilter,
-    gain: _RecordGain,
-    tags: dict[int, Decimal | str | bool | None],
-) -> bool:
-    if record_filter.build_kinds and gain.build_kind not in record_filter.build_kinds:
-        return False
-    if record_filter.criteria and gain.criterion not in record_filter.criteria:
-        return False
-    if record_filter.version_scopes and record_filter.version_scopes.isdisjoint(gain.version_keys):
-        return False
-    if record_filter.door_sizes and gain.door_size not in record_filter.door_sizes:
-        return False
-    if not record_filter.opening.is_any:
-        if gain.door_size is None or gain.build_kind != "door":
-            return False
-        width, height, *depth = map(int, gain.door_size.split("x"))
-        if not record_filter.opening.contains((width, height, depth[0] if depth else 1)):
-            return False
-    return all(
-        any(
-            predicate.tag_id in tags
-            and (predicate.operator != "exact" or _exact_value(tags[predicate.tag_id], predicate.value))
-            for predicate in group
-        )
-        for group in record_filter.tag_match.groups(record_filter.tags)
-    )
-
-
-def _exact_value(stored: Decimal | str | bool | None, expected: str | int | float | bool | None) -> bool:
-    if stored is None or expected is None:
-        return False
-    if isinstance(stored, bool):
-        return isinstance(expected, bool) and stored is expected
-    if isinstance(stored, Decimal):
-        if isinstance(expected, bool):
-            return False
-        try:
-            return stored == Decimal(str(expected))
-        except ArithmeticError:
-            return False
-    return isinstance(expected, str) and stored == expected
 
 
 def _delivery_identity(delivery: PendingNotificationDelivery) -> tuple[ColumnElement[bool], ...]:

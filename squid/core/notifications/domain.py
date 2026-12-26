@@ -15,6 +15,7 @@ result without overwriting a newer claim.
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
+from decimal import Decimal
 from enum import StrEnum
 from typing import cast, override
 from uuid import UUID
@@ -32,6 +33,7 @@ from squid.core.conversations.domain import EventKind
 from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.filters import MatchMode
 from squid.core.i18n import tr
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RELEASE_KEY, RecordCriterion
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
@@ -402,6 +404,24 @@ class TagPredicate:
             and self.value == other.value
         )
 
+    def matches(self, tags: Mapping[int, Decimal | str | bool | None]) -> bool:
+        """Match a stored tag, distinguishing a valueless tag from an absent one."""
+        if self.tag_id not in tags:
+            return False
+        if self.operator == "present":
+            return True
+        stored = tags[self.tag_id]
+        if isinstance(stored, Decimal):
+            if self.value is None or isinstance(self.value, bool):
+                return False
+            try:
+                return stored == Decimal(str(self.value))
+            except ArithmeticError:
+                return False
+        if isinstance(stored, bool):
+            return stored is self.value
+        return isinstance(stored, str) and stored == self.value
+
     def summary(self, tag_name: str | None) -> Text:
         """Describe the predicate, naming the tag by ID when its name is unknown."""
         tag_id, value = self.tag_id, self.value
@@ -455,6 +475,10 @@ class RecordSubscriptionFilter:
         object.__setattr__(
             self, "version_scopes", frozenset(str(int(key)) if key.isdecimal() else key for key in self.version_scopes)
         )
+        if self.door_sizes:
+            # Record categories omit unit depth. Keep the height in a size such as 3x1.
+            sizes = frozenset(size.removesuffix("x1") if size.count("x") == 2 else size for size in self.door_sizes)
+            object.__setattr__(self, "door_sizes", sizes)
         if (self.door_sizes or not self.opening.is_any) and self.build_kinds - {"door"}:
             raise ValidationError(
                 tr(t"notifications-record-filter-door-sizes = door sizes can only be combined with doors")
@@ -469,6 +493,30 @@ class RecordSubscriptionFilter:
         if len(self.tags) < 2:
             object.__setattr__(self, "tag_match", MatchMode.ALL)
         object.__setattr__(self, "tags", tuple(sorted(self.tags, key=lambda tag: tag.tag_id)))
+
+    def matches(
+        self,
+        category: CategoryIdentity,
+        criterion: str,
+        version_keys: frozenset[str],
+        tags: Mapping[int, Decimal | str | bool | None],
+    ) -> bool:
+        """Match one gained or retired record against the subscription."""
+        if self.build_kinds and category.kind not in self.build_kinds:
+            return False
+        if self.criteria and criterion not in self.criteria:
+            return False
+        if self.version_scopes and self.version_scopes.isdisjoint(version_keys):
+            return False
+        if self.door_sizes or not self.opening.is_any:
+            shape = category.shape
+            if not isinstance(shape, DoorShape) or (self.door_sizes and shape.size not in self.door_sizes):
+                return False
+            if not self.opening.is_any:
+                opening = shape.opening
+                if opening is None or not self.opening.contains(opening):
+                    return False
+        return all(any(predicate.matches(tags) for predicate in group) for group in self.tag_match.groups(self.tags))
 
     def summary(self, tag_names: Mapping[int, str]) -> Text:
         """Describe the filter for readers, such as "Doors, Extenders · Fastest · Tagged Slim"."""
