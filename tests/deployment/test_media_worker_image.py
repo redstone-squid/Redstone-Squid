@@ -150,7 +150,7 @@ def test_video_runtime_can_execute_helper(runtime_images: dict[str, str]) -> Non
     result = _run_image(runtime_images["runtime-video"], "squid-schematic-video", check=False)
 
     assert result.returncode == 2
-    assert "usage:" in result.stderr
+    assert "usage:" in result.stderr.lower()
     for executable in ("ffmpeg", "ffprobe"):
         _run_image(runtime_images["runtime-video"], executable, "-version")
 

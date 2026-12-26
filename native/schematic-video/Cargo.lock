@@ -1869,6 +1869,7 @@ dependencies = [
 name = "squid-schematic-video"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "mc-tick",
  "mc-tick-trace",
  "nucleation",

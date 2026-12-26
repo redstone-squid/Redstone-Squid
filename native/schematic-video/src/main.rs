@@ -2,7 +2,7 @@
 // Copyright Nucleation contributors; MIT license in LICENSE.upstream.
 //! Animate an mc-tick simulation as a smooth video.
 //!
-//!     cargo run --release --example render_simulation_video --features rendering -- \
+//!     cargo run --release -- \
 //!         <pack.zip|client.jar> <structure.snbt> <out.mp4> \
 //!         [--ticks N] [--click x,y,z@T] [--fps 30]
 //!         [--assemble N]   animate the initial blocks into place over N ticks
@@ -18,11 +18,14 @@
 //!
 //! A retracting piston additionally synthesises the vanilla visual: the base
 //! renders as its extended shell while a piston head slides back into it.
+mod options;
+
 use mc_tick::{Pos, Simulation, Structure};
 use nucleation::animation::{CameraPose, Frame, Pose};
 use nucleation::meshing::{MeshConfig, MeshOutput, ResourcePackSource};
 use nucleation::rendering::{render_animation_to_video, RenderConfig, VideoConfig};
 use nucleation::UniversalSchematic;
+use options::{Options, SimulationOptions};
 use std::collections::HashMap;
 
 /// One drawable: a block state at a position, alive for a tick interval.
@@ -43,106 +46,13 @@ struct Motion {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (Some(pack_path), Some(snbt_path), Some(out_path)) =
-        (args.first(), args.get(1), args.get(2))
-    else {
-        eprintln!(
-            "usage: render_simulation_video <pack> <structure.snbt> <out.mp4> \
-             [--ticks N] [--click x,y,z@T] [--fps 30]"
-        );
-        std::process::exit(2);
-    };
-    let ticks: u64 = flag(&args, "--ticks").map_or(40, |v| v.parse().expect("--ticks N"));
-    let fps: f64 = flag(&args, "--fps").map_or(30.0, |v| v.parse().expect("--fps N"));
-    let transparent = args.iter().any(|a| a == "--transparent");
-    // Run vanilla's placement pass first — a community build saved mid-cycle
-    // needs it before it means anything.
-    let settle = args.iter().any(|a| a == "--settle");
-    let in_world = args.iter().any(|a| a == "--in-world");
-    // Where the build sits in the game's coordinates; `updatePowerStrength`
-    // iterates a HashSet whose order follows from absolute position.
-    let hash_origin = flag(&args, "--origin")
-        .map(|v| {
-            let c: Vec<i32> = v
-                .split(',')
-                .map(|p| p.parse().expect("--origin x,y,z"))
-                .collect();
-            Pos::new(c[0], c[1], c[2])
-        })
-        .unwrap_or_default();
-    // Framing. A door is wide and tall but thin, so the rotation-invariant
-    // sphere fit wastes most of the frame on empty air; --tight uses the
-    // silhouette fit instead.
-    let yaw: f32 = flag(&args, "--yaw").map_or(45.0, |v| v.parse().expect("--yaw deg"));
-    let pitch: f32 = flag(&args, "--pitch").map_or(35.264, |v| v.parse().expect("--pitch deg"));
-    let zoom: f32 = flag(&args, "--zoom").map_or(1.0, |v| v.parse().expect("--zoom f"));
-    let tight = args.iter().any(|a| a == "--tight");
-    let orbit: f32 = flag(&args, "--orbit").map_or(180.0, |v| v.parse().expect("orbit"));
-    let width: u32 = flag(&args, "--width").map_or(640, |v| v.parse().expect("width"));
-    let height: u32 = flag(&args, "--height").map_or(360, |v| v.parse().expect("height"));
-    if !(1..=200).contains(&ticks)
-        || !(1.0..=30.0).contains(&fps)
-        || !(64..=1280).contains(&width)
-        || !(64..=720).contains(&height)
-        || width % 2 != 0
-        || height % 2 != 0
-        || !orbit.is_finite()
-    {
-        return Err("Video request exceeds rendering limits".into());
-    }
-    // Every --click occurrence is an actuation; a moving machine's note block
-    // moves with it, so successive clicks target successive positions.
-    let clicks: Vec<(Pos, u64)> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| *a == "--click")
-        .filter_map(|(i, _)| args.get(i + 1))
-        .map(|v| {
-            let (xyz, t) = v.split_once('@').expect("--click x,y,z@T");
-            let p: Vec<i32> = xyz.split(',').map(|c| c.parse().expect("coord")).collect();
-            (Pos::new(p[0], p[1], p[2]), t.parse().expect("tick"))
-        })
-        .collect();
-
-    // --pulse x,y,z@T: a redstone block for two ticks, like the capture tool.
-    let pulses: Vec<(Pos, u64)> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| *a == "--pulse")
-        .filter_map(|(i, _)| args.get(i + 1))
-        .map(|v| {
-            let (xyz, t) = v.split_once('@').expect("--pulse x,y,z@T");
-            let p: Vec<i32> = xyz.split(',').map(|c| c.parse().expect("coord")).collect();
-            (Pos::new(p[0], p[1], p[2]), t.parse().expect("tick"))
-        })
-        .collect();
-
-    // --break x,y,z@T: replace a block with air, the capture tool's --break.
-    let breaks: Vec<(Pos, u64)> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| *a == "--break")
-        .filter_map(|(i, _)| args.get(i + 1))
-        .map(|v| {
-            let (xyz, t) = v.split_once('@').expect("--break x,y,z@T");
-            let p: Vec<i32> = xyz.split(',').map(|c| c.parse().expect("coord")).collect();
-            (Pos::new(p[0], p[1], p[2]), t.parse().expect("tick"))
-        })
-        .collect();
-
-    // --place x,y,z@T: put a redstone block down and leave it there.
-    let places: Vec<(Pos, u64)> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| *a == "--place")
-        .filter_map(|(i, _)| args.get(i + 1))
-        .map(|v| {
-            let (xyz, t) = v.split_once('@').expect("--place x,y,z@T");
-            let p: Vec<i32> = xyz.split(',').map(|c| c.parse().expect("coord")).collect();
-            (Pos::new(p[0], p[1], p[2]), t.parse().expect("tick"))
-        })
-        .collect();
+    let options = Options::read();
+    let snbt_path = &options.structure;
+    let pack_path = &options.pack;
+    let out_path = &options.output;
+    let ticks = options.ticks;
+    let fps = options.fps;
+    let assemble = options.assemble;
 
     // ── 1. Simulate, or replay a capture ────────────────────────────────────
     //
@@ -151,29 +61,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // per-tick block changes, which is exactly what the simulation produces.
     // Being able to watch the two side by side is the point — a divergence in
     // a 200-event tick is far easier to recognise than to read.
-    let (initial, changes, mut item_tracks) = match flag(&args, "--trace") {
+    let (initial, changes, mut item_tracks) = match options.trace.as_deref() {
         Some(trace_path) => {
             let (initial, changes) = replay(snbt_path, trace_path, ticks);
             println!("replayed {ticks} ticks, {} block changes", changes.len());
             (initial, changes, Vec::new())
         }
         None => {
-            let seed: Option<i64> = flag(&args, "--seed").map(|v| v.parse().expect("--seed N"));
-            let out = simulate(
-                snbt_path,
-                ticks,
-                SimulationOptions {
-                    clicks,
-                    pulses,
-                    breaks,
-                    places,
-                    settle,
-                    in_world,
-                    hash_origin,
-                    seed,
-                    static_only: args.iter().any(|arg| arg == "--static"),
-                },
-            );
+            let out = simulate(snbt_path, ticks, options.simulation);
             println!("simulated {ticks} ticks, {} block changes", out.1.len());
             out
         }
@@ -183,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `E tN id=K kind pos=(x, y, z)` lines — carts, fireballs and blazes ride
     // along as posed meshes. Works for a capture and for an engine dump alike,
     // which is what makes the side-by-side videos carry their entities.
-    if let Some(log_path) = flag(&args, "--entity-log") {
+    if let Some(log_path) = options.entity_log.as_deref() {
         let mut tracks = parse_entity_log(log_path, ticks);
         println!("entity log: {} tracks from {log_path}", tracks.len());
         item_tracks.append(&mut tracks);
@@ -204,7 +99,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // one renderer and one fixed camera for both phases, so the piston
     // interpolation stays smooth through the cut that used to exist between
     // a snapshot-rendered assembly and the animated run.
-    let assemble: u64 = flag(&args, "--assemble").map_or(0, |v| v.parse().expect("--assemble N"));
     let display_ticks = ticks + assemble;
     let changes: Vec<(u64, Pos, String, String)> = changes
         .into_iter()
@@ -614,7 +508,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|(i, p)| (i as u32, p))
                 .collect(),
             camera: Some(CameraPose {
-                yaw: orbit * f as f32 / frame_count.saturating_sub(1).max(1) as f32,
+                yaw: options.orbit * f as f32 / frame_count.saturating_sub(1).max(1) as f32,
                 pitch: 0.0,
                 zoom: 1.0,
                 target_offset: [0.0; 3],
@@ -626,14 +520,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ── 5. Render straight to video ─────────────────────────────────────────
     let mut config = RenderConfig::isometric();
-    config.width = width;
-    config.height = height;
-    config.yaw = yaw;
-    config.pitch = pitch;
-    config.zoom = zoom;
+    config.width = options.width;
+    config.height = options.height;
+    config.yaw = options.yaw;
+    config.pitch = options.pitch;
+    config.zoom = options.zoom;
     // Bounds cover the whole run either way, so the camera never drifts.
-    config.sphere_fit = !tight;
-    if transparent {
+    config.sphere_fit = !options.tight;
+    if options.transparent {
         config.background = Some([0.0, 0.0, 0.0, 0.0]);
     }
     // The container picks the codec: .webm keeps the alpha channel and still
@@ -654,13 +548,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     println!("{} frames -> {out_path}", frames.len());
     Ok(())
-}
-
-fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
-    args.iter()
-        .position(|a| a == name)
-        .and_then(|i| args.get(i + 1))
-        .map(String::as_str)
 }
 
 /// An entity and its per-tick positions. Captures hold the last known
@@ -793,18 +680,6 @@ fn replay(
     let mut initial: Vec<(Pos, String)> = initial.into_iter().collect();
     initial.sort_by_key(|(p, _)| (p.y, p.x, p.z));
     (initial, changes)
-}
-
-struct SimulationOptions {
-    clicks: Vec<(Pos, u64)>,
-    pulses: Vec<(Pos, u64)>,
-    breaks: Vec<(Pos, u64)>,
-    places: Vec<(Pos, u64)>,
-    settle: bool,
-    in_world: bool,
-    hash_origin: Pos,
-    seed: Option<i64>,
-    static_only: bool,
 }
 
 fn simulate(
