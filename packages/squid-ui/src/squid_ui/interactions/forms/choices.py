@@ -114,11 +114,10 @@ class MultiChoiceField[ValueT, RequiredT: (Literal[True], Literal[False]) = Lite
         if len(values) != len(selected):
             _invalid(self.chrome.form_invalid_choices)
         if len(values) < self.minimum:
-            minimum = self.minimum
-            _invalid(self.chrome.form_selection_minimum(minimum))
+            _invalid(self.chrome.multi_choice_too_few(self.minimum))
         maximum = len(self.options) if self.maximum is None else self.maximum
         if len(values) > maximum:
-            _invalid(self.chrome.form_selection_maximum(maximum))
+            _invalid(self.chrome.multi_choice_too_many(maximum))
         return values
 
     @override

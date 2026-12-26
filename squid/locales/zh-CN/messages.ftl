@@ -2536,8 +2536,6 @@ ui-form-number-minimum = 输入至少{ $minimum }的值。
 ui-form-required = 此项为必填项。
 ui-form-scale-integer = 从{ $minimum }到{ $maximum }选择一个整数。
 ui-form-scale-range = 选择从{ $minimum }到{ $maximum }的值。
-ui-form-selection-maximum = 选择不超过{ $maximum }选项。
-ui-form-selection-minimum = 选择至少{ $minimum }选项。
 ui-form-text-maximum = 输入不超过{ $maximum }字符。
 ui-form-text-minimum = 输入至少{ $minimum }字符。
 ui-form-time-ambiguous = 此本地时间在所选时区内出现两次。请输入日期和时间，并注明 UTC 偏移量。
@@ -2691,16 +2689,8 @@ widgets-multi-choice-options = 选项
 widgets-multi-choice-remove-unavailable = 移除不可用的选项
 widgets-multi-choice-select-options = 选择选项
 widgets-multi-choice-selected = 已选择 { NUMBER($count) } 项
-widgets-multi-choice-too-few =
-    { NUMBER($minimum) ->
-        [one] 选择至少{ NUMBER($minimum) }选项。
-       *[other] 选择至少{ NUMBER($minimum) }选项。
-    }
-widgets-multi-choice-too-many =
-    { NUMBER($maximum) ->
-        [one] 选择不超过{ NUMBER($maximum) }选项。
-       *[other] 选择不超过{ NUMBER($maximum) }选项。
-    }
+widgets-multi-choice-too-few = 请至少选择 { NUMBER($minimum) } 项。
+widgets-multi-choice-too-many = 最多可选择 { NUMBER($maximum) } 项。
 widgets-multi-choice-unavailable = 一个或多个选定的选项已无法使用。
 
 tags-query-name-built-in = 搜索已有 { $name } 字段。请选择其他查询字段。

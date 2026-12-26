@@ -30,9 +30,9 @@ class EntityField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Ex
                 raise FormValueError(self.chrome.form_required)
             return None if self.maximum == 1 else ()
         if len(values) < self.minimum:
-            raise FormValueError(self.chrome.form_selection_minimum(self.minimum))
+            raise FormValueError(self.chrome.multi_choice_too_few(self.minimum))
         if len(values) > self.maximum:
-            raise FormValueError(self.chrome.form_selection_maximum(self.maximum))
+            raise FormValueError(self.chrome.multi_choice_too_many(self.maximum))
         return values[0] if self.maximum == 1 else values
 
     @override

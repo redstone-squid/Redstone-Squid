@@ -96,14 +96,6 @@ def _form_scale_range(minimum: int | float, maximum: int | float) -> ui.TextLike
     return md_tr(t"ui-form-scale-range = Choose a value from {minimum} to {maximum}.")
 
 
-def _form_selection_minimum(minimum: int) -> ui.TextLike:
-    return md_tr(t"ui-form-selection-minimum = Choose at least {minimum} options.")
-
-
-def _form_selection_maximum(maximum: int) -> ui.TextLike:
-    return md_tr(t"ui-form-selection-maximum = Choose no more than {maximum} options.")
-
-
 def _form_scale_integer(minimum: int | float, maximum: int | float) -> ui.TextLike:
     return md_tr(t"ui-form-scale-integer = Choose a whole number from {minimum} to {maximum}.")
 
@@ -222,8 +214,6 @@ CHROME = ui.chrome.Chrome(
     form_scale_range=_form_scale_range,
     form_invalid_choice=tr(t"ui-form-invalid-choice = Choose one of the available options."),
     form_invalid_choices=tr(t"ui-form-invalid-choices = Choose only from the available options."),
-    form_selection_minimum=_form_selection_minimum,
-    form_selection_maximum=_form_selection_maximum,
     form_integer_format=tr(t"ui-form-integer-format = Enter a whole number."),
     form_number_format=tr(t"ui-form-number-format = Enter a number."),
     form_color_format=tr(t"ui-form-color-format = Enter a color such as #3498DB."),

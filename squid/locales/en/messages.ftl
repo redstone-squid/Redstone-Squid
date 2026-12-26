@@ -6001,10 +6001,6 @@ ui-form-scale-integer = Choose a whole number from { $minimum } to { $maximum }.
 
 ui-form-scale-range = Choose a value from { $minimum } to { $maximum }.
 
-ui-form-selection-maximum = Choose no more than { $maximum } options.
-
-ui-form-selection-minimum = Choose at least { $minimum } options.
-
 ui-form-text-maximum = Enter no more than { $maximum } characters.
 
 ui-form-text-minimum = Enter at least { $minimum } characters.

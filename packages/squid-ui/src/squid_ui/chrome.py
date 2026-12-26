@@ -115,14 +115,6 @@ def _default_form_scale_range(minimum: int | float, maximum: int | float) -> Tex
     return md(t"Choose a value from {minimum} to {maximum}.")
 
 
-def _default_form_selection_minimum(minimum: int) -> TextLike:
-    return md(t"Choose at least {minimum} options.")
-
-
-def _default_form_selection_maximum(maximum: int) -> TextLike:
-    return md(t"Choose no more than {maximum} options.")
-
-
 def _default_form_scale_integer(minimum: int | float, maximum: int | float) -> TextLike:
     return md(t"Choose a whole number from {minimum} to {maximum}.")
 
@@ -288,8 +280,6 @@ class Chrome:
     form_scale_range: Callable[[int | float, int | float], TextLike] = _default_form_scale_range
     form_invalid_choice: TextLike = "Choose one of the available options."
     form_invalid_choices: TextLike = "Choose only from the available options."
-    form_selection_minimum: Callable[[int], TextLike] = _default_form_selection_minimum
-    form_selection_maximum: Callable[[int], TextLike] = _default_form_selection_maximum
     form_integer_format: TextLike = "Enter a whole number."
     form_number_format: TextLike = "Enter a number."
     form_color_format: TextLike = "Enter a color such as #3498DB."
