@@ -11,20 +11,9 @@ to investigate a new occurrence.
   on the post, but nothing tells them it failed. A failure before
   [the run is saved](../squid/core/submissions/application/inference_runs.py),
   including a full intake queue, leaves nothing to retry.
-- **Late acknowledgements.** A guild `/help` request expired with Discord code
-  `10062` (`93240ad042f4`). [Command dispatch](../squid/bot/errors.py) now
-  waits at most a second for the guild locale, and commands that declare `defer`
-  acknowledge before the caller's account is looked up. `/search` and `/builds`
-  have a `private` option, so they acknowledge in [the handler](../squid/bot/submission/cog.py)
-  and still wait for [that lookup](../squid/bot/actors.py) when the account cache
-  is cold.
 
 ## Autocomplete
 
-- **Tag search fields.** Select `scope: restrictions` and type `width` in the
-  query field. The dropdown offers build fields because the `metadata` scope
-  [accepts every field](../squid/core/search/application/fields.py). Decide
-  which fields tags have and narrow the registry for that scope too.
 - **Slow lookups.** [The 1.2-second deadline](../squid/bot/utils/autocomplete.py)
   cancels the lookup even during a database query. Report `eda0731f0cb6`
   captured cancellation in SQLAlchemy’s connection pool while completing a
