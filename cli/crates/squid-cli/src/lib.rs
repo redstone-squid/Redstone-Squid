@@ -388,7 +388,7 @@ impl CommandFailure {
 /// Clap handles help and parse errors before dispatch. A broken pipe while writing command
 /// output counts as success. Runtime failures use stderr in human mode and stdout in JSON mode;
 /// failure-reporting errors do not replace the original exit status.
-#[must_use]
+#[must_use = "return the command status to the calling process"]
 pub fn main_entry() -> ExitCode {
     let cli = Cli::parse();
     let format = cli.output;

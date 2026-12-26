@@ -555,7 +555,7 @@ impl ApiClient {
             };
             return Err(TransportError::Http {
                 status: status.as_u16(),
-                problem,
+                problem: problem.map(Box::new),
                 request_id: problem_request_id.or(request_id),
                 retry_after,
             });
@@ -741,7 +741,7 @@ pub enum TransportError {
     #[error("backend returned HTTP {status}")]
     Http {
         status: u16,
-        problem: Option<ApiProblem>,
+        problem: Option<Box<ApiProblem>>,
         request_id: Option<String>,
         retry_after: Option<String>,
     },
