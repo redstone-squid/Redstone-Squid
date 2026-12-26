@@ -20,7 +20,7 @@ from squid_ui.authoring.semantic import (
     Toggle,
     Uncontrolled,
 )
-from squid_ui.content.entity import EntityRef
+from squid_ui.content.entity import EntityRef, EntityType
 from squid_ui.content.text import TextLike
 from squid_ui.interactions import (
     ActionBinding,
@@ -135,6 +135,9 @@ class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 @dataclass(frozen=True, slots=True)
 class EntityCommit[ContextT = object](_HandlerComposition):
     ownership: EntityOwnership[ContextT]
+    entity_type: EntityType
+    minimum: int
+    maximum: int
 
     @override
     def _bind_handlers(self, binder: _HandlerBinder) -> Self:
@@ -142,6 +145,10 @@ class EntityCommit[ContextT = object](_HandlerComposition):
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
     async def commit(self, event: ActionEvent[ContextT], selected: tuple[EntityRef, ...]) -> None:
+        if not self.minimum <= len(selected) <= self.maximum or len(set(selected)) != len(selected):
+            return
+        if any(not self.entity_type.supports(ref.kind) for ref in selected):
+            return
         await self.ownership.on_change(EntityEvent[ContextT].from_selection(event, self.ownership.value, selected))
 
 
@@ -155,8 +162,9 @@ class SelectEntities[ContextT = object](_CommitHandler[EntityCommit[ContextT]]):
 class SelectEntityFallback[ContextT = object](_CommitHandler[EntityCommit[ContextT]]):
     by_key: Mapping[str, EntityRef]
 
-    async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
-        await self.commit.commit(event, tuple(self.by_key[key] for key in event.selected if key in self.by_key))
+    async def __call__(self, event: SelectionEvent[ContextT]) -> None:
+        if all(key in self.by_key for key in event.values):
+            await self.commit.commit(event, tuple(self.by_key[key] for key in event.values))
 
 
 @dataclass(frozen=True, slots=True)

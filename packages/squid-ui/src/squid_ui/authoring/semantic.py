@@ -791,15 +791,12 @@ class EntityChoice:
     available: bool = True
 
 
-def _validate_choices(choices: tuple[Choice, ...], selected: tuple[str, ...], minimum: int, maximum: int) -> None:
+def _validate_selection(selected: tuple[str | EntityRef, ...], minimum: int, maximum: int) -> None:
     if any(isinstance(bound, bool) or not isinstance(bound, int) for bound in (minimum, maximum)):
         message = "choice bounds must be integers"
         raise TypeError(message)
     if maximum < 1 or not 0 <= minimum <= maximum:
         message = "choices require 0 <= minimum <= maximum and a positive maximum"
-        raise ValueError(message)
-    if len({choice.key for choice in choices}) != len(choices):
-        message = "choice keys must be unique"
         raise ValueError(message)
     if len(set(selected)) != len(selected) or len(selected) > maximum:
         message = "selection must contain distinct keys within the maximum"
@@ -847,7 +844,10 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
         if self.rows and isinstance(self.selection, RoutedSelection):
             message = "choices that submit to a route cannot be arranged in rows"
             raise ValueError(message)
-        _validate_choices(self.choices, self.selection.value, self.minimum, self.maximum)
+        if len({choice.key for choice in self.choices}) != len(self.choices):
+            message = "choice keys must be unique"
+            raise ValueError(message)
+        _validate_selection(self.selection.value, self.minimum, self.maximum)
 
     def windowed(
         self,
@@ -932,6 +932,13 @@ class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
     flexibility: Flexibility = Flexibility.NORMAL
 
     def __post_init__(self) -> None:
+        _validate_selection(self.selection.value, self.minimum, self.maximum)
+        if any(not self.entity_type.supports(ref.kind) for ref in self.selection.value):
+            message = f"selection is incompatible with {self.entity_type.value} entity picker"
+            raise ValueError(message)
+        if len({choice.ref for choice in self.choices}) != len(self.choices):
+            message = "entity fallback choices must have unique references"
+            raise ValueError(message)
         if self.conversation_types and self.entity_type is not EntityType.CONVERSATION:
             message = "conversation_types is only valid for conversation entity pickers"
             raise ValueError(message)

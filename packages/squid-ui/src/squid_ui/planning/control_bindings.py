@@ -7,7 +7,6 @@ from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.interactions.ownership import Controlled
 from squid_ui.planning.interaction_handlers import (
     ChoiceCommit,
     ChooseChoice,
@@ -72,16 +71,8 @@ def choice_binding(
 
 
 def entity_binding(key: str, control: sem.EntityPicker[Any], *, fallback: bool) -> ActionBinding:
-    commit = EntityCommit(control.selection)
+    commit = EntityCommit(control.selection, control.entity_type, control.minimum, control.maximum)
     if not fallback:
         return control.selection.policy.bind(key, SelectEntities(commit))
     by_key = {choice.ref.encode(): choice.ref for choice in control.choices if choice.available}
-    selected = tuple(ref.encode() for ref in control.selection.value if ref.encode() in by_key)
-    return control.selection.policy.bind(
-        key,
-        SelectChoices(
-            ChoiceCommit(Controlled(selected, SelectEntityFallback(commit, by_key))),
-            minimum=control.minimum,
-            maximum=control.maximum,
-        ),
-    )
+    return control.selection.policy.bind(key, SelectEntityFallback(commit, by_key))

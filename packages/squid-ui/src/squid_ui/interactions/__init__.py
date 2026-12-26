@@ -7,7 +7,7 @@ forms, and other replies through that frontend.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Hashable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol, Self, overload
@@ -283,7 +283,7 @@ class EntitySelectionEvent[ContextT = object](ActionEvent[ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class _SelectionChange[ValueT, ContextT](ActionEvent[ContextT]):
+class _SelectionChange[ValueT: Hashable, ContextT](ActionEvent[ContextT]):
     selected: tuple[ValueT, ...] = ()
     added: tuple[ValueT, ...] = ()
     removed: tuple[ValueT, ...] = ()
@@ -293,11 +293,12 @@ class _SelectionChange[ValueT, ContextT](ActionEvent[ContextT]):
         cls, event: ActionEvent[ContextT], previous: tuple[ValueT, ...], selected: tuple[ValueT, ...]
     ) -> Self:
         """Report changes in selection order while preserving the original interaction."""
+        old, new = set(previous), set(selected)
         return event.recast(
             cls,
             selected,
-            tuple(value for value in selected if value not in previous),
-            tuple(value for value in previous if value not in selected),
+            tuple(value for value in selected if value not in old),
+            tuple(value for value in previous if value not in new),
         )
 
 

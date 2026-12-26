@@ -40,7 +40,7 @@ from squid_ui.planning.control_bindings import (
     toggle_binding,
 )
 from squid_ui.planning.identity import CacheStats, IdentityCache
-from squid_ui.planning.interaction_handlers import RouteSelection, SelectChoices
+from squid_ui.planning.interaction_handlers import RouteSelection, SelectChoices, SelectEntityFallback
 from squid_ui.planning.offers.navigation import control_key, grouped_control_key
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.result import PlanResult, prepare_bindings
@@ -153,7 +153,7 @@ class DetachedPage[BodyT: scene.Body]:
                     guard_path=binding.guard_path,
                     window=binding.handler.window if isinstance(binding.handler, SelectChoices) else None,
                     toggle_label=binding.label if isinstance(control, Toggle) else "",
-                    entity_fallback=isinstance(control, EntityPicker) and isinstance(binding.handler, SelectChoices),
+                    entity_fallback=isinstance(binding.handler, SelectEntityFallback),
                 )
             else:
                 kept[key] = binding
