@@ -142,7 +142,13 @@ class ExceptionReport:
 
     @classmethod
     def capture(cls, error: BaseException) -> ExceptionReport:
-        return cls(type(error).__name__, str(error))
+        # A custom exception or one of its arguments may not support str().
+        # Reporting it must not interrupt rollback or replace the original error.
+        try:
+            message = str(error)
+        except Exception:
+            message = "<unprintable exception>"
+        return cls(type(error).__name__, message)
 
 
 _CONTINUATION: ContextVar[bool] = ContextVar("squid_reactivity_continuation", default=False)

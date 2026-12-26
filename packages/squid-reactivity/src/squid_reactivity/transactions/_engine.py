@@ -132,8 +132,10 @@ class _TransactionEngine:
                     yield self.handle
             except BaseException as error:
                 with _runtime.hold():
-                    self.rollback(error)
-                    self.release()
+                    try:
+                        self.rollback(error)
+                    finally:
+                        self.release()
                 raise
 
             # Deliver queued listeners only after notifications and result hooks.
