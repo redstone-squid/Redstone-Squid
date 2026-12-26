@@ -448,7 +448,7 @@ describe("Combobox", () => {
       options: [{ value: "flush", label: "Flush" }],
       value: ["flush"],
       multiple: true,
-      labels: { ...labels, create: (text) => `Add ${text}` },
+      labels: { ...labels, create: (text: string) => `Add ${text}` },
       onchange,
     });
     const input = screen.getByRole("combobox", { name: "Tags" });
