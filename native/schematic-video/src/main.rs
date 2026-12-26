@@ -705,11 +705,13 @@ fn parse_entity_log(path: &str, ticks: u64) -> Vec<ItemTrack> {
         let Some(pos_text) = line.split("pos=(").nth(1).and_then(|v| v.split(')').next()) else {
             continue;
         };
-        let coords: Vec<f64> = pos_text
-            .split(',')
-            .filter_map(|v| v.trim().parse::<f64>().ok())
-            .collect();
-        if coords.len() != 3 || tick >= ticks {
+        let mut coords = pos_text.split(',').map(|value| value.trim().parse::<f64>());
+        let (Some(Ok(x)), Some(Ok(y)), Some(Ok(z)), None) =
+            (coords.next(), coords.next(), coords.next(), coords.next())
+        else {
+            continue;
+        };
+        if tick >= ticks || ![x, y, z].into_iter().all(f64::is_finite) {
             continue;
         }
         let index = *index_of.entry(id).or_insert_with(|| {
@@ -720,7 +722,7 @@ fn parse_entity_log(path: &str, ticks: u64) -> Vec<ItemTrack> {
             });
             tracks.len() - 1
         });
-        tracks[index].positions[tick as usize] = Some([coords[0], coords[1], coords[2]]);
+        tracks[index].positions[tick as usize] = Some([x, y, z]);
     }
     // A logged entity holds its last position through any gap.
     for track in &mut tracks {
@@ -1090,13 +1092,13 @@ fn build_cast(
             let facing = facing_of(state);
             let landed = list.get(index + 1).map(|(s, _, _)| s.as_str());
             let previous = index.checked_sub(1).map(|i| list[i].0.as_str());
-            match landed {
-                Some(next) if is_extended_false_of(previous, next) => {
+            match (previous, landed) {
+                (Some(base), Some(next)) if is_extended_false_of(base, next) => {
                     // A retracting base: the piston does not travel — its head
                     // slides back into it while the base shows its extended shell.
                     members.push(Member {
                         pos: *pos,
-                        state: previous.unwrap().to_string(),
+                        state: base.to_string(),
                         start: *start as f64,
                         end: *end as f64,
                         motion: None,
@@ -1113,7 +1115,7 @@ fn build_cast(
                         }),
                     });
                 }
-                Some(next)
+                (_, Some(next))
                     if next != "minecraft:air" && !next.starts_with("minecraft:moving_piston") =>
                 {
                     // A block in flight toward this position. Its source is the
@@ -1217,12 +1219,9 @@ fn type_of(moving_descriptor: &str) -> &'static str {
 
 /// Whether `next` is `previous` with extended flipped true -> false — the
 /// signature of a retracting piston base.
-fn is_extended_false_of(previous: Option<&str>, next: &str) -> bool {
-    let Some(previous) = previous else {
-        return false;
-    };
+fn is_extended_false_of(previous: &str, next: &str) -> bool {
     (next.starts_with("minecraft:piston[") || next.starts_with("minecraft:sticky_piston["))
-        && next.contains("extended=false")
+        && previous.contains("extended=true")
         && previous.replace("extended=true", "extended=false") == next
 }
 
