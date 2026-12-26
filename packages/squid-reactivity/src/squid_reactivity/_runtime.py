@@ -14,13 +14,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from threading import local
 from typing import TYPE_CHECKING, Any
+from weakref import WeakValueDictionary
 
 from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, _active, _ReadConsistency
 from squid_reactivity._tracking import FRAME
 
 if TYPE_CHECKING:
-    from asyncio import Task
-
     from squid_reactivity.completion import Completion
     from squid_reactivity.subscriptions import _QueuedConsumer
 
@@ -35,8 +34,8 @@ class _ThreadState(local):
         self.identity = uuid.uuid4()
         self.sequence = 0
         self.epoch = 0
-        self.waits: dict[Task[Any], Completion[Any]] = {}
-        """One edge per task currently joining another task's reactive load."""
+        self.waits: WeakValueDictionary[int, Completion[Any]] = WeakValueDictionary()
+        """One edge per waiting task ID, without keeping an abandoned task or result alive."""
         self.listeners: OrderedDict[_QueuedConsumer, None] = OrderedDict()
         """Pending listeners in first notification order."""
         self.holds = 0

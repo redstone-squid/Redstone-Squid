@@ -48,7 +48,7 @@ class Completion[ValueT]:
         """Wait without letting a cancelled joiner cancel every other observer."""
         future = self._bound()
         task = asyncio.current_task()
-        if self._owner is None or task is None or future.done():
+        if task is None or future.done():
             return await asyncio.shield(future)
 
         # The evaluation stack detects recursive calls in one task. Independently
@@ -59,34 +59,42 @@ class Completion[ValueT]:
             path.append(str(target._binding))
             if target._owner is task:
                 raise ReactiveCycleError((*path, path[0]))
-            target = _runtime.waits.get(target._owner)
+            target = _runtime.waits.get(id(target._owner))
 
-        _runtime.waits[task] = self
+        # A waiter can arrive before run() assigns an owner. Its edge still
+        # matters if the eventual owner tries to join the waiting task.
+        _runtime.waits[id(task)] = self
         try:
             return await asyncio.shield(future)
         finally:
-            del _runtime.waits[task]
+            _runtime.waits.pop(id(task), None)
 
     async def run(self, work: Callable[[], Awaitable[ValueT]], result: Callable[[], ValueT]) -> ValueT:
         """Do `work` in this task, or wait for the task already doing it.
 
         The first caller runs `work` and resolves with `result()` when it ends, even if
         interrupted; `work` may cancel this completion first to make cancellation the
-        outcome. Later callers wait and then return `result()`. Waiting never starts work.
+        outcome. If `result()` itself raises, observers are cancelled.
+        Later callers wait and then return `result()`. Waiting never starts work.
         """
         if self._started:
             if not self.done:
                 await self.wait()
             return result()
         self._started = True
-        if stack := FRAME.get().stack:
-            self._owner = asyncio.current_task()
-            self._binding = stack[-1]
+        self._owner = asyncio.current_task()
+        stack = FRAME.get().stack
+        self._binding = stack[-1] if stack else getattr(work, "__qualname__", "Completion.run")
         try:
             return await work()
         finally:
             self._owner = self._binding = None
-            self.resolve(result())
+            try:
+                value = result()
+            except BaseException:
+                self.cancel()
+                raise
+            self.resolve(value)
 
     def _bound(self) -> asyncio.Future[ValueT]:
         if self._future is None:
