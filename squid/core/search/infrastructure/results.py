@@ -188,7 +188,7 @@ class ResultPager:
                 select(paged, offset.label("page_offset"))
                 .order_by(*ordering)
                 .offset(offset)
-                .limit(self.request.page_size)
+                .limit(self.request.page_size + 1)
             )
         ).all()
         if not rows:
@@ -197,7 +197,12 @@ class ResultPager:
             total, bounded = await self._count(paged, self.request.offset)
             return SearchSlice((), total, warnings, total_is_bounded=bounded)
         page_offset = rows[0].page_offset
-        total, bounded = await self._count(paged, page_offset)
+        # A nonempty final page gives the exact total without repeating the search.
+        if len(rows) <= self.request.page_size:
+            total, bounded = page_offset + len(rows), False
+        else:
+            rows = rows[:-1]
+            total, bounded = await self._count(paged, page_offset)
         unit_ids = [row.unit_id for row in rows]
         documents = {
             document.id: document
