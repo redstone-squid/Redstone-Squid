@@ -592,9 +592,7 @@ describe("build category links", () => {
     restriction_slug: ["no-slime"],
   });
   const crumb = () =>
-    within(screen.getByRole("navigation", { name: m.catalogueCategoryLinks() })).getAllByRole(
-      "link",
-    )[1];
+    within(screen.getByRole("navigation", { name: m.navBreadcrumbs() })).getAllByRole("link")[1];
 
   // Contenders have at least the category's restrictions; its records have exactly them.
   it("leads up to the category's builds and from records held to its records grid", () => {

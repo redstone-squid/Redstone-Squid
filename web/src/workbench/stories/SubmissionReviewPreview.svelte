@@ -17,6 +17,7 @@
     records: RecordPreview;
   };
   let { review, records: recordPreview }: Props = $props();
+  const parent = { label: m.submissionReviewQueue(), href: "#" };
 </script>
 
 <Story
@@ -28,6 +29,7 @@
     {#if review.detail.submission.kind === "edit"}
       <SubmissionEdit
         title={review.detail.submission.title ?? ""}
+        {parent}
         detail={review.detail}
         vote={review.vote}
         buildHref="#"
@@ -35,7 +37,7 @@
         <SubmissionRecords preview={recordPreview} />
       </SubmissionEdit>
     {:else if review.detail.build}
-      <BuildDetail build={review.detail.build}>
+      <BuildDetail build={review.detail.build} {parent}>
         {#snippet notice()}<SubmissionStatus detail={review.detail} />{/snippet}
         {#snippet records()}<SubmissionRecords preview={recordPreview} />{/snippet}
         <SubmissionVote detail={review.detail} vote={review.vote} />
@@ -44,6 +46,7 @@
     {:else}
       <SubmissionReview
         title={review.detail.submission.title ?? ""}
+        {parent}
         detail={review.detail}
         vote={review.vote}
       >

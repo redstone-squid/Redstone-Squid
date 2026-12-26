@@ -1,5 +1,6 @@
 ---
-import { buildRoute, submissionRoute } from "@/navigation/builds";
+import { buildRoute, myBuildsRoute, submissionRoute } from "@/navigation/builds";
+import { reviewRoute } from "@/navigation/review";
 import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/builds/presentation";
@@ -145,6 +146,11 @@ const build = historical ? null : (detail.build ?? null);
 const title = build
   ? buildName(build)
   : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
+// The count is null for people who can read no review queue, who see their own submissions.
+const parent =
+  Astro.locals.session?.counts.review_queue == null
+    ? { label: m.accountBuilds(), href: myBuildsRoute.href() }
+    : { label: m.submissionReviewQueue(), href: reviewRoute.href() };
 const api = Astro.locals.config.apiBaseUrl;
 const primary = build?.schematics?.primary;
 const schematic = primary
@@ -168,6 +174,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
     <SubmissionEdit
       {historical}
       {title}
+      {parent}
       {detail}
       {vote}
       {failure}
@@ -178,7 +185,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
       <SubmissionRecords preview={records} />
     </SubmissionEdit>
   ) : build ? (
-    <BuildDetail {build} schematicUrl={downloadUrl}>
+    <BuildDetail {build} {parent} schematicUrl={downloadUrl}>
       <SubmissionStatus slot="notice" {detail} />
       <BuildMedia
         slot="media"
@@ -196,7 +203,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
       <SubmissionConversation {detail} failure={failure.conversation} />
     </BuildDetail>
   ) : (
-    <SubmissionReview {historical} {title} {detail} {vote} {failure}>
+    <SubmissionReview {historical} {title} {parent} {detail} {vote} {failure}>
       <ListPosition slot="position" />
       <SubmissionRecords preview={records} />
     </SubmissionReview>

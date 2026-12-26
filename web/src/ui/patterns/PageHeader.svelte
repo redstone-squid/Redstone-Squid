@@ -11,8 +11,9 @@
    * a `byline` naming who made the subject, `meta` (badges, dates), `actions`, a `notice` such
    * as a status banner, and `related`, the subject's own related records as `RelatedLinks`
    * along the header's foot. `pinActions` keeps the actions beside the title on narrow screens
-   * too, for icon buttons small enough to fit there. `position` shares the breadcrumbs' row. Scripts that replace the page content move
-   * focus to the heading.
+   * too, for icon buttons small enough to fit there. `position` sits at the
+   * end of the breadcrumbs' row, so it needs `breadcrumbs`. Scripts that replace the page
+   * content move focus to the heading.
    */
   type Props = {
     title: string | Snippet;
@@ -59,12 +60,13 @@
 -->
 <header class="@container grid min-w-0 gap-4">
   {#if breadcrumbs}
-    <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
       <!-- A size container has no width of its own, so it needs one to share the row. -->
       <Breadcrumbs class="grow basis-64" label={breadcrumbs.label} items={breadcrumbs.items} />
-      {@render position?.()}
+      <!-- At the end even when a narrow header gives it a line of its own. -->
+      {#if position}<div class="ms-auto">{@render position()}</div>{/if}
     </div>
-  {:else}{@render position?.()}{/if}
+  {/if}
   {#if notice}{@render notice()}{/if}
   <div class="flex min-w-0 items-start gap-4">
     {#if media}<div class="shrink-0">{@render media()}</div>{/if}

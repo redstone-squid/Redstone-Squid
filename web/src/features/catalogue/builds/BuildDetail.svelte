@@ -11,7 +11,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import { buildsRoute } from "./builds-route";
+  import { buildKind, buildsRoute } from "./builds-route";
   import {
     categoryName,
     categoryRecordsHref,
@@ -26,7 +26,7 @@
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
-  import { buildTitle } from "./presentation";
+  import { buildTitle, categoryLabel } from "./presentation";
   import { editionLabel } from "@/features/catalogue/releases";
 
   /**
@@ -51,6 +51,8 @@
     notice?: Snippet;
     records?: Snippet;
     children?: Snippet;
+    /** The page above this one, when that isn't the build's category. */
+    parent?: { label: string; href: string };
     /** The page of a build being written: no breadcrumbs, actions or link to its source post. */
     preview?: boolean;
   };
@@ -65,28 +67,31 @@
     notice,
     records: recordsSection,
     children,
+    parent,
     preview = false,
   }: Props = $props();
   // The categories the build competes in, one per edition. Editions are named only when the
-  // build has more than one; the breadcrumbs lead to the first category's builds.
+  // build has more than one; the breadcrumbs lead to the first category's builds, or to the
+  // build's kind when it competes in none.
   const categories = $derived(build.record_categories ?? []);
   const named = $derived(categories.length > 1);
   const breadcrumbs = $derived.by(() => {
+    if (preview) return undefined;
+    const current = { label: buildTitle(build) };
+    if (parent) return { label: m.navBreadcrumbs(), items: [parent, current] };
     const [first] = categories;
-    if (first === undefined || preview) return undefined;
-    const name = categoryName(first);
-    return {
-      label: m.catalogueCategoryLinks(),
-      items: [
-        { label: m.navBuilds(), href: buildsRoute.href() },
-        {
+    const name = first ? categoryName(first) : categoryLabel(build.category);
+    const category = first
+      ? {
           label: named
             ? m.catalogueCategoryNameInEdition({ name, edition: editionLabel(first.edition) })
             : name,
           href: contendersHref(first),
-        },
-        { label: buildTitle(build) },
-      ],
+        }
+      : { label: name, href: buildsRoute.href({ query: { kind: buildKind(build.category) } }) };
+    return {
+      label: m.navBreadcrumbs(),
+      items: [{ label: m.navBuilds(), href: buildsRoute.href() }, category, current],
     };
   });
   // A creator's name heads the page, so the catalogue name moves to the description.

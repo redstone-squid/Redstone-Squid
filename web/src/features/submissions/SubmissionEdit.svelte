@@ -21,6 +21,8 @@
   type Props = {
     historical?: boolean;
     title: string;
+    /** The list this submission is in, for the breadcrumbs. */
+    parent: { label: string; href: string };
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
     buildHref: string;
@@ -32,6 +34,7 @@
   let {
     historical = false,
     title,
+    parent,
     detail,
     vote,
     buildHref,
@@ -43,7 +46,12 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} eyebrow={m.submissionEdit()} {position}>
+  <PageHeader
+    {title}
+    eyebrow={m.submissionEdit()}
+    breadcrumbs={{ label: m.navBreadcrumbs(), items: [parent, { label: title }] }}
+    {position}
+  >
     {#snippet actions()}<Button size="sm" href={buildHref}>{m.submissionEditViewBuild()}</Button
       >{/snippet}
     {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}

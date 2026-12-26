@@ -186,6 +186,7 @@ trial-attachment = 已附加：{ $filename }
 
 nav-menu = 菜单
 nav-primary = 主导航
+nav-breadcrumbs = 面包屑
 nav-community = 社区
 nav-pagination = 目录分页
 nav-page = 第 { NUMBER($page) } 页

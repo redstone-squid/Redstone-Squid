@@ -128,7 +128,7 @@
     new Set(history.filter((period) => period.held_until != null).flatMap((p) => p.build_ids)).size,
   );
   const breadcrumbs = $derived({
-    label: m.catalogueCategoryLinks(),
+    label: m.navBreadcrumbs(),
     items: [
       {
         label: m.recordsInEdition({ edition: editionLabel(record.edition) }),

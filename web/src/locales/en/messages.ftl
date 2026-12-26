@@ -196,6 +196,7 @@ trial-attachment = Attached: { $filename }
 
 nav-menu = Menu
 nav-primary = Main navigation
+nav-breadcrumbs = Breadcrumbs
 nav-community = Community
 nav-pagination = Catalogue pages
 nav-page = Page { NUMBER($page) }

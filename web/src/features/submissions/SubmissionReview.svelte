@@ -21,6 +21,8 @@
   type Props = {
     historical?: boolean;
     title: string;
+    /** The list this submission is in, for the breadcrumbs. */
+    parent: { label: string; href: string };
     detail: SubmissionView;
     vote: VoteSessionDetail | null;
     failure?: SubmissionFailure;
@@ -28,13 +30,27 @@
     position?: Snippet;
     children?: Snippet;
   };
-  let { historical = false, title, detail, vote, failure, position, children }: Props = $props();
+  let {
+    historical = false,
+    title,
+    parent,
+    detail,
+    vote,
+    failure,
+    position,
+    children,
+  }: Props = $props();
   const submitted = $derived(factRows(detail.facts));
   const changes = $derived(changeRows(detail.changes ?? []));
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <PageHeader {title} eyebrow={m.submissionNew()} {position}>
+  <PageHeader
+    {title}
+    eyebrow={m.submissionNew()}
+    breadcrumbs={{ label: m.navBreadcrumbs(), items: [parent, { label: title }] }}
+    {position}
+  >
     {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}
   </PageHeader>
   <Layout pattern="panes" align="start">
