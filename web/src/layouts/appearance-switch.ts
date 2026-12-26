@@ -1,4 +1,4 @@
-// Apply a display preference in place and save it in the background; see AppearanceSwitch.astro.
+// Apply a display preference in place and save it in the background; see AppearanceMenu.svelte.
 import { THEME_COLORS, parseContrast, parseTheme } from "@/ui/themes";
 
 const parsers = { theme: parseTheme, contrast: parseContrast };

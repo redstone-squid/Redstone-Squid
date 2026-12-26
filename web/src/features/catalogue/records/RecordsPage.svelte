@@ -191,7 +191,7 @@
               <Menu
                 nojs
                 label={menu.label}
-                trigger={{ label: menu.current, icon: ListFilter, size: "sm" }}
+                trigger={{ label: menu.current, icon: ListFilter, variant: "text" }}
                 items={menu.items}
               />
             {/if}

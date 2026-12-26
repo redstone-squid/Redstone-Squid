@@ -1,7 +1,13 @@
 ---
 import { buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { myBuildsRoute } from "@/navigation/builds";
-import { aboutRoute, homeRoute, privacyRoute, termsRoute } from "@/navigation/site";
+import {
+  aboutRoute,
+  appearanceRoute,
+  homeRoute,
+  privacyRoute,
+  termsRoute,
+} from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Keyboard from "@lucide/svelte/icons/keyboard";
@@ -13,11 +19,12 @@ import { recordsEntry } from "@/features/catalogue/records/records-route";
 import { listingEntry, siteCommands } from "./commands";
 import LanguageSelector from "./LanguageSelector.astro";
 import DocumentHead from "./DocumentHead.astro";
-import AppearanceSwitch from "./AppearanceSwitch.astro";
+import AppearanceMenu from "./AppearanceMenu.svelte";
 import { unprefixedPath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import "@/ui/app.css";
 import Button from "@/ui/actions/Button.svelte";
+import InlineButton from "@/ui/actions/InlineButton.svelte";
 import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
 import SkipLink from "@/ui/content/SkipLink.svelte";
 import Announcer from "@/ui/feedback/Announcer.svelte";
@@ -109,17 +116,22 @@ const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(sess
             {m.siteName()}
           </a>
           <p class="mt-4 max-w-prose text-sm text-fg-muted">{m.footerNote()}</p>
-          <AppearanceSwitch />
-          <Button
-            variant="quiet"
-            size="sm"
-            icon={Keyboard}
-            class="noscript:hidden"
-            data-open-shortcuts
-            data-hotkey="?"
-          >
-            {m.shortcutsTitle()}
-          </Button>
+          <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <AppearanceMenu
+              action={appearanceRoute.path}
+              returnTo={Astro.locals.requestedPath}
+              theme={Astro.locals.theme}
+              contrast={Astro.locals.contrast}
+            />
+            <InlineButton
+              icon={Keyboard}
+              class="noscript:hidden"
+              data-open-shortcuts
+              data-hotkey="?"
+            >
+              {m.shortcutsTitle()}
+            </InlineButton>
+          </div>
         </div>
         <nav aria-label={m.navCommunity()} class="flex flex-wrap items-start gap-6">
           <a
@@ -143,4 +155,5 @@ const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(sess
 </html>
 
 <script src="./navigation.ts"></script>
+<script src="./appearance-switch.ts"></script>
 <script src="../features/catalogue/link-previews/link-previews.ts"></script>

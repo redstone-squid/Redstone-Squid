@@ -38,13 +38,13 @@
       {count}
     </p>
   {/if}
-  <div class="ms-auto flex flex-wrap items-center gap-3">
+  <div class="ms-auto flex flex-wrap items-center gap-x-5 gap-y-2">
     {@render extra?.()}
     {#if sort}
       <Menu
         nojs
         label={sort.label}
-        trigger={{ label: sort.current, icon: ArrowDownUp, size: "sm" }}
+        trigger={{ label: sort.current, icon: ArrowDownUp, variant: "text" }}
         items={sort.options}
       />
     {/if}
