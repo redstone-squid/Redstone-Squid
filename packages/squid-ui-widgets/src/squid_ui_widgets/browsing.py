@@ -559,7 +559,12 @@ class _Request[ItemT]:
                 and focus not in loaded.keys
                 and (
                     loaded.position.offset != address.offset
-                    or (capabilities.count is CountPrecision.EXACT and batch.item_count != current.batch.item_count)
+                    or (
+                        capabilities.count is CountPrecision.EXACT
+                        and batch.item_count is not None
+                        and current.batch.item_count is not None
+                        and batch.item_count != current.batch.item_count
+                    )
                     or not set(current.keys).isdisjoint(loaded.keys)
                 )
             ):
