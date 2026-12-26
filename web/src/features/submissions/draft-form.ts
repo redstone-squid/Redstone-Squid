@@ -45,13 +45,13 @@ const INLINE_OPTIONS = 7;
 const TAG_ANSWERS = ["new_community_tags", "measurements"];
 
 /** The texts of a picker's list. */
-export const pickerLabels = () => ({
+export const pickerLabels = (create?: (name: string) => string) => ({
   toggle: m.draftShowOptions(),
   noResults: m.draftNoOptions(),
   loading: m.draftLoadingOptions(),
   error: m.draftOptionsFailed(),
   remove: (label: string) => m.draftRemoveOption({ label }),
-  create: (name: string) => m.draftPropose({ name }),
+  create,
 });
 
 /** One credit as the draft stores it; identity keys from other clients pass through untouched. */

@@ -25,11 +25,11 @@
    * Arrow keys move through suggestions, Enter takes the active one (otherwise it submits the
    * form), and Escape closes the list. Nothing loads while an input method is composing. The
    * number of suggestions is announced politely. Without JavaScript it is a plain input.
-   * `clearable` adds a button named `clearLabel` that empties a single-line field, and `icon`
+   * `clearLabel` adds a button that empties a single-line field, and `icon`
    * shows a decorative glyph before its text, placed as in `TextField`. `size` is as in
    * `TextField` and applies to a single-line field.
    */
-  type Props = Omit<FieldMessages, "width"> & {
+  type Props = FieldMessages & {
     name: string;
     id?: string;
     value?: string;
@@ -44,8 +44,6 @@
     load: SuggestionSource["load"];
     /** Use when picking a suggestion also selects an identity. Return the text to insert. */
     onChoose?: (item: Suggestions["items"][number]) => string;
-    width?: FieldMessages["width"];
-    clearable?: boolean;
     clearLabel?: string;
     icon?: LucideIcon;
     size?: "md" | "sm";
@@ -64,7 +62,6 @@
     labels,
     load,
     onChoose,
-    clearable = false,
     clearLabel,
     icon: Glyph,
     size = "md",
@@ -108,7 +105,7 @@
     input?.focus();
   }
   const showClear = $derived(
-    clearable && !multiline && hydrated && value !== "" && disabled !== true,
+    clearLabel && !multiline && hydrated && value !== "" && disabled !== true,
   );
 
   async function choose(index: number): Promise<void> {
@@ -209,7 +206,7 @@
             "w-full",
             size === "sm" ? "min-h-control-sm py-1.5" : "min-h-control",
             Glyph ? "ps-10" : "ps-3",
-            clearable ? (size === "sm" ? "pe-control-sm" : "pe-control") : "pe-3",
+            clearLabel ? (size === "sm" ? "pe-control-sm" : "pe-control") : "pe-3",
           )}
           bind:value
           bind:this={input}

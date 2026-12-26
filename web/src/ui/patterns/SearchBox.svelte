@@ -95,7 +95,6 @@
         {placeholder}
         load={suggestions.load}
         labels={suggestions.labels}
-        clearable
         {clearLabel}
         icon={compact ? undefined : Search}
         size={compact ? "sm" : "md"}
@@ -112,7 +111,6 @@
         size={compact ? "sm" : "md"}
         trailing={compact ? submitIcon : undefined}
         icon={compact ? undefined : Search}
-        clearable
         {clearLabel}
         {name}
         {value}

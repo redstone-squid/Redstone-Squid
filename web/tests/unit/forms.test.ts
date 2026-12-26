@@ -47,7 +47,6 @@ describe("text fields", () => {
     render(TextField, {
       label: "Search",
       value: "door",
-      clearable: true,
       clearLabel: "Clear search",
       oninput,
     });
@@ -413,7 +412,6 @@ describe("Combobox", () => {
     loading: "Loading",
     error: "Unavailable",
     remove: (label: string) => `Remove ${label}`,
-    create: (text: string) => `Add ${text}`,
   };
   const options = ["1.20", "1.21", "1.21.4"].map((value) => ({ value, label: value }));
 
@@ -450,8 +448,7 @@ describe("Combobox", () => {
       options: [{ value: "flush", label: "Flush" }],
       value: ["flush"],
       multiple: true,
-      allowCreate: true,
-      labels,
+      labels: { ...labels, create: (text) => `Add ${text}` },
       onchange,
     });
     const input = screen.getByRole("combobox", { name: "Tags" });

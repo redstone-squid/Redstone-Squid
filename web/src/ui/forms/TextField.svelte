@@ -14,8 +14,8 @@
    * default `type="text"`, since `type="number"` changes on scroll and ignores the locale.
    *
    * `prefix` and `suffix` are text beside the value, such as a unit; the suffix also
-   * describes the input. `counter` shows the length against `maxlength`. `clearable` adds a
-   * button named `clearLabel` that empties the field and fires `input`. `leading` and
+   * describes the input. `counter` shows the length against `maxlength`. `clearLabel` adds a
+   * button with that name that empties the field and fires `input`. `leading` and
    * `trailing` start and end the box with a control, such as an ApproximateToggle. `size="sm"` matches a
    * small `Button`, for fields in a toolbar or the header.
    */
@@ -27,7 +27,6 @@
       prefix?: string;
       suffix?: string;
       counter?: boolean;
-      clearable?: boolean;
       clearLabel?: string;
       input?: HTMLInputElement;
       size?: "md" | "sm";
@@ -51,7 +50,6 @@
     prefix,
     suffix,
     counter = false,
-    clearable = false,
     clearLabel,
     value = $bindable(""),
     input = $bindable(),
@@ -123,7 +121,7 @@
       {#if suffix !== undefined}<span id={suffixId} class={cn(adornmentClass, "pe-3")}
           >{suffix}</span
         >{/if}
-      {#if clearable && hydrated && text !== "" && disabled !== true && readonly !== true}<button
+      {#if clearLabel && hydrated && text !== "" && disabled !== true && readonly !== true}<button
           type="button"
           class={cn(boxButtonClass, size === "sm" ? "w-control-sm" : "w-control")}
           aria-label={clearLabel}

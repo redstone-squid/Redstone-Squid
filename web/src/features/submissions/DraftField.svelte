@@ -155,7 +155,6 @@
     );
     proposals.onchange(next.filter((item) => !known.has(item)));
   }
-  const comboboxLabels = pickerLabels();
 
   /** Send `next` unless it breaks the field's bounds, and report the outcome either way. */
   function commit(next: FieldValue | null, when: "idle" | "now"): void {
@@ -333,8 +332,7 @@
     multiple={field.control === "multi_choice"}
     {options}
     {disabled}
-    labels={comboboxLabels}
-    allowCreate={proposals !== undefined}
+    labels={pickerLabels(proposals && ((name) => m.draftPropose({ name })))}
     value={field.control === "multi_choice"
       ? [...readStrings(value), ...(proposals?.names ?? [])]
       : typeof value === "string"

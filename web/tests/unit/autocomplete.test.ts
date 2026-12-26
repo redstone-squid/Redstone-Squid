@@ -22,7 +22,6 @@ function setup(
   props: Partial<{
     multiline: boolean;
     minQueryLength: number;
-    clearable: boolean;
     clearLabel: string;
   }> = {},
 ) {
@@ -45,7 +44,7 @@ function setup(
 
 describe("Autocomplete", () => {
   it("empties the field with the clear button, closes the list, and keeps focus", async () => {
-    const { user, input } = setup(undefined, { clearable: true, clearLabel: "Clear search" });
+    const { user, input } = setup(undefined, { clearLabel: "Clear search" });
     expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
     await user.type(input, "java");
     expect(await screen.findAllByRole("option")).toHaveLength(3);

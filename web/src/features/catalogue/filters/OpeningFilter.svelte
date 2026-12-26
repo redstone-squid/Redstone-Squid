@@ -80,7 +80,6 @@
       autocapitalize="none"
       autocorrect="off"
       spellcheck={false}
-      clearable
       clearLabel={m.doorOpeningClear()}
       {error}
     />

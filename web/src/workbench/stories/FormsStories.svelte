@@ -46,7 +46,6 @@
     loading: m.storyLoading(),
     error: m.storyOptionsAreUnavailable(),
     remove: (label: string) => m.storyRemoveOption({ label }),
-    create: (text: string) => m.storyAddOption({ text }),
   };
   const dateLabels = {
     segments: {
@@ -154,7 +153,6 @@
         type="search"
         icon={Search}
         value={m.storyPistonDoor()}
-        clearable
         clearLabel={m.storyClearSearch()}
       />
     </Variant>
@@ -764,9 +762,8 @@
         hint={m.storyPickTagsOrAddYourOwn()}
         options={tags}
         multiple
-        allowCreate
         bind:value={chosenTags}
-        labels={comboboxLabels}
+        labels={{ ...comboboxLabels, create: (text) => m.storyAddOption({ text }) }}
       />
     </Variant>
     <Variant label={m.storyLoadedFromTheServer()}>

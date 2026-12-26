@@ -163,8 +163,11 @@
       ...fresh.map(({ name }) => ({ value: name, label: m.draftTagNew({ name }) })),
     ]}
     {disabled}
-    labels={{ ...pickerLabels(), create: (name) => m.draftTagCreateNamed({ name }) }}
-    allowCreate={created !== undefined && fresh.length < MAX_NEW}
+    labels={pickerLabels(
+      created !== undefined && fresh.length < MAX_NEW
+        ? (name) => m.draftTagCreateNamed({ name })
+        : undefined,
+    )}
     value={chosen}
     onchange={(keys) => choose(Array.isArray(keys) ? keys : [keys])}
   />

@@ -18,7 +18,7 @@
    * such as a Minecraft version or tags. Clicking the input or typing opens the list; typing filters `options`, or with `load` asks the
    * server (debounced, with an abort signal). Chosen values in `multiple` show as removable
    * chips inside the control, and Backspace in the empty input removes the last one.
-   * `allowCreate` offers the typed text as a new value, named by `labels.create(text)`.
+   * With `labels.create(text)` the typed text is offered as a new value.
    *
    * `value` is a string, or a string array with `multiple`; `selected` gives labels for
    * values that `load` has not returned yet. Before hydration, static options render as a
@@ -33,7 +33,6 @@
     selected?: ComboboxOption[];
     value?: string | string[];
     multiple?: boolean;
-    allowCreate?: boolean;
     placeholder?: string;
     required?: boolean;
     disabled?: boolean;
@@ -56,7 +55,6 @@
     selected = [],
     value = $bindable(),
     multiple = false,
-    allowCreate = false,
     placeholder,
     required,
     disabled,
@@ -112,15 +110,18 @@
         ),
   );
   const shownText = $derived(search !== "" || filtering ? search : labelOf(values[0] ?? ""));
-  const creatable = $derived(
-    allowCreate &&
-      query !== "" &&
-      !shown.some((option) => option.label.toLowerCase() === query.toLowerCase()) &&
-      !values.includes(query),
+  const createLabel = $derived(
+    query !== "" &&
+      !values.includes(query) &&
+      !shown.some(
+        (option) => option.value === query || option.label.toLowerCase() === query.toLowerCase(),
+      )
+      ? labels.create?.(query)
+      : undefined,
   );
 
   function changed(next: string | string[]): void {
-    if (creatable) seen.set(query, query);
+    if (createLabel) seen.set(query, query);
     value = next;
     // The input falls back to the chosen value's label, so it also follows a value set later.
     search = "";
@@ -176,16 +177,16 @@
           {/snippet}
         </Combobox.Item>
       {/each}
-      {#if creatable && labels.create}
+      {#if createLabel}
         <Combobox.Item
           value={query}
           label={query}
           class={cn(popupOptionClass, "grid-cols-[auto_1fr] items-center gap-x-2")}
         >
-          <Plus class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />{labels.create(query)}
+          <Plus class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />{createLabel}
         </Combobox.Item>
       {/if}
-      {#if shown.length === 0 && !creatable}
+      {#if shown.length === 0 && !createLabel}
         <p class="flex items-center gap-2 px-3 py-2.5 text-sm text-fg-muted" role="status">
           <!-- An open list waiting out the debounce is loading too. -->
           {#if remote.status === "failed"}{labels.error}{:else if load && remote.status !== "ready"}<Spinner
