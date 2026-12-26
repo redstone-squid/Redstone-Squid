@@ -24,6 +24,7 @@ from squid_ui.content.temporal import (
 from squid_ui.content.text import TextLike
 from squid_ui.interactions.forms.fields import (
     FormField,
+    FormValueError,
     PrefillValue,
     _check_bounds,
     _check_integer_bounds,
@@ -63,8 +64,10 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
             # domain parser naturally raises for input the reader can fix.
             try:
                 value = self.parser(source)
+            except FormValueError:
+                raise
             except ValueError as error:
-                _invalid(str(error) or "Enter a valid duration.")
+                _invalid(str(error) or self.chrome.form_duration_format)
         else:
             match = _DURATION.fullmatch(source)
             if match is None:
@@ -84,7 +87,7 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
 
     @override
     def format(self, value: object) -> PrefillValue:
-        if not isinstance(value, int):
+        if isinstance(value, bool) or not isinstance(value, int):
             return _prefill(value)
         for suffix, unit in reversed(_DURATION_UNITS.items()):
             if value % unit == 0:

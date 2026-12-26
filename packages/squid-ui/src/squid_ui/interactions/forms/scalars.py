@@ -182,7 +182,7 @@ class ColorField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
     def parse(self, raw: object) -> Color | None:
         if self._optional(raw):
             return None
-        if isinstance(raw, int) and 0 <= raw <= 0xFFFFFF:
+        if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 0xFFFFFF:
             return raw
         match = _HEX_COLOR.fullmatch(str(raw).strip())
         if match is None:
@@ -194,7 +194,7 @@ class ColorField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](For
         """Write a color as ``#RRGGBB``, keeping other attempted text for a retry."""
         if self._missing(value):
             return None
-        return f"#{value:06X}" if isinstance(value, int) else str(value)
+        return f"#{value:06X}" if isinstance(value, int) and not isinstance(value, bool) else str(value)
 
 
 @dataclass(frozen=True, slots=True)
