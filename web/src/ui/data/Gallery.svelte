@@ -218,9 +218,7 @@
               aria-current={itemIndex === index ? "true" : undefined}
               class={cn(
                 "relative block w-24 overflow-hidden rounded-sm border-2 no-underline",
-                itemIndex === index
-                  ? "border-accent"
-                  : "border-transparent hover:border-line-strong",
+                itemIndex === index ? "border-fg" : "border-transparent hover:border-line-strong",
               )}
               onclick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return;
