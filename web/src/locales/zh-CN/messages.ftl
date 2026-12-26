@@ -2127,6 +2127,7 @@ draft-schematic-relicense = 更改许可协议
 draft-schematic-remove = 从作品中移除
 draft-schematic-remove-hint = 文件会被删除，审核者也将无法查看。
 draft-schematic-not-yours = 只有上传该文件或为其选择许可协议的人才能公开它。
+draft-schematic-owner-decides = 只有草稿的所有者才能决定谁可以下载原理图。
 draft-schematic-license = { $name }的许可协议
 draft-schematic-license-placeholder = 选择许可协议
 draft-schematic-license-missing = 请选择许可协议。

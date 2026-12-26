@@ -436,7 +436,7 @@ describe("DraftEditor", () => {
     const user = userEvent.setup();
     const action = (id: number) =>
       screen.getByRole("combobox", { name: `What happens to Schematic #${id}` });
-    expect(within(action(5)).queryByRole("option", { name: /Publish/ })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "What happens to Schematic #5" })).toBeNull();
     expect(screen.getByText(/Only the person who uploaded this file/)).toBeVisible();
 
     await user.selectOptions(action(6), "withdraw");

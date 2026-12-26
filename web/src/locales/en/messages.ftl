@@ -2266,6 +2266,7 @@ draft-schematic-relicense = Change its license
 draft-schematic-remove = Remove it from the build
 draft-schematic-remove-hint = The file is deleted, and reviewers lose it too.
 draft-schematic-not-yours = Only the person who uploaded this file or chose its license can publish it.
+draft-schematic-owner-decides = Only the draft's owner can choose who downloads schematics.
 draft-schematic-license = License for { $name }
 draft-schematic-license-placeholder = Choose a license
 draft-schematic-license-missing = Choose a license.

@@ -7,7 +7,7 @@
 
   /**
    * What an edit does with the build's schematics, and who can download the ones it adds.
-   * Only the draft's `owner` decides either.
+   * Only the draft's `owner` decides either; anyone else sees the current state and is told so.
    */
   type Props = {
     changes: EditChanges;
@@ -26,11 +26,16 @@
     licenses={licenseField?.options ?? []}
     licenseHint={licenseField?.help_text ?? undefined}
     rightsLabel={rightsField?.label ?? m.draftSchematic()}
-    disabled={disabled || !owner}
+    {owner}
+    {disabled}
     bind:plan={() => changes.plan(item.id), (plan) => changes.setPlan(item.id, plan)}
   />
 {/each}
-{#if owner && adding && visibilityField && licenseField && rightsField}
+{#if !owner}
+  {#if adding || changes.schematics.length > 0}
+    <span class="text-fg-muted">{m.draftSchematicOwnerDecides()}</span>
+  {/if}
+{:else if adding && visibilityField && licenseField && rightsField}
   <SelectField
     {disabled}
     label={visibilityField.label}
