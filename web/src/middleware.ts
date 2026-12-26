@@ -58,6 +58,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
   const startedAt = performance.now();
   const { pathname, search } = context.url;
   const prefixed = localeFromPath(pathname);
+  const route = unprefixedPath(pathname);
   // Astro.rewrite() in a page runs middleware again with an unprefixed URL, such as /404.
   // Locals are only partly set on the first pass, so read them as partial.
   const inherited = context.locals as Partial<App.Locals>;
@@ -68,7 +69,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
     inherited.requestedPath ?? `${originalUrl.pathname}${originalUrl.search}`;
   // The service worker precaches /offline once, so it follows the device rather than
   // keeping whatever was pinned at install time.
-  const followDevice = unprefixedPath(pathname) === "/offline";
+  const followDevice = route === "/offline";
   context.locals.theme = followDevice ? undefined : parseTheme(readPreference(context, "theme"));
   context.locals.contrast = followDevice
     ? undefined
@@ -83,7 +84,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       ...fields,
     });
   // A moved route answers in the request's locale, before any rendering.
-  const moved = findRedirect(unprefixedPath(pathname));
+  const moved = findRedirect(route);
   if (moved !== undefined) return context.redirect(localizePath(`${moved}${search}`, locale), 308);
   try {
     context.locals.config = getRuntimeConfig();
@@ -108,7 +109,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
       if (cookie !== undefined) context.locals.api.setConfig({ headers: { Cookie: cookie } });
       response = await withRequestLocale(locale, () =>
-        prefixed === undefined ? next() : next(unprefixedPath(pathname) + search),
+        prefixed === undefined ? next() : next(route + search),
       );
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;

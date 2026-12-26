@@ -70,16 +70,18 @@ export function localeFromPath(pathname: string): Locale | undefined {
   });
 }
 
-/** Replace the locale prefix while preserving the query and fragment; return a path, not an origin. */
-export function localizePath(path: string, locale: Locale = getLocale()): string {
-  const url = new URL(path, "https://catalogue.invalid");
+/** Replace the locale prefix, preserving the query and fragment and leaving URL inputs intact. */
+export function localizePath(path: string | URL, locale: Locale = getLocale()): string {
+  const url =
+    typeof path === "string"
+      ? new URL(path.replace(/^\/{2,}/, "/"), "https://catalogue.invalid")
+      : path;
   const prefix = LOCALES[localeFromPath(url.pathname) ?? DEFAULT_LOCALE].prefix;
-  const rest = url.pathname.slice(prefix.length);
-  const unprefixed = rest === "" ? "/" : rest;
+  // Extra slashes after a prefix must stay on this site when the prefix is removed.
+  const rest = url.pathname.slice(prefix.length).replace(/^\/{2,}/, "/");
   const targetPrefix = LOCALES[locale].prefix;
-  url.pathname =
-    targetPrefix !== "" ? `${targetPrefix}${unprefixed === "/" ? "" : unprefixed}` : unprefixed;
-  return `${url.pathname}${url.search}${url.hash}`;
+  const pathname = targetPrefix + (rest === "/" ? "" : rest);
+  return `${pathname === "" ? "/" : pathname}${url.search}${url.hash}`;
 }
 
 /** The route a path addresses, without its locale prefix. */

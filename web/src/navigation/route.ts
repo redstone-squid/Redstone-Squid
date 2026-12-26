@@ -26,7 +26,7 @@ export interface NavigationContext {
 type LinkOptions<Query> = { query?: QueryPatch<Query>; fragment?: string };
 type TransferOptions<Query> = LinkOptions<Query> & { keep?: readonly (keyof Query & string)[] };
 
-const BASE = "https://catalogue.invalid";
+const BASE = new URL("https://catalogue.invalid");
 
 /** A destination owns its path, query fields and projection from navigation context. */
 class Route<Fields extends QueryFields> {
@@ -37,7 +37,7 @@ class Route<Fields extends QueryFields> {
   ) {}
 
   href(options: LinkOptions<QueryState<Fields>> = {}, context: NavigationContext = {}): string {
-    return this.from(new URL(BASE), options, context);
+    return this.from(BASE, options, context);
   }
 
   /** Reuse a source URL's query at this path, as in a canonical redirect or edition switch. */
@@ -56,7 +56,7 @@ class Route<Fields extends QueryFields> {
     patchQuery(target.searchParams, this.project(context));
     if (options.query !== undefined) patchQuery(target.searchParams, options.query);
     target.hash = options.fragment ?? "";
-    return localizePath(target.href, context.locale);
+    return localizePath(target, context.locale);
   }
 
   at(url: URL, context: NavigationContext = {}): RouteNavigation<QueryState<Fields>> {
@@ -176,7 +176,7 @@ export class RouteNavigation<Query extends State> {
   update(changes: QueryPatch<Query>, fragment?: string): string {
     const target = this.current(changes);
     if (fragment !== undefined) target.hash = fragment;
-    return localizePath(target.href, this.context.locale);
+    return localizePath(target, this.context.locale);
   }
 
   /** Visible controls own fields. Fixed values survive both submission and reset. */
@@ -186,7 +186,7 @@ export class RouteNavigation<Query extends State> {
     return {
       action: localizePath(target.pathname, this.context.locale),
       hidden: [...target.searchParams],
-      resetHref: localizePath(target.href, this.context.locale),
+      resetHref: localizePath(target, this.context.locale),
     };
   }
 }
