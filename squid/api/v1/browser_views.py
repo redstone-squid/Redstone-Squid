@@ -204,6 +204,7 @@ class BrowserViews:
                 download_url=relative_url_for(
                     request, "build_schematic_content", build_id=build.id, schematic_id=primary.id
                 ),
+                view_url=relative_url_for(request, "build_schematic_view", build_id=build.id, schematic_id=primary.id),
             )
             if primary is not None
             else None

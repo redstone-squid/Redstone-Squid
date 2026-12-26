@@ -273,7 +273,9 @@ describe("DraftEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     const summary = await screen.findByRole("alert");
     expect(
-      within(summary).getByRole("link", { name: "Who can download the schematic: Required." }),
+      within(summary).getByRole("link", {
+        name: "What people can do with the schematic: Required.",
+      }),
     ).toHaveAttribute("href", "#field-schematic_visibility");
     expect(started).toBe(false);
   });
@@ -371,7 +373,7 @@ describe("DraftEditor", () => {
     expect(within(changes).getByText("Demonstration")).toBeVisible();
     expect(within(changes).getByText("copper-bolt.schem")).toBeVisible();
     await user.selectOptions(
-      screen.getByRole("combobox", { name: "Who can download the schematic" }),
+      screen.getByRole("combobox", { name: "What people can do with the schematic" }),
       "public_download",
     );
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
@@ -429,6 +431,7 @@ describe("DraftEditor", () => {
           schematic(4, "public", true),
           schematic(5, "reviewers", false),
           schematic(6, "public", false),
+          schematic(7, "public", true),
         ],
         sharing: scenarios.submission.manifest.common_sections.flatMap((s) => s.fields),
       },
@@ -437,10 +440,11 @@ describe("DraftEditor", () => {
     const action = (id: number) =>
       screen.getByRole("combobox", { name: `What happens to Schematic #${id}` });
     expect(screen.queryByRole("combobox", { name: "What happens to Schematic #5" })).toBeNull();
-    expect(screen.getByText(/Only the person who uploaded this file/)).toBeVisible();
+    expect(screen.getByText(/Only the person who uploaded or published this file/)).toBeVisible();
 
     await user.selectOptions(action(6), "withdraw");
     expect(screen.getByText(/may still use it under CC0/)).toBeVisible();
+    await user.selectOptions(action(7), "view");
     await user.selectOptions(action(4), "publish");
     await user.selectOptions(
       screen.getByRole("combobox", { name: "License for Schematic #4" }),
@@ -448,9 +452,10 @@ describe("DraftEditor", () => {
     );
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
     expect(sent).toBeUndefined();
-    await user.click(screen.getByRole("checkbox", { name: /permission to publish/ }));
+    for (const rights of screen.getAllByRole("checkbox", { name: /permission to publish/ }))
+      await user.click(rights);
     const changes = screen.getByRole("table", { name: /Changes to/ });
-    expect(within(changes).getByText("Downloads of Schematic #6")).toBeVisible();
+    expect(within(changes).getByText("Sharing of Schematic #6")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Submit changes for review" }));
     await vi.waitFor(() =>
       expect(sent).toMatchObject({
@@ -468,6 +473,10 @@ describe("DraftEditor", () => {
             {
               schematic_id: 6,
               policy: { visibility: "reviewer_only", license: null, rights_attested: false },
+            },
+            {
+              schematic_id: 7,
+              policy: { visibility: "public_view", license: null, rights_attested: true },
             },
           ],
         },

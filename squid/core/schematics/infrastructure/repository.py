@@ -182,7 +182,7 @@ class PostgresSchematicRepository:
         return len(attachments)
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
-        # Public-download rows have complete rights and publication metadata by constraint.
+        # Public rows have complete rights and publication metadata by constraint.
         overview = (
             select(
                 func.count().label("total"),
@@ -190,7 +190,7 @@ class PostgresSchematicRepository:
             )
             .where(
                 BuildSchematic.build_id == build_id,
-                BuildSchematic.visibility == "public_download",
+                BuildSchematic.visibility.in_(("public_view", "public_download")),
                 BuildSchematic.withdrawn_at.is_(None),
             )
             .subquery()

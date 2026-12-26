@@ -58,10 +58,11 @@ const api = Astro.locals.config.apiBaseUrl;
 const primary = holder?.schematics?.primary;
 const schematic = primary
   ? {
-      url: new URL(primary.download_url, api).href,
+      url: new URL(primary.view_url, api).href,
       resourcePackUrl: `${api}/v1/schematic-resource-pack`,
     }
   : undefined;
+const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 ---
 
 <CatalogueLayout
@@ -75,7 +76,7 @@ const schematic = primary
   <RecordDetail
     {record}
     requestedScope={version}
-    schematicUrl={schematic?.url}
+    schematicUrl={downloadUrl}
     {collectionHref}
     {holderCollectionHref}
   >

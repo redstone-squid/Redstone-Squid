@@ -5532,9 +5532,9 @@ export type SchematicRightsPolicy = {
 /**
  * SchematicSharing
  *
- * Who can download an attachment's original file.
+ * Who can use an attachment.
  */
-export type SchematicSharing = 'public' | 'withdrawn' | 'reviewers';
+export type SchematicSharing = 'public' | 'view' | 'withdrawn' | 'reviewers';
 
 /**
  * SchematicSharingChange
@@ -5609,9 +5609,10 @@ export type SchematicSummary = {
     source_data_version: number | null;
     analyzer_version: string;
     analysis_schema_version: number;
-    license: SchematicLicense;
+    license: SchematicLicense | null;
     license_url: string | null;
-    download_url: string;
+    download_url: string | null;
+    view_url: string;
 };
 
 /**
@@ -6104,7 +6105,7 @@ export type SubmissionSchematicLicense = 'cc_by_4_0' | 'cc_by_nc_4_0' | 'cc0_1_0
  *
  * Submitter-selected visibility for an uploaded schematic.
  */
-export type SubmissionSchematicVisibility = 'reviewer_only' | 'public_download';
+export type SubmissionSchematicVisibility = 'reviewer_only' | 'public_view' | 'public_download';
 
 /**
  * SubmissionStatus
@@ -17475,6 +17476,46 @@ export type BuildSchematicContentGetResponses = {
 };
 
 export type BuildSchematicContentGetResponse = BuildSchematicContentGetResponses[keyof BuildSchematicContentGetResponses];
+
+export type BuildSchematicViewGetData = {
+    body?: never;
+    path: {
+        build_id: number;
+        schematic_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/schematics/{schematic_id}/view';
+};
+
+export type BuildSchematicViewGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildSchematicViewGetError = BuildSchematicViewGetErrors[keyof BuildSchematicViewGetErrors];
+
+export type BuildSchematicViewGetResponses = {
+    /**
+     * Schematic data for the website's 3D viewer
+     */
+    200: Blob | File;
+};
+
+export type BuildSchematicViewGetResponse = BuildSchematicViewGetResponses[keyof BuildSchematicViewGetResponses];
 
 export type BuildSchematicRenderGetData = {
     body?: never;

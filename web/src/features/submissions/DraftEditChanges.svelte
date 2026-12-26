@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SubmissionSchematicLicense } from "@/generated/types.gen";
+  import type { SchematicSharing, SubmissionSchematicLicense } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
@@ -23,10 +23,12 @@
 
   const planned = $derived(changes.planned);
   const removed = $derived(changes.media.filter((item) => item.status === "removed"));
-  const licenseLabel = (license: SubmissionSchematicLicense | null) =>
-    license === null
-      ? m.draftSchematicReviewers()
-      : m.draftSchematicPublic({ license: schematicLicenseLabel(license) });
+  const sharingLabel = (sharing: SchematicSharing, license: SubmissionSchematicLicense | null) =>
+    sharing === "view"
+      ? m.draftSchematicView()
+      : sharing === "public" && license !== null
+        ? m.draftSchematicPublic({ license: schematicLicenseLabel(license) })
+        : m.draftSchematicReviewers();
   const diff = $derived.by(() => {
     const rows = [...answers];
     if (category) rows.unshift({ label: m.draftCategory(), ...category, kind: "changed" });
@@ -52,8 +54,11 @@
       if (plan.action === "remove") continue;
       rows.push({
         label: m.draftSchematicDownloads({ name: m.draftSchematicNumber({ id: item.id }) }),
-        before: licenseLabel(item.sharing === "public" ? item.license : null),
-        after: licenseLabel(plan.action === "publish" ? plan.license : null),
+        before: sharingLabel(item.sharing, item.license),
+        after: sharingLabel(
+          plan.action === "publish" ? "public" : plan.action === "view" ? "view" : "reviewers",
+          plan.license,
+        ),
         kind: "changed",
       });
     }

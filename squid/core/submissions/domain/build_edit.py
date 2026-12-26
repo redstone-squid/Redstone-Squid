@@ -10,11 +10,11 @@ from squid.core.submissions.domain.finalization import SchematicRightsPolicy, Su
 
 @dataclass(frozen=True, slots=True)
 class SchematicSharingChange:
-    """A new download policy for a schematic the build already has.
+    """A new sharing policy for a schematic the build already has.
 
-    A reviewer-only policy withdraws public downloads but keeps the file for reviewers. A
-    public one publishes the file, or republishes it under another license, and only the
-    person who supplied the file or granted its current license may give it.
+    A reviewer-only policy withdraws the file from the public but keeps it for reviewers. The
+    others publish it, to view or to download under a license, and only the person who
+    supplied the file or last published it may choose them.
     """
 
     schematic_id: int

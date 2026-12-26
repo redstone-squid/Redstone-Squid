@@ -75,6 +75,9 @@ async def list_build_schematics(
                 build_id=schematic.build_id,
                 schematic_id=schematic.id,
             ),
+            view_url=relative_url_for(
+                request, "build_schematic_view", build_id=schematic.build_id, schematic_id=schematic.id
+            ),
         ),
     )
 
@@ -94,7 +97,7 @@ async def list_schematic_sharing(
     schematics: Schematics,
     caller: CurrentCaller,
 ) -> list[SchematicSharingSummary]:
-    """List who can download each of a build's schematics, for its editor.
+    """List who can use each of a build's schematics, for its editor.
 
     Lists public files and those the caller supplied or licensed; staff who may see private
     schematics get every file.
@@ -150,14 +153,58 @@ async def get_schematic_content(
         content=download.content,
         media_type="application/octet-stream",
         headers={
-            "Cache-Control": "public, max-age=300, must-revalidate"
-            if build.submission_status is BuildStatus.APPROVED
-            else "private, no-store",
+            "Cache-Control": _content_cache(build.submission_status),
             "Content-Disposition": f'attachment; filename="{filename}"',
             "X-Content-Type-Options": "nosniff",
         }
         | ({"Link": f'<{uri}>; rel="license"'} if (uri := download.license.uri) is not None else {}),
     )
+
+
+@get(
+    "/builds/{build_id:int}/schematics/{schematic_id:int}/view",
+    name="build_schematic_view",
+    responses={
+        **responses(404, 422, 503),
+        200: ResponseSpec(
+            generate_examples=False,
+            data_container=bytes,
+            media_type="application/octet-stream",
+            description="Schematic data for the website's 3D viewer",
+        ),
+    },
+    operation_id="build_schematic_view_get",
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_schematic_view(
+    build_id: FromPath[int],
+    schematic_id: Annotated[int, PathParameter(ge=1)],
+    build_queries: BuildQueries,
+    schematics: Schematics,
+    caller: CurrentCaller,
+) -> Response[bytes]:
+    """Return a public schematic for the website's 3D viewer, with its bytes in reverse order.
+
+    Some creators let people view a schematic but not download it. Reversing the bytes only
+    keeps a copy saved from the browser from opening in Minecraft tools; it is not protection.
+    """
+    build = await build_queries.get_access(build_id)
+    if build is None:
+        raise BuildNotFoundError(build_id)
+    content = await schematics.public_view(build_id, schematic_id)
+    return Response(
+        content=content[::-1],
+        media_type="application/octet-stream",
+        headers={
+            "Cache-Control": _content_cache(build.submission_status),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _content_cache(status: BuildStatus) -> str:
+    return "public, max-age=300, must-revalidate" if status is BuildStatus.APPROVED else "private, no-store"
 
 
 @get(
@@ -444,6 +491,7 @@ router = Router(
         list_build_schematics,
         list_schematic_sharing,
         get_schematic_content,
+        get_schematic_view,
         render_build_schematic,
         get_schematic_render_content,
         get_schematic_resource_pack,

@@ -49,7 +49,7 @@
   {#if schematic}
     <SchematicViewer
       {title}
-      schematicUrl={schematic.url}
+      viewUrl={schematic.url}
       previewUrl={preview}
       resourcePackUrl={schematic.resourcePackUrl}
     />

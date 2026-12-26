@@ -476,7 +476,7 @@
 >
   <SchematicViewer
     title={m.storyCopperBolt55()}
-    schematicUrl="/fixtures/piston-door.schem"
+    viewUrl="/fixtures/piston-door.view"
     previewUrl="/fixtures/copper-door.svg"
     resourcePackUrl="/v1/schematic-resource-pack"
   />

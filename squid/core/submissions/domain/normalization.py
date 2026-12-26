@@ -44,12 +44,13 @@ def normalize_submission(
     visibility = SubmissionSchematicVisibility(
         _optional_str(answers, "schematic_visibility") or SubmissionSchematicVisibility.REVIEWER_ONLY
     )
-    public = visibility is SubmissionSchematicVisibility.PUBLIC_DOWNLOAD
-    license_value = _optional_str(answers, "schematic_license") if public else None
+    downloadable = visibility is SubmissionSchematicVisibility.PUBLIC_DOWNLOAD
+    license_value = _optional_str(answers, "schematic_license") if downloadable else None
     policy = SchematicRightsPolicy(
         visibility=visibility,
         license=SubmissionSchematicLicense(license_value) if license_value is not None else None,
-        rights_attested=_required_bool(answers, "rights_attestation") if public else False,
+        rights_attested=visibility is not SubmissionSchematicVisibility.REVIEWER_ONLY
+        and _required_bool(answers, "rights_attestation"),
     )
     spec = spec_from_answers(SubmissionCategory(draft.category).build_category, answers)
     return NormalizedSubmission(

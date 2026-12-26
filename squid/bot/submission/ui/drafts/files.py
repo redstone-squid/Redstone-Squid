@@ -1,4 +1,4 @@
-"""A draft's files, and who may download its schematic."""
+"""A draft's files, and how its schematic is shared."""
 
 from collections.abc import Sequence
 from functools import partial
@@ -40,7 +40,7 @@ MAX_FILES_PER_UPLOAD = 4
 
 
 class FilesEditorScreen(Screen[None]):
-    """A private message for the draft's files and who may download the schematic."""
+    """A private message for the draft's files and how its schematic is shared."""
 
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     selected_file: str | None = ui.state(None)

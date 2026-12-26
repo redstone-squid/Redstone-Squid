@@ -15,17 +15,18 @@
   /**
    * A schematic shown as its preview image until the visitor opens it in 3D. The renderer
    * weighs several megabytes, so it downloads only then; without JavaScript the preview stays.
+   * `viewUrl` is the schematic's `view_url`, whose bytes the API sends in reverse order.
    * `resourcePackUrl` supplies the textures, normally the API's `/v1/schematic-resource-pack`.
    * The renderer draws nothing without them (Schem-at/schematic-renderer#14), so a missing
    * pack fails like a missing schematic.
    */
   type Props = {
     title: string;
-    schematicUrl: string;
+    viewUrl: string;
     previewUrl: string | null;
     resourcePackUrl: string;
   };
-  let { title, schematicUrl, previewUrl, resourcePackUrl }: Props = $props();
+  let { title, viewUrl, previewUrl, resourcePackUrl }: Props = $props();
 
   let status = $state<"closed" | "loading" | "ready" | "failed">("closed");
   let hydrated = $state(false);
@@ -51,7 +52,9 @@
     try {
       const [{ SchematicRenderer }, schematic, pack] = await Promise.all([
         import("schematic-renderer"),
-        download(schematicUrl).then((response) => response.arrayBuffer()),
+        download(viewUrl)
+          .then((response) => response.arrayBuffer())
+          .then((bytes) => new Uint8Array(bytes).reverse().buffer),
         download(resourcePackUrl).then((response) => response.blob()),
       ]);
       // The canvas renders with the loading state; it is gone if the viewer was destroyed.

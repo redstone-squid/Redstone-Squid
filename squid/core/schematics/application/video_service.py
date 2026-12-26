@@ -154,7 +154,7 @@ class SchematicVideoService:
         stored = await self._store.get_for_build(build_id, schematic_id)
         if stored is None:
             raise NotFoundError
-        if not stored.publication.is_public_downloadable and stored.uploaded_by_account_id != account_id:
+        if not stored.publication.is_public and stored.uploaded_by_account_id != account_id:
             await self._permissions.require(self._actor, BUILD_SCHEMATIC_VIEW_PRIVATE)
         return stored
 

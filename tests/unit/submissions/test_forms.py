@@ -48,7 +48,7 @@ def test_manifest_validates_category_fields_and_server_defaults() -> None:
     }
 
 
-def test_public_download_requires_license_and_true_rights_attestation() -> None:
+def test_public_schematics_require_rights_attestation_and_downloads_a_license() -> None:
     manifest = build_submission_manifest("en")
     answers = _valid_common_answers() | {
         "schematic_visibility": "public_download",
@@ -59,6 +59,10 @@ def test_public_download_requires_license_and_true_rights_attestation() -> None:
     assert manifest.validate_answers("other", answers, origin=SubmissionOrigin.WEB) == {
         "rights_attestation": "required_value"
     }
+    del answers["schematic_license"], answers["rights_attestation"]
+    assert manifest.validate_answers(
+        "other", answers | {"schematic_visibility": "public_view"}, origin=SubmissionOrigin.WEB
+    ) == {"rights_attestation": "required"}
 
 
 def test_draft_field_operations_are_atomic_and_revisioned() -> None:

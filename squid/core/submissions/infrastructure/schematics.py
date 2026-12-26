@@ -133,13 +133,13 @@ class PostgresDraftSchematics:
         return decode_analysis(payload) if payload is not None else None
 
     async def public_matches(self, analysis: SchematicAnalysis, *, exclude: int | None) -> tuple[int, ...]:
-        """Only expose matches a submitter could verify by downloading the public file."""
+        """Only expose matches a submitter could verify by opening the public file."""
         query = (
             select(BuildSchematic.build_id)
             .join(Build, Build.id == BuildSchematic.build_id)
             .where(
                 Build.submission_status == BuildStatus.APPROVED,
-                BuildSchematic.visibility == "public_download",
+                BuildSchematic.visibility.in_(("public_view", "public_download")),
                 BuildSchematic.withdrawn_at.is_(None),
                 BuildSchematic.build_id != exclude,
                 or_(

@@ -198,8 +198,8 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
     async def _primary(self, event: ui.ActionEvent[Any], private_access: PermissionNode) -> StoredSchematic | None:
         """Return the featured schematic if the actor may use it, otherwise tell them why not.
 
-        A publicly downloadable schematic is open to everyone. Otherwise the uploader may use it, as
-        may anyone holding `private_access`; the download and view actions pass different nodes.
+        `private_access` is the node for downloading or for viewing. Everyone may do what the
+        schematic's publication allows; otherwise only its uploader and holders of the node may.
         """
         context = invocation_context()
         stored = await self._client.open(context).schematics.featured_for_build(self._build_id)
@@ -208,8 +208,17 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
             return None
         account_id = context.effective.linked_account_id
         is_uploader = account_id is not None and stored.uploaded_by_account_id == account_id
-        if not (stored.publication.is_public_downloadable or is_uploader or await self.grants.allows(private_access)):
-            await event.notice(tr(t"build-schematic-not-public = This schematic is not publicly available."))
+        publication = stored.publication
+        downloading = private_access is BUILD_SCHEMATIC_DOWNLOAD_PRIVATE
+        allowed = publication.is_public_downloadable if downloading else publication.is_public
+        if not (allowed or is_uploader or await self.grants.allows(private_access)):
+            await event.notice(
+                tr(
+                    t"build-schematic-view-only = This schematic can be viewed in 3D on the website, but not downloaded."
+                )
+                if publication.is_public
+                else tr(t"build-schematic-not-public = This schematic is not publicly available.")
+            )
             return None
         return stored
 

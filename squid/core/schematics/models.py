@@ -89,12 +89,13 @@ class BuildSchematic(Base, kw_only=True):
         ),
         Index("build_schematics_block_count_idx", "block_count"),
         CheckConstraint(
-            "visibility IN ('legacy_unverified', 'reviewer_only', 'public_download')",
+            "visibility IN ('legacy_unverified', 'reviewer_only', 'public_view', 'public_download')",
             name="build_schematics_visibility_check",
         ),
         CheckConstraint(
-            "visibility <> 'public_download' OR (license_code IS NOT NULL AND rights_attested_at IS NOT NULL "
-            "AND rights_attested_by_account_id IS NOT NULL)",
+            "visibility NOT IN ('public_view', 'public_download') OR (rights_attested_at IS NOT NULL "
+            "AND rights_attested_by_account_id IS NOT NULL "
+            "AND (license_code IS NOT NULL) = (visibility = 'public_download'))",
             name="build_schematics_publication_complete",
         ),
         CheckConstraint(
@@ -117,7 +118,7 @@ class BuildSchematic(Base, kw_only=True):
             name="build_schematics_tight_within_allocated",
         ),
         CheckConstraint(
-            "visibility <> 'public_download' OR published_at IS NOT NULL",
+            "visibility NOT IN ('public_view', 'public_download') OR published_at IS NOT NULL",
             name="build_schematics_public_is_published",
         ),
         CheckConstraint(
@@ -125,10 +126,10 @@ class BuildSchematic(Base, kw_only=True):
             name="build_schematics_withdrawn_after_published",
         ),
         Index(
-            "build_schematics_public_download_idx",
+            "build_schematics_public_idx",
             "build_id",
             "id",
-            postgresql_where=text("visibility = 'public_download' AND withdrawn_at IS NULL"),
+            postgresql_where=text("visibility IN ('public_view', 'public_download') AND withdrawn_at IS NULL"),
         ),
     )
 

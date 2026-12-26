@@ -11,7 +11,7 @@ from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.media.domain import MediaLimits
 from squid.core.media.infrastructure.repository import PostgresMediaJobRepository
-from squid.core.schematics.application.attachments import SchematicPublication, SchematicSharing
+from squid.core.schematics.application.attachments import SchematicPublication
 from squid.core.schematics.domain.models import SchematicLicense, SchematicVisibility
 from squid.core.schematics.infrastructure.preview_publisher import PostgresSchematicPreviewRepository
 from squid.core.schematics.infrastructure.repository import PostgresSchematicRepository
@@ -70,7 +70,7 @@ class BuildFileEditor:
             await session.scalars(
                 select(BuildSchematic.id).where(
                     BuildSchematic.build_id == build_id,
-                    BuildSchematic.visibility == "public_download",
+                    BuildSchematic.visibility.in_(("public_view", "public_download")),
                     BuildSchematic.published_at.is_not(None),
                     BuildSchematic.withdrawn_at.is_(None),
                 )
@@ -103,7 +103,7 @@ class BuildFileEditor:
         for change in selection.sharing:
             row = attachments[change.schematic_id]
             if change.policy.visibility is SubmissionSchematicVisibility.REVIEWER_ONLY:
-                if row.publication.sharing is not SchematicSharing.PUBLIC:
+                if not row.publication.is_public:
                     msg = "Only a public schematic can be withdrawn."
                     raise ValidationError(msg)
             elif not row.may_license(author_account_id):
@@ -130,13 +130,13 @@ class BuildFileEditor:
         now = Instant.now()
         for change in files.selection.sharing:
             # Withdrawing keeps the license on record: copies already downloaded stay under it.
-            grant = change.policy.license
+            policy = change.policy
             values = (
                 {"withdrawn_at": now}
-                if grant is None
+                if policy.visibility is SubmissionSchematicVisibility.REVIEWER_ONLY
                 else {
-                    "visibility": SchematicVisibility.PUBLIC_DOWNLOAD.value,
-                    "license_code": grant.value,
+                    "visibility": SchematicVisibility(policy.visibility.value).value,
+                    "license_code": policy.license.value if policy.license else None,
                     "rights_attested_at": now,
                     "rights_attested_by_account_id": author_account_id,
                     "published_at": now,
@@ -149,12 +149,14 @@ class BuildFileEditor:
                 .values(**values)
             )
         if lost_primary and files.primary is None:
-            # The oldest schematic takes over, a downloadable one before one only reviewers see.
-            downloadable = (BuildSchematic.visibility == "public_download") & BuildSchematic.withdrawn_at.is_(None)
+            # The oldest schematic takes over, a public one before one only reviewers see.
+            public = BuildSchematic.visibility.in_(
+                ("public_view", "public_download")
+            ) & BuildSchematic.withdrawn_at.is_(None)
             heir = (
                 select(BuildSchematic.id)
                 .where(BuildSchematic.build_id == build.id)
-                .order_by(downloadable.desc(), BuildSchematic.id)
+                .order_by(public.desc(), BuildSchematic.id)
                 .limit(1)
             )
             await session.execute(

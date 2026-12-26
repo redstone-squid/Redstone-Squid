@@ -8,11 +8,12 @@
 
   /**
    * One file in a `List`: its name, and `meta` such as its size, license or site. The icon at
-   * the end tells a file that downloads from a video that opens elsewhere.
+   * the end tells a file that downloads from a video that opens elsewhere. A file without `href`
+   * can't be opened, so it has no such icon.
    */
   type Props = {
     name: string;
-    href: string;
+    href?: string;
     kind?: "download" | "video";
     meta?: ComponentProps<typeof ListItem>["meta"];
   };
@@ -24,7 +25,14 @@
   const { start: Start, end: End } = $derived(icons[kind]);
 </script>
 
-<ListItem title={name} {href} {meta} density="compact">
+{#snippet action()}<End class="mt-1 size-4 text-fg-muted" aria-hidden="true" />{/snippet}
+
+<ListItem
+  title={name}
+  {href}
+  {meta}
+  density="compact"
+  trailing={href === undefined ? undefined : action}
+>
   {#snippet leading()}<Start class="mt-0.5 size-5 text-fg-muted" aria-hidden="true" />{/snippet}
-  {#snippet trailing()}<End class="mt-1 size-4 text-fg-muted" aria-hidden="true" />{/snippet}
 </ListItem>

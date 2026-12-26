@@ -1089,6 +1089,8 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         schematic_policy=SchematicRightsPolicy(
             SubmissionSchematicVisibility.PUBLIC_DOWNLOAD, SubmissionSchematicLicense.CC0_1_0, rights_attested=True
         )
+        if with_media
+        else SchematicRightsPolicy(SubmissionSchematicVisibility.PUBLIC_VIEW, None, rights_attested=True)
     )
     for removing in (False, True):
         base = draft.edit_source
@@ -1115,7 +1117,7 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         assert revised.revision > base.revision
         if not removing:
             (published,) = await schematics.list_public_for_build(build.id)
-            assert (await schematics.public_download(build.id, published.id)).content == b"schematic bytes"
+            assert (await schematics.public_view(build.id, published.id)) == b"schematic bytes"
             draft = await editor.create(build.id, "other", caps, "en")
             selection = EditFileSelection(
                 remove_schematics=(published.id,), remove_media=(uploaded.id,) if with_media else ()
@@ -1126,4 +1128,4 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
         else:
             assert not await media.outputs(build.id)
             with pytest.raises(SchematicNotFoundError):
-                await schematics.public_download(build.id, selection.remove_schematics[0])
+                await schematics.public_view(build.id, selection.remove_schematics[0])

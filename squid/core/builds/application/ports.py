@@ -32,10 +32,11 @@ class BuildSchematicSummary:
     height: int
     length: int
     schematic_id: int
-    download_url: str
+    download_url: str | None
+    """None, like `license`, when people may only view it in 3D."""
     filename: str | None
     multiple_files: bool
-    license: SchematicLicense
+    license: SchematicLicense | None
 
 
 class BuildEditing(Protocol):

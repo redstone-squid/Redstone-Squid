@@ -51,6 +51,8 @@ class SchematicVisibility(StrEnum):
 
     LEGACY_UNVERIFIED = "legacy_unverified"
     REVIEWER_ONLY = "reviewer_only"
+    PUBLIC_VIEW = "public_view"
+    """Anyone can explore it in 3D, but the file is not offered and carries no license."""
     PUBLIC_DOWNLOAD = "public_download"
 
 

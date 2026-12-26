@@ -17,11 +17,14 @@ from squid.core.schematics.domain.models import (
 
 
 class SchematicSharing(StrEnum):
-    """Who can download an attachment's original file."""
+    """Who can use an attachment."""
 
     PUBLIC = "public"
+    """Anyone can view and download it."""
+    VIEW = "view"
+    """Anyone can view it in 3D, but not download it."""
     WITHDRAWN = "withdrawn"
-    """Public once; now only reviewers can. Copies already downloaded keep their license."""
+    """Public once; now only for reviewers. Copies already downloaded keep their license."""
     REVIEWERS = "reviewers"
 
 
@@ -37,35 +40,38 @@ class SchematicPublication:
     withdrawn_at: Instant | None = None
 
     def __post_init__(self) -> None:
-        rights_complete = (
-            self.license is not None
-            and self.rights_attested_at is not None
-            and self.rights_attested_by_account_id is not None
-        )
-        if self.visibility is SchematicVisibility.PUBLIC_DOWNLOAD and not rights_complete:
+        attested = self.rights_attested_at is not None and self.rights_attested_by_account_id is not None
+        if self.visibility is SchematicVisibility.PUBLIC_DOWNLOAD and not (attested and self.license is not None):
             msg = tr(
                 t"schematics-public-schematic-downloads = "
                 t"public schematic downloads require a license and rights attestation"
             )
             raise DataIntegrityError(msg)
+        if self.visibility is SchematicVisibility.PUBLIC_VIEW and (not attested or self.license is not None):
+            msg = "View-only schematics need a rights attestation and carry no license."
+            raise DataIntegrityError(msg)
 
     @property
-    def is_public_downloadable(self) -> bool:
-        """Whether this attachment permits downloading; callers must also check build access."""
+    def is_public(self) -> bool:
+        """Whether anyone may view this attachment in 3D; callers must also check build access."""
         return (
-            self.visibility is SchematicVisibility.PUBLIC_DOWNLOAD
-            and self.license is not None
-            and self.rights_attested_at is not None
-            and self.rights_attested_by_account_id is not None
+            self.visibility in {SchematicVisibility.PUBLIC_VIEW, SchematicVisibility.PUBLIC_DOWNLOAD}
             and self.published_at is not None
             and self.withdrawn_at is None
         )
 
     @property
+    def is_public_downloadable(self) -> bool:
+        """Whether anyone may also download the file."""
+        return self.is_public and self.visibility is SchematicVisibility.PUBLIC_DOWNLOAD
+
+    @property
     def sharing(self) -> SchematicSharing:
         if self.withdrawn_at is not None:
             return SchematicSharing.WITHDRAWN
-        return SchematicSharing.PUBLIC if self.is_public_downloadable else SchematicSharing.REVIEWERS
+        if not self.is_public:
+            return SchematicSharing.REVIEWERS
+        return SchematicSharing.PUBLIC if self.is_public_downloadable else SchematicSharing.VIEW
 
 
 @dataclass(frozen=True, slots=True)

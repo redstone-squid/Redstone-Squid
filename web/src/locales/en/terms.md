@@ -11,7 +11,8 @@ Only submit builds, images, videos and schematics that you made or have permissi
 and credit their creators honestly. You keep ownership of your work. By submitting it, you let
 Redstone Squid store, process and publish it as part of the catalogue.
 
-Public schematics can be viewed and downloaded by anyone, under the license shown beside them.
+Schematics offered for download can be used by anyone, under the license shown beside them. Those
+marked "View only" may be explored here, but not copied without their creator's permission.
 When all rights are reserved, you may view and download the file for yourself, but not share or
 change it without its creator's permission. Redstone Squid may still make previews, videos and
 converted copies of it for the catalogue.

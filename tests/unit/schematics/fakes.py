@@ -236,7 +236,7 @@ class FakeSchematicStore(ActorBound):
         raise NotImplementedError
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
-        visible = [s for s in await self.list_for_build(build_id) if s.publication.is_public_downloadable]
+        visible = [s for s in await self.list_for_build(build_id) if s.publication.is_public]
         return len(visible), next((s for s in visible if s.is_primary), None)
 
     async def list_for_build(self, build_id: int) -> list[StoredSchematic]:

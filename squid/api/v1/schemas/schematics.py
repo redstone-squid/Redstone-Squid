@@ -50,7 +50,7 @@ _TOP_BLOCKS = 10
 
 
 class SchematicSharingSummary(BaseModel):
-    """Who can download one of a build's schematics, for someone editing the build."""
+    """Who can use one of a build's schematics, for someone editing the build."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -62,9 +62,9 @@ class SchematicSharingSummary(BaseModel):
     license: SchematicLicense | None
     """The license it is or was public under, or null if it never was."""
     can_license: bool
-    """Whether the caller may publish it under a license: they supplied it or granted its current one."""
+    """Whether the caller may publish it: they supplied it or published it last."""
     download_url: str | None
-    """Set while the file is public."""
+    """Set while anyone can download the file."""
 
     @classmethod
     def of(cls, schematic: StoredSchematic, account_id: int | None, download_url: str) -> Self:
@@ -102,22 +102,26 @@ class SchematicSummary(BaseModel):
     source_data_version: int | None
     analyzer_version: str
     analysis_schema_version: int
-    license: SchematicLicense
+    license: SchematicLicense | None
+    """Null when people may only view it."""
     license_url: str | None
     """The license's page, or null when all rights are reserved."""
-    download_url: str
+    download_url: str | None
+    """Null when people may only view it."""
+    view_url: str
+    """Data for the website's 3D viewer."""
 
     @classmethod
-    def of(cls, schematic: StoredSchematic, /, *, download_url: str) -> Self:
-        """Render a published schematic with a URL obtained from the API router.
+    def of(cls, schematic: StoredSchematic, /, *, download_url: str, view_url: str) -> Self:
+        """Render a published schematic with URLs obtained from the API router.
 
-        Raise ValueError if publication is not allowed or its license is missing.
+        Raise ValueError if the schematic is not public.
         """
         analysis = schematic.analysis
         metrics = analysis.metrics
         license = schematic.publication.license
-        if not schematic.publication.is_public_downloadable or license is None:
-            msg = "Only public downloadable schematics can be rendered in the public API."
+        if not schematic.publication.is_public:
+            msg = "Only public schematics can be rendered in the public API."
             raise ValueError(msg)
         assert schematic.attached_at is not None, "a published schematic has been stored"
         by_name = metrics.blocks_by_name()
@@ -141,8 +145,9 @@ class SchematicSummary(BaseModel):
             analyzer_version=analysis.analyzer_version,
             analysis_schema_version=analysis.analysis_schema_version,
             license=license,
-            license_url=license.uri,
-            download_url=download_url,
+            license_url=license.uri if license is not None else None,
+            download_url=download_url if schematic.publication.is_public_downloadable else None,
+            view_url=view_url,
         )
 
 

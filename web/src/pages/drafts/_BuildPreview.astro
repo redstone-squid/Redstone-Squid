@@ -19,10 +19,11 @@ const media = build.media.map((item) => ({
 const primary = build.schematics?.primary;
 const schematic = primary
   ? {
-      url: new URL(primary.download_url, api).href,
+      url: new URL(primary.view_url, api).href,
       resourcePackUrl: `${api}/v1/schematic-resource-pack`,
     }
   : undefined;
+const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 const gallery = {
   media,
   catalogue_name: build.catalogue_name,
@@ -32,7 +33,7 @@ const gallery = {
 ---
 
 <div data-swap="preview">
-  <BuildDetail preview build={{ ...build, media }} schematicUrl={schematic?.url}>
+  <BuildDetail preview build={{ ...build, media }} schematicUrl={downloadUrl}>
     {
       // Swapped in, an island can't register a directive, so it uses the editor's own `load`.
       eager ? (

@@ -6,7 +6,7 @@
   import SchematicSharingField from "./SchematicSharingField.svelte";
 
   /**
-   * What an edit does with the build's schematics, and who can download the ones it adds.
+   * What an edit does with the build's schematics, and how the ones it adds are shared.
    * Only the draft's `owner` decides either; anyone else sees the current state and is told so.
    */
   type Props = {
@@ -52,6 +52,8 @@
       placeholder={licenseField.label}
       bind:value={changes.license}
     />
+  {/if}
+  {#if changes.visibility !== "reviewer_only"}
     <CheckField {disabled} label={rightsField.label} bind:checked={changes.attested} />
   {/if}
 {/if}

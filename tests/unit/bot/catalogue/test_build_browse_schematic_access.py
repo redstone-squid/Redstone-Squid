@@ -44,6 +44,9 @@ PUBLIC = _stored(
         published_at=Instant.from_utc(2026, 1, 1),
     )
 )
+VIEW_ONLY = replace(
+    PUBLIC, publication=replace(PUBLIC.publication, visibility=SchematicVisibility.PUBLIC_VIEW, license=None)
+)
 WITHDRAWN = replace(PUBLIC, publication=replace(PUBLIC.publication, withdrawn_at=Instant.from_utc(2026, 2, 1)))
 
 
@@ -90,8 +93,8 @@ async def test_public_schematics_are_open_to_everyone(node: PermissionNode) -> N
         assert event.notices == []
 
 
-@pytest.mark.parametrize("stored", [PRIVATE, WITHDRAWN])
-async def test_non_public_schematics_are_refused_without_a_grant(stored: StoredSchematic) -> None:
+@pytest.mark.parametrize("stored", [PRIVATE, WITHDRAWN, VIEW_ONLY])
+async def test_schematics_not_offered_for_download_are_refused_without_a_grant(stored: StoredSchematic) -> None:
     with current_acting_context.set(ActingContext.direct(UserActor(account_id=OTHER_ID))):
         event = _Event()
 

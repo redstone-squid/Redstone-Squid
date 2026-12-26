@@ -430,10 +430,14 @@ def _resources(build: Build, schematic: BuildSchematicSummary | None) -> Iterato
             filename=schematic.filename if schematic.multiple_files or len(build.schematic_urls) > 1 else None,
             download_url=schematic.download_url,
         )
-        license = schematic.license.label
-        yield ui.field(
-            schematic_label, Text(t"{caption} · {license}"), fallbacks=(Text(t"{download} · {license}"), download)
-        )
+        if schematic.license is None:
+            terms = tr(t"build-card-schematic-view-only = View only")
+            yield ui.field(schematic_label, Text(t"{caption} · {terms}"), fallbacks=(terms,))
+        else:
+            terms = schematic.license.label
+            yield ui.field(
+                schematic_label, Text(t"{caption} · {terms}"), fallbacks=(Text(t"{download} · {terms}"), download)
+            )
         schematic_label = tr(t"build-card-field-submitted-schematics = Submitted schematic links")
     if build.sponsor and build.sponsor.website_url is not None:
         yield ui.field(

@@ -1438,6 +1438,8 @@ build-card-resources = Resources
 
 build-card-review-warnings = Review warnings
 
+build-card-schematic-view-only = View only
+
 build-card-size-performance = Size & performance
 
 build-card-tags = Tags
@@ -1729,6 +1731,8 @@ build-schematic-not-public = This schematic is not publicly available.
 build-schematic-tools-hide = Hide schematic
 
 build-schematic-tools-show = Schematic
+
+build-schematic-view-only = This schematic can be viewed in 3D on the website, but not downloaded.
 
 build-search-build-unavailable = That build is no longer available.
 
@@ -5495,13 +5499,7 @@ submissions-application-forms-opening-time = Opening time
 
 submissions-application-forms-other = Other
 
-submissions-application-forms-public-download = Anyone
-
 submissions-application-forms-retraction-time = Retraction time
-
-submissions-application-forms-reviewer-only = Staff reviewers only
-
-submissions-application-forms-schematic-visibility = Who can download the schematic
 
 submissions-application-forms-skydoor = Skydoor
 
@@ -5534,8 +5532,6 @@ submissions-choice-labels-blank = choice labels cannot be blank
 submissions-choice-options-required = choice field { $field_id } requires options
 
 submissions-choice-value-type = choice value types must be text, numeric, boolean, or absent
-
-submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.
 
 submissions-claim-limit = finalization claim limit must be between 1 and { $maximum }
 
@@ -5763,6 +5759,16 @@ submissions-schema-revision-positive = schema_revision must be positive and revi
 
 submissions-schematic-license-help = All rights reserved: people can view and download it here, but not share or change it.
 
+submissions-schematic-public-download = View and download it
+
+submissions-schematic-public-view = View it in 3D, but not download it
+
+submissions-schematic-reviewer-only = Only see a picture; staff get the file
+
+submissions-schematic-sharing = What people can do with the schematic
+
+submissions-schematic-sharing-help = Viewing in 3D offers no download, but someone determined could still copy the file.
+
 submissions-section-blank-title = section { $section_id } has a blank title
 
 submissions-source-version-help = The version the schematic or world capture was exported from.
@@ -5798,6 +5804,8 @@ submissions-validated-field-not = validated field { $field_id } is not a boolean
 submissions-verified-artifact-identifiers = verified artifact identifiers cannot be nil UUIDs
 
 submissions-versions = Minecraft version
+
+submissions-view-only-schematic-rights = view-only schematics require a rights attestation and take no license
 
 submissions-visible-closing-time = Visible closing time
 

@@ -250,9 +250,7 @@ class SchematicService:
         actor = self._actor
         if isinstance(actor, WorkerActor):
             return rows
-        visible = [
-            row for row in rows if row.publication.is_public_downloadable or row.may_license(actor.linked_account_id)
-        ]
+        visible = [row for row in rows if row.publication.is_public or row.may_license(actor.linked_account_id)]
         if (
             len(visible) == len(rows)
             or not (
@@ -267,9 +265,7 @@ class SchematicService:
     async def list_public_for_build(self, build_id: int) -> list[StoredSchematic]:
         """Return only explicitly published, non-withdrawn attachments."""
         return [
-            schematic
-            for schematic in await self._store.list_for_build(build_id)
-            if schematic.publication.is_public_downloadable
+            schematic for schematic in await self._store.list_for_build(build_id) if schematic.publication.is_public
         ]
 
     async def list_public_page(
@@ -316,10 +312,20 @@ class SchematicService:
             source_format=stored.analysis.metrics.source_format,
         )
 
+    async def public_view(self, build_id: int, schematic_id: int) -> bytes:
+        """Return the bytes of a public attachment for the 3D viewer, even if it is not downloadable."""
+        stored = await self._store.get_for_build(build_id, schematic_id)
+        if stored is None or not stored.publication.is_public:
+            raise SchematicNotFoundError
+        content = await self._store.get_file(stored.file_sha256)
+        if content is None:
+            raise SchematicNotFoundError
+        return content
+
     async def featured_for_build(self, build_id: int) -> StoredSchematic | None:
         """Return this build's primary attachment, used for previews, conversion, and timing."""
         stored = await self._store.get_featured(build_id)
-        if stored is None or stored.publication.is_public_downloadable:
+        if stored is None or stored.publication.is_public:
             return stored
         actor = self._actor
         if isinstance(actor, WorkerActor) or stored.may_license(actor.linked_account_id):

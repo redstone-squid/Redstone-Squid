@@ -10,10 +10,10 @@
   import Layout from "@/ui/layout/Layout.svelte";
 
   /**
-   * One of a build's schematics, with who can download it now and a choice of what the edit
-   * does to it: keep, stop public downloads, publish under a license, or remove it. Only
-   * someone who may license the file (`can_license`) is offered publishing; choosing it asks
-   * for a license and the rights attestation, labelled by `rightsLabel`. When there is nothing
+   * One of a build's schematics, with who can use it now and a choice of what the edit does
+   * to it: keep, stop sharing, show in 3D only, publish under a license, or remove it. Only
+   * someone who may license the file (`can_license`) is offered the two ways to publish; both
+   * ask for the rights attestation, labelled by `rightsLabel`, and a download for a license. When there is nothing
    * to choose, or the viewer is not the draft's `owner`, only the current state shows.
    */
   type Props = {
@@ -40,16 +40,19 @@
     schematic.license === null ? "" : schematicLicenseLabel(schematic.license),
   );
   const status = $derived(
-    schematic.sharing === "public"
-      ? m.draftSchematicPublic({ license: licenseName })
-      : schematic.sharing === "withdrawn"
-        ? m.draftSchematicWithdrawn()
-        : m.draftSchematicReviewers(),
+    {
+      public: () => m.draftSchematicPublic({ license: licenseName }),
+      view: () => m.draftSchematicView(),
+      withdrawn: () => m.draftSchematicWithdrawn(),
+      reviewers: () => m.draftSchematicReviewers(),
+    }[schematic.sharing](),
   );
+  const shared = $derived(schematic.sharing === "public" || schematic.sharing === "view");
   const actions = $derived<SelectOption[]>([
     { value: "keep", label: m.draftSchematicKeep() },
-    ...(schematic.sharing === "public"
-      ? [{ value: "withdraw", label: m.draftSchematicWithdraw() }]
+    ...(shared ? [{ value: "withdraw", label: m.draftSchematicWithdraw() }] : []),
+    ...(schematic.can_license && schematic.sharing !== "view"
+      ? [{ value: "view", label: m.draftSchematicShow() }]
       : []),
     ...(schematic.can_license
       ? [
@@ -62,17 +65,15 @@
           },
         ]
       : []),
-    ...(schematic.sharing === "public"
-      ? [{ value: "remove", label: m.draftSchematicRemove() }]
-      : []),
+    ...(shared ? [{ value: "remove", label: m.draftSchematicRemove() }] : []),
   ]);
   const hint = $derived(
-    plan.action === "withdraw"
-      ? schematic.license === "all_rights_reserved"
-        ? m.draftSchematicWithdrawReservedHint()
-        : m.draftSchematicWithdrawHint({ license: licenseName })
-      : plan.action === "remove"
-        ? m.draftSchematicRemoveHint()
+    plan.action === "remove"
+      ? m.draftSchematicRemoveHint()
+      : (plan.action === "withdraw" || plan.action === "view") && schematic.sharing === "public"
+        ? schematic.license === "all_rights_reserved"
+          ? m.draftSchematicWithdrawReservedHint()
+          : m.draftSchematicWithdrawHint({ license: licenseName })
         : undefined,
   );
 </script>
@@ -117,6 +118,8 @@
           plan = { ...plan, license: license === "" ? null : license };
         }}
       />
+    {/if}
+    {#if plan.action === "publish" || plan.action === "view"}
       <CheckField
         {disabled}
         label={rightsLabel}

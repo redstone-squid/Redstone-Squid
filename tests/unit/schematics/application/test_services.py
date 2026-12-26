@@ -3,12 +3,13 @@
 import gzip
 import zlib
 from collections.abc import Callable
+from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
 from whenever import Instant
 
-from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
+from squid.core.actors import ActingContext, Actor, AnonymousActor, UserActor, WorkerActor
 from squid.core.errors import DataIntegrityError
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import (
@@ -214,7 +215,16 @@ async def test_public_content_requires_the_build_attachment_and_complete_publica
     with pytest.raises(SchematicNotFoundError):
         await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(8, public_id)
 
+    view_only = replace(original_publication(public=True), visibility=SchematicVisibility.PUBLIC_VIEW, license=None)
+    view_id = await store.record_analysis(9, digest, make_analysis(), primary=True, publication=view_only)
+    reader = schematics(actor=AnonymousActor())
+    assert await reader.public_view(9, view_id) == b"stored"
+    with pytest.raises(SchematicNotFoundError):
+        await reader.public_download(9, view_id)
+
     private_id = await store.record_analysis(7, digest, make_analysis(), primary=False)
+    with pytest.raises(SchematicNotFoundError):
+        await reader.public_view(7, private_id)
     with pytest.raises(SchematicNotFoundError):
         await schematics(actor=WorkerActor(worker_name="test-worker")).public_download(7, private_id)
 

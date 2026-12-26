@@ -14,7 +14,7 @@ import type { EditTarget } from "./edit-target";
 
 /** What an edit does to a schematic the build already has. */
 export type SharingPlan = {
-  action: "keep" | "withdraw" | "publish" | "remove";
+  action: "keep" | "withdraw" | "view" | "publish" | "remove";
   license: SubmissionSchematicLicense | null;
   attested: boolean;
 };
@@ -36,6 +36,12 @@ const PRIVATE_POLICY: SchematicRightsPolicy = {
   visibility: "reviewer_only",
   license: null,
   rights_attested: false,
+};
+
+const VIEW_POLICY: SchematicRightsPolicy = {
+  visibility: "public_view",
+  license: null,
+  rights_attested: true,
 };
 
 /**
@@ -185,6 +191,15 @@ export class EditChanges {
           sharing.push({ schematic_id: item.id, policy: PRIVATE_POLICY });
           break;
         }
+        case "view": {
+          if (!plan.attested)
+            return m.draftIssueSummary({
+              field: m.draftSchematicNumber({ id: item.id }),
+              message: m.draftIssueRequired(),
+            });
+          sharing.push({ schematic_id: item.id, policy: VIEW_POLICY });
+          break;
+        }
         case "publish": {
           if (plan.license == null || !plan.attested)
             return m.draftIssueSummary({
@@ -203,21 +218,22 @@ export class EditChanges {
         }
       }
     }
-    const publish = adding && this.visibility === "public_download";
-    if (publish && (this.license == null || !this.attested))
+    const visibility = adding ? this.visibility : "reviewer_only";
+    const unlicensed = visibility === "public_download" && this.license == null;
+    if (visibility !== "reviewer_only" && (unlicensed || !this.attested))
       return m.draftIssueSummary({
-        field:
-          (this.license == null ? this.licenseField : this.rightsField)?.label ??
-          m.draftSchematic(),
+        field: (unlicensed ? this.licenseField : this.rightsField)?.label ?? m.draftSchematic(),
         message: m.draftIssueRequired(),
       });
     return {
       remove_media: this.removedMedia,
       remove_schematics: remove,
       sharing,
-      schematic_policy: publish
-        ? { visibility: "public_download", license: this.license, rights_attested: true }
-        : PRIVATE_POLICY,
+      schematic_policy: {
+        public_download: { visibility, license: this.license, rights_attested: true },
+        public_view: VIEW_POLICY,
+        reviewer_only: PRIVATE_POLICY,
+      }[visibility],
     };
   }
 }

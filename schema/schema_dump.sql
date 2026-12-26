@@ -3039,10 +3039,10 @@ CREATE TABLE public.build_schematics (
     CONSTRAINT build_schematics_bounding_volume_check CHECK ((bounding_volume = (((width)::bigint * height) * length))),
     CONSTRAINT build_schematics_license_check CHECK (((license_code IS NULL) OR (license_code = ANY (ARRAY['cc_by_4_0'::text, 'cc_by_nc_4_0'::text, 'cc0_1_0'::text, 'all_rights_reserved'::text])))),
     CONSTRAINT build_schematics_measurements_nonnegative CHECK (((width >= 0) AND (height >= 0) AND (length >= 0) AND (allocated_width >= 0) AND (allocated_height >= 0) AND (allocated_length >= 0) AND (block_count >= 0) AND (entity_count >= 0) AND (palette_size >= 0))),
-    CONSTRAINT build_schematics_public_is_published CHECK (((visibility <> 'public_download'::text) OR (published_at IS NOT NULL))),
-    CONSTRAINT build_schematics_publication_complete CHECK (((visibility <> 'public_download'::text) OR ((license_code IS NOT NULL) AND (rights_attested_at IS NOT NULL) AND (rights_attested_by_account_id IS NOT NULL)))),
+    CONSTRAINT build_schematics_public_is_published CHECK (((visibility <> ALL (ARRAY['public_view'::text, 'public_download'::text])) OR (published_at IS NOT NULL))),
+    CONSTRAINT build_schematics_publication_complete CHECK (((visibility <> ALL (ARRAY['public_view'::text, 'public_download'::text])) OR ((rights_attested_at IS NOT NULL) AND (rights_attested_by_account_id IS NOT NULL) AND ((license_code IS NOT NULL) = (visibility = 'public_download'::text))))),
     CONSTRAINT build_schematics_tight_within_allocated CHECK (((width <= allocated_width) AND (height <= allocated_height) AND (length <= allocated_length))),
-    CONSTRAINT build_schematics_visibility_check CHECK ((visibility = ANY (ARRAY['legacy_unverified'::text, 'reviewer_only'::text, 'public_download'::text]))),
+    CONSTRAINT build_schematics_visibility_check CHECK ((visibility = ANY (ARRAY['legacy_unverified'::text, 'reviewer_only'::text, 'public_view'::text, 'public_download'::text]))),
     CONSTRAINT build_schematics_withdrawn_after_published CHECK (((withdrawn_at IS NULL) OR ((published_at IS NOT NULL) AND (withdrawn_at >= published_at))))
 );
 
@@ -10488,10 +10488,10 @@ CREATE UNIQUE INDEX build_schematics_one_primary_per_build ON public.build_schem
 
 
 --
--- Name: build_schematics_public_download_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: build_schematics_public_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX build_schematics_public_download_idx ON public.build_schematics USING btree (build_id, id) WHERE ((visibility = 'public_download'::text) AND (withdrawn_at IS NULL));
+CREATE INDEX build_schematics_public_idx ON public.build_schematics USING btree (build_id, id) WHERE ((visibility = ANY (ARRAY['public_view'::text, 'public_download'::text])) AND (withdrawn_at IS NULL));
 
 
 --

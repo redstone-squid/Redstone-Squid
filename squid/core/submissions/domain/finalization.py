@@ -41,6 +41,7 @@ class SubmissionSchematicVisibility(StrEnum):
     """Submitter-selected visibility for an uploaded schematic."""
 
     REVIEWER_ONLY = "reviewer_only"
+    PUBLIC_VIEW = "public_view"
     PUBLIC_DOWNLOAD = "public_download"
 
 
@@ -151,6 +152,13 @@ class SchematicRightsPolicy:
                 msg = tr(
                     t"submissions-public-schematic-rights-required = "
                     t"public schematics require a license and rights attestation"
+                )
+                raise ValidationError(msg)
+        elif self.visibility is SubmissionSchematicVisibility.PUBLIC_VIEW:
+            if self.license is not None or not self.rights_attested:
+                msg = tr(
+                    t"submissions-view-only-schematic-rights = "
+                    t"view-only schematics require a rights attestation and take no license"
                 )
                 raise ValidationError(msg)
         elif self.license is not None or self.rights_attested:

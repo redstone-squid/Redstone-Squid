@@ -44781,7 +44781,7 @@
           "schematics"
         ],
         "summary": "ListSchematicSharing",
-        "description": "List who can download each of a build's schematics, for its editor.\n\nLists public files and those the caller supplied or licensed; staff who may see private\nschematics get every file.",
+        "description": "List who can use each of a build's schematics, for its editor.\n\nLists public files and those the caller supplied or licensed; staff who may see private\nschematics get every file.",
         "operationId": "build_schematic_sharing_list",
         "parameters": [
           {
@@ -44950,6 +44950,157 @@
         "responses": {
           "200": {
             "description": "Stored schematic content",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {},
+          {
+            "WebSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
+    "/v1/builds/{build_id}/schematics/{schematic_id}/view": {
+      "get": {
+        "tags": [
+          "schematics"
+        ],
+        "summary": "GetSchematicView",
+        "description": "Return a public schematic for the website's 3D viewer, with its bytes in reverse order.\n\nSome creators let people view a schematic but not download it. Reversing the bytes only\nkeeps a copy saved from the browser from opening in Minecraft tools; it is not protection.",
+        "operationId": "build_schematic_view_get",
+        "parameters": [
+          {
+            "name": "build_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          },
+          {
+            "name": "schematic_id",
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1.0
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Schematic data for the website's 3D viewer",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -86290,11 +86441,12 @@
         "type": "string",
         "enum": [
           "public",
+          "view",
           "withdrawn",
           "reviewers"
         ],
         "title": "SchematicSharing",
-        "description": "Who can download an attachment's original file."
+        "description": "Who can use an attachment."
       },
       "SchematicSharingChange": {
         "properties": {
@@ -86529,7 +86681,14 @@
             "type": "integer"
           },
           "license": {
-            "$ref": "#/components/schemas/SchematicLicense"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SchematicLicense"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "license_url": {
             "oneOf": [
@@ -86542,6 +86701,16 @@
             ]
           },
           "download_url": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view_url": {
             "type": "string"
           }
         },
@@ -86564,7 +86733,8 @@
           "license_url",
           "palette_size",
           "primary",
-          "source_data_version"
+          "source_data_version",
+          "view_url"
         ],
         "title": "SchematicSummary"
       },
@@ -88291,6 +88461,7 @@
         "type": "string",
         "enum": [
           "reviewer_only",
+          "public_view",
           "public_download"
         ],
         "title": "SubmissionSchematicVisibility",

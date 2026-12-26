@@ -16,10 +16,10 @@
   /**
    * A build's specifications (door size, patterns, completion, credits beyond its creators,
    * restrictions) and its downloads, each a section shown only when it has something.
-   * `schematicUrl` is the absolute address of the build's published schematic.
+   * `schematicUrl` is the absolute address of the build's schematic, if people may download it.
    */
   let { build, schematicUrl }: { build: BuildDetail; schematicUrl?: string } = $props();
-  const schematic = $derived(schematicUrl === undefined ? null : build.schematics?.primary);
+  const schematic = $derived(build.schematics?.primary);
   const details = $derived(build.details);
 
   const tagList = (names: string[], kind: "pattern" | "restriction") =>
@@ -116,11 +116,13 @@
 {#if schematic != null || downloads.length > 0 || videos.length > 0}
   <Section title={m.buildDownloads()}>
     <List>
-      {#if schematic != null && schematicUrl !== undefined}
+      {#if schematic != null}
         <FileRow name={m.buildSchematicFile({ format: schematic.format })} href={schematicUrl}>
           {#snippet meta()}
             <span>{formatFileSize(schematic.byte_size)}</span>
-            {#if schematic.license_url === null}
+            {#if schematic.license === null}
+              {m.buildSchematicViewOnly()}
+            {:else if schematic.license_url === null}
               {schematicLicenseLabel(schematic.license)}
             {:else}
               <Link href={schematic.license_url} externalLabel={m.catalogueExternal()}

@@ -244,6 +244,7 @@ const schematic = {
   license: "cc_by_4_0",
   license_url: "https://creativecommons.org/licenses/by/4.0/",
   download_url: "/v1/builds/1/schematics/8/content",
+  view_url: "/v1/builds/1/schematics/8/view",
   attached_at: "2026-08-01T00:00:00Z",
   blocks: null,
 } satisfies SchematicSummary;

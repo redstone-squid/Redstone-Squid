@@ -51,7 +51,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 28
+CURRENT_SUBMISSION_SCHEMA_REVISION = 29
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -285,9 +285,12 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
     schematic_rights = (
         FormField(
             id="schematic_visibility",
-            label=localize(tr(t"submissions-application-forms-schematic-visibility = Who can download the schematic")),
+            label=localize(tr(t"submissions-schematic-sharing = What people can do with the schematic")),
             help_text=localize(
-                tr(t"submissions-choose-explicitly-publication = Nothing is published unless you choose Anyone.")
+                tr(
+                    t"submissions-schematic-sharing-help = "
+                    t"Viewing in 3D offers no download, but someone determined could still copy the file."
+                )
             ),
             control=ControlKind.CHOICE,
             value_kind=ValueKind.STRING,
@@ -296,10 +299,14 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             options=(
                 ChoiceOption(
                     "reviewer_only",
-                    localize(tr(t"submissions-application-forms-reviewer-only = Staff reviewers only")),
+                    localize(tr(t"submissions-schematic-reviewer-only = Only see a picture; staff get the file")),
                 ),
                 ChoiceOption(
-                    "public_download", localize(tr(t"submissions-application-forms-public-download = Anyone"))
+                    "public_view",
+                    localize(tr(t"submissions-schematic-public-view = View it in 3D, but not download it")),
+                ),
+                ChoiceOption(
+                    "public_download", localize(tr(t"submissions-schematic-public-download = View and download it"))
                 ),
             ),
         ),
@@ -331,7 +338,9 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             value_kind=ValueKind.BOOLEAN,
             required=True,
             constraints=FieldConstraints(must_equal=True),
-            visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
+            visible_when=VisibilityRule(
+                "schematic_visibility", VisibilityOperator.IN, ["public_view", "public_download"]
+            ),
             purposes=_SUBMIT_ONLY,
         ),
     )
