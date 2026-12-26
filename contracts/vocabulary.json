@@ -389,32 +389,32 @@
       "retraction_reset_time": "收回后到伸缩器可再次接收输入的游戏刻数。"
     },
     "decision_reason": {
-      "missing_evidence": "Missing evidence",
-      "incomplete": "Incomplete details",
-      "media": "Unreadable media",
-      "measurement": "Measurements need checking",
-      "category": "Wrong category",
-      "rules": "Outside the build rules",
-      "not_a_build": "Not a working build",
-      "conduct": "Breaks community rules",
-      "duplicate": "Duplicate",
-      "community_vote": "Community vote",
-      "no_response": "No response",
-      "other": "Other"
+      "missing_evidence": "缺少证明材料",
+      "incomplete": "信息不完整",
+      "media": "无法读取媒体文件",
+      "measurement": "测量数据待核实",
+      "category": "分类错误",
+      "rules": "不符合投稿规则",
+      "not_a_build": "作品无法运行",
+      "conduct": "违反社区规则",
+      "duplicate": "重复投稿",
+      "community_vote": "社区投票",
+      "no_response": "未回复",
+      "other": "其他"
     },
     "decision_reason_guidance": {
-      "missing_evidence": "Add a video, a schematic or a source link that shows the build working.",
-      "incomplete": "Fill in the details listed so reviewers can check the build.",
-      "media": "Upload the images or videos again in a supported format.",
-      "measurement": "Measure the listed values again in game and correct them.",
-      "category": "Move the build to the category and restrictions it belongs in.",
-      "rules": "Read the rules for this category; a build that meets them can be submitted again.",
-      "not_a_build": "Only submit builds that exist and work.",
-      "conduct": "Read the community rules before submitting again.",
-      "duplicate": "This build is already in the catalogue, and its credits were kept.",
-      "community_vote": "Voters did not approve this build.",
-      "no_response": "The requested changes were not made in time. You can submit the build again.",
-      "other": "See the reviewer's message."
+      "missing_evidence": "请添加能展示作品运行情况的视频、投影文件或来源链接。",
+      "incomplete": "请补全所列信息，以便审核人员核实作品。",
+      "media": "请使用支持的格式重新上传图片或视频。",
+      "measurement": "请在游戏中重新测量所列数据并更正。",
+      "category": "请为作品选择正确的分类和限制条件。",
+      "rules": "请阅读此分类的规则，作品符合规则后即可重新投稿。",
+      "not_a_build": "请仅提交已建成且能正常运行的作品。",
+      "conduct": "再次投稿前，请阅读社区规则。",
+      "duplicate": "目录中已有这件作品，原有署名已保留。",
+      "community_vote": "这件作品未通过社区投票。",
+      "no_response": "你未在规定时间内完成修改。你可以重新投稿。",
+      "other": "请查看审核人员的留言。"
     }
   }
 }
