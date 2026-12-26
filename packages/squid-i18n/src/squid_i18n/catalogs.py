@@ -26,7 +26,7 @@ class LocatedDeclaration:
     markdown: bool = False
 
 
-_MODULES = {"squid_i18n", "squid_i18n.text", "squid_ui", "squid_ui.content.text"}
+_MODULES = {"squid_i18n", "squid_i18n.text", "squid_ui", "squid_ui.text", "squid_ui.content.text"}
 _CONSTRUCTORS = {"tr", "md_tr"}
 
 
