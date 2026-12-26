@@ -20,6 +20,8 @@ export const boxStyles = cva(
           "border-line-strong bg-surface font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
         quiet:
           "border-transparent bg-transparent font-medium text-fg hover:not-disabled:not-aria-disabled:bg-surface-muted",
+        success:
+          "border-success bg-success font-semibold text-on-success hover:not-disabled:not-aria-disabled:opacity-90 disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
         danger:
           "border-danger bg-danger font-semibold text-on-danger hover:not-disabled:not-aria-disabled:opacity-90 disabled:border-line disabled:bg-surface-muted data-disabled:border-line data-disabled:bg-surface-muted",
       },

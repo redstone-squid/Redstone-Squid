@@ -106,7 +106,8 @@ standing alone adds `pointer-coarse:hit-area` to keep the touch target; rows sta
 grow with `pointer-coarse:min-h-control` instead, and a compound control such as a chip's
 remove button keeps its drawn size, since a hit area there would cover its neighbour. A
 control inside text has no box or size: `InlineButton` and `InfoTip` follow the text. Filled
-actions are semibold; other controls are medium, so they stay quieter than headings.
+actions are semibold; other controls are medium, so they stay quieter than headings. Approving
+someone's work is a `success` button, since the red `primary` beside a reject reads as one.
 
 Layouts are fluid rather than tuned to a few screen sizes: `Layout` grids and wrapping rows,
 `minmax(0, 1fr)` tracks, and `clamp()` gutters and panel padding (`px-gutter`, `p-panel`).

@@ -67,9 +67,12 @@
         ]
       : [],
   );
-  const choices: Record<string, { label: () => string; icon: typeof ThumbsUp }> = {
-    up: { label: m.submissionApprove, icon: ThumbsUp },
-    down: { label: m.submissionReject, icon: ThumbsDown },
+  const choices: Record<
+    string,
+    { label: () => string; icon: typeof ThumbsUp; chosen: "success" | "danger" }
+  > = {
+    up: { label: m.submissionApprove, icon: ThumbsUp, chosen: "success" },
+    down: { label: m.submissionReject, icon: ThumbsDown, chosen: "danger" },
   };
   const deciding = $derived(detail.can_approve === true || detail.can_reject === true);
   const banned = $derived(vote?.viewer?.refusal === "banned");
@@ -120,7 +123,7 @@
                 name="option"
                 value={option.id}
                 icon={choice?.icon}
-                variant={vote.own_selection?.option_id === option.id ? "primary" : "secondary"}
+                variant={vote.own_selection?.option_id === option.id ? choice?.chosen : "secondary"}
                 aria-pressed={vote.own_selection?.option_id === option.id}
               >
                 {option.label ?? choice?.label() ?? option.id}
@@ -157,7 +160,7 @@
               <!-- Not FormActions: its container query inside this narrow panel kept Chromium
                    relaying out the page for seconds at phone widths. -->
               <Layout pattern="cluster" gap="xs">
-                <Button type="submit" name="decision" value="approve" variant="primary">
+                <Button type="submit" name="decision" value="approve" variant="success">
                   {m.submissionDecideApprove()}
                 </Button>
               </Layout>
@@ -204,7 +207,6 @@
                     value={failure?.decision === decision.value ? failure.text : ""}
                   />
                   <Layout pattern="cluster" gap="xs">
-                    <!-- The accent is red, so a danger button would read like the approve button. -->
                     <Button type="submit" name="decision" value={decision.value}>
                       {decision.submit}
                     </Button>

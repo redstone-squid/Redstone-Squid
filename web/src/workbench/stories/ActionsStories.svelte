@@ -3,6 +3,7 @@
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
   import Bell from "@lucide/svelte/icons/bell";
   import Download from "@lucide/svelte/icons/download";
+  import Check from "@lucide/svelte/icons/check";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash from "@lucide/svelte/icons/trash-2";
   import Button from "@/ui/actions/Button.svelte";
@@ -23,6 +24,7 @@
         <Button variant="primary" {size} icon={Plus}>{m.workbenchNewDraft()}</Button>
         <Button {size}>{m.storyPreview()}</Button>
         <Button variant="quiet" {size}>{m.storyCancel()}</Button>
+        <Button variant="success" {size} icon={Check}>{m.reviewClaimApprove()}</Button>
         <Button variant="danger" {size} icon={Trash}>{m.storyRevoke()}</Button>
       </div>
     </Variant>

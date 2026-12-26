@@ -113,7 +113,7 @@
                     type="submit"
                     name="action"
                     value="claim-approve"
-                    variant="primary"
+                    variant="success"
                     size="sm"
                   >
                     {m.reviewClaimApprove()}

@@ -30,6 +30,7 @@
   --info-soft: light-dark(oklch(95.5% 0.022 250), oklch(32% 0.045 250));
   --success: light-dark(oklch(44.77% 0.0899 155.04), oklch(81.4% 0.0917 153.76));
   --success-soft: light-dark(oklch(95.09% 0.0199 154.9), oklch(33.84% 0.0424 152.88));
+  --on-success: light-dark(oklch(100% 0 0), oklch(21.09% 0.0395 155));
   --warning: light-dark(oklch(47.51% 0.0983 67.9), oklch(83.77% 0.1065 83.62));
   --warning-soft: light-dark(oklch(96.59% 0.0412 88.79), oklch(34.48% 0.0403 87.66));
   --danger: light-dark(oklch(50.26% 0.1716 27.84), oklch(81.84% 0.102 26.88));

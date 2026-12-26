@@ -125,7 +125,7 @@
               <input type="hidden" name="name" value={item.name} />
               <input type="hidden" name="tag_id" value={item.proposal?.id ?? ""} />
               <input type="hidden" name="revision" value={item.proposal?.revision ?? ""} />
-              <Button type="submit" variant="primary" size="sm" disabled={row.pending}>
+              <Button type="submit" variant="success" size="sm" disabled={row.pending}>
                 {m.reviewTagApprove()}
               </Button>
             </form>
