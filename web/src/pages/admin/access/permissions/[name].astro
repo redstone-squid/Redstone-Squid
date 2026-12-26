@@ -91,7 +91,7 @@ const from = Astro.locals.requestedPath;
     )}
     {roles.length > 0 && (
       <Section title={m.accessRolesWith()}>
-        <List surface divided label={m.accessRolesWith()}>
+        <List label={m.accessRolesWith()}>
           {roles.map((role) => (
             <ListItem
               density="compact"

@@ -60,7 +60,7 @@
   id="foundations"
   title={m.workbenchFoundations()}
   description={m.workbenchFoundationsDescription()}
-  surface
+  panel
 >
   <ul class="grid grid-cols-fill-tile gap-3">
     {#each Object.entries(swatches) as [token, background] (token)}

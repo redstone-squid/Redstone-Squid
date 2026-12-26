@@ -14,20 +14,21 @@
 
 <List {label}>
   {#each submissions as submission (submission.id)}
+    {#snippet badges()}
+      {#if showStatus}<Badge tone={statusTone(submission.status)}
+          >{statusLabel(submission.status)}</Badge
+        >{/if}
+      {#if submission.kind === "edit"}<Badge tone="info">{m.submissionEdit()}</Badge>{/if}
+    {/snippet}
     <ListItem
       title={submission.title ?? m.submissionBuildNumber({ id: submission.build_id })}
       href={submissionRoute({ id: submission.id }).href()}
       density="compact"
+      trailing={showStatus || submission.kind === "edit" ? badges : undefined}
     >
       {#snippet meta()}{m.submissionSubmittedOn({
           date: new Date(submission.submitted_at),
         })}{/snippet}
-      {#snippet trailing()}
-        {#if showStatus}<Badge tone={statusTone(submission.status)}
-            >{statusLabel(submission.status)}</Badge
-          >{/if}
-        {#if submission.kind === "edit"}<Badge tone="info">{m.submissionEdit()}</Badge>{/if}
-      {/snippet}
     </ListItem>
   {/each}
 </List>

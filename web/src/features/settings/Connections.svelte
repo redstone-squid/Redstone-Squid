@@ -70,7 +70,7 @@
 <Layout pattern="stack" gap="xl">
   {#if mergeOffer !== null}
     {@const { preview } = mergeOffer}
-    <Section id="merge" title={m.settingsMergeOfferTitle()} surface>
+    <Section id="merge" title={m.settingsMergeOfferTitle()} panel>
       <Layout pattern="stack" gap="md">
         <p class="text-sm">{m.settingsMergeOfferDescription()}</p>
         <BulletList items={mergeSummary(preview)} />
@@ -184,7 +184,7 @@
   </Section>
 
   {#if identities.some((identity) => identity.provider === "discord")}
-    <Section id="discord" title={m.settingsDiscord()} surface>
+    <Section id="discord" title={m.settingsDiscord()} panel>
       <SettingSwitch
         intent="indexing"
         label={m.indexingTitle()}
@@ -198,7 +198,7 @@
     id="java"
     title={m.settingsLinkJava()}
     description={m.settingsLinkJavaDescription()}
-    surface
+    panel
   >
     {#if java.preview === null}
       <form method="post">

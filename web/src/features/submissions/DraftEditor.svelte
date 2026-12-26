@@ -611,7 +611,7 @@
       <Layout pattern="stack" gap="xl">
         {#if files}
           {@const limits = files.media.limits}
-          <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
+          <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} panel>
             {#snippet info()}
               <InfoTip label={m.draftFormats()}>
                 <span class="grid">
@@ -670,7 +670,7 @@
           </Section>
         {/if}
         {#each cards as card (card.id)}
-          <Section id={cardAnchor(card.id)} title={card.title} surface>
+          <Section id={cardAnchor(card.id)} title={card.title} panel>
             <Layout pattern="stack">
               {@render fieldRows(card.first)}
               {#if card.size.length}

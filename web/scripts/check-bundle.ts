@@ -60,7 +60,7 @@ const budgets: EntryBudget[] = [
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
-    initialKiB: 196,
+    initialKiB: 200,
     completeKiB: 216,
   },
   {

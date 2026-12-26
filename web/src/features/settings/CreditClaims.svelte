@@ -20,19 +20,21 @@
 </script>
 
 {#if names.length}
-  <Section title={m.requestsCreditedNames()} surface>
+  <Section title={m.requestsCreditedNames()}>
     <List label={m.requestsCreditedNames()}>
       {#each names as alias (alias.name)}
         <ListItem
           title={alias.name}
           href={creditedNameRoute({ name: alias.name }).href()}
-          description={m.creatorPreviewBuilds({ count: alias.build_count ?? 0 })}
-        />
+          density="compact"
+        >
+          {#snippet meta()}{m.creatorPreviewBuilds({ count: alias.build_count ?? 0 })}{/snippet}
+        </ListItem>
       {/each}
     </List>
   </Section>
 {/if}
-<Section id="claims" title={m.creatorClaims()} description={m.settingsClaimsDescription()} surface>
+<Section id="claims" title={m.creatorClaims()} description={m.settingsClaimsDescription()}>
   <Layout pattern="stack" gap="md">
     {#if claims.length}
       <List label={m.creatorClaims()}>

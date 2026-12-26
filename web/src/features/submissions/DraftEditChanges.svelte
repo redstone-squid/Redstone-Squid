@@ -62,7 +62,7 @@
 </script>
 
 {#if diff.length > 0 || changes.comment.trim() !== ""}
-  <Section title={m.draftChangesTitle()} surface>
+  <Section title={m.draftChangesTitle()} panel={canComment}>
     {#if diff.length > 0}
       <Diff
         rows={diff}

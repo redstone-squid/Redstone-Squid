@@ -37,7 +37,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <Section id="channels" title={m.settingsChannels()} surface>
+  <Section id="channels" title={m.settingsChannels()} panel>
     <Layout pattern="stack" gap="lg">
       <SettingSwitch
         intent="web"

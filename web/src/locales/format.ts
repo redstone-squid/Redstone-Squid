@@ -24,6 +24,17 @@ export function formatNumber(
   return cached(numberFormats, key, () => new Intl.NumberFormat(locale, options)).format(value);
 }
 
+/** Write a file's size in the largest unit that keeps it at 1 or more: "842 byte", "12.4 kB". */
+export function formatFileSize(bytes: number, locale: Locale = getLocale()): string {
+  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+  const step = Math.min(units.length - 1, Math.floor(Math.log10(Math.max(bytes, 1)) / 3));
+  return formatNumber(locale, bytes / 1000 ** step, {
+    style: "unit",
+    unit: units[step] ?? "byte",
+    maximumFractionDigits: 1,
+  });
+}
+
 /** Format a date or ISO string. Dates show in UTC unless the message names a time zone. */
 export function formatDateTime(
   locale: Locale,

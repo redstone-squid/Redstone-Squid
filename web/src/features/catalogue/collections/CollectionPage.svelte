@@ -398,7 +398,7 @@
   {/if}
 
   {#if editing}
-    <Section title={m.collectionSettings()} surface>
+    <Section title={m.collectionSettings()} panel>
       <div role="presentation" {onsubmit}>
         <CollectionSettingsForm
           submitLabel={m.collectionSave()}
@@ -433,7 +433,7 @@
       {ondragend}
       {ondrop}
     >
-      <List as="ol" label={collection.title} divided surface>
+      <List as="ol" label={collection.title}>
         {#each collection.entries as entry, index (entry.id)}
           {@const ids = collection.entries.map((other) => other.id)}
           <CollectionEntry

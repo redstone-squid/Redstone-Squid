@@ -186,7 +186,7 @@
         name: summary.name,
         count: claimableBuilds,
       })}
-      surface
+      panel
     >
       <form method="post">
         <FormActions>

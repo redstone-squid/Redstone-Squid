@@ -109,7 +109,7 @@
 </script>
 
 {#if conversation}
-  <Section title={m.conversationTitle()} surface>
+  <Section title={m.conversationTitle()} panel={!readOnly}>
     <Layout pattern="stack" gap="lg">
       {#if items.length === 0}
         <Text size="sm" tone="muted">{m.conversationEmpty()}</Text>

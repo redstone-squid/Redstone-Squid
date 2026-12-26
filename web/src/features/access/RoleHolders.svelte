@@ -19,7 +19,7 @@
   ];
 </script>
 
-<List surface divided label={m.accessRoles()}>
+<List label={m.accessRoles()}>
   {#each directory.roles as role (role.id)}
     <ListItem title={role.name} href={accessRoleRoute({ id: role.id }).href()}>
       {#snippet meta()}

@@ -55,7 +55,7 @@
 
 <Layout pattern="stack" gap="xl">
   {#if issued !== null}
-    <Section id="key" title={m.settingsServerKeyTitle({ name: issued.installation.label })} surface>
+    <Section id="key" title={m.settingsServerKeyTitle({ name: issued.installation.label })} panel>
       <OneTimeSecret
         value={issued.secret}
         label={m.settingsServerKey()}
@@ -246,7 +246,7 @@
       id="add"
       title={m.settingsServerAdd()}
       description={m.settingsServerAddDescription()}
-      surface
+      panel
     >
       <form method="post">
         <input type="hidden" name="intent" value="create" />

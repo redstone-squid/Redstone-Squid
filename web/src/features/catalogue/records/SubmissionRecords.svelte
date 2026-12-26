@@ -73,8 +73,8 @@
         hoverCard={row.record_id === null
           ? undefined
           : linkPreview.record({ ...row, record_id: row.record_id })}
-        description={editionLabel(row.edition)}
       >
+        {#snippet meta()}{editionLabel(row.edition)}{/snippet}
         {#snippet trailing()}
           {#if preview.compared}
             <Badge

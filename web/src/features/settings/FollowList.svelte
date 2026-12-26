@@ -9,9 +9,9 @@
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
-  import Heading from "@/ui/content/Heading.svelte";
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
+  import ListGroup from "@/ui/data/ListGroup.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { postInPlace } from "@/api-client/post-in-place";
@@ -77,58 +77,55 @@
     ].filter((entry): entry is [string, string] => entry[1] !== null);
 </script>
 
-<Layout pattern="stack" gap="lg">
+<List>
   {#each groups as group (group.kind)}
     {@const kind = kinds[group.kind]}
-    <Layout pattern="stack" gap="sm">
-      <Heading level={3}>{kind.heading()}</Heading>
-      <List>
-        {#each group.items as item (item.id)}
-          {@const row = rows[item.id] ?? { removed: false, pending: false }}
-          <ListItem
-            title={title(item)}
-            href={row.removed ? undefined : (item.href ?? undefined)}
-            description={item.kind === "record_filter"
-              ? undefined
-              : (item.filter_summary ?? undefined)}
-          >
-            {#snippet leading()}<kind.icon
-                class="size-5 text-fg-muted"
-                aria-hidden="true"
-              />{/snippet}
-            {#if row.error}<Text size="sm" tone="danger" as="span">{row.error}</Text>{/if}
-            {#snippet trailing()}
-              {#if row.removed}
-                <Text as="span" size="sm" tone="muted">{m.settingsFollowRemoved()}</Text>
-                <form method="post" onsubmit={(event) => toggle(event, item.id, true)}>
-                  <input type="hidden" name="intent" value="follow" />
-                  <Layout pattern="cluster">
-                    {#each followFields(item) as [name, value] (name)}
-                      <input type="hidden" {name} {value} />
-                    {/each}
-                    <InlineButton class="text-sm" type="submit" pending={row.pending}>
-                      {m.settingsFollowUndo()}
-                    </InlineButton>
-                  </Layout>
-                </form>
-              {:else}
-                <form method="post" onsubmit={(event) => toggle(event, item.id, false)}>
-                  <input type="hidden" name="intent" value="unfollow" />
-                  <input type="hidden" name="id" value={item.id} />
-                  <Button
-                    type="submit"
-                    size="xs"
-                    pending={row.pending}
-                    aria-label={m.settingsFollowRemoveNamed({ name: title(item) })}
-                  >
-                    {m.settingsFollowRemove()}
-                  </Button>
-                </form>
-              {/if}
-            {/snippet}
-          </ListItem>
-        {/each}
-      </List>
-    </Layout>
+    <ListGroup label={kind.heading()}>
+      {#each group.items as item (item.id)}
+        {@const row = rows[item.id] ?? { removed: false, pending: false }}
+        <ListItem
+          title={title(item)}
+          href={row.removed ? undefined : (item.href ?? undefined)}
+          description={item.kind === "record_filter" || item.filter_summary === title(item)
+            ? undefined
+            : (item.filter_summary ?? undefined)}
+        >
+          {#snippet leading()}<kind.icon
+              class="size-5 text-fg-muted"
+              aria-hidden="true"
+            />{/snippet}
+          {#if row.error}<Text size="sm" tone="danger" as="span">{row.error}</Text>{/if}
+          {#snippet trailing()}
+            {#if row.removed}
+              <Text as="span" size="sm" tone="muted">{m.settingsFollowRemoved()}</Text>
+              <form method="post" onsubmit={(event) => toggle(event, item.id, true)}>
+                <input type="hidden" name="intent" value="follow" />
+                <Layout pattern="cluster">
+                  {#each followFields(item) as [name, value] (name)}
+                    <input type="hidden" {name} {value} />
+                  {/each}
+                  <InlineButton class="text-sm" type="submit" pending={row.pending}>
+                    {m.settingsFollowUndo()}
+                  </InlineButton>
+                </Layout>
+              </form>
+            {:else}
+              <form method="post" onsubmit={(event) => toggle(event, item.id, false)}>
+                <input type="hidden" name="intent" value="unfollow" />
+                <input type="hidden" name="id" value={item.id} />
+                <Button
+                  type="submit"
+                  size="xs"
+                  pending={row.pending}
+                  aria-label={m.settingsFollowRemoveNamed({ name: title(item) })}
+                >
+                  {m.settingsFollowRemove()}
+                </Button>
+              </form>
+            {/if}
+          {/snippet}
+        </ListItem>
+      {/each}
+    </ListGroup>
   {/each}
-</Layout>
+</List>

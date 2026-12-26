@@ -4,7 +4,8 @@
 
   /**
    * One row of a `List`: an optional `leading` icon, avatar, or thumbnail; a title, linked to
-   * `href` across the whole row; `meta` such as badges and times; and `trailing` actions.
+   * `href` across the whole row; `meta` such as badges and times; and `trailing` actions. A
+   * `compact` row with room for it puts `meta` at its end, so short rows stay one line.
    * Links and controls anywhere in the row stay clickable above the row link. `unread` adds a
    * marker, on the corner of `leading` when there is one so rows stay aligned, and announces
    * `unreadLabel` before the title.
@@ -44,7 +45,7 @@
 <li
   {id}
   class={cn(
-    "relative isolate flex min-w-0 items-start gap-3",
+    "@container relative isolate flex min-w-0 items-start gap-3",
     density === "compact" ? "px-3 py-2" : "px-4 py-3",
     href !== undefined &&
       "hover:bg-surface-muted has-[[data-row-link]:focus-visible]:outline-3 has-[[data-row-link]:focus-visible]:-outline-offset-3 has-[[data-row-link]:focus-visible]:outline-focus",
@@ -61,23 +62,40 @@
       aria-hidden="true"
     ></span>{/if}
   <div data-row-body class="grid min-w-0 flex-1 gap-1">
-    <p class={cn("min-w-0 wrap-break-word", unread ? "font-semibold" : "font-medium")}>
-      {#if unread && unreadLabel !== undefined}<span class="sr-only">{unreadLabel}:</span>{/if}
-      {#if href !== undefined}<a
-          {href}
-          data-row-link
-          data-hover-card={hoverCard}
-          class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
-          >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
-        >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}
-    </p>
-    {#if description}<p class="text-sm wrap-break-word text-fg-muted">{description}</p>{/if}
-    {#if meta}<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
-        {@render meta()}
-      </div>{/if}
+    <div
+      class={cn(
+        "grid min-w-0 gap-1",
+        density === "compact" && "@lg:flex @lg:items-baseline @lg:justify-between @lg:gap-6",
+      )}
+    >
+      <div class="grid min-w-0 gap-1">
+        <p class={cn("min-w-0 wrap-break-word", unread ? "font-semibold" : "font-medium")}>
+          {#if unread && unreadLabel !== undefined}<span class="sr-only">{unreadLabel}:</span>{/if}
+          {#if href !== undefined}<a
+              {href}
+              data-row-link
+              data-hover-card={hoverCard}
+              class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
+              >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
+            >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}
+        </p>
+        {#if description}<p class="text-sm wrap-break-word text-fg-muted">{description}</p>{/if}
+      </div>
+      {#if meta}<div
+          class={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted",
+            density === "compact" && "@lg:max-w-1/2 @lg:shrink-0 @lg:justify-end",
+          )}
+        >
+          {@render meta()}
+        </div>{/if}
+    </div>
     {@render children?.()}
   </div>
-  {#if trailing}<div class="relative z-sticky flex shrink-0 items-center gap-2">
+  <!-- Without a control inside, clicks pass through to the row link. -->
+  {#if trailing}<div
+      class="relative z-sticky flex shrink-0 items-center gap-2 not-has-[a,button,input,summary,[tabindex]]:pointer-events-none"
+    >
       {@render trailing()}
     </div>{/if}
 </li>

@@ -66,7 +66,7 @@
 {/snippet}
 
 <Layout pattern="stack" gap="xl">
-  <Section id="details" title={m.settingsAccountDetails()} surface>
+  <Section id="details" title={m.settingsAccountDetails()}>
     <Layout pattern="stack" gap="md">
       <Layout pattern="stack" gap="xs">
         <p class="text-sm text-fg-muted">{m.settingsAccountId()}</p>
@@ -85,19 +85,14 @@
     </Layout>
   </Section>
 
-  <Section
-    id="export"
-    title={m.settingsExport()}
-    description={m.settingsExportDescription()}
-    surface
-  >
+  <Section id="export" title={m.settingsExport()} description={m.settingsExportDescription()} panel>
     <Layout pattern="cluster">
       <Button href={exports.json} icon={Download} download>{m.settingsExportJson()}</Button>
       <Button href={exports.csv} icon={Download} download>{m.settingsExportCsv()}</Button>
     </Layout>
   </Section>
 
-  <Section id="merge" title={m.settingsMerge()} description={m.settingsMergeDescription()} surface>
+  <Section id="merge" title={m.settingsMerge()} description={m.settingsMergeDescription()} panel>
     {#if merge?.kind === "code"}
       <OneTimeSecret
         value={merge.code.code}
@@ -176,7 +171,7 @@
     {/if}
   </Section>
 
-  <Section id="delete" title={m.settingsDelete()} surface>
+  <Section id="delete" title={m.settingsDelete()} panel>
     <form method="post">
       <input type="hidden" name="intent" value="delete" />
       <Layout pattern="stack" gap="md">

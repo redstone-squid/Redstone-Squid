@@ -47,7 +47,7 @@
 </script>
 
 <Layout pattern="stack" gap="xl">
-  <Section id="titles" title={m.titleBaseline()} description={m.baselineDescription()} surface>
+  <Section id="titles" title={m.titleBaseline()} description={m.baselineDescription()} panel>
     <form method="post">
       <input type="hidden" name="intent" value="baseline" />
       <Layout pattern="stack" gap="md">
@@ -71,12 +71,7 @@
       </Layout>
     </form>
   </Section>
-  <Section
-    id="device"
-    title={m.settingsDevice()}
-    description={m.settingsDeviceDescription()}
-    surface
-  >
+  <Section id="device" title={m.settingsDevice()} description={m.settingsDeviceDescription()} panel>
     <form method="post" action={appearanceRoute.href()} data-appearance-switch>
       <input type="hidden" name="return" value={back} />
       <Layout pattern="stack" gap="md">

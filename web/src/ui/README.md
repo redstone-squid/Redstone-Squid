@@ -12,7 +12,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Vertical rhythm, wrapping rows, title and actions, grids  | `layout/Layout` with `stack`, `cluster`, `split`, `grid` (`min`), `center`                                           |
 | Page title, breadcrumbs, meta, actions                    | `patterns/PageHeader` (the page's only `h1`)                                                                         |
 | The subject's own related records, with counts            | `PageHeader` `related`, drawn as `patterns/RelatedLinks`; same items in every state, zeros included                  |
-| A titled part of a page                                   | `patterns/Section`, with `surface` for a panel                                                                       |
+| A titled part of a page                                   | `patterns/Section`; `panel` boxes it, only for something to fill in or decide                                        |
 | The site header                                           | `patterns/NavBar`; its links collapse into a popover when narrow                                                     |
 | A sidebar of filters or section navigation                | `patterns/SplitLayout`, `collapse="sheet"` to hide it behind a button                                                |
 | Searching and filtering a listing                         | `patterns/SearchBox`, `FilterBar` of `FilterButton`s (`FilterMore` folds rarer ones), `FilterPanel`, `ActiveFilters` |
@@ -36,11 +36,14 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Loading, empty, failed regions                            | `feedback/Skeleton`, `EmptyState`, `ErrorState`; `Spinner` beside one line                                           |
 | Progress and levels                                       | `feedback/Progress`, with `kind="meter"` for votes or completeness                                                   |
 | One item as a card                                        | `data/Card`; with `title` and `href` the whole card links                                                            |
-| Rows of items                                             | `data/List` and `ListItem`                                                                                           |
+| Rows of items                                             | `data/List` of `ListItem`s, with `ListGroup` for a few short labelled groups                                         |
+| Files and videos to open                                  | `data/FileRow` in a `List`                                                                                           |
 | Labelled values and headline numbers                      | `data/DescriptionList`, `data/StatGroup`                                                                             |
+| One or two facts on their own                             | `content/FactLine`                                                                                                   |
 | Images and people                                         | `data/Image` (fixed frame with fallback), `data/Avatar`                                                              |
 | Media with thumbnails and a lightbox                      | `data/Gallery`                                                                                                       |
-| Rows of items drifting sideways to show off a collection  | `data/Marquee`                                                                                                       |
+| Rows of items                                             | `data/List` of `ListItem`s, with `ListGroup` for a few short labelled groups                                         |
+| Files and videos to open                                  | `data/FileRow` in a `List`                                                                                           |
 | Tabular data, sorted by the server, with grouped rows     | `table/DataTable`; sort, `hide=` and `open=` are links                                                               |
 | Values over time or categories                            | `chart/SeriesChart` (line, step, bar, stacked bar)                                                                   |
 | Values over runs of widths                                | `chart/RangeChart`                                                                                                   |
@@ -60,7 +63,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Ending a form and reporting its state                     | `forms/FormActions`, `ErrorSummary` after a failed submit, `feedback/SaveStatus`                                     |
 | A modal task, or a panel from a screen edge               | `overlays/Dialog`, `overlays/Sheet`; give triggers a `fallbackHref`                                                  |
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript                                             |
-| How a page is shown, such as its order or edition         | `Menu` or `Picker` with a `text` trigger, which has no box                                                           |
+| How a page is shown, such as its order                    | `Menu` with a `text` trigger, which has no box; a choice of what is shown, such as the edition, keeps its box        |
 | Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition                                    |
 | Background behind an (i), names of icon buttons           | a field's `help`, `overlays/InfoTip` elsewhere, `overlays/Tooltip` (never essential)                                 |
 | A preview of where a link goes, on hover or focus         | `hoverCard` on `Link`, `ListItem`, `Chip`, `Timeline`; kinds from `overlays/hover-card`                              |
@@ -92,6 +95,9 @@ viewport-bounded sizes; `scripts/lint/arbitrary-values.ts` holds the list. Use s
 sans face (`numeric` for tabular figures); monospace is only for `Code`. A badge marks one
 state. Give every other fact a place by its role (eyebrow, `DescriptionList`, the detail page)
 and keep `MetaList` for two or three facts of one kind.
+
+A border means that you can act on something or that it groups several things. Anything else gets
+spacing and a heading.
 
 Controls share one size scale, named alike on each: `md` (44px, the touch target) for forms
 and a page's main actions, `sm` (36px) for toolbars, the header and controls beside text, and

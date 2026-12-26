@@ -31,7 +31,7 @@
   <Layout pattern="stack" gap="md">
     {#if subjects.length > 0}
       <Section level={3} title={m.accessPeople()}>
-        <List surface divided label={m.accessPeople()}>
+        <List label={m.accessPeople()}>
           {#each subjects as { key, name, description } (key)}
             <ListItem
               density="compact"
@@ -45,7 +45,7 @@
     {/if}
     {#if roles.length > 0}
       <Section level={3} title={m.accessRoles()}>
-        <List surface divided label={m.accessRoles()}>
+        <List label={m.accessRoles()}>
           {#each roles as role (role.id)}
             <ListItem
               density="compact"
@@ -58,7 +58,7 @@
     {/if}
     {#if nodes.length > 0}
       <Section level={3} title={m.accessPermissions()}>
-        <List surface divided label={m.accessPermissions()}>
+        <List label={m.accessPermissions()}>
           {#each nodes as node (node.name)}
             <ListItem
               density="compact"

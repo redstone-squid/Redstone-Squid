@@ -98,7 +98,7 @@ const name = Astro.locals.session?.user?.name ?? "";
   }}
   error={failure?.intent === "hidden" ? failure.message : null}
 >
-  <Section id="profile" title={m.settingsProfilePublic()} surface>
+  <Section id="profile" title={m.settingsProfilePublic()} panel>
     <Button
       slot="actions"
       href={creatorRoute({ id: account.id }).href()}
@@ -120,7 +120,7 @@ const name = Astro.locals.session?.user?.name ?? "";
       fields={profileFailure?.fields ?? {}}
     />
   </Section>
-  <Section id="visibility" title={m.settingsProfileVisibility()} surface>
+  <Section id="visibility" title={m.settingsProfileVisibility()} panel>
     <SettingSwitch
       client:load
       intent="hidden"

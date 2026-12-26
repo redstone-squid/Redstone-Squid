@@ -37,7 +37,7 @@
   );
 </script>
 
-<List surface divided {label}>
+<List {label}>
   {#if everyone}<ListItem
       density="compact"
       title={m.accessEveryone()}

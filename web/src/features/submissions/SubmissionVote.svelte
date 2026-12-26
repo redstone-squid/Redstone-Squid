@@ -79,7 +79,7 @@
 </script>
 
 {#if reviewing}
-  <Section title={m.submissionReviewTitle()} surface>
+  <Section title={m.submissionReviewTitle()} panel>
     <Layout pattern="stack" gap="lg">
       {#if vote?.tallies}
         <!-- The vote closes on the net score, so one meter runs from the reject threshold to

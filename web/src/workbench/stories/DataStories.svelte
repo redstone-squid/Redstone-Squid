@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatListParts } from "@/locales/format";
+  import { formatFileSize, formatListParts } from "@/locales/format";
   import * as m from "@/locales/messages-data.gen";
   import Bell from "@lucide/svelte/icons/bell";
   import Button from "@/ui/actions/Button.svelte";
@@ -8,9 +8,11 @@
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Diff from "@/ui/data/Diff.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
+  import FileRow from "@/ui/data/FileRow.svelte";
   import Gallery from "@/ui/data/Gallery.svelte";
   import Image from "@/ui/data/Image.svelte";
   import List from "@/ui/data/List.svelte";
+  import ListGroup from "@/ui/data/ListGroup.svelte";
   import Marquee from "@/ui/data/Marquee.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
@@ -238,7 +240,32 @@
       {#snippet leading()}<Avatar name="Laptop CLI" size="sm" />{/snippet}
       {#snippet trailing()}<Button size="sm" variant="danger">{m.storyRevoke()}</Button>{/snippet}
     </ListItem>
-    <ListItem title={m.storyIrisDoorWasApproved()} density="compact" />
+    <ListItem title={m.storyIrisDoorWasApproved()} density="compact">
+      {#snippet meta()}<time datetime="2026-01-12">{m.story3DaysAgo()}</time>{/snippet}
+    </ListItem>
+  </List>
+</Story>
+
+<Story name="ListGroup" source="data/ListGroup" description={m.storyListGroupDescription()}>
+  <List label={m.settingsFollowing()}>
+    <ListGroup label={m.settingsFollowCreators()}>
+      <ListItem title="Copper Fan" density="compact" />
+      <ListItem title="Space Builder" density="compact" />
+    </ListGroup>
+    <ListGroup label={m.settingsFollowFilters()}>
+      <ListItem title={m.storyFlushPistonDoor()} density="compact" />
+    </ListGroup>
+  </List>
+</Story>
+
+<Story name="FileRow" source="data/FileRow" description={m.storyFileRowDescription()}>
+  <List label={m.buildDownloads()}>
+    <FileRow name="copper-bolt.litematic" href="#filerow">
+      {#snippet meta()}<span>{formatFileSize(48_300)}</span><span>CC BY 4.0</span>{/snippet}
+    </FileRow>
+    <FileRow name={m.buildVideo()} href="#filerow" kind="video">
+      {#snippet meta()}videos.example{/snippet}
+    </FileRow>
   </List>
 </Story>
 

@@ -204,7 +204,7 @@
 {/snippet}
 
 {#snippet about()}
-  <Section title={m.creatorAbout()} surface>
+  <Section title={m.creatorAbout()}>
     <Layout pattern="stack" gap="md">
       {#if (profile.bio ?? "") !== ""}
         <Text class="wrap-break-word whitespace-pre-line">{profile.bio}</Text>
@@ -262,12 +262,12 @@
   <Layout pattern="stack" gap="lg">
     {#if hasAbout}{@render about()}{/if}
     {#if years.length > 0 || (stats?.record_builds ?? 0) > 0}
-      <Section title={m.creatorActivity()} surface>
+      <Section title={m.creatorActivity()}>
         <DescriptionList size="sm" items={activity} />
       </Section>
     {/if}
     {#if collaborators.length > 0}
-      <Section title={m.creatorCollaborators()} surface>
+      <Section title={m.creatorCollaborators()}>
         <Layout as="ul" pattern="stack" gap="sm">
           {#each collaborators as person (person.account_id ?? person.name)}
             <Layout as="li" pattern="cluster" gap="xs" wrap={false}>
@@ -288,7 +288,7 @@
       </Section>
     {/if}
     {#if publicCollections && publicCollections.length > 0}
-      <Section title={m.collectionsTitle()} surface>
+      <Section title={m.collectionsTitle()}>
         <Layout pattern="stack" gap="sm">
           {@render collectionLinks(publicCollections.slice(0, 6))}
           {#if publicCollections.length > 6}

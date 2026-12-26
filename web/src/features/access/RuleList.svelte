@@ -91,7 +91,7 @@
   {#if rule.granted_by !== null}<ByPerson person={rule.granted_by} message={m.accessBy} />{/if}
 {/snippet}
 
-<List surface divided {label}>
+<List {label}>
   {#each assignments as assignment (assignment.id)}
     {@const role = directory.role(assignment.role_id)}
     {@const roleName = role?.name ?? m.accessRoleUnknown()}

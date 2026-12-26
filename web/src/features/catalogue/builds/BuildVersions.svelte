@@ -81,20 +81,17 @@
         {#each limits as { part, fails } (JSON.stringify(part))}
           <ListItem
             title={`${editionLabel(part.releases.first.edition)} ${releaseRangeText(part.releases, true)}`}
-            description={source(part)}
             density="compact"
           >
+            {#snippet meta()}{source(part)}{/snippet}
             {#snippet trailing()}<Badge tone={fails ? "danger" : "success"}
                 >{fails ? m.buildVersionsStatusFails() : m.buildVersionsStatusWorks()}</Badge
               >{/snippet}
           </ListItem>
         {/each}
         {#each pending as result (result.version)}
-          <ListItem
-            title={result.version}
-            description={tally(result.works, result.fails)}
-            density="compact"
-          >
+          <ListItem title={result.version} density="compact">
+            {#snippet meta()}{tally(result.works, result.fails)}{/snippet}
             {#snippet trailing()}<Badge tone="warning">{m.buildVersionsStatusPending()}</Badge
               >{/snippet}
             {#if results?.can_decide && form}

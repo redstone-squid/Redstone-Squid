@@ -1,10 +1,12 @@
 <script lang="ts">
   import * as m from "@/locales/messages-content.gen";
   import Hammer from "@lucide/svelte/icons/hammer";
+  import Server from "@lucide/svelte/icons/server";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Code from "@/ui/content/Code.svelte";
   import CodeBlock from "@/ui/content/CodeBlock.svelte";
   import DiscordLogo from "@/ui/content/DiscordLogo.svelte";
+  import FactLine from "@/ui/content/FactLine.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Icon from "@/ui/content/Icon.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -164,6 +166,13 @@
   description={m.storyVisuallyHiddenDescription()}
 >
   <Text>{m.story3Records()} <VisuallyHidden>{m.storyHeldByThisBuild()}</VisuallyHidden></Text>
+</Story>
+
+<Story name="FactLine" source="content/FactLine" description={m.storyFactLineDescription()}>
+  <FactLine icon={Server} label={m.buildSponsor()}>
+    <Text as="span" size="sm" weight="semibold">Coppercraft</Text>
+    <span>play.coppercraft.example</span>
+  </FactLine>
 </Story>
 
 <Story name="SkipLink" source="content/SkipLink" description={m.storySkipLinkDescription()}>

@@ -142,7 +142,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
       }
       labels={{ nav: m.draftsContinue(), previous: m.commonPrevious(), next: m.commonNext() }}
     />
-    <Section id="start" title={m.draftsStart()} description={m.draftsStartDescription()} surface>
+    <Section id="start" title={m.draftsStart()} description={m.draftsStartDescription()} panel>
       <form method="post">
         <Layout pattern="cluster">
           {manifest.categories.map((category) => (

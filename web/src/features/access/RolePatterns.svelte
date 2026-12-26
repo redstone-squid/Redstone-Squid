@@ -37,7 +37,7 @@
 {#if patterns.length + role.included_role_ids.length === 0}
   <Text tone="muted">{m.accessNone()}</Text>
 {:else}
-  <List surface divided label={m.accessPermissions()}>
+  <List label={m.accessPermissions()}>
     {#each role.included_role_ids as id (id)}
       {@const name = directory.role(id)?.name ?? m.accessRoleUnknown()}
       <ListItem

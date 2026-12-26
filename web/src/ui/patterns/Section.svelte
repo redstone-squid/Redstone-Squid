@@ -4,15 +4,16 @@
   import Heading from "@/ui/content/Heading.svelte";
 
   /**
-   * A titled part of a page, labelled by its heading. `surface` draws it as a panel; `info` is
-   * an `InfoTip` right after the title, and `actions` sit at the end of its row, such as "View
-   * all".
+   * A titled part of a page, labelled by its heading. `panel` puts
+   * it in a box, for something to fill in or decide; a section that is only read needs none.
+   * `info` is an `InfoTip` right after the title, and `actions` sit at the end of its row, such
+   * as "View all".
    */
   type Props = {
     title: string;
     level?: 2 | 3;
     description?: string;
-    surface?: boolean;
+    panel?: boolean;
     id?: string;
     info?: Snippet;
     actions?: Snippet;
@@ -23,7 +24,7 @@
     title,
     level = 2,
     description,
-    surface = false,
+    panel = false,
     id,
     info,
     actions,
@@ -38,7 +39,7 @@
   aria-labelledby={headingId}
   class={cn(
     "grid min-w-0 content-start gap-4",
-    surface && "rounded-md border border-line bg-surface p-panel shadow-card",
+    panel && "rounded-md border border-line bg-surface p-panel shadow-card",
     className,
   )}
 >

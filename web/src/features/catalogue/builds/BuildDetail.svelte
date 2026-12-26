@@ -2,10 +2,12 @@
   import { buildRoute } from "@/navigation/builds";
   import BuildActions from "./BuildActions.svelte";
   import BuildLabel from "./BuildLabel.svelte";
+  import Server from "@lucide/svelte/icons/server";
   import Trophy from "@lucide/svelte/icons/trophy";
   import type { Snippet } from "svelte";
   import type { BuildDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import FactLine from "@/ui/content/FactLine.svelte";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -192,18 +194,19 @@
   {/if}
   <BuildReference {build} {schematicUrl} />
   {#if build.sponsor}
-    <Section title={m.buildSponsor()} surface>
-      <Layout pattern="stack" gap="xs">
-        <Text weight="semibold">{build.sponsor.display_name ?? build.sponsor.address ?? ""}</Text>
-        {#if build.sponsor.address}<Text size="sm" tone="muted">{build.sponsor.address}</Text>{/if}
-        {#if build.sponsor.description}<Text size="sm">{build.sponsor.description}</Text>{/if}
+    <Layout pattern="stack" gap="xs">
+      <FactLine icon={Server} label={m.buildSponsor()}>
+        {#if build.sponsor.display_name}<Text as="span" size="sm" weight="semibold"
+            >{build.sponsor.display_name}</Text
+          >{/if}
+        {#if build.sponsor.address}<span>{build.sponsor.address}</span>{/if}
         {#if website}
-          <Link href={website.href} variant="standalone" externalLabel={m.catalogueExternal()}>
-            {website.host}
-          </Link>
+          <Link href={website.href} externalLabel={m.catalogueExternal()}>{website.host}</Link>
         {/if}
-      </Layout>
-    </Section>
+      </FactLine>
+      {#if build.sponsor.description}<Text size="sm" tone="muted">{build.sponsor.description}</Text
+        >{/if}
+    </Layout>
   {/if}
   {#if history.length > 0}
     <DescriptionList layout="inline" size="sm" items={history} />

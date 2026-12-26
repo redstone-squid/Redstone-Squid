@@ -31,7 +31,7 @@ const toggle = workbench.trialAt(Astro).update({
   <noscript>
     <Notice>{m.workbenchNeedsJavascript()}</Notice>
   </noscript>
-  <Section title={m.trialDetails()} surface>
+  <Section title={m.trialDetails()} panel>
     <DraftTrial client:load {scenario} />
   </Section>
 </WorkbenchLayout>

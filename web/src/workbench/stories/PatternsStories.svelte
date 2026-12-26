@@ -217,14 +217,14 @@
 
 <Story name="Section" source="patterns/Section">
   <Layout pattern="grid" min="card-wide">
-    <Section title={m.recordHolders()} surface level={3}>
+    <Section title={m.recordHolders()} panel level={3}>
       {#snippet actions()}<Button size="sm" variant="quiet">{m.storyViewAll()}</Button>{/snippet}
       <p class="text-sm">{m.storyCopperBolt55()}</p>
     </Section>
     <Section
       title={m.storyDoorEvidence()}
       description={m.storyAModeratorChecksTheEvidenceBeforeTheRecord()}
-      surface
+      panel
       level={3}
     >
       <p class="text-sm">{m.storyMeasuredWithATickCounterOnJava1()}</p>

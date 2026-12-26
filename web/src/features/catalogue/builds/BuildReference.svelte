@@ -1,13 +1,13 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type { BuildDetail, CreditRole } from "@/generated/types.gen";
-  import { formatList, formatPartialDate } from "@/locales/format";
+  import { formatFileSize, formatList, formatPartialDate } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import { creditRoleLabel, schematicLicenseLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
+  import FileRow from "@/ui/data/FileRow.svelte";
   import List from "@/ui/data/List.svelte";
-  import ListItem from "@/ui/data/ListItem.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildSize } from "./presentation";
   import { galleryItem } from "./media";
@@ -116,13 +116,10 @@
 {#if schematic != null || downloads.length > 0 || videos.length > 0}
   <Section title={m.buildDownloads()}>
     <List>
-      {#if schematic != null}
-        <ListItem
-          title={m.buildSchematicFile({ format: schematic.format })}
-          href={schematicUrl}
-          density="compact"
-        >
+      {#if schematic != null && schematicUrl !== undefined}
+        <FileRow name={m.buildSchematicFile({ format: schematic.format })} href={schematicUrl}>
           {#snippet meta()}
+            <span>{formatFileSize(schematic.byte_size)}</span>
             {#if schematic.license_url === null}
               {schematicLicenseLabel(schematic.license)}
             {:else}
@@ -131,13 +128,17 @@
               >
             {/if}
           {/snippet}
-        </ListItem>
+        </FileRow>
       {/if}
       {#each downloads as url (url.href)}
-        <ListItem title={fileName(url)} href={url.href} description={url.host} density="compact" />
+        <FileRow name={fileName(url)} href={url.href}>
+          {#snippet meta()}{url.host}{/snippet}
+        </FileRow>
       {/each}
       {#each videos as url (url.href)}
-        <ListItem title={m.buildVideo()} href={url.href} description={url.host} density="compact" />
+        <FileRow name={m.buildVideo()} href={url.href} kind="video">
+          {#snippet meta()}{url.host}{/snippet}
+        </FileRow>
       {/each}
     </List>
   </Section>
