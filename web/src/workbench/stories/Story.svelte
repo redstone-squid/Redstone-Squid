@@ -14,6 +14,7 @@
     children: Snippet;
   };
   let { name, source, heading = name, description, children }: Props = $props();
+  const outsideUi = $derived(source.startsWith("features/") || source.startsWith("layouts/"));
   const id = $derived(name.toLowerCase().replaceAll(" ", "-"));
 </script>
 
@@ -25,7 +26,7 @@
   <header class="grid gap-1">
     <h2 id={`${id}-title`} class="text-xl font-bold tracking-tight">{heading}</h2>
     <code class="font-mono text-xs wrap-anywhere text-fg-muted"
-      >{source.startsWith("features/")
+      >{outsideUi
         ? `src/${source}`
         : `src/ui/${source}${source.endsWith(".css") ? "" : ".svelte"}`}</code
     >

@@ -4,15 +4,33 @@
   import Table from "@lucide/svelte/icons/table";
   import Bell from "@lucide/svelte/icons/bell";
   import User from "@lucide/svelte/icons/user";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
+  import AppearanceMenu from "@/layouts/AppearanceMenu.svelte";
   import * as m from "@/locales/messages-navigation.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Breadcrumbs from "@/ui/navigation/Breadcrumbs.svelte";
   import NavList from "@/ui/navigation/NavList.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
+  import type { Contrast, Theme } from "@/ui/themes";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
+
+  let theme = $state<Theme>();
+  let contrast = $state<Contrast>();
+
+  // Stands in for the site's script, which also saves the choice. Importing that script, or the
+  // parsers it uses, would split its bundle and slow every page.
+  function switchAppearance(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!(event.submitter instanceof HTMLButtonElement)) return;
+    const { name, value } = event.submitter;
+    if (name === "theme") theme = value === "system" ? undefined : (value as Theme);
+    else contrast = value === "system" ? undefined : (value as Contrast);
+    document.documentElement.setAttribute(`data-${name}`, value);
+  }
 
   // Each specimen needs its own name: several navigation landmarks share this page.
   let preview = $state("render");
@@ -164,4 +182,15 @@
       ]}
     />
   </Variant>
+</Story>
+
+<Story
+  name="AppearanceMenu"
+  source="layouts/AppearanceMenu"
+  description={m.storyAppearanceMenuDescription()}
+>
+  <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" onsubmit={switchAppearance}>
+    <AppearanceMenu action="#appearancemenu" returnTo="/" {theme} {contrast} />
+    <InlineButton icon={Keyboard}>{m.shortcutsTitle()}</InlineButton>
+  </div>
 </Story>

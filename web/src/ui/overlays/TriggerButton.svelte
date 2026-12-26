@@ -1,31 +1,57 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import type { ComponentProps } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import ButtonBase from "@/ui/actions/ButtonBase.svelte";
   import IconButton from "@/ui/actions/IconButton.svelte";
+  import { cn } from "@/ui/cn";
   import type { OverlayTrigger } from "./props";
 
   /** The button that opens an overlay. Other props go to it, and `iconEnd` only shows beside text. */
-  type Props = Omit<ComponentProps<typeof Button>, "children"> & { trigger: OverlayTrigger };
-  let { trigger, iconEnd, icon, ...rest }: Props = $props();
+  type Props = Omit<ComponentProps<typeof Button>, "children" | "class"> & {
+    trigger: OverlayTrigger;
+    class?: string;
+  };
+  let { trigger, iconEnd, icon, class: className, ...rest }: Props = $props();
   const look = $derived({
-    variant: trigger.variant,
-    size: trigger.size,
     lang: trigger.lang,
     disabled: trigger.disabled,
-    class: trigger.class,
+    class: cn(trigger.class, className),
   });
 </script>
 
 {#if trigger.iconOnly === true}
   <IconButton
     {...look}
+    variant={trigger.variant}
+    size={trigger.size}
     icon={trigger.icon}
     badge={trigger.badge}
     label={trigger.name ?? trigger.label}
     {...rest}
   />
+{:else if trigger.variant === "text"}
+  <ButtonBase
+    {...look}
+    class={cn(
+      "relative inline-flex min-h-control-sm max-w-full cursor-pointer items-center gap-1.5 rounded-xs text-sm font-medium text-fg-muted pointer-coarse:hit-area",
+      "hover:not-disabled:text-fg disabled:cursor-not-allowed",
+      look.class,
+    )}
+    icon={trigger.icon ?? icon}
+    iconEnd={ChevronDown}
+    iconSize="size-4"
+    aria-label={trigger.name}
+    {...rest}><span class="truncate">{trigger.label}</span></ButtonBase
+  >
 {:else}
-  <Button {...look} icon={trigger.icon ?? icon} {iconEnd} aria-label={trigger.name} {...rest}
-    ><span class="truncate">{trigger.label}</span></Button
+  <Button
+    {...look}
+    variant={trigger.variant}
+    size={trigger.size}
+    icon={trigger.icon ?? icon}
+    {iconEnd}
+    aria-label={trigger.name}
+    {...rest}><span class="truncate">{trigger.label}</span></Button
   >
 {/if}

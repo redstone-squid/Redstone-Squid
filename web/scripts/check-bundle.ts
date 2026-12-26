@@ -13,7 +13,7 @@ const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
 const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   content: { initialKiB: 168, completeKiB: 200 },
   forms: { initialKiB: 212, completeKiB: 216 },
-  patterns: { initialKiB: 224, completeKiB: 228 },
+  patterns: { initialKiB: 228, completeKiB: 228 },
   chart: { initialKiB: 192, completeKiB: 236 },
   catalogue: { initialKiB: 352, completeKiB: 416 },
 };
@@ -154,7 +154,7 @@ const budgets: EntryBudget[] = [
     label: "Draft editor",
     // Every form shows the info popovers, credit menus with creator suggestions, date field and
     // file previews, so none of them can wait.
-    initialKiB: 256,
+    initialKiB: 260,
     completeKiB: 296,
   },
   {

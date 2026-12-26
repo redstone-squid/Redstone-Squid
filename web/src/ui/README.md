@@ -60,6 +60,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Ending a form and reporting its state                     | `forms/FormActions`, `ErrorSummary` after a failed submit, `feedback/SaveStatus`                                     |
 | A modal task, or a panel from a screen edge               | `overlays/Dialog`, `overlays/Sheet`; give triggers a `fallbackHref`                                                  |
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript                                             |
+| How a page is shown, such as its order or edition         | `Menu` or `Picker` with a `text` trigger, which has no box                                                           |
 | Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition                                    |
 | Background behind an (i), names of icon buttons           | a field's `help`, `overlays/InfoTip` elsewhere, `overlays/Tooltip` (never essential)                                 |
 | A preview of where a link goes, on hover or focus         | `hoverCard` on `Link`, `ListItem`, `Chip`, `Timeline`; kinds from `overlays/hover-card`                              |

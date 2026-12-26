@@ -6,6 +6,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Flag from "@lucide/svelte/icons/flag";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
   import Info from "@lucide/svelte/icons/info";
   import Pencil from "@lucide/svelte/icons/pencil";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
@@ -15,6 +16,7 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import Picker from "@/ui/overlays/Picker.svelte";
   import InfoTip from "@/ui/overlays/InfoTip.svelte";
@@ -214,6 +216,56 @@
       ]}
     />
   </Variant>
+</Story>
+
+<Story
+  name="Text triggers"
+  source="overlays/TriggerButton"
+  description={m.storyTextTriggersDescription()}
+>
+  {#each [[m.storyTextTriggersNow(), { size: "sm" }], [m.storyTextTriggersText(), { variant: "text" }]] as const as [caption, look] (caption)}
+    <Variant label={caption}>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <p class="me-auto text-sm font-semibold text-fg-muted">{m.story312Builds()}</p>
+        <SegmentedControl
+          label={caption}
+          size="sm"
+          items={[
+            { label: m.recordsViewSeries(), href: "#text-triggers-series", current: true },
+            { label: m.recordsViewGrid(), href: "#text-triggers-grid" },
+          ]}
+        />
+        <Menu
+          nojs
+          label={m.recordsCriterion()}
+          trigger={{
+            label: m.recordsCriterionCurrent({ criterion: m.storyFastest() }),
+            icon: ListFilter,
+            ...look,
+          }}
+          items={[{ label: m.storyFastest(), href: "#text-triggers-fastest", current: true }]}
+        />
+        <Menu
+          nojs
+          label={m.storySortOrder()}
+          trigger={{ label: m.storySortNewest(), icon: ArrowDownUp, ...look }}
+          items={[
+            { label: m.storyNewest(), href: "#text-triggers-newest", current: true },
+            { label: m.storyMostVotes(), href: "#text-triggers-votes" },
+          ]}
+        />
+        <Picker
+          label={m.storyVersion()}
+          trigger={{ label: `${m.storyJava()} · ${m.storyAllTime()}`, ...look }}
+          labels={pickerLabels}
+          items={[
+            { label: m.storyAllTime(), href: "#text-triggers-all", current: true },
+            ...releases.slice(0, 4).map((name) => release(name)),
+          ]}
+        />
+      </div>
+    </Variant>
+  {/each}
 </Story>
 
 <Story name="Picker" source="overlays/Picker" description={m.storyPickerDescription()}>

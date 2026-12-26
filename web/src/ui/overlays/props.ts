@@ -4,20 +4,22 @@ import type { BoxSize, BoxVariant } from "@/ui/actions/styles";
 
 /**
  * The button that opens an overlay. `label` is its text, or its name when `iconOnly`; `name`
- * replaces the accessible name when the text alone is ambiguous.
+ * replaces the accessible name when the text alone is ambiguous. The `text` variant has no box:
+ * use it for how a page is shown, such as its sort order, so filters and actions stand out.
  */
 export type OverlayTrigger = {
   label: string;
   name?: string;
   lang?: string;
-  variant?: BoxVariant;
-  size?: BoxSize;
   disabled?: boolean;
   /** Such as a maximum width, which cuts a long label short. */
   class?: string;
 } & (
-  | { iconOnly?: false; icon?: LucideIcon }
+  | { variant: "text"; iconOnly?: false; icon?: LucideIcon }
+  | { variant?: BoxVariant; size?: BoxSize; iconOnly?: false; icon?: LucideIcon }
   | {
+      variant?: BoxVariant;
+      size?: BoxSize;
       iconOnly: true;
       icon: LucideIcon;
       /** A short count on the button's corner; `name` must say it too. */

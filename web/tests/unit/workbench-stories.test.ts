@@ -32,7 +32,6 @@ const INTERNAL = new Set([
   "forms/FieldHelp",
   "forms/CharacterCount",
   "overlays/ModalFrame",
-  "overlays/TriggerButton",
 ]);
 
 describe("workbench", () => {

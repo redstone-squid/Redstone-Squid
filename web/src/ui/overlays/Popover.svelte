@@ -12,14 +12,15 @@
    *
    * It renders only phrasing elements, so it can sit inside a `<legend>`, and `children` must
    * be phrasing content too. `panel` renders block elements instead, in a wider panel, for
-   * content with headings and lists, such as recent notifications.
+   * content with headings and lists, such as recent notifications; `fit` makes it as wide as
+   * what it holds.
    */
   type Props = {
     /** A snippet renders a button of another kind, which must spread the props it receives. */
     trigger: OverlayTrigger | Snippet<[{ popovertarget: string }]>;
     /** Which trigger edge the panel lines up with. */
     align?: "start" | "end";
-    panel?: boolean | "compact";
+    panel?: boolean | "compact" | "fit";
     children: Snippet;
   };
   let { trigger, align = "start", panel = false, children }: Props = $props();
@@ -43,7 +44,7 @@
       "font-normal not-open:opacity-0",
       isPanel ? "max-h-[70dvh] overflow-auto p-2" : "w-max max-w-[min(22rem,calc(100vw-2rem))] p-3",
       align === "start" ? "dropdown-start" : "dropdown-end",
-      isPanel && (panel === "compact" ? "w-64" : "w-96"),
+      isPanel && (panel === "compact" ? "w-64" : panel === "fit" ? "w-max" : "w-96"),
     )}>{@render children()}</svelte:element
   >
 </svelte:element>
