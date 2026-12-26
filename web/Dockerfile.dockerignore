@@ -4,6 +4,7 @@
 !web/astro.config.ts
 !web/bun.lock
 !web/package.json
+!web/patches/**
 !web/public/**
 !web/scripts/**
 !web/src/**
