@@ -423,12 +423,7 @@ class MultiChoice:
                     label=chrome.multi_choice_options,
                     required=minimum > 0,
                     options=tuple(
-                        ChoiceOption(
-                            key,
-                            choice.label,
-                            key,
-                            choice.description,
-                        )
+                        ChoiceOption(key, choice.label, key, choice.description, choice.emoji)
                         for key, choice in self._available.items()
                     ),
                     minimum=minimum,
