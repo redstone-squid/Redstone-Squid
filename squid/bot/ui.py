@@ -74,12 +74,21 @@ def user_inline_text(content: str) -> Text:
 def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """Render user Markdown in its own Discord text component, or an excerpt when it does not fit.
 
-    Unmatched delimiters, including those an excerpt cuts in half, are rendered as literal text.
+    Unsupported Markdown such as pasted Discord subtext is shown literally.
     """
-    # Use a few fixed lengths rather than `.truncate()`: finding the exact length that fits beside a
-    # card's other fields can take the planner many seconds, which stalls the whole bot.
-    excerpts = [ui.paragraph(ui.md(truncate_display_text(content, limit))) for limit in (2000, 500, 100)]
-    return ui.fallback(ui.paragraph(ui.md(content)), *excerpts)
+    # Finding an exact fit beside a card's other fields can stall the bot for seconds.
+    excerpts = (truncate_display_text(content, limit) for limit in (2000, 500, 100) if len(content) > limit)
+    paragraphs = []
+    for excerpt in (content, *excerpts):
+        text = ui.md(excerpt)
+        try:
+            # Markdown normally parses during layout, too late to recover just this field.
+            text.document(current_localization())
+        except ValueError:
+            text = ui.plain(excerpt)
+        paragraphs.append(ui.paragraph(text))
+    primary, *alternates = paragraphs
+    return ui.fallback(primary, *alternates) if alternates else primary
 
 
 def truncate_display_text(content: str, limit: int) -> str:
@@ -105,8 +114,6 @@ def card_node(
     return ui.section(
         # Shorten the description before reducing fields or the footer.
         description and ui.paragraph(description).truncate(),
-        # `fields`/`extra_media` are tuples: an empty one is falsy but not `False`, and
-        # `_children` only skips `None`/`False`, so the truthiness check must be explicit.
         bool(fields) and ui.fields(*fields),
         bool(extra_media) and ui.media(*extra_media, key="media"),
         footer and ui.note(footer),
