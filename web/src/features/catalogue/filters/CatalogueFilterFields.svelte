@@ -31,6 +31,7 @@
   import { metricLabel } from "@/features/catalogue/measurements";
   import { searchFieldLabel } from "@/locales/vocabulary.gen";
   import OpeningFilter from "./OpeningFilter.svelte";
+  import { DEFAULT_RESTRICTIONS, popularRestrictions } from "./restriction-names";
   import {
     DOOR_TYPES,
     EXTENDER_DIRECTIONS,
@@ -39,7 +40,6 @@
     boundsFor,
     measurementsFor,
     type Bound,
-    hasFilters,
     NO_FILTERS,
   } from "./catalogue-filters";
 
@@ -60,6 +60,8 @@
     failed?: boolean;
     searchLabel?: string;
     openingError?: string;
+    /** Whether any filter is set, which offers to clear them. */
+    filtered: boolean;
     builds?: boolean;
     creatorFilter?: boolean;
     /** Whether the secondary filters start unfolded, as the visitor last left them. */
@@ -74,6 +76,7 @@
     failed = false,
     searchLabel,
     openingError,
+    filtered,
     builds = false,
     creatorFilter = true,
     moreOpen = false,
@@ -92,12 +95,12 @@
   };
   // Chosen tags by name; a tag no listed record carries keeps its slug.
   const names = $derived(
-    new Map(
-      [...choices.patterns, ...choices.restrictions, ...choices.tags].map((option) => [
-        option.value,
-        option.name,
-      ]),
-    ),
+    new Map([
+      ...[...choices.patterns, ...choices.restrictions, ...choices.tags].map(
+        (option) => [option.value, option.name] as const,
+      ),
+      ...(builds ? [] : popularRestrictions()),
+    ]),
   );
   const creatorNames = $derived(new Map(choices.creators.map(({ value, name }) => [value, name])));
   const unknownCreator = $derived(
@@ -138,7 +141,7 @@
     animated: 2,
     miscellaneous: 3,
   };
-  const restrictionOptions = $derived(
+  const listed = $derived(
     options(
       choices.restrictions.toSorted(
         (a, b) =>
@@ -147,6 +150,45 @@
       ),
       filters.restrictions,
     ),
+  );
+  // Records list what they assume and what people pick most before the rest.
+  const restrictionOptions = $derived.by(() => {
+    if (builds) return listed;
+    const popular = popularRestrictions();
+    const under = (group: string, slugs: string[]) =>
+      slugs.flatMap((slug) => {
+        const option = listed.find(({ value }) => value === slug);
+        return option === undefined
+          ? []
+          : [{ ...option, label: names.get(slug) ?? option.label, group }];
+      });
+    return [
+      ...under(m.recordsFilterDefaults(), [...DEFAULT_RESTRICTIONS]),
+      ...under(m.recordsPopular(), popular.keys().toArray()),
+      ...listed.filter(({ value }) => !DEFAULT_RESTRICTIONS.includes(value) && !popular.has(value)),
+    ];
+  });
+  // The pill abbreviates the records page's defaults, so it has room for what was picked.
+  const restrictionText = $derived.by(() => {
+    const { restrictions, restrictionMatch } = filters;
+    if (restrictions.length === 0 && restrictionMatch === "exact")
+      return m.recordsFilterUnrestricted();
+    const many = (count: number) => m.recordsFilterRestrictionCount({ count });
+    if (
+      builds ||
+      restrictionMatch === "any" ||
+      !DEFAULT_RESTRICTIONS.every((slug) => restrictions.includes(slug))
+    )
+      return named(restrictions, many, { match: restrictionMatch });
+    const picked = restrictions.filter((slug) => !DEFAULT_RESTRICTIONS.includes(slug));
+    return picked.length === 0
+      ? m.recordsFilterDefaultsShort()
+      : m.recordsFilterWithDefaults({ restrictions: named(picked, many) });
+  });
+  const restricted = $derived(
+    builds
+      ? filters.restrictions.length > 0 || filters.restrictionMatch === "exact"
+      : url.searchParams.has("restriction") || url.searchParams.has("restriction_match"),
   );
   // Chosen creators come first, rather than somewhere in hundreds of names.
   const creatorOptions = $derived(
@@ -181,7 +223,8 @@
     { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
   ]);
   const any = { value: "", label: m.recordsFilterAny() };
-  // A filter's default mode submits nothing, so it stays out of the URL.
+  // A filter's default mode submits nothing, so it stays out of the URL. Records always send the
+  // restrictions' mode, since no restriction fields at all mean the page's defaults.
   const matchModes = [
     ["any", m.recordsFilterMatchAny],
     ["all", m.recordsFilterMatchAll],
@@ -264,7 +307,7 @@
   {@render note(empty.direction)}
 {/snippet}
 
-{#snippet match(name: string, value: SetMatchMode, fallback: SetMatchMode = "any")}
+{#snippet match(name: string, value: SetMatchMode, fallback: SetMatchMode | null = "any")}
   <SegmentedControl
     mode="radio"
     label={m.recordsFilterMatch()}
@@ -292,7 +335,7 @@
 {/snippet}
 
 {#snippet restrictionFields()}
-  {@render match("restriction_match", filters.restrictionMatch, "all")}
+  {@render match("restriction_match", filters.restrictionMatch, builds ? "all" : null)}
   {#if restrictionOptions.length > 0}
     <ChoiceGroup
       type="checkbox"
@@ -404,13 +447,8 @@
   {
     fields: ["restriction", "restriction_match"],
     label: m.recordsFilterRestrictions(),
-    value:
-      filters.restrictions.length === 0 && filters.restrictionMatch === "exact"
-        ? m.recordsFilterUnrestricted()
-        : named(filters.restrictions, (count) => m.recordsFilterRestrictionCount({ count }), {
-            match: filters.restrictionMatch,
-          }),
-    active: filters.restrictions.length > 0 || filters.restrictionMatch === "exact",
+    value: restrictionText,
+    active: restricted,
     muted: empty.restrictions,
   },
   restrictionFields,
@@ -481,7 +519,7 @@
   labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
   ontoggle={remember}
 />
-{#if hasFilters(filters) || (builds && url.searchParams.has("q"))}
+{#if filtered}
   <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
     >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
   >

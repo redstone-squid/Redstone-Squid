@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { LucideIcon } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
   import { cn } from "@/ui/cn";
 
   /** `lang` is the label's language when it differs from the page's, as for language names. */
@@ -18,13 +19,19 @@
    * A compact choice between a few options.
    *
    * In `link` mode (the default) each segment is a link, for views kept in the URL such as
-   * cards or table; views of the same page replace each other in place. `radio` mode is a native radio group named `name`, for a choice inside a
+   * cards or table; views of the same page replace each other in place. With
+   * `size="md"`, `more` can end the row with a menu. `radio` mode is a native radio group named `name`, for a choice inside a
    * form such as a vote or a unit; it submits without JavaScript and arrow keys move the choice.
    * In `submit` mode each segment is a submit button named `name`, pressed when it is `value`,
    * for a preference saved as soon as it is picked, such as the theme.
    */
   type Props = { label: string; size?: "sm" | "md"; compact?: boolean; class?: string } & (
-    | { mode?: "link"; items: LinkSegment[] }
+    | {
+        mode?: "link";
+        items: LinkSegment[];
+        /** A `Menu` whose trigger is a `segment`, for less common choices. */
+        more?: Snippet;
+      }
     | {
         mode: "radio";
         items: RadioSegment[];
@@ -125,6 +132,7 @@
           >
         </li>
       {/each}
+      {#if props.more}<li class="min-w-0">{@render props.more()}</li>{/if}
     </ul>
   </nav>
 {/if}

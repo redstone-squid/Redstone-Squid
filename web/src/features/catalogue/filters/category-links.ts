@@ -3,7 +3,7 @@ import * as m from "@/locales/messages.gen";
 import { doorOrientationLabel } from "@/locales/vocabulary.gen";
 import { buildKind, buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { categoryLabel } from "@/features/catalogue/builds/presentation";
-import { recordsRoute } from "@/features/catalogue/records/records-route";
+import { recordsRoute, restrictionQuery } from "@/features/catalogue/records/records-route";
 
 // Every dimension of the category becomes a filter the visitor can remove.
 const categoryQuery = (search: CategorySearch) => ({
@@ -28,10 +28,17 @@ export const contendersHref = (search: CategorySearch): string =>
     },
   });
 
-/** The records grid narrowed to exactly one category, every criterion side by side. */
+/** The records table narrowed to exactly one category, every criterion side by side. */
 export const categoryRecordsHref = (search: CategorySearch): string =>
   recordsRoute(search.edition).href({
-    query: { ...categoryQuery(search), restriction_match: "exact", view: "grid" },
+    query: {
+      ...categoryQuery(search),
+      ...restrictionQuery({
+        restrictions: search.restriction_slug ?? [],
+        restrictionMatch: "exact",
+      }),
+      view: "grid",
+    },
   });
 
 /** A category's short name for breadcrumbs, such as "1x2 Door". Its other filters show on arrival. */

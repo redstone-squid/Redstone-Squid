@@ -104,7 +104,7 @@ const filters = {
   pattern: repeated,
   pattern_match: oneOf(["all", "exact"]),
   restriction: repeated,
-  restriction_match: oneOf(["any", "exact"]),
+  restriction_match: oneOf(["any", "all", "exact"]),
   tag: repeated,
   creator: repeatedIds,
   creator_match: oneOf(["all", "exact"]),

@@ -23,6 +23,7 @@
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterMore from "@/ui/patterns/FilterMore.svelte";
+  import FilterTags from "@/ui/patterns/FilterTags.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Table from "@lucide/svelte/icons/table";
@@ -405,6 +406,17 @@
       {m.storyFilterbuttonPanel()}
     </FilterButton>
   </Layout>
+</Story>
+
+<Story name="FilterTags" source="patterns/FilterTags">
+  <FilterTags
+    label={m.recordsPopular()}
+    items={[
+      { label: m.recordsFullSeamless(), href: "#filtertags-seamless", current: true },
+      { label: m.recordsSlimeless(), href: "#filtertags-slimeless", current: false },
+      { label: m.recordsObserverless(), href: "#filtertags-observerless", current: false },
+    ]}
+  />
 </Story>
 
 <Story name="FilterBar" source="patterns/FilterBar" description={m.storyFilterbarDescription()}>

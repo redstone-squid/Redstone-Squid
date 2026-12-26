@@ -1,0 +1,29 @@
+---
+import RecordChanges from "@/features/catalogue/records/RecordChanges.svelte";
+import { changesRoute, readEdition } from "@/features/catalogue/records/records-route";
+import { recordsChanges } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { load } from "@/server/api";
+import { ApiError } from "@/api-client/api-error";
+
+const edition = readEdition(Astro.params.edition);
+if (edition === undefined) throw new ApiError(404);
+const route = changesRoute(edition);
+const { kind = "all", scope } = route.read(Astro.url);
+const changes = await load(
+  recordsChanges({
+    client: Astro.locals.api,
+    query: {
+      edition,
+      version: scope,
+      build_kind: kind === "all" ? undefined : [kind],
+      limit: 20,
+    },
+  }),
+);
+---
+
+<CatalogueLayout title={m.recordsRecentChanges()} canonicalPath={route.path}>
+  <RecordChanges url={Astro.url} {edition} {kind} {scope} {changes} />
+</CatalogueLayout>

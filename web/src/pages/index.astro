@@ -23,7 +23,7 @@ const [rows, changes] = await Promise.all([
     })),
   ),
   // Recent changes are a side section, so a slow or failing query hides it instead of the page.
-  load(recordsChanges({ client, signal: AbortSignal.timeout(1_000) })).catch(
+  load(recordsChanges({ client, query: { limit: 20 }, signal: AbortSignal.timeout(1_000) })).catch(
     (): RecordHolderChange[] => [],
   ),
 ]);
@@ -41,6 +41,10 @@ const [rows, changes] = await Promise.all([
     <Section title={m.homeShowcaseTitle()}>
       <RecordShowcase client:visible {rows} />
     </Section>
-    {changes.length > 0 && <RecentHolderChanges {changes} />}
+    {changes.length > 0 && (
+      <Section title={m.recordsRecentChanges()}>
+        <RecentHolderChanges {changes} limit={5} />
+      </Section>
+    )}
   </Layout>
 </CatalogueLayout>

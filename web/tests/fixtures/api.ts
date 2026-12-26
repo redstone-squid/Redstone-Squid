@@ -458,7 +458,12 @@ const BAD_OPENING = "3x3x3x3";
  */
 function showcaseRecords(url: URL): PublicRecordSummary[] {
   const [door] = records;
-  const restrictions = new Set(url.searchParams.getAll("restriction_slug"));
+  const restrictions = new Set(
+    url.searchParams
+      .getAll("restriction_slug")
+      // The records page's opening view adds the restrictions it assumes.
+      .filter((slug) => slug !== "not-locational" && slug !== "not-directional"),
+  );
   const matchesTags =
     url.searchParams.getAll("pattern_slug").join() === "regular" &&
     ["full-seamless", "no-slime-blocks"].every((slug) => restrictions.has(slug)) &&
@@ -518,7 +523,7 @@ function catalogueRecords(url: URL): PublicRecordSummary[] {
 
 /** A grouped page of the records page's listing; the fixture has one page at most. */
 function groupedRecordPage(url: URL): RecordsListResponse {
-  if (url.searchParams.get("restriction_match") === "exact") {
+  if (url.searchParams.get("opening")?.startsWith("nxnx1, ")) {
     const items = showcaseRecords(url);
     return { items, total: items.length, next: null, prev: null, start: 0, pages: 1 };
   }

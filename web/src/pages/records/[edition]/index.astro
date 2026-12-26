@@ -1,7 +1,10 @@
 ---
+import { OVERVIEW_ROWS, overviewQuery } from "@/features/catalogue/records/overview";
 import RecordFilters from "@/features/catalogue/records/RecordFilters.svelte";
 import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
 import {
+  CRITERION_COLUMNS,
+  hasRecordFilters,
   readEdition,
   readRecordsState,
   recordsFilterQuery,
@@ -9,6 +12,7 @@ import {
 } from "@/features/catalogue/records/records-route";
 import RecordsPage from "@/features/catalogue/records/RecordsPage.svelte";
 import { recordsChoices, recordsList, recordsVersions } from "@/generated/sdk.gen";
+import type { RecordListPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -24,7 +28,7 @@ const path = route.path;
 const clean = route.withoutEmptyFields(Astro.url);
 if (clean !== undefined) return Astro.redirect(clean, 301);
 let state = readRecordsState(edition, Astro.url.searchParams);
-const q = route.read(Astro.url).q;
+const q = state.q;
 const editionsRequest = load(recordsVersions({ client: Astro.locals.api }));
 const indexedScope = (editions: Awaited<typeof editionsRequest>) =>
   editions.find((entry) => entry.edition === edition)?.searchable_scopes.includes(state.scope) ===
@@ -51,7 +55,7 @@ async function loadPage() {
         query: {
           ...recordsFilterQuery(state),
           q: q || undefined,
-          sort: state.sort,
+          sort: "catalogue",
           group_by: state.view === "series" ? "series" : "category",
           ...address,
         },
@@ -59,11 +63,33 @@ async function loadPage() {
     ),
   ]);
 }
+// Unfiltered doors open as a few hand-picked rows. Without a record in any of them, as in a new
+// edition, the plain listing shows what there is.
+async function loadOverview() {
+  if (state.kind !== "door" || state.view === "grid" || q || hasRecordFilters(state)) return null;
+  if (Astro.url.searchParams.has("page")) return null;
+  const rows = await Promise.all(
+    OVERVIEW_ROWS.map(async (row) => ({
+      row,
+      records: (await load(recordsList({ client, query: overviewQuery(row, state) }))).items,
+    })),
+  );
+  const filled = rows.filter(({ records }) => records.length > 0);
+  return filled.length > 0 ? filled : null;
+}
 // An opening the API cannot parse is the visitor's to fix, so it goes on the field and the
 // listing ignores it. The page is still a whole listing, so it answers 200: the filters swap
 // it in place, and the browser would log a 400 as an error.
 let openingError: string | undefined;
-const [[choices, listing], editions, saved] = await Promise.all([
+const NO_RECORDS: RecordListPage = {
+  items: [],
+  total: 0,
+  next: null,
+  prev: null,
+  start: 0,
+  pages: 0,
+};
+const loadListing = () =>
   loadPage().catch((caught: unknown) => {
     if (
       !(caught instanceof ApiError) ||
@@ -76,13 +102,19 @@ const [[choices, listing], editions, saved] = await Promise.all([
     openingError = caught.message;
     state = { ...state, opening: "" };
     return loadPage();
+  });
+const [{ overview, choices, listing }, editions, saved] = await Promise.all([
+  loadOverview().then(async (overview) => {
+    if (overview !== null) return { overview, choices: null, listing: NO_RECORDS };
+    const [choices, listing] = await loadListing();
+    return { overview, choices, listing };
   }),
   editionsRequest,
   loadSavedFilters(Astro),
 ]);
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
-const pastEnd = listing.items.length === 0 && last !== null;
+const pastEnd = overview === null && listing.items.length === 0 && last !== null;
 if (pastEnd) Astro.response.status = 404;
 const remembered = `${edition.toLowerCase()}:${state.scope}`;
 if (
@@ -99,7 +131,9 @@ if (
     url={Astro.url}
     {state}
     {listing}
-    criteria={choices.criteria}
+    {overview}
+    criteria={choices?.criteria ?? [...CRITERION_COLUMNS]}
+    names={new Map(choices?.restrictions.map(({ value, name }) => [value, name]))}
     {pagination}
     lastPage={pastEnd ? last : null}
     {saved}

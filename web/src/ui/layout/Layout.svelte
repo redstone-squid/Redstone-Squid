@@ -9,6 +9,10 @@
         split: "flex",
         grid: "grid",
         panes: "grid",
+        // Five fit a wide row. The padding leaves room for focus rings and run labels, which
+        // scrolling would clip, and the margins take it back.
+        strip:
+          "-mx-2 -my-4 grid auto-cols-[max(11rem,calc((100%-4rem)/5))] grid-flow-col overflow-x-auto px-2 py-4",
         center: "grid place-content-center",
       },
       min: {
@@ -78,6 +82,7 @@
     split: { gap: "md", align: "center", justify: "between" },
     grid: { gap: "md", min: "card" },
     panes: { gap: "xl", min: "card-wide" },
+    strip: { gap: "md" },
     center: { gap: "none" },
   } as const satisfies Record<Pattern, Options>;
 </script>
@@ -91,7 +96,8 @@
    * Arrange children: `stack` (vertical rhythm), `cluster` (wrapping row), `split` (spread
    * apart, such as a title and its actions), `grid` (responsive columns at least `min` wide,
    * where `tile-pair` keeps two on narrow screens, or exactly `columns`), `panes` (a fixed set
-   * of regions sharing the row, each at least `min` wide, stacking when they don't fit), or `center`. Each
+   * of regions sharing the row, each at least `min` wide, stacking when they don't fit), `strip` (one
+   * row of equal columns that scrolls sideways when they don't fit), or `center`. Each
    * pattern has defaults that the other options replace. Use `as="ul"` for a list of cards so
    * each child is an `li`.
    */

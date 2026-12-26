@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -101,10 +101,10 @@ it("asks for records by any chosen creator unless the visitor wants all of them"
   expect(query("pattern=funnel&pattern_match=exact").pattern_match).toBe("exact");
 });
 
-it("asks for every chosen restriction by default, and exact with none for unrestricted", () => {
+it("asks for exactly the chosen restrictions by default, and with none for unrestricted", () => {
   expect(query("restriction=flush&tag=silent&creator=2x")).toMatchObject({
     restriction_slug: ["flush"],
-    restriction_match: undefined,
+    restriction_match: "exact",
     tag_slug: ["silent"],
     creator_name_id: undefined,
   });
@@ -211,6 +211,27 @@ it("shows the chosen filters before the choices arrive", () => {
     screen.getByRole("button", { name: `${m.recordsFilterCreator()} ${m.recordsFilterAny()}` }),
   ).toBeVisible();
   expect(screen.getAllByText(m.recordsFilterLoading())).not.toHaveLength(0);
+});
+
+it("adds and removes a popular restriction, back to the plain address", async () => {
+  const assumed = "restriction=not-locational&restriction=not-directional";
+  renderFilters("page=2");
+  const popular = await screen.findByRole("navigation", { name: m.recordsPopular() });
+  expect(within(popular).getByRole("link", { name: m.recordsFullSeamless() })).toHaveAttribute(
+    "href",
+    `/records/java?${assumed}&restriction=full-seamless`,
+  );
+  expect(
+    screen.getByRole("button", {
+      name: `${m.recordsFilterRestrictions()} ${m.recordsFilterDefaultsShort()}`,
+    }),
+  ).toBeVisible();
+  cleanup();
+
+  renderFilters(`${assumed}&restriction=full-seamless`);
+  const picked = screen.getByRole("link", { name: m.recordsFullSeamless() });
+  expect(picked).toHaveAttribute("aria-current", "true");
+  expect(picked).toHaveAttribute("href", "/records/java");
 });
 
 it("keeps pills and options in place when the other filters rule them out", async () => {

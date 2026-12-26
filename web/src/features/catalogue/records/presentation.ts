@@ -6,9 +6,14 @@ import {
   recordDetailRoute,
   recordReportRoute,
 } from "./records-route";
-import type { BuildKind, CatalogueName, PublicRecordSummary } from "@/generated/types.gen";
+import type {
+  BuildKind,
+  CatalogueName,
+  PublicRecordSummary,
+  RecordCriterion,
+} from "@/generated/types.gen";
 import { durationText } from "@/locales/durations";
-import { recordFactLabel } from "@/locales/vocabulary.gen";
+import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 
 type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
 export type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null };
@@ -48,6 +53,14 @@ export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope):
  * Ties are rare, so a list this long fits nearly every record whole.
  */
 export const HOLDER_LIMIT = 6;
+
+/** A criterion as the records page calls it. Compound ones read as jargon, so they are spelled out. */
+export function criterionName(criterion: RecordCriterion): string {
+  if (criterion === "fastest_smallest") return m.recordsCriterionFastestSmallest();
+  if (criterion === "smallest_fastest") return m.recordsCriterionSmallestFastest();
+  if (criterion === "frontier") return m.recordsCriterionFrontier();
+  return recordCriterionLabel(criterion);
+}
 
 /** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
 export const timingMethods = (kind: BuildKind) =>

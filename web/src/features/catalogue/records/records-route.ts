@@ -3,14 +3,14 @@ import {
   catalogueFilterQuery,
   filterFields,
   readCatalogueFilters,
+  hasFilters,
   type CatalogueFilters,
 } from "@/features/catalogue/filters/catalogue-filters";
-import type {
-  RecordListSort,
-  RecordCriterion,
-  RecordEditionReleases,
-  RecordView,
-} from "@/generated/types.gen";
+import {
+  DEFAULT_RESTRICTIONS,
+  isDefaultRestrictions,
+} from "@/features/catalogue/filters/restriction-names";
+import type { RecordCriterion, RecordEditionReleases, RecordView } from "@/generated/types.gen";
 import { integer, oneOf, repeated, scalar, text } from "@/navigation/query";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
@@ -40,6 +40,12 @@ export const recordDetail = defineDynamicRoute(
       : {},
 );
 const recordReport = defineDynamicRoute("/records/:edition/:id/report");
+export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
+type RecordsKind = (typeof RECORD_KINDS)[number];
+const changes = defineDynamicRoute("/records/:edition/changes", {
+  kind: oneOf(RECORD_KINDS),
+  scope: scalar(readRecordScope),
+});
 const releases = defineDynamicRoute("/records/:edition/releases", { page: integer, scope: text });
 
 export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
@@ -81,10 +87,6 @@ export function releasesHref(url: URL, edition: Edition, keepScope: boolean): st
 export const readEdition = (segment: string | undefined): Edition | undefined =>
   EDITIONS.find((edition) => edition.toLowerCase() === segment);
 
-/** Records tabs in order: every kind together, then each kind. Doors are the default. */
-export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
-type RecordsKind = (typeof RECORD_KINDS)[number];
-
 /** Criteria in column order: the headline measurements first, compound ones last. */
 export const CRITERION_COLUMNS = [
   "smallest",
@@ -95,31 +97,24 @@ export const CRITERION_COLUMNS = [
   "frontier",
 ] as const satisfies readonly RecordCriterion[];
 
-export const RECORD_SORTS = [
-  "catalogue",
-  "recently_changed",
-] as const satisfies readonly RecordListSort[];
-export type RecordsSort = (typeof RECORD_SORTS)[number];
-
 /**
- * Ways to show the listing: `series` lists one criterion's records by size under each pattern;
- * `grid` puts any criteria side by side for each category.
+ * Ways to show the listing: `series` is cards of one criterion's records by size under each
+ * pattern; `grid` is a table with every criterion side by side for each category.
  */
-export const RECORD_VIEWS = ["series", "grid"] as const;
-export type RecordsView = (typeof RECORD_VIEWS)[number];
+const RECORD_VIEWS = ["series", "grid"] as const;
 
 export type RecordsState = CatalogueFilters & {
   edition: Edition;
   kind: RecordsKind;
   scope: string;
   /** Always `grid` for every kind together, since series compare one kind's sizes. */
-  view: RecordsView;
+  view: (typeof RECORD_VIEWS)[number];
   /**
    * Criteria to list, in column order; empty lists every criterion. The series view always
    * names exactly one, smallest unless the query picks another.
    */
   criteria: RecordCriterion[];
-  sort: RecordsSort;
+  q: string;
 };
 
 const listing = defineDynamicRoute(
@@ -130,7 +125,6 @@ const listing = defineDynamicRoute(
     scope: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),
     criterion: repeatedCriteria,
-    sort: oneOf(RECORD_SORTS),
     page: integer,
   },
   ({ recordScope }, { edition }) =>
@@ -144,21 +138,65 @@ function repeatedCriteria(params: URLSearchParams, key: string): readonly Record
   return CRITERION_COLUMNS.filter((criterion) => values.includes(criterion));
 }
 
+/** The edition's latest record changes. */
+export const changesRoute = (edition: Edition) => changes({ edition: edition.toLowerCase() });
+
 /** The records listing of one edition. */
 export const recordsRoute = (edition: Edition) => listing({ edition: edition.toLowerCase() });
+
+/** Searches look for particular builds, so they reach every restriction unless some are picked. */
+const searches = ({ q, creators, tags }: Pick<RecordsState, "q" | "creators" | "tags">) =>
+  q !== "" || creators.length > 0 || tags.length > 0;
+
+/**
+ * Restrictions as the listing's query fields. Picks match exactly unless `restriction_match`
+ * says otherwise, and the defaults need no fields.
+ */
+export function restrictionQuery(
+  filters: Pick<RecordsState, "restrictions" | "restrictionMatch">,
+  within: Pick<RecordsState, "q" | "creators" | "tags"> = { q: "", creators: [], tags: [] },
+) {
+  const { restrictions, restrictionMatch } = filters;
+  const implied = searches(within)
+    ? restrictions.length === 0 && restrictionMatch === "all"
+    : isDefaultRestrictions(filters);
+  if (implied) return { restriction: null, restriction_match: null };
+  return {
+    restriction: restrictions,
+    restriction_match:
+      restrictionMatch === "exact" && restrictions.length > 0 ? null : restrictionMatch,
+  };
+}
+
+/** Whether `state` narrows the listing beyond its kind, scope, search and default restrictions. */
+export const hasRecordFilters = (state: RecordsState): boolean =>
+  hasFilters(
+    isDefaultRestrictions(state) ? { ...state, restrictions: [], restrictionMatch: "all" } : state,
+  );
 
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
   const view = kind === "all" ? "grid" : (query.view ?? "series");
+  const filters = readCatalogueFilters(query, kind);
+  const picked = query.restriction.length > 0 || query.restriction_match !== undefined;
+  const restrictions = picked
+    ? {
+        restrictions: filters.restrictions,
+        restrictionMatch: query.restriction_match ?? ("exact" as const),
+      }
+    : searches({ ...filters, q: query.q })
+      ? { restrictions: [], restrictionMatch: "all" as const }
+      : { restrictions: [...DEFAULT_RESTRICTIONS], restrictionMatch: "exact" as const };
   return {
-    ...readCatalogueFilters(query, kind),
+    ...filters,
+    ...restrictions,
     edition,
     kind,
     scope: query.scope,
     view,
     criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
-    sort: query.sort ?? "catalogue",
+    q: query.q,
   };
 }
 

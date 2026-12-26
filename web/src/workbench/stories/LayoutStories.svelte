@@ -36,6 +36,11 @@
       {#each boxes as name (name)}<li class={box}>{name}</li>{/each}
     </Layout>
   </Variant>
+  <Variant label={m.storyStrip()}>
+    <Layout as="ul" pattern="strip">
+      {#each boxes as name (name)}<li class={box}><a href="#layout">{name}</a></li>{/each}
+    </Layout>
+  </Variant>
   <Variant label={m.storyCenter()}>
     <Layout pattern="center" class="h-24 rounded-sm border border-dashed border-line">
       <div class={box}>{m.storyNoDraftsYet()}</div>

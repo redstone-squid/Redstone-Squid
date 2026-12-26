@@ -13,6 +13,7 @@
   import NavList from "@/ui/navigation/NavList.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
   import type { Contrast, Theme } from "@/ui/themes";
   import Story from "./Story.svelte";
@@ -92,6 +93,22 @@
         { label: m.storyTable(), href: "#segmentedcontrol-table", icon: Table },
       ]}
     />
+  </Variant>
+  <Variant label={m.storyLinkModeMenu()}>
+    <SegmentedControl
+      label={m.recordsCriterion()}
+      size="md"
+      items={[{ label: m.storyCards(), href: "#segmentedcontrol", current: true }]}
+    >
+      {#snippet more()}
+        <Menu
+          nojs
+          label={m.recordsCriterionMore()}
+          trigger={{ label: m.recordsCriterionMore(), variant: "segment", current: false }}
+          items={[{ label: m.storyTable(), href: "#segmentedcontrol-table" }]}
+        />
+      {/snippet}
+    </SegmentedControl>
   </Variant>
   <Variant label={m.storyRadioModeSizeMd()}>
     <SegmentedControl

@@ -620,7 +620,6 @@ describe("build category links", () => {
     expect(grid?.pathname).toBe("/records/java");
     expect(Object.fromEntries(grid?.searchParams ?? [])).toEqual({
       ...filters,
-      restriction_match: "exact",
       view: "grid",
     });
   });

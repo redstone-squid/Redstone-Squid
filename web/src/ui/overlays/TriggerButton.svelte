@@ -44,6 +44,19 @@
     aria-label={trigger.name}
     {...rest}><span class="truncate">{trigger.label}</span></ButtonBase
   >
+{:else if trigger.variant === "segment"}
+  <ButtonBase
+    {...look}
+    class={cn(
+      "relative flex min-h-9.5 max-w-full cursor-pointer items-center gap-1.5 rounded-xs px-3 text-sm font-medium hover:text-fg",
+      trigger.current ? "forced-highlight bg-selected text-fg" : "text-fg-muted",
+      look.class,
+    )}
+    iconEnd={ChevronDown}
+    iconSize="size-4"
+    aria-label={trigger.name}
+    {...rest}><span class="truncate">{trigger.label}</span></ButtonBase
+  >
 {:else}
   <Button
     {...look}

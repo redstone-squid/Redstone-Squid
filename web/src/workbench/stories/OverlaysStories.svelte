@@ -228,7 +228,7 @@
       align="start"
       label={m.recordsCriterion()}
       trigger={{
-        label: m.recordsCriterionCurrent({ criterion: m.storyFastest() }),
+        label: m.storyFastest(),
         icon: ListFilter,
         variant: "text",
       }}

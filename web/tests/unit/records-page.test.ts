@@ -32,11 +32,12 @@ describe("records page", () => {
       readRecordsState(
         "Java",
         new URLSearchParams(
-          "kind=lamp&scope=%2Fsoon&sort=x&tag=&tag=flush" +
+          "kind=lamp&scope=%2Fsoon&sort=x&tag=&tag=flush&restriction_match=x" +
             "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),
     ).toEqual({
+      q: "",
       measurements: {},
       edition: "Java",
       kind: "door",
@@ -46,7 +47,6 @@ describe("records page", () => {
       opening: "",
       doorType: null,
       direction: null,
-      sort: "catalogue",
       patterns: [],
       patternMatch: "any",
       restrictions: [],
@@ -334,45 +334,7 @@ describe("records page", () => {
     );
   });
 
-  it("toggles criteria in the grid and lists only the chosen ones", () => {
-    const [record] = recordFixtures();
-    if (!record) throw new Error("The workbench needs a record fixture.");
-    const url = new URL(
-      "https://catalogue.invalid/records/java?view=grid&criterion=fastest&page=2",
-    );
-    render(RecordsPage, {
-      url,
-      state: readRecordsState("Java", url.searchParams),
-      listing: listing([{ ...record, criterion: "fastest", holders: [] }]),
-      criteria: ["smallest", "fastest"],
-      pagination: {},
-    });
-
-    const toggle = screen.getByRole("button", {
-      name: m.recordsCriteriaCurrent({ criteria: recordCriterionLabel("fastest") }),
-    });
-    const menu = document.getElementById(toggle.getAttribute("popovertarget") ?? "");
-    const links = within(menu ?? document.body).getAllByRole("link", { hidden: true });
-    expect(
-      links.map((link) => [
-        link.textContent.replaceAll(/\s+/g, " ").trim(),
-        link.getAttribute("href"),
-        link.getAttribute("aria-current"),
-      ]),
-    ).toEqual([
-      [m.recordsCriteriaAll(), "/records/java?view=grid", null],
-      [
-        recordCriterionLabel("smallest"),
-        "/records/java?view=grid&criterion=smallest&criterion=fastest",
-        null,
-      ],
-      [recordCriterionLabel("fastest"), "/records/java?view=grid", "true"],
-    ]);
-    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
-    expect(headers.slice(1)).toEqual([recordCriterionLabel("fastest")]);
-  });
-
-  it("offers no series view on the All tab", () => {
+  it("shows every kind in the table only", () => {
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");
     const url = new URL("https://catalogue.invalid/records/java?kind=all");
@@ -392,7 +354,7 @@ describe("records page", () => {
       "href",
       "/records/java",
     );
-    expect(screen.queryByRole("navigation", { name: m.recordsView() })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: m.recordsCriterion() })).toBeNull();
     // An extender has no first record, so its cell under that column is empty.
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
     expect(headers.slice(1)).toEqual(
@@ -490,29 +452,77 @@ describe("records page", () => {
     expect(screen.getByText(record.category_name.formal.first_line)).toBeVisible();
   });
 
-  it("offers one criterion at a time in series and switches view keeping it", () => {
-    const url = new URL("https://catalogue.invalid/records/java?criterion=fastest&page=2");
+  it("assumes two restrictions, except in searches and once any are picked", () => {
+    const applied = (query: string) =>
+      recordsFilterQuery(readRecordsState("Java", new URLSearchParams(query)));
+    const assumed = ["not-locational", "not-directional"];
+    expect(applied("")).toMatchObject({ restriction_slug: assumed, restriction_match: "exact" });
+    for (const search of ["q=copper", "creator=4", "tag=silent"])
+      expect(applied(search)).toMatchObject({
+        restriction_slug: undefined,
+        restriction_match: undefined,
+      });
+    expect(applied("restriction=flush")).toMatchObject({
+      restriction_slug: ["flush"],
+      restriction_match: "exact",
+    });
+  });
+
+  it("switches criterion from the table, keeping the filters", () => {
+    const url = new URL("https://catalogue.invalid/records/java?view=grid&door_type=Door&page=2");
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
       listing: listing([sized(1, 1, 2, [])]),
-      criteria: ["smallest", "fastest"],
+      criteria: ["smallest", "fastest", "frontier"],
       pagination: {},
     });
 
-    const toggle = screen.getByRole("button", {
-      name: m.recordsCriterionCurrent({ criterion: recordCriterionLabel("fastest") }),
-    });
-    const menu = document.getElementById(toggle.getAttribute("popovertarget") ?? "");
-    const links = within(menu ?? document.body).getAllByRole("link", { hidden: true });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/records/java",
-      "/records/java?criterion=fastest",
+    const choices = screen.getByRole("navigation", { name: m.recordsCriterion() });
+    expect(
+      within(choices)
+        .getAllByRole("link", { hidden: true })
+        .map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")]),
+    ).toEqual([
+      ["/records/java?door_type=Door", null],
+      ["/records/java?door_type=Door&criterion=fastest", null],
+      ["/records/java?door_type=Door&criterion=frontier", null],
+      ["/records/java?view=grid&door_type=Door", "true"],
     ]);
-    const views = screen.getByRole("navigation", { name: m.recordsView() });
-    expect(within(views).getByRole("link", { name: m.recordsViewGrid() })).toHaveAttribute(
-      "href",
-      "/records/java?criterion=fastest&view=grid",
+    expect(screen.getByRole("button", { name: m.recordsCompare() })).toBeVisible();
+  });
+
+  it("puts everyday names in front and drops the restrictions the page assumes", () => {
+    const url = new URL(
+      "https://catalogue.invalid/records/java?restriction=not-locational" +
+        "&restriction=not-directional&restriction=full-seamless&restriction=no-observers",
     );
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    render(RecordsPage, {
+      url,
+      state: readRecordsState("Java", url.searchParams),
+      listing: listing([
+        {
+          ...record,
+          criterion: "smallest",
+          category_name: {
+            formal: {
+              first_line: "Full Seamless 3x3 Door",
+              second_line: "No Observers, No Pistons, Not Locational, Not Directional",
+            },
+            inline: "Full Seamless 3x3 Door",
+          },
+        },
+      ]),
+      criteria: ["smallest"],
+      pagination: {},
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Smallest Observerless Full Seamless Doors" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Observerless Full Seamless 3x3 Door" })).toBeVisible();
+    expect(screen.getByText("No Pistons")).toBeVisible();
   });
 });

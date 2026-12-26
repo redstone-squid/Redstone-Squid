@@ -11,6 +11,7 @@ import {
   readEdition,
   readRecordsState,
   recordsRoute,
+  restrictionQuery,
   type RecordsState,
 } from "@/features/catalogue/records/records-route";
 
@@ -54,18 +55,17 @@ export function buildsFilter(state: BuildsState): BuildsFilter {
   };
 }
 
-/** `url` is the listing's address, whose search `state` leaves out. */
-export function recordsFilter(state: RecordsState, url: URL): RecordsFilter {
+export function recordsFilter(state: RecordsState): RecordsFilter {
   return {
     listing: "records",
     ...sharedFilter(state),
-    q: recordsRoute(state.edition).read(url).q,
+    q: state.q,
     kind: state.kind === "all" ? null : state.kind,
     edition: state.edition,
     version: state.scope,
     record_criteria: state.criteria,
     view: state.view,
-    sort: state.sort,
+    sort: "catalogue",
   };
 }
 
@@ -75,9 +75,7 @@ export function readListing(href: string): ListingFilter | null {
   const path = unprefixedPath(url.pathname);
   if (path === buildsRoute.path) return buildsFilter(readBuildsState(url.searchParams));
   const edition = readEdition(/^\/records\/([^/]+)$/.exec(path)?.[1]);
-  return edition === undefined
-    ? null
-    : recordsFilter(readRecordsState(edition, url.searchParams), url);
+  return edition === undefined ? null : recordsFilter(readRecordsState(edition, url.searchParams));
 }
 
 const unless = <T>(value: T, usual: T): T | null => (value === usual ? null : value);
@@ -120,9 +118,12 @@ export function listingHref(filter: ListingFilter): string {
       kind: unless(kind, "door"),
       scope: unless(filter.version, "all_time"),
       ...shared,
+      ...restrictionQuery(
+        { restrictions: filter.restrictions, restrictionMatch: filter.restriction_match },
+        { q: filter.q, creators: shared.creator, tags: filter.tags },
+      ),
       view: series || kind === "all" ? null : "grid",
       criterion: series && filter.record_criteria[0] === "smallest" ? null : filter.record_criteria,
-      sort: filter.sort === "recently_changed" ? filter.sort : null,
     },
   });
 }
