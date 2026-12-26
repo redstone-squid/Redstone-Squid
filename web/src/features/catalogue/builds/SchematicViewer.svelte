@@ -38,33 +38,43 @@
   let frame = $state<HTMLElement>();
   let fullscreenElement = $state<Element | null>(null);
   const fullscreen = $derived(frame !== undefined && fullscreenElement === frame);
+  let fullscreenFailed = $state(false);
+  let request: AbortController | undefined;
   let viewer: SchematicViewer | undefined;
   onMount(() => (hydrated = true));
   onDestroy(close);
 
   function close(): void {
-    viewer?.dispose();
+    request?.abort();
+    if (viewer === undefined) return;
+    viewer.onDeviceError = null;
+    viewer.dispose();
     viewer = undefined;
   }
 
-  async function download(url: string): Promise<Response> {
-    const response = await fetch(url);
+  async function download(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+    const response = await fetch(url, { signal });
     if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-    return response;
+    return response.arrayBuffer();
   }
 
   async function open(): Promise<void> {
     close();
+    request = new AbortController();
+    const { signal } = request;
     status = "loading";
+    fullscreenFailed = false;
     try {
       const [{ SchematicViewer, parseSchematicInWorker }, schematic, pack] = await Promise.all([
         import("@openschematic/renderer"),
-        download(viewUrl).then((response) => response.arrayBuffer()),
-        download(resourcePackUrl).then((response) => response.arrayBuffer()),
+        download(viewUrl, signal),
+        download(resourcePackUrl, signal),
       ]);
+      signal.throwIfAborted();
       const world = await parseSchematicInWorker(new Uint8Array(schematic).reverse(), title);
       // The canvas renders with the loading state; it is gone if the viewer was destroyed.
       await tick();
+      signal.throwIfAborted();
       if (canvas === undefined) return;
       const opened = new SchematicViewer(canvas, { captureTouch: true });
       viewer = opened;
@@ -73,19 +83,21 @@
       opened.setGridVisible(false);
       opened.setBackground(backgroundOf(canvas.parentElement ?? canvas));
       await opened.loadResourcePack(pack);
+      signal.throwIfAborted();
       opened.loadWorldModel(world);
       await opened.whenReady();
+      signal.throwIfAborted();
       // Its own framing leaves a wide margin.
       opened.camera.distance *= 0.75;
       opened.invalidate();
       await opened.whenLoaded();
-      if (viewer !== opened) return;
+      signal.throwIfAborted();
       status = "ready";
       await tick();
       // The button that opened the view is gone. Leave visitors who moved on where they are.
-      if (document.activeElement === document.body) focusCanvas();
+      if (!signal.aborted && document.activeElement === document.body) focusCanvas();
     } catch {
-      fail();
+      if (!signal.aborted) fail();
     }
   }
 
@@ -96,7 +108,12 @@
   async function toggleFullscreen(): Promise<void> {
     // The keys should work straight away, without a click on the view first.
     focusCanvas();
-    await (fullscreen ? document.exitFullscreen() : frame?.requestFullscreen());
+    fullscreenFailed = false;
+    try {
+      await (fullscreen ? document.exitFullscreen() : frame?.requestFullscreen());
+    } catch {
+      fullscreenFailed = true;
+    }
   }
 
   /** The element's background, whatever color space its theme uses, as 0 to 1 RGBA. */
@@ -112,7 +129,7 @@
   function fail(): void {
     close();
     // The message and retry button are outside the frame.
-    if (fullscreen) void document.exitFullscreen();
+    if (fullscreen) void document.exitFullscreen().catch(() => undefined);
     status = "failed";
   }
 </script>
@@ -180,6 +197,9 @@
       {/snippet}
     </Notice>
   {:else if status === "ready"}
+    {#if fullscreenFailed}
+      <Notice tone="warning" role="status">{m.schematicViewerFullscreenFailed()}</Notice>
+    {/if}
     <Text id={helpId} size="sm" tone="muted">{m.schematicViewerHelp()}</Text>
   {:else if status === "closed" && hydrated}
     <div>

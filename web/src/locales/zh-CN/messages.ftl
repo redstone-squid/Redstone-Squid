@@ -345,6 +345,7 @@ schematic-viewer-label = { $title } 的 3D 视图
 schematic-viewer-help = 拖动旋转，右键拖动平移，滚轮或双指缩放。按 W、A、S、D 移动，按 R、F 升降。
 schematic-viewer-fullscreen = 全屏
 schematic-viewer-exit-fullscreen = 退出全屏
+schematic-viewer-fullscreen-failed = 浏览器无法切换全屏模式。
 schematic-viewer-failed = 3D 视图加载失败。
 schematic-viewer-retry = 重试
 build-dimensions = 作品尺寸
