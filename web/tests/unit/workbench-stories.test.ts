@@ -31,6 +31,7 @@ const INTERNAL = new Set([
   "forms/FieldFrame",
   "forms/FieldHelp",
   "forms/CharacterCount",
+  "overlays/AnchoredPanel",
   "overlays/ModalFrame",
 ]);
 
