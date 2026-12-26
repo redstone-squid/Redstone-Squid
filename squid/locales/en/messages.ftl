@@ -4492,6 +4492,10 @@ poll-final-count-pending = Voting has ended. The result will appear on the poll 
 
 poll-form-choices = Choices, one per line
 
+poll-form-choices-example =
+    🔴 Red
+    🔵 Blue
+
 poll-form-choices-help = 2 to 10. Start a line with an emoji to use it.
 
 poll-form-duration = Voting time

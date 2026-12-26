@@ -3144,6 +3144,8 @@ poll-compose-network = 还会发布到所有服务器的投票频道。
 poll-discarded = 已放弃此投票。
 poll-duration-format = 请这样填写投票时长：`30m`、`2h15m` 或 `2 days`。
 poll-form-choices = 选项，每行一个
+poll-form-choices-example = 🔴 红色
+    🔵 蓝色
 poll-form-choices-help = 2 至 10 个。可在行首加表情来指定它。
 poll-form-duration = 投票时长
 poll-form-duration-help = 例如 30m、2h15m 或 2 days，最长 30 天。

@@ -31,7 +31,7 @@ from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSp
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-_DURATION = re.compile(r"(\d+)\s*(days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)", re.IGNORECASE)
+_DURATION = re.compile(r"\s*(\d+)\s*(days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)", re.IGNORECASE)
 _DURATION_UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 _LEADING_EMOJI = regex.compile(
@@ -61,10 +61,13 @@ def parse_poll_duration(value: str) -> int:
     value = value.strip()
     seconds = 0
     end = 0
-    for match in _DURATION.finditer(value):
-        if value[end : match.start()].strip():
+    while match := _DURATION.match(value, end):
+        try:
+            count = int(match.group(1))
+        except ValueError:
+            # The number exceeds Python's integer digit limit.
             break
-        seconds += int(match.group(1)) * _DURATION_UNITS[match.group(2)[0].lower()]
+        seconds += count * _DURATION_UNITS[match.group(2)[0].casefold()]
         end = match.end()
     if not value or end != len(value):
         raise InvalidVoteConfigurationError(
@@ -188,7 +191,7 @@ class PollDraft:
                 key="choices",
                 label=tr(t"poll-form-choices = Choices, one per line"),
                 description=tr(t"poll-form-choices-help = 2 to 10. Start a line with an emoji to use it."),
-                placeholder="🔴 Red\n🔵 Blue",
+                placeholder=tr(t"poll-form-choices-example = 🔴 Red\n    🔵 Blue"),
                 maximum=1000,
             ),
             ui.forms.DurationField(
