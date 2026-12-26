@@ -77,7 +77,7 @@
   let hydrated = $state(false);
   let cursor = $state<number | null>(null);
   const suggestions = new QueryLoader<Suggestions>(() => {
-    if (!focused || dismissed || composing) return null;
+    if (!focused || dismissed || composing || disabled) return null;
     const [caret, request] = [cursor, load];
     return {
       query: value,
@@ -165,9 +165,7 @@
       active = -1;
     },
     onblur: () => (focused = false),
-    onselect: () => {
-      if (multiline) cursor = input?.selectionStart ?? null;
-    },
+    onselect: () => (cursor = input?.selectionStart ?? null),
     oncompositionstart: () => (composing = true),
     oncompositionend: (event: CompositionEvent) => {
       composing = false;

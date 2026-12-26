@@ -780,6 +780,17 @@
           )}
       />
     </Variant>
+    <Variant label={m.storyDisabled()}>
+      <Combobox
+        label={m.storyFeatures()}
+        name="story-combobox-disabled"
+        options={tags}
+        multiple
+        disabled
+        value={["flush", "seamless"]}
+        labels={comboboxLabels}
+      />
+    </Variant>
     <Variant label={m.storyError()}>
       <Combobox
         label={m.storyChannel()}

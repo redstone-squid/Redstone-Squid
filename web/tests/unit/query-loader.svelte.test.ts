@@ -65,7 +65,7 @@ describe("QueryLoader", () => {
     destroy();
   });
 
-  it("keeps the last result while the next loads and reports failures", async () => {
+  it("retires the previous choices while loading and after a failure", async () => {
     const load = vi.fn((query: string) =>
       query === "bad" ? Promise.reject(new Error("offline")) : Promise.resolve([query]),
     );
@@ -73,9 +73,10 @@ describe("QueryLoader", () => {
     type("ok");
     await vi.advanceTimersByTimeAsync(250);
     type("bad");
+    expect(loader.current).toBeUndefined();
     await vi.advanceTimersByTimeAsync(250);
     expect(loader.status).toBe("failed");
-    expect(loader.current).toEqual(["ok"]);
+    expect(loader.current).toBeUndefined();
     destroy();
   });
 

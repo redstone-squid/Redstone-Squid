@@ -13,26 +13,25 @@ type QueryOptions<T> = {
  * `options` in an effect, so every reactive value the getter reads restarts the load. The
  * getter returns `null` to pause, such as while the list is closed.
  *
- * `current` keeps the last result while the next one loads, so lists don't flicker, and is
- * cleared while paused. `status` is `loading` from the moment a request is sent, not during
- * the debounce, and `idle` while paused.
+ * Only the latest successful query has a `current` result. `loading` includes the debounce,
+ * so a previous suggestion can never replace part of the new text.
  */
 export class QueryLoader<T> {
-  current = $state<T>();
+  current = $state.raw<T>();
   status = $state<"idle" | "loading" | "ready" | "failed">("idle");
 
   constructor(options: () => QueryOptions<T> | null) {
     $effect(() => {
       const next = options();
+      this.current = undefined;
       if (next === null || next.query.trim().length < (next.minQueryLength ?? 0)) {
-        this.current = undefined;
         this.status = "idle";
         return;
       }
       const { query, load, debounceMs } = next;
+      this.status = "loading";
       const controller = new AbortController();
       const timer = window.setTimeout(() => {
-        this.status = "loading";
         load(query, controller.signal)
           .then((result) => {
             if (controller.signal.aborted) return;

@@ -83,20 +83,21 @@
   const values = $derived(
     multiple ? (Array.isArray(value) ? value : []) : typeof value === "string" ? [value] : [],
   );
-  const labelOf = (item: string) =>
-    [...(options ?? []), ...selected].find((option) => option.value === item)?.label ??
-    seen.get(item) ??
-    item;
+  const names = $derived(
+    new Map([...selected, ...(options ?? [])].map(({ value, label }) => [value, label])),
+  );
+  const labelOf = (item: string) => names.get(item) ?? seen.get(item) ?? item;
 
   const query = $derived(search.trim());
+  const needle = $derived(query.toLowerCase());
   const remote = new QueryLoader<ComboboxOption[]>(() => {
     const request = load;
-    if (!request || !open) return null;
+    if (!request || !open || disabled) return null;
     return {
       query,
       load: async (text, signal) => {
         const items = await request(text, signal);
-        for (const item of items) seen.set(item.value, item.label);
+        if (!signal.aborted) for (const item of items) seen.set(item.value, item.label);
         return items;
       },
       debounceMs,
@@ -105,23 +106,21 @@
   const shown = $derived(
     load
       ? (remote.current ?? [])
-      : (options ?? []).filter((option) =>
-          option.label.toLowerCase().includes(query.toLowerCase()),
-        ),
+      : (options ?? []).filter((option) => option.label.toLowerCase().includes(needle)),
   );
   const shownText = $derived(search !== "" || filtering ? search : labelOf(values[0] ?? ""));
   const createLabel = $derived(
-    query !== "" &&
+    labels.create &&
+      (!load || remote.status === "ready") &&
+      query !== "" &&
       !values.includes(query) &&
-      !shown.some(
-        (option) => option.value === query || option.label.toLowerCase() === query.toLowerCase(),
-      )
-      ? labels.create?.(query)
+      !names.has(query) &&
+      !shown.some((option) => option.value === query || option.label.toLowerCase() === needle)
+      ? labels.create(query)
       : undefined,
   );
 
   function changed(next: string | string[]): void {
-    if (createLabel) seen.set(query, query);
     value = next;
     // The input falls back to the chosen value's label, so it also follows a value set later.
     search = "";
@@ -130,6 +129,7 @@
   }
   function remove(item: string): void {
     changed(values.filter((other) => other !== item));
+    anchor?.querySelector("input")?.focus({ preventScroll: true });
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -188,7 +188,6 @@
       {/if}
       {#if shown.length === 0 && !createLabel}
         <p class="flex items-center gap-2 px-3 py-2.5 text-sm text-fg-muted" role="status">
-          <!-- An open list waiting out the debounce is loading too. -->
           {#if remote.status === "failed"}{labels.error}{:else if load && remote.status !== "ready"}<Spinner
             />{labels.loading}{:else}{labels.noResults}{/if}
         </p>
@@ -245,8 +244,11 @@
           data-disabled={disabled === true ? "" : undefined}
         >
           {#each values as item (item)}
-            <Chip size="xs" removeLabel={labels.remove(labelOf(item))} onRemove={() => remove(item)}
-              >{labelOf(item)}</Chip
+            {@const label = labelOf(item)}
+            <Chip
+              size="xs"
+              removeLabel={disabled ? undefined : labels.remove(label)}
+              onRemove={() => remove(item)}>{label}</Chip
             >
           {/each}
           <Combobox.Input
