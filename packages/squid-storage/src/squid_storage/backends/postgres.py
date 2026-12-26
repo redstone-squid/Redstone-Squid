@@ -89,6 +89,18 @@ class PostgresSessionStore(_PostgresStore):
         super().__init__(pool, table_name, SESSION_SCHEMA_VERSION)
         self._admissions_table = f"{self.table_name}_admissions"
         self._fence_sequence = f"{self.table_name}_fence_seq"
+        # An UPDATE can evaluate both its predicate and its new deadline
+        # before waiting for a row lock. Read the clock only after locking.
+        self._lock_session = f"""
+            WITH locked AS MATERIALIZED (
+                SELECT key, claim_owner, claim_fence, lease_until
+                FROM {self.table_name} WHERE key = $1 FOR UPDATE
+            )
+        """
+        self._live_claim = """
+            SELECT key FROM locked
+            WHERE claim_owner = $2 AND claim_fence = $3 AND lease_until > clock_timestamp()
+        """
 
     async def list(self) -> tuple[SessionRecord, ...]:
         await self._initialize()
@@ -113,12 +125,15 @@ class PostgresSessionStore(_PostgresStore):
         await self._initialize()
         fence = await self.pool.fetchval(
             f"""
+            {self._lock_session}
             UPDATE {self.table_name}
             SET claim_owner = $2,
                 claim_fence = nextval('{self._fence_sequence}'),
                 lease_until = clock_timestamp() + ($3::double precision * INTERVAL '1 second')
-            WHERE key = $1
-              AND (claim_owner = $2 OR lease_until IS NULL OR lease_until <= clock_timestamp())
+            WHERE key = (
+                SELECT key FROM locked
+                WHERE claim_owner = $2 OR lease_until IS NULL OR lease_until <= clock_timestamp()
+            )
             RETURNING claim_fence
             """,
             key,
@@ -132,10 +147,10 @@ class PostgresSessionStore(_PostgresStore):
         await self._initialize()
         renewed = await self.pool.fetchval(
             f"""
+            {self._lock_session}
             UPDATE {self.table_name}
             SET lease_until = clock_timestamp() + ($4::double precision * INTERVAL '1 second')
-            WHERE key = $1 AND claim_owner = $2 AND claim_fence = $3
-              AND lease_until > clock_timestamp()
+            WHERE key = ({self._live_claim})
             RETURNING TRUE
             """,
             token.key,
@@ -149,9 +164,9 @@ class PostgresSessionStore(_PostgresStore):
         await self._initialize()
         saved = await self.pool.fetchval(
             f"""
+            {self._lock_session}
             UPDATE {self.table_name} SET snapshot_payload = $4, record_payload = $5
-            WHERE key = $1 AND claim_owner = $2 AND claim_fence = $3
-              AND lease_until > clock_timestamp()
+            WHERE key = ({self._live_claim})
             RETURNING TRUE
             """,
             token.key,
@@ -166,9 +181,9 @@ class PostgresSessionStore(_PostgresStore):
         await self._initialize()
         deleted = await self.pool.fetchval(
             f"""
+            {self._lock_session}
             DELETE FROM {self.table_name}
-            WHERE key = $1 AND claim_owner = $2 AND claim_fence = $3
-              AND lease_until > clock_timestamp()
+            WHERE key = ({self._live_claim})
             RETURNING TRUE
             """,
             token.key,
@@ -197,26 +212,34 @@ class PostgresSessionStore(_PostgresStore):
         _validate_owner(owner)
         _validate_lease_seconds(lease_seconds)
         await self._initialize()
-        fence = await self.pool.fetchval(
-            f"""
-            INSERT INTO {self._admissions_table} (scope, owner, fence, lease_until)
-            VALUES (
-                $1, $2, nextval('{self._fence_sequence}'),
-                clock_timestamp() + ($3::double precision * INTERVAL '1 second')
+        # Even the insert path can wait on an uncommitted deletion. Lock or
+        # create the row first, then grant the full lease under that lock.
+        async with self.pool.acquire() as connection, connection.transaction():
+            acquired = await connection.fetchval(
+                f"""
+                INSERT INTO {self._admissions_table} (scope, owner, fence, lease_until)
+                VALUES ($1, $2, 0, '-infinity')
+                ON CONFLICT(scope) DO UPDATE SET owner = excluded.owner
+                WHERE {self._admissions_table}.owner = $2
+                   OR {self._admissions_table}.lease_until <= clock_timestamp()
+                RETURNING TRUE
+                """,
+                scope,
+                owner,
             )
-            ON CONFLICT(scope) DO UPDATE SET
-                owner = excluded.owner,
-                fence = nextval('{self._fence_sequence}'),
-                lease_until = clock_timestamp() + ($3::double precision * INTERVAL '1 second')
-            WHERE {self._admissions_table}.owner = $2
-               OR {self._admissions_table}.lease_until <= clock_timestamp()
-            RETURNING fence
-            """,
-            scope,
-            owner,
-            lease_seconds,
-        )
-        return None if fence is None else AdmissionToken(scope, owner, int(fence))
+            if not acquired:
+                return None
+            fence = await connection.fetchval(
+                f"""
+                UPDATE {self._admissions_table}
+                SET fence = nextval('{self._fence_sequence}'),
+                    lease_until = clock_timestamp() + ($2::double precision * INTERVAL '1 second')
+                WHERE scope = $1 RETURNING fence
+                """,
+                scope,
+                lease_seconds,
+            )
+        return AdmissionToken(scope, owner, int(fence))
 
     async def inspect(self, reservation: AdmissionToken) -> tuple[SessionRecord, ...] | None:
         await self._initialize()
@@ -288,6 +311,20 @@ class PostgresSessionStore(_PostgresStore):
                 victims,
             ):
                 return None
+            # The reservation may have expired while waiting for the
+            # destination or a victim. Consume it before changing records.
+            consumed = await connection.fetchval(
+                f"""
+                DELETE FROM {self._admissions_table}
+                WHERE scope = $1 AND owner = $2 AND fence = $3 AND lease_until > clock_timestamp()
+                RETURNING TRUE
+                """,
+                reservation.scope,
+                reservation.owner,
+                reservation._fence,
+            )
+            if not consumed:
+                return None
             if victims:
                 await connection.execute(
                     f"DELETE FROM {self.table_name} WHERE scope = $1 AND key = ANY($2::text[])",
@@ -312,12 +349,6 @@ class PostgresSessionStore(_PostgresStore):
                 fence,
                 lease_seconds,
             )
-            await connection.execute(
-                f"DELETE FROM {self._admissions_table} WHERE scope = $1 AND owner = $2 AND fence = $3",
-                reservation.scope,
-                reservation.owner,
-                reservation._fence,
-            )
         return ClaimToken(key, reservation.owner, int(fence))
 
     async def abandon(self, reservation: AdmissionToken) -> bool:
@@ -337,24 +368,15 @@ class PostgresSessionStore(_PostgresStore):
     async def _retirement_is_valid(
         self, connection: Connection, scope: str, key: str, victims: tuple[str, ...]
     ) -> bool:
-        existing_scope = await connection.fetchval(
-            f"SELECT scope FROM {self.table_name} WHERE key = $1 FOR UPDATE", key
-        )
-        if existing_scope is not None and key not in victims:
-            return False
-        if not victims:
-            return True
-        wrong_scope = await connection.fetchval(
+        # Lock overlapping retirement sets in the same order across scopes.
+        rows = await connection.fetch(
             f"""
-            SELECT TRUE FROM {self.table_name}
-            WHERE key = ANY($1::text[]) AND scope <> $2
-            LIMIT 1
-            FOR UPDATE
+            SELECT key, scope FROM {self.table_name}
+            WHERE key = ANY($1::text[]) ORDER BY key FOR UPDATE
             """,
-            list(victims),
-            scope,
+            [key, *victims],
         )
-        return wrong_scope is None
+        return all(row["scope"] == scope and (row["key"] != key or key in victims) for row in rows)
 
     @override
     async def _create_schema(self, connection: Connection) -> None:
