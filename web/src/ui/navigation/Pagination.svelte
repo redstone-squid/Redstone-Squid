@@ -52,8 +52,11 @@
   }: Props = $props();
   const visible = $derived(prevHref !== null || nextHref !== null || pages.length > 1);
   const skips = $derived(pages.includes(null));
-  // Beside the field, narrow screens only have room for the arrows.
-  const wordClass = $derived(cn(jump !== undefined && pages.length > 1 && "@max-lg:sr-only"));
+  // Keep the numbers on small screens unless the jump field can replace them.
+  const jumpReplacesLinks = $derived(
+    jump !== undefined && pages.some((page) => page?.current === true),
+  );
+  const wordClass = $derived(cn(pages.length > 1 && "@max-lg:sr-only"));
 </script>
 
 {#snippet jumpForm({ action, hidden, page, last, label, before, after }: Jump)}
@@ -105,14 +108,19 @@
         <ol class="flex flex-wrap items-center gap-1">
           {#each pages as page, index (page?.href ?? index)}
             {#if page === null}
-              <li class="px-1 text-sm text-fg-muted @max-lg:hidden" aria-hidden="true">…</li>
+              <li
+                class={cn("px-1 text-sm text-fg-muted", jumpReplacesLinks && "@max-lg:hidden")}
+                aria-hidden="true"
+              >
+                …
+              </li>
             {:else}
               {@const field = page.current === true ? jump : undefined}
               {#if field !== undefined}
                 <li class={cn(!skips && "@lg:hidden")}>{@render jumpForm(field)}</li>
               {/if}
               {#if field === undefined || !skips}
-                <li class="@max-lg:hidden">
+                <li class={cn(jumpReplacesLinks && "@max-lg:hidden")}>
                   <Button
                     size="sm"
                     variant="quiet"

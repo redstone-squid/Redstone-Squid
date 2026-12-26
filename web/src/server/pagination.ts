@@ -16,7 +16,7 @@ export function readPageAddress(params: URLSearchParams, pageSize = defaultPageS
   const page = integer(params, "page") ?? 1;
   const offset = (page - 1) * pageSize;
   return {
-    offset: Number.isSafeInteger(page) && offset >= 0 && offset <= maxOffset ? offset : 0,
+    offset: offset >= 0 && offset <= maxOffset ? offset : 0,
     page_size: pageSize,
   };
 }
@@ -84,7 +84,7 @@ export function pageLinks(
   return {
     last: last > 0 ? { page: last, href: numberHref(url, last) } : null,
     prevHref: listing.prev ? pageHref(url, listing.prev, page_size) : null,
-    nextHref: listing.next ? pageHref(url, listing.next, page_size) : null,
+    nextHref: listing.next && current < last ? pageHref(url, listing.next, page_size) : null,
     pages,
     jump: {
       ...new RouteNavigation<PageQuery>(url).form(["page"], replaced),
