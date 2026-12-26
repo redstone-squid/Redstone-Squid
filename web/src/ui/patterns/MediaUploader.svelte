@@ -138,16 +138,17 @@
               />{/if}
           </button>
           {#if !disabled && item.removable !== false}
-            <Button
-              class="absolute end-1 top-1 bg-surface"
-              variant="secondary"
-              iconOnly
-              icon={X}
-              size="sm"
-              label={labels.remove(item.name)}
-              data-remove
-              onclick={() => act(item.id, onRemove, "undo")}
-            />
+            <div class="absolute end-1 top-1">
+              <Button
+                variant="secondary"
+                iconOnly
+                icon={X}
+                size="sm"
+                label={labels.remove(item.name)}
+                data-remove
+                onclick={() => act(item.id, onRemove, "undo")}
+              />
+            </div>
           {/if}
           {#if item.status !== "ready"}
             <div class="grid gap-1 text-sm">
