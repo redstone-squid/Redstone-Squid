@@ -134,7 +134,7 @@ class PostgresCollectionRepository:
             id_type=UUID,
         )
         summaries = await self._summaries(page.items, viewer, target)
-        return Page(tuple(summaries), page.total, page.next, page.prev)
+        return page.with_items(summaries)
 
     async def _summaries(
         self, rows: Sequence[Collection], viewer: int | None, target: CollectionTarget | None

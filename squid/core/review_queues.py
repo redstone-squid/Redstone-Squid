@@ -185,7 +185,7 @@ class BuildReviewQueue(ReviewQueue):
             for vote in votes.items
             if isinstance(vote.target, BuildVoteTarget | BuildEditVoteTarget)
         )
-        return Page(tuple(items), votes.total, votes.next, votes.prev)
+        return votes.with_items(items)
 
 
 class RecalculationQueue(ReviewQueue):
@@ -203,7 +203,7 @@ class RecalculationQueue(ReviewQueue):
             else ReviewItem(str(row.id), "message", str(row.source_message_id))
             for row in proposals.items
         )
-        return Page(tuple(items), proposals.total, proposals.next, proposals.prev)
+        return proposals.with_items(items)
 
 
 class DraftAttentionQueue(ReviewQueue):
@@ -211,7 +211,7 @@ class DraftAttentionQueue(ReviewQueue):
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         drafts = await sources.submission_drafts.attention_inbox(selector=selector, page_size=page_size)
         items = (ReviewItem(str(draft.snapshot.id), "draft", str(draft.snapshot.id)) for draft in drafts.items)
-        return Page(tuple(items), drafts.total, drafts.next, drafts.prev)
+        return drafts.with_items(items)
 
 
 class TagNameQueue(ReviewQueue):
@@ -219,7 +219,7 @@ class TagNameQueue(ReviewQueue):
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         names = await sources.tag_review.page(selector, page_size)
         items = (ReviewItem(f"{row.kind}:{row.name}", row.kind, row.name, str(row.builds)) for row in names.items)
-        return Page(tuple(items), names.total, names.next, names.prev)
+        return names.with_items(items)
 
 
 class CatalogueReportQueue(ReviewQueue):
@@ -232,7 +232,7 @@ class CatalogueReportQueue(ReviewQueue):
                 ("build", group.build_id) if group.build_id is not None else ("record", group.record_id)
             )
             items.append(ReviewItem(f"{subject_id}:{group.kind}", subject, str(subject_id), group.kind.value))
-        return Page(tuple(items), groups.total, groups.next, groups.prev)
+        return groups.with_items(items)
 
 
 class VersionResultQueue(ReviewQueue):
@@ -255,7 +255,7 @@ class VersionResultQueue(ReviewQueue):
             )
             for pending_result in pending_results_page.items
         )
-        return Page(items, pending_results_page.total, pending_results_page.next, pending_results_page.prev)
+        return pending_results_page.with_items(items)
 
 
 class CaseQueue(ReviewQueue):
@@ -278,7 +278,7 @@ class CaseQueue(ReviewQueue):
             )
             for case in cases.items
         )
-        return Page(items, cases.total, cases.next, cases.prev)
+        return cases.with_items(items)
 
 
 class CreditClaimQueue(ReviewQueue):
@@ -286,7 +286,7 @@ class CreditClaimQueue(ReviewQueue):
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
         claims = await sources.accounts.claim_review_page(selector=selector, page_size=page_size)
         items = (ReviewItem(str(row.claim.id), "claim", str(row.claim.id), row.claimant.name) for row in claims.items)
-        return Page(tuple(items), claims.total, claims.next, claims.prev)
+        return claims.with_items(items)
 
 
 class CatalogueIssues(ReviewQueue):

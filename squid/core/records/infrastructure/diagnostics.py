@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -109,19 +108,16 @@ class PostgresRecordDiagnostics:
             page_size=page_size,
             total=await self._active_session().scalar(select(func.count()).select_from(RecordDriftRow)) or 0,
         )
-        return replace(
-            page,
-            items=tuple(
-                RecordDrift(
-                    id=row.id,
-                    record_id=row.record_id,
-                    version_id=row.version_id,
-                    catalogue_name=definition.catalogue_name if definition else None,
-                    run_id=row.run_id,
-                    detected_at=row.detected_at.to_stdlib(),
-                    published=row.published,
-                    computed=row.computed,
-                )
-                for row, definition in page.items
-            ),
+        return page.with_items(
+            RecordDrift(
+                id=row.id,
+                record_id=row.record_id,
+                version_id=row.version_id,
+                catalogue_name=definition.catalogue_name if definition else None,
+                run_id=row.run_id,
+                detected_at=row.detected_at.to_stdlib(),
+                published=row.published,
+                computed=row.computed,
+            )
+            for row, definition in page.items
         )

@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
-from dataclasses import replace
 from typing import cast
 
 from pydantic import JsonValue
@@ -140,7 +139,7 @@ class BuildHistoryQueries:
                     entry.comment,
                 )
             )
-        return replace(page, items=tuple(items))
+        return page.with_items(items)
 
     @staticmethod
     def public_fields(state: BuildHistorySnapshot | None) -> dict[str, JsonValue]:
@@ -244,7 +243,7 @@ class BuildHistoryQueries:
         )
         order = KeysetOrder("newest", BuildHistoryEntry.id, BuildHistoryEntry.id, descending=True)
         page = await order.page(session, statement, selector, page_size=page_size, total=total or 0)
-        return replace(page, items=tuple(_summary(record, old, new) for record, old, new in page.items))
+        return page.with_items(_summary(record, old, new) for record, old, new in page.items)
 
     async def get_history_entry(self, build_id: int, entry_id: int) -> BuildHistoryDetail | None:
         session = self._active_session()

@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from itertools import batched
 from typing import Any
 
@@ -482,7 +481,7 @@ class PostgresVoteRepository:
             page_size=page_size,
             total=total or 0,
         )
-        return replace(page, items=tuple(await self._snapshots(session, page.items)))
+        return page.with_items(await self._snapshots(session, page.items))
 
     async def transition_poll(
         self,

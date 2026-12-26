@@ -9,7 +9,7 @@ import base64
 import binascii
 import json
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Self, cast
@@ -158,6 +158,10 @@ class Page[ItemT]:
     total: int
     next: PageAnchor | None
     prev: PageAnchor | None
+
+    def with_items[T](self, items: Iterable[T]) -> Page[T]:
+        """Keep the original total and navigation when hydrating or transforming rows."""
+        return Page(tuple(items), self.total, self.next, self.prev)
 
 
 FIRST_PAGE = PageSelector()

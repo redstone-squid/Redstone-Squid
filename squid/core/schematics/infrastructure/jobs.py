@@ -1,7 +1,6 @@
 """PostgreSQL adapter for durable schematic jobs."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
 from datetime import timedelta
 from typing import Any, cast
 from uuid import uuid4
@@ -104,7 +103,7 @@ class PostgresSchematicJobRepository:
             page_size=page_size,
             total=total or 0,
         )
-        return replace(page, items=tuple(_schematic_job_snapshot(row) for row in page.items))
+        return page.with_items(_schematic_job_snapshot(row) for row in page.items)
 
     async def claim(self, *, limit: int, renders: bool | None = None) -> Sequence[ClaimedSchematicJob]:
         is_render = SchematicJob.operation.in_(RENDER_OPERATIONS)

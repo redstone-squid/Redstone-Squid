@@ -877,7 +877,7 @@ class PostgresAccountRepository:
             else {}
         )
         items = tuple(_hydrate_claim(claim, name, claimants.get(claim.account_id)) for claim, name in page.items)
-        return Page(items, page.total, page.next, page.prev)
+        return page.with_items(items)
 
     async def review_claims(self, claims: Sequence[AliasClaim]) -> tuple[ClaimReview, ...]:
         session = self._active_session()

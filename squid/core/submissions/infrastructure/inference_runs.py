@@ -1,7 +1,6 @@
 """Claim-fenced persistence for inference inputs and stable candidates."""
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import override
 from uuid import UUID, uuid4
 
@@ -220,16 +219,13 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
             order = KeysetOrder("inference_active", run.expires_at, run.id, descending=True, nulls_first=True)
         total = await session.scalar(select(func.count()).select_from(query.subquery()))
         page = await order.page(session, query, selector, page_size=page_size, total=total or 0)
-        return replace(
-            page,
-            items=tuple(
-                RunListing(
-                    run_id,
-                    completed=state == "completed",
-                    source_url=f"https://discord.com/channels/{guild}/{channel}/{message}" if guild else None,
-                )
-                for run_id, state, guild, channel, message in page.items
-            ),
+        return page.with_items(
+            RunListing(
+                run_id,
+                completed=state == "completed",
+                source_url=f"https://discord.com/channels/{guild}/{channel}/{message}" if guild else None,
+            )
+            for run_id, state, guild, channel, message in page.items
         )
 
     @override

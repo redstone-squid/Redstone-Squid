@@ -742,7 +742,7 @@ class AccountService:
             await self._permissions.require(self._actor, ACCOUNT_CLAIM_LIST, uow=uow)
             page = await uow.accounts.claim_page(account_id=None, selector=selector, page_size=page_size)
             reviews = await uow.accounts.review_claims(page.items)
-            return Page(reviews, page.total, page.next, page.prev)
+            return page.with_items(reviews)
 
     async def pending_alias_claims(self, *, with_claimants: bool = False) -> Sequence[AliasClaim]:
         """List creator credit claims awaiting staff review.

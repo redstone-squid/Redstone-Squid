@@ -292,7 +292,7 @@ class NotificationService:
             )
             for row in page.items
         )
-        return Inbox(Page(entries, page.total, page.next, page.prev), unread)
+        return Inbox(page.with_items(entries), unread)
 
     async def dismiss(self, notification_id: int) -> None:
         """Hide one item from the actor's inbox, preserving its DM delivery."""

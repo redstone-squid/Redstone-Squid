@@ -501,7 +501,7 @@ class PostgresBuildQueries:
             )
             or 0,
         )
-        return replace(page, items=tuple(await self._loader.load_many(session, list(page.items))))
+        return page.with_items(await self._loader.load_many(session, list(page.items)))
 
     async def list_catalogue_rows(
         self,
@@ -523,17 +523,12 @@ class PostgresBuildQueries:
             total=await session.scalar(listing.with_only_columns(func.count(), maintain_column_froms=True)) or 0,
         )
         if not page.items:
-            return replace(page, items=())
+            return page.with_items(())
         result = await session.execute(_catalogue_listing().where(Build.id.in_(page.items)))
         rows = {row["id"]: cast(Mapping[str, Any], row) for row in result.mappings()}
         assignments = await self._catalogue_tags(list(rows), titles_only=True)
-        return replace(
-            page,
-            items=tuple(
-                CatalogueBuildRow.from_build(_catalogue_build(rows[id], assignments[id]))
-                for id in page.items
-                if id in rows
-            ),
+        return page.with_items(
+            CatalogueBuildRow.from_build(_catalogue_build(rows[id], assignments[id])) for id in page.items if id in rows
         )
 
     async def list_summaries(
@@ -562,7 +557,7 @@ class PostgresBuildQueries:
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.
-        return replace(page, items=tuple(by_id[id].summary for id in page.items if id in by_id))
+        return page.with_items(by_id[id].summary for id in page.items if id in by_id)
 
     async def count(
         self,

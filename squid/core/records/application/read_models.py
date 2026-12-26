@@ -1,10 +1,10 @@
 """Filters, summaries and details returned by public record queries."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import Self
+from typing import Self, override
 
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import (
@@ -16,7 +16,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
-from squid.core.pagination import PageAnchor
+from squid.core.pagination import Page
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.results import RecordHolderPeriod, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
@@ -54,7 +54,7 @@ class RecordGrouping(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class RecordPage[ItemT]:
+class RecordPage[ItemT](Page[ItemT]):
     """One page of records.
 
     `start` is the zero-based position of the first item and `pages` the number of pages at this
@@ -62,12 +62,12 @@ class RecordPage[ItemT]:
     vary around the page size and `start` may differ from the offset requested.
     """
 
-    items: tuple[ItemT, ...]
-    total: int
-    next: PageAnchor | None
-    prev: PageAnchor | None
     start: int | None = None
     pages: int | None = None
+
+    @override
+    def with_items[T](self, items: Iterable[T]) -> RecordPage[T]:
+        return RecordPage(tuple(items), self.total, self.next, self.prev, self.start, self.pages)
 
 
 @dataclass(frozen=True, slots=True)

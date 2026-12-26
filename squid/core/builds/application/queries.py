@@ -698,7 +698,7 @@ class BuildQueryService:
                 selector=selector,
                 page_size=page_size,
             )
-            return replace(page, items=tuple(await self._with_holding(uow, page.items)))
+            return page.with_items(await self._with_holding(uow, page.items))
 
     async def list_catalogue_rows(
         self,
@@ -716,7 +716,7 @@ class BuildQueryService:
                 statuses=statuses, filters=filters, sort=sort, selector=selector, page_size=page_size
             )
             holders = await uow.record_queries.record_holders([row.id for row in page.items])
-        return replace(page, items=tuple(replace(row, holds_record=row.id in holders) for row in page.items))
+        return page.with_items(replace(row, holds_record=row.id in holders) for row in page.items)
 
     @staticmethod
     async def _with_holding(

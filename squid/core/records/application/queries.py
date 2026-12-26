@@ -144,8 +144,7 @@ class PublicRecordQueryService:
         builds = {
             build.id: build for build in await self._builds.get_public_summaries(holder_ids, include_holding=False)
         }
-        items = tuple(PublicRecordSummary.from_listed(listed, builds) for listed in page.items)
-        return RecordPage(items, page.total, page.next, page.prev, page.start, page.pages)
+        return page.with_items(PublicRecordSummary.from_listed(listed, builds) for listed in page.items)
 
     async def summary(self, record_id: int, *, version: str) -> PublicRecordSummary | None:
         """Return a record's current result in one scope as listings show it. Retired records have none."""

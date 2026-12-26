@@ -243,7 +243,7 @@ class PostgresConversations:
         items = tuple(
             WaitingCase(submission_id, build_id, edit, since) for _, since, submission_id, build_id, edit in page.items
         )
-        return Page(items, page.total, page.next, page.prev)
+        return page.with_items(items)
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]:
         """Cases sent back for changes where staff had the last word before `before`, oldest first.

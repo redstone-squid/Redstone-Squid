@@ -130,7 +130,7 @@ class RangePublicationService:
                 )
             )
         items = tuple(replace(item, labels=label) for item, label in zip(page.items, labels, strict=True))
-        return Page(items, page.total, page.next, page.prev)
+        return page.with_items(items)
 
     async def _holders(self, build_ids: Sequence[int]) -> tuple[RecordHolderSummary, ...]:
         builds = await self._builds.get_public_summaries(build_ids, include_holding=False) if build_ids else ()

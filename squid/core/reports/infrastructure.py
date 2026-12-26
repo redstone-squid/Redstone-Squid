@@ -120,7 +120,7 @@ class PostgresCatalogueReportRepository:
             for (kind, _), members in grouped.items()
             if members
         )
-        return Page(groups, page.total, page.next, page.prev)
+        return page.with_items(groups)
 
     async def open_for_build(self, build_id: int) -> list[CatalogueReport]:
         return await self._open(CatalogueReport.build_id == build_id)

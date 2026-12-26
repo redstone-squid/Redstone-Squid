@@ -1,7 +1,6 @@
 """The record recompute queue."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 
 from sqlalchemy import func, not_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -142,21 +141,18 @@ class PostgresRecordQueue:
         page = await KeysetOrder("oldest", queue.enqueued_at, queue.id, descending=False).page(
             session, select(queue), selector, page_size=page_size, total=total or 0
         )
-        return replace(
-            page,
-            items=tuple(
-                RecomputeItem(
-                    id=row.id,
-                    kind=row.build_kind,
-                    target=row.target,
-                    build_id=row.build_id,
-                    record_id=row.record_id,
-                    reasons=tuple(row.reasons),
-                    enqueued_at=row.enqueued_at.to_stdlib(),
-                    attempts=row.attempts,
-                    last_error=row.last_error,
-                    claimed=row.claimed_at is not None,
-                )
-                for row in page.items
-            ),
+        return page.with_items(
+            RecomputeItem(
+                id=row.id,
+                kind=row.build_kind,
+                target=row.target,
+                build_id=row.build_id,
+                record_id=row.record_id,
+                reasons=tuple(row.reasons),
+                enqueued_at=row.enqueued_at.to_stdlib(),
+                attempts=row.attempts,
+                last_error=row.last_error,
+                claimed=row.claimed_at is not None,
+            )
+            for row in page.items
         )

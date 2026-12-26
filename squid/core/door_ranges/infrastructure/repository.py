@@ -3,7 +3,6 @@
 import hashlib
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from typing import Any, cast
 
 from pydantic import TypeAdapter
@@ -377,18 +376,15 @@ class PostgresRangePublicationRepository:
         order = KeysetOrder("newest", DoorRangeRegistration.id, DoorRangeRegistration.id, descending=True)
         total = await session.scalar(_filtered(select(func.count()).select_from(DoorRangeRegistration), filters))
         page = await order.page(session, listing, selector, page_size=page_size, total=total or 0)
-        return replace(
-            page,
-            items=tuple(
-                RangeRegistration(
-                    registration.id,
-                    DoorRangeQuery.model_validate(registration.query),
-                    None if published_at is None else published_at.to_stdlib(),
-                    None if registration.last_checked_at is None else registration.last_checked_at.to_stdlib(),
-                    refresh_pending,
-                )
-                for registration, published_at, refresh_pending in page.items
-            ),
+        return page.with_items(
+            RangeRegistration(
+                registration.id,
+                DoorRangeQuery.model_validate(registration.query),
+                None if published_at is None else published_at.to_stdlib(),
+                None if registration.last_checked_at is None else registration.last_checked_at.to_stdlib(),
+                refresh_pending,
+            )
+            for registration, published_at, refresh_pending in page.items
         )
 
     async def labels(self, queries: Sequence[tuple[DoorRecordCategory, int | None]]) -> tuple[RangeLabels, ...]:

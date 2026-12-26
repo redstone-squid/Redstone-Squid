@@ -123,7 +123,7 @@ class SchematicVideoService:
         page = await self._jobs.list_videos(
             self._actor.require_account_id(), filters=filters, selector=selector, page_size=page_size
         )
-        return Page(tuple(_status(job) for job in page.items), page.total, page.next, page.prev)
+        return page.with_items(_status(job) for job in page.items)
 
     async def open_video_content(self, job_id: int) -> bytes:
         snapshot = await self._authorized_job(job_id)

@@ -45,4 +45,4 @@ class FavouriteService:
         async with self._uow_factory() as uow:
             ids = await uow.favourites.page(self._actor.require_account_id(), selector, page_size)
         builds = await self._builds.get_public_summaries(ids.items)
-        return Page(tuple(builds), ids.total, ids.next, ids.prev)
+        return ids.with_items(builds)

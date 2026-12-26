@@ -4,7 +4,7 @@ Rows live in `submission_revision_proposals`, the table's name from before the r
 """
 
 from collections.abc import Callable
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from typing import Any
 from uuid import UUID
 
@@ -116,7 +116,7 @@ class PostgresRecalculationProposals:
         page = await order.page(
             session, _filtered(select(proposal), filters, now), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=tuple(_recalculation_proposal(row) for row in page.items))
+        return page.with_items(_recalculation_proposal(row) for row in page.items)
 
     async def match(self, proposal: RecalculationProposal) -> RecalculationProposal:
         session = self._active_session()

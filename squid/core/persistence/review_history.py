@@ -194,4 +194,4 @@ class PostgresReviewArchive:
                 case _:
                     raise NotFoundError
 
-        return Page(tuple(describe(*row) for row in rows), page.total, page.next, page.prev)
+        return page.with_items(describe(*row) for row in rows)

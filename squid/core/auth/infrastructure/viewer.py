@@ -1,7 +1,6 @@
 """Account-scoped read queries for the browser session and detail pages."""
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import cast
 from uuid import UUID
 
@@ -72,20 +71,17 @@ class PostgresViewerRepository:
                 [identifier for identifier, _ in page.items]
             )
         }
-        return replace(
-            page,
-            items=tuple(
-                PortfolioBuild(
-                    identifier,
-                    build.catalogue_name,
-                    build.given_name,
-                    tuple(sorted(set(roles))),
-                    build.status,
-                    build.details_need_verification,
-                )
-                for identifier, roles in page.items
-                if (build := summaries.get(identifier)) is not None
-            ),
+        return page.with_items(
+            PortfolioBuild(
+                identifier,
+                build.catalogue_name,
+                build.given_name,
+                tuple(sorted(set(roles))),
+                build.status,
+                build.details_need_verification,
+            )
+            for identifier, roles in page.items
+            if (build := summaries.get(identifier)) is not None
         )
 
     @staticmethod
@@ -126,7 +122,7 @@ class PostgresViewerRepository:
             BuildSubmission.id,
             descending=account_id is not None,
         ).page(session, query, selector, page_size=page_size, total=total or 0)
-        return replace(page, items=tuple(self._submission_summary(*row) for row in page.items))
+        return page.with_items(self._submission_summary(*row) for row in page.items)
 
     async def submission(
         self, identifier: UUID, owner: int | None, review_session_id: int | None = None

@@ -181,7 +181,7 @@ class CatalogueReports:
         A group whose build or record has left the public catalogue is left out.
         """
         page = await self.open_groups(selector, page_size)
-        return Page(tuple(await self._cases(page.items)), page.total, page.next, page.prev)
+        return page.with_items(await self._cases(page.items))
 
     async def _cases(self, groups: Sequence[ReportGroup]) -> list[ReportCase]:
         build_ids = [g.build_id for g in groups if g.build_id is not None]

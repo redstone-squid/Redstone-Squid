@@ -1,7 +1,6 @@
 """PostgreSQL persistence for durable submission finalization."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from typing import override
 from uuid import UUID, uuid4
 
@@ -95,7 +94,7 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
         page = await KeysetOrder("newest", number, number, descending=True).page(
             session, _attempts_for_draft(draft_id), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=tuple(_finalization_job_snapshot(*row) for row in page.items))
+        return page.with_items(_finalization_job_snapshot(*row) for row in page.items)
 
     @override
     async def enqueue(

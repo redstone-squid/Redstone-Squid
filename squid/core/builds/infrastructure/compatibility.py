@@ -113,7 +113,7 @@ class PostgresVersionReportRepository:
             total=total or 0,
         )
         items = tuple(PendingVersionResults(b, v.name, w, f) for b, v, w, f in page.items)
-        return Page(items, page.total, page.next, page.prev)
+        return page.with_items(items)
 
     async def settle_reports(
         self, build_id: int, version: str, *, compatible: bool | None, reviewer_id: int

@@ -113,7 +113,7 @@ class PostgresDraftRepository(DraftRepository):
         page = await order.page(
             session, _needing_attention(select(SubmissionDraft), now), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=await _with_related(session, page.items))
+        return page.with_items(await _with_related(session, page.items))
 
     @override
     async def capacity_used(self, account_id: int, *, now: Instant) -> int:
@@ -157,7 +157,7 @@ class PostgresDraftRepository(DraftRepository):
         page = await order.page(
             session, select(SubmissionDraft).where(*filters), selector, page_size=page_size, total=total or 0
         )
-        return replace(page, items=await _with_related(session, page.items))
+        return page.with_items(await _with_related(session, page.items))
 
     @override
     async def create(self, draft: StoredDraft, *, capacity: int = 10) -> StoredDraft:
