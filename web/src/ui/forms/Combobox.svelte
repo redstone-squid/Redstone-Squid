@@ -177,7 +177,7 @@
           {/snippet}
         </Combobox.Item>
       {/each}
-      {#if createLabel}
+      {#if createLabel !== ""}
         <Combobox.Item
           value={query}
           label={query}
@@ -186,7 +186,7 @@
           <Plus class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />{createLabel}
         </Combobox.Item>
       {/if}
-      {#if shown.length === 0 && !createLabel}
+      {#if shown.length === 0 && createLabel === ""}
         <p class="flex items-center gap-2 px-3 py-2.5 text-sm text-fg-muted" role="status">
           {#if remote.status === "failed"}{labels.error}{:else if load && remote.status !== "ready"}<Spinner
             />{labels.loading}{:else}{labels.noResults}{/if}

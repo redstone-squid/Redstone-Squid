@@ -76,10 +76,12 @@
   });
   let query = $state("");
   const searching = $derived(search !== undefined && hydrated && options.length > 8);
+  const needle = $derived(searching ? query.trim().toLocaleLowerCase() : "");
+  const checkedValues = $derived(new Set(Array.isArray(value) ? value : [value]));
   const shown = (option: ChoiceOption) =>
-    !searching ||
-    isChecked(option.value) ||
-    option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+    needle === "" ||
+    checkedValues.has(option.value) ||
+    option.label.toLocaleLowerCase().includes(needle);
   const none = $derived(searching && !options.some(shown));
   // Runs of options sharing a group, keeping each option's index for its id.
   const sections = $derived(
@@ -94,15 +96,12 @@
     ),
   );
 
-  const isChecked = (option: string) =>
-    Array.isArray(value) ? value.includes(option) : value === option;
-
   function pickFirst(event: KeyboardEvent): void {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || isComposing(event)) return;
     event.preventDefault();
-    if (isComposing(event) || query.trim() === "") return;
+    if (needle === "") return;
     const index = options.findIndex(
-      (option) => option.disabled !== true && shown(option) && !isChecked(option.value),
+      (option) => option.disabled !== true && shown(option) && !checkedValues.has(option.value),
     );
     if (index === -1) return;
     // A click checks the option and fires its change event, as picking it by hand would.
@@ -117,7 +116,7 @@
       value = checked
         ? options
             .map((item) => item.value)
-            .filter((item) => item === option || current.includes(item))
+            .filter((item) => item === option || checkedValues.has(item))
         : current.filter((item) => item !== option);
     }
     onchange?.(value);
@@ -126,18 +125,22 @@
 
 {#snippet choice(option: ChoiceOption, index: number)}
   <!-- Beside the label, since a press inside it would pick the option. -->
-  {#if option.help}<span class="flex min-w-0 items-start gap-1"
-      >{@render control(option, index)}<FieldHelp help={option.help} /></span
-    >{:else}{@render control(option, index)}{/if}
+  {#if option.help}
+    <span hidden={!shown(option)} class="flex min-w-0 items-start gap-1">
+      {@render control(option, index, false)}
+      <FieldHelp help={option.help} />
+    </span>
+  {:else}
+    {@render control(option, index, !shown(option))}
+  {/if}
 {/snippet}
 
-{#snippet control(option: ChoiceOption, index: number)}
+{#snippet control(option: ChoiceOption, index: number, hidden: boolean)}
   {@const optionId = `${groupId}-${index}`}
   <label
     for={optionId}
-    hidden={!shown(option)}
+    {hidden}
     class={cn(
-      !shown(option) && "hidden",
       "flex min-w-0 items-start gap-2.5",
       option.disabled === true || disabled === true
         ? "cursor-not-allowed text-fg-muted"
@@ -157,7 +160,7 @@
       {type}
       {name}
       value={option.value}
-      checked={isChecked(option.value)}
+      checked={checkedValues.has(option.value)}
       required={type === "radio" ? required : undefined}
       disabled={option.disabled === true || disabled === true}
       aria-invalid={invalid}

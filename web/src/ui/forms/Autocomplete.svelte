@@ -106,7 +106,7 @@
     input?.focus();
   }
   const showClear = $derived(
-    clearLabel && !multiline && hydrated && value !== "" && disabled !== true,
+    clearLabel !== "" && !multiline && hydrated && value !== "" && disabled !== true,
   );
 
   async function choose(index: number): Promise<void> {
@@ -205,7 +205,7 @@
             "w-full",
             size === "sm" ? "min-h-control-sm py-1.5" : "min-h-control",
             Glyph ? "ps-10" : "ps-3",
-            clearLabel ? (size === "sm" ? "pe-control-sm" : "pe-control") : "pe-3",
+            clearLabel !== "" ? (size === "sm" ? "pe-control-sm" : "pe-control") : "pe-3",
           )}
           bind:value
           bind:this={input}

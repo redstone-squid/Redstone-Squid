@@ -121,7 +121,7 @@
       {#if suffix !== undefined}<span id={suffixId} class={cn(adornmentClass, "pe-3")}
           >{suffix}</span
         >{/if}
-      {#if clearLabel && hydrated && text !== "" && disabled !== true && readonly !== true}<button
+      {#if clearLabel !== "" && hydrated && text !== "" && disabled !== true && readonly !== true}<button
           type="button"
           class={cn(boxButtonClass, size === "sm" ? "w-control-sm" : "w-control")}
           aria-label={clearLabel}
