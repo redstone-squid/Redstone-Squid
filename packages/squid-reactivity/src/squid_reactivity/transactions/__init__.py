@@ -42,7 +42,6 @@ from squid_reactivity.transactions._context import (
     TransactionRelation,
     current_origin,
 )
-from squid_reactivity.transactions._engine import report_undeclared_write
 from squid_reactivity.transactions._participants import TransactionParticipant, TransactionView
 from squid_reactivity.transactions._results import (
     CellPatch,
@@ -119,7 +118,6 @@ __all__ = [
     "read_only",
     "readonly_transaction",
     "relaxed_read",
-    "report_undeclared_write",
     "strong_read",
     "transaction",
     "transaction_participant",

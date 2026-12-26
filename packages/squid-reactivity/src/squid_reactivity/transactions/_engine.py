@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Any, override
 from squid_reactivity._access import (
     _CURRENT_TRANSACTION,
     ReactiveStateOwner,
-    _active,
     _check_write,
     _current_task,
     _current_transaction,
@@ -35,7 +34,6 @@ from squid_reactivity._errors import (
     ReactiveWriteError,
     StaleReactiveContextError,
     TransactionValidationError,
-    UndeclaredStateError,
 )
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import _WriteVersion
@@ -557,30 +555,6 @@ def _write[ValueT](owner: ReactiveStateOwner, name: str, cell: _Cell[ValueT], va
                 _log.exception("a reactive owner failed to process its committed state")
         return
     current.stage(owner, name, cell, value)
-
-
-def report_undeclared_write(owner: object, name: str) -> None:
-    """Reject writes to undeclared attributes during a transaction.
-
-    Those writes cannot be rolled back or trigger reactive updates. Objects
-    created inside the transaction are exempt so their constructors can run.
-    """
-    current = _active()
-    if current is None or current.created(owner):
-        return
-    label = f"{type(owner).__name__}.{name}"
-    if current.write_block is not None:
-        message = f"{current.write_block} ({label})"
-        raise ReactiveWriteError(message)
-    if current.readonly:
-        message = f"read-only transactions cannot write reactive state ({label})"
-        raise ReactiveWriteError(message)
-    message = (
-        f"{label} was assigned inside a transaction but is not declared state: it would not be "
-        f"rolled back if the transaction failed, and its readers would not be notified. "
-        f"Declare it with state()."
-    )
-    raise UndeclaredStateError(message)
 
 
 def _rollback_reason(error: BaseException, *, during_commit: bool) -> RollbackReason:

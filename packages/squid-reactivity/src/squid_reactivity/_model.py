@@ -11,16 +11,12 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from typing import Any, ClassVar, Self, overload, override
 
-from squid_reactivity._access import (
-    ReactiveStateOwner,
-    _active,
-    _check_write,
-    _current_transaction,
-)
+from squid_reactivity._access import ReactiveStateOwner, _active, _check_write
 from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Cell, _Missing
+from squid_reactivity._errors import ReactiveWriteError, UndeclaredStateError
 from squid_reactivity._tracking import FRAME, Dependencies, _equal, untracked
 from squid_reactivity.transactions import transaction
-from squid_reactivity.transactions._engine import _write, report_undeclared_write
+from squid_reactivity.transactions._engine import _write
 
 
 class Reactive(ReactiveStateOwner):
@@ -42,14 +38,13 @@ class Reactive(ReactiveStateOwner):
     _field_order: ClassVar[dict[str, int]] = {}
     _opaque_state: ClassVar[tuple[tuple[str, _State[Any]], ...]] = ()
     _reactive_internal_attributes: ClassVar[frozenset[str]] = frozenset()
-    _reactive_require_state: ClassVar[bool] = True
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
         instance = super().__new__(cls)
         # Subclasses can initialize their own inputs without calling a base initializer.
         object.__setattr__(instance, "_reactive_subscribers", {})
         object.__setattr__(instance, "_reactive_initialization", FRAME.get().read_only)
-        if current := _current_transaction():
+        if current := _active():
             current.note_born(instance)
         return instance
 
@@ -60,17 +55,40 @@ class Reactive(ReactiveStateOwner):
         cls._field_order = {name: index for index, name in enumerate(declared)}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
         required = tuple((name, descriptor) for name, descriptor in declared.items() if not descriptor.has_initial)
-        cls.__init__ = _checked_init(cls.__init__, required if cls._reactive_require_state else ())
+        cls.__init__ = _checked_init(cls.__init__, required)
 
     @override
     def __setattr__(self, name: str, value: Any) -> None:
-        if (
-            _active() is not None
-            and name not in type(self)._reactive_internal_attributes
-            and name not in type(self)._state_descriptors
-        ):
-            report_undeclared_write(self, name)
+        self._check_attribute_write(name)
         object.__setattr__(self, name, value)
+
+    @override
+    def __delattr__(self, name: str) -> None:
+        self._check_attribute_write(name)
+        object.__delattr__(self, name)
+
+    def _check_attribute_write(self, name: str) -> None:
+        """Only declared fields can be restored if the transaction fails."""
+        current = _active()
+        if (
+            current is None
+            or name in type(self)._state_descriptors
+            or name in type(self)._reactive_internal_attributes
+            or current.created(self)
+        ):
+            return
+        label = f"{type(self).__name__}.{name}"
+        if current.write_block is not None:
+            message = f"{current.write_block} ({label})"
+            raise ReactiveWriteError(message)
+        if current.readonly:
+            message = f"read-only transactions cannot write reactive state ({label})"
+            raise ReactiveWriteError(message)
+        message = (
+            f"{label} is not declared state. A transaction cannot roll back changes to this attribute "
+            "or notify its readers. Declare it with state()."
+        )
+        raise UndeclaredStateError(message)
 
     def mutated(self, collaborator: object) -> None:
         """Notify readers after changing an object held in an opaque state field.
