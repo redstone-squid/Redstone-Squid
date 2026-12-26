@@ -64,11 +64,13 @@ def _default_approved_count(count: int, total: int) -> TextLike:
 
 
 def _default_form_text_minimum(minimum: int) -> TextLike:
-    return md(t"Enter at least {minimum} characters.")
+    unit = "character" if minimum == 1 else "characters"
+    return md(t"Enter at least {minimum} {unit}.")
 
 
 def _default_form_text_maximum(maximum: int) -> TextLike:
-    return md(t"Enter no more than {maximum} characters.")
+    unit = "character" if maximum == 1 else "characters"
+    return md(t"Enter no more than {maximum} {unit}.")
 
 
 def _default_form_number_minimum(minimum: int | float) -> TextLike:
@@ -80,11 +82,23 @@ def _default_form_number_maximum(maximum: int | float) -> TextLike:
 
 
 def _default_form_duration_minimum(minimum: int | float) -> TextLike:
-    return md(t"Enter a duration of at least {minimum} seconds.")
+    unit = "second" if minimum == 1 else "seconds"
+    return md(t"Enter a duration of at least {minimum} {unit}.")
 
 
 def _default_form_duration_maximum(maximum: int | float) -> TextLike:
-    return md(t"Enter a duration no longer than {maximum} seconds.")
+    unit = "second" if maximum == 1 else "seconds"
+    return md(t"Enter a duration no longer than {maximum} {unit}.")
+
+
+def _default_form_upload_minimum(minimum: int) -> TextLike:
+    unit = "file" if minimum == 1 else "files"
+    return md(t"Upload at least {minimum} {unit}.")
+
+
+def _default_form_upload_maximum(maximum: int) -> TextLike:
+    unit = "file" if maximum == 1 else "files"
+    return md(t"Upload no more than {maximum} {unit}.")
 
 
 def _default_form_date_minimum(value: str) -> TextLike:
@@ -271,6 +285,8 @@ class Chrome:
     form_number_finite: TextLike = "Enter a finite number."
     form_duration_minimum: Callable[[int | float], TextLike] = _default_form_duration_minimum
     form_duration_maximum: Callable[[int | float], TextLike] = _default_form_duration_maximum
+    form_upload_minimum: Callable[[int], TextLike] = _default_form_upload_minimum
+    form_upload_maximum: Callable[[int], TextLike] = _default_form_upload_maximum
     form_date_minimum: Callable[[str], TextLike] = _default_form_date_minimum
     form_date_maximum: Callable[[str], TextLike] = _default_form_date_maximum
     form_time_minimum: Callable[[str], TextLike] = _default_form_time_minimum

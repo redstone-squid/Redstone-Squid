@@ -75,11 +75,9 @@ class FileField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Exte
                 raise FormValueError(self.chrome.form_required)
             return None if self.maximum == 1 else ()
         if len(values) < self.minimum:
-            message = f"Upload at least {self.minimum} files."
-            raise FormValueError(message)
+            raise FormValueError(self.chrome.form_upload_minimum(self.minimum))
         if len(values) > self.maximum:
-            message = f"Upload no more than {self.maximum} files."
-            raise FormValueError(message)
+            raise FormValueError(self.chrome.form_upload_maximum(self.maximum))
         if not all(isinstance(value, UploadedFile) for value in values):
             message = "Discord file adapter submitted a non-upload value"
             raise TypeError(message)

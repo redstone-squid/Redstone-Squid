@@ -9,7 +9,14 @@ from squid_i18n import NUMBER, md_tr, tr
 def _try_again_in(seconds: float) -> ui.text.Text:
     """Round a guard's remaining cooldown up to whole seconds before wording it."""
     whole = max(1, ceil(seconds))
-    return md_tr(t"bot-ui-try-again-in-seconds = Try again in {whole} seconds.")
+    return tr(
+        t"""
+        bot-ui-try-again-in-seconds = {{ {NUMBER(whole)} ->
+            [one] Try again in {NUMBER(whole)} second.
+           *[other] Try again in {NUMBER(whole)} seconds.
+        }}
+        """
+    )
 
 
 def _chrome_step_progress(step: int, steps: int) -> ui.TextLike:
@@ -45,11 +52,25 @@ def _chrome_approved_count(count: int, total: int) -> ui.TextLike:
 
 
 def _form_text_minimum(minimum: int) -> ui.TextLike:
-    return md_tr(t"ui-form-text-minimum = Enter at least {minimum} characters.")
+    return tr(
+        t"""
+        ui-form-text-minimum = {{ {NUMBER(minimum)} ->
+            [one] Enter at least {NUMBER(minimum)} character.
+           *[other] Enter at least {NUMBER(minimum)} characters.
+        }}
+        """
+    )
 
 
 def _form_text_maximum(maximum: int) -> ui.TextLike:
-    return md_tr(t"ui-form-text-maximum = Enter no more than {maximum} characters.")
+    return tr(
+        t"""
+        ui-form-text-maximum = {{ {NUMBER(maximum)} ->
+            [one] Enter no more than {NUMBER(maximum)} character.
+           *[other] Enter no more than {NUMBER(maximum)} characters.
+        }}
+        """
+    )
 
 
 def _form_number_minimum(minimum: int | float) -> ui.TextLike:
@@ -61,11 +82,47 @@ def _form_number_maximum(maximum: int | float) -> ui.TextLike:
 
 
 def _form_duration_minimum(minimum: int | float) -> ui.TextLike:
-    return md_tr(t"ui-form-duration-minimum = Enter a duration of at least {minimum} seconds.")
+    return tr(
+        t"""
+        ui-form-duration-minimum = {{ {NUMBER(minimum)} ->
+            [one] Enter a duration of at least {NUMBER(minimum)} second.
+           *[other] Enter a duration of at least {NUMBER(minimum)} seconds.
+        }}
+        """
+    )
 
 
 def _form_duration_maximum(maximum: int | float) -> ui.TextLike:
-    return md_tr(t"ui-form-duration-maximum = Enter a duration no longer than {maximum} seconds.")
+    return tr(
+        t"""
+        ui-form-duration-maximum = {{ {NUMBER(maximum)} ->
+            [one] Enter a duration no longer than {NUMBER(maximum)} second.
+           *[other] Enter a duration no longer than {NUMBER(maximum)} seconds.
+        }}
+        """
+    )
+
+
+def _form_upload_minimum(minimum: int) -> ui.TextLike:
+    return tr(
+        t"""
+        ui-form-upload-minimum = {{ {NUMBER(minimum)} ->
+            [one] Upload at least {NUMBER(minimum)} file.
+           *[other] Upload at least {NUMBER(minimum)} files.
+        }}
+        """
+    )
+
+
+def _form_upload_maximum(maximum: int) -> ui.TextLike:
+    return tr(
+        t"""
+        ui-form-upload-maximum = {{ {NUMBER(maximum)} ->
+            [one] Upload no more than {NUMBER(maximum)} file.
+           *[other] Upload no more than {NUMBER(maximum)} files.
+        }}
+        """
+    )
 
 
 def _form_date_minimum(value: str) -> ui.TextLike:
@@ -205,6 +262,8 @@ CHROME = ui.chrome.Chrome(
     form_number_finite=tr(t"ui-form-number-finite = Enter a finite number."),
     form_duration_minimum=_form_duration_minimum,
     form_duration_maximum=_form_duration_maximum,
+    form_upload_minimum=_form_upload_minimum,
+    form_upload_maximum=_form_upload_maximum,
     form_date_minimum=_form_date_minimum,
     form_date_maximum=_form_date_maximum,
     form_time_minimum=_form_time_minimum,
@@ -236,7 +295,7 @@ CHROME = ui.chrome.Chrome(
     tally_option=_tally_option,
     tally_voters=_tally_voters,
     and_n_more=lambda count: md_tr(t"bot-ui-and-more = …and {count} more."),
-    not_yours=tr(t"ui-list-controls-not-owned = These list controls belong to someone else."),
+    not_yours=tr(t"ui-chrome-not-yours = These controls belong to someone else."),
     session_ended=tr(t"bot-ui-this-session-has-ended = This session has ended."),
     not_now=tr(t"bot-ui-you-can-t-do-that-right-now = You can't do that right now."),
     try_again_in=_try_again_in,
@@ -259,11 +318,13 @@ CHROME = ui.chrome.Chrome(
     close=tr(t"bot-ui-close = Close"),
     select_conversations=tr(t"bot-ui-select-conversations = Select conversations"),
     select_users=tr(t"bot-ui-select-users = Select people"),
+    select_item=tr(t"bot-ui-select-item = Choose an item"),
     selected=tr(t"bot-ui-selected = Selected"),
     unavailable=tr(t"bot-ui-unavailable = Unavailable"),
     on=tr(t"bot-ui-on = On"),
     off=tr(t"bot-ui-off = Off"),
     download=tr(t"bot-ui-download = Download"),
+    image=tr(t"bot-ui-image = Image"),
     spoiler=tr(t"bot-ui-spoiler = Spoiler"),
     confirm=tr(t"bot-ui-confirm = Confirm"),
     cancel=tr(t"bot-ui-cancel = Cancel"),

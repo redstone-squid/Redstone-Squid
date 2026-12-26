@@ -1242,6 +1242,8 @@ bot-ui-finish = Finish
 
 bot-ui-home = Home
 
+bot-ui-image = Image
+
 bot-ui-live-updates-paused-press-any-control-to = Live updates paused — press any control to resume.
 
 bot-ui-move-down = Move down
@@ -1272,6 +1274,8 @@ bot-ui-search = Search
 
 bot-ui-select-conversations = Select conversations
 
+bot-ui-select-item = Choose an item
+
 bot-ui-select-users = Select people
 
 bot-ui-selected = Selected
@@ -1288,7 +1292,11 @@ bot-ui-this-session-has-ended = This session has ended.
 
 bot-ui-this-session-is-about-to-expire = This session is about to expire.
 
-bot-ui-try-again-in-seconds = Try again in { $whole } seconds.
+bot-ui-try-again-in-seconds =
+    { NUMBER($whole) ->
+        [one] Try again in { NUMBER($whole) } second.
+       *[other] Try again in { NUMBER($whole) } seconds.
+    }
 
 bot-ui-unavailable = Unavailable
 
@@ -5937,6 +5945,8 @@ ui-chrome-newer = Newer
 
 ui-chrome-no-entries = No entries
 
+ui-chrome-not-yours = These controls belong to someone else.
+
 ui-chrome-older = Older
 
 ui-chrome-page-option = Page { $page }
@@ -5975,9 +5985,17 @@ ui-form-datetime-minimum = Enter a date and time on or after { $value }.
 
 ui-form-duration-format = Enter a duration such as 30m, 12h, or 7d.
 
-ui-form-duration-maximum = Enter a duration no longer than { $maximum } seconds.
+ui-form-duration-maximum =
+    { NUMBER($maximum) ->
+        [one] Enter a duration no longer than { NUMBER($maximum) } second.
+       *[other] Enter a duration no longer than { NUMBER($maximum) } seconds.
+    }
 
-ui-form-duration-minimum = Enter a duration of at least { $minimum } seconds.
+ui-form-duration-minimum =
+    { NUMBER($minimum) ->
+        [one] Enter a duration of at least { NUMBER($minimum) } second.
+       *[other] Enter a duration of at least { NUMBER($minimum) } seconds.
+    }
 
 ui-form-integer-format = Enter a whole number.
 
@@ -6001,9 +6019,17 @@ ui-form-scale-integer = Choose a whole number from { $minimum } to { $maximum }.
 
 ui-form-scale-range = Choose a value from { $minimum } to { $maximum }.
 
-ui-form-text-maximum = Enter no more than { $maximum } characters.
+ui-form-text-maximum =
+    { NUMBER($maximum) ->
+        [one] Enter no more than { NUMBER($maximum) } character.
+       *[other] Enter no more than { NUMBER($maximum) } characters.
+    }
 
-ui-form-text-minimum = Enter at least { $minimum } characters.
+ui-form-text-minimum =
+    { NUMBER($minimum) ->
+        [one] Enter at least { NUMBER($minimum) } character.
+       *[other] Enter at least { NUMBER($minimum) } characters.
+    }
 
 ui-form-time-ambiguous = This local time occurs twice in the selected timezone. Enter a date and time with an explicit UTC offset.
 
@@ -6017,9 +6043,19 @@ ui-form-time-nonexistent = This local time does not exist in the selected timezo
 
 ui-form-timezone-offset-mismatch = The UTC offset does not match this local time in the selected timezone.
 
-ui-items-per-page = Items per page
+ui-form-upload-maximum =
+    { NUMBER($maximum) ->
+        [one] Upload no more than { NUMBER($maximum) } file.
+       *[other] Upload no more than { NUMBER($maximum) } files.
+    }
 
-ui-list-controls-not-owned = These list controls belong to someone else.
+ui-form-upload-minimum =
+    { NUMBER($minimum) ->
+        [one] Upload at least { NUMBER($minimum) } file.
+       *[other] Upload at least { NUMBER($minimum) } files.
+    }
+
+ui-items-per-page = Items per page
 
 ui-page-jump-number = Page number
 
