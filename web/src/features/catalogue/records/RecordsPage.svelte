@@ -149,10 +149,7 @@
   const heading = $derived.by(() => {
     const what = listingName(state.kind, state, names);
     if (shown === undefined) return m.recordsHeadingCompare({ what });
-    if (shown === "fastest_smallest") return m.recordsHeadingFastestSmallest({ what });
-    if (shown === "smallest_fastest") return m.recordsHeadingSmallestFastest({ what });
-    if (shown === "frontier") return m.recordsHeadingFrontier({ what });
-    return m.recordsHeading({ criterion: recordCriterionLabel(shown), what });
+    return m.recordsHeading({ criterion: criterionName(shown), what });
   });
   const reworded = (name: CatalogueName) => pageName(name, state);
   const cleared = $derived(go({ ...NO_FILTERS, q: null, view: null }));

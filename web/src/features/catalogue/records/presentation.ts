@@ -54,13 +54,9 @@ export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope):
  */
 export const HOLDER_LIMIT = 6;
 
-/** A criterion as the records page calls it. Compound ones read as jargon, so they are spelled out. */
-export function criterionName(criterion: RecordCriterion): string {
-  if (criterion === "fastest_smallest") return m.recordsCriterionFastestSmallest();
-  if (criterion === "smallest_fastest") return m.recordsCriterionSmallestFastest();
-  if (criterion === "frontier") return m.recordsCriterionFrontier();
-  return recordCriterionLabel(criterion);
-}
+/** A criterion as the records page calls it, which names the frontier for what is on it. */
+export const criterionName = (criterion: RecordCriterion): string =>
+  criterion === "frontier" ? m.recordsCriterionFrontier() : recordCriterionLabel(criterion);
 
 /** The timings a build kind ranks by, in priority order: frontier points list theirs in it. */
 export const timingMethods = (kind: BuildKind) =>
