@@ -3,23 +3,20 @@
   import type { Snippet } from "svelte";
   import Search from "@lucide/svelte/icons/search";
   import Button from "@/ui/actions/Button.svelte";
-  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
-  import Autocomplete from "@/ui/forms/Autocomplete.svelte";
-  import type { FieldHelp, SuggestionSource } from "@/ui/forms/field";
+  import type { FieldHelp } from "@/ui/forms/field";
   import { fieldErrorClass } from "@/ui/forms/styles";
   import TextField from "@/ui/forms/TextField.svelte";
 
   /**
    * A search form that submits `name` (default `q`) to `action` with GET, so results have a
    * URL and it works without JavaScript. `hidden` keeps other query parameters, such as the
-   * scope and view, across a new search. `suggestions` turns the field into an
-   * `Autocomplete`. `compact` hides the field label visually and uses an icon-only submit
-   * button, and makes the field small; for a plain input the button sits inside its border.
+   * scope and view, across a new search. `compact` hides the field label visually and uses an
+   * icon-only submit button inside the field.
    * Once hydrated, a button named `clearLabel` empties the field without submitting the form.
    * `shortcut` is the key that focuses a compact field, shown in it while it is empty.
    * `error`, such as the server rejecting the query's syntax, shows under the whole form so the
-   * submit button stays level with the field; only the plain field is marked invalid by it.
+   * submit button stays level with the field.
    */
   type Props = {
     action: string;
@@ -32,7 +29,6 @@
     clearLabel: string;
     hidden?: [string, string][];
     error?: string;
-    suggestions?: SuggestionSource;
     compact?: boolean;
     shortcut?: Snippet;
     "data-quick-search"?: boolean;
@@ -51,7 +47,6 @@
     clearLabel,
     hidden = [],
     error,
-    suggestions,
     compact = false,
     shortcut,
     "data-quick-search": quickSearch,
@@ -84,47 +79,28 @@
     {#each hidden as [key, hiddenValue], index (index)}
       <input type="hidden" name={key} value={hiddenValue} />
     {/each}
-    {#if suggestions}
-      <Autocomplete
-        class="min-w-0 flex-1"
-        {name}
-        {value}
-        {label}
-        {help}
-        {labelVisibility}
-        {placeholder}
-        load={suggestions.load}
-        labels={suggestions.labels}
-        {clearLabel}
-        icon={compact ? undefined : Search}
-        size={compact ? "sm" : "md"}
-      />
-    {:else}
-      <TextField
-        class="min-w-0 flex-1"
-        {maxlength}
-        type="search"
-        enterkeyhint="search"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck={false}
-        size={compact ? "sm" : "md"}
-        trailing={compact ? submitIcon : undefined}
-        icon={compact ? undefined : Search}
-        {clearLabel}
-        {name}
-        {value}
-        {label}
-        {help}
-        {labelVisibility}
-        {placeholder}
-        aria-invalid={invalid ? "true" : undefined}
-        aria-describedby={invalid ? errorId : undefined}
-      />
-    {/if}
-    {#if compact && suggestions}
-      <IconButton type="submit" icon={Search} label={submitLabel} size="sm" />
-    {:else if !compact}
+    <TextField
+      class="min-w-0 flex-1"
+      {maxlength}
+      type="search"
+      enterkeyhint="search"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck={false}
+      size={compact ? "sm" : "md"}
+      trailing={compact ? submitIcon : undefined}
+      icon={compact ? undefined : Search}
+      {clearLabel}
+      {name}
+      {value}
+      {label}
+      {help}
+      {labelVisibility}
+      {placeholder}
+      aria-invalid={invalid ? "true" : undefined}
+      aria-describedby={invalid ? errorId : undefined}
+    />
+    {#if !compact}
       <Button type="submit" variant="primary">{submitLabel}</Button>
     {/if}
   </form>

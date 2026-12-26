@@ -319,29 +319,6 @@
         error={m.storyUnknownFieldError()}
       />
     </Variant>
-    <Variant label={m.storyWithSuggestions()}>
-      <SearchBox
-        {...forms.search}
-        label={m.storySearchRecords()}
-        submitLabel={m.navSearch()}
-        clearLabel={m.navClearSearch()}
-        suggestions={{
-          labels: {
-            suggestions: m.storySuggestedSearches(),
-            loading: m.storyLoading(),
-            error: m.storySuggestionsAreUnavailable(),
-            noResults: m.storyNoSuggestions(),
-            count: (count) => m.storySuggestionCount({ count }),
-          },
-          load: (query) =>
-            Promise.resolve({
-              items: ["piston door", "piston extender", "pulse circuit"]
-                .filter((term) => term.includes(query.trim().toLowerCase()))
-                .map((term) => ({ value: term, label: term })),
-            }),
-        }}
-      />
-    </Variant>
   </Layout>
 </Story>
 

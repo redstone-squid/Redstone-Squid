@@ -4,12 +4,7 @@
   import { onMount, tick } from "svelte";
   import { cn } from "@/ui/cn";
   import Spinner from "@/ui/feedback/Spinner.svelte";
-  import {
-    isComposing,
-    type FieldMessages,
-    type SuggestionSource,
-    type Suggestions,
-  } from "./field";
+  import { isComposing, type FieldMessages, type Suggestions } from "./field";
   import FieldFrame from "./FieldFrame.svelte";
   import { QueryLoader } from "./query-loader.svelte";
   import { inputClass, popupOptionClass } from "./styles";
@@ -40,8 +35,14 @@
     disabled?: boolean;
     minQueryLength?: number;
     debounceMs?: number;
-    labels: SuggestionSource["labels"];
-    load: SuggestionSource["load"];
+    load: (value: string, cursor: number | null, signal: AbortSignal) => Promise<Suggestions>;
+    labels: {
+      suggestions: string;
+      loading: string;
+      error: string;
+      noResults: string;
+      count: (count: number) => string;
+    };
     /** Use when picking a suggestion also selects an identity. Return the text to insert. */
     onChoose?: (item: Suggestions["items"][number]) => string;
     clearLabel?: string;
