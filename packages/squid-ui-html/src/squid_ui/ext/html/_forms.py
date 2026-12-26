@@ -12,7 +12,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.temporal import NonexistentTimeMode, resolve_local_datetime, timezone_from_name
 from squid_ui.content.text import Localization, Text, TextLike
 from squid_ui.ext.html import scene
-from squid_ui.ext.html._text import html_text
+from squid_ui.ext.html._text import has_blocks, html_text
 from squid_ui.interactions import forms as form_types
 from squid_ui.palette import ActionStyle
 
@@ -131,7 +131,9 @@ class HtmlFormRenderer:
         children: list[scene.HtmlNode] = [self.element(scene.HtmlTag.LEGEND, self.text(spec.title))]
         for item in spec.items:
             if isinstance(item, form_types.FormText):
-                children.append(self.element(scene.HtmlTag.P, self.text(item.content)))
+                nodes = Text(item.content).document(self.localization).nodes
+                body = html_text(nodes)
+                children.append(body if has_blocks(nodes) else self.element(scene.HtmlTag.P, body))
             else:
                 children.append(self._form_field(binding.key, spec, item))
         action = scene.HtmlActionRef(binding.key, binding.mode)
