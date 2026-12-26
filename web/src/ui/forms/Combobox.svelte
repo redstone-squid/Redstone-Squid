@@ -117,7 +117,7 @@
       !names.has(query) &&
       !shown.some((option) => option.value === query || option.label.toLowerCase() === needle)
       ? labels.create(query)
-      : undefined,
+      : "",
   );
 
   function changed(next: string | string[]): void {

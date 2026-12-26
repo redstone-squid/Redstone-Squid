@@ -50,7 +50,7 @@
     prefix,
     suffix,
     counter = false,
-    clearLabel,
+    clearLabel = "",
     value = $bindable(""),
     input = $bindable(),
     size = "md",

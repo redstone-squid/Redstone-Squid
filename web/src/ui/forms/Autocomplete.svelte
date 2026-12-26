@@ -62,7 +62,7 @@
     labels,
     load,
     onChoose,
-    clearLabel,
+    clearLabel = "",
     icon: Glyph,
     size = "md",
     ...frame
