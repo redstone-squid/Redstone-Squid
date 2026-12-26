@@ -621,36 +621,39 @@ impl LocalizedMessage {
         self
     }
 
-    /// Substitute values in key order after selecting the locale's template.
+    /// Fill placeholders in the template once, preserving braces in supplied values.
     ///
-    /// Values are not terminal-escaped. Callers must sanitize the result before display.
+    /// Callers must sanitize the result before displaying it in a terminal.
     #[must_use]
     pub fn render(&self, locale: Locale) -> String {
-        let values = self
-            .values
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect::<Vec<_>>();
-        format_message(locale.message(self.key), &values)
+        let template = locale.message(self.key);
+        if self.values.is_empty() {
+            return template.to_owned();
+        }
+        let mut rendered = String::with_capacity(template.len());
+        let mut rest = template;
+        while let Some((prefix, placeholder)) = rest.split_once('{') {
+            let Some((name, suffix)) = placeholder.split_once('}') else {
+                break;
+            };
+            rendered.push_str(prefix);
+            if let Some(value) = self.values.get(name) {
+                rendered.push_str(value);
+            } else {
+                rendered.push('{');
+                rendered.push_str(name);
+                rendered.push('}');
+            }
+            rest = suffix;
+        }
+        rendered.push_str(rest);
+        rendered
     }
 }
 
 /// A locale name not shipped by this binary.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct UnsupportedLocale;
-
-/// Replace `{name}` placeholders in the supplied order, leaving missing placeholders unchanged.
-///
-/// This is repeated string replacement, not a template parser. Later replacements can affect
-/// text inserted by earlier values; no escaping or terminal sanitization is performed.
-#[must_use]
-pub fn format_message(template: &str, values: &[(&str, &str)]) -> String {
-    values
-        .iter()
-        .fold(String::from(template), |rendered, (key, value)| {
-            rendered.replace(&format!("{{{key}}}"), value)
-        })
-}
 
 #[cfg(test)]
 mod tests {
@@ -674,10 +677,10 @@ mod tests {
     fn renders_owned_placeholder_values() {
         let rendered = LocalizedMessage::new(MessageKey::VersionLine)
             .with("version", "1.2.3")
-            .with("target", "test-target")
+            .with("target", "test-{version}")
             .with("minimum", "1")
             .with("maximum", "2")
             .render(Locale::ZhCn);
-        assert_eq!(rendered, "squid 1.2.3（test-target；投稿协议 1..=2）");
+        assert_eq!(rendered, "squid 1.2.3（test-{version}；投稿协议 1..=2）");
     }
 }

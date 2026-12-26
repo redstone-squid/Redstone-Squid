@@ -34,7 +34,7 @@ use squid_cli_core::exit::ExitStatus;
 use squid_cli_core::form::{
     FormAnswer, FormCode, FormError, InteractionMode, PromptRenderer, RendererCapabilities,
 };
-use squid_cli_core::locale::{Locale, LocalizedMessage, MessageKey, format_message};
+use squid_cli_core::locale::{Locale, LocalizedMessage, MessageKey};
 use squid_cli_core::media::{
     DraftMedia, DraftMediaList, MediaContractError, MediaKind, MediaUploadRequest,
     SubmissionMediaApi,
@@ -3006,21 +3006,13 @@ fn write_version(format: OutputFormat, locale: Locale, output: &mut impl Write) 
     let version = VersionInfo::current();
     match format {
         OutputFormat::Human => {
-            let minimum = version.minimum_protocol.to_string();
-            let maximum = version.maximum_protocol.to_string();
-            writeln!(
-                output,
-                "{}",
-                format_message(
-                    locale.message(MessageKey::VersionLine),
-                    &[
-                        ("version", version.cli_version),
-                        ("target", version.target),
-                        ("minimum", &minimum),
-                        ("maximum", &maximum),
-                    ],
-                ),
-            )
+            let line = LocalizedMessage::new(MessageKey::VersionLine)
+                .with("version", version.cli_version)
+                .with("target", version.target)
+                .with("minimum", version.minimum_protocol.to_string())
+                .with("maximum", version.maximum_protocol.to_string())
+                .render(locale);
+            writeln!(output, "{line}")
         }
         OutputFormat::Json => write_json(&SuccessEnvelope::new("version", version), output),
     }
