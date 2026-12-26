@@ -7,6 +7,7 @@ from typing import Any, Literal, override
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.discovery import open_build
 from squid.bot.catalogue.record_display import BuildOpener
 from squid.bot.lookup import pick
 from squid.bot.routes import AppNode, AppRequest
@@ -58,8 +59,8 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
     ) -> None:
         self._client = client
         self.grants = grants
-        self.open_build: BuildOpener | None = None
-        """Opens a build from a gap's details; set by a host that can show builds."""
+        self.open_build: BuildOpener = open_build
+        """A host that already shows builds can open them in place."""
         self._reload_diagnostics()
 
     def _reload_diagnostics(self) -> None:
@@ -108,19 +109,10 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.title, 80),
             summary=lambda gap: gap.title,
-            detail=lambda gap: ui.section(
-                ui.paragraph(Text.join("\n", [_diagnostic_text(item) for item in gap.diagnostics])),
-                ui.note(_record_note(gap.record_id)),
-                ui.actions(
-                    ui.action(
-                        tr(t"records-recompute-category = Recompute category"),
-                        partial(self._queue_category, gap.record_id),
-                        key=f"recompute-{gap.record_id}",
-                    ),
-                    key="diagnostic-actions",
-                    overflow="menu",
-                ),
-                title=ui.heading(gap.title),
+            detail=lambda gap: self._diagnostic(
+                gap.record_id,
+                gap.title,
+                ui.paragraph(Text.join("\n", (_diagnostic_text(item) for item in gap.diagnostics))).truncate(),
             ),
             pagination=ui.pages.auto(size=15),
             title=tr(t"bot-submission-records-record-title-diagnostics = Unrecognised record titles"),
@@ -129,7 +121,11 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _gap_detail(self, gap: RecordGap) -> AppNode:
         needs = _needed_facts(gap)
-        return ui.section(
+        # A build occurs once per missing fact. Let the menu paginate all affected builds.
+        builds = dict.fromkeys(gap.build_ids)
+        return self._diagnostic(
+            gap.record_id,
+            gap.catalogue_name.inline,
             ui.paragraph(tr(t"records-gap-needs = Needs {needs} on these builds:")),
             ui.actions(
                 *(
@@ -138,24 +134,27 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                         partial(self.open_build, build_id),
                         key=f"gap-build-{build_id}",
                     )
-                    for build_id in dict.fromkeys(gap.build_ids[:5])
+                    for build_id in builds
                 ),
                 key="gap-builds",
-                overflow="menu",
-            )
-            if self.open_build is not None and gap.build_ids
-            else ui.paragraph(", ".join(f"#{build_id}" for build_id in gap.build_ids)),
-            ui.note(_record_note(gap.record_id)),
+                overflow="menu_first" if len(builds) > 5 else "menu",
+            ),
+        )
+
+    def _diagnostic(self, record_id: int, title: ui.TextLike, *body: AppNode) -> AppNode:
+        return ui.section(
+            *body,
+            ui.note(tr(t"records-diagnostic-record-id = Record #{record_id!s}")),
             ui.actions(
                 ui.action(
                     tr(t"records-recompute-category = Recompute category"),
-                    partial(self._queue_category, gap.record_id),
-                    key=f"recompute-{gap.record_id}",
+                    partial(self._queue_category, record_id),
+                    key=f"recompute-{record_id}",
                 ),
                 key="diagnostic-actions",
                 overflow="menu",
             ),
-            title=ui.heading(gap.catalogue_name.inline),
+            title=ui.heading(title),
         )
 
     @requires_grant(RECORD_ENTRY_INSPECT)
@@ -285,17 +284,6 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    @staticmethod
-    def _kind_field[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
-        *, required: RequiredT = True
-    ) -> ui.forms.ChoiceField[BuildKind, RequiredT]:
-        return ui.forms.ChoiceField(
-            key="kind",
-            label=tr(t"bot-submission-records-build-kind = Build kind"),
-            required=required,
-            options=tuple(ui.forms.ChoiceOption(kind.value, label, kind) for kind, label in BUILD_KINDS.items()),
-        )
-
     async def _choose_restriction(self, event: PressEvent[RedstoneSquid]) -> None:
         await pick(
             event,
@@ -408,10 +396,6 @@ def _diagnostic_text(diagnostic: Mapping[str, str | list[str]]) -> str:
     return f"- {message}" if isinstance(message, str) and message else f"- {diagnostic.get('code', 'unknown')}"
 
 
-def _record_note(record_id: int) -> ui.TextLike:
-    return tr(t"records-diagnostic-record-id = Record #{record_id!s}")
-
-
 def _remove_label(label: ui.TextLike) -> ui.TextLike:
     return tr(t"records-remove-restriction = Remove {label}")
 
@@ -454,4 +438,8 @@ class _LookupForm(ui.forms.Form[AppRequest]):
 class _RebuildForm(ui.forms.Form[AppRequest]):
     title = tr(t"bot-submission-records-rebuild-records = Rebuild all records")
 
-    kind = RecordsScreen._kind_field(required=False)
+    kind = ui.forms.ChoiceField[BuildKind, Literal[False]](
+        label=tr(t"bot-submission-records-build-kind = Build kind"),
+        required=False,
+        options=tuple(ui.forms.ChoiceOption(kind.value, label, kind) for kind, label in BUILD_KINDS.items()),
+    )
