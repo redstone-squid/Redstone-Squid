@@ -66,7 +66,9 @@ export function pageActions(): PageAction[] {
 
 /** Focus the next or previous item, starting from the first one on screen. */
 function moveThroughList(step: 1 | -1): boolean {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>(`[data-list] :is(${ITEM_LINKS})`)];
+  const links = [
+    ...document.querySelectorAll<HTMLAnchorElement>(`[data-list] :is(${ITEM_LINKS})`),
+  ].filter(isVisible);
   const current = links.findIndex((link) => link === document.activeElement);
   // Several cards in a row can show one item, such as a shared record.
   const next =
@@ -90,12 +92,13 @@ export function returnFocus(field: HTMLElement, from: Element | null): void {
 
 /** Focus the page's own search field. Escape goes back to where the visitor was. */
 function focusSearch(): boolean {
-  const field = [...document.querySelectorAll<HTMLInputElement>("main input[type=search]")].find(
-    isVisible,
-  );
+  const field = [
+    ...document.querySelectorAll<HTMLInputElement>("main input[type=search]:enabled"),
+  ].find(isVisible);
   if (field === undefined) return false;
   const from = document.activeElement;
   field.focus();
+  if (document.activeElement !== field) return false;
   field.select();
   // On the window, so that a list of suggestions can close first.
   const leave = (event: KeyboardEvent) => {
@@ -104,13 +107,17 @@ function focusSearch(): boolean {
     event.preventDefault();
     returnFocus(field, from);
   };
-  window.addEventListener("keydown", leave);
-  field.addEventListener(
-    "blur",
+  const controller = new AbortController();
+  const { signal } = controller;
+  window.addEventListener("keydown", leave, { signal });
+  field.addEventListener("blur", () => controller.abort(), { signal });
+  // Removing a focused field doesn't fire blur in every browser.
+  document.addEventListener(
+    "astro:after-swap",
     () => {
-      window.removeEventListener("keydown", leave);
+      if (!field.isConnected) controller.abort();
     },
-    { once: true },
+    { signal },
   );
   return true;
 }

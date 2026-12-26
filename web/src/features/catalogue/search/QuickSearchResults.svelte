@@ -3,8 +3,8 @@
 
   /** The page of the build that "#123" names. */
   function numberedBuild(text: string): { id: number; href: string } | undefined {
-    const id = /^#(\d+)$/.exec(text.trim())?.[1];
-    return id === undefined ? undefined : { id: Number(id), href: buildRoute({ id }).href() };
+    const id = Number(/^#(\d+)$/.exec(text.trim())?.[1]);
+    return Number.isSafeInteger(id) && id > 0 ? { id, href: buildRoute({ id }).href() } : undefined;
   }
 
   /** On submitting a search for "#123", open that build instead of the search page. */
@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
+  import { createQuery } from "@tanstack/svelte-query";
   import { Debounced } from "runed";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
@@ -56,6 +56,7 @@
     { href: string; run?: undefined } | { run: () => void; href?: undefined }
   );
   const shortcuts = document.body.dataset.shortcuts !== "off";
+  const typed = $derived(text.trim());
   const recent = recentPages().map((page): Entry => ({ ...page, keys: [] }));
   const actions = pageActions().map(({ key, label, run }): Entry => ({
     label,
@@ -63,14 +64,14 @@
     keys: shortcuts ? [key] : [],
   }));
   const matches = $derived.by<Entry[]>(() => {
-    const typed = text.trim().toLowerCase();
-    const named = (entry: { label: string }) => entry.label.toLowerCase().includes(typed);
+    const needle = typed.toLowerCase();
+    const named = (entry: { label: string }) => entry.label.toLowerCase().includes(needle);
     const pages = commands.map(({ label, href, key }) => ({
       label,
       href,
-      keys: key === undefined ? [] : ["g", key],
+      keys: shortcuts && key !== undefined ? ["g", key] : [],
     }));
-    const build = numberedBuild(text);
+    const build = numberedBuild(typed);
     return [
       ...(build === undefined
         ? []
@@ -82,7 +83,7 @@
   });
 
   const api = $derived(new BrowserApi(apiBaseUrl));
-  const query = new Debounced(() => text.trim(), 150);
+  const query = new Debounced(() => typed, 150);
   const search = createQuery(
     () => ({
       queryKey: ["quick-search", query.current],
@@ -95,7 +96,6 @@
           }),
         ),
       enabled: query.current !== "",
-      placeholderData: keepPreviousData,
       staleTime: 60_000,
     }),
     () => pageQueryClient(),
@@ -113,14 +113,15 @@
           }),
         ),
       enabled: query.current !== "",
-      placeholderData: keepPreviousData,
       staleTime: 60_000,
     }),
     () => pageQueryClient(),
   );
-  const people = $derived(query.current === "" ? [] : (peopleSearch.data?.items ?? []));
+  // Typing changes the shortcuts immediately. Don't leave links for the old search beside them.
+  const current = $derived(typed !== "" && typed === query.current);
+  const people = $derived(current ? (peopleSearch.data?.items ?? []) : []);
   const hits = $derived.by(() => {
-    if (query.current === "") return [];
+    if (!current) return [];
     const names = new Set(people.map((person) => person.label));
     return (search.data?.items ?? []).filter(
       (item) =>
@@ -131,9 +132,10 @@
     );
   });
   const showHits = $derived(hits.length > 0 && !search.isError);
-  const seeAllHref = $derived(searchRoute.href({ query: { q: text.trim() } }));
+  const seeAllHref = $derived(searchRoute.href({ query: { q: typed } }));
   const status = $derived.by(() => {
-    if (query.current === "") return "";
+    if (typed === "") return "";
+    if (!current) return m.quickSearchSearching();
     if (search.isError) return m.quickSearchFailed();
     if (search.isPending) return m.quickSearchSearching();
     const count = people.length + hits.length;

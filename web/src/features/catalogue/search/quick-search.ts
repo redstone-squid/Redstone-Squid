@@ -8,6 +8,12 @@ type DialogProps = ComponentProps<typeof QuickSearchDialog>;
 let dialog: { show: (trigger?: HTMLElement) => void } | undefined;
 let panel: { field: HTMLInputElement; shown: Shown } | undefined;
 
+document.addEventListener("astro:after-swap", () => {
+  if (panel === undefined || panel.field.isConnected) return;
+  void unmount(panel.shown);
+  panel = undefined;
+});
+
 /** Search in a dialog, for when the header's field is off screen. */
 export function showSearchDialog(props: string, trigger: Element | null): void {
   dialog ??= mount(QuickSearchDialog, {
@@ -27,7 +33,7 @@ export function showSearchPanel(
   previous?: Element | null,
 ): void {
   const target = field.closest("search");
-  if (target === null) return;
+  if (target === null || document.activeElement !== field) return;
   // Updating a page in place can replace the header.
   if (panel?.field !== field) {
     if (panel !== undefined) void unmount(panel.shown);
