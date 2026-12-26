@@ -91,7 +91,7 @@ class BuildEditWorkspace(ui.Reactive):
     notice: ui.TextLike = ui.state("")
     option_sets: Mapping[str, tuple[ChoiceOption, ...]] = ui.state({})
     revision: int = ui.state(0)
-    """Counts changes; a section modal compares it to notice that it was opened before an undo."""
+    """Identify the answers shown in a modal. Undo and redo each get a fresh revision."""
     history = ui.runtime.history(limit=20)
 
     def __init__(
@@ -116,6 +116,9 @@ class BuildEditWorkspace(ui.Reactive):
         self.category = build.category.value.lower()
         self._load_options = load_options
         self.option_sets = dict(option_sets)
+        # Undo restores answers only. Restoring a revision could let an old modal
+        # overwrite a different edit made after undo.
+        self._edits = self.history.project(read=lambda: self.staged, restore=self._replace_answers)
         self.reset(build)
 
     def reset(self, build: Build) -> None:
@@ -123,9 +126,13 @@ class BuildEditWorkspace(ui.Reactive):
         self.reported_versions = build.reported_versions
         self.saved = BuildAnswers.of(build, self.option_sets)
         self.saved_state = BuildState.of(build)
-        self.staged = dict(self.saved.answers)
-        self.notice = ""
+        self._replace_answers(dict(self.saved.answers))
         self.history.clear()
+
+    def _replace_answers(self, answers: Mapping[str, JSONValue]) -> None:
+        self.staged = answers
+        self.revision += 1
+        self.notice = ""
 
     editing_saved_build = True
 
@@ -194,23 +201,23 @@ class BuildEditWorkspace(ui.Reactive):
         if (problem := self._problem(values)) is not None:
             self.notice = problem
             return
-        self.staged = {**self.staged, **values}
-        self.revision += 1
-        self.notice = ""
-        self.history.record(transaction, tr(t"build-edit-history-fields = Edit build fields"))
+        staged = {**self.staged, **values}
+        if staged == self.staged:
+            self.notice = ""
+            return
+        self._edits.record(transaction, tr(t"build-edit-history-fields = Edit build fields"))
+        self._replace_answers(staged)
 
     def discard(self, transaction: Transaction) -> None:
         """Put back the saved answers as one undoable step."""
-        self.staged = dict(self.saved.answers)
-        self.revision += 1
-        self.notice = ""
-        self.history.record(transaction, tr(t"build-edit-history-discard = Discard changes"))
+        self._edits.record(transaction, tr(t"build-edit-history-discard = Discard changes"))
+        self._replace_answers(dict(self.saved.answers))
 
     def prefill(self, values: Mapping[str, JSONValue]) -> TextLike | None:
         """Stage answers before the editor is shown, outside history; return why they are invalid, if they are."""
         if (problem := self._problem(values)) is not None:
             return problem
-        self.staged = {**self.staged, **values}
+        self._replace_answers({**self.staged, **values})
         return None
 
     def _problem(self, values: Mapping[str, JSONValue]) -> TextLike | None:
