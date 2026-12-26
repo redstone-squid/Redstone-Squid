@@ -106,7 +106,7 @@ bits-ui (primitives, wrapped in `src/ui`), zod (untrusted data), es-toolkit (uti
   `/en-xa` shows the pseudo-locale.
 - Write subtitles and workbench descriptions only when they help the reader.
 - People miss hidden help (GOV.UK's research), so text needed to act or that warns of a
-  consequence stays inline as a `hint`; only background goes behind a "?" (`help`).
+  consequence stays inline as a `hint`; only background goes behind an (i) (`help`).
 
 Code comments follow [TSDoc and comments](code-documentation-style.md); tests follow
 [tests/AGENTS.md](tests/AGENTS.md).

@@ -4,8 +4,9 @@
   import Heading from "@/ui/content/Heading.svelte";
 
   /**
-   * A titled part of a page, labelled by its heading. `surface` draws it as a panel; `actions`
-   * sit beside the title, such as "View all".
+   * A titled part of a page, labelled by its heading. `surface` draws it as a panel; `info` is
+   * an `InfoTip` right after the title, and `actions` sit at the end of its row, such as "View
+   * all".
    */
   type Props = {
     title: string;
@@ -13,6 +14,7 @@
     description?: string;
     surface?: boolean;
     id?: string;
+    info?: Snippet;
     actions?: Snippet;
     class?: string;
     children: Snippet;
@@ -23,6 +25,7 @@
     description,
     surface = false,
     id,
+    info,
     actions,
     class: className,
     children,
@@ -42,7 +45,9 @@
   <!-- One shrinkable column, so a long title or description wraps instead of widening the section. -->
   <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <Heading {level} id={headingId} class="min-w-0">{title}</Heading>
+      <div class={cn("flex min-w-0 items-start gap-1.5", level === 2 ? "text-xl" : "text-base")}>
+        <Heading {level} id={headingId} class="min-w-0">{title}</Heading>{@render info?.()}
+      </div>
       {#if actions}<div class="flex flex-wrap items-center gap-3">{@render actions()}</div>{/if}
     </div>
     {#if description}<p class="max-w-prose text-sm wrap-break-word text-fg-muted">

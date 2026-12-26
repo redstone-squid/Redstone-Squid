@@ -8,6 +8,7 @@
   import type { NotificationSubscriptionDetail, SubscriptionKind } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Heading from "@/ui/content/Heading.svelte";
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
@@ -105,9 +106,9 @@
                     {#each followFields(item) as [name, value] (name)}
                       <input type="hidden" {name} {value} />
                     {/each}
-                    <Button type="submit" size="xs" variant="quiet" pending={row.pending}>
+                    <InlineButton class="text-sm" type="submit" pending={row.pending}>
                       {m.settingsFollowUndo()}
-                    </Button>
+                    </InlineButton>
                   </Layout>
                 </form>
               {:else}

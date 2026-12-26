@@ -34,7 +34,7 @@
   const hasHint = $derived(hint != null && hint !== "");
 </script>
 
-<!-- The legend holds the "?", so the label alone names the fieldset. -->
+<!-- The legend holds the (i), so the label alone names the fieldset. -->
 <fieldset
   {...props}
   id={attributes.id}

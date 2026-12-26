@@ -4,7 +4,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Copy from "@lucide/svelte/icons/copy";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import Info from "@lucide/svelte/icons/info";
+  import InfoTip from "@/ui/overlays/InfoTip.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
@@ -613,17 +613,8 @@
         {#if files}
           {@const limits = files.media.limits}
           <Section id={FILES_ANCHOR} title={m.draftFilesTitle()} surface>
-            {#snippet actions()}
-              <Popover
-                align="end"
-                trigger={{
-                  icon: Info,
-                  iconOnly: true,
-                  variant: "quiet",
-                  size: "sm",
-                  label: m.draftFormats(),
-                }}
-              >
+            {#snippet info()}
+              <InfoTip label={m.draftFormats()}>
                 <span class="grid">
                   <span
                     >{m.draftSchematicLimit({ size: megabytes(limits.max_schematic_bytes) })}</span
@@ -638,7 +629,7 @@
                     })}</span
                   >
                 </span>
-              </Popover>
+              </InfoTip>
             {/snippet}
             {#if changes}
               <EditSchematics {changes} adding={newSchematics} {owner} disabled={readonly} />

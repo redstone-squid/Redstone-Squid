@@ -12,6 +12,7 @@
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -588,8 +589,8 @@
           </ListField>
           {#if branches.length > 1}
             <div>
-              <Button size="sm" variant="quiet" {disabled} onclick={() => removeVariant(index)}
-                >{m.draftExpansionRemoveVariant({ number: index + 1 })}</Button
+              <InlineButton {disabled} onclick={() => removeVariant(index)}
+                >{m.draftExpansionRemoveVariant({ number: index + 1 })}</InlineButton
               >
             </div>
           {/if}
@@ -670,9 +671,7 @@
 
   {#if doc}
     <div>
-      <Button size="sm" variant="quiet" {disabled} onclick={() => save(null)}
-        >{m.draftExpansionClear()}</Button
-      >
+      <InlineButton {disabled} onclick={() => save(null)}>{m.draftExpansionClear()}</InlineButton>
     </div>
   {/if}
 </FieldGroup>

@@ -3,6 +3,7 @@
   import Search from "@lucide/svelte/icons/search";
   import { onMount } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import { cn } from "@/ui/cn";
   import type { ChoiceOption, FieldMessages } from "@/ui/forms/field";
   import FieldGroup from "./FieldGroup.svelte";
@@ -233,12 +234,8 @@
       {/if}
     {/each}
     {#if clearLabel !== undefined && type === "radio" && !required && value}
-      <Button
-        size="xs"
-        variant="quiet"
-        class="justify-self-start"
-        {disabled}
-        onclick={() => toggle("", false)}>{clearLabel}</Button
+      <InlineButton class="justify-self-start" {disabled} onclick={() => toggle("", false)}
+        >{clearLabel}</InlineButton
       >
     {/if}
     {#if none}<p class="text-sm text-fg-muted">{search?.empty}</p>{/if}

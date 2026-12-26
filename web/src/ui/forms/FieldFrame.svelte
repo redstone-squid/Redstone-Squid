@@ -55,7 +55,7 @@
     ><span class="sr-only"> {requiredLabel}</span>{/if}{#if detail !== undefined}
     <span class="ms-1 font-normal text-fg-muted">({detail})</span>{/if}{/snippet}
 <div class={cn("grid min-w-0 content-start gap-1.5 text-sm", className)}>
-  <!-- The "?" sits outside the label, so its name never joins the control's. -->
+  <!-- The (i) sits outside the label, so its name never joins the control's. -->
   {#if inline}
     <div class="flex items-start gap-1">
       <label class="flex items-start gap-2.5" for={control.id}

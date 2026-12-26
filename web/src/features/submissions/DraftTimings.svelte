@@ -4,7 +4,7 @@
   import type { Snippet } from "svelte";
   import type { SvelteSet } from "svelte/reactivity";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import FieldTable from "@/ui/forms/FieldTable.svelte";
   import { MOVEMENTS, type DraftField, type TimingRow } from "./draft-form";
 
@@ -101,14 +101,12 @@
 {/if}
 {#if extras.length}
   {#if open}{#each more as field (field.id)}{@render fieldCell(field)}{/each}{/if}
-  <div>
-    <Button
-      size="sm"
-      variant="quiet"
+  <div class="text-sm">
+    <InlineButton
       icon={open ? ChevronUp : ChevronDown}
       aria-expanded={open}
       disabled={extras.some(issue)}
-      onclick={toggle}>{toggleLabel}</Button
+      onclick={toggle}>{toggleLabel}</InlineButton
     >
   </div>
 {/if}

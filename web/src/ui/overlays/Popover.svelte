@@ -6,7 +6,7 @@
   import { triggerButtonProps, type OverlayTrigger } from "./props";
 
   /**
-   * A short explanation behind a button, such as the "?" beside a field label. It is a native
+   * A short explanation behind a button, such as a status. For an (i) beside text use `InfoTip`. It is a native
    * popover, so it works without JavaScript: the trigger toggles it, and Escape or an outside
    * click closes it. Keep what it says nonessential; anything needed to act belongs inline.
    *

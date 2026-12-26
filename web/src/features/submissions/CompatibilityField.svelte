@@ -7,6 +7,7 @@
   import { carriesOn, claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import Combobox from "@/ui/forms/Combobox.svelte";
@@ -285,9 +286,7 @@
     {#if server?.error}<Text tone="danger">{server.error}</Text>{/if}
   {/if}
   <div>
-    <Button
-      size="sm"
-      variant="quiet"
+    <InlineButton
       icon={open ? ChevronUp : ChevronDown}
       aria-expanded={open}
       disabled={error !== undefined || server?.error !== undefined}
@@ -296,7 +295,7 @@
         ? m.draftCompatibilityHide()
         : (server?.options.length ?? 0) > 0
           ? m.draftCompatibilitySpecifyServers()
-          : m.draftCompatibilitySpecify()}</Button
+          : m.draftCompatibilitySpecify()}</InlineButton
     >
   </div>
 </FieldGroup>

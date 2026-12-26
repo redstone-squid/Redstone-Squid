@@ -6,7 +6,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onDestroy, onMount } from "svelte";
   import { cn } from "@/ui/cn";
-  import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import type { SaveState } from "./save-state";
   import Spinner from "./Spinner.svelte";
@@ -98,8 +98,7 @@
       >
     </span>
   {/key}
-  {#if saveState === "error" && onRetry}<Button size="sm" variant="quiet" onclick={onRetry}
-      >{labels.retry}</Button
+  {#if saveState === "error" && onRetry}<InlineButton onclick={onRetry}>{labels.retry}</InlineButton
     >{/if}
   <span class="sr-only" role="status">{announcement}</span>
 </div>

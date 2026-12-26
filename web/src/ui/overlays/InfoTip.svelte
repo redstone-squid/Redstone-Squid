@@ -20,7 +20,7 @@
         {label}
         icon={Info}
         iconSize="size-[1.15em] max-h-4.5 max-w-4.5"
-        class="hit-area-text relative inline-flex cursor-pointer rounded-xs text-fg-muted hover:text-fg"
+        class="hit-area-after relative inline-flex cursor-pointer rounded-xs text-fg-muted hover:text-fg"
       />{/snippet}</Popover
   ></span
 >

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
@@ -87,7 +87,7 @@
       onchange={(event) => change(event.currentTarget.value)}
     />
     {#if !disabled && text.length !== 10}
-      <Button size="sm" variant="quiet" onclick={today}>{m.draftDateToday()}</Button>
+      <InlineButton class="self-center" onclick={today}>{m.draftDateToday()}</InlineButton>
     {/if}
   {:else}
     <TextField

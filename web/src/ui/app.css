@@ -183,6 +183,24 @@
   }
 }
 
+/*
+ * `hit-area-text` for a control right after its label. It grows away from the label, so a tap
+ * on the last letters of a radio button's label still picks the option.
+ */
+@utility hit-area-after {
+  --target: 1.5rem;
+
+  @media (pointer: coarse) {
+    --target: var(--spacing-control);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: min(0px, (100% - var(--target)) / 2);
+    inset-inline: -0.25rem min(0px, 100% + 0.25rem - var(--target));
+  }
+}
+
 /* Names the element that persists across pages, so it is not faded with the rest. */
 @utility view-transition-header {
   view-transition-name: site-header;

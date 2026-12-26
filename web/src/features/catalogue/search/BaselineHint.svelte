@@ -1,10 +1,9 @@
 <script lang="ts">
-  import CircleHelp from "@lucide/svelte/icons/circle-help";
   import type { BaselineRestriction } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import Popover from "@/ui/overlays/Popover.svelte";
+  import InfoTip from "@/ui/overlays/InfoTip.svelte";
   import { searchRoute, type SearchPageScope } from "./search-route";
 
   /**
@@ -41,14 +40,8 @@
     {#each filters as filter (filter.query)}
       <Chip href={href(filter.query)}>{filter.label}</Chip>
     {/each}
-    <Popover
-      trigger={{
-        label: m.baselineSearchHelp(),
-        icon: CircleHelp,
-        iconOnly: true,
-        variant: "quiet",
-        size: "sm",
-      }}>{m.baselineSearchHint({ opposite: option.opposite })}</Popover
+    <InfoTip label={m.baselineSearchHelp()}
+      >{m.baselineSearchHint({ opposite: option.opposite })}</InfoTip
     >
   </Layout>
 {/if}

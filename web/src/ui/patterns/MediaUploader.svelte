@@ -7,6 +7,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import { onDestroy, tick } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import { cn } from "@/ui/cn";
   import { hideWhenBroken } from "@/ui/data/hide-when-broken";
   import Badge from "@/ui/feedback/Badge.svelte";
@@ -219,13 +220,12 @@
               <span id={`${id}-${item.id}`} class="wrap-anywhere line-through">{item.name}</span>
               · {labels.status.removed}
             </p>
-            <Button
-              size="sm"
-              variant="quiet"
+            <InlineButton
+              class="shrink-0 text-sm"
               {disabled}
               data-undo
               aria-describedby={`${id}-${item.id}`}
-              onclick={() => act(item.id, onUndoRemove, "remove")}>{labels.undo}</Button
+              onclick={() => act(item.id, onUndoRemove, "remove")}>{labels.undo}</InlineButton
             >
           {:else}
             <!-- The file icon sits under the thumbnail, so it shows when the image is missing or broken. -->
