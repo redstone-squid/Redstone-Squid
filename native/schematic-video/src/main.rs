@@ -22,11 +22,15 @@ mod options;
 
 use mc_tick::{Pos, Simulation, Structure};
 use nucleation::animation::{CameraPose, Frame, Pose};
+use nucleation::block_entity::BlockEntity;
+use nucleation::meshing::player_heads::{is_player_head, read_profile, skin_hash};
 use nucleation::meshing::{MeshConfig, MeshOutput, ResourcePackSource};
+use nucleation::nbt::NbtMap;
 use nucleation::rendering::{render_animation_to_video, RenderConfig, VideoConfig};
 use nucleation::UniversalSchematic;
 use options::{Options, SimulationOptions};
-use std::collections::HashMap;
+use quartz_nbt::{NbtCompound, NbtList};
+use std::collections::{BTreeSet, HashMap};
 
 /// One drawable: a block state at a position, alive for a tick interval.
 struct Member {
@@ -47,7 +51,10 @@ struct Motion {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = Options::read();
-    let snbt_path = &options.structure;
+    let text = std::fs::read_to_string(&options.structure)?;
+    let structure = Structure::parse(&text)?;
+    let heads = player_heads(&text, &structure)?;
+    drop(text);
     let pack_path = &options.pack;
     let out_path = &options.output;
     let ticks = options.ticks;
@@ -63,23 +70,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // a 200-event tick is far easier to recognise than to read.
     let (initial, changes, mut item_tracks) = match options.trace.as_deref() {
         Some(trace_path) => {
-            let (initial, changes) = replay(snbt_path, trace_path, ticks);
+            let trace = mc_tick_trace::Trace::from_json(&std::fs::read_to_string(trace_path)?)?;
+            let (initial, changes) = replay(&structure, &trace, ticks);
             println!("replayed {ticks} ticks, {} block changes", changes.len());
             (initial, changes, Vec::new())
         }
         None => {
-            let out = simulate(snbt_path, ticks, options.simulation);
+            let out = simulate(&structure, ticks, options.simulation);
             println!("simulated {ticks} ticks, {} block changes", out.1.len());
             out
         }
     };
+
+    drop(structure);
 
     // --entity-log <file>: per-tick entity positions in TraceCapture's
     // `E tN id=K kind pos=(x, y, z)` lines — carts, fireballs and blazes ride
     // along as posed meshes. Works for a capture and for an engine dump alike,
     // which is what makes the side-by-side videos carry their entities.
     if let Some(log_path) = options.entity_log.as_deref() {
-        let mut tracks = parse_entity_log(log_path, ticks);
+        let mut tracks = parse_entity_log(&std::fs::read_to_string(log_path)?, ticks);
         println!("entity log: {} tracks from {log_path}", tracks.len());
         item_tracks.append(&mut tracks);
     }
@@ -138,18 +148,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ── 3. Mesh each member once ────────────────────────────────────────────
     let mut pack = ResourcePackSource::from_file(pack_path)?;
-    let source =
-        nucleation::formats::structure_snbt::from_structure_snbt(&std::fs::read(snbt_path)?)?;
+    let skins: BTreeSet<_> = heads
+        .values()
+        .filter_map(|head| read_profile(&head.nbt))
+        .filter(|profile| profile.texture_override.is_none())
+        .filter_map(|profile| skin_hash(&profile.skin_url?))
+        .collect();
     let client: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(10)))
         .max_redirects(0)
         .build()
         .into();
-    for url in source.player_skin_urls() {
-        // Rebuild the URL so schematic data cannot direct requests to arbitrary hosts.
-        let Some(hash) = nucleation::meshing::player_heads::skin_hash(&url) else {
-            continue;
-        };
+    for hash in skins {
+        // Only fetch textures from the Minecraft host, never a URL supplied by the schematic.
         let result = (|| -> Result<(), Box<dyn std::error::Error>> {
             let png = client
                 .get(format!("https://textures.minecraft.net/texture/{hash}"))
@@ -184,17 +195,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 one.set_block_from_string(member.pos.x, member.pos.y, member.pos.z, drawn)
                     .map_err(|e| format!("{}: {e}", member.state))?;
                 // Player skins live in block-entity NBT, outside the simulated block state.
-                if member.state.starts_with("minecraft:player_head")
-                    || member.state.starts_with("minecraft:player_wall_head")
-                {
-                    if let Some(entity) = source.get_block_entity_owned(
-                        nucleation::block_position::BlockPosition::new(
-                            member.pos.x,
-                            member.pos.y,
-                            member.pos.z,
-                        ),
-                    ) {
-                        one.add_block_entity(entity);
+                if is_player_head(member.state.split('[').next().unwrap_or_default()) {
+                    if let Some(head) = heads.get(&member.pos) {
+                        one.add_block_entity(head.clone());
                     }
                 }
                 let mesh = one.to_mesh(&pack, &mesh_config)?;
@@ -550,6 +553,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// GameTest SNBT stores block entities inline in `blocks`. The simulation parser
+/// preserves their order but only decodes fields needed for ticking.
+fn player_heads(
+    text: &str,
+    structure: &Structure,
+) -> Result<HashMap<Pos, BlockEntity>, Box<dyn std::error::Error>> {
+    let mut heads = HashMap::new();
+    let mut positions = structure
+        .blocks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, (pos, state))| {
+            let name = structure.palette[*state].split('[').next()?;
+            is_player_head(name).then_some((index, *pos))
+        })
+        .peekable();
+    if positions.peek().is_none() {
+        return Ok(heads);
+    }
+    let root = quartz_nbt::snbt::parse(text)?;
+    let blocks = root.get::<_, &NbtList>("blocks")?;
+    for (index, pos) in positions {
+        let entry = blocks.get::<&NbtCompound>(index)?;
+        if let Ok(nbt) = entry.get::<_, &NbtCompound>("nbt") {
+            let mut head = BlockEntity::new("minecraft:skull".into(), (pos.x, pos.y, pos.z));
+            head.set_nbt(NbtMap::from_quartz_nbt(nbt));
+            heads.insert(pos, head);
+        }
+    }
+    Ok(heads)
+}
+
 /// An entity and its per-tick positions. Captures hold the last known
 /// position through gaps. Simulation can also mark an entity as removed.
 struct ItemTrack {
@@ -566,8 +601,7 @@ struct ItemTrack {
 /// entity every tick as `  E tN id=K minecraft:kind pos=(x, y, z) ...`, and
 /// the engine-side trace dumper emits the same lines. Positions are absolute,
 /// riders included, so no seat math is needed here.
-fn parse_entity_log(path: &str, ticks: u64) -> Vec<ItemTrack> {
-    let text = std::fs::read_to_string(path).expect("read entity log");
+fn parse_entity_log(text: &str, ticks: u64) -> Vec<ItemTrack> {
     let mut index_of: HashMap<u32, usize> = HashMap::new();
     let mut tracks: Vec<ItemTrack> = Vec::new();
     for line in text.lines() {
@@ -632,12 +666,10 @@ fn parse_entity_log(path: &str, ticks: u64) -> Vec<ItemTrack> {
 /// capture mentions but the structure does not (a block pushed into empty air
 /// beyond the build) come in as air, which `build_cast` already handles.
 fn replay(
-    snbt_path: &str,
-    trace_path: &str,
+    structure: &Structure,
+    trace: &mc_tick_trace::Trace,
     ticks: u64,
 ) -> (Vec<(Pos, String)>, Vec<(u64, Pos, String, String)>) {
-    let text = std::fs::read_to_string(snbt_path).expect("read structure");
-    let structure = Structure::parse(&text).expect("parse structure");
     let initial: Vec<(Pos, String)> = structure
         .blocks
         .iter()
@@ -647,8 +679,6 @@ fn replay(
 
     let mut initial: std::collections::HashMap<Pos, String> = initial.into_iter().collect();
 
-    let json = std::fs::read_to_string(trace_path).expect("read trace");
-    let trace = mc_tick_trace::Trace::from_json(&json).expect("parse trace");
     let mut changes: Vec<(u64, Pos, String, String)> = Vec::new();
     let mut seen: std::collections::HashSet<Pos> = std::collections::HashSet::new();
     for record in &trace.ticks {
@@ -683,7 +713,7 @@ fn replay(
 }
 
 fn simulate(
-    snbt_path: &str,
+    structure: &Structure,
     ticks: u64,
     options: SimulationOptions,
 ) -> (
@@ -691,9 +721,6 @@ fn simulate(
     Vec<(u64, Pos, String, String)>,
     Vec<ItemTrack>,
 ) {
-    let text = std::fs::read_to_string(snbt_path).expect("read structure");
-    let structure = Structure::parse(&text).expect("parse structure");
-
     let mut sim = Simulation::new(structure.bounds(4));
     if let Some(seed) = options.seed {
         sim.set_rng_seed(seed);

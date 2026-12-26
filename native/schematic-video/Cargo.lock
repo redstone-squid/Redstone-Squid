@@ -1873,6 +1873,7 @@ dependencies = [
  "mc-tick",
  "mc-tick-trace",
  "nucleation",
+ "quartz_nbt",
  "ureq",
 ]
 
