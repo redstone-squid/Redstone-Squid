@@ -19,7 +19,6 @@ The preview renders Markdown, including Discord subtext and revealable text spoi
 Discord styling; use it to review layout rather than exact client typography.
 """
 
-import hashlib
 import json
 import os
 import shutil
@@ -34,7 +33,6 @@ from typing import Any, cast
 import discord
 import pytest
 
-from squid_ui import scene
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import MessageRoot
 from squid_ui.ext.discord import scene as discord_scene
@@ -64,6 +62,10 @@ class Render:
     preview: str = field(repr=False)
     error: str | None = None
     explanation: str | None = None
+
+    @property
+    def content(self) -> str:
+        return f'<div class="error">{escape(self.error)}</div>' if self.error else self.preview
 
 
 class GalleryRecorder:
@@ -102,19 +104,23 @@ class GalleryRecorder:
             steps = recorder.workflows.setdefault(recorder.current_test, []) if trace else None
             modal_count = len(interaction.modals) if isinstance(interaction, InteractionHarness) else 0
             if steps is not None:
-                custom_id = control_id(root.id, kwargs.get("generation") or root.generation, key)
+                # Navigation controls keep their IDs across redraws.
+                custom_ids = {
+                    control_id(root.id, kwargs.get("generation", root.generation), key),
+                    control_id(root.id, None, key),
+                }
                 item = next(
                     (
                         item
                         for view in root.delivered_views
                         for item in view.walk_children()
-                        if getattr(item, "custom_id", None) == custom_id
+                        if getattr(item, "custom_id", None) in custom_ids
                     ),
                     None,
                 )
                 values = args[0] if args else kwargs.get("values")
                 if values is None:
-                    label = f"Press {getattr(item, 'label', None) or key}"
+                    label = f"Press {getattr(item, 'label', None) or getattr(item, 'emoji', None) or key}"
                 else:
                     selected = ", ".join(o.label for o in getattr(item, "options", ()) if o.value in values)
                     label = f"Select {selected or getattr(item, 'placeholder', None) or key}"
@@ -149,10 +155,11 @@ class GalleryRecorder:
             self.module_prefix
         ):
             return
-        digest = hashlib.sha256(scene.Codec.dumps(plan.scene).encode()).hexdigest()[:12]
-        key = (component.__qualname__, digest)
         name = component.__qualname__.replace("<locals>.", "")
-        stem = f"{name}-{digest}"
+        qualified = f"{component.__module__}.{name}"
+        digest = plan.report.scene_fingerprint
+        key = (qualified, digest)
+        stem = f"{qualified}-{digest[:12]}"
         if self.current_test:
             steps = self.workflows.setdefault(self.current_test, [])
             step = WorkflowStep(name, stem)
@@ -202,7 +209,7 @@ class GalleryRecorder:
         groups = self.by_screen()
         for _, renders in groups:
             for render in renders:
-                (renders_dir / f"{render.stem}.html").write_text(_standalone(render.preview), encoding="utf-8")
+                (renders_dir / f"{render.stem}.html").write_text(_standalone(render.content), encoding="utf-8")
         (directory / "index.json").write_text(
             json.dumps(
                 [{k: v for k, v in asdict(r).items() if k != "preview"} for _, rs in groups for r in rs], indent=1
@@ -275,7 +282,7 @@ def _index(groups: list[tuple[str, list[Render]]]) -> str:
 def _screen_section(name: str, renders: list[Render]) -> str:
     cards = "".join(
         f'<div class="render"><div class="meta"><a href="renders/{escape(r.stem)}.html">open</a></div>'
-        + (f'<div class="error">{escape(r.error)}</div>' if r.error else r.preview)
+        + r.content
         + (
             f"<details><summary>Layout decisions</summary><pre>{escape(r.explanation)}</pre></details>"
             if r.explanation
