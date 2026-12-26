@@ -96,6 +96,7 @@ class _SearchSource:
         fixed_groups=True,
         jumpable=True,
         count=ui.sources.CountPrecision.EXACT,
+        optional_count=True,
     )
 
     def __init__(self, client: RedstoneSquid, request: SearchRequest) -> None:
@@ -459,7 +460,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
         page = loaded.batch.page
         request = loaded.batch.request
         notes: list[ui.TextLike] = []
-        if page.hits and request.scope is not SearchScope.RECORDS and (request.group_by_build or page.total_is_bounded):
+        if page.hits and (page.total_is_bounded or request.group_by_build):
             total = f"{page.total}+" if page.total_is_bounded else page.total
             if request.group_by_build and request.scope is SearchScope.BUILDS:
                 notes.append(build_count(total))

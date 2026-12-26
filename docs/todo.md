@@ -20,8 +20,6 @@
 
 ## Search
 
-- [ ] Show when [ranking limits](observability.md#why-is-a-record-missing-from-search)
-  cap a Discord record search. The results footer already uses `+` for other scopes.
 - [ ] Consider dynamic `tag:<name>` search fields so new projected filters do not require a field-registry code change.
 - [ ] Replace raw showcase qualifiers with parameterized tags.
   - Store metric kind, value, unit, display order, and evidence.
