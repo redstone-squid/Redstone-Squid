@@ -1,6 +1,8 @@
 import { trimmedText } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
+/** A summary of the door rules. */
+export const rulesRoute = defineRoute("/rules");
 export const patternsRoute = defineRoute("/patterns", { q: trimmedText });
 export const patternRoute = defineDynamicRoute("/patterns/:slug");
 export const restrictionsRoute = defineRoute("/restrictions", { q: trimmedText });

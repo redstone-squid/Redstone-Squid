@@ -15,7 +15,7 @@ import { myBuildsRoute } from "@/navigation/builds";
 import { notificationsRoute } from "@/navigation/notifications";
 import { reviewRoute } from "@/navigation/review";
 import { aboutRoute, homeRoute } from "@/navigation/site";
-import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
+import { patternsRoute, restrictionsRoute, rulesRoute, tagsRoute } from "@/navigation/tags";
 import type { Destination } from "@/ui/lib/hotkeys";
 
 /**
@@ -40,6 +40,7 @@ export function siteCommands(session: SessionSnapshot | null): Destination[] {
   return [
     { label: m.navBuilds(), href: listingEntry(session, "builds"), key: "b" },
     { label: m.navRecords(), href: listingEntry(session, "records"), key: "r" },
+    { label: m.navRules(), href: rulesRoute.href() },
     { label: m.tagsPatterns(), href: patternsRoute.href(), key: "t" },
     { label: m.tagsRestrictions(), href: restrictionsRoute.href() },
     { label: m.tagsCommunity(), href: tagsRoute.href() },

@@ -219,7 +219,7 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
 
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.
-- `/rules`: `docs/door-rules.md`, cleaned of Google Docs artifacts, with a table of contents. Heading IDs are a contract, because tags store `rules_anchor` links into them.
+- `/rules`: a short summary of build names, patterns, restrictions and community tags, with tabs to the tag listings. The Google Doc stays the official text, so the page links to it instead of copying it.
 - `/privacy` comes from the API in the request language; `/terms` is static prose still to be written.
 - Every heading has an anchor link.
 

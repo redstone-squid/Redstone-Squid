@@ -1,0 +1,19 @@
+---
+import RulesTabs from "@/features/catalogue/tags/RulesTabs.svelte";
+import MarkdownPage from "@/layouts/MarkdownPage.astro";
+import * as m from "@/locales/messages.gen";
+import { DOOR_RULES_URL, rulesRoute } from "@/navigation/tags";
+import Link from "@/ui/content/Link.svelte";
+---
+
+<MarkdownPage document="rules" title={m.navRules()} canonicalPath={rulesRoute.path}>
+  <Link
+    slot="actions"
+    href={DOOR_RULES_URL}
+    variant="standalone"
+    externalLabel={m.catalogueExternal()}
+  >
+    {m.tagsDoorRules()}
+  </Link>
+  <RulesTabs slot="tabs" current="rules" />
+</MarkdownPage>

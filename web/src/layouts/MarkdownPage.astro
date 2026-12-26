@@ -3,6 +3,7 @@ import type { MarkdownInstance } from "astro";
 import CatalogueLayout from "./CatalogueLayout.astro";
 import { DEFAULT_LOCALE } from "@/locales/locale";
 import Prose from "@/ui/content/Prose.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 /**
@@ -10,7 +11,7 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
  * Markdown. Documents the server also shows, such as the privacy notice, live in
  * `squid/locales` instead. The front matter's `description` shows under the title. Locales
  * without a copy, such as the pseudo-locale, show English. Links in the Markdown are written
- * per locale.
+ * per locale. The `tabs` slot sits under the title.
  */
 type Props = { document: string; title: string; canonicalPath: string };
 const { document, title, canonicalPath } = Astro.props;
@@ -27,15 +28,18 @@ const { description } = page.frontmatter;
 ---
 
 <CatalogueLayout {title} {description} {canonicalPath}>
-  {Astro.slots.has("actions") ? (
-    <PageHeader {title} {description}>
-      <Fragment slot="actions">
-        <slot name="actions" />
-      </Fragment>
-    </PageHeader>
-  ) : (
-    <PageHeader {title} {description} />
-  )}
+  <Layout pattern="stack" gap="md">
+    {Astro.slots.has("actions") ? (
+      <PageHeader {title} {description}>
+        <Fragment slot="actions">
+          <slot name="actions" />
+        </Fragment>
+      </PageHeader>
+    ) : (
+      <PageHeader {title} {description} />
+    )}
+    <slot name="tabs" />
+  </Layout>
   <Prose>
     <page.Content />
   </Prose>

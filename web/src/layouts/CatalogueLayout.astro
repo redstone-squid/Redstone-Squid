@@ -8,7 +8,7 @@ import {
   privacyRoute,
   termsRoute,
 } from "@/navigation/site";
-import { patternsRoute, restrictionsRoute, tagsRoute } from "@/navigation/tags";
+import { patternsRoute, restrictionsRoute, rulesRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Logo from "@/ui/favicon.svg";
@@ -39,14 +39,14 @@ const apiOrigin = new URL(config.apiBaseUrl).origin;
 if (apiOrigin !== Astro.url.origin) Astro.csp?.insertDirective(`connect-src ${apiOrigin}`);
 const activePath = unprefixedPath(Astro.url.pathname);
 const { session } = Astro.locals;
-// Each link marks the sections under its paths as current; Rules spans the three tag listings.
+// Each link marks the sections under its paths as current; Rules spans the tag listings too.
 const nav = [
   { label: m.navBuilds(), href: listingEntry(session, "builds"), paths: [buildsRoute.path] },
   { label: m.navRecords(), href: listingEntry(session, "records"), paths: [recordsEntry.path] },
   {
     label: m.navRules(),
-    href: patternsRoute.href(),
-    paths: [patternsRoute.path, restrictionsRoute.path, tagsRoute.path],
+    href: rulesRoute.href(),
+    paths: [rulesRoute.path, patternsRoute.path, restrictionsRoute.path, tagsRoute.path],
   },
   { label: m.navAbout(), href: aboutRoute.href(), paths: [aboutRoute.path] },
 ];
