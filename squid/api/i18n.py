@@ -38,7 +38,8 @@ def _parse_accept_language(header: str) -> list[str]:
 
 def locale_for_request(request: Request) -> str:
     """Resolve the response locale for a HTTP request from `Accept-Language`."""
-    return negotiate_locale_candidates(_parse_accept_language(request.headers.get("accept-language", "")))
+    languages = ",".join(request.headers.getall("accept-language", []))
+    return negotiate_locale_candidates(_parse_accept_language(languages))
 
 
 class LocaleContextMiddleware:

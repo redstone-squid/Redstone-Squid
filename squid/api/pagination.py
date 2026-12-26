@@ -6,7 +6,6 @@ validates query parameters and converts those pages to JSON representations.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from hashlib import sha256
 from typing import Annotated, Any, Self, cast, overload, override
 
 from litestar import Litestar, Request, Response
@@ -14,6 +13,7 @@ from litestar.params import QueryParameter
 from litestar.response.base import ASGIResponse
 from pydantic import BaseModel, ConfigDict
 
+from squid.api.conditional import validate_representation
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.pagination import MAX_PAGE_OFFSET, ChronologicalSort, PageCursor, PageSelector
 from squid.core.pagination import Page as ResultPage
@@ -119,11 +119,9 @@ class ListResponse[T](Response[T]):
         response = super().to_asgi_response(app, request, **kwargs)
         if "no-store" in response.headers.get("cache-control", "") or "Squid-Impersonation-Session" in request.headers:
             return response
-        etag = f'"{sha256(response.body).hexdigest()}"'
+        etag, unchanged = validate_representation(request, response.body)
         response.headers["etag"] = etag
-        if any(
-            tag.strip().removeprefix("W/") in {etag, "*"} for tag in request.headers.get("if-none-match", "").split(",")
-        ):
+        if unchanged:
             response.status_code = 304
             response.body = b""
             response.headers.pop("content-length", None)

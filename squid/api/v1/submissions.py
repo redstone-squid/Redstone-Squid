@@ -8,7 +8,6 @@ finalization attempt that produces a build.
 """
 
 from dataclasses import replace
-from hashlib import sha256
 from time import monotonic, time
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
@@ -29,6 +28,7 @@ from litestar.params import (
 from litestar.serialization import encode_json
 from pydantic import BaseModel, Field
 
+from squid.api.conditional import validate_representation
 from squid.api.contract import (
     ANONYMOUS,
     DEVICE,
@@ -889,6 +889,7 @@ async def submit_draft(
 )
 @private_response
 async def get_draft_submission(
+    request: Request,
     draft_id: FromPath[UUID],
     finalization: Finalization,
     context: SubmissionContext,
@@ -906,11 +907,8 @@ async def get_draft_submission(
     else:
         result = SubmissionAttemptResponse.from_domain(snapshot)
     body = encode_json(result if isinstance(result, DraftEditResult) else result.model_dump(mode="json"))
-    etag = f'"{sha256(body).hexdigest()}"'
+    etag, unchanged = validate_representation(request, body)
     headers = {"ETag": etag}
-    unchanged = if_none_match is not None and any(
-        tag.strip().removeprefix("W/") in {etag, "*"} for tag in if_none_match.split(",")
-    )
     record_histogram(
         "squid.submissions.status.read_seconds",
         monotonic() - started,
