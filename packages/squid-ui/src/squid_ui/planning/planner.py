@@ -105,7 +105,8 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     rejects declared losses, including shortening and omission.
 
     `snapshot` retains one owner's exact live result. Committed allocations support page
-    turns without repeating search. An explicit search_budget bounds shared operations.
+    turns without repeating search. An explicit `search_budget` caps shared operations.
+    If composition options also specify a work limit, the smaller limit applies.
     """
     request = PlanRequest(
         target=target,
@@ -195,13 +196,17 @@ def prepare_request[RenderTargetT, AdapterT, BodyT: scene.Body](
             composition.rules,
             CompositionOptions(composition.selections, work_limit=request.search_budget or DEFAULT_SEARCH_BUDGET),
         )
+    options = composition.options if isinstance(composition, AutomaticComposition) else composition
+    if options is not None and request.search_budget is not None and request.search_budget < options.work_limit:
+        options = replace(options, work_limit=request.search_budget)
     if isinstance(composition, AutomaticComposition):
-        return document, composition.rules, composition.options
+        assert options is not None
+        return document, composition.rules, options
     effective = request.target.reserve(request.reservation)
-    if composition is not None and not composition.automatic:
-        return document, effective.dialect.rules(document, effective.limits), composition
+    if options is not None and not options.automatic:
+        return document, effective.dialect.rules(document, effective.limits), options
     prepared = prepare_composition(document, request)
-    options = composition or CompositionOptions(
+    options = options or CompositionOptions(
         automatic=True,
         work_limit=request.search_budget
         or max(CompositionOptions().work_limit, min(2_000_000, prepared.combinations * 200)),

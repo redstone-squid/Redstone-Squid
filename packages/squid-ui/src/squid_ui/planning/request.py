@@ -131,7 +131,7 @@ class PlanOptions(StaticPlanOptions, total=False):
 
     positions: Mapping[str, PagePosition] | None
     session: PresentationState | None
-    search_budget: int
+    search_budget: int | None
 
 
 @dataclass(frozen=True, slots=True)
