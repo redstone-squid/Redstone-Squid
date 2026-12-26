@@ -182,7 +182,7 @@
     {@render filters?.()}
     <div data-swap="records-results" data-list>
       {#if listing.items.length > 0}
-        <ResultsToolbar {sort}>
+        <ResultsToolbar count={m.recordsCount({ count: listing.total })} {sort}>
           {#snippet extra()}
             {#if state.kind !== "all"}
               <SegmentedControl label={m.recordsView()} size="sm" items={views} />

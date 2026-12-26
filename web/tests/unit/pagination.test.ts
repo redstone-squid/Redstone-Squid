@@ -24,15 +24,13 @@ describe("page addresses", () => {
       total: 24,
       prev: { offset: 0, cursor: null },
       next: { offset: 20, cursor: null },
-      items: Array.from({ length: 10 }),
     };
     const links = pageLinks(url, address, listing);
     expect(links.prevHref).toBe("/records/java?tag=flush");
     expect(links.nextHref).toBe("/records/java?tag=flush&page=3");
-    expect(links.range).toBe(m.navPageRange({ first: 11, last: 20, total: 24 }));
     // Grouped pages say where they start and how many there are.
     const grouped = pageLinks(url, address, { ...listing, start: 8, pages: 2 });
-    expect(grouped.range).toBe(m.navPageRange({ first: 9, last: 18, total: 24 }));
+    expect(grouped.position.start).toBe(8);
     expect(grouped.last?.page).toBe(2);
   });
 
@@ -42,7 +40,6 @@ describe("page addresses", () => {
       total: 7556,
       prev: { offset: 80, cursor: null },
       next: { offset: 120, cursor: null },
-      items: Array.from({ length: 20 }),
     });
     expect(links.pages.map((page) => page?.label ?? null)).toEqual([
       "1",
@@ -55,8 +52,13 @@ describe("page addresses", () => {
     ]);
     expect(links.pages.find((page) => page?.current === true)?.name).toBe(m.navPage({ page: 6 }));
     expect(links.last).toEqual({ page: 378, href: "/records?kind=door&page=378" });
-    expect(links.range).toBe(m.navPageRange({ first: 101, last: 120, total: 7556 }));
     expect(links.prevHref).toBe("/records?kind=door&page=5");
+    expect(links.jump).toMatchObject({
+      action: "/records",
+      hidden: [["kind", "door"]],
+      page: 6,
+      last: 378,
+    });
   });
 
   it("shows a single skipped page instead of a gap, and stops where offsets end", () => {
@@ -67,7 +69,6 @@ describe("page addresses", () => {
         total: 100,
         prev: null,
         next: null,
-        items: [],
       },
     );
     expect(third.pages.map((page) => page?.label ?? null)).toEqual(["1", "2", "3", "4", "5"]);
@@ -75,7 +76,6 @@ describe("page addresses", () => {
       total: 1_000_000,
       prev: null,
       next: null,
-      items: [],
     });
     expect(huge.last?.page).toBe(501);
     const empty = pageLinks(
@@ -85,7 +85,6 @@ describe("page addresses", () => {
         total: 0,
         prev: null,
         next: null,
-        items: [],
       },
     );
     expect(empty.last).toBeNull();

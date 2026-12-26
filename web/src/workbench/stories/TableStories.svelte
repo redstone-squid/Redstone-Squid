@@ -143,7 +143,6 @@
         <Pagination
           prevHref={null}
           nextHref="#datatable"
-          range={m.story13Of42()}
           labels={{
             nav: m.storyDoorBuildPages(),
             previous: m.commonPrevious(),

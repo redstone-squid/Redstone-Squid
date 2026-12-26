@@ -160,7 +160,6 @@
     <Pagination
       prevHref="#pagination-prev"
       nextHref="#pagination-next"
-      range={m.story2140Of312()}
       labels={labels(m.navPagination())}
     />
   </Variant>
@@ -171,8 +170,19 @@
     <Pagination
       prevHref="#pagination-1"
       nextHref="#pagination-3"
-      range={m.story2140Of312()}
       labels={labels(m.storyNumberedPages())}
+      pages={[
+        { label: "1", href: "#pagination-1", name: m.storyPage1() },
+        { label: "2", href: "#pagination-2", name: m.storyPage2(), current: true },
+        { label: "3", href: "#pagination-3", name: m.storyPage3() },
+      ]}
+    />
+  </Variant>
+  <Variant label={m.storyManyPages()}>
+    <Pagination
+      prevHref="#pagination-1"
+      nextHref="#pagination-3"
+      labels={labels(m.storyManyPages())}
       pages={[
         { label: "1", href: "#pagination-1", name: m.storyPage1() },
         { label: "2", href: "#pagination-2", name: m.storyPage2(), current: true },
@@ -180,6 +190,15 @@
         null,
         { label: "16", href: "#pagination-16", name: m.storyPage16() },
       ]}
+      jump={{
+        action: "#pagination",
+        hidden: [],
+        page: 2,
+        last: 16,
+        label: m.storyPageNumber(),
+        before: m.storyPageBefore(),
+        after: m.storyPageAfter(),
+      }}
     />
   </Variant>
 </Story>

@@ -4,6 +4,8 @@ import * as m from "@/locales/messages.gen";
 import { RouteNavigation } from "@/navigation/route";
 
 const defaultPageSize = 20;
+/** A listing with at most this many pages links to every one. */
+const everyPageLimit = 7;
 /** The API's largest offset. */
 const maxOffset = 10_000;
 
@@ -31,18 +33,21 @@ type PageQuery = { page: number; cursor: string; offset: number } & Record<
   string
 >;
 
+/** The parts of the address that a page number replaces. */
+const replaced = { ...outcome, cursor: null, offset: null };
+
 function numberHref(url: URL, page: number): string {
   const nav = new RouteNavigation<PageQuery>(url);
-  return nav.update({ ...outcome, page: page === 1 ? null : page, cursor: null, offset: null });
+  return nav.update({ ...replaced, page: page === 1 ? null : page });
 }
 
 /**
- * Pagination for a listing whose total is exact: previous and next, the position such as
- * "21–40 of 312", and numbered links to the first and last pages and those beside the current
- * one. `null` marks skipped pages; a gap of one page shows that page instead. `last` is the
- * last page, or null for an empty listing, so a page past the end can link back to it. A
- * listing whose pages vary in size, such as grouped records, gives its `pages` and the
- * position its page `start`s at.
+ * Pagination for a listing whose total is exact: previous and next, numbered links, and the
+ * form that jumps to a page. A long listing numbers the first and last pages and those beside
+ * the current one. `null` marks skipped pages; a gap of one page shows that page instead.
+ * `last` is the last page, or null for an empty listing, so a page past the end can link back
+ * to it. A listing whose pages vary in size, such as grouped records, gives its `pages` and
+ * the position its page `start`s at.
  */
 export function pageLinks(
   url: URL,
@@ -51,7 +56,6 @@ export function pageLinks(
     total: number;
     prev: PageAnchor | null;
     next: PageAnchor | null;
-    items: readonly unknown[];
     start?: number | null;
     pages?: number | null;
   },
@@ -62,8 +66,11 @@ export function pageLinks(
     listing.pages ?? Math.ceil(listing.total / page_size),
     Math.floor(maxOffset / page_size) + 1,
   );
-  const first = (listing.start ?? offset) + 1;
-  const numbers = [...new Set([1, current - 1, current, current + 1, last])]
+  const wanted =
+    last <= everyPageLimit
+      ? Array.from({ length: last }, (_, index) => index + 1)
+      : [1, current - 1, current, current + 1, last];
+  const numbers = [...new Set(wanted)]
     .filter((page) => page >= 1 && page <= last)
     .toSorted((a, b) => a - b);
   const pages: ({ label: string; href: string; name: string; current: boolean } | null)[] = [];
@@ -79,11 +86,15 @@ export function pageLinks(
     prevHref: listing.prev ? pageHref(url, listing.prev, page_size) : null,
     nextHref: listing.next ? pageHref(url, listing.next, page_size) : null,
     pages,
-    position: { start: first - 1, total: listing.total },
-    range:
-      listing.items.length > 0
-        ? m.navPageRange({ first, last: first + listing.items.length - 1, total: listing.total })
-        : undefined,
+    jump: {
+      ...new RouteNavigation<PageQuery>(url).form(["page"], replaced),
+      page: current,
+      last,
+      label: m.navPageNumber({ last }),
+      before: m.navPageBefore(),
+      after: m.navPageAfter({ last }),
+    },
+    position: { start: listing.start ?? offset, total: listing.total },
   };
 
   function link(page: number) {

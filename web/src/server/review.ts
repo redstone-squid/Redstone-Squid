@@ -30,7 +30,7 @@ import type {
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { load } from "./api";
-import { pageHref, pageLinks, readPageAddress } from "./pagination";
+import { pageLinks, readPageAddress } from "./pagination";
 import { answerDecision, decisionNotice } from "./review-decisions";
 import { loadTagChoices, loadTagManagement } from "./review-tags";
 import { requireSession } from "./session";
@@ -111,22 +111,14 @@ export async function loadReviewQueue(context: Context) {
       ? loadTagManagement(context, headers, manage)
       : null,
   ]);
-  const links = pageLinks(context.url, address, listing);
+  const { last, ...pagination } = pageLinks(context.url, address, listing);
   // Deciding the last item of the last page comes back to a page past the end.
   if (listing.items.length === 0 && address.offset > 0) {
     // Only ever go to an earlier page, so a wrong total cannot redirect forever.
-    const { last } = links;
     const page = last !== null && last.page <= address.offset / address.page_size ? last.page : 1;
     // Not `last.href`, which leaves out the decision's outcome.
     return context.redirect(navigation.update({ page: page === 1 ? null : page }), 303);
   }
-  const pagination = {
-    prevHref: listing.prev && pageHref(context.url, listing.prev, address.page_size),
-    nextHref: listing.next && pageHref(context.url, listing.next, address.page_size),
-    pages: links.pages,
-    range: links.range,
-    position: links.position,
-  };
 
   // A failed decision posts to the address of the one before it, whose outcome is old news.
   const { done = "", failed = 0, mapped } = failure === null ? reviewRoute.read(context.url) : {};

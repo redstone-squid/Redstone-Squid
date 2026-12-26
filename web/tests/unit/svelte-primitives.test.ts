@@ -169,21 +169,19 @@ describe("navigation", () => {
   it("omits pagination for one page and disables missing directions", () => {
     render(Pagination, { labels });
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    render(Pagination, { nextHref: "/records?cursor=abc", range: "1–20 of 30", labels });
+    render(Pagination, { nextHref: "/records?cursor=abc", labels });
     const nav = screen.getByRole("navigation", { name: "Pages" });
     expect(within(nav).getByRole("link", { name: "Previous" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
     expect(within(nav).getByRole("link", { name: "Next" })).toHaveAttribute("rel", "next");
-    expect(nav).toHaveTextContent("1–20 of 30");
   });
 
   it("numbers pages and marks the current one", () => {
     render(Pagination, {
       prevHref: "/a",
       labels,
-      range: "21–40 of 60",
       pages: [
         { label: "1", href: "/a", name: "Page 1" },
         { label: "2", href: "/b", name: "Page 2", current: true },

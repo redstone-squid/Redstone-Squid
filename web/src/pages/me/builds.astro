@@ -164,7 +164,11 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
       </Button>
     )}
     {published.total > 0 && (
-      <Section id="published" title={m.accountBuildsPublished()}>
+      <Section
+        id="published"
+        title={m.accountBuildsPublished()}
+        description={m.buildsCount({ count: published.total })}
+      >
         <Layout pattern="stack" gap="md">
           <PortfolioList {builds} label={m.accountBuildsPublished()} />
           <Pagination

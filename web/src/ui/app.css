@@ -155,6 +155,15 @@
   }
 }
 
+/* A number input without the stepper arrows. */
+@utility no-spinner {
+  appearance: textfield;
+
+  &::-webkit-inner-spin-button {
+    appearance: none;
+  }
+}
+
 /*
  * Grows the clickable area to the touch target without changing how the element looks or
  * takes up space. The element must be positioned (`relative` or `absolute`); setting that here

@@ -15,7 +15,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   forms: { initialKiB: 212, completeKiB: 216 },
   patterns: { initialKiB: 228, completeKiB: 228 },
   chart: { initialKiB: 192, completeKiB: 236 },
-  catalogue: { initialKiB: 356, completeKiB: 416 },
+  catalogue: { initialKiB: 358, completeKiB: 416 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
