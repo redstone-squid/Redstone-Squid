@@ -47,7 +47,7 @@ class EventLedger[EventT = CausalEventSnapshot]:
     """
 
     def __init__(self, limit: int = 100) -> None:
-        if limit < 1:
+        if type(limit) is not int or limit < 1:
             message = "an event ledger needs room for at least one event"
             raise ValueError(message)
         self._events: deque[EventT] = deque(maxlen=limit)

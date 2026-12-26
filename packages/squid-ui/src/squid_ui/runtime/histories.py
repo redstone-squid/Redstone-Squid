@@ -290,7 +290,7 @@ class History:
     """
 
     def __init__(self, *, limit: int = 20) -> None:
-        if limit < 1:
+        if type(limit) is not int or limit < 1:
             message = "a history needs room for at least one entry"
             raise ValueError(message)
         self._signal = Signal()
