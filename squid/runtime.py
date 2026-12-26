@@ -8,6 +8,7 @@ can cancel them and wait for their cleanup before the process exits.
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Coroutine
 from contextlib import asynccontextmanager
@@ -449,7 +450,7 @@ class BackgroundTaskSupervisor:
 
     def is_healthy(self, required: Collection[str], *, max_age_seconds: float) -> bool:
         """Return whether every required job completed successfully within the allowed age."""
-        if max_age_seconds <= 0:
+        if not math.isfinite(max_age_seconds) or max_age_seconds <= 0:
             msg = "Background heartbeat age must be positive."
             raise ValueError(msg)
         now = Instant.now()
@@ -482,7 +483,7 @@ class BackgroundTaskSupervisor:
         update the heartbeat under `name`. By default the first run starts at once;
         set `run_immediately=False` to wait one interval first.
         """
-        if interval <= 0:
+        if not math.isfinite(interval) or interval <= 0:
             msg = "Periodic job interval must be positive."
             raise ValueError(msg)
         handle = JobHandle(name=name, scope=anyio.CancelScope(), finished=anyio.Event())
@@ -568,22 +569,16 @@ class BackgroundTaskSupervisor:
                         name,
                         extra={"squid.job.error_id": correlation, **captured()},
                     )
-                    add_counter("squid.background.job.runs", attributes={**attributes, "squid.outcome": "error"})
-                    record_histogram(
-                        "squid.background.job.duration",
-                        time.perf_counter() - started,
-                        attributes={**attributes, "squid.outcome": "error"},
-                    )
+                    outcome = "error"
                 else:
-                    succeeded_at = Instant.now()
-                    self._last_success[name] = succeeded_at
-                    add_counter("squid.background.job.runs", attributes={**attributes, "squid.outcome": "ok"})
-                    record_histogram(
-                        "squid.background.job.duration",
-                        time.perf_counter() - started,
-                        attributes={**attributes, "squid.outcome": "ok"},
-                    )
+                    outcome = "ok"
+                    self._last_success[name] = Instant.now()
                     record_gauge("squid.background.job.last_success", time.time(), attributes=attributes)
+                run_attributes = {**attributes, "squid.outcome": outcome}
+                add_counter("squid.background.job.runs", attributes=run_attributes)
+                record_histogram(
+                    "squid.background.job.duration", time.perf_counter() - started, attributes=run_attributes
+                )
             await _wait_for_wake(wake, interval)
 
     async def _capture(self, error: BaseException, *, name: str, correlation: str, context: ActingContext) -> None:
