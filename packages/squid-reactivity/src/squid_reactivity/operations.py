@@ -67,11 +67,10 @@ class _OperationDescriptor[OwnerT, ValueT, ProgressT]:
         self.loader = loader
         self.initial = initial
         self.public_name = loader.__name__
-        self._name = ""
+        self._name = f"__operation_definition_{id(self)}"
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.public_name = name
-        self._name = f"__operation_definition_{name}"
 
     @overload
     def __get__(self, instance: None, owner: type | None = None) -> _OperationDescriptor[OwnerT, ValueT, ProgressT]: ...

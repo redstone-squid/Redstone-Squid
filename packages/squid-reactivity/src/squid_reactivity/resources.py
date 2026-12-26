@@ -685,17 +685,15 @@ class AtomicResource[ValueT](Resource[ValueT]):
 class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
     """Bind a loader to a separate resource on each model instance."""
 
-    _reactive_resource_descriptor = True
     _kind: type[Resource[Any]] = Resource
 
     def __init__(self, loader: Callable[[OwnerT], Awaitable[ValueT]]) -> None:
         self.loader = loader
         self.public_name = loader.__name__
-        self._name = ""
+        self._name = f"__resource_{id(self)}"
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.public_name = name
-        self._name = f"__resource_{name}"
 
     @overload
     def __get__(self, instance: None, owner: type | None = None) -> _ResourceDescriptor[OwnerT, ValueT]: ...

@@ -62,11 +62,12 @@ class _Computed:
 
     def __init__(self, function: Callable[[Any], Any]) -> None:
         self._function = function
-        self._name = f"__computed_{function.__name__}"
+        # A computed can read its base implementation through super(). Each
+        # descriptor needs its own cache even when their public names match.
+        self._name = f"__computed_{id(self)}"
         self._label = function.__name__
 
     def __set_name__(self, owner: type, name: str) -> None:
-        self._name = f"__computed_{name}"
         self._label = f"{owner.__name__}.{name}"
 
     def __get__(self, instance: ReactiveStateOwner | None, owner: type | None = None) -> Any:

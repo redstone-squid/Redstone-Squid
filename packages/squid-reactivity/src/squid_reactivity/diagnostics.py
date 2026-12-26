@@ -131,7 +131,7 @@ def inspect_model(owner: ReactiveStateOwner) -> ModelSnapshot:
             id(cell), int(cell.validated_version()), descriptor.is_set(owner), descriptor.opaque, cell.target_id
         )
     computed: dict[str, ComputedReport] = {}
-    for name, descriptor in _descriptors(type(owner), _Computed):
+    for name, descriptor in _descriptors(type(owner), _Computed).items():
         node = descriptor.node(owner)
         cache = node.current_cache()
         computed[name] = ComputedReport(id(node), cache.settled, cache.version, tuple(map(id, cache.inputs.sources)))

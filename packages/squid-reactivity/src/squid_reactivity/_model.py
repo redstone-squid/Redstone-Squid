@@ -7,7 +7,7 @@ subscribers and call the model's on_state_commit() once for the changed fields.
 """
 
 import functools
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from typing import Any, ClassVar, Self, overload, override
 
@@ -55,7 +55,7 @@ class Reactive(ReactiveStateOwner):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        declared = dict(_descriptors(cls, _State))
+        declared = _descriptors(cls, _State)
         cls._state_descriptors = declared
         cls._field_order = {name: index for index, name in enumerate(declared)}
         cls._opaque_state = tuple((name, descriptor) for name, descriptor in declared.items() if descriptor.opaque)
@@ -422,21 +422,18 @@ def _checked_init(
     return __init__
 
 
-def _descriptors[DescriptorT](cls: type, kind: type[DescriptorT]) -> Iterator[tuple[str, DescriptorT]]:
-    """Visit declarations base-first, including overrides from derived classes.
-
-    Callers that build dictionaries by name keep the most derived declaration.
-    """
+def _descriptors[DescriptorT](cls: type, kind: type[DescriptorT]) -> dict[str, DescriptorT]:
+    """Keep declarations in base-first order, resolving overrides before filtering by kind."""
+    declarations: dict[str, object] = {}
     for base in reversed(cls.__mro__):
-        for name, descriptor in vars(base).items():
-            if isinstance(descriptor, kind):
-                yield name, descriptor
+        declarations.update(vars(base))
+    return {name: value for name, value in declarations.items() if isinstance(value, kind)}
 
 
 def _state_fields(owner: ReactiveStateOwner) -> dict[str, _State[Any]]:
     if isinstance(owner, Reactive):
         return type(owner)._state_descriptors
-    return dict(_descriptors(type(owner), _State))
+    return _descriptors(type(owner), _State)
 
 
 def _frozen(value: Any) -> Any:
