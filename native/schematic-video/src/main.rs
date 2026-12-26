@@ -663,10 +663,8 @@ fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-/// Quiet placement (no settle), record, click, run. Returns the initial world
-/// and the change log, both as descriptor strings.
-/// One item entity's life for the renderer: its block id and a per-tick
-/// position track (`None` once removed).
+/// An entity and its per-tick positions. Captures hold the last known
+/// position through gaps. Simulation can also mark an entity as removed.
 struct ItemTrack {
     /// The entity type, e.g. `minecraft:furnace_minecart`; `minecraft:item`
     /// for a dropped item, whose id is then in `item`.
@@ -702,7 +700,10 @@ fn parse_entity_log(path: &str, ticks: u64) -> Vec<ItemTrack> {
             continue;
         };
         let Some(kind) = parts.next() else { continue };
-        let Some(pos_text) = line.split("pos=(").nth(1).and_then(|v| v.split(')').next()) else {
+        let Some((_, rest)) = line.split_once("pos=(") else {
+            continue;
+        };
+        let Some((pos_text, _)) = rest.split_once(')') else {
             continue;
         };
         let mut coords = pos_text.split(',').map(|value| value.trim().parse::<f64>());
