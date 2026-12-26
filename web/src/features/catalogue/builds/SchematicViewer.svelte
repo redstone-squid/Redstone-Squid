@@ -1,9 +1,12 @@
 <script lang="ts">
   import Box from "@lucide/svelte/icons/box";
+  import Maximize from "@lucide/svelte/icons/maximize";
+  import Minimize from "@lucide/svelte/icons/minimize";
   import type { SchematicViewer } from "@openschematic/renderer";
   import { onDestroy, onMount, tick } from "svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
   import Text from "@/ui/content/Text.svelte";
   import Image from "@/ui/data/Image.svelte";
@@ -32,6 +35,9 @@
   let status = $state<"closed" | "loading" | "ready" | "failed">("closed");
   let hydrated = $state(false);
   let canvas = $state<HTMLCanvasElement>();
+  let frame = $state<HTMLElement>();
+  let fullscreenElement = $state<Element | null>(null);
+  const fullscreen = $derived(frame !== undefined && fullscreenElement === frame);
   let viewer: SchematicViewer | undefined;
   onMount(() => (hydrated = true));
   onDestroy(close);
@@ -87,6 +93,12 @@
     canvas?.focus({ preventScroll: true });
   }
 
+  async function toggleFullscreen(): Promise<void> {
+    // The keys should work straight away, without a click on the view first.
+    focusCanvas();
+    await (fullscreen ? document.exitFullscreen() : frame?.requestFullscreen());
+  }
+
   /** The element's background, whatever color space its theme uses, as 0 to 1 RGBA. */
   function backgroundOf(element: Element): [number, number, number, number] {
     const context = new OffscreenCanvas(1, 1).getContext("2d");
@@ -99,9 +111,13 @@
 
   function fail(): void {
     close();
+    // The message and retry button are outside the frame.
+    if (fullscreen) void document.exitFullscreen();
     status = "failed";
   }
 </script>
+
+<svelte:document bind:fullscreenElement />
 
 <Layout gap="sm">
   {#if status === "closed"}
@@ -115,7 +131,8 @@
   {:else}
     <!-- eslint-disable svelte/no-inline-styles -- the frame's ratio is a shared constant -->
     <div
-      class="relative overflow-hidden rounded-md bg-surface-muted"
+      bind:this={frame}
+      class={cn("relative overflow-hidden bg-surface-muted", !fullscreen && "rounded-md")}
       style:aspect-ratio="{PREVIEW_FRAME.width} / {PREVIEW_FRAME.height}"
     >
       <!-- eslint-enable svelte/no-inline-styles -->
@@ -126,7 +143,8 @@
         <canvas
           bind:this={canvas}
           class={cn(
-            "absolute inset-0 size-full rounded-md -outline-offset-2",
+            "absolute inset-0 size-full -outline-offset-2",
+            !fullscreen && "rounded-md",
             status !== "ready" && "invisible",
           )}
           tabindex="0"
@@ -136,6 +154,17 @@
           data-own-keys
           onpointerdown={focusCanvas}
         ></canvas>
+      {/if}
+      <!-- Some phones only let videos fill the screen. -->
+      {#if status === "ready" && document.fullscreenEnabled}
+        <div class="absolute top-2 right-2">
+          <IconButton
+            label={fullscreen ? m.schematicViewerExitFullscreen() : m.schematicViewerFullscreen()}
+            icon={fullscreen ? Minimize : Maximize}
+            size="sm"
+            onclick={toggleFullscreen}
+          />
+        </div>
       {/if}
       {#if status === "loading"}
         <div class="absolute inset-0 grid place-items-center">

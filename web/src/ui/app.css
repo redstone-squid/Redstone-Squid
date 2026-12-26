@@ -354,6 +354,10 @@
     /* Reserve the scrollbar's space so pages do not shift sideways when they start to scroll. */
     scrollbar-gutter: stable;
   }
+  /* The reserved space would otherwise stay as a strip beside a full screen element. */
+  :root:has(:fullscreen) {
+    scrollbar-gutter: auto;
+  }
   body {
     line-height: 1.55;
   }
