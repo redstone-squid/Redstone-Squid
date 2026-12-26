@@ -114,46 +114,6 @@ class Palette:
         }[tone]
 
 
-class PaletteRegistry:
-    """Named palette choices for future planning and mount construction."""
-
-    def __init__(self, palettes: Mapping[str, Palette], *, default: str) -> None:
-        self._palettes = dict(palettes)
-        self._validate_name(default)
-        if default not in self._palettes:
-            message = f"default palette {default!r} is not registered"
-            raise KeyError(message)
-        self._default = default
-
-    def register(self, name: str, palette: Palette) -> None:
-        """Register or replace one named palette."""
-        self._validate_name(name)
-        self._palettes[name] = palette
-
-    def resolve(self, name: str | None = None) -> Palette:
-        """Resolve a named palette, or the current default when omitted."""
-        selected = self._default if name is None else name
-        try:
-            return self._palettes[selected]
-        except KeyError:
-            message = f"unknown palette {selected!r}"
-            raise KeyError(message) from None
-
-    def set_default(self, name: str) -> None:
-        """Select the registered palette used by an unnamed resolution."""
-        self._validate_name(name)
-        if name not in self._palettes:
-            message = f"unknown palette {name!r}"
-            raise KeyError(message)
-        self._default = name
-
-    @staticmethod
-    def _validate_name(name: str) -> None:
-        if not name:
-            message = "palette names must not be empty"
-            raise ValueError(message)
-
-
 DEFAULT_PALETTE = Palette()
 
 __all__ = [
@@ -163,7 +123,6 @@ __all__ = [
     "AccentDefault",
     "AccentRole",
     "Palette",
-    "PaletteRegistry",
     "Role",
     "Tone",
 ]

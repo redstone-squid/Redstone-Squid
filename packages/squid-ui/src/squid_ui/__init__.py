@@ -178,7 +178,7 @@ from squid_ui.layout import (
     region_ref,
 )
 from squid_ui.pages import PageEvent, RoutedPage
-from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, PaletteRegistry, Role
+from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, Role
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
 from squid_ui.rules import Offered, Rule, defaults, offer, offered, show, show_text, styled
@@ -241,7 +241,6 @@ __all__ = [
     "PageCoordinate",
     "PageEvent",
     "Palette",
-    "PaletteRegistry",
     "PressEvent",
     "Reactive",
     "Recording",

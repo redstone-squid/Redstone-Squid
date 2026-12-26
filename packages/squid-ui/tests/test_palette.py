@@ -1,18 +1,7 @@
-"""Named palette selection."""
+"""Palette overrides for user-defined roles."""
 
 import squid_ui as ui
-from squid_ui import Palette, PaletteRegistry
 from squid_ui.planning.structure import resolve_accent
-
-
-def test_registry_copies_its_input_and_resolves_the_default() -> None:
-    original = Palette(brand=0x111111)
-    source = {"first": original}
-    registry = PaletteRegistry(source, default="first")
-
-    source["first"] = Palette(brand=0x222222)
-
-    assert registry.resolve() is original
 
 
 def test_custom_roles_resolve_overrides_fallbacks_and_explicit_absence() -> None:

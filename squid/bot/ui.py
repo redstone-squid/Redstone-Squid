@@ -7,7 +7,6 @@ the layout and handle delivery, using the caller's render-time localization.
 """
 
 from collections.abc import Sequence
-from enum import IntEnum
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
@@ -19,36 +18,11 @@ from squid_ui.ext.discord import MessageRootDefaults, Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
 
-
-class DiscordColour(IntEnum):
-    """Exact Discord house colours used where a semantic palette tone is insufficient."""
-
-    RED = 0xF04747
-    YELLOW = 0xFAA61A
-    GREEN = 0x43B581
-    BLUE = 0x5865F2
-    GREY = 0x4F545C
-
-
-DISCORD_RED = DiscordColour.RED
-DISCORD_YELLOW = DiscordColour.YELLOW
-DISCORD_GREEN = DiscordColour.GREEN
-DISCORD_BLUE = DiscordColour.BLUE
-DISCORD_GREY = DiscordColour.GREY
-
 __all__ = [
     "CHROME",
-    "DISCORD_BLUE",
-    "DISCORD_GREEN",
-    "DISCORD_GREY",
-    "DISCORD_RED",
-    "DISCORD_YELLOW",
     "HOST_DEFAULTS",
-    "PALETTES",
-    "DiscordColour",
     "card_node",
     "error_node",
-    "info_node",
     "render_payload",
     "text_node",
     "tr",
@@ -57,20 +31,19 @@ __all__ = [
     "user_markdown_paragraph",
 ]
 
-
-PALETTES = ui.PaletteRegistry(
-    {
-        "squid": ui.Palette(
-            brand=DISCORD_BLUE,
-            neutral=DISCORD_GREY,
-            info=DISCORD_BLUE,
-            success=DISCORD_GREEN,
-            warning=DISCORD_YELLOW,
-            danger=DISCORD_RED,
-        )
-    },
-    default="squid",
+HOST_DEFAULTS = MessageRootDefaults(
+    chrome=CHROME,
+    palette=ui.Palette(
+        brand=0x5865F2,
+        neutral=0x4F545C,
+        info=0x5865F2,
+        success=0x43B581,
+        warning=0xFAA61A,
+        danger=0xF04747,
+    ),
+    presentation_variables=(display_baseline,),
 )
+"""Shared chrome and palette defaults. `sd.install` supplies runtime services and challenge handling."""
 
 
 def render_payload(
@@ -86,7 +59,7 @@ def render_payload(
         nodes,
         chrome=CHROME,
         localization=localization or current_localization(),
-        palette=PALETTES.resolve(),
+        palette=HOST_DEFAULTS.palette,
         strict=strict,
         composition=composition,
         reservation=reservation,
@@ -116,12 +89,6 @@ def truncate_display_text(content: str, limit: int) -> str:
     if limit <= 1:
         return "\u2026"[:limit]
     return content[: limit - 1].rstrip() + "\u2026"
-
-
-HOST_DEFAULTS = MessageRootDefaults(
-    chrome=CHROME, palette=PALETTES.resolve(), presentation_variables=(display_baseline,)
-)
-"""Shared chrome and palette defaults; `sd.install` supplies runtime services and challenge handling."""
 
 
 def card_node(
@@ -166,8 +133,3 @@ def error_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.Layout
         Text(t":x: {description or ''}"),
         accent_colour=ui.Tone.DANGER,
     )
-
-
-def info_node(title: ui.TextLike, description: ui.TextLike | None) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Build an informational card for composition inside a component render."""
-    return card_node(title, description, accent_colour=ui.Tone.SUCCESS)
