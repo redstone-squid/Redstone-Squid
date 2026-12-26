@@ -5491,7 +5491,7 @@ export type SchematicFormat = 'litematic' | 'schem' | 'schematic' | 'nbt' | 'mcs
  *
  * Terms a submitter may publish a schematic under.
  */
-export type SchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0' | 'all_rights_reserved';
+export type SchematicLicense = 'cc_by_4_0' | 'cc_by_nc_4_0' | 'cc0_1_0' | 'all_rights_reserved';
 
 /**
  * SchematicMetrics
@@ -6093,7 +6093,7 @@ export type SubmissionOrigin = 'discord' | 'web' | 'cli' | 'paper' | 'fabric';
  *
  * Licenses offered by the pinned submission manifest.
  */
-export type SubmissionSchematicLicense = 'cc0_1_0' | 'cc_by_4_0' | 'cc_by_sa_4_0' | 'cc_by_nd_4_0' | 'cc_by_nc_4_0' | 'cc_by_nc_sa_4_0' | 'cc_by_nc_nd_4_0' | 'all_rights_reserved';
+export type SubmissionSchematicLicense = 'cc_by_4_0' | 'cc_by_nc_4_0' | 'cc0_1_0' | 'all_rights_reserved';
 
 /**
  * SubmissionSchematicVisibility

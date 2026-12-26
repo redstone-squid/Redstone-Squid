@@ -173,7 +173,7 @@ def test_publication_requires_rights_and_no_content_rewriting() -> None:
     with pytest.raises(DataIntegrityError, match="license and rights"):
         SchematicPublication(visibility=SchematicVisibility.PUBLIC_DOWNLOAD)
     assert original_publication(public=True).is_public_downloadable is True
-    assert SchematicLicense.CC_BY_NC_SA_4_0.uri == "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    assert SchematicLicense.CC_BY_NC_4_0.uri == "https://creativecommons.org/licenses/by-nc/4.0/"
     assert (
         SchematicPublication(
             visibility=SchematicVisibility.PUBLIC_DOWNLOAD,

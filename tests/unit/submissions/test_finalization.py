@@ -396,7 +396,7 @@ async def test_server_validated_artifact_identity_reaches_target_payload() -> No
 async def test_public_license_and_rights_are_retained() -> None:
     answers = _answers() | {
         "schematic_visibility": "public_download",
-        "schematic_license": "cc_by_sa_4_0",
+        "schematic_license": "cc_by_nc_4_0",
         "rights_attestation": True,
     }
     _, jobs = await _submit(
@@ -410,7 +410,7 @@ async def test_public_license_and_rights_are_retained() -> None:
 
     assert jobs.enqueued is not None
     assert jobs.enqueued.schematic_policy.license is not None
-    assert jobs.enqueued.schematic_policy.license.value == "cc_by_sa_4_0"
+    assert jobs.enqueued.schematic_policy.license.value == "cc_by_nc_4_0"
     assert jobs.enqueued.schematic_policy.rights_attested is True
 
 

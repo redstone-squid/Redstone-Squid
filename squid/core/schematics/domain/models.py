@@ -57,35 +57,36 @@ class SchematicVisibility(StrEnum):
 class SchematicLicense(StrEnum):
     """Terms a submitter may publish a schematic under."""
 
-    CC0_1_0 = "cc0_1_0"
     CC_BY_4_0 = "cc_by_4_0"
-    CC_BY_SA_4_0 = "cc_by_sa_4_0"
-    CC_BY_ND_4_0 = "cc_by_nd_4_0"
     CC_BY_NC_4_0 = "cc_by_nc_4_0"
-    CC_BY_NC_SA_4_0 = "cc_by_nc_sa_4_0"
-    CC_BY_NC_ND_4_0 = "cc_by_nc_nd_4_0"
+    CC0_1_0 = "cc0_1_0"
     ALL_RIGHTS_RESERVED = "all_rights_reserved"
     """Anyone can view and download the file here, but gets no license to share or change it."""
 
     @property
     def label(self) -> Text:
         match self:
-            case SchematicLicense.CC0_1_0:
-                return tr(t"submissions-application-forms-cc = CC0 1.0")
             case SchematicLicense.CC_BY_4_0:
                 return tr(t"submissions-application-forms-cc-by = CC BY 4.0")
-            case SchematicLicense.CC_BY_SA_4_0:
-                return tr(t"submissions-cc-by-sa = CC BY-SA 4.0")
-            case SchematicLicense.CC_BY_ND_4_0:
-                return tr(t"submissions-cc-by-nd = CC BY-ND 4.0")
             case SchematicLicense.CC_BY_NC_4_0:
                 return tr(t"submissions-cc-by-nc = CC BY-NC 4.0")
-            case SchematicLicense.CC_BY_NC_SA_4_0:
-                return tr(t"submissions-cc-by-nc-sa = CC BY-NC-SA 4.0")
-            case SchematicLicense.CC_BY_NC_ND_4_0:
-                return tr(t"submissions-cc-by-nc-nd = CC BY-NC-ND 4.0")
+            case SchematicLicense.CC0_1_0:
+                return tr(t"submissions-application-forms-cc = CC0 1.0")
             case SchematicLicense.ALL_RIGHTS_RESERVED:
                 return tr(t"schematics-all-rights-reserved = All rights reserved")
+
+    @property
+    def choice_label(self) -> Text:
+        """Return what the license allows in plain words, followed by its name."""
+        match self:
+            case SchematicLicense.CC_BY_4_0:
+                return tr(t"schematics-license-credit = Anyone can use it, with credit (CC BY 4.0)")
+            case SchematicLicense.CC_BY_NC_4_0:
+                return tr(t"schematics-license-non-commercial = Non-commercial use only, with credit (CC BY-NC 4.0)")
+            case SchematicLicense.CC0_1_0:
+                return tr(t"schematics-license-no-credit = Anyone can use it, no credit needed (CC0 1.0)")
+            case SchematicLicense.ALL_RIGHTS_RESERVED:
+                return tr(t"schematics-license-reserved = View and download only (All rights reserved)")
 
     @property
     def uri(self) -> str | None:

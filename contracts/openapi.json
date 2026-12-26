@@ -86106,13 +86106,9 @@
       "SchematicLicense": {
         "type": "string",
         "enum": [
-          "cc0_1_0",
           "cc_by_4_0",
-          "cc_by_sa_4_0",
-          "cc_by_nd_4_0",
           "cc_by_nc_4_0",
-          "cc_by_nc_sa_4_0",
-          "cc_by_nc_nd_4_0",
+          "cc0_1_0",
           "all_rights_reserved"
         ],
         "title": "SchematicLicense",
@@ -88243,13 +88239,9 @@
       "SubmissionSchematicLicense": {
         "type": "string",
         "enum": [
-          "cc0_1_0",
           "cc_by_4_0",
-          "cc_by_sa_4_0",
-          "cc_by_nd_4_0",
           "cc_by_nc_4_0",
-          "cc_by_nc_sa_4_0",
-          "cc_by_nc_nd_4_0",
+          "cc0_1_0",
           "all_rights_reserved"
         ],
         "title": "SubmissionSchematicLicense",

@@ -2,6 +2,7 @@
   import type { SchematicSharingSummary, SubmissionSchematicLicense } from "@/generated/types.gen";
   import type { SharingPlan } from "./edit-changes.svelte";
   import * as m from "@/locales/messages.gen";
+  import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
   import Link from "@/ui/content/Link.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
@@ -33,7 +34,7 @@
 
   const name = $derived(m.draftSchematicNumber({ id: schematic.id }));
   const licenseName = $derived(
-    licenses.find((option) => option.value === schematic.license)?.label ?? "",
+    schematic.license === null ? "" : schematicLicenseLabel(schematic.license),
   );
   const status = $derived(
     schematic.sharing === "public"

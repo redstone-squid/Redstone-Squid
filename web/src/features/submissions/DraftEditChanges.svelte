@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { SubmissionSchematicLicense } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
+  import { schematicLicenseLabel } from "@/locales/vocabulary.gen";
   import Diff from "@/ui/data/Diff.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -21,14 +23,10 @@
 
   const planned = $derived(changes.planned);
   const removed = $derived(changes.media.filter((item) => item.status === "removed"));
-  const licenseLabel = (license: string | null) =>
-    license == null
+  const licenseLabel = (license: SubmissionSchematicLicense | null) =>
+    license === null
       ? m.draftSchematicReviewers()
-      : m.draftSchematicPublic({
-          license:
-            changes.licenseField?.options.find((option) => option.value === license)?.label ??
-            license,
-        });
+      : m.draftSchematicPublic({ license: schematicLicenseLabel(license) });
   const diff = $derived.by(() => {
     const rows = [...answers];
     if (category) rows.unshift({ label: m.draftCategory(), ...category, kind: "changed" });

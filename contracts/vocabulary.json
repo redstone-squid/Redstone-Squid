@@ -79,13 +79,9 @@
       "fabric": "Fabric mod"
     },
     "schematic_license": {
-      "cc0_1_0": "CC0 1.0",
       "cc_by_4_0": "CC BY 4.0",
-      "cc_by_sa_4_0": "CC BY-SA 4.0",
-      "cc_by_nd_4_0": "CC BY-ND 4.0",
       "cc_by_nc_4_0": "CC BY-NC 4.0",
-      "cc_by_nc_sa_4_0": "CC BY-NC-SA 4.0",
-      "cc_by_nc_nd_4_0": "CC BY-NC-ND 4.0",
+      "cc0_1_0": "CC0 1.0",
       "all_rights_reserved": "All rights reserved"
     },
     "search_build_kind": {
@@ -292,13 +288,9 @@
       "fabric": "Fabric 模组"
     },
     "schematic_license": {
-      "cc0_1_0": "CC0 1.0",
       "cc_by_4_0": "CC BY 4.0",
-      "cc_by_sa_4_0": "CC BY-SA 4.0",
-      "cc_by_nd_4_0": "CC BY-ND 4.0",
       "cc_by_nc_4_0": "CC BY-NC 4.0",
-      "cc_by_nc_sa_4_0": "CC BY-NC-SA 4.0",
-      "cc_by_nc_nd_4_0": "CC BY-NC-ND 4.0",
+      "cc0_1_0": "CC0 1.0",
       "all_rights_reserved": "保留所有权利"
     },
     "search_build_kind": {

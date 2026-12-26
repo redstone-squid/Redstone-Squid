@@ -5109,6 +5109,14 @@ schematics-file-not-readable = The file is not a readable Minecraft schematic.
 
 schematics-input-coordinate-gave = The input coordinate you gave is not a lever or button in this schematic.
 
+schematics-license-credit = Anyone can use it, with credit (CC BY 4.0)
+
+schematics-license-no-credit = Anyone can use it, no credit needed (CC0 1.0)
+
+schematics-license-non-commercial = Non-commercial use only, with credit (CC BY-NC 4.0)
+
+schematics-license-reserved = View and download only (All rights reserved)
+
 schematics-max-attempts-positive = Render max_attempts must be positive.
 
 schematics-pick-coordinates-listed = Pick one of the coordinates listed below.
@@ -5510,14 +5518,6 @@ submissions-category-blank-label = category { $category } has a blank label
 submissions-category-duplicates-common = category { $category_code } duplicates common fields: { $fields }
 
 submissions-cc-by-nc = CC BY-NC 4.0
-
-submissions-cc-by-nc-nd = CC BY-NC-ND 4.0
-
-submissions-cc-by-nc-sa = CC BY-NC-SA 4.0
-
-submissions-cc-by-nd = CC BY-ND 4.0
-
-submissions-cc-by-sa = CC BY-SA 4.0
 
 submissions-choice-characters-without = choice values must be 1-120 characters without surrounding whitespace
 

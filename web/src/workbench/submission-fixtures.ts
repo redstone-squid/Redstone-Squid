@@ -424,7 +424,7 @@ const approximately = (id: string, label: string) => field(id, label, "boolean",
 export function doorManifest(locale: Locale): FormManifestResponse {
   return {
     schema_id: "squid.build-submission",
-    revision: 27,
+    revision: 28,
     minimum_protocol: 1,
     maximum_protocol: 1,
     common_sections: [
@@ -528,11 +528,24 @@ export function doorManifest(locale: Locale): FormManifestResponse {
             required: true,
             help_text: m.storyDraftLicenseHelp(locale),
             options: [
-              { value: "cc0_1_0", label: "CC0 1.0", value_type: null },
-              { value: "cc_by_4_0", label: "CC BY 4.0", value_type: null },
+              {
+                value: "cc_by_4_0",
+                label: m.storyDraftLicenseCredit(locale),
+                value_type: null,
+              },
+              {
+                value: "cc_by_nc_4_0",
+                label: m.storyDraftLicenseNonCommercial(locale),
+                value_type: null,
+              },
+              {
+                value: "cc0_1_0",
+                label: m.storyDraftLicenseNoCredit(locale),
+                value_type: null,
+              },
               {
                 value: "all_rights_reserved",
-                label: m.storyDraftAllRightsReserved(locale),
+                label: m.storyDraftLicenseReserved(locale),
                 value_type: null,
               },
             ],
@@ -629,7 +642,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     viewer: { role: "owner", can_edit: true, can_discard: true },
     id: "story-draft",
     schema_id: "squid.build-submission",
-    schema_revision: 27,
+    schema_revision: 28,
     category: "door",
     revision: 3,
     status: "editing",

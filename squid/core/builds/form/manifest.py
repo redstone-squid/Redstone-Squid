@@ -51,7 +51,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 27
+CURRENT_SUBMISSION_SCHEMA_REVISION = 28
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -315,7 +315,7 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             control=ControlKind.CHOICE,
             value_kind=ValueKind.STRING,
             required=True,
-            options=tuple(ChoiceOption(license.value, localize(license.label)) for license in SchematicLicense),
+            options=tuple(ChoiceOption(license.value, localize(license.choice_label)) for license in SchematicLicense),
             visible_when=VisibilityRule("schematic_visibility", VisibilityOperator.EQUALS, "public_download"),
             purposes=_SUBMIT_ONLY,
         ),

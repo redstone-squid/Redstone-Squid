@@ -47,13 +47,9 @@ class SubmissionSchematicVisibility(StrEnum):
 class SubmissionSchematicLicense(StrEnum):
     """Licenses offered by the pinned submission manifest."""
 
-    CC0_1_0 = "cc0_1_0"
     CC_BY_4_0 = "cc_by_4_0"
-    CC_BY_SA_4_0 = "cc_by_sa_4_0"
-    CC_BY_ND_4_0 = "cc_by_nd_4_0"
     CC_BY_NC_4_0 = "cc_by_nc_4_0"
-    CC_BY_NC_SA_4_0 = "cc_by_nc_sa_4_0"
-    CC_BY_NC_ND_4_0 = "cc_by_nc_nd_4_0"
+    CC0_1_0 = "cc0_1_0"
     ALL_RIGHTS_RESERVED = "all_rights_reserved"
 
 
