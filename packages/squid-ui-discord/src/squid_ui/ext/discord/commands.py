@@ -40,7 +40,7 @@ from squid_ui.interactions.forms import FormSpec
 from squid_ui.runtime.definition import Component
 
 type CommandText = str | app_commands.locale_str | Text
-type DeferPolicy = Deferral | Callable[[Request[Any, Any]], Deferral]
+type DeferPolicy = Deferral | Callable[[Request[Any, Any], Mapping[str, object]], Deferral]
 """The audience to acknowledge a command with, or a function choosing it from the request."""
 
 
@@ -387,7 +387,7 @@ async def _dispatch(
     policy = _group_policy(req).overlay(own)
     # Acknowledge first: entering the host's scope may wait on its database.
     if policy.defer is not None:
-        await req.defer(policy.defer(req) if callable(policy.defer) else policy.defer)
+        await req.defer(policy.defer(req, kwargs) if callable(policy.defer) else policy.defer)
     scope = req.runtime.defaults.interaction_scope
     async with nullcontext() if scope is None else scope(req):
         injected = [*args]
@@ -425,7 +425,8 @@ def command(
     """Build an app command whose source parameter receives a Request.
 
     ``defer`` acknowledges before the handler runs, and may be a function choosing the
-    audience from the request. ``pending`` shows a card and replaces it with the returned
+    audience from the request and handler keyword arguments. Slash options use their
+    Python names. ``pending`` shows a card and replaces it with the returned
     document; the handler must return document content or None, which leaves the card
     visible. Both policies inherit from an enclosing Group.
     Names and descriptions accept Fluent messages directly. ``options`` groups metadata by

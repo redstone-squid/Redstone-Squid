@@ -1,8 +1,9 @@
 """Discord commands for build search, browsing, editing, and submission."""
 
 import asyncio
+from collections.abc import Mapping
 from enum import StrEnum
-from typing import TYPE_CHECKING, Self, override
+from typing import TYPE_CHECKING, Any, Self, override
 
 import discord
 from discord.ext import commands
@@ -41,7 +42,7 @@ from squid.core.builds.domain import DoorOrientationLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.search.domain import SearchMode, SearchScope
 from squid_i18n import md_tr, tr
-from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request
+from squid_ui.ext.discord import Choice, Cog, CommandResult, Deferral, Option, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -52,6 +53,25 @@ class SearchModeChoice(StrEnum):
 
     keyword = "keyword"
     smart = "smart"
+
+
+def _search_audience(request: Request[Any, Any], options: Mapping[str, object]) -> Deferral:
+    """A user-installed app can share results only with explicit consent and channel permission."""
+    interaction = request.interaction
+    private = options.get("private")
+    if interaction is None or not user_install_only(interaction):
+        return "private" if private else "public"
+    if private is not False:
+        return "private"
+    if interaction.guild_id is None:
+        return "public"
+    permissions = interaction.permissions
+    can_send = (
+        permissions.send_messages_in_threads
+        if isinstance(interaction.channel, discord.Thread)
+        else permissions.send_messages
+    )
+    return "public" if permissions.use_external_apps and can_send else "private"
 
 
 class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
@@ -79,6 +99,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-search-name = search"),
+        defer=_search_audience,
         description=tr(t"command-search-help = Search builds, records, and tags"),
         options={
             "private": Option(
@@ -133,19 +154,6 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         query: str,
     ) -> BuildBrowseScreen | SearchScreen | None:
         """Search records, builds, patterns, and restrictions using text and field filters."""
-        interaction = request.interaction
-        if interaction is not None and user_install_only(interaction):
-            # External apps can only share when both the user and channel allow it.
-            private = private is not False
-            if interaction.guild_id is not None:
-                permissions = interaction.permissions
-                can_send = (
-                    permissions.send_messages_in_threads
-                    if isinstance(interaction.channel, discord.Thread)
-                    else permissions.send_messages
-                )
-                private = private or not (permissions.use_external_apps and can_send)
-        await request.defer("private" if private else "public")
         return await open_search(
             request,
             scope=scope,
@@ -207,6 +215,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @sd.command(
         name=tr(t"command-builds-name = builds"),
+        defer=installation_audience,
         description=tr(t"command-build-browse-help = Browse builds and the records they hold."),
         options={
             "private": Option(
@@ -226,7 +235,6 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self, request: Request[Self, BotT], build_id: int | None = None, private: bool = False
     ) -> CommandResult:
         """Browse builds and the records they hold."""
-        await request.defer("private" if private or user_install_only(request.interaction) else "public")
         if build_id is None:
             return await BuildBrowseScreen.open_index(request)
         return await BuildBrowseScreen.open_detail(request, build_id=build_id)

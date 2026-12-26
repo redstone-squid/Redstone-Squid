@@ -1,7 +1,7 @@
 """Resolve Discord identities and membership into application actors."""
 
 from collections import OrderedDict
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -73,9 +73,9 @@ def user_install_only(interaction: discord.Interaction[Any] | None) -> bool:
     return interaction.context.private_channel or interaction.is_user_integration()
 
 
-def installation_audience(request: Request[Any, Any]) -> Deferral:
-    """Answer publicly where the server added the bot, and privately where only the user did."""
-    return "private" if user_install_only(request.interaction) else "public"
+def installation_audience(request: Request[Any, Any], options: Mapping[str, object]) -> Deferral:
+    """Use a private reply for user-only installations or an explicit private request."""
+    return "private" if options.get("private") or user_install_only(request.interaction) else "public"
 
 
 def invocation_context() -> ActingContext:
