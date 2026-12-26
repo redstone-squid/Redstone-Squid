@@ -58,8 +58,10 @@ export function pageLinks(
 ) {
   const { offset, page_size } = address;
   const current = offset / page_size + 1;
-  const last =
-    listing.pages ?? Math.min(Math.ceil(listing.total / page_size), maxOffset / page_size + 1);
+  const last = Math.min(
+    listing.pages ?? Math.ceil(listing.total / page_size),
+    Math.floor(maxOffset / page_size) + 1,
+  );
   const first = (listing.start ?? offset) + 1;
   const numbers = [...new Set([1, current - 1, current, current + 1, last])]
     .filter((page) => page >= 1 && page <= last)
