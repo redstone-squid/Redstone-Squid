@@ -81,6 +81,11 @@ const views = [
     : []),
 ];
 const label = tabs[tab].label();
+// Issues come one to a page, so their pager goes above, where it stays put between issues.
+const pager = {
+  ...page.pagination,
+  labels: { nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() },
+};
 const title = m.submissionReviewQueue();
 ---
 
@@ -129,6 +134,7 @@ const title = m.submissionReviewQueue();
           canReassign={page.canReassign}
         />
       )}
+      {listing.tab === "issues" && <Pagination {...pager} />}
       {listing.items.length === 0 ? (
         <EmptyState
           title={
@@ -204,10 +210,7 @@ const title = m.submissionReviewQueue();
           canReject={page.can.rejectClaims}
         />
       )}
-      <Pagination
-        {...page.pagination}
-        labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-      />
+      {listing.tab !== "issues" && <Pagination {...pager} />}
     </Layout>
   </Layout>
 </CatalogueLayout>
