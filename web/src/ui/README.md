@@ -27,6 +27,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Two or three facts of one kind, such as count and version | `content/MetaList`; facts with other roles go elsewhere                                                              |
 | Icons                                                     | `content/Icon` wrapping a lucide icon; decorative unless labelled                                                    |
 | Commands and links that look like them                    | `actions/Button`, with `href` for a link and `pending` while saving                                                  |
+| A command inside text, or a minor one under a field       | `actions/InlineButton`                                                                                               |
 | Copying a value                                           | `patterns/CopyField` when the value is shown, `actions/CopyButton` alone otherwise                                   |
 | State and tags                                            | `feedback/Badge` for a state such as pending, `feedback/Chip` for tags                                               |
 | Messages, outcomes, failures                              | `feedback/Notice`; choose its `role` by how it should be announced                                                   |
@@ -96,7 +97,7 @@ and a page's main actions, `sm` (36px) for toolbars, the header and controls bes
 standing alone adds `pointer-coarse:hit-area` to keep the touch target; rows stacked in a list
 grow with `pointer-coarse:min-h-control` instead, and a compound control such as a chip's
 remove button keeps its drawn size, since a hit area there would cover its neighbour. A
-control inside text has no box or size: `Button variant="inline"` and `InfoTip` follow the text. Filled
+control inside text has no box or size: `InlineButton` and `InfoTip` follow the text. Filled
 actions are semibold; other controls are medium, so they stay quieter than headings.
 
 Layouts are fluid rather than tuned to a few screen sizes: `Layout` grids and wrapping rows,

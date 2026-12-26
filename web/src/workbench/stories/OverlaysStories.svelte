@@ -339,7 +339,7 @@
       <InfoTip label={m.storyAboutDoorSize()}>{m.storyDoorSizeHelp()}</InfoTip>
     </div>
   </Variant>
-  <Variant label={m.storyInfotipSentence()}>
+  <Variant label={m.storyInSentence()}>
     <p class="max-w-prose">
       {m.storyCreatorHelp()}
       <InfoTip label={m.storyAboutDoorSize()}>{m.storyDoorSizeHelp()}</InfoTip>

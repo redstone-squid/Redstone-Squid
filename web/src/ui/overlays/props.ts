@@ -9,7 +9,7 @@ export type OverlayTrigger = {
   label: string;
   name?: string;
   lang?: string;
-  variant?: "primary" | "secondary" | "quiet" | "danger" | "inline";
+  variant?: "primary" | "secondary" | "quiet" | "danger";
   size?: "xs" | "sm" | "md";
   icon?: LucideIcon;
   iconOnly?: boolean;

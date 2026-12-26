@@ -7,6 +7,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import Button from "@/ui/actions/Button.svelte";
   import CopyButton from "@/ui/actions/CopyButton.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -34,17 +35,6 @@
       </div>
     </Variant>
   {/each}
-  <Variant label={m.storyButtonInline()}>
-    <p class="text-sm">
-      {m.storyCopyFailed()}. <Button variant="inline">{m.storyRetry()}</Button>
-    </p>
-    <div class="flex flex-wrap items-baseline gap-4 text-sm">
-      <Button variant="inline">{m.storyClearField()}</Button>
-      <Button variant="inline" icon={Plus}>{m.storyAdd()}</Button>
-      <Button variant="inline" pending pendingLabel={m.storySaving()}>{m.storySave()}</Button>
-      <Button variant="inline" disabled>{m.workbenchUnavailable()}</Button>
-    </div>
-  </Variant>
   <Variant label={m.storyLinkDisabledLinkDisabled()}>
     <div class="flex flex-wrap items-center gap-3">
       <Button href="#button" variant="primary" iconEnd={ArrowUpRight}
@@ -70,6 +60,26 @@
   </Variant>
   <Variant label={m.storyFullWidth()}>
     <Button variant="primary" fullWidth>{m.storySubmitForReview()}</Button>
+  </Variant>
+</Story>
+
+<Story
+  name="InlineButton"
+  source="actions/InlineButton"
+  description={m.storyInlineButtonDescription()}
+>
+  <Variant label={m.storyInSentence()}>
+    <p class="text-sm">
+      {m.storyCopyFailed()}. <InlineButton>{m.storyRetry()}</InlineButton>
+    </p>
+  </Variant>
+  <Variant label={m.storyInlineButtonStates()}>
+    <div class="flex flex-wrap items-baseline gap-4 text-sm">
+      <InlineButton>{m.storyClearField()}</InlineButton>
+      <InlineButton icon={Plus}>{m.storyAdd()}</InlineButton>
+      <InlineButton pending pendingLabel={m.storySaving()}>{m.storySave()}</InlineButton>
+      <InlineButton disabled>{m.workbenchUnavailable()}</InlineButton>
+    </div>
   </Variant>
 </Story>
 

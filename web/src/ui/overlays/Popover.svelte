@@ -15,7 +15,8 @@
    * content with headings and lists, such as recent notifications.
    */
   type Props = {
-    trigger: OverlayTrigger;
+    /** A snippet renders a button of another kind, which must spread the props it receives. */
+    trigger: OverlayTrigger | Snippet<[{ popovertarget: string }]>;
     /** Which trigger edge the panel lines up with. */
     align?: "start" | "end";
     panel?: boolean | "compact";
@@ -27,9 +28,10 @@
 </script>
 
 <svelte:element this={isPanel ? "div" : "span"} class="inline-flex">
-  <Button {...triggerButtonProps(trigger)} popovertarget={id}
-    ><span class="truncate">{trigger.label}</span></Button
-  >
+  {#if typeof trigger === "function"}{@render trigger({ popovertarget: id })}{:else}<Button
+      {...triggerButtonProps(trigger)}
+      popovertarget={id}><span class="truncate">{trigger.label}</span></Button
+    >{/if}
   <!-- The panel follows its button, so reading order needs no aria-details. -->
   <svelte:element
     this={isPanel ? "div" : "span"}

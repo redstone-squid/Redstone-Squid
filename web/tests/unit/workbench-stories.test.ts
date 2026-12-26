@@ -25,6 +25,7 @@ import MotionStories from "@/workbench/stories/MotionStories.svelte";
 
 // Building blocks of other components, with no use on their own.
 const INTERNAL = new Set([
+  "actions/ButtonBase",
   "chart/PlotFocus",
   "forms/ApproximateToggle",
   "forms/FieldFrame",
