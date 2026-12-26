@@ -30,7 +30,7 @@ use nucleation::rendering::{render_animation_to_video, RenderConfig, VideoConfig
 use nucleation::UniversalSchematic;
 use options::{Options, SimulationOptions};
 use quartz_nbt::{NbtCompound, NbtList};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// One drawable: a block state at a position, alive for a tick interval.
 struct Member {
@@ -93,7 +93,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("entity log: {} tracks from {log_path}", tracks.len());
         item_tracks.append(&mut tracks);
     }
-    let mut item_tracks = item_tracks;
 
     println!(
         "item tracks: {} ({} entity events)",
@@ -110,7 +109,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // interpolation stays smooth through the cut that used to exist between
     // a snapshot-rendered assembly and the animated run.
     let display_ticks = ticks + assemble;
-    let changes: Vec<(u64, Pos, String, String)> = changes
+    let changes: BlockChanges = changes
         .into_iter()
         .map(|(tick, pos, from, to)| (tick + assemble, pos, from, to))
         .collect();
@@ -121,7 +120,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             track.positions = shifted;
         }
     }
-    let item_tracks = item_tracks;
 
     // ── 2. Reconstruct the cast ─────────────────────────────────────────────
     let mut members = build_cast(&initial, &changes, display_ticks);
@@ -213,13 +211,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Item entities: one mesh per entity (each needs its own pose), the item's
     // block form scaled to vanilla's item-cube proportions, positioned along
     // the simulation's per-tick track with sub-tick interpolation.
-    let mut item_mesh_range = Vec::new();
+    let first_entity_mesh = meshes.len();
     // Measured world-space bounds of each track's mesh, so posing never rests
     // on assumptions about where a mesher path puts its geometry.
-    let mut item_mesh_bounds: Vec<([f32; 3], [f32; 3])> = Vec::new();
-    for track in &item_tracks {
+    let mut entities = Vec::new();
+    for track in item_tracks {
         let mut one = UniversalSchematic::new("item".to_string());
-        let cart_kind = track.kind.ends_with("minecart");
         let fireball_item = match track.kind.as_str() {
             // Vanilla renders both fireball entities as exactly these item
             // sprites, so the mesher's `entity:item` path *is* the real look.
@@ -227,12 +224,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "minecraft:dragon_fireball" => Some("minecraft:dragon_fireball"),
             _ => None,
         };
-        if cart_kind {
+        if track.kind.ends_with("minecart") {
             // The cart hull, oriented along its direction of travel; a cart
             // that never moves lies along x, which is every one of the record
             // door's parked furnace carts (`Rotation: [±90, 0]`).
-            let pts: Vec<[f64; 3]> = track.positions.iter().flatten().copied().collect();
-            let yaw: f32 = match (pts.first(), pts.last()) {
+            let mut points = track.positions.iter().flatten();
+            let yaw: f32 = match (points.next(), points.next_back()) {
                 (Some(a), Some(b)) if (b[0] - a[0]).abs() + (b[2] - a[2]).abs() > 1e-6 => {
                     let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
                     if dx.abs() >= dz.abs() {
@@ -274,38 +271,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // zombies, villagers, boats, the whole mob roster. A kind without
             // a model meshes empty and simply does not draw.
             one.add_entity(nucleation::Entity::new(track.kind.clone(), (0.5, 0.0, 0.5)));
-        } else if track.item == "minecraft:minecart" {
-            // The real cart: meshed through the mesher's entity path — the
-            // vanilla MinecartModel hull, UV'd from entity/minecart.png in
-            // the client jar — oriented along its direction of travel.
-            let pts: Vec<[f64; 3]> = track.positions.iter().flatten().copied().collect();
-            let yaw: f32 = match (pts.first(), pts.last()) {
-                (Some(a), Some(b)) => {
-                    let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
-                    if dx.abs() >= dz.abs() {
-                        if dx >= 0.0 {
-                            -90.0
-                        } else {
-                            90.0
-                        }
-                    } else if dz >= 0.0 {
-                        0.0
-                    } else {
-                        180.0
-                    }
-                }
-                _ => 0.0,
-            };
-            let mut cart =
-                nucleation::Entity::new("minecraft:minecart".to_string(), (0.5, 0.0, 0.5));
-            cart.nbt.insert(
-                "Rotation".to_string(),
-                nucleation::NbtValue::List(vec![
-                    nucleation::NbtValue::Float(yaw),
-                    nucleation::NbtValue::Float(0.0),
-                ]),
-            );
-            one.add_entity(cart);
         } else {
             // Shulker boxes pass through as blocks: the mesher's block-entity
             // path draws the real base + lid from entity/shulker/*.png. Other
@@ -322,7 +287,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 one.set_block_from_string(0, 0, 0, "minecraft:stone").ok();
             }
         }
-        item_mesh_range.push(meshes.len());
         let mut mesh = one.to_mesh(&pack, &mesh_config)?;
         if mesh.opaque.positions.is_empty()
             && mesh.cutout.positions.is_empty()
@@ -343,6 +307,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .insert("Item".to_string(), nucleation::NbtValue::Compound(item));
             retry.add_entity(ball);
             mesh = retry.to_mesh(&pack, &mesh_config)?;
+        }
+        if mesh.opaque.positions.is_empty()
+            && mesh.cutout.positions.is_empty()
+            && mesh.transparent.positions.is_empty()
+        {
+            continue;
         }
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
@@ -365,7 +335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             lo,
             hi
         );
-        item_mesh_bounds.push((lo, hi));
+        entities.push((track, lo, hi));
         meshes.push(mesh);
     }
 
@@ -407,7 +377,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             poses[mesh_of[index]] = pose;
         }
-        for (track_index, track) in item_tracks.iter().enumerate() {
+        for (track_index, (track, lo, hi)) in entities.iter().enumerate() {
             let t0 = t.floor() as usize;
             let alpha = t - t.floor();
             let here = track.positions.get(t0).copied().flatten();
@@ -423,14 +393,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             if let Some(p) = position {
                 let mut pose = Pose::IDENTITY;
-                let (lo, hi) = item_mesh_bounds[track_index];
                 let center = [
                     (lo[0] + hi[0]) * 0.5,
                     (lo[1] + hi[1]) * 0.5,
                     (lo[2] + hi[2]) * 0.5,
                 ];
                 let size = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
-                let cart = track.kind.ends_with("minecart") || track.item == "minecraft:minecart";
+                let cart = track.kind.ends_with("minecart");
                 // Anchor the *measured* mesh box onto the entity's hitbox:
                 // scale about the mesh centre, then move that centre onto the
                 // target point. No assumptions about any mesher path's origin.
@@ -500,7 +469,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if track.kind.contains("fireball") && size[1] < size[0].min(size[2]) * 0.5 {
                     pose.rotate_deg = [90.0, 0.0, 0.0];
                 }
-                poses[item_mesh_range[track_index]] = pose;
+                poses[first_entity_mesh + track_index] = pose;
             }
         }
         frames.push(Frame {
@@ -595,6 +564,28 @@ struct ItemTrack {
     positions: Vec<Option<[f64; 3]>>,
 }
 
+impl ItemTrack {
+    fn new(kind: &str, ticks: u64) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            item: String::new(),
+            positions: vec![None; ticks as usize],
+        }
+    }
+
+    fn fill_gaps(mut self) -> Self {
+        let mut last = None;
+        for slot in &mut self.positions {
+            if slot.is_some() {
+                last = *slot;
+            } else {
+                *slot = last;
+            }
+        }
+        self
+    }
+}
+
 /// Parse a capture's `--entity-log` lines into dense per-tick tracks.
 ///
 /// Both sides of a comparison speak this format: TraceCapture prints every
@@ -602,8 +593,7 @@ struct ItemTrack {
 /// the engine-side trace dumper emits the same lines. Positions are absolute,
 /// riders included, so no seat math is needed here.
 fn parse_entity_log(text: &str, ticks: u64) -> Vec<ItemTrack> {
-    let mut index_of: HashMap<u32, usize> = HashMap::new();
-    let mut tracks: Vec<ItemTrack> = Vec::new();
+    let mut tracks = BTreeMap::new();
     for line in text.lines() {
         let line = line.trim_start();
         let Some(rest) = line.strip_prefix("E t") else {
@@ -636,28 +626,16 @@ fn parse_entity_log(text: &str, ticks: u64) -> Vec<ItemTrack> {
         if tick >= ticks || ![x, y, z].into_iter().all(f64::is_finite) {
             continue;
         }
-        let index = *index_of.entry(id).or_insert_with(|| {
-            tracks.push(ItemTrack {
-                kind: kind.to_string(),
-                item: String::new(),
-                positions: vec![None; ticks as usize],
-            });
-            tracks.len() - 1
-        });
-        tracks[index].positions[tick as usize] = Some([x, y, z]);
+        let track = tracks
+            .entry(id)
+            .or_insert_with(|| ItemTrack::new(kind, ticks));
+        track.positions[tick as usize] = Some([x, y, z]);
     }
-    // A logged entity holds its last position through any gap.
-    for track in &mut tracks {
-        let mut last: Option<[f64; 3]> = None;
-        for slot in &mut track.positions {
-            match slot {
-                Some(p) => last = Some(*p),
-                None => *slot = last,
-            }
-        }
-    }
-    tracks
+    tracks.into_values().map(ItemTrack::fill_gaps).collect()
 }
+
+type InitialBlocks = Vec<(Pos, String)>;
+type BlockChanges = Vec<(u64, Pos, String, String)>;
 
 /// Rebuild `(initial, changes)` from a captured vanilla trace.
 ///
@@ -669,18 +647,16 @@ fn replay(
     structure: &Structure,
     trace: &mc_tick_trace::Trace,
     ticks: u64,
-) -> (Vec<(Pos, String)>, Vec<(u64, Pos, String, String)>) {
-    let initial: Vec<(Pos, String)> = structure
+) -> (InitialBlocks, BlockChanges) {
+    let mut initial: HashMap<Pos, String> = structure
         .blocks
         .iter()
         .map(|(pos, entry)| (*pos, structure.palette[*entry].clone()))
         .filter(|(_, state)| state != "minecraft:air")
         .collect();
 
-    let mut initial: std::collections::HashMap<Pos, String> = initial.into_iter().collect();
-
-    let mut changes: Vec<(u64, Pos, String, String)> = Vec::new();
-    let mut seen: std::collections::HashSet<Pos> = std::collections::HashSet::new();
+    let mut changes = Vec::new();
+    let mut seen = HashSet::new();
     for record in &trace.ticks {
         if record.tick >= ticks {
             break;
@@ -695,8 +671,7 @@ fn replay(
                 // was there, and it wins over the schematic — otherwise the
                 // cast is built on states that never existed and blocks
                 // animate out of the wrong pose.
-                if !seen.contains(&at) {
-                    seen.insert(at);
+                if seen.insert(at) {
                     if from == "minecraft:air" {
                         initial.remove(&at);
                     } else {
@@ -716,11 +691,7 @@ fn simulate(
     structure: &Structure,
     ticks: u64,
     options: SimulationOptions,
-) -> (
-    Vec<(Pos, String)>,
-    Vec<(u64, Pos, String, String)>,
-    Vec<ItemTrack>,
-) {
+) -> (InitialBlocks, BlockChanges, Vec<ItemTrack>) {
     let mut sim = Simulation::new(structure.bounds(4));
     if let Some(seed) = options.seed {
         sim.set_rng_seed(seed);
@@ -856,6 +827,18 @@ fn simulate(
             sim.settle_with_order(&order);
         }
     }
+    // Recording only emits changes. Parked carts and static clips may never emit one.
+    let mut tracks = BTreeMap::new();
+    for item in sim.item_entities() {
+        let mut track = ItemTrack::new("minecraft:item", ticks);
+        track.positions[0] = Some(item.pos);
+        tracks.insert(item.id, track);
+    }
+    for cart in sim.minecarts() {
+        let mut track = ItemTrack::new(&cart.kind, ticks);
+        track.positions[0] = Some(cart.pos);
+        tracks.insert(cart.id, track);
+    }
     sim.record();
     for t in 0..ticks {
         for (pos, at) in &options.clicks {
@@ -886,55 +869,36 @@ fn simulate(
         }
     }
 
-    // Entity events -> dense per-tick position tracks. Positions persist
-    // between movement events; a removed id's track ends.
-    let mut tracks: Vec<ItemTrack> = Vec::new();
-    let mut index_of: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
-    let mut cursor: std::collections::HashMap<u32, [f64; 3]> = std::collections::HashMap::new();
-    let mut removed: std::collections::HashMap<u32, u64> = std::collections::HashMap::new();
-    let mut item_names: std::collections::HashMap<u32, String> =
-        sim.item_name_log().iter().cloned().collect();
-    for cart in sim.minecarts() {
-        item_names.insert(cart.id, cart.kind.clone());
-    }
     for (tick, event) in sim.recorded_entities() {
         match event {
-            mc_tick::sim::EntityEvent::Moved { id, pos, .. } => {
-                if !index_of.contains_key(id) {
-                    index_of.insert(*id, tracks.len());
-                    tracks.push(ItemTrack {
-                        kind: "minecraft:item".to_string(),
-                        item: item_names
-                            .get(id)
-                            .cloned()
-                            .unwrap_or_else(|| "minecraft:redstone".to_string()),
-                        positions: vec![None; ticks as usize],
-                    });
-                }
-                cursor.insert(*id, *pos);
-                let index = index_of[id];
-                tracks[index].positions[*tick as usize] = Some(*pos);
+            mc_tick::sim::EntityEvent::Moved {
+                id,
+                entity_type,
+                pos,
+                ..
+            } => {
+                let track = tracks
+                    .entry(*id)
+                    .or_insert_with(|| ItemTrack::new(entity_type, ticks));
+                track.positions[*tick as usize] = Some(*pos);
             }
             mc_tick::sim::EntityEvent::Removed { id } => {
-                removed.insert(*id, *tick);
+                if let Some(track) = tracks.get_mut(id) {
+                    track.positions.truncate(*tick as usize);
+                }
             }
         }
     }
-    // Fill gaps: a live, unmoving item keeps its last position.
-    for (id, index) in &index_of {
-        let end = removed.get(id).copied().unwrap_or(ticks);
-        let mut last: Option<[f64; 3]> = None;
-        for t in 0..ticks as usize {
-            if (t as u64) >= end {
-                tracks[*index].positions[t] = None;
-                continue;
-            }
-            match tracks[*index].positions[t] {
-                Some(p) => last = Some(p),
-                None => tracks[*index].positions[t] = last,
-            }
+    for (id, name) in sim.item_name_log() {
+        if let Some(track) = tracks.get_mut(id) {
+            track.item.clone_from(name);
         }
     }
+    let tracks = tracks
+        .into_values()
+        .filter(|track| !track.positions.is_empty())
+        .map(ItemTrack::fill_gaps)
+        .collect();
 
     let describe = |id| sim.registry().descriptor(id).unwrap_or("?").to_string();
     let changes = sim
