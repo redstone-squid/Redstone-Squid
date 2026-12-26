@@ -14,6 +14,7 @@
   import { creatorRoute } from "@/navigation/accounts";
   import { tagRoute } from "@/navigation/tags";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -164,34 +165,31 @@
         <input type="hidden" name="note" value={entry.note ?? ""} />
         <input type="hidden" name="restore_before" value={edit.next ?? ""} />
         <Layout pattern="cluster" gap="xs">
-          <Button
+          <IconButton
             type="submit"
             name="move"
             value={edit.up}
             disabled={edit.up === undefined}
             icon={ArrowUp}
-            iconOnly
             size="sm"
             variant="quiet"
             label={m.collectionMoveUp({ title })}
           />
-          <Button
+          <IconButton
             type="submit"
             name="move"
             value={edit.down}
             disabled={edit.down === undefined}
             icon={ArrowDown}
-            iconOnly
             size="sm"
             variant="quiet"
             label={m.collectionMoveDown({ title })}
           />
-          <Button
+          <IconButton
             type="submit"
             name="action"
             value="remove"
             icon={Trash2}
-            iconOnly
             size="sm"
             variant="quiet"
             label={m.collectionRemove({ title })}

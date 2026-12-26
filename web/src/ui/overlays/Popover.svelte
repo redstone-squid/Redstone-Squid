@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import { floatingPanelClass } from "./styles";
-  import { triggerButtonProps, type OverlayTrigger } from "./props";
+  import type { OverlayTrigger } from "./props";
+  import TriggerButton from "./TriggerButton.svelte";
 
   /**
    * A short explanation behind a button, such as a status. For an (i) beside text use `InfoTip`. It is a native
@@ -28,10 +28,10 @@
 </script>
 
 <svelte:element this={isPanel ? "div" : "span"} class="inline-flex">
-  {#if typeof trigger === "function"}{@render trigger({ popovertarget: id })}{:else}<Button
-      {...triggerButtonProps(trigger)}
-      popovertarget={id}><span class="truncate">{trigger.label}</span></Button
-    >{/if}
+  {#if typeof trigger === "function"}{@render trigger({ popovertarget: id })}{:else}<TriggerButton
+      {trigger}
+      popovertarget={id}
+    />{/if}
   <!-- The panel follows its button, so reading order needs no aria-details. -->
   <svelte:element
     this={isPanel ? "div" : "span"}

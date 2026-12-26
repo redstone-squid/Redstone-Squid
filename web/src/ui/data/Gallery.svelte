@@ -6,7 +6,7 @@
   import "photoswipe/style.css";
   import type PhotoSwipe from "photoswipe";
   import { mount, type Snippet } from "svelte";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
   import Image from "./Image.svelte";
 
@@ -193,11 +193,10 @@
       {/if}
       {#if current.kind === "image"}
         <div class="absolute top-2 right-2">
-          <Button
+          <IconButton
             href={current.src}
             label={labels.openItem}
             icon={Maximize}
-            iconOnly
             variant="secondary"
             size="sm"
             onclick={(event: MouseEvent) => {

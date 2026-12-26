@@ -2,9 +2,10 @@
   import PanelRight from "@lucide/svelte/icons/panel-right";
   import X from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
-  import { triggerButtonProps, type OverlayTrigger } from "@/ui/overlays/props";
+  import type { OverlayTrigger } from "@/ui/overlays/props";
+  import TriggerButton from "@/ui/overlays/TriggerButton.svelte";
 
   /**
    * A sidebar beside the main content, such as filters or section navigation. It sits on
@@ -93,14 +94,13 @@
     )}
   >
     {#if collapse === "sheet"}
-      {@const button = trigger ?? { label: sidebarLabel }}
-      <Button
+      <TriggerButton
+        trigger={trigger ?? { label: sidebarLabel }}
         icon={PanelRight}
-        {...triggerButtonProps(button)}
         class="@3xl:hidden"
         popovertarget={`${id}-sheet`}
-        aria-controls={`${id}-sheet`}>{button.label}</Button
-      >
+        aria-controls={`${id}-sheet`}
+      />
       <!-- Follows its button directly, so browsers add no implicit aria-details. -->
       <div
         id={`${id}-sheet`}
@@ -117,9 +117,8 @@
       >
         <div class="mb-4 flex items-center justify-between gap-4 @3xl:hidden">
           <p class="text-xl font-bold tracking-tight">{sidebarLabel}</p>
-          <Button
+          <IconButton
             variant="quiet"
-            iconOnly
             icon={X}
             label={closeLabel}
             popovertarget={`${id}-sheet`}

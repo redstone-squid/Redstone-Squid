@@ -7,6 +7,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import { onDestroy, tick } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
   import { cn } from "@/ui/cn";
   import { hideWhenBroken } from "@/ui/data/hide-when-broken";
@@ -140,9 +141,8 @@
           </button>
           {#if !disabled && item.removable !== false}
             <div class="absolute end-1 top-1">
-              <Button
+              <IconButton
                 variant="secondary"
-                iconOnly
                 icon={X}
                 size="sm"
                 label={labels.remove(item.name)}
@@ -271,20 +271,18 @@
                 >
               {/if}
               {#if onSetPrimary && item.status === "ready" && item.primary === false}
-                <Button
+                <IconButton
                   size="sm"
                   variant="quiet"
-                  iconOnly
                   {disabled}
                   icon={Star}
                   label={labels.setPrimary(item.name)}
                   onclick={() => onSetPrimary(item.id)}
                 />
               {/if}
-              <Button
+              <IconButton
                 size="sm"
                 variant="quiet"
-                iconOnly
                 icon={Trash}
                 disabled={disabled || item.removable === false}
                 data-remove

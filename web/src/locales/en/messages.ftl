@@ -349,6 +349,7 @@ story-revoke = Revoke
 story-no-next-page = No next page
 story-save = Save
 story-button-description = Starts an action or takes you to another page.
+story-icon-button-description = An icon alone, named for screen readers. Round without a border, square with one.
 story-inline-button-description = A command inside text, or a minor one under a field.
 story-inline-button-states = with an icon, pending, disabled
 story-add = Add

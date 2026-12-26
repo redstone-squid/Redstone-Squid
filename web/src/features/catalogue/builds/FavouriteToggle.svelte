@@ -5,7 +5,7 @@
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import { accountRemoveFavourite, accountSaveFavourite } from "@/generated/sdk.gen";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { announce } from "@/ui/feedback/announcer";
 
   /**
@@ -60,24 +60,22 @@
 </script>
 
 {#if typeof favourite === "object"}
-  <Button
+  <IconButton
     href={favourite.signInHref}
     variant="quiet"
     icon={Star}
-    iconOnly
     data-hotkey="s"
     label={m.favouritesAdd()}
   />
 {:else}
   <form method="post" onsubmit={toggle}>
     <input type="hidden" name="build_id" value={buildId} />
-    <Button
+    <IconButton
       type="submit"
       name="favourite"
       value={saved ? "remove" : "add"}
       variant="quiet"
       icon={Star}
-      iconOnly
       data-hotkey="s"
       iconClass={saved ? "fill-favourite text-favourite" : undefined}
       label={saved ? m.favouritesAdded() : m.favouritesAdd()}

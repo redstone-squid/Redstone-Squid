@@ -5,7 +5,7 @@
   import * as m from "@/locales/messages.gen";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import {
@@ -123,9 +123,8 @@
                 changed();
               }}
             />
-            <Button
+            <IconButton
               icon={X}
-              iconOnly
               variant="quiet"
               label={m.draftLinkRemove({ row: m.draftLinkRow({ n: i + 1 }) })}
               {disabled}

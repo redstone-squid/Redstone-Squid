@@ -24,6 +24,7 @@
   import * as m from "@/locales/messages.gen";
   import { submissionOriginLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import Link from "@/ui/content/Link.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -422,19 +423,17 @@
       {/snippet}
       {#snippet actions()}
         {#if edit}
-          <Button
+          <IconButton
             href={edit.href}
             icon={ExternalLink}
             variant="quiet"
             label={m.draftViewBuild()}
-            iconOnly
           />
         {:else if saved && draft.viewer.role === "owner" && draft.viewer.can_edit}
           <DraftSharing {api} {draftId} />
-          <Button
+          <IconButton
             variant="quiet"
             icon={Copy}
-            iconOnly
             label={m.draftDuplicate()}
             title={m.draftDuplicateHelp()}
             pending={draftActions.duplicating}

@@ -2,9 +2,10 @@
   import { Dialog as Primitive } from "bits-ui";
   import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
-  import { triggerButtonProps, type ModalProps } from "./props";
+  import type { ModalProps } from "./props";
+  import TriggerButton from "./TriggerButton.svelte";
 
   /** The modal shell `Dialog` and `Sheet` share; each passes where its panel sits. */
   type Props = ModalProps & { panelClass: string };
@@ -58,12 +59,10 @@
 <Primitive.Root bind:open {onOpenChange}>
   {#if trigger}
     {#if !hydrated && fallbackHref !== undefined}
-      <Button {...triggerButtonProps(trigger)} href={fallbackHref}>{trigger.label}</Button>
+      <TriggerButton {trigger} href={fallbackHref} />
     {:else}
       <Primitive.Trigger disabled={!hydrated || trigger.disabled === true}>
-        {#snippet child({ props })}<Button {...triggerButtonProps(trigger)} {...props}
-            >{trigger.label}</Button
-          >{/snippet}
+        {#snippet child({ props })}<TriggerButton {trigger} {...props} />{/snippet}
       </Primitive.Trigger>
     {/if}
   {/if}
@@ -98,10 +97,9 @@
           {/if}
         </div>
         <Primitive.Close disabled={!dismissible}>
-          {#snippet child({ props })}<Button
+          {#snippet child({ props })}<IconButton
               {...props}
               variant="quiet"
-              iconOnly
               icon={X}
               label={closeLabel}
             />{/snippet}

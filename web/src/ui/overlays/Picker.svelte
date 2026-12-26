@@ -4,16 +4,11 @@
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { onMount } from "svelte";
-  import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
   import { boxClass, boxInputClass } from "@/ui/forms/styles";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
-  import {
-    triggerButtonProps,
-    type OverlayTrigger,
-    type PickerItem,
-    type PickerSet,
-  } from "./props";
+  import type { OverlayTrigger, PickerItem, PickerSet } from "./props";
+  import TriggerButton from "./TriggerButton.svelte";
   import { floatingPanelClass } from "./styles";
 
   /**
@@ -115,9 +110,7 @@
 </script>
 
 <div class="w-fit">
-  <Button {...triggerButtonProps(trigger)} iconEnd={ChevronDown} popovertarget={id}
-    >{trigger.label}</Button
-  >
+  <TriggerButton {trigger} iconEnd={ChevronDown} popovertarget={id} />
   <!-- The popover follows its button directly, so browsers add no implicit aria-details. -->
   <div
     bind:this={panel}

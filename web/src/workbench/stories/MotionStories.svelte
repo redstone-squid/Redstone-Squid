@@ -3,6 +3,7 @@
   import Play from "@lucide/svelte/icons/play";
   import * as m from "@/locales/messages-motion.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import Card from "@/ui/data/Card.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -175,10 +176,9 @@
     <Menu trigger={{ label: m.navMenu() }} label={m.storyBuildActions()} items={menuItems} />
     <Menu trigger={{ label: m.navLanguage() }} label={m.navLanguage()} items={linkItems} nojs />
     <Tooltip content={m.storyStatusHelp()}>
-      {#snippet children(props)}<Button
+      {#snippet children(props)}<IconButton
           {...props}
           variant="quiet"
-          iconOnly
           icon={Info}
           label={m.storyStatusHelp()}
         />{/snippet}

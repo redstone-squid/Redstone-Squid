@@ -27,6 +27,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | Two or three facts of one kind, such as count and version | `content/MetaList`; facts with other roles go elsewhere                                                              |
 | Icons                                                     | `content/Icon` wrapping a lucide icon; decorative unless labelled                                                    |
 | Commands and links that look like them                    | `actions/Button`, with `href` for a link and `pending` while saving                                                  |
+| A command shown as an icon alone                          | `actions/IconButton`, with a `Tooltip` when the icon could be misread                                                |
 | A command inside text, or a minor one under a field       | `actions/InlineButton`                                                                                               |
 | Copying a value                                           | `patterns/CopyField` when the value is shown, `actions/CopyButton` alone otherwise                                   |
 | State and tags                                            | `feedback/Badge` for a state such as pending, `feedback/Chip` for tags                                               |

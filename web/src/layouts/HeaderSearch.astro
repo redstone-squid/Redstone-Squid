@@ -2,17 +2,16 @@
 import { searchRoute } from "@/features/catalogue/search/search-route";
 import Search from "@lucide/svelte/icons/search";
 import * as m from "@/locales/messages.gen";
-import Button from "@/ui/actions/Button.svelte";
+import IconButton from "@/ui/actions/IconButton.svelte";
 import Code from "@/ui/content/Code.svelte";
 import SearchBox from "@/ui/patterns/SearchBox.svelte";
 
 const { action, hidden, resetHref } = searchRoute.form(["q"]);
 ---
 
-<Button
+<IconButton
   href={resetHref}
   icon={Search}
-  iconOnly
   label={m.navSearch()}
   variant="quiet"
   size="sm"

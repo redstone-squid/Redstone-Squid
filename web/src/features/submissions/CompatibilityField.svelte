@@ -6,7 +6,7 @@
   import X from "@lucide/svelte/icons/x";
   import { carriesOn, claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
@@ -251,8 +251,7 @@
               {/if}
             {/if}
             {#if claim.first}
-              <Button
-                iconOnly
+              <IconButton
                 icon={X}
                 variant="quiet"
                 size="sm"
@@ -268,10 +267,9 @@
     {#if server?.value}
       <Layout pattern="cluster">
         <Text size="sm">{preset?.label ?? m.draftServers()}</Text>
-        <Button
+        <IconButton
           size="sm"
           icon={X}
-          iconOnly
           variant="quiet"
           {disabled}
           label={m.draftRemoveOption({ label: preset?.label ?? m.draftServers() })}

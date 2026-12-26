@@ -6,6 +6,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Trash from "@lucide/svelte/icons/trash-2";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import CopyButton from "@/ui/actions/CopyButton.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -23,15 +24,6 @@
         <Button {size}>{m.storyPreview()}</Button>
         <Button variant="quiet" {size}>{m.storyCancel()}</Button>
         <Button variant="danger" {size} icon={Trash}>{m.storyRevoke()}</Button>
-        <Button {size} iconOnly icon={Plus} label={m.storyAdd()} />
-        <Button
-          {size}
-          variant="quiet"
-          iconOnly
-          icon={Bell}
-          label={m.notificationsBell({ count: 3 })}
-          badge={m.notificationsBadge({ count: 3 })}
-        />
       </div>
     </Variant>
   {/each}
@@ -61,6 +53,26 @@
   <Variant label={m.storyFullWidth()}>
     <Button variant="primary" fullWidth>{m.storySubmitForReview()}</Button>
   </Variant>
+</Story>
+
+<Story name="IconButton" source="actions/IconButton" description={m.storyIconButtonDescription()}>
+  {#each ["md", "sm", "xs"] as const as size (size)}
+    <Variant label={m.storyButtonVariants({ size })}>
+      <div class="flex flex-wrap items-center gap-3">
+        <IconButton {size} icon={Plus} label={m.storyAdd()} />
+        <IconButton {size} variant="danger" icon={Trash} label={m.storyRevoke()} />
+        <IconButton {size} variant="quiet" icon={Trash} label={m.storyRevoke()} />
+        <IconButton {size} variant="quiet" icon={Plus} label={m.storyAdd()} disabled />
+        <IconButton
+          {size}
+          variant="quiet"
+          icon={Bell}
+          label={m.notificationsBell({ count: 3 })}
+          badge={m.notificationsBadge({ count: 3 })}
+        />
+      </div>
+    </Variant>
+  {/each}
 </Story>
 
 <Story

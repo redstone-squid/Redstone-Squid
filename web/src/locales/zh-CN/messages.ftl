@@ -333,6 +333,7 @@ story-revoke = 撤销
 story-no-next-page = 没有下一页
 story-save = 保存
 story-button-description = 执行操作或跳转到其他页面。
+story-icon-button-description = 只显示图标，并为屏幕阅读器提供名称。无边框时为圆形，有边框时为方形。
 story-inline-button-description = 文字中的操作，或字段下方的次要操作。
 story-inline-button-states = 带图标、进行中、已禁用
 story-add = 添加

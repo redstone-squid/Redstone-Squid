@@ -3,6 +3,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import { onDestroy, onMount } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
 
   /**
@@ -55,30 +56,26 @@
       result = undefined;
     }, 2000);
   }
+  const icon = $derived(result === "copied" ? Check : Copy);
   const message = $derived(
     result === "copied" ? copiedLabel : result === "failed" ? failedLabel : "",
   );
 </script>
 
-<Button
-  hidden={!hydrated}
-  {variant}
-  {size}
-  {iconOnly}
-  {label}
-  icon={result === "copied" ? Check : Copy}
-  onclick={copy}
-  class={className}
->
-  <!-- The labels share one grid cell, so the button keeps the width of the longest. The name
+{#if iconOnly}
+  <IconButton hidden={!hydrated} {variant} {size} {label} {icon} onclick={copy} class={className} />
+{:else}
+  <Button hidden={!hydrated} {variant} {size} {icon} onclick={copy} class={className}>
+    <!-- The labels share one grid cell, so the button keeps the width of the longest. The name
        stays `label`; the outcome is announced through the status region. -->
-  <span class="grid">
-    {#each [[label, undefined], [copiedLabel, "copied"], [failedLabel, "failed"]] as const as [text, state], index (index)}
-      <span
-        class={cn("col-start-1 row-start-1", result !== state && "opacity-0")}
-        aria-hidden={state === undefined ? undefined : "true"}>{text}</span
-      >
-    {/each}
-  </span>
-</Button>
+    <span class="grid">
+      {#each [[label, undefined], [copiedLabel, "copied"], [failedLabel, "failed"]] as const as [text, state], index (index)}
+        <span
+          class={cn("col-start-1 row-start-1", result !== state && "opacity-0")}
+          aria-hidden={state === undefined ? undefined : "true"}>{text}</span
+        >
+      {/each}
+    </span>
+  </Button>
+{/if}
 <span role="status" class="sr-only">{message}</span>

@@ -54,8 +54,8 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
     label: "Design workbench: draft editor preview",
     // The full editor includes its attachment and schematic preview controls.
-    initialKiB: 268,
-    completeKiB: 268,
+    initialKiB: 272,
+    completeKiB: 272,
   },
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
@@ -77,8 +77,8 @@ const budgets: EntryBudget[] = [
     // the dialog primitive, the shared message catalog, the API client and the query cache.
     entries: ["src/features/catalogue/search/quick-search.ts"],
     label: "Header search, on demand",
-    initialKiB: 168,
-    completeKiB: 168,
+    initialKiB: 172,
+    completeKiB: 172,
     renderer: false,
   },
   {
@@ -253,7 +253,7 @@ const budgets: EntryBudget[] = [
     deferredEntries: ["src/ui/actions/CopyButton.svelte"],
     label: "Collection editor",
     ...interactiveBudget,
-    initialKiB: 152,
+    initialKiB: 156,
   },
   {
     entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],

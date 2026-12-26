@@ -1,29 +1,29 @@
 import type { LucideIcon } from "@lucide/svelte";
 import type { Snippet } from "svelte";
+import type { BoxSize, BoxVariant } from "@/ui/actions/styles";
 
 /**
- * The `Button` that opens an overlay. `label` is its text, or its name when `iconOnly`; `name`
+ * The button that opens an overlay. `label` is its text, or its name when `iconOnly`; `name`
  * replaces the accessible name when the text alone is ambiguous.
  */
 export type OverlayTrigger = {
   label: string;
   name?: string;
   lang?: string;
-  variant?: "primary" | "secondary" | "quiet" | "danger";
-  size?: "xs" | "sm" | "md";
-  icon?: LucideIcon;
-  iconOnly?: boolean;
+  variant?: BoxVariant;
+  size?: BoxSize;
   disabled?: boolean;
-  /** A short count on the button's corner; `name` must say it too. */
-  badge?: string;
   /** Such as a maximum width, which cuts a long label short. */
   class?: string;
-};
-
-/** The `Button` props for a trigger. */
-export function triggerButtonProps({ label, name, ...look }: OverlayTrigger) {
-  return { ...look, label: name ?? label, ...(name === undefined ? {} : { "aria-label": name }) };
-}
+} & (
+  | { iconOnly?: false; icon?: LucideIcon }
+  | {
+      iconOnly: true;
+      icon: LucideIcon;
+      /** A short count on the button's corner; `name` must say it too. */
+      badge?: string;
+    }
+);
 
 /** Props shared by `Dialog` and `Sheet`. */
 export type ModalProps = {

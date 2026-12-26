@@ -2,10 +2,10 @@
   import { DropdownMenu } from "bits-ui";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import Button from "@/ui/actions/Button.svelte";
   import { cn } from "@/ui/cn";
-  import { triggerButtonProps, type MenuItem, type OverlayTrigger } from "./props";
+  import type { MenuItem, OverlayTrigger } from "./props";
   import { floatingPanelClass } from "./styles";
+  import TriggerButton from "./TriggerButton.svelte";
 
   /**
    * A button that opens a list of actions or links, such as row actions or a sort order.
@@ -30,10 +30,6 @@
   };
   let { trigger, label, items, align = "end", nojs = false, class: className }: Props = $props();
   const id = $props.id();
-  const button = $derived({
-    ...triggerButtonProps(trigger),
-    iconEnd: trigger.iconOnly === true ? undefined : ChevronDown,
-  });
 
   /** One row, highlighted by pointer, arrow keys, or focus. */
   const itemClass = cn(
@@ -65,7 +61,7 @@
 
 {#if nojs}
   <div class={cn("group w-fit", className)}>
-    <Button {...button} popovertarget={id}>{trigger.label}</Button>
+    <TriggerButton {trigger} iconEnd={ChevronDown} popovertarget={id} />
     <!-- The popover follows its button directly, so browsers add no implicit aria-details. -->
     <ul
       {id}
@@ -111,9 +107,12 @@
 {:else}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
-      {#snippet child({ props })}<Button {...button} {...props} class={className}
-          >{trigger.label}</Button
-        >{/snippet}
+      {#snippet child({ props })}<TriggerButton
+          {trigger}
+          iconEnd={ChevronDown}
+          {...props}
+          class={className}
+        />{/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content

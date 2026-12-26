@@ -10,6 +10,7 @@
   } from "@/generated/sdk.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import CopyButton from "@/ui/actions/CopyButton.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
@@ -92,11 +93,10 @@
     {#each editors as editor (editor)}
       <Layout pattern="split" gap="xs" class="text-sm" wrap={false}>
         <span class="wrap-anywhere">{editor}</span>
-        <Button
+        <IconButton
           size="sm"
           icon={X}
           variant="quiet"
-          iconOnly
           label={m.draftRemoveOption({ label: editor })}
           disabled={pending}
           onclick={() => void update("remove", editor)}

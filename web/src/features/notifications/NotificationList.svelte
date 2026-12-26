@@ -7,7 +7,7 @@
   import { postInPlace } from "@/api-client/post-in-place";
   import type { InboxNotificationDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
   import Text from "@/ui/content/Text.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
@@ -147,13 +147,12 @@
     <input type="hidden" name="id" value={item.id} />
     <input type="hidden" name="return" value={returnTo} />
     <Tooltip content={name}>
-      {#snippet children(props)}<Button
+      {#snippet children(props)}<IconButton
           {...props}
           type="submit"
           variant="quiet"
           size="xs"
           {icon}
-          iconOnly
           label={name}
           pending={changes[item.id]?.pending === true}
         />{/snippet}

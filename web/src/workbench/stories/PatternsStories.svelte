@@ -8,6 +8,7 @@
   import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
   import RecordCard from "@/features/catalogue/records/RecordCard.svelte";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Avatar from "@/ui/data/Avatar.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
@@ -140,10 +141,9 @@
     {#snippet notice()}<Notice tone="warning">{m.storyPendingReviewByStaff()}</Notice>{/snippet}
   </PageHeader>
   <PageHeader title={m.storyCopperBolt55()} description={m.storyAFastFlush55Door()} pinActions>
-    {#snippet actions()}<Button
+    {#snippet actions()}<IconButton
         variant="quiet"
         icon={Ellipsis}
-        iconOnly
         label={m.storyMoreActions()}
       />{/snippet}
   </PageHeader>
@@ -249,10 +249,9 @@
 </Story>
 
 {#snippet navActions()}<Button size="sm" variant="primary">{m.navSubmit()}</Button>{/snippet}
-{#snippet navPinned()}<Button
+{#snippet navPinned()}<IconButton
     variant="quiet"
     size="sm"
-    iconOnly
     icon={Bell}
     label={m.notificationsBell({ count: 2 })}
     badge={m.notificationsBadge({ count: 2 })}

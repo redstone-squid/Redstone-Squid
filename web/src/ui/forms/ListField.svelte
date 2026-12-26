@@ -9,6 +9,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { focusAfterRemoval } from "@/ui/lib/focus";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
   import { fieldErrorClass, fieldMessageClass, labelClass } from "./styles";
 
@@ -148,20 +149,18 @@
           </fieldset>
           <div class="flex items-start gap-1 @max-md:justify-end">
             {#if reorderable && items.length > 1}
-              <Button
+              <IconButton
                 size="sm"
                 variant="quiet"
-                iconOnly
                 icon={ArrowUp}
                 label={labels.moveUp?.(rowLabel) ?? ""}
                 disabled={index === 0}
                 data-move=""
                 onclick={() => move(index, -1)}
               />
-              <Button
+              <IconButton
                 size="sm"
                 variant="quiet"
-                iconOnly
                 icon={ArrowDown}
                 label={labels.moveDown?.(rowLabel) ?? ""}
                 disabled={index === items.length - 1}
@@ -169,10 +168,9 @@
                 onclick={() => move(index, 1)}
               />
             {/if}
-            <Button
+            <IconButton
               size="sm"
               variant="quiet"
-              iconOnly
               icon={Trash}
               label={labels.remove(rowLabel)}
               disabled={items.length <= min}

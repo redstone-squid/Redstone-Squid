@@ -3,6 +3,7 @@
   import type { Snippet } from "svelte";
   import Search from "@lucide/svelte/icons/search";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
   import Autocomplete from "@/ui/forms/Autocomplete.svelte";
   import type { FieldHelp, SuggestionSource } from "@/ui/forms/field";
@@ -124,7 +125,7 @@
       />
     {/if}
     {#if compact && suggestions}
-      <Button type="submit" icon={Search} iconOnly label={submitLabel} size="sm" />
+      <IconButton type="submit" icon={Search} label={submitLabel} size="sm" />
     {:else if !compact}
       <Button type="submit" variant="primary">{submitLabel}</Button>
     {/if}

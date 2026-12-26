@@ -1,8 +1,10 @@
+import Pencil from "@lucide/svelte/icons/pencil";
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { createRawSnippet } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import Button from "@/ui/actions/Button.svelte";
+import IconButton from "@/ui/actions/IconButton.svelte";
 import CodeBlock from "@/ui/content/CodeBlock.svelte";
 import Heading from "@/ui/content/Heading.svelte";
 import Link from "@/ui/content/Link.svelte";
@@ -62,10 +64,10 @@ describe("Button", () => {
       externalLabel: "external",
       children: text("Open"),
     });
-    render(Button, {
+    render(IconButton, {
       href: "https://example.com",
       externalLabel: "external",
-      iconOnly: true,
+      icon: Pencil,
       label: "Docs",
     });
     // jsdom's name computation drops the space a browser keeps between the two inline parts.
@@ -77,11 +79,6 @@ describe("Button", () => {
       "rel",
       "noreferrer",
     );
-  });
-
-  it("names an icon-only button by its label", () => {
-    render(Button, { iconOnly: true, label: "Close" });
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 });
 

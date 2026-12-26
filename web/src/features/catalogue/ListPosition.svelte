@@ -4,6 +4,7 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import IconButton from "@/ui/actions/IconButton.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
 
   /**
@@ -25,11 +26,10 @@
   <Button size="sm" variant="quiet" icon={ArrowLeft} href="/" data-list-back data-hotkey="u"
     >{m.listPositionBack()}</Button
   >
-  <Button
+  <IconButton
     size="sm"
     variant="quiet"
     icon={ChevronLeft}
-    iconOnly
     label={m.listPositionPrevious()}
     href=""
     disabled
@@ -40,11 +40,10 @@
     class="text-sm whitespace-nowrap text-fg-muted tabular-nums"
     data-list-count={m.listPositionCount({ current: "%1", total: "%2" })}
   ></span>
-  <Button
+  <IconButton
     size="sm"
     variant="quiet"
     icon={ChevronRight}
-    iconOnly
     label={m.listPositionNext()}
     href=""
     disabled
