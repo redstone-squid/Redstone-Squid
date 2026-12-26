@@ -12,7 +12,9 @@ CREATE TABLE public.error_reports (
     traceback text NOT NULL,
     context jsonb NOT NULL,
     log_tail jsonb NOT NULL,
-    work_lost boolean DEFAULT false NOT NULL
+    work_lost boolean DEFAULT false NOT NULL,
+    failed_at text,
+    release text
 );
 
 COMMENT ON TABLE public.error_reports IS 'One unexpected failure, retained so the reference its user was shown can be resolved.';
@@ -30,7 +32,7 @@ COMMENT ON COLUMN public.error_reports.expires_at IS 'When the report stops appe
 
 COMMENT ON COLUMN public.error_reports.surface IS 'Which transport failed: an application command, a view callback, a route, a worker job.';
 
-COMMENT ON COLUMN public.error_reports.origin IS 'The command name, route, or job the failure came from, when the surface knows it.';
+COMMENT ON COLUMN public.error_reports.origin IS 'What started the failed work: a command, a screen''s control, a route, a job or a logger.';
 
 COMMENT ON COLUMN public.error_reports.exception_type IS 'Qualified name of the raised exception class.';
 
@@ -45,6 +47,10 @@ COMMENT ON COLUMN public.error_reports.context IS 'Diagnostic context supplied b
 COMMENT ON COLUMN public.error_reports.log_tail IS 'What the process logged under this correlation ID before failing, oldest first.';
 
 COMMENT ON COLUMN public.error_reports.work_lost IS 'Whether this failure permanently abandoned work, as a dead-lettered job does.';
+
+COMMENT ON COLUMN public.error_reports.failed_at IS 'The application source line that failed, as `path:line in function`.';
+
+COMMENT ON COLUMN public.error_reports.release IS 'The commit the failing process was built from. Absent outside release images.';
 
 ALTER TABLE ONLY public.error_reports
     ADD CONSTRAINT error_reports_pkey PRIMARY KEY (id);
