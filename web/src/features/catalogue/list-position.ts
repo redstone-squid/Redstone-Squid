@@ -1,12 +1,17 @@
 /**
- * Keeps a visitor's place in a listing. Opening a build, record or submission from a region
- * marked `data-list` saves that page of results for the tab, and the page it opens links to the
- * items on either side and back to the listing. `public/list-position.js` reads the same entry.
+ * Keeps a visitor's place in a listing. A build, record or submission opened from a region
+ * marked `data-list` links to the items on either side and back to the listing.
+ *
+ * The place belongs to the visit, not the tab: a link leaves it in session storage, the page it
+ * opens moves it to its history entry (`public/list-position.js`), and Back, Forward and reload
+ * find it there. Reaching the same item any other way shows no controls. Links to another
+ * version of the item keep the place, as do links inside `data-same-item`.
  */
 
 import { ITEM_LINKS } from "@/ui/lib/hotkeys";
 
-const STORAGE_KEY = "list";
+const OPENING_KEY = "list";
+const FOCUS_KEY = "list-focus";
 
 /** One page of a listing. Addresses are a path and query on this site. */
 type SavedList = {
@@ -18,9 +23,10 @@ type SavedList = {
   total: number | null;
   previous: string | null;
   next: string | null;
-  /** The item to focus when the visitor returns to this listing. */
-  focus?: string;
 };
+
+/** `item` is the address the listing has for the open item, which may show another version. */
+type Place = { list: SavedList; item: string };
 
 /** Pages that show the controls. Search and collections also list tags and people. */
 const ITEM_PAGE = /\/(?:builds\/\d+|records\/[^/]+\/\d[^/]*|submissions\/[^/]+)$/;
@@ -65,40 +71,88 @@ function readList(page: Document, url: string): SavedList | null {
   };
 }
 
-function savedList(): SavedList | null {
+/** The place this history entry was opened with. */
+const currentPlace = () => (history.state as { place?: Place } | null)?.place ?? null;
+
+function store(key: string, value: unknown): void {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as SavedList | null;
+    sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
-    return null;
+    // Blocked or full storage only costs the controls or focus on the next page.
   }
 }
 
-function save(list: SavedList): void {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Blocked or full storage only costs the controls on the next page.
-  }
-}
+/** Leave `place` for the page at `href`, which is about to open. */
+const leavePlace = (href: string, place: Place) => {
+  store(OPENING_KEY, { path: new URL(href, location.href).pathname, place });
+};
 
 const opensHere = (event: MouseEvent) =>
   event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
-/** Save this page's listing when one of its items opens, and return focus to the last one seen. */
+/** Focus the item the visitor returned from, when they came back through the controls. */
+function restoreFocus(): void {
+  try {
+    const returning = JSON.parse(sessionStorage.getItem(FOCUS_KEY) ?? "null") as {
+      href: string;
+      item: string;
+    } | null;
+    sessionStorage.removeItem(FOCUS_KEY);
+    if (returning?.href !== address(location.href)) return;
+    [...document.querySelectorAll<HTMLAnchorElement>(`[data-list] :is(${ITEM_LINKS})`)]
+      .find((link) => address(link.href) === returning.item)
+      ?.focus();
+  } catch {
+    // Blocked storage leaves focus where the browser puts it.
+  }
+}
+
+/** Pass the visitor's place to the pages they open, and return focus to the last item seen. */
 export function rememberList(): void {
   document.addEventListener("click", (event) => {
-    if (!opensHere(event) || !(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>("[data-list] a[href]");
+    if (event.defaultPrevented || !opensHere(event) || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
     if (link === null) return;
-    const list = readList(document, location.href);
-    if (list?.items.includes(address(link.href)) === true) save(list);
+    if (link.closest("[data-list]") !== null) {
+      const list = readList(document, location.href);
+      const item = address(link.href);
+      if (list?.items.includes(item) === true) leavePlace(item, { list, item });
+      return;
+    }
+    const place = currentPlace();
+    if (
+      place !== null &&
+      link.closest("[data-list-position]") === null &&
+      (link.closest("[data-same-item]") !== null ||
+        new URL(link.href).pathname === location.pathname)
+    )
+      leavePlace(link.href, place);
   });
 
-  const { focus, ...list } = savedList() ?? { href: "" };
-  if (focus === undefined || list.href !== address(location.href)) return;
-  save(list as SavedList);
-  const last = [...document.querySelectorAll<HTMLAnchorElement>(`[data-list] :is(${ITEM_LINKS})`)];
-  last.find((link) => address(link.href) === focus)?.focus();
+  // A jump within the page adds a history entry without the place.
+  let place = currentPlace();
+  window.addEventListener("hashchange", () => {
+    if (currentPlace() === null && place !== null)
+      history.replaceState({ ...(history.state as object | null), place }, "");
+    place = currentPlace();
+  });
+
+  restoreFocus();
+  // Going back can restore the listing as it was, without running its scripts again.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) restoreFocus();
+  });
+}
+
+/** How far back the visitor's latest visit to `href` is in history, or null when unknown. */
+function stepsBackTo(href: string): number | null {
+  const { navigation } = window as { navigation?: Navigation };
+  const current = navigation?.currentEntry?.index ?? 0;
+  const visit = navigation
+    ?.entries()
+    .slice(0, current)
+    .findLast(({ url }) => url !== null && address(url) === href);
+  return visit === undefined ? null : current - visit.index;
 }
 
 /** The listing's next or previous page, or null when it can't be loaded. */
@@ -113,16 +167,12 @@ async function loadList(href: string): Promise<SavedList | null> {
   }
 }
 
-/** Fill in the controls when this page is in the saved listing. */
+/** Fill in the controls when this page was opened from a listing. */
 export function showPosition(controls: HTMLElement): void {
-  const list = savedList();
-  if (list === null) return;
-  const here = address(location.href);
-  // A form's outcome or another version changes the query, not the item.
-  const exact = list.items.indexOf(here);
-  const index =
-    exact === -1 ? list.items.findIndex((item) => item.split("?")[0] === location.pathname) : exact;
-  if (index === -1) return;
+  const place = currentPlace();
+  if (place === null) return;
+  const { list } = place;
+  const index = list.items.indexOf(place.item);
 
   const count = controls.querySelector<HTMLElement>("[data-list-count]");
   if (count !== null && list.total !== null) {
@@ -138,13 +188,12 @@ export function showPosition(controls: HTMLElement): void {
     back.href = list.href;
     back.addEventListener("click", (event) => {
       if (!opensHere(event)) return;
+      store(FOCUS_KEY, { href: list.href, item: place.item });
       // Going back in history keeps the listing's scroll position and open filters.
-      const { navigation } = window as { navigation?: Navigation };
-      const before = navigation?.entries()[(navigation.currentEntry?.index ?? 0) - 1]?.url;
-      if (before != null && address(before) === list.href) {
-        event.preventDefault();
-        history.back();
-      } else save({ ...list, focus: list.items[index] });
+      const steps = stepsBackTo(list.href);
+      if (steps === null) return;
+      event.preventDefault();
+      history.go(-steps);
     });
   }
 
@@ -157,17 +206,17 @@ export function showPosition(controls: HTMLElement): void {
     const href = item ?? page;
     if (link === null || href === null) continue;
     // Past either end the link opens that page of results until its nearest item is known.
-    let opens = list;
+    let opens: Place | null = item === undefined ? null : { list, item };
     link.href = href;
     for (const name of ["role", "aria-disabled", "data-disabled"]) link.removeAttribute(name);
     link.addEventListener("click", (event) => {
-      if (opensHere(event)) save(opens);
+      if (opens !== null && opensHere(event)) leavePlace(opens.item, opens);
     });
     if (item !== undefined) continue;
     void loadList(href).then((neighbour) => {
       const nearest = neighbour?.items.at(step === 1 ? 0 : -1);
       if (neighbour === null || nearest === undefined) return;
-      opens = neighbour;
+      opens = { list: neighbour, item: nearest };
       link.href = nearest;
     });
   }

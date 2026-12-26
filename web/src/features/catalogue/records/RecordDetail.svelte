@@ -326,7 +326,10 @@
     {/snippet}
   </PageHeader>
   {#if criterionTabs.length > 1}
-    <Tabs label={m.recordCriteria()} items={criterionTabs} end={scopePicker} />
+    <!-- Another criterion of the category keeps the place in the listing. -->
+    <div data-same-item>
+      <Tabs label={m.recordCriteria()} items={criterionTabs} end={scopePicker} />
+    </div>
   {/if}
   {#if retiredAt === null}
     {#if frontier}

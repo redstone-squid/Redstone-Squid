@@ -20,6 +20,10 @@ test("keeps the visitor's place in a filtered listing across its pages", async (
   await expect(page).toPassAxe();
   await next.click();
   await expect(page).toHaveURL("/builds/3");
+  // Going back restores the place on the listing page that build was opened from.
+  await page.goBack();
+  await expect(position).toContainText(m.listPositionCount({ current: "2", total: "3" }, "en"));
+  await page.goForward();
   await position.getByRole("link", { name: m.listPositionBack("en") }).click();
   await expect(page).toHaveURL("/builds?kind=door&page=2");
   await expect(page.getByRole("main").locator("a[href='/builds/3']").first()).toBeFocused();

@@ -85,7 +85,8 @@ it("links past a listing's end to the next page of results when that page fails 
   find("[href^='/records']").click();
 
   // Another version of the same record keeps its place.
-  history.replaceState(null, "", "/records/java/7-door");
+  const { path, place } = JSON.parse(sessionStorage.getItem("list") ?? "null");
+  history.replaceState({ place }, "", path);
   show(`
     <nav>
       <a data-list-back>Back</a>

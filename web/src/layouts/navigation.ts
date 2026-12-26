@@ -164,7 +164,6 @@ if (controls !== null)
 document.addEventListener("submit", (event) => {
   if (!(event.target instanceof HTMLFormElement && event.target.matches("[data-sign-out]"))) return;
   try {
-    sessionStorage.removeItem("list");
     localStorage.removeItem("recent");
   } catch {
     // Blocked storage holds nothing to clear.

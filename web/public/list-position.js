@@ -1,11 +1,12 @@
-/* global document, location, sessionStorage */
-// Before the first paint, make room for the controls of the listing this page was opened from.
-// src/features/catalogue/list-position.ts saves the listing and fills the controls in.
+/* global document, history, location, sessionStorage */
+// Before the first paint, take the place in a listing that the link to this page left, and make
+// room for the controls. src/features/catalogue/list-position.ts leaves it and fills them in.
 try {
-  const list = JSON.parse(sessionStorage.getItem("list") ?? "null");
-  if (list?.items.some((item) => item.split("?")[0] === location.pathname)) {
-    document.documentElement.dataset.listed = "";
-  }
+  const opening = JSON.parse(sessionStorage.getItem("list") ?? "null");
+  sessionStorage.removeItem("list");
+  if (opening?.path === location.pathname)
+    history.replaceState({ ...history.state, place: opening.place }, "");
+  if (history.state?.place) document.documentElement.dataset.listed = "";
 } catch {
-  // Storage can be blocked, and then no listing was saved either.
+  // Storage can be blocked, and then no link left a place either.
 }
