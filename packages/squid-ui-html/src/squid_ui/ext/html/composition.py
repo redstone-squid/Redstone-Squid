@@ -8,6 +8,7 @@ from squid_i18n import tree
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import Media, MediaDisplay
 from squid_ui.content.assets import Asset
+from squid_ui.content.emoji import emoji_label
 from squid_ui.content.entity import EntityType
 from squid_ui.content.text import Text
 from squid_ui.errors import DrawInvariantError
@@ -249,12 +250,14 @@ class _HtmlEvaluation[RenderTargetT]:
             case ControlRealization() as control:
                 if part.offer.form is not None:
                     rendered_form = HtmlFormRenderer(self.context.localization, self.context.chrome).render(
-                        part.offer.form, disabled=control.disabled, style=control.style
+                        part.offer.form, control
                     )
                     self.texts.extend(_text_leaves(rendered_form))
                     return (rendered_form,)
                 action, route, url = _references(control.destination)
-                label = url.url if url is not None and not control.label.strip() else control.label
+                label = emoji_label(control.label, control.emoji)
+                if url is not None and not label.strip():
+                    label = url.url
                 self.texts.append(label)
                 attributes = _attributes(
                     (scene.HtmlAttributeName.DISABLED, control.disabled or None),
@@ -570,7 +573,12 @@ def _picker(realization: EntityRealization | SelectRealization, context: Plannin
         placeholder = control.placeholder or Text(context.chrome.unanswered).document(context.localization).plain()
         children.append(_option("", placeholder, selected=not selected, disabled=control.min_values > 0))
     children.extend(
-        _option(option.value, option.label, selected=option.default, description=option.description)
+        _option(
+            option.value,
+            emoji_label(option.label, option.emoji),
+            selected=option.default,
+            description=option.description,
+        )
         for option in options
     )
     return scene.HtmlElement(

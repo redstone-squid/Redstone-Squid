@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-__all__ = ["Emoji", "EmojiLike", "normalize_emoji"]
+__all__ = ["Emoji", "EmojiLike", "emoji_label", "normalize_emoji"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +24,11 @@ class Emoji:
             message = "Unicode emoji cannot be animated"
             raise ValueError(message)
 
+    @property
+    def plain(self) -> str:
+        """Use a shortcode where a Discord custom emoji cannot be displayed."""
+        return self.name if self.id is None else f":{self.name}:"
+
 
 type EmojiLike = str | Emoji
 
@@ -31,3 +36,12 @@ type EmojiLike = str | Emoji
 def normalize_emoji(value: EmojiLike | None) -> Emoji | None:
     """Normalize shorthand Unicode emoji to the public metadata value."""
     return Emoji(value) if isinstance(value, str) else value
+
+
+def emoji_label(label: str, emoji: EmojiLike | None, *, limit: int | None = None) -> str:
+    """Include the emoji on text-only controls when it fits beside the full label."""
+    if emoji is None:
+        return label
+    symbol = emoji.plain if isinstance(emoji, Emoji) else emoji
+    caption = f"{symbol} {label}" if label.strip() else symbol
+    return label if limit is not None and len(caption) > limit else caption

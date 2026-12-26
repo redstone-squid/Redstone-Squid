@@ -158,8 +158,7 @@ def action[ContextT = object](
     ``available`` controls the rendered enabled state; ``guard`` checks admission when
     a press arrives. A disabled appearance does not replace an authorization check.
 
-    ``emoji`` is decoration beside the label where the target supports it, as on Discord.
-    Other targets show the label alone.
+    ``emoji`` appears beside the label where space permits.
 
     ``record`` reserves the edit before the handler runs. A history uses the action
     label, while a ``Recording`` supplies a separate edit label.

@@ -10,6 +10,7 @@ from squid_i18n import Text as TextExpression
 from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
+from squid_ui.content.emoji import EmojiLike, emoji_label
 from squid_ui.content.text import Localization, Text, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
@@ -44,9 +45,11 @@ class SlackFormRenderer:
     localization: Localization
     chrome: Chrome
 
-    def plain(self, value: TextLike) -> scene.SlackText:
+    def plain(self, value: TextLike, *, emoji: EmojiLike | None = None, limit: int | None = None) -> scene.SlackText:
         content = Text(value).document(self.localization).plain()
-        return scene.SlackText(content, scene.SlackTextKind.PLAIN, emoji=True, verbatim=None)
+        return scene.SlackText(
+            emoji_label(content, emoji, limit=limit), scene.SlackTextKind.PLAIN, emoji=True, verbatim=None
+        )
 
     def _stable_id(self, value: str, path: str) -> None:
         if not value or len(value) > self.limits.components.action_id:
@@ -156,7 +159,7 @@ class SlackFormRenderer:
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
-                    self.plain(option.label),
+                    self.plain(option.label, emoji=option.emoji, limit=self.limits.components.option_label),
                     option.key,
                     None if option.description is None else self.plain(option.description),
                 )

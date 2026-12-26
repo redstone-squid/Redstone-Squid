@@ -9,12 +9,13 @@ from urllib.parse import quote
 
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
+from squid_ui.content.emoji import emoji_label
 from squid_ui.content.temporal import NonexistentTimeMode, resolve_local_datetime, timezone_from_name
 from squid_ui.content.text import Localization, Text, TextLike
 from squid_ui.ext.html import scene
 from squid_ui.ext.html._text import has_blocks, html_text
 from squid_ui.interactions import forms as form_types
-from squid_ui.palette import ActionStyle
+from squid_ui.planning.realizations import ControlRealization
 
 # Keep percentage scales selectable. Larger ranges use a bounded number input.
 _MAX_SCALE_OPTIONS = 101
@@ -125,7 +126,7 @@ class HtmlFormRenderer:
     chrome: Chrome
 
     def render[ContextT](
-        self, binding: form_types.FormBinding[ContextT], *, disabled: bool, style: ActionStyle
+        self, binding: form_types.FormBinding[ContextT], control: ControlRealization
     ) -> scene.HtmlElement:
         spec = binding.spec
         children: list[scene.HtmlNode] = [self.element(scene.HtmlTag.LEGEND, self.text(spec.title))]
@@ -137,12 +138,13 @@ class HtmlFormRenderer:
             else:
                 children.append(self._form_field(binding.key, spec, item))
         action = scene.HtmlActionRef(binding.key, binding.mode)
+        label = binding.label if control.emoji is None else Text(control.emoji.plain + " ") + binding.label
         children.append(
             self.element(
                 scene.HtmlTag.BUTTON,
-                self.text(binding.label),
+                self.text(label),
                 attributes=_attributes(
-                    (scene.HtmlAttributeName.TYPE, "submit"), (scene.HtmlAttributeName.TONE, style.value)
+                    (scene.HtmlAttributeName.TYPE, "submit"), (scene.HtmlAttributeName.TONE, control.style.value)
                 ),
                 action=action,
                 form=scene.HtmlFormRef(binding.key),
@@ -153,7 +155,7 @@ class HtmlFormRenderer:
             self.element(
                 scene.HtmlTag.FIELDSET,
                 *children,
-                attributes=_attributes((scene.HtmlAttributeName.DISABLED, disabled or None)),
+                attributes=_attributes((scene.HtmlAttributeName.DISABLED, control.disabled or None)),
             ),
             attributes=_attributes((scene.HtmlAttributeName.CLASS, "squid-form")),
             action=action,
@@ -311,7 +313,7 @@ class HtmlFormRenderer:
             options.extend(
                 _option(
                     option.key,
-                    self._resolved(option.label),
+                    emoji_label(self._resolved(option.label), option.emoji),
                     description=self._optional_text(option.description),
                     selected=option.key in selected,
                 )

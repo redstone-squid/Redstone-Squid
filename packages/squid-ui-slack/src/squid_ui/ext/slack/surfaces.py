@@ -28,7 +28,7 @@ from squid_ui.ext.slack.limits import (
 )
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.planning.composition import PlanningContext, RealizationOffer
-from squid_ui.planning.realizations import Realization
+from squid_ui.planning.realizations import ControlRealization, Realization
 
 
 class SlackSurface[BodyT: scene.SlackBody](ABC):
@@ -63,7 +63,7 @@ class SlackSurface[BodyT: scene.SlackBody](ABC):
         blocks: tuple[scene.SlackBlock, ...],
         texts: Sequence[str],
         context: PlanningContext,
-        form: FormBinding[Any] | None,
+        trigger: RealizationOffer[Any, Realization] | None,
     ) -> BodyT:
         """Assemble planned blocks and their accessible text into this surface's body."""
 
@@ -122,7 +122,7 @@ class MessageSurface(SlackSurface[scene.SlackMessage]):
         blocks: tuple[scene.SlackBlock, ...],
         texts: Sequence[str],
         context: PlanningContext,
-        form: FormBinding[Any] | None,
+        trigger: RealizationOffer[Any, Realization] | None,
     ) -> scene.SlackMessage:
         return scene.SlackMessage(
             "\n".join(texts),
@@ -160,7 +160,7 @@ class HomeSurface(SlackSurface[scene.SlackHomeView]):
         blocks: tuple[scene.SlackBlock, ...],
         texts: Sequence[str],
         context: PlanningContext,
-        form: FormBinding[Any] | None,
+        trigger: RealizationOffer[Any, Realization] | None,
     ) -> scene.SlackHomeView:
         return scene.SlackHomeView(blocks, asset_url_limit=self.limits.components.url)
 
@@ -205,16 +205,17 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
         blocks: tuple[scene.SlackBlock, ...],
         texts: Sequence[str],
         context: PlanningContext,
-        form: FormBinding[Any] | None,
+        trigger: RealizationOffer[Any, Realization] | None,
     ) -> scene.SlackModalView:
-        if form is None:
+        if trigger is None or trigger.form is None or not isinstance(trigger.payload, ControlRealization):
             message = "planning a Slack modal needs the form binding it presents"
             raise LayoutInvariantError(message)
+        form = trigger.form
         renderer = SlackFormRenderer(self.limits, context.localization, context.chrome)
         return scene.SlackModalView(
             form.key,
             renderer.plain(form.spec.title),
-            renderer.plain(form.label),
+            renderer.plain(form.label, emoji=trigger.payload.emoji, limit=self.limits.submit),
             renderer.plain(context.chrome.cancel),
             blocks,
             asset_url_limit=self.limits.components.url,

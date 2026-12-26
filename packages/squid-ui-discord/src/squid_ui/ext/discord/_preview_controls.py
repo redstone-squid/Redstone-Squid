@@ -4,6 +4,7 @@ import htpy as h
 
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import http_url
+from squid_ui.content.emoji import emoji_label
 from squid_ui.content.entity import EntityKind, EntityRef
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord import scene
@@ -23,7 +24,7 @@ def _binding(
 
 def _label(node: scene.Button | scene.RoutedButton | scene.Link) -> h.Node:
     return (
-        (h.span(class_="squid-button__emoji")[node.emoji.name], " ") if node.emoji else None,
+        (h.span(class_="squid-button__emoji")[node.emoji.plain], " ") if node.emoji else None,
         node.label or "",
     )
 
@@ -76,7 +77,7 @@ def select(node: scene.Select | scene.RoutedSelect | scene.EntitySelect) -> h.El
         has_defaults = any(option.default for option in node.options)
         options = [
             h.option(value=option.value, selected=option.default, title=option.description)[
-                (option.emoji.name + " ") if option.emoji else "", option.label
+                emoji_label(option.label, option.emoji)
             ]
             for option in node.options
         ]

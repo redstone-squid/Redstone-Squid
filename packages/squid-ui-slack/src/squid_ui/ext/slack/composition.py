@@ -9,6 +9,7 @@ from squid_i18n.text import unix_seconds
 from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
 from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
+from squid_ui.content.emoji import emoji_label
 from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import Text
 from squid_ui.errors import DrawInvariantError
@@ -17,7 +18,6 @@ from squid_ui.ext.slack._text import mrkdwn, notification, spans, unstyled
 from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
-from squid_ui.interactions.forms import FormBinding
 from squid_ui.palette import ActionStyle
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
@@ -30,6 +30,7 @@ from squid_ui.planning.composition import (
     OccurrenceId,
     OfferDiscovery,
     PlanningContext,
+    RealizationOffer,
     SemanticOccurrence,
     SharedResources,
     SharedUse,
@@ -147,7 +148,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
         self.effects: list[FidelityEffect] = []
         self.interactions: set[SemanticRef] = set()
         self.prepared_blocks: list[scene.SlackBlock] = []
-        self.inline_form: FormBinding | None = None
+        self.inline_form: RealizationOffer[RenderTargetT, Realization] | None = None
 
     def evaluate(self, candidate: CandidateComposition[RenderTargetT, Realization]) -> Evaluation[Asset, BodyT]:
         self._visit(candidate)
@@ -261,7 +262,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     and (inputs := self.surface.form_inputs(part.offer.form, "/".join(identity.path), self.context))
                     is not None
                 ):
-                    self.inline_form = part.offer.form
+                    self.inline_form = part.offer
                     self._emit(identity, *inputs)
                     return
                 if control.disabled:
@@ -269,6 +270,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 caption = control.label
                 if control.current or control.selected:
                     caption += " · " + Text(self.context.chrome.selected).document(self.context.localization).plain()
+                caption = emoji_label(caption, control.emoji, limit=self.limits.components.button_label)
                 style = (
                     scene.SlackButtonStyle.DANGER
                     if control.style == ActionStyle.DANGER
@@ -326,7 +328,11 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     self.violations.append(UnsupportedCapability(identity, "disabled Slack select"))
                 options = tuple(
                     scene.SlackOption(
-                        scene.SlackText(option.label, scene.SlackTextKind.PLAIN, emoji=False),
+                        scene.SlackText(
+                            emoji_label(option.label, option.emoji, limit=self.limits.components.option_label),
+                            scene.SlackTextKind.PLAIN,
+                            emoji=False,
+                        ),
                         option.value,
                         scene.SlackText(option.description, scene.SlackTextKind.PLAIN, emoji=False)
                         if option.description is not None
