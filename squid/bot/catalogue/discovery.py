@@ -2,27 +2,25 @@
 
 from collections.abc import Sequence
 from functools import partial
-from typing import TYPE_CHECKING, Any, override
+from typing import Any, override
 
 import squid_ui as ui
 from squid.bot.catalogue.build_label import build_label, build_subtitle
-from squid.bot.routes import AppRequest, AppRoutes
+from squid.bot.routes import AppNode, AppRequest, AppRoutes
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid_i18n import Text
-from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen, ScreenNode
-
-if TYPE_CHECKING:
-    from squid.bot.app import RedstoneSquid
+from squid_ui.ext.discord import ResponseSpec, Screen
 
 router = AppRoutes()
 
 
-async def open_build(build_id: int, event: PressEvent[RedstoneSquid]) -> None:
+async def open_build(build_id: int, event: ui.ActionEvent[AppRequest]) -> None:
+    """Open the catalogue from a button or menu without importing its screen here."""
     await event.context.client.ui_router.dispatch(event.context, f"/builds/{build_id}")
 
 
-def build_entry(build: PublicBuildSummary) -> ScreenNode[RedstoneSquid]:
+def build_entry(build: PublicBuildSummary) -> AppNode:
     build_id = build.id
     label = truncate_display_text(build_label(build).resolve(), 180)
     lines = [Text(label)]
@@ -50,7 +48,7 @@ class SimilarScreen(Screen[None, Any, Any]):
         self.builds = builds
 
     @override
-    def render(self) -> tuple[ScreenNode[RedstoneSquid], ...]:
+    def render(self) -> tuple[AppNode, ...]:
         build_id = self.build_id
         if not self.builds:
             return (ui.paragraph(tr(t"similar-empty = No similar builds yet.")),)

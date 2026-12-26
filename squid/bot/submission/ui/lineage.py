@@ -8,6 +8,7 @@ import squid_ui as ui
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
+from squid.bot.catalogue.discovery import open_build
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import start_variation
 from squid.bot.ui import truncate_display_text
@@ -116,7 +117,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action_row(
                     ui.action(
                         tr(t"lineage-open = Open build"),
-                        partial(self._open, relative.id),
+                        partial(open_build, relative.id),
                         key=f"build-{relative.id}",
                         mode=ui.NAVIGATION_MODE,
                     ),
@@ -149,9 +150,6 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         if children:
             nodes.append(ui.paginated(*children, key="variations", title=tr(t"lineage-variations = Variations")))
         return tuple(nodes)
-
-    async def _open(self, build_id: int, event: ui.ActionEvent[AppRequest]) -> None:
-        await event.context.client.ui_router.dispatch(event.context, f"/builds/{build_id}")
 
     async def _confirm(self, event: ui.ActionEvent[AppRequest]) -> None:
         request = event.context

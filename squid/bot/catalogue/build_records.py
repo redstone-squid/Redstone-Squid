@@ -274,7 +274,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         if action == "compare":
             await self.compare(int(identifier), event)
         else:
-            await event.context.client.ui_router.dispatch(event.context, f"/builds/{identifier}")
+            await open_build(int(identifier), event)
 
     async def _submit(self, event: ui.SubmitEvent[AppRequest]) -> None:
         await self.compare(_CompareForm.from_submission(event).id, event)
