@@ -167,6 +167,22 @@
   }
 }
 
+/*
+ * `hit-area` for controls inside text: 24px with a mouse, so it covers little of the words
+ * around it, and the full touch target on a touch screen.
+ */
+@utility hit-area-text {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 1.5rem) / 2);
+
+    @media (pointer: coarse) {
+      inset: min(0px, (100% - var(--spacing-control)) / 2);
+    }
+  }
+}
+
 /* Names the element that persists across pages, so it is not faded with the rest. */
 @utility view-transition-header {
   view-transition-name: site-header;

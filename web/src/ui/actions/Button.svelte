@@ -39,7 +39,29 @@
       defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
     },
   );
-  type ButtonVariants = Pick<VariantProps<typeof buttonStyles>, "variant" | "size">;
+  type BoxVariants = VariantProps<typeof buttonStyles>;
+  type ButtonVariants = {
+    variant?: BoxVariants["variant"] | "inline";
+    size?: BoxVariants["size"];
+  };
+
+  // Without a box, the text's own edge lines up with what is above and below it.
+  const inlineStyles = cva(
+    [
+      "hit-area-text relative inline-flex cursor-pointer items-baseline gap-1 rounded-xs",
+      "disabled:cursor-not-allowed disabled:text-fg-muted disabled:no-underline",
+      "aria-disabled:cursor-not-allowed data-disabled:text-fg-muted data-disabled:no-underline",
+    ],
+    {
+      variants: {
+        iconOnly: {
+          true: "text-fg-muted hover:not-disabled:text-fg",
+          false:
+            "text-fg underline decoration-line-strong underline-offset-[0.2em] hover:not-disabled:not-aria-disabled:decoration-fg",
+        },
+      },
+    },
+  );
 </script>
 
 <script lang="ts">
@@ -57,6 +79,9 @@
    * actions, `sm` toolbars and the header, and `xs` actions repeated on list rows. A region
    * shows at most one bordered or filled button, the `primary` one if any; rarer actions go
    * in a More `Menu` or use `quiet`, so the main action stands out.
+   *
+   * `inline` has no box: it takes the size of the text around it and ignores `size`. Use it in
+   * a sentence, or for a minor action under a field, such as "Clear".
    *
    * `pending` keeps the button focusable but ignores clicks and form submission, swaps the
    * start icon for a spinner, and announces `pendingLabel`. A disabled link renders without
@@ -105,15 +130,23 @@
     ...rest
   }: Props = $props();
   const classes = $derived(
-    buttonStyles({
-      variant,
-      size,
-      iconOnly,
-      className: cn(fullWidth && "w-full", className),
-    }),
+    variant === "inline"
+      ? inlineStyles({ iconOnly, className })
+      : buttonStyles({
+          variant,
+          size,
+          iconOnly,
+          className: cn(fullWidth && "w-full", className),
+        }),
   );
   const iconSize = $derived(
-    size === "xs" ? "size-3.5" : size === "sm" ? "size-4" : "size-[1.125rem]",
+    variant === "inline"
+      ? "size-[1.15em] max-h-4.5 max-w-4.5 self-center"
+      : size === "xs"
+        ? "size-3.5"
+        : size === "sm"
+          ? "size-4"
+          : "size-[1.125rem]",
   );
   const externalNote = $derived(
     href !== undefined && externalLabel !== undefined ? ` (${externalLabel})` : undefined,
@@ -123,7 +156,9 @@
 </script>
 
 {#snippet content()}
-  {#if pending}<Spinner />{:else if StartIcon}<StartIcon
+  {#if pending}<Spinner
+      class={variant === "inline" ? "self-center" : undefined}
+    />{:else if StartIcon}<StartIcon
       class={cn("shrink-0", iconSize, startIconClass)}
       aria-hidden="true"
     />{/if}{#if !iconOnly}{@render children?.()}{/if}{#if EndIcon}<EndIcon

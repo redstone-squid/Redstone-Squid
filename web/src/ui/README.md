@@ -59,7 +59,7 @@ stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
 | A modal task, or a panel from a screen edge               | `overlays/Dialog`, `overlays/Sheet`; give triggers a `fallbackHref`                                                  |
 | Actions or links behind a button                          | `overlays/Menu`; `nojs` for links and forms that work without JavaScript                                             |
 | Picking one link from a long set, such as a version       | `overlays/Picker`, searchable once hydrated; `sets` adds a switch such as edition                                    |
-| Background behind a "?", names of icon buttons            | a field's `help`, `overlays/Popover`, `overlays/Tooltip` (never essential)                                           |
+| Background behind an (i), names of icon buttons           | a field's `help`, `overlays/InfoTip` elsewhere, `overlays/Tooltip` (never essential)                                 |
 | A preview of where a link goes, on hover or focus         | `hoverCard` on `Link`, `ListItem`, `Chip`, `Timeline`; kinds from `overlays/hover-card`                              |
 | Focus, island fetching, partial page updates              | `lib/focus`, `lib/query-client`, `lib/page-swap`                                                                     |
 | Keyboard shortcuts for elements on the page               | `data-hotkey`, `lib/hotkeys`                                                                                         |
@@ -95,7 +95,8 @@ and a page's main actions, `sm` (36px) for toolbars, the header and controls bes
 `xs` (28px, `Button` and `Chip`) for actions repeated on list rows. Below `md`, a control
 standing alone adds `pointer-coarse:hit-area` to keep the touch target; rows stacked in a list
 grow with `pointer-coarse:min-h-control` instead, and a compound control such as a chip's
-remove button keeps its drawn size, since a hit area there would cover its neighbour. Filled
+remove button keeps its drawn size, since a hit area there would cover its neighbour. A
+control inside text has no box or size: `Button variant="inline"` and `InfoTip` follow the text. Filled
 actions are semibold; other controls are medium, so they stay quieter than headings.
 
 Layouts are fluid rather than tuned to a few screen sizes: `Layout` grids and wrapping rows,

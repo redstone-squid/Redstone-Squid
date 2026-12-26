@@ -16,6 +16,7 @@
   import Dialog from "@/ui/overlays/Dialog.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import Picker from "@/ui/overlays/Picker.svelte";
+  import InfoTip from "@/ui/overlays/InfoTip.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -323,6 +324,28 @@
       </Popover>
     </Variant>
   </div>
+</Story>
+
+<Story name="InfoTip" source="overlays/InfoTip" description={m.storyInfotipDescription()}>
+  <Variant label={m.storyInfotipHeading()}>
+    <h3 class="flex items-start gap-1.5 text-xl font-bold">
+      {m.storyDoorSize()}
+      <InfoTip label={m.storyAboutDoorSize()}>{m.storyDoorSizeHelp()}</InfoTip>
+    </h3>
+  </Variant>
+  <Variant label={m.storyInfotipLabel()}>
+    <div class="flex items-start gap-1 text-sm font-semibold">
+      {m.storyDoorSize()}
+      <InfoTip label={m.storyAboutDoorSize()}>{m.storyDoorSizeHelp()}</InfoTip>
+    </div>
+  </Variant>
+  <Variant label={m.storyInfotipSentence()}>
+    <p class="max-w-prose">
+      {m.storyCreatorHelp()}
+      <InfoTip label={m.storyAboutDoorSize()}>{m.storyDoorSizeHelp()}</InfoTip>
+      {m.storyAModeratorChecksTheEvidenceBeforeTheRecord()}
+    </p>
+  </Variant>
 </Story>
 
 <Story name="Tooltip" source="overlays/Tooltip" description={m.storyTooltipDescription()}>

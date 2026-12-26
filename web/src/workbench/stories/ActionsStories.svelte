@@ -34,6 +34,17 @@
       </div>
     </Variant>
   {/each}
+  <Variant label={m.storyButtonInline()}>
+    <p class="text-sm">
+      {m.storyCopyFailed()}. <Button variant="inline">{m.storyRetry()}</Button>
+    </p>
+    <div class="flex flex-wrap items-baseline gap-4 text-sm">
+      <Button variant="inline">{m.storyClearField()}</Button>
+      <Button variant="inline" icon={Plus}>{m.storyAdd()}</Button>
+      <Button variant="inline" pending pendingLabel={m.storySaving()}>{m.storySave()}</Button>
+      <Button variant="inline" disabled>{m.workbenchUnavailable()}</Button>
+    </div>
+  </Variant>
   <Variant label={m.storyLinkDisabledLinkDisabled()}>
     <div class="flex flex-wrap items-center gap-3">
       <Button href="#button" variant="primary" iconEnd={ArrowUpRight}
