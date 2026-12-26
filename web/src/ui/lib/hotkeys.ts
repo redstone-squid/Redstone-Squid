@@ -7,7 +7,8 @@ import { floatingPanelClass } from "@/ui/overlays/styles";
  * stay in one place. `data-hotkey-focus` only moves focus to the element's first control, for
  * decisions a stray key must not make. The first usable element wins when several share a key;
  * `data-hotkey-label` names one whose own text doesn't. `g` followed by a destination's key
- * goes there, and `j` and `k` move through the items of a `data-list` region.
+ * goes there, and `j` and `k` move through the items of a `data-list` region. None of them work
+ * while focus is inside `data-own-keys`, for widgets that use letters themselves.
  */
 
 /** The main link of each item in a listing: a `Card`, a `ListItem` or a table row. */
@@ -30,7 +31,11 @@ function shortcutKey(event: KeyboardEvent): string | null {
   // AltGr reports Ctrl and Alt on Windows, and some layouts need it for brackets.
   const modified = (event.ctrlKey || event.altKey) && !event.getModifierState("AltGraph");
   if (event.defaultPrevented || event.isComposing || modified || event.metaKey) return null;
-  if (event.target instanceof Element && event.target.closest(TEXT_ENTRY) !== null) return null;
+  if (
+    event.target instanceof Element &&
+    event.target.closest(`${TEXT_ENTRY}, [data-own-keys]`) !== null
+  )
+    return null;
   if ([...document.querySelectorAll(OVERLAYS)].some(isVisible)) return null;
   // Layouts without Latin letters, such as Russian, use the key's position.
   const key = /^[\x21-\x7E]$/.test(event.key) ? event.key : /^Key([A-Z])$/.exec(event.code)?.[1];

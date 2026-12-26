@@ -16,9 +16,9 @@ test("a schematic opens in 3D under the production policy", async ({ page }) => 
   const story = page.locator("#schematic-viewer");
   await story.getByRole("button", { name: m.schematicViewerOpen("en") }).click();
   await expect(story.getByText(m.schematicViewerHelp("en"))).toBeVisible({ timeout: 60_000 });
-  const view = story.getByRole("group", {
+  const view = story.getByRole("application", {
     name: m.schematicViewerLabel({ title: "Copper Bolt 5×5" }, "en"),
   });
-  await expect(view.locator("canvas")).toBeVisible();
+  await expect(view).toBeFocused();
   await view.screenshot({ path: test.info().outputPath("schematic-viewer.png") });
 });

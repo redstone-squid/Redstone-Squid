@@ -28,6 +28,7 @@
   };
   let { title, viewUrl, previewUrl, resourcePackUrl }: Props = $props();
 
+  const helpId = $props.id();
   let status = $state<"closed" | "loading" | "ready" | "failed">("closed");
   let hydrated = $state(false);
   let canvas = $state<HTMLCanvasElement>();
@@ -72,10 +73,18 @@
       opened.camera.distance *= 0.75;
       opened.invalidate();
       await opened.whenLoaded();
-      if (viewer === opened) status = "ready";
+      if (viewer !== opened) return;
+      status = "ready";
+      await tick();
+      // The button that opened the view is gone. Leave visitors who moved on where they are.
+      if (document.activeElement === document.body) focusCanvas();
     } catch {
       fail();
     }
+  }
+
+  function focusCanvas(): void {
+    canvas?.focus({ preventScroll: true });
   }
 
   /** The element's background, whatever color space its theme uses, as 0 to 1 RGBA. */
@@ -108,15 +117,24 @@
     <div
       class="relative overflow-hidden rounded-md bg-surface-muted"
       style:aspect-ratio="{PREVIEW_FRAME.width} / {PREVIEW_FRAME.height}"
-      role="group"
-      aria-label={m.schematicViewerLabel({ title })}
     >
       <!-- eslint-enable svelte/no-inline-styles -->
       <!-- A canvas whose viewer was disposed cannot draw again, so a retry gets a new one. -->
       {#if status !== "failed"}
+        <!-- It moves with W, A, S and D, which screen readers pass on only to an application. -->
+        <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
         <canvas
           bind:this={canvas}
-          class={cn("absolute inset-0 size-full", status !== "ready" && "invisible")}
+          class={cn(
+            "absolute inset-0 size-full rounded-md -outline-offset-2",
+            status !== "ready" && "invisible",
+          )}
+          tabindex="0"
+          role="application"
+          aria-label={m.schematicViewerLabel({ title })}
+          aria-describedby={helpId}
+          data-own-keys
+          onpointerdown={focusCanvas}
         ></canvas>
       {/if}
       {#if status === "loading"}
@@ -133,7 +151,7 @@
       {/snippet}
     </Notice>
   {:else if status === "ready"}
-    <Text size="sm" tone="muted">{m.schematicViewerHelp()}</Text>
+    <Text id={helpId} size="sm" tone="muted">{m.schematicViewerHelp()}</Text>
   {:else if status === "closed" && hydrated}
     <div>
       <Button variant="secondary" icon={Box} onclick={open}>{m.schematicViewerOpen()}</Button>

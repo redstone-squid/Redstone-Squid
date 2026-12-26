@@ -1,9 +1,9 @@
 diff --git a/index.d.ts b/index.d.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f54dfd4cd8a9bbf4ba27a9da4fc85785ed9ea6ef
+index 0000000000000000000000000000000000000000..365f90dce15a4671680f1f3baacab5337b683a45
 --- /dev/null
 +++ b/index.d.ts
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,33 @@
 +// The parts of the renderer the website uses. The package publishes TypeScript source, which
 +// would otherwise be checked under the website's stricter compiler options.
 +
@@ -12,7 +12,10 @@ index 0000000000000000000000000000000000000000..f54dfd4cd8a9bbf4ba27a9da4fc85785
 +}
 +
 +export declare class SchematicViewer {
-+  /** `captureTouch` makes one finger rotate the view instead of scrolling the page. */
++  /**
++   * `captureTouch` makes one finger rotate the view instead of scrolling the page. W, A, S, D, R
++   * and F move the camera while `canvas` has focus, so make it focusable.
++   */
 +  constructor(canvas: HTMLCanvasElement, options?: { captureTouch?: boolean });
 +  /** Render only when something changed. */
 +  dynamicFps: boolean;
@@ -47,3 +50,67 @@ index 7b1cd9eac9decb42725543f220ae84cc153a9410..c100cddd06b596334a4ec3595eef254d
        "default": "./src/index.ts"
      },
      "./workers": {
+diff --git a/src/app/SchematicViewer.ts b/src/app/SchematicViewer.ts
+index 889ff63943451b52a83d250e778919641d55447a..6dabe26151dd656d4b2b5476035bb0fd7a93071f 100644
+--- a/src/app/SchematicViewer.ts
++++ b/src/app/SchematicViewer.ts
+@@ -90,13 +90,6 @@ function isPageHidden(): boolean {
+   return typeof document !== "undefined" && document.visibilityState === "hidden";
+ }
+
+-/** True when a keystroke is destined for a focused text field — don't steal it for camera panning. */
+-function isTextEntry(target: EventTarget | null): boolean {
+-  if (!(target instanceof HTMLElement)) return false;
+-  const tag = target.tagName.toLowerCase();
+-  return tag === "input" || tag === "select" || tag === "textarea" || target.isContentEditable;
+-}
+-
+ /** A block change the renderer applies (sim/editor diff). All property values are strings. */
+ export interface RendererBlockChange {
+   x: number;
+@@ -2692,9 +2685,9 @@ export class SchematicViewer {
+     window.addEventListener("pointermove", this.onPointerMove);
+     this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
+     this.canvas.addEventListener("contextmenu", this.onContextMenu); // don't pop the menu on a right-drag pan
+-    window.addEventListener("keydown", this.onKeyDown);
+-    window.addEventListener("keyup", this.onKeyUp);
+-    window.addEventListener("blur", this.onWindowBlur);
++    this.canvas.addEventListener("keydown", this.onKeyDown);
++    this.canvas.addEventListener("keyup", this.onKeyUp);
++    this.canvas.addEventListener("blur", this.onCanvasBlur);
+   }
+   private detachInput(): void {
+     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
+@@ -2703,18 +2696,18 @@ export class SchematicViewer {
+     window.removeEventListener("pointermove", this.onPointerMove);
+     this.canvas.removeEventListener("wheel", this.onWheel);
+     this.canvas.removeEventListener("contextmenu", this.onContextMenu);
+-    window.removeEventListener("keydown", this.onKeyDown);
+-    window.removeEventListener("keyup", this.onKeyUp);
+-    window.removeEventListener("blur", this.onWindowBlur);
++    this.canvas.removeEventListener("keydown", this.onKeyDown);
++    this.canvas.removeEventListener("keyup", this.onKeyUp);
++    this.canvas.removeEventListener("blur", this.onCanvasBlur);
+   }
+   private readonly onContextMenu = (e: MouseEvent): void => { e.preventDefault(); };
+
+   // ── Keyboard camera pan (WASD pan · R/F up·down) ───────────────────────────
+-  /** Currently-held pan keys (lowercased). Cleared on key-up and window blur. */
++  /** Currently-held pan keys (lowercased). Cleared on key-up and when the canvas loses focus. */
+   private readonly pressedKeys = new Set<string>();
+
+   private readonly onKeyDown = (e: KeyboardEvent): void => {
+-    if (isTextEntry(e.target)) return; // typing in a GUI field — leave the camera alone
++    if (e.ctrlKey || e.altKey || e.metaKey) return; // a browser or page shortcut
+     const k = e.key.toLowerCase();
+     if (PAN_KEYS.has(k)) { this.pressedKeys.add(k); this.setContinuous("pan", true); }
+   };
+@@ -2722,7 +2715,7 @@ export class SchematicViewer {
+     this.pressedKeys.delete(e.key.toLowerCase());
+     if (this.pressedKeys.size === 0) { this.setContinuous("pan", false); this.invalidate(); }
+   };
+-  private readonly onWindowBlur = (): void => { this.pressedKeys.clear(); this.setContinuous("pan", false); };
++  private readonly onCanvasBlur = (): void => { this.pressedKeys.clear(); this.setContinuous("pan", false); };
+
+   /** Per-frame camera pan from held keys. Moves the orbit target (the eye follows), so panning keeps
+    *  the current orbit angle/zoom. Speed scales with orbit distance so it feels consistent at any zoom. */
