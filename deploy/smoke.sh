@@ -47,12 +47,12 @@ wait_for_command() {
 }
 
 trap cleanup EXIT
-docker run --detach --name "$DATABASE_CONTAINER" --publish "${DATABASE_PORT}:5432" \
+docker run --detach --name "$DATABASE_CONTAINER" --publish "127.0.0.1:${DATABASE_PORT}:5432" \
     --env POSTGRES_PASSWORD=postgres \
     pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782 \
     >/dev/null
-wait_for_command "PostgreSQL" docker exec "$DATABASE_CONTAINER" pg_isready --username postgres
-docker run --detach --name "$REDIS_CONTAINER" --publish "${REDIS_PORT}:6379" \
+wait_for_command "PostgreSQL" docker exec "$DATABASE_CONTAINER" pg_isready --host 127.0.0.1 --username postgres
+docker run --detach --name "$REDIS_CONTAINER" --publish "127.0.0.1:${REDIS_PORT}:6379" \
     redis:8.8.4-alpine@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5 \
     redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction >/dev/null
 wait_for_command "Redis" docker exec "$REDIS_CONTAINER" redis-cli ping

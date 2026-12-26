@@ -95,7 +95,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8001/readyz', timeout=5).read()",
+          "import os, urllib.request; port = int(os.getenv('SQUID_BOT_HEALTH_PORT', '8001')); urllib.request.urlopen(f'http://127.0.0.1:{port}/readyz', timeout=5).read()",
         ]
       interval: 30s
       timeout: 10s
@@ -127,7 +127,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8002/readyz', timeout=5).read()",
+          "import os, urllib.request; port = int(os.getenv('SQUID_WORKER_HEALTH_PORT', '8002')); urllib.request.urlopen(f'http://127.0.0.1:{port}/readyz', timeout=5).read()",
         ]
       interval: 30s
       timeout: 10s
