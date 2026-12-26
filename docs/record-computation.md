@@ -7,10 +7,9 @@ A **criterion** says how to compare those builds, such as smallest or fastest.
 A **record** (a `title` in core) pairs one category with one criterion and has a
 stable public ID. Its wording lives in `title_definitions`, one row per rules revision.
 
-**By category** shows the records for one set of eligibility rules side by side.
-**Across sizes** compares one criterion in a **size series** of categories that
-differ only in door size or extender length. A **collection** is a list that
-someone curates.
+A **size series** is the categories that differ only in door size or extender
+length. The website shows one criterion's records by series, or every criterion
+of each category side by side. A **collection** is a list that someone curates.
 
 A **scope** is all-time or one concrete release. A title's **result** in a
 scope is its outcome there: holders with their measurements, ties, gaps in the

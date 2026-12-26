@@ -21,8 +21,8 @@ the build holds no broader record for the same criterion. A build can have sever
 records, one per restriction trade-off, and all of its other records follow from them. Ties
 don't count as holding, in either direction.
 
-Restriction tiers ([restriction-tiers](restriction-tiers.md)) will make a lower tier broader than
-a higher one; extend the comparison when they land.
+A lower [restriction tier](restriction-tiers.md) is broader than a higher one, so the comparison
+must follow tiers too.
 
 ## Computation
 
