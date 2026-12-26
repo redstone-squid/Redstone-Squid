@@ -34,6 +34,7 @@
     "@astrojs/svelte": "^9.1.6",
     "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "^1.86.0",
+    "@openschematic/renderer": "https://codeload.github.com/Schem-at/openschematic-renderer/tar.gz/de9d2cb9b3f3c798799999dcbc93733d09efc166",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-node": "^0.301.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -47,7 +48,6 @@
     "layerchart": "2.11.0",
     "photoswipe": "5.4.4",
     "runed": "^0.38.0",
-    "schematic-renderer": "1.6.1",
     "shiki": "^4.6.0",
     "svelte": "^5.59.2",
     "tailwindcss": "^4.3.5",
@@ -64,12 +64,6 @@
     },
     "eslint-plugin-sonarjs": {
       "minimatch": "^11.0.8"
-    },
-    "schematic-renderer": {
-      "http-proxy-middleware": "^2.0.9"
-    },
-    "vite-plugin-top-level-await": {
-      "uuid": "^11.1.1"
     }
   },
   "devDependencies": {
@@ -117,5 +111,8 @@
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1",
     "workbox-strategies": "^7.4.1"
+  },
+  "patchedDependencies": {
+    "@openschematic/renderer@https://codeload.github.com/Schem-at/openschematic-renderer/tar.gz/de9d2cb9b3f3c798799999dcbc93733d09efc166": "patches/openschematic-renderer.patch"
   }
 }

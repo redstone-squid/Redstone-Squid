@@ -39,24 +39,22 @@ export default defineConfig({
     csp: {
       directives: [
         "default-src 'self'",
-        // Build previews and avatars are user-submitted HTTPS URLs on any host. The schematic
-        // viewer generates its textures as data and blob URLs.
+        // Build previews and avatars are user-submitted HTTPS URLs on any host. The submission
+        // form previews chosen files from blob URLs.
         "img-src 'self' https: data: blob:",
         // Uploaded videos are served from the API's media host, which may be another origin.
         "media-src 'self' https:",
         // The gallery plays linked YouTube and Bilibili videos; Bilibili's player redirects phones
         // to its main site. Report forms show Cloudflare Turnstile's check to signed-out visitors.
         "frame-src https://www.youtube-nocookie.com https://player.bilibili.com https://www.bilibili.com/blackboard/ https://challenges.cloudflare.com",
-        // The schematic viewer's mesh workers fetch their WebAssembly from a data URL (Schem-at/schematic-renderer#12).
-        "connect-src 'self' data:",
+        "connect-src 'self'",
         // The workbench's specimen fonts are inlined into its stylesheet.
         "font-src 'self' data:",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'self'",
         "frame-ancestors 'none'",
-        // The schematic viewer builds its mesh workers from inline code (Schem-at/schematic-renderer#12).
-        "worker-src 'self' blob:",
+        "worker-src 'self'",
         // The endpoint is named in the Reporting-Endpoints header set by src/middleware.ts.
         "report-to csp",
       ],
@@ -99,5 +97,7 @@ export default defineConfig({
     build: {
       cssMinify: true,
     },
+    // The schematic viewer's workers load WebAssembly with top-level await.
+    worker: { format: "es" },
   },
 });

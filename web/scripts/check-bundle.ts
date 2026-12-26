@@ -15,7 +15,7 @@ const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   forms: { initialKiB: 212, completeKiB: 216 },
   patterns: { initialKiB: 228, completeKiB: 228 },
   chart: { initialKiB: 192, completeKiB: 236 },
-  catalogue: { initialKiB: 352, completeKiB: 416 },
+  catalogue: { initialKiB: 356, completeKiB: 416 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -64,12 +64,12 @@ const budgets: EntryBudget[] = [
     completeKiB: 216,
   },
   {
-    // Loads only when a visitor opens a schematic in 3D. Most of it is entity models embedded
-    // in the renderer; Nucleation's WebAssembly (about 10 MB) comes on top and is not counted.
-    entries: ["node_modules/schematic-renderer/dist/schematic-renderer.es.js"],
+    // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB
+    // gzip) comes on top and is not counted.
+    entries: ["node_modules/@openschematic/renderer/src/index.ts"],
     label: "Schematic viewer, on demand",
-    initialKiB: 2700,
-    completeKiB: 3200,
+    initialKiB: 180,
+    completeKiB: 272,
     renderer: false,
   },
   {

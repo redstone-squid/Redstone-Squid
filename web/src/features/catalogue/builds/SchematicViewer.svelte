@@ -1,6 +1,6 @@
 <script lang="ts">
   import Box from "@lucide/svelte/icons/box";
-  import type { SchematicRenderer } from "schematic-renderer";
+  import type { SchematicViewer } from "@openschematic/renderer";
   import { onDestroy, onMount, tick } from "svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -14,11 +14,11 @@
 
   /**
    * A schematic shown as its preview image until the visitor opens it in 3D. The renderer
-   * weighs several megabytes, so it downloads only then; without JavaScript the preview stays.
+   * and textures weigh several megabytes, so they download only then; without JavaScript the
+   * preview stays.
    * `viewUrl` is the schematic's `view_url`, whose bytes the API sends in reverse order.
    * `resourcePackUrl` supplies the textures, normally the API's `/v1/schematic-resource-pack`.
-   * The renderer draws nothing without them (Schem-at/schematic-renderer#14), so a missing
-   * pack fails like a missing schematic.
+   * A missing pack fails like a missing schematic.
    */
   type Props = {
     title: string;
@@ -31,13 +31,13 @@
   let status = $state<"closed" | "loading" | "ready" | "failed">("closed");
   let hydrated = $state(false);
   let canvas = $state<HTMLCanvasElement>();
-  let renderer: SchematicRenderer | undefined;
+  let viewer: SchematicViewer | undefined;
   onMount(() => (hydrated = true));
   onDestroy(close);
 
   function close(): void {
-    renderer?.dispose();
-    renderer = undefined;
+    viewer?.dispose();
+    viewer = undefined;
   }
 
   async function download(url: string): Promise<Response> {
@@ -50,42 +50,42 @@
     close();
     status = "loading";
     try {
-      const [{ SchematicRenderer }, schematic, pack] = await Promise.all([
-        import("schematic-renderer"),
-        download(viewUrl)
-          .then((response) => response.arrayBuffer())
-          .then((bytes) => new Uint8Array(bytes).reverse().buffer),
-        download(resourcePackUrl).then((response) => response.blob()),
+      const [{ SchematicViewer, parseSchematicInWorker }, schematic, pack] = await Promise.all([
+        import("@openschematic/renderer"),
+        download(viewUrl).then((response) => response.arrayBuffer()),
+        download(resourcePackUrl).then((response) => response.arrayBuffer()),
       ]);
+      const world = await parseSchematicInWorker(new Uint8Array(schematic).reverse(), title);
       // The canvas renders with the loading state; it is gone if the viewer was destroyed.
       await tick();
       if (canvas === undefined) return;
-      renderer = new SchematicRenderer(
-        canvas,
-        {},
-        { textures: () => Promise.resolve(pack) },
-        {
-          singleSchematicMode: true,
-          enableProgressBar: false,
-          sidebarOptions: { enabled: false },
-          resourcePackOptions: { enableUI: false, showMissingPackNotice: false },
-          definitionRegionOptions: { showOnLoad: false },
-          callbacks: {
-            // Given to the constructor, a schematic it cannot parse would only be logged.
-            onRendererInitialized: ({ schematicManager }) => {
-              schematicManager?.loadSchematic("schematic", schematic).catch(fail);
-            },
-            onSchematicRendered: () => {
-              status = "ready";
-              // It would otherwise wait for the first pointer move (Schem-at/schematic-renderer#13).
-              renderer?.invalidate();
-            },
-          },
-        },
-      );
+      const opened = new SchematicViewer(canvas, { captureTouch: true });
+      viewer = opened;
+      opened.onDeviceError = fail;
+      opened.dynamicFps = true;
+      opened.setGridVisible(false);
+      opened.setBackground(backgroundOf(canvas.parentElement ?? canvas));
+      await opened.loadResourcePack(pack);
+      opened.loadWorldModel(world);
+      await opened.whenReady();
+      // Its own framing leaves a wide margin.
+      opened.camera.distance *= 0.75;
+      opened.invalidate();
+      await opened.whenLoaded();
+      if (viewer === opened) status = "ready";
     } catch {
       fail();
     }
+  }
+
+  /** The element's background, whatever color space its theme uses, as 0 to 1 RGBA. */
+  function backgroundOf(element: Element): [number, number, number, number] {
+    const context = new OffscreenCanvas(1, 1).getContext("2d");
+    if (context === null) return [1, 1, 1, 1];
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const [red = 255, green = 255, blue = 255] = context.getImageData(0, 0, 1, 1).data;
+    return [red / 255, green / 255, blue / 255, 1];
   }
 
   function fail(): void {
@@ -112,10 +112,13 @@
       aria-label={m.schematicViewerLabel({ title })}
     >
       <!-- eslint-enable svelte/no-inline-styles -->
-      <canvas
-        bind:this={canvas}
-        class={cn("absolute inset-0 size-full touch-none", status !== "ready" && "invisible")}
-      ></canvas>
+      <!-- A canvas whose viewer was disposed cannot draw again, so a retry gets a new one. -->
+      {#if status !== "failed"}
+        <canvas
+          bind:this={canvas}
+          class={cn("absolute inset-0 size-full", status !== "ready" && "invisible")}
+        ></canvas>
+      {/if}
       {#if status === "loading"}
         <div class="absolute inset-0 grid place-items-center">
           <Spinner size="md" label={m.schematicViewerLoading()} />

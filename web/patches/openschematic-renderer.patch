@@ -1,0 +1,49 @@
+diff --git a/index.d.ts b/index.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f54dfd4cd8a9bbf4ba27a9da4fc85785ed9ea6ef
+--- /dev/null
++++ b/index.d.ts
+@@ -0,0 +1,30 @@
++// The parts of the renderer the website uses. The package publishes TypeScript source, which
++// would otherwise be checked under the website's stricter compiler options.
++
++export interface ParsedWorld {
++  readonly blockCount?: number;
++}
++
++export declare class SchematicViewer {
++  /** `captureTouch` makes one finger rotate the view instead of scrolling the page. */
++  constructor(canvas: HTMLCanvasElement, options?: { captureTouch?: boolean });
++  /** Render only when something changed. */
++  dynamicFps: boolean;
++  /** Called when neither WebGPU nor WebGL2 is available. */
++  onDeviceError: ((message: string) => void) | null;
++  /** Private upstream, which offers no public zoom. */
++  readonly camera: { distance: number };
++  setGridVisible(visible: boolean): void;
++  setBackground(rgba: readonly [number, number, number, number]): void;
++  loadResourcePack(pack: ArrayBuffer): Promise<number>;
++  loadWorldModel(world: ParsedWorld): void;
++  invalidate(): void;
++  /** Resolves once the scene is built. */
++  whenReady(): Promise<void>;
++  /** Resolves once the whole build has been drawn. */
++  whenLoaded(): Promise<void>;
++  dispose(): void;
++}
++
++/** Parse a schematic in a disposable worker. Takes ownership of `bytes`. */
++export declare function parseSchematicInWorker(bytes: Uint8Array, name: string): Promise<ParsedWorld>;
+diff --git a/package.json b/package.json
+index 7b1cd9eac9decb42725543f220ae84cc153a9410..c100cddd06b596334a4ec3595eef254de18f3eac 100644
+--- a/package.json
++++ b/package.json
+@@ -26,7 +26,7 @@
+   },
+   "exports": {
+     ".": {
+-      "types": "./src/index.ts",
++      "types": "./index.d.ts",
+       "default": "./src/index.ts"
+     },
+     "./workers": {

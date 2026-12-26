@@ -3,6 +3,8 @@ type BundleChunk = {
   isEntry?: boolean;
   imports?: string[];
   dynamicImports?: string[];
+  /** Includes the workers the chunk starts, which have their own manifest entries. */
+  assets?: string[];
 };
 export type BundleManifest = Record<string, BundleChunk>;
 export type EntryBudget = {
@@ -39,6 +41,8 @@ export function dependencyFiles(
     if (!includeDynamic) return;
     for (const imported of chunk.dynamicImports ?? [])
       if (!boundaries.has(imported)) visit(imported);
+    for (const asset of chunk.assets ?? [])
+      if (`_worker_${asset}` in manifest) visit(`_worker_${asset}`);
   }
   entries.forEach(visit);
   return files;

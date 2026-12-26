@@ -9,6 +9,7 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 # silently finds nothing when the only folder two patterns share is /.
 WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
+COPY web/patches ./patches
 RUN bun install --frozen-lockfile
 COPY contracts/vocabulary.json /app/contracts/vocabulary.json
 COPY squid/locales/ /app/squid/locales/
