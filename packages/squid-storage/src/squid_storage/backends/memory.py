@@ -31,7 +31,7 @@ class _MemoryLease:
 class MemorySessionStore:
     """Serialize the session-store contract under one in-process lock."""
 
-    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._records: dict[str, SessionRecord] = {}
         self._claims: dict[str, _MemoryLease] = {}
         self._admissions: dict[str, _MemoryLease] = {}
@@ -114,7 +114,8 @@ class MemorySessionStore:
         async with self._lock:
             if self._active_admission(reservation) is None:
                 return None
-            return tuple(record for record in self._ordered_records() if record.scope == reservation.scope)
+            records = (record for record in self._records.values() if record.scope == reservation.scope)
+            return tuple(sorted(records, key=lambda record: record.key))
 
     async def commit(
         self,
@@ -170,9 +171,6 @@ class MemorySessionStore:
             return False
         return all((record := self._records.get(victim)) is None or record.scope == scope for victim in victims)
 
-    def _ordered_records(self) -> tuple[SessionRecord, ...]:
-        return tuple(self._records[key] for key in sorted(self._records))
-
     def _mint_fence(self) -> int:
         self._next_fence += 1
         return self._next_fence
@@ -196,7 +194,7 @@ class MemoryScopedStore:
     Values still pass through the codec on every write and read, matching SQL storage.
     """
 
-    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._values: dict[tuple[str, Hashable], _MemoryValue] = {}
         self._clock = clock
         self._lock = asyncio.Lock()
