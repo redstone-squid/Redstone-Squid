@@ -138,24 +138,28 @@ if (shortcuts !== "off")
     startHotkeys(destinations, openSearch);
   }, ignore);
 
-/** Fill in the listing controls, again after the page is replaced in place. */
+let followingLists = false;
+let controls: HTMLElement | null = null;
+
+/** A swap can introduce a listing or replace its controls, while leaving other regions intact. */
 function prepareContent(): void {
   const position = document.querySelector<HTMLElement>("[data-list-position]");
-  if (position !== null)
-    void import("@/features/catalogue/list-position").then(({ showPosition }) => {
-      showPosition(position);
+  if (!followingLists && (position !== null || document.querySelector("[data-list]") !== null)) {
+    followingLists = true;
+    void import("@/features/catalogue/list-position").then(({ rememberList }) => {
+      rememberList();
     }, ignore);
+  }
+  if (position !== null && position !== controls)
+    void import("@/features/catalogue/list-position").then(({ showPosition }) => {
+      if (position.isConnected) showPosition(position);
+    }, ignore);
+  controls = position;
 }
 prepareContent();
 document.addEventListener("astro:after-swap", prepareContent);
 
-// Only listings, and pages that can be opened from one, load the code that keeps the place.
-const controls = document.querySelector("[data-list-position]");
-if (controls !== null || document.querySelector("[data-list]") !== null)
-  void import("@/features/catalogue/list-position").then(({ rememberList }) => {
-    rememberList();
-  }, ignore);
-if (controls !== null)
+if (document.querySelector("[data-list-position]") !== null)
   void import("@/features/catalogue/search/recent-pages").then(({ rememberPage }) => {
     rememberPage();
   }, ignore);

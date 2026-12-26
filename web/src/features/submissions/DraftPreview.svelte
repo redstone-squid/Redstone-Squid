@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { onDestroy, untrack, type Snippet } from "svelte";
   import * as m from "@/locales/messages.gen";
   import { draftPreviewRoute } from "@/navigation/builds";
   import Button from "@/ui/actions/Button.svelte";
@@ -33,6 +33,7 @@
   let retries = $state(0);
   let loadedKey = "";
   let request: AbortController | undefined;
+  onDestroy(() => request?.abort());
   $effect(() => {
     if (!saved || !shown || revision === null) return;
     const key = `${revision}:${files}:${retries}:${removed.join(",")}`;

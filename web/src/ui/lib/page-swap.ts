@@ -21,6 +21,7 @@ let shown = "";
 
 /** What a swap adds to `history.state` on the entry it leaves and the one it reaches. */
 type SwapState = { swapped?: boolean } | null;
+type Region = { region: Element; replacement: Element };
 
 /** Only successful swaps in the same group share a history entry. */
 export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<void> {
@@ -37,19 +38,21 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
       throw new Error(`Page request failed with status ${String(response.status)}.`);
     const next = new DOMParser().parseFromString(await response.text(), "text/html");
     if (request.signal.aborted) return;
-    const swaps = marked.map((region) => ({
-      region,
-      replacement: next.querySelector(`[data-swap="${region.dataset.swap ?? ""}"]`),
-    }));
-    if (
-      (marked.length === 0 && (regions.length === 0 || !next.querySelector("#main-content"))) ||
-      swaps.some(({ replacement }) => replacement === null)
-    ) {
-      throw new Error("The page has different regions.");
-    }
     // A redirect, such as one dropping blank fields, lands on the page's canonical address.
     const landed = new URL(response.url);
     landed.hash = url.hash;
+    if (landed.origin !== url.origin || landed.pathname !== url.pathname) {
+      location.assign(url);
+      return;
+    }
+    if (regions.length === 0) throw new Error("The page lacks a main region.");
+    const swaps = marked.map((region) => {
+      const replacement = next.querySelector(`[data-swap="${region.dataset.swap ?? ""}"]`);
+      if (replacement === null) throw new Error("The page has different regions.");
+      return { region, replacement };
+    });
+    if (marked.length === 0 && !next.querySelector("#main-content"))
+      throw new Error("The response lacks a main region.");
     if (group !== "popstate" && landed.href !== location.href) {
       const state = { ...(history.state as SwapState), swapped: true };
       if (group === undefined || group !== committedGroup) {
@@ -58,12 +61,9 @@ export async function swapPage(url: URL, group?: symbol | "popstate"): Promise<v
       } else history.replaceState(state, "", landed);
       committedGroup = group;
     }
-    shown = location.href;
-    if (marked.length === 0) replacePage(next, document.activeElement);
-    for (const { region, replacement } of swaps) {
-      if (replacement !== null) region.replaceWith(document.adoptNode(replacement));
-    }
-    document.title = next.title;
+    const active = document.activeElement;
+    const from = regions.some((region) => region.contains(active)) ? active : null;
+    replacePage(next, from, swaps);
     window.dispatchEvent(
       new CustomEvent<PageSwapDetail>(PAGE_SWAP, { detail: { url: landed, document: next } }),
     );
@@ -107,24 +107,33 @@ const inlineScripts = (page: Document) =>
   );
 
 /**
- * Show `next`, a newer copy of this page, by replacing the header and main content. The scroll
+ * Replace the requested regions, defaulting to the header and main content. The scroll
  * position stays, and focus moves from `from` to the same control, to its neighbour when it is
  * gone, or to the page's heading. Returns the element focused. Scripts that prepare the content
  * run again on `astro:after-swap`, which also unmounts the old islands.
  */
-export function replacePage(next: Document, from: Element | null): HTMLElement | null {
+export function replacePage(
+  next: Document,
+  from: Element | null,
+  swaps: Region[] = [],
+): HTMLElement | null {
   const index = from === null ? -1 : counterparts(from).indexOf(from as HTMLElement);
-  const scripts = inlineScripts(next).difference(inlineScripts(document));
-  for (const selector of ["body > header", "#main-content"]) {
-    const replacement = next.querySelector(selector);
-    if (replacement === null) continue;
-    document.querySelector(selector)?.replaceWith(document.adoptNode(replacement));
-  }
-  // Parsed scripts don't run. Astro's start islands of a kind the page didn't have before.
-  for (const text of scripts) {
-    const script = document.createElement("script");
-    script.textContent = text;
-    document.body.append(script);
+  if (swaps.length > 0) {
+    for (const { region, replacement } of swaps)
+      region.replaceWith(document.adoptNode(replacement));
+  } else {
+    const scripts = inlineScripts(next).difference(inlineScripts(document));
+    for (const selector of ["body > header", "#main-content"]) {
+      const replacement = next.querySelector(selector);
+      if (replacement === null) continue;
+      document.querySelector(selector)?.replaceWith(document.adoptNode(replacement));
+    }
+    // Parsed scripts don't run. Astro's start islands of a kind the page didn't have before.
+    for (const text of scripts) {
+      const script = document.createElement("script");
+      script.textContent = text;
+      document.body.append(script);
+    }
   }
   document.title = next.title;
   shown = location.href;
@@ -137,6 +146,8 @@ export function replacePage(next: Document, from: Element | null): HTMLElement |
   return target;
 }
 
+const refreshing = new WeakMap<Element, AbortSignal>();
+
 /**
  * Replace the region marked `data-swap="name"` with the same region of `url`, usually a
  * partial page, without touching history. Returns the new region, or null when the request
@@ -146,24 +157,35 @@ export function replacePage(next: Document, from: Element | null): HTMLElement |
 export async function swapRegion(
   url: string,
   name: string,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<HTMLElement | null> {
   const region = document.querySelector<HTMLElement>(`[data-swap="${name}"]`);
   if (!region) return null;
+  refreshing.set(region, signal);
   region.setAttribute("aria-busy", "true");
   try {
     const response = await fetch(url, { signal });
     if (!response.ok) return null;
     const next = new DOMParser().parseFromString(await response.text(), "text/html");
     const replacement = next.querySelector<HTMLElement>(`[data-swap="${name}"]`);
-    if (replacement === null || signal?.aborted) return null;
+    if (
+      replacement === null ||
+      signal.aborted ||
+      refreshing.get(region) !== signal ||
+      !region.isConnected
+    )
+      return null;
     region.replaceWith(document.adoptNode(replacement));
+    document.dispatchEvent(new Event("astro:after-swap"));
     return replacement;
   } catch (error) {
-    if (!signal?.aborted) console.warn(`Keeping the ${name} region:`, error);
+    if (!signal.aborted) console.warn(`Keeping the ${name} region:`, error);
     return null;
   } finally {
-    region.removeAttribute("aria-busy");
+    if (refreshing.get(region) === signal) {
+      refreshing.delete(region);
+      region.removeAttribute("aria-busy");
+    }
   }
 }
 

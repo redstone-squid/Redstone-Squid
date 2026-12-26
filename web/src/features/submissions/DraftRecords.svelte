@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { onDestroy, untrack, type Snippet } from "svelte";
   import { swapRegion } from "@/ui/lib/page-swap";
 
   /**
@@ -20,6 +20,7 @@
 
   let loaded = untrack(() => initialRevision);
   let request: AbortController | undefined;
+  onDestroy(() => request?.abort());
   $effect(() => {
     if (url === undefined || revision === null || revision === loaded) return;
     loaded = revision;
