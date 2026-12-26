@@ -152,19 +152,3 @@ async def settle_all[T](
         return run
 
     return await run_all((capture(factory) for factory in operations), limit=limit)
-
-
-async def run_all_awaitables[T](awaitables: Iterable[Awaitable[T]]) -> list[T]:
-    """Run existing awaitables and return their results in input order.
-
-    Failures follow `run_all`'s cancellation policy. Prefer `run_all` when callers
-    can supply factories instead of constructing awaitables in advance.
-    """
-    return await run_all([_as_factory(awaitable) for awaitable in awaitables])
-
-
-def _as_factory[T](awaitable: Awaitable[T]) -> Callable[[], Awaitable[T]]:
-    async def factory() -> T:
-        return await awaitable
-
-    return factory

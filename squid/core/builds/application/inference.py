@@ -3,8 +3,9 @@
 import logging
 import re
 from collections import Counter
-from collections.abc import Awaitable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from html import escape
 from typing import Literal, Protocol
 
@@ -31,7 +32,7 @@ from squid.core.builds.domain.credits import (
 from squid.core.builds.domain.models import MediaTypeLiteral
 from squid.core.builds.domain.spec import CategorySpec, DoorSpec, EntranceSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
-from squid.core.concurrency import run_all_awaitables
+from squid.core.concurrency import run_all
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
 
@@ -617,8 +618,9 @@ class BuildInferenceService:
 
     async def _resolve_tags(self, inferred: InferredBuild) -> BuildSpec:
         """Return the recognized restriction and pattern names, keeping the others as unresolved."""
-        validations: list[Awaitable[tuple[list[str], list[str]]]] = []
-        destinations: list[RestrictionField | Literal["patterns"]] = []
+        validations: dict[
+            RestrictionField | Literal["patterns"], Callable[[], Awaitable[tuple[list[str], list[str]]]]
+        ] = {}
         restriction_fields: tuple[tuple[list[str], RestrictionTypeLiteral, RestrictionField], ...] = (
             (inferred.component_restrictions, "component", "component_restrictions"),
             (inferred.wiring_placement_restrictions, "wiring-placement", "wiring_placement_restrictions"),
@@ -627,19 +629,16 @@ class BuildInferenceService:
         )
         for values, restriction_type, destination in restriction_fields:
             if values:
-                destinations.append(destination)
-                validations.append(self._tags.validate_restrictions(values, restriction_type))
+                validations[destination] = partial(self._tags.validate_restrictions, values, restriction_type)
 
         if inferred.door_type:
-            destinations.append("patterns")
-            validations.append(self._tags.validate_door_types(inferred.door_type))
+            validations["patterns"] = partial(self._tags.validate_door_types, inferred.door_type)
 
-        # Finish or cancel all validation calls before leaving this inference step.
-        results = await run_all_awaitables(validations)
+        results = await run_all(validations.values())
         # Keep unrecognized names: an automatic pipeline may submit this draft unreviewed.
         recognized_names: dict[RestrictionField | Literal["patterns"], tuple[str, ...]] = {}
         unresolved = UnresolvedTags()
-        for destination, (recognized, unrecognized) in zip(destinations, results, strict=True):
+        for destination, (recognized, unrecognized) in zip(validations, results, strict=True):
             recognized_names[destination] = tuple(recognized)
             if destination == "patterns":
                 unresolved = unresolved.add(patterns=unrecognized)

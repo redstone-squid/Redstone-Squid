@@ -2,13 +2,14 @@
 
 import re
 from collections.abc import Sequence
+from functools import partial
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import RestrictionTypeLiteral, normalize_tag_name
-from squid.core.concurrency import run_all_awaitables
+from squid.core.concurrency import run_all
 from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
@@ -51,10 +52,10 @@ class BuildTagService:
     async def inference_vocabulary(self) -> str:
         """Return the current approved names, grouped by the inference fields."""
         types: tuple[RestrictionTypeLiteral, ...] = ("component", "wiring-placement", "animated", "miscellaneous")
-        results = await run_all_awaitables(
+        results = await run_all(
             [
-                *(self.get_valid_restrictions(type) for type in types),
-                self.get_valid_door_types(),
+                *(partial(self.get_valid_restrictions, kind) for kind in types),
+                self.get_valid_door_types,
             ]
         )
         return _InferenceVocabularyJson.model_validate(
