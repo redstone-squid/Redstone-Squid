@@ -72,8 +72,7 @@ class FileField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Exte
         values = tuple(raw) if isinstance(raw, list | tuple) else (() if raw is None else (raw,))
         if not values:
             if self.required:
-                message = "This field is required."
-                raise FormValueError(message)
+                raise FormValueError(self.chrome.form_required)
             return None if self.maximum == 1 else ()
         if len(values) < self.minimum:
             message = f"Upload at least {self.minimum} files."
@@ -120,6 +119,7 @@ class CheckboxGroupField[ValueT, RequiredT: (Literal[True], Literal[False]) = Li
     def _portable_field(self) -> MultiChoiceField[ValueT, RequiredT]:
         """Build the portable value contract behind this native presentation."""
         return MultiChoiceField(
+            chrome=self.chrome,
             label=self.label,
             key=self.key,
             description=self.description,
