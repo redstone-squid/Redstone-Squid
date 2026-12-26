@@ -168,11 +168,10 @@ export function restrictionQuery(
   };
 }
 
-/** Whether `state` narrows the listing beyond its kind, scope, search and default restrictions. */
+/** A deliberate change to the default restrictions can also widen the listing. */
 export const hasRecordFilters = (state: RecordsState): boolean =>
-  hasFilters(
-    isDefaultRestrictions(state) ? { ...state, restrictions: [], restrictionMatch: "all" } : state,
-  );
+  restrictionQuery(state, state).restriction !== null ||
+  hasFilters({ ...state, restrictions: [], restrictionMatch: "all" });
 
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const query = recordsRoute(edition).read(params);
