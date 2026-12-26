@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from itertools import islice
 
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike, md
@@ -82,8 +83,8 @@ class RankedListState:
     page: int = 0
 
     def __post_init__(self) -> None:
-        if self.page < 0:
-            message = "RankedListState.page must not be negative"
+        if type(self.page) is not int or self.page < 0:
+            message = "RankedListState.page must be a non-negative integer"
             raise ValueError(message)
 
 
@@ -133,17 +134,16 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="RankedList.key")
-        if page_size is not None and page_size < 1:
-            message = "RankedList.page_size must be at least 1"
+        if page_size is not None and (type(page_size) is not int or page_size < 1):
+            message = "RankedList.page_size must be a positive integer"
             raise ValueError(message)
-        if top_n is not None and top_n < 1:
-            message = "RankedList.top_n must be at least 1"
+        if top_n is not None and (type(top_n) is not int or top_n < 1):
+            message = "RankedList.top_n must be a positive integer"
             raise ValueError(message)
-        self.entries = tuple(entries)
+        self.entries = tuple(islice(entries, top_n))
         self.rows = RankedRows(label, value)
         self.title = title
         self.page_size = page_size
-        self.top_n = top_n
         self.empty = None if empty is None else normalize_content(empty, name="RankedList.empty")
         self.layout = layout
         self._initial_state = RankedListState(initial_page)
@@ -179,15 +179,14 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         self, state: RankedListState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the ranking, leaving the page slice to the driver's pager."""
-        displayed = self.entries if self.top_n is None else self.entries[: self.top_n]
-        lines = self.rows.lines(displayed, 0)
-        if not displayed:
+        lines = self.rows.lines(self.entries, 0)
+        if not self.entries:
             rows = controls.content(self.empty) if self.empty is not None else (paragraph(controls.chrome.no_entries),)
         else:
-            keys = [entry.key for entry in displayed if isinstance(entry, RankedEntry) and entry.key]
-            if len(keys) < len(displayed):
+            keys = [entry.key for entry in self.entries if isinstance(entry, RankedEntry) and entry.key]
+            if len(keys) < len(self.entries):
                 # Numbering only the keyless rows could repeat a key such as "1".
-                keys = [str(index) for index in range(len(displayed))]
+                keys = [str(index) for index in range(len(self.entries))]
             listing = List(
                 tuple(ListItem(key, line) for key, line in zip(keys, lines, strict=True)),
                 key=self.key if self.page_size is not None else f"{self.key}.rows",
@@ -195,7 +194,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 page_size=self.page_size,
             )
             rows = (controls.paged(listing, "page", page=state.page) if self.page_size is not None else listing,)
-        view = RankedListView(self.title, len(displayed), rows)
+        view = RankedListView(self.title, len(self.entries), rows)
         return self.layout(view) if self.layout is not None else view.render()
 
 
