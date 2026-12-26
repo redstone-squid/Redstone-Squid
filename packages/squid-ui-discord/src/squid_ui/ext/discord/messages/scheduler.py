@@ -99,8 +99,8 @@ class MessageRootScheduler(Scheduler):
         if concurrency < 1:
             message = "scheduler concurrency must be at least one"
             raise ValueError(message)
-        if sweep_interval <= 0:
-            message = "scheduler sweep interval must be positive"
+        if not 0 < sweep_interval < float("inf"):
+            message = "scheduler sweep interval must be positive and finite"
             raise ValueError(message)
         if max_causal_links < 0:
             message = "scheduler causal link limit cannot be negative"

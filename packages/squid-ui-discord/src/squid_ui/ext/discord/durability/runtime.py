@@ -212,11 +212,11 @@ class DurableSessionRuntime:
         maintenance_interval: float | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        if lease_seconds <= 0:
-            message = "durable session lease must be positive"
+        if not 0 < lease_seconds < float("inf"):
+            message = "durable session lease must be positive and finite"
             raise ValueError(message)
         interval = lease_seconds / 3 if maintenance_interval is None else maintenance_interval
-        if interval <= 0 or interval >= lease_seconds:
+        if not 0 < interval < lease_seconds:
             message = "maintenance interval must be positive and shorter than the lease"
             raise ValueError(message)
         self.sessions = sessions
