@@ -33,7 +33,7 @@ const reviewCount = session?.counts.review_queue;
 const path = unprefixedPath(Astro.url.pathname);
 const inFlow = path === signInRoute.path;
 const row =
-  "flex w-full min-h-control items-center gap-3 rounded-xs px-3 py-2 text-start no-underline hover:bg-surface-muted focus-visible:bg-surface-muted current:forced-highlight current:bg-accent-soft current:text-accent current:font-semibold";
+  "flex w-full min-h-control items-center gap-3 rounded-xs px-3 py-2 text-start no-underline hover:bg-surface-muted focus-visible:bg-surface-muted current:forced-highlight current:bg-selected current:font-semibold";
 ---
 
 {inFlow ? null : user === null ? (

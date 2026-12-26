@@ -8,6 +8,7 @@
  * Contrast targets against `surface`: text colors 4.5:1, `line-strong` and chart colors 3:1.
  * Chart colors are categorical, used in order: they pass the dataviz validator for lightness,
  * chroma, and color-blind separation of neighbours in both themes.
+ * `selected` fills the current choice; red is kept for the main action and for danger.
  * `line` is for dividers and card edges only; control borders use `line-strong`.
  */
 :root {
@@ -15,6 +16,7 @@
   --canvas: light-dark(oklch(96.99% 0.0013 106.42), oklch(21.48% 0.0107 163.76));
   --surface: light-dark(oklch(100% 0 0), oklch(26.43% 0.0124 160.4));
   --surface-muted: light-dark(oklch(95.08% 0.0029 128.49), oklch(31.05% 0.0163 156.15));
+  --selected: light-dark(oklch(91% 0.006 150), oklch(39% 0.018 155));
   --surface-raised: light-dark(oklch(100% 0 0), oklch(30% 0.0145 158));
   --fg: light-dark(oklch(26.15% 0.0102 164.07), oklch(96.05% 0.0073 132.42));
   --fg-muted: light-dark(oklch(48.91% 0.0156 159.48), oklch(78.4% 0.0175 151.03));

@@ -71,7 +71,7 @@
         <label
           class={cn(
             segmentClass,
-            "cursor-pointer has-checked:forced-highlight has-checked:bg-accent-soft has-checked:text-fg",
+            "cursor-pointer has-checked:forced-highlight has-checked:bg-selected has-checked:text-fg",
             "has-focus-visible:outline-3 has-focus-visible:outline-focus",
             "has-disabled:cursor-not-allowed has-disabled:opacity-60 has-disabled:hover:text-fg-muted",
           )}
@@ -101,7 +101,7 @@
         aria-pressed={item.value === value ? "true" : "false"}
         class={cn(
           segmentClass,
-          "cursor-pointer aria-pressed:forced-highlight aria-pressed:bg-accent-soft aria-pressed:text-fg",
+          "cursor-pointer aria-pressed:forced-highlight aria-pressed:bg-selected aria-pressed:text-fg",
         )}>{@render segment(item)}</button
       >
     {/each}
@@ -119,7 +119,7 @@
             aria-current={item.current === true ? "true" : undefined}
             class={cn(
               segmentClass,
-              "current:forced-highlight current:bg-accent-soft current:text-fg",
+              "current:forced-highlight current:bg-selected current:text-fg",
               "aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:text-fg-muted",
             )}>{@render segment(item)}</a
           >
@@ -154,7 +154,7 @@
       position-anchor: --checked-segment;
       inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
       border-radius: var(--radius-xs);
-      background-color: var(--color-accent-soft);
+      background-color: var(--color-selected);
     }
     @media (prefers-reduced-motion: no-preference) {
       [data-indicator]::before {

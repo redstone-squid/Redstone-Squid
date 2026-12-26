@@ -7,6 +7,7 @@
     canvas: "bg-canvas",
     surface: "bg-surface",
     "surface-muted": "bg-surface-muted",
+    selected: "bg-selected",
     "surface-raised": "bg-surface-raised",
     fg: "bg-fg",
     "fg-muted": "bg-fg-muted",

@@ -74,5 +74,5 @@ export const fieldErrorClass = cn("flex items-start gap-1.5 text-xs font-medium 
 /** One option in the floating list under a combobox or autocomplete. */
 export const popupOptionClass = cn(
   "grid cursor-pointer gap-0.5 rounded-xs px-3 py-2 text-sm wrap-anywhere text-fg",
-  "hover:bg-surface-muted aria-selected:forced-highlight aria-selected:bg-accent-soft data-highlighted:forced-highlight data-highlighted:bg-accent-soft",
+  "hover:bg-surface-muted aria-selected:forced-highlight aria-selected:bg-selected data-highlighted:forced-highlight data-highlighted:bg-selected",
 );

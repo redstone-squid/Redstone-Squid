@@ -77,7 +77,7 @@
         "transition-colors duration-fast ease-standard",
         "before:absolute before:start-0.5 before:top-0.5 before:size-4.5 before:rounded-full before:bg-fg-muted",
         "before:transition-transform before:duration-fast before:ease-standard",
-        "checked:border-accent checked:bg-accent checked:before:translate-x-4 checked:before:bg-on-accent",
+        "checked:border-fg checked:bg-fg checked:before:translate-x-4 checked:before:bg-surface",
         "rtl:checked:before:-translate-x-4",
         "disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress",
         "aria-invalid:border-danger",

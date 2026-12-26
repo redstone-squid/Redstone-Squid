@@ -62,9 +62,9 @@
               <li>
                 <Button
                   size="sm"
-                  variant={page.current === true ? "primary" : "quiet"}
+                  variant="quiet"
                   href={page.href}
-                  class="current:forced-highlight"
+                  class="current:forced-highlight current:bg-selected current:font-semibold"
                   aria-label={page.name}
                   aria-current={page.current === true ? "page" : undefined}>{page.label}</Button
                 >

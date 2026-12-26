@@ -86,7 +86,7 @@
                 class={cn(
                   "flex min-h-control-sm items-center rounded-xs px-3 py-2 text-base no-underline hover:bg-surface-muted hover:text-fg active:shadow-pressed @4xl:px-2 @4xl:text-fg-muted pointer-coarse:min-h-control",
                   // The open menu marks the current page with a filled row; the bar underlines it.
-                  "current:forced-highlight current:font-semibold current:text-fg @max-4xl:current:bg-accent-soft @4xl:current:underline",
+                  "current:forced-highlight current:font-semibold current:text-fg @max-4xl:current:bg-selected @4xl:current:underline",
                 )}>{link.label}</a
               >
             </li>
