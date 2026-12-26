@@ -144,10 +144,11 @@ public object DraftFieldValueParser {
         val minLength = constraints.minLength
         val maxLength = constraints.maxLength
         string?.let {
-            require(minLength == null || it.length >= minLength) {
+            val characters = it.codePointCount(0, it.length)
+            require(minLength == null || characters >= minLength) {
                 "${field.id}: value is shorter than $minLength characters"
             }
-            require(maxLength == null || it.length <= maxLength) {
+            require(maxLength == null || characters <= maxLength) {
                 "${field.id}: value is longer than $maxLength characters"
             }
         }
