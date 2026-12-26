@@ -135,15 +135,15 @@ impl FormField {
             FormControl::Text {
                 minimum_characters,
                 maximum_characters,
-            } => validate_range(*minimum_characters, *maximum_characters),
+            } => self.validate_count(*minimum_characters, *maximum_characters),
             FormControl::RepeatableText {
                 minimum_items,
                 maximum_items,
                 minimum_characters,
                 maximum_characters,
             } => {
-                validate_range(*minimum_items, *maximum_items)?;
-                validate_range(*minimum_characters, *maximum_characters)
+                self.validate_count(*minimum_items, *maximum_items)?;
+                self.validate_count(*minimum_characters, *maximum_characters)
             }
             FormControl::Integer { minimum, maximum } => {
                 if minimum.zip(*maximum).is_some_and(|(min, max)| min > max) {
@@ -159,13 +159,28 @@ impl FormField {
                 maximum_selections,
             } => {
                 validate_options(options)?;
-                validate_range(*minimum_selections, *maximum_selections)?;
-                if maximum_selections.is_some_and(|maximum| maximum > options.len()) {
+                self.validate_count(*minimum_selections, *maximum_selections)?;
+                if minimum_selections.is_some_and(|minimum| minimum > options.len())
+                    || maximum_selections.is_some_and(|maximum| maximum > options.len())
+                {
                     return Err(FormError::InvalidConstraint);
                 }
                 Ok(())
             }
         }
+    }
+
+    fn validate_count(
+        &self,
+        minimum: Option<usize>,
+        maximum: Option<usize>,
+    ) -> Result<(), FormError> {
+        // Both renderers treat a blank answer as an omitted field.
+        let minimum = minimum.unwrap_or(0).max(usize::from(self.required));
+        if maximum.is_some_and(|maximum| maximum < minimum) {
+            return Err(FormError::InvalidConstraint);
+        }
+        Ok(())
     }
 }
 
@@ -180,13 +195,6 @@ fn validate_options(options: &[ChoiceOption]) -> Result<(), FormError> {
         {
             return Err(FormError::InvalidOptions);
         }
-    }
-    Ok(())
-}
-
-fn validate_range<T: Ord>(minimum: Option<T>, maximum: Option<T>) -> Result<(), FormError> {
-    if minimum.zip(maximum).is_some_and(|(min, max)| min > max) {
-        return Err(FormError::InvalidConstraint);
     }
     Ok(())
 }
