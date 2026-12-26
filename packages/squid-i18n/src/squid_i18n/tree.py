@@ -221,10 +221,17 @@ def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tup
         content = "".join(run)
         run.clear()
         end = 0
-        for match in pattern.finditer(content):
-            if match[0]:
-                result.extend((literal(content[end : match.start()]), replace(style, children=(literal(match[0]),))))
-                end = match.end()
+        # Markdown has break nodes, but literal and translated values can
+        # contain newlines. Give the pattern one line at a time in both cases.
+        for line in re.finditer(r"[^\r\n]+", content):
+            for match in pattern.finditer(line[0]):
+                if not match[0]:
+                    continue
+                start = line.start() + match.start()
+                if start > end:
+                    result.append(literal(content[end:start]))
+                result.append(replace(style, children=(literal(match[0]),)))
+                end = line.start() + match.end()
         if end < len(content):
             result.append(literal(content[end:]))
 
@@ -241,7 +248,7 @@ def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tup
 
     visit(nodes)
     flush()
-    return tuple(node for node in result if node.kind != "text" or node.content)
+    return tuple(result)
 
 
 def valid_link(destination: str) -> bool:
