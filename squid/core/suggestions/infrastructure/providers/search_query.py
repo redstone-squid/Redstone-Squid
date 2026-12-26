@@ -33,7 +33,8 @@ from squid.core.suggestions.infrastructure.cache import SuggestionCache
 from squid.core.suggestions.infrastructure.providers.search_fields import (
     SearchFieldProvider,
     SearchSortProvider,
-    fields_for_scope,
+    sorted_fields,
+    suggestion_registry,
     suggestion_search_scope,
 )
 from squid.core.tags.domain import TagSemanticKind
@@ -87,7 +88,7 @@ class SearchQueryProvider:
 
     async def suggest(self, request: SuggestionRequest) -> SuggestionResult:
         scope = suggestion_search_scope(request)
-        registry = (await self._search.fields()).for_scope(scope)
+        registry = suggestion_registry(await self._search.fields(), scope)
         context = analyze(request.query, request.cursor, registry)
         limit = request.limit or MAX_QUERY_SUGGESTIONS
         span = ReplacementSpan(context.start, context.end)
@@ -104,9 +105,7 @@ class SearchQueryProvider:
                     if context.prefix and scope != SearchScope.METADATA
                     else ()
                 )
-                return SuggestionResult(
-                    items=_terms(context, fields_for_scope(registry, scope), limit, tags), replacement=span
-                )
+                return SuggestionResult(items=_terms(context, sorted_fields(registry), limit, tags), replacement=span)
 
     async def _values(self, context: CompletionContext, limit: int, scope: SearchScope) -> tuple[Suggestion, ...]:
         assert context.field is not None
@@ -148,7 +147,7 @@ class SearchQueryProvider:
 def _terms(
     context: CompletionContext, fields: Sequence[FieldDefinition], limit: int, tags: Sequence[Candidate]
 ) -> tuple[Suggestion, ...]:
-    """Offer field names, and boolean keywords once there is something to combine."""
+    """Match field names and tags fuzzily, but only complete operators by prefix."""
     candidates: list[Candidate] = [
         # The colon is part of the value: picking a field should leave the caret ready to type a
         # value rather than making the user punctuate it themselves.
@@ -161,9 +160,11 @@ def _terms(
         )
         for field in fields
     ]
-    if context.prefix:
+    if prefix := context.prefix.upper():
         candidates.extend(
-            Candidate.create(keyword, description="combine terms", kind="operator") for keyword in BOOLEAN_KEYWORDS
+            Candidate.create(keyword, description="combine terms", kind="operator")
+            for keyword in BOOLEAN_KEYWORDS
+            if keyword.startswith(prefix)
         )
     candidates.extend(tags)
     return rank(context.prefix, candidates, limit=limit)

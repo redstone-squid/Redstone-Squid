@@ -34,7 +34,7 @@ class SearchFieldProvider:
         return await self._cache.get(("search-fields", scope, locale), partial(self._load, scope, locale))
 
     async def _load(self, scope: SearchScope, locale: str) -> tuple[Candidate, ...]:
-        fields = fields_for_scope(await self._search.fields(), scope)
+        registry = suggestion_registry(await self._search.fields(), scope)
         with localization_scope(localization_for(locale)):
             return tuple(
                 Candidate.create(
@@ -44,7 +44,7 @@ class SearchFieldProvider:
                     kind="field",
                     terms=(label, field.name, *field.aliases),
                 )
-                for field in fields
+                for field in sorted_fields(registry)
             )
 
 
@@ -64,11 +64,11 @@ class SearchSortProvider:
         return await self._cache.get(("search-sorts", scope, locale), partial(self._load, scope, locale))
 
     async def _load(self, scope: SearchScope, locale: str) -> tuple[Candidate, ...]:
-        registry = await self._search.fields()
+        registry = suggestion_registry(await self._search.fields(), scope)
         with localization_scope(localization_for(locale)):
             return tuple(
                 Candidate.create(value, registry.sort_label(value).resolve(), kind="sort")
-                for field in fields_for_scope(registry, scope)
+                for field in sorted_fields(registry)
                 if field.supports_sort
                 for value in (field.name, f"-{field.name}")
             )
@@ -79,9 +79,12 @@ def suggestion_search_scope(request: SuggestionRequest) -> SearchScope:
     return SearchScope(scope) if scope in SearchScope else SearchScope.ALL
 
 
-def fields_for_scope(registry: FieldRegistry, scope: SearchScope) -> list[FieldDefinition]:
-    """List the fields that can match something in `scope`, by name."""
-    fields = registry.for_scope(scope).definitions
+def suggestion_registry(registry: FieldRegistry, scope: SearchScope) -> FieldRegistry:
+    """Restrict both field names and value lookups to the selected catalogue."""
     if scope is SearchScope.METADATA:
-        fields = tuple(field for field in fields if field.name in _TAG_DOCUMENT_FIELDS)
-    return sorted(fields, key=lambda field: field.name)
+        return FieldRegistry(field for field in registry.definitions if field.name in _TAG_DOCUMENT_FIELDS)
+    return registry.for_scope(scope)
+
+
+def sorted_fields(registry: FieldRegistry) -> list[FieldDefinition]:
+    return sorted(registry.definitions, key=lambda field: field.name)
