@@ -256,7 +256,6 @@ catalogue-term-hidden-sand = 隐藏沙
 catalogue-term-hipster = 隐藏式
 catalogue-term-horizontal = 水平
 catalogue-term-inverted-funnel = 倒漏斗形
-catalogue-term-minor-dents-only = 仅轻微凹陷
 catalogue-term-no-honey = 无蜂蜜块
 catalogue-term-only-wiring-honey = 仅布线用蜂蜜块
 catalogue-term-only-wiring-slime = 仅布线用黏液块

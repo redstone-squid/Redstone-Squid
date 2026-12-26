@@ -22,6 +22,14 @@ SEAMLESS = OfficialFamily(
         "are not compatible with certain <type>, e.g. QUART SEAMLESS and GLASS / HIDDEN SAND / HIDDEN LAMP."
     ),
 )
+DENTLESS = OfficialFamily(
+    key="dentless",
+    name="Dentless",
+    description=(
+        "Dentless tiers limit the protrusions and recessions present on the hallway, except those that match the "
+        "<type>'s hallway composition."
+    ),
+)
 SYNC = OfficialFamily(
     key="sync",
     name="Sync",
@@ -1184,6 +1192,7 @@ OFFICIAL_TAGS = OfficialTags(
         ),
         OfficialTag(
             key="dentless",
+            family=DENTLESS,
             name="Dentless",
             kind=TagSemanticKind.RESTRICTION,
             restriction="wiring-placement",
@@ -1195,7 +1204,25 @@ OFFICIAL_TAGS = OfficialTags(
                 "<type>'s hallway composition."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
+            is_a=("minor_dents_only",),
             translations=(("zh-CN", "无凹陷"),),
+        ),
+        OfficialTag(
+            key="minor_dents_only",
+            family=DENTLESS,
+            name="Minor Dents Only",
+            kind=TagSemanticKind.RESTRICTION,
+            restriction="wiring-placement",
+            rank=7,
+            record=RecordOperator.PRESENT,
+            applies_to=("Door",),
+            description=(
+                "As Dentless, but visuals, components with no collision effect on player movement placed on "
+                "supporting hallway blocks, and recessions as wall/ceiling block replacement are allowed."
+            ),
+            rules_anchor="/rules#2.1.4-wiring-placement-restriction",
+            aliases=("minor dents",),
+            translations=(("zh-CN", "仅轻微凹陷"),),
         ),
         OfficialTag(
             key="full_trapdoor",

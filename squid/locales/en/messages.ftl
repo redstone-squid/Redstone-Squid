@@ -1990,8 +1990,6 @@ catalogue-term-horizontal = Horizontal
 
 catalogue-term-inverted-funnel = Inverted Funnel
 
-catalogue-term-minor-dents-only = Minor Dents Only
-
 catalogue-term-no-honey = No Honey
 
 catalogue-term-only-wiring-honey = Only Wiring Honey
