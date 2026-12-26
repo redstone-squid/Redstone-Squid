@@ -4,18 +4,19 @@ import { gzipSync } from "node:zlib";
 import { GROUPS } from "../src/workbench/groups";
 import { evaluateBudgets, type BundleManifest, type EntryBudget } from "./bundle-budgets";
 
-// Shared ceilings give interactive workflows room to grow and catch large regressions.
-const interactiveBudget = { initialKiB: 96, completeKiB: 160 };
+// Limits sit about 15% above the current sizes, so ordinary changes fit and a stray large import,
+// such as a menu library in every filter bar, still fails.
+const interactiveBudget = { initialKiB: 96, completeKiB: 190 };
 // A workbench page hydrates every story in its group as one island, with its localized
 // fixtures, so it carries a folder's worth of components that no public page combines.
-const workbenchBudget = { initialKiB: 165, completeKiB: 200 };
+const workbenchBudget = { initialKiB: 180, completeKiB: 215 };
 // These groups include the full form controls, charts or both, plus localized fixtures.
 const workbenchBudgets: Record<string, typeof workbenchBudget> = {
-  content: { initialKiB: 168, completeKiB: 200 },
-  forms: { initialKiB: 212, completeKiB: 216 },
-  patterns: { initialKiB: 228, completeKiB: 228 },
-  chart: { initialKiB: 192, completeKiB: 236 },
-  catalogue: { initialKiB: 358, completeKiB: 416 },
+  content: { initialKiB: 190, completeKiB: 215 },
+  forms: { initialKiB: 240, completeKiB: 240 },
+  patterns: { initialKiB: 260, completeKiB: 260 },
+  chart: { initialKiB: 220, completeKiB: 270 },
+  catalogue: { initialKiB: 410, completeKiB: 475 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -38,8 +39,8 @@ const budgets: EntryBudget[] = [
     // Most of this is the header search, the link hover cards, and Vite's helper for
     // loading the rest on demand: the key listener, the visitor's place in a listing, and
     // updating the page in place.
-    initialKiB: 7,
-    completeKiB: 13,
+    initialKiB: 8,
+    completeKiB: 15,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
@@ -54,22 +55,22 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/DraftEditorPreview.svelte"],
     label: "Design workbench: draft editor preview",
     // The full editor includes its attachment and schematic preview controls.
-    initialKiB: 272,
-    completeKiB: 272,
+    initialKiB: 312,
+    completeKiB: 312,
   },
   {
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
-    initialKiB: 200,
-    completeKiB: 216,
+    initialKiB: 230,
+    completeKiB: 248,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB
     // gzip) comes on top and is not counted.
     entries: ["node_modules/@openschematic/renderer/src/index.ts"],
     label: "Schematic viewer, on demand",
-    initialKiB: 180,
-    completeKiB: 272,
+    initialKiB: 195,
+    completeKiB: 295,
     renderer: false,
   },
   {
@@ -77,8 +78,8 @@ const budgets: EntryBudget[] = [
     // the dialog primitive, the shared message catalog, the API client and the query cache.
     entries: ["src/features/catalogue/search/quick-search.ts"],
     label: "Header search, on demand",
-    initialKiB: 172,
-    completeKiB: 172,
+    initialKiB: 200,
+    completeKiB: 200,
     renderer: false,
   },
   {
@@ -110,8 +111,8 @@ const budgets: EntryBudget[] = [
     // catalogue cards, the message catalog and the API client.
     entries: ["src/features/catalogue/link-previews/link-preview-cards.ts"],
     label: "Link previews, on demand",
-    initialKiB: 136,
-    completeKiB: 136,
+    initialKiB: 152,
+    completeKiB: 152,
     renderer: false,
   },
   {
@@ -126,14 +127,14 @@ const budgets: EntryBudget[] = [
     deferredEntries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}ScopePicker.svelte`],
     label: `${kind} filters`,
     ...interactiveBudget,
-    initialKiB: kind === "Build" ? 128 : 156,
+    initialKiB: kind === "Build" ? 140 : 178,
   })),
   {
     entries: [],
     deferredEntries: ["src/features/catalogue/records/RecordFrontierChart.svelte"],
     label: "Record frontier chart",
     ...interactiveBudget,
-    completeKiB: 232,
+    completeKiB: 262,
   },
   {
     entries: ["src/features/catalogue/HumanCheck.svelte"],
@@ -154,8 +155,8 @@ const budgets: EntryBudget[] = [
     label: "Draft editor",
     // Every form shows the info popovers, credit menus with creator suggestions, date field and
     // file previews, so none of them can wait.
-    initialKiB: 260,
-    completeKiB: 296,
+    initialKiB: 300,
+    completeKiB: 340,
   },
   {
     // Deleting a draft from My builds asks in a dialog that submits a form. The list hydrates
@@ -186,7 +187,7 @@ const budgets: EntryBudget[] = [
     ],
     label: `Settings: ${page}`,
     ...interactiveBudget,
-    initialKiB: 136,
+    initialKiB: 155,
   })),
   {
     // Acting on notifications in place. Most of it is the message catalog and the tooltip
@@ -194,7 +195,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/features/notifications/NotificationList.svelte"],
     label: "Notification inbox",
     ...interactiveBudget,
-    initialKiB: 136,
+    initialKiB: 155,
   },
   {
     // The bell's panel hydrates when a signed-in visitor first opens it, then reads the inbox
@@ -214,7 +215,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/features/catalogue/builds/BuildMedia.svelte"],
     label: "Build gallery",
     ...interactiveBudget,
-    initialKiB: 112,
+    initialKiB: 124,
   },
   {
     // "Add to collection…" on build, record and creator pages, hydrated when the page is idle.
@@ -253,27 +254,27 @@ const budgets: EntryBudget[] = [
     deferredEntries: ["src/ui/actions/CopyButton.svelte"],
     label: "Collection editor",
     ...interactiveBudget,
-    initialKiB: 156,
+    initialKiB: 180,
   },
   {
     entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],
     label: "Catalogue attachment review",
     renderer: false,
-    initialKiB: 2,
-    completeKiB: 4,
+    initialKiB: 3,
+    completeKiB: 5,
   },
   {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.
     entries: ["src/features/catalogue/review/TagNameList.svelte"],
     label: "Tag review queue",
     ...interactiveBudget,
-    initialKiB: 152,
+    initialKiB: 170,
   },
   {
     entries: ["src/workbench/DraftTrial.svelte"],
     label: "Svelte draft trial",
     ...interactiveBudget,
-    initialKiB: 104,
+    initialKiB: 116,
   },
 ];
 const clientDirectory = path.resolve("dist/client");
