@@ -73976,6 +73976,26 @@
               }
             ]
           },
+          "failed_at": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "exception_type": {
             "type": "string"
           },
@@ -74067,6 +74087,26 @@
             "type": "string"
           },
           "origin": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed_at": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
             "oneOf": [
               {
                 "type": "string"

@@ -34,7 +34,7 @@ class FailingPanel(Screen):
 
 @pytest.mark.parametrize("defer", [None, "private", "public"])
 async def test_component_failure_rolls_back_then_renders_and_observes(defer: Deferral | None) -> None:
-    seen: list[tuple[Request[Any], Exception, DeliveryResult | None]] = []
+    seen: list[tuple[Request[Any], Exception, DeliveryResult | None, str]] = []
     panel = FailingPanel(defer)
     owner = object()
 
@@ -44,8 +44,8 @@ async def test_component_failure_rolls_back_then_renders_and_observes(defer: Def
         assert request.localization.locale == "fr"
         return ui.paragraph(f"Could not save: {error}")
 
-    async def observe(request: Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
-        seen.append((request, error, delivery))
+    async def observe(request: Request[Any], error: Exception, delivery: DeliveryResult | None, source: str) -> None:
+        seen.append((request, error, delivery, source))
 
     config = Config(
         defaults=MessageRootDefaults(localization=ui.text.Localization(locale="fr")),
@@ -55,7 +55,8 @@ async def test_component_failure_rolls_back_then_renders_and_observes(defer: Def
         interaction = await staged.press("fail")
         assert panel.count == 0
         assert len(seen) == 1
-        request, error, delivery = seen[0]
+        request, error, delivery, source = seen[0]
+        assert source == "action:fail"
         assert str(error) == "failed change"
         assert delivery is not None
         assert request.root is staged.root
@@ -71,7 +72,7 @@ async def test_component_failure_rolls_back_then_renders_and_observes(defer: Def
 async def test_error_observer_runs_when_notice_delivery_fails() -> None:
     seen: list[tuple[Exception, DeliveryResult | None]] = []
 
-    async def observe(_request: Request[Any], error: Exception, delivery: DeliveryResult | None) -> None:
+    async def observe(_request: Request[Any], error: Exception, delivery: DeliveryResult | None, _source: str) -> None:
         seen.append((error, delivery))
 
     config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed"), observe=observe))
@@ -89,7 +90,9 @@ async def test_expired_interaction_is_observed_without_a_second_response_attempt
     seen: list[Exception] = []
     error = sd.testing.http_error(404, code=10062, message="Unknown interaction")
 
-    async def observe(_request: Request[Any], failure: Exception, delivery: DeliveryResult | None) -> None:
+    async def observe(
+        _request: Request[Any], failure: Exception, delivery: DeliveryResult | None, _source: str
+    ) -> None:
         assert delivery is None
         seen.append(failure)
 
@@ -128,7 +131,7 @@ async def test_layout_error_keeps_the_dispatched_action_in_diagnostics() -> None
     error.context["action"] = "builds.item-next"
     seen: list[Exception] = []
 
-    async def observe(_request: Request[Any], error: Exception, _delivery: DeliveryResult | None) -> None:
+    async def observe(_request: Request[Any], error: Exception, _delivery: DeliveryResult | None, _source: str) -> None:
         seen.append(error)
 
     config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed"), observe=observe))

@@ -25,7 +25,7 @@ from squid.bootstrap.schematics import SchematicResources, create_schematic_serv
 from squid.bootstrap.submissions import SubmissionServices
 from squid.bootstrap.suggestions import API_SOURCES, BOT_SOURCES, FORM_SOURCES, SourceGroups, build_registry
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.config import BotIdentityConfig, RuntimeConfig
+from squid.config import BotIdentityConfig, RuntimeConfig, load_build_config
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.application.edits import (
     PROFILE_CLEAR,
@@ -806,6 +806,7 @@ class Services:
             uow_factory=self.uow_factory,
             retention_hours=self.config.diagnostics.retention_hours,
             max_traceback_chars=self.config.diagnostics.max_traceback_chars,
+            release=load_build_config().commit_hash,
             actor=self.context.effective,
         )
 

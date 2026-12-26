@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from squid_ui.ext.discord.request import Request
 
 type ErrorRenderer = Callable[[Request[Any], Exception], DocumentContent]
-type ErrorObserver = Callable[[Request[Any], Exception, DeliveryResult | None], Awaitable[None]]
+type ErrorObserver = Callable[[Request[Any], Exception, DeliveryResult | None, str], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,7 +24,8 @@ class ErrorPolicy:
     """How commands and component callbacks present and record failures.
 
     `render` replaces the pending card with a failure document; `observe` runs afterwards
-    with the delivery that notice reached, if any. Pending commands re-raise the error;
+    with the delivery that notice reached, if any, and the source that failed, such as
+    `action:save`, `form`, `ui:/builds/{id}` or `command`. Pending commands re-raise the error;
     component dispatch reports it after rolling back the failed action.
     """
 

@@ -3,6 +3,7 @@
 import logging
 import traceback
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
@@ -26,6 +27,8 @@ from squid.core.permissions.domain.catalogue import DIAGNOSTICS_ERROR_CLEAR, DIA
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 logger = logging.getLogger(__name__)
+
+_PACKAGE = Path(__file__).parents[2]
 
 
 class ErrorReportRepository(Protocol):
@@ -80,6 +83,7 @@ class ErrorReportService:
         permissions: PermissionService,
         retention_hours: int = 168,
         max_traceback_chars: int = 20000,
+        release: str | None = None,
         now: Callable[[], Instant] = Instant.now,
         actor: Actor,
     ) -> None:
@@ -91,6 +95,7 @@ class ErrorReportService:
         self._permissions = permissions
         self._retention_hours = retention_hours
         self._max_traceback_chars = max_traceback_chars
+        self._release = release
         self._now = now
 
     async def record(
@@ -100,7 +105,7 @@ class ErrorReportService:
         correlation_id: str,
         reference: str,
         surface: str,
-        origin: str | None = None,
+        origin: str,
         details: Mapping[str, JSONValue] | None = None,
         log_tail: Sequence[str] = (),
         work_lost: bool = False,
@@ -123,6 +128,8 @@ class ErrorReportService:
                 expires_at=now.add(hours=self._retention_hours),
                 surface=surface,
                 origin=origin,
+                failed_at=self._failed_at(error),
+                release=self._release,
                 exception_type=type(error).__qualname__,
                 message=str(error),
                 error_code=error.code if isinstance(error, SquidError) else None,
@@ -210,6 +217,24 @@ class ErrorReportService:
         if not normalized:
             raise ErrorReportNotFoundError(context={"reference": reference[:MAX_REFERENCE_LENGTH]})
         return normalized[:MAX_REFERENCE_LENGTH]
+
+    @staticmethod
+    def _failed_at(error: BaseException) -> str | None:
+        """Locate the deepest `squid` frame, or the deepest frame of any kind if there is none.
+
+        An exception group is located by its first member, since its own frames only show where
+        the task group ended.
+        """
+        while isinstance(error, BaseExceptionGroup):
+            error = error.exceptions[0]
+        frames = [(frame.f_code, line) for frame, line in traceback.walk_tb(error.__traceback__)]
+        if not frames:
+            return None
+        owned = [frame for frame in frames if Path(frame[0].co_filename).is_relative_to(_PACKAGE)]
+        code, line = (owned or frames)[-1]
+        path = Path(code.co_filename)
+        shown = path.relative_to(_PACKAGE.parent) if owned else Path(*path.parts[-3:])
+        return f"{shown.as_posix()}:{line} in {code.co_qualname}"
 
     def _format_traceback(self, error: BaseException) -> str:
         """Render a traceback, keeping its tail when it has to be cut.

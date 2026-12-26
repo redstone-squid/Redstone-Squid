@@ -362,7 +362,7 @@ async def _run_pending(req: Request[Any, Any], card: PendingCard, work: Callable
         case Failed(error=error):
             if errors.observe is not None:
                 delivery = result.delivery if isinstance(result, Presented) else None
-                await errors.observe(req, error, delivery)
+                await errors.observe(req, error, delivery, "command")
             raise error
         case Cancelled():
             raise asyncio.CancelledError

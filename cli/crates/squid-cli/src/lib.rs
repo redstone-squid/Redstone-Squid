@@ -1644,6 +1644,16 @@ fn write_error_detail(
             )?;
             writeln!(
                 output,
+                "failed_at:      {}",
+                sanitize_terminal_text(report.failed_at.as_deref().unwrap_or("-"))
+            )?;
+            writeln!(
+                output,
+                "release:        {}",
+                sanitize_terminal_text(report.release.as_deref().unwrap_or("-"))
+            )?;
+            writeln!(
+                output,
                 "exception:      {}",
                 sanitize_terminal_text(&report.exception_type)
             )?;

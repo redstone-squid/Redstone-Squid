@@ -56,7 +56,11 @@ class ErrorReport(Base, kw_only=True):
     surface: Mapped[str] = mapped_column(Text, nullable=False)
     """Which transport failed: an application command, a view callback, a route, a worker job."""
     origin: Mapped[str | None] = mapped_column(Text, default=None)
-    """The command name, route, or job the failure came from, when the surface knows it."""
+    """What started the failed work: a command, a screen's control, a route, a job or a logger."""
+    failed_at: Mapped[str | None] = mapped_column(Text, default=None)
+    """The application source line that failed, as `path:line in function`."""
+    release: Mapped[str | None] = mapped_column(Text, default=None)
+    """The commit the failing process was built from. Absent outside release images."""
     exception_type: Mapped[str] = mapped_column(Text, nullable=False, default="")
     """Qualified name of the raised exception class."""
     message: Mapped[str] = mapped_column(Text, nullable=False, default="")

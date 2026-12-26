@@ -46,6 +46,7 @@ async def test_unexpected_error_redacts_reports_logs_and_response_without_mutati
     assert report["correlation_id"] == error_correlation
     assert report["reference"] == error_correlation[:12]
     assert report["surface"] == "command"
+    assert report["origin"] == "unknown command"
     safe_context = {
         "command": None,
         "guild_id": 3,

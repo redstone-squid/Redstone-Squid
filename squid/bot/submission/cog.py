@@ -314,7 +314,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             await request.respond(await open_search(request, query=trimmed_content), audience="public")
         except Exception as error:
             # discord.py only logs a listener's exception.
-            await handle_context_error(ctx, error)
+            await handle_context_error(ctx, error, trigger="mention search")
 
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)

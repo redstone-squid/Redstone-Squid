@@ -318,7 +318,7 @@ class DiscordUIRuntime[ClientT: discord.Client]:
                     delivery = result.delivery
         finally:
             if policy.observe is not None:
-                await policy.observe(req, error, delivery)
+                await policy.observe(req, error, delivery, source)
 
 
 def install[ClientT: discord.Client](

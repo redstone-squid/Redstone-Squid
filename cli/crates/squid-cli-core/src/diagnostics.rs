@@ -30,6 +30,10 @@ pub struct ErrorReportSummary {
     pub surface: String,
     #[serde(default)]
     pub origin: Option<String>,
+    #[serde(default)]
+    pub failed_at: Option<String>,
+    #[serde(default)]
+    pub release: Option<String>,
     pub exception_type: String,
     #[serde(default)]
     pub code: Option<String>,
@@ -46,6 +50,10 @@ pub struct ErrorReportDetail {
     pub surface: String,
     #[serde(default)]
     pub origin: Option<String>,
+    #[serde(default)]
+    pub failed_at: Option<String>,
+    #[serde(default)]
+    pub release: Option<String>,
     pub exception_type: String,
     #[serde(default)]
     pub code: Option<String>,
@@ -168,6 +176,8 @@ mod tests {
                     occurred_at: "2026-08-17T00:00:00Z".to_owned(),
                     surface: "http".to_owned(),
                     origin: None,
+                    failed_at: None,
+                    release: None,
                     exception_type: "RuntimeError".to_owned(),
                     code: None,
                     work_lost: false,

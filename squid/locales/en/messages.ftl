@@ -2696,6 +2696,8 @@ diagnostics-view-clear-all = Clear all
 
 diagnostics-view-clear-every-error-report = Clear every error report?
 
+diagnostics-view-control = Control
+
 diagnostics-view-delete-reports = Delete reports
 
 diagnostics-view-deleted-stored-error-reports = Deleted { $count } stored error reports.
@@ -2708,11 +2710,15 @@ diagnostics-view-errors-cleared = Errors cleared
 
 diagnostics-view-exception = Exception
 
+diagnostics-view-failed-at = Failed at
+
 diagnostics-view-later = Later
 
 diagnostics-view-loading-error-reports = Loading error reports.
 
 diagnostics-view-log-tail = Log tail
+
+diagnostics-view-message = Message
 
 diagnostics-view-no-traceback-was-recorded = No traceback was recorded.
 
@@ -2720,11 +2726,13 @@ diagnostics-view-recent-errors = Recent errors
 
 diagnostics-view-refresh-reports = Refresh reports
 
+diagnostics-view-release = Release
+
 diagnostics-view-traceback = Traceback
 
-diagnostics-view-when = When
+diagnostics-view-trigger = Trigger
 
-diagnostics-view-where = Where
+diagnostics-view-when = When
 
 diagnostics-view-work-lost = Work lost
 

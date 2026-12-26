@@ -195,9 +195,22 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
                 tr(t"diagnostics-view-when = When"),
                 ui.text.Text(t"{report.occurred_at.to_stdlib()}"),
             ),
-            ui.field(tr(t"diagnostics-view-where = Where"), ui.text.Text(t"{report.surface} — {report.origin or '—'}")),
-            ui.field(tr(t"diagnostics-view-exception = Exception"), ui.md(t"{report.exception_type}")),
+            ui.field(
+                tr(t"diagnostics-view-trigger = Trigger"),
+                ui.text.Text(t"{report.origin} ({report.surface})" if report.origin else report.surface),
+            ),
         ]
+        if control := report.context.get("control"):
+            entries.append(ui.field(tr(t"diagnostics-view-control = Control"), ui.text.Text(str(control))))
+        if (link := _discord_link(report)) is not None:
+            entries.append(ui.field(tr(t"diagnostics-view-message = Message"), ui.text.Text(link)))
+        if report.failed_at:
+            entries.append(
+                ui.field(tr(t"diagnostics-view-failed-at = Failed at"), ui.inline_code(report.failed_at)),
+            )
+        entries.append(ui.field(tr(t"diagnostics-view-exception = Exception"), ui.md(t"{report.exception_type}")))
+        if report.release:
+            entries.append(ui.field(tr(t"diagnostics-view-release = Release"), ui.inline_code(report.release[:9])))
         if report.work_lost:
             entries.append(
                 ui.field(
@@ -382,6 +395,14 @@ class ErrorReportScreen(Screen[int]):
         self._clear_decision = None
 
 
+def _discord_link(report: ErrorReport) -> str | None:
+    """Link to the message or channel the failure came from. DMs open only for their members."""
+    guild, channel, message = (report.context.get(key) for key in ("guild_id", "channel_id", "message_id"))
+    if not guild or not channel:
+        return None
+    return f"https://discord.com/channels/{guild}/{channel}" + (f"/{message}" if message else "")
+
+
 def report_asset(report: ErrorReport) -> ui.assets.Asset:
     """Describe the full report as a portable inline text asset."""
     lines = [
@@ -390,6 +411,8 @@ def report_asset(report: ErrorReport) -> ui.assets.Asset:
         f"occurred_at: {report.occurred_at}",
         f"surface: {report.surface}",
         f"origin: {report.origin or '-'}",
+        f"failed_at: {report.failed_at or '-'}",
+        f"release: {report.release or '-'}",
         f"exception: {report.exception_type}",
         f"code: {report.error_code.value if report.error_code else '-'}",
         f"work_lost: {report.work_lost}",
@@ -412,4 +435,8 @@ def report_asset(report: ErrorReport) -> ui.assets.Asset:
 
 def _list_line(report: ErrorReport) -> ui.TextLike:
     marker = ":warning: " if report.work_lost else ""
-    return ui.md(t"{marker}`{report.reference}` — {report.exception_type} in {report.origin or report.surface}")
+    # The function adds little beside the line, and the row is narrow.
+    location = f" at {report.failed_at.partition(' in ')[0]}" if report.failed_at else ""
+    return ui.md(
+        t"{marker}`{report.reference}` — {report.exception_type} in {report.origin or report.surface}{location}"
+    )

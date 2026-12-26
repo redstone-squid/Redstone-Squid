@@ -508,11 +508,11 @@ async def stage[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
     configured = _owner_config(owner, config)
     layout_errors: list[LayoutError] = []
 
-    async def observe(request: Request[Any], error: Exception, result: DeliveryResult | None) -> None:
+    async def observe(request: Request[Any], error: Exception, result: DeliveryResult | None, source: str) -> None:
         if isinstance(error, LayoutError):
             layout_errors.append(error)
         if configured.errors.observe is not None:
-            await configured.errors.observe(request, error, result)
+            await configured.errors.observe(request, error, result, source)
 
     runtime = install(client, replace(configured, errors=replace(configured.errors, observe=observe)))
     client.ui = runtime  # type: ignore[attr-defined]

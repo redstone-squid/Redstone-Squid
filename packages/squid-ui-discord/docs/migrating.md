@@ -397,8 +397,8 @@ Bound resolution rejects another client's source or another owner's request. An 
 request can be claimed before its first message or form; after that, attempting to change its owner
 raises. Truly unbound sources and free commands remain application-owned.
 
-`ErrorPolicy.render(request, error)` returns a document. `observe(request, error, delivery)` records
-the failure; delivery is absent when no notice was sent. Pending commands replace their card and
+`ErrorPolicy.render(request, error)` returns a document. `observe(request, error, delivery, source)`
+records the failure; delivery is absent when no notice was sent, and source names the control or route. Pending commands replace their card and
 re-raise the failure for discord.py's command error handler. Component failures roll back first,
 then use the same policy to send a notice and report the failure. Standalone low-level roots can
 still use their transport error hook; installing a runtime requires application errors in `Config`.

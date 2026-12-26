@@ -2266,6 +2266,8 @@ export type ErrorReportDetail = {
     occurred_at: string;
     surface: string;
     origin?: string | null;
+    failed_at?: string | null;
+    release?: string | null;
     exception_type: string;
     code?: ErrorCode | null;
     work_lost?: boolean;
@@ -2295,6 +2297,8 @@ export type ErrorReportSummary = {
     occurred_at: string;
     surface: string;
     origin?: string | null;
+    failed_at?: string | null;
+    release?: string | null;
     exception_type: string;
     code?: ErrorCode | null;
     work_lost?: boolean;

@@ -6,7 +6,8 @@ The exception message and traceback can contain unredacted input and internal pa
 
 Use the 12-character reference from the error card or the full correlation ID
 from logs or the HTTP `Request-Id` header. Discord also accepts an ID prefix.
-Lookup returns the newest match. If several reports match, check the time and
+Each report names its trigger (`SearchScreen > open-build`), the pressed control's label,
+the `squid/` line that failed and the running commit. Lookup returns the newest match. If several reports match, check the time and
 origin before drawing conclusions.
 
 | Task | Discord | HTTP |

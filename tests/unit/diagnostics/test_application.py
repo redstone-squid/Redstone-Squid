@@ -157,6 +157,8 @@ async def test_record_captures_the_traceback_and_classification() -> None:
     assert report.exception_type == "RecordNotFoundError"
     assert report.error_code == ErrorCode.RECORD_NOT_FOUND
     assert report.origin == "records lookup"
+    assert report.failed_at is not None
+    assert report.failed_at.endswith(" in _throw")
     assert report.context == {"channel_id": 4}
     assert report.log_tail == ["first", "second"]
     assert "RecordNotFoundError" in report.traceback
@@ -169,7 +171,7 @@ async def test_record_swallows_a_storage_failure(caplog: pytest.LogCaptureFixtur
 
     with caplog.at_level("ERROR"):
         await service(actor=READER.effective).record(
-            raised(RuntimeError("boom")), correlation_id="c" * 32, reference="c" * 12, surface="http"
+            raised(RuntimeError("boom")), correlation_id="c" * 32, reference="c" * 12, surface="http", origin="GET /"
         )
 
     assert "Could not store an error report" in caplog.text
@@ -179,7 +181,7 @@ async def test_lookup_resolves_either_width_of_the_reference() -> None:
     repository = _state()
     service = build_service(repository)
     await service(actor=READER.effective).record(
-        raised(RuntimeError("boom")), correlation_id="e" * 32, reference="e" * 12, surface="http"
+        raised(RuntimeError("boom")), correlation_id="e" * 32, reference="e" * 12, surface="http", origin="GET /"
     )
 
     from_card, _ = await service(actor=READER.effective).lookup("e" * 12)

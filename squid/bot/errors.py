@@ -19,6 +19,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import user_install_only
 from squid.bot.limits import CommandLimits
+from squid.bot.triggers import Trigger
 from squid.bot.ui import error_node
 from squid.core.actors import ActingContext, UserActor, current_acting_context
 from squid.core.diagnostics.application import ErrorReportService
@@ -256,13 +257,13 @@ async def _capture(
     notice: ErrorNotice,
     *,
     surface: str,
+    origin: str,
     context: Mapping[str, object],
     reports: ErrorReportService | None,
 ) -> None:
     """Record an unexpected failure without letting diagnostic errors prevent the reply."""
     if reports is None or notice.error_id is None or notice.reference is None:
         return
-    command = context.get("command")
     try:
         buffer = correlated_log_buffer()
         await reports.record(
@@ -270,7 +271,7 @@ async def _capture(
             correlation_id=notice.error_id,
             reference=notice.reference,
             surface=surface,
-            origin=command if isinstance(command, str) else None,
+            origin=origin,
             details=cast(Mapping[str, JSONValue], context),
             log_tail=buffer.drain(notice.error_id) if buffer is not None else (),
         )
@@ -283,6 +284,7 @@ async def _record_failure(
     notice: ErrorNotice,
     *,
     surface: str,
+    origin: str,
     context: Mapping[str, object] | None,
     reports: ErrorReportService | None,
 ) -> None:
@@ -300,16 +302,18 @@ async def _record_failure(
         original,
         notice,
         surface=surface,
+        origin=origin,
         context={**safe_context, "application_context": application_context},
         reports=reports,
     )
     # Both widths are logged: a backend that cannot do prefix queries still resolves whichever
     # one the reporter quoted by exact match.
     logger.error(
-        "Discord failure [error_id=%s error_ref=%s surface=%s context=%r application_context=%r]",
+        "Discord failure [error_id=%s error_ref=%s surface=%s origin=%s context=%r application_context=%r]",
         notice.error_id,
         notice.reference,
         surface,
+        origin,
         safe_context,
         application_context,
         exc_info=original,
@@ -322,6 +326,7 @@ async def _handle_discord_error(
     responder: ErrorResponder,
     *,
     surface: str,
+    origin: str,
     context: Mapping[str, object] | None = None,
     locale: str | None = None,
     reports: ErrorReportService | None = None,
@@ -337,7 +342,7 @@ async def _handle_discord_error(
 
     original = unwrap_error(error)
     notice = build_error_notice(original, locale)
-    await _record_failure(original, notice, surface=surface, context=context, reports=reports)
+    await _record_failure(original, notice, surface=surface, origin=origin, context=context, reports=reports)
 
     try:
         await responder(notice.to_node())
@@ -375,16 +380,15 @@ def render_request_error(request: Request[Any], error: Exception) -> ui.LayoutNo
 
 
 async def observe_request_error(
-    request: Request[Any], error: Exception, delivery: sd.delivery.DeliveryResult | None
+    request: Request[Any], error: Exception, delivery: sd.delivery.DeliveryResult | None, source: str
 ) -> None:
     """Record a failed command or component after attempting to present its notice."""
     await record_operation_error(
         error,
-        locale=request.localization.locale,
-        result=delivery,
+        request,
+        source,
         presented=delivery is not None,
         reports=_reports_from(request.client),
-        request=request,
     )
 
 
@@ -394,19 +398,26 @@ UI_ERRORS = ErrorPolicy(render=render_request_error, observe=observe_request_err
 async def handle_context_error[BotT: commands.Bot](
     context: commands.Context[BotT],
     error: BaseException,
+    *,
+    trigger: str | None = None,
 ) -> None:
-    """Handle an exception raised by a prefix or hybrid command."""
+    """Handle an exception raised by a prefix or hybrid command.
+
+    Work a message started without a command names itself with `trigger`.
+    """
 
     request = await sd.request(context)
     command_name = context.command.qualified_name if context.command is not None else None
     await _handle_discord_error(
         error,
         _error_responder(request),
-        surface="command",
+        surface="command" if trigger is None else "message",
+        origin=trigger or command_name or "unknown command",
         context={
             "command": command_name,
             "guild_id": context.guild.id if context.guild is not None else None,
             "channel_id": context.channel.id,
+            "message_id": context.message.id if context.interaction is None else None,
         },
         locale=_presentation_locale(context.interaction),
         reports=_reports_from(context.bot),
@@ -423,12 +434,14 @@ async def handle_interaction_error(
 
     request = await sd.request(interaction)
     command = interaction.command
+    command_name = command.qualified_name if command is not None else None
     await _handle_discord_error(
         error,
         _error_responder(request),
         surface=surface,
+        origin=command_name or "unknown command",
         context={
-            "command": command.name if command is not None else None,
+            "command": command_name,
             "guild_id": interaction.guild_id,
             "channel_id": interaction.channel_id,
         },
@@ -439,31 +452,36 @@ async def handle_interaction_error(
 
 async def record_operation_error(
     error: BaseException,
+    request: Request[Any],
+    source: str,
     *,
-    locale: str | None,
-    result: sd.delivery.DeliveryResult | None,
     presented: bool,
     reports: ErrorReportService | None = None,
-    request: Request[Any] | None = None,
 ) -> None:
     """Capture an operation failure and mark it only when its card reached Discord."""
     if is_error_presented(error):
         return
     original = unwrap_error(error)
-    notice = build_error_notice(original, locale)
+    notice = build_error_notice(original, request.localization.locale)
+    if isinstance(original, UnsolvableLayoutError | LayoutSearchExhaustedError) and source != "command":
+        # A failed redraw reports only the widget class, but the layout error kept the action.
+        source = str(original.context.get("action", source))
+    trigger = Trigger.from_request(request, source)
+    command = request.command
+    interaction = request.interaction
+    message = request.message or (interaction.message if interaction is not None else None)
     context: dict[str, object] = {
-        "channel_id": result.message.channel.id if result is not None and result.message is not None else None,
-        "message_id": result.message_id if result is not None else None,
+        "command": command.qualified_name if command is not None else None,
+        "guild_id": request.guild.id if request.guild is not None else None,
+        "channel_id": getattr(request.channel, "id", None),
+        # Nobody else can open a link to an ephemeral message.
+        "message_id": message.id if message is not None and not message.flags.ephemeral else None,
+        "owner": type(request.owner).__qualname__,
+        "control": str(trigger.control) if trigger.control is not None else None,
     }
-    if request is not None:
-        command = request.command
-        context.update(
-            command=command.qualified_name if command is not None else None,
-            guild_id=request.guild.id if request.guild is not None else None,
-            channel_id=getattr(request.channel, "id", None),
-            owner=type(request.owner).__qualname__,
-        )
-    await _record_failure(original, notice, surface="command_operation", context=context, reports=reports)
+    await _record_failure(
+        original, notice, surface=trigger.surface, origin=trigger.origin, context=context, reports=reports
+    )
     if presented:
         mark_error_presented(original)
 

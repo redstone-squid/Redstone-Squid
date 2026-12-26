@@ -22,7 +22,7 @@ class RecordingReports(ErrorReportService):
         correlation_id: str,
         reference: str,
         surface: str,
-        origin: str | None = None,
+        origin: str,
         details: Mapping[str, JSONValue] | None = None,
         log_tail: Sequence[str] = (),
         work_lost: bool = False,
