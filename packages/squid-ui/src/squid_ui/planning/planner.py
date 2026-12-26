@@ -83,7 +83,7 @@ def plan[RenderTargetT, AdapterT, BodyT: scene.Body](
     session: PresentationState | None = None,
     snapshot: ExactPlanCache[BodyT] | None = None,
     composition: Composition[RenderTargetT, BodyT] | None = None,
-    search_budget: int = DEFAULT_SEARCH_BUDGET,
+    search_budget: int | None = None,
     inspect_layout: bool = False,
 ) -> PlanResult[BodyT]:
     """Choose a target layout and return its Scene, handlers, and planning diagnostics.
@@ -190,13 +190,22 @@ def prepare_request[RenderTargetT, AdapterT, BodyT: scene.Body](
     """
     composition = request.composition
     if isinstance(composition, FixedComposition):
-        return document, composition.rules, CompositionOptions(composition.selections, work_limit=request.search_budget)
+        return (
+            document,
+            composition.rules,
+            CompositionOptions(composition.selections, work_limit=request.search_budget or DEFAULT_SEARCH_BUDGET),
+        )
     if isinstance(composition, AutomaticComposition):
         return document, composition.rules, composition.options
     effective = request.target.reserve(request.reservation)
     if composition is not None and not composition.automatic:
         return document, effective.dialect.rules(document, effective.limits), composition
     prepared = prepare_composition(document, request)
+    options = composition or CompositionOptions(
+        automatic=True,
+        work_limit=request.search_budget
+        or max(CompositionOptions().work_limit, min(2_000_000, prepared.combinations * 200)),
+    )
     if prepared.limitation is not None:
         identity = OccurrenceId(("root",))
         raise CompositionUnsupportedError(
@@ -204,20 +213,12 @@ def prepare_request[RenderTargetT, AdapterT, BodyT: scene.Body](
                 SearchCompletion.UNSUPPORTED,
                 optimal=False,
                 work_used=0,
-                work_limit=composition.work_limit if composition is not None else request.search_budget,
+                work_limit=options.work_limit,
                 violations=(UnsupportedCapability(identity, prepared.limitation),),
                 unsupported=(identity,),
             )
         )
     document = prepared.document
-    options = composition or CompositionOptions(
-        automatic=True,
-        work_limit=(
-            max(CompositionOptions().work_limit, min(2_000_000, prepared.combinations * 200))
-            if request.search_budget == DEFAULT_SEARCH_BUDGET
-            else request.search_budget
-        ),
-    )
     return document, effective.dialect.rules(document, effective.limits), options
 
 

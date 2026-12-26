@@ -47,8 +47,8 @@ class CompositionOptions:
         object.__setattr__(self, "selections", MappingProxyType(dict(self.selections)))
         for name in ("policies", "partitions", "pages"):
             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
-        if self.work_limit < 1:
-            message = "composition work limit must be positive"
+        if type(self.work_limit) is not int or self.work_limit < 1:
+            message = "composition work limit must be a positive integer"
             raise ValueError(message)
         if not self.automatic and (self.policies or self.partitions or self.pages):
             message = "page and allocation options require automatic composition"
@@ -160,7 +160,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     composition: Composition[RenderTargetT, BodyT] | None = None
     mount: bool | None = None
     """Whether to plan a mounted view; None means mounted exactly when `composition` is None."""
-    search_budget: int = DEFAULT_SEARCH_BUDGET
+    search_budget: int | None = None
     inspect_layout: bool = False
     certificate_scope: CertificateScope = CertificateScope.FAMILY
     fingerprints: FingerprintCache | None = field(default=None, compare=False, repr=False)
@@ -175,8 +175,8 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     session updates, and adapts its forms to fit; a one-off composition does none of these."""
 
     def __post_init__(self) -> None:
-        if self.search_budget < 1:
-            message = "planner search budget must be positive"
+        if self.search_budget is not None and (type(self.search_budget) is not int or self.search_budget < 1):
+            message = "planner search budget must be a positive integer"
             raise ValueError(message)
         object.__setattr__(self, "presentation", self.session if self.session is not None else PresentationState())
         object.__setattr__(self, "scopes", self.presentation.placements.selected)

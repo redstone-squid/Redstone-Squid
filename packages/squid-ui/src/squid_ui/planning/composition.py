@@ -376,8 +376,8 @@ class WorkBudget:
     __slots__ = ("_evaluations", "_limit", "_spent")
 
     def __init__(self, limit: int) -> None:
-        if limit < 0:
-            message = "planning work limit cannot be negative"
+        if type(limit) is not int or limit < 0:
+            message = "planning work limit must be a non-negative integer"
             raise LayoutInvariantError(message)
         self._limit = limit
         self._spent = 0
@@ -402,8 +402,8 @@ class WorkBudget:
     @contextmanager
     def allowance(self, limit: int) -> Generator[None]:
         """Bound one phase without spending the allowance reserved for later phases."""
-        if limit < 0:
-            message = "phase work limit cannot be negative"
+        if type(limit) is not int or limit < 0:
+            message = "phase work limit must be a non-negative integer"
             raise LayoutInvariantError(message)
         previous = self._limit
         self._limit = min(previous, self._spent + limit)
@@ -413,8 +413,8 @@ class WorkBudget:
             self._limit = previous
 
     def consume(self, amount: int = 1) -> None:
-        if amount < 0:
-            message = "planning operations cannot refund work"
+        if type(amount) is not int or amount < 0:
+            message = "planning work must be a non-negative integer"
             raise LayoutInvariantError(message)
         if self._spent + amount > self._limit:
             message = "shared composition work budget exhausted"
