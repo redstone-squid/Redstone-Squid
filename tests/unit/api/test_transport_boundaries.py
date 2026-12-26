@@ -6,6 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from litestar import Controller, Litestar, Request, get, post
 from litestar.exceptions import HTTPException
 from litestar.middleware import DefineMiddleware
+from litestar.params import FromPath
 
 from squid.api.private_responses import PrivateResponseHeadersMiddleware
 from squid.api.request_body import BoundedRequestBodyMiddleware
@@ -58,7 +59,7 @@ async def test_chunked_body_is_bounded_without_a_content_length() -> None:
 async def test_private_paths_are_no_store_on_success_and_errors() -> None:
 
     @get("/v1/submissions/drafts/{draft_id:uuid}", opt={"x-squid-private-response": True})
-    async def private_draft(draft_id: UUID) -> dict[str, str]:
+    async def private_draft(draft_id: FromPath[UUID]) -> dict[str, str]:
         return {"id": str(draft_id)}
 
     @get("/v1/accounts/me/failure", opt={"x-squid-private-response": True})

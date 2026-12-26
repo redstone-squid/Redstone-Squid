@@ -106,4 +106,4 @@ class BoundedRequestBodyMiddleware:
         )
         request = Request(scope, receive=receive)
         response = handle_http_error(request, error)
-        await response.to_asgi_response(request.app, request)(scope, receive, send)
+        await response.to_asgi_response(app=None, request=request)(scope, receive, send)
