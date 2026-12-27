@@ -10,24 +10,20 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import { holderBuild } from "@/features/catalogue/builds/presentation";
   import { recordHref } from "./presentation";
-  import { recordMeasurements, valueText } from "@/features/catalogue/measurements";
   import { linkPreview } from "@/features/catalogue/links";
+  import { beatsPrevious, changeValue, groupChanges, holderSides } from "./holder-changes";
   import RecordHolder from "./RecordHolder.svelte";
 
   /**
    * Records that recently gained holders: the record, who took it, whom they tied with or
-   * replaced, and the deciding value on each side as published. Holders that are no longer
-   * public are left out.
+   * beat, and the deciding value. A build that moved up because the previous holder left the
+   * record is shown as holding it now. Holders that are no longer public are left out.
    *
    * One build often takes the same record under several sets of restrictions at once. Those are
    * one entry under the shortest name, with the others folded beneath it.
    */
-  type Props = {
-    changes: RecordHolderChange[];
-    /** The most entries to show. */
-    limit?: number;
-  };
-  let { changes, limit = Infinity }: Props = $props();
+  type Props = { changes: RecordHolderChange[] };
+  let { changes }: Props = $props();
 
   const relation = {
     new: m.recordsChangeNew,
@@ -36,23 +32,8 @@
     joined_frontier: m.recordsChangeJoinedFrontier,
   } satisfies Record<RecordHolderChange["kind"], unknown>;
 
-  /** The holders the change added, and the ones it tied with or replaced. */
-  const holderSides = (change: RecordHolderChange) => {
-    const before = new Set(change.previous_holder_build_ids);
-    const holders = change.holders ?? [];
-    return {
-      added: holders.filter((holder) => !before.has(holder.build_id)),
-      others:
-        change.kind === "joined_frontier"
-          ? []
-          : change.kind === "tied"
-            ? holders.filter((holder) => before.has(holder.build_id))
-            : (change.previous_holders ?? []),
-    };
-  };
-
   const entries = $derived(
-    Map.groupBy(changes, (change) =>
+    groupChanges(changes, (change) =>
       JSON.stringify([
         change.criterion,
         change.kind,
@@ -60,28 +41,14 @@
         // Each set of restrictions has its own frontier, so who was on it before differs.
         change.kind === "joined_frontier" ? [] : change.previous_holder_build_ids,
       ]),
-    )
-      .values()
-      .toArray()
-      .map((group) =>
-        group.toSorted((a, b) => a.catalogue_name.inline.length - b.catalogue_name.inline.length),
-      )
-      .slice(0, limit),
+    ),
   );
-
-  const value = (change: RecordHolderChange) => {
-    const now = recordMeasurements(change)[0]?.value;
-    const before = recordMeasurements({ ...change, metrics: change.previous_metrics })[0]?.value;
-    if (now === undefined) return undefined;
-    if (before === undefined) return now;
-    return m.recordsChangeValue({ value: valueText(now), previous: valueText(before) });
-  };
 </script>
 
 <List label={m.recordsRecentChanges()}>
   {#each entries as [change, ...others] (`${String(change?.record_id)}:${String(change?.published_at)}`)}
     {#if change}
-      {@const shown = value(change)}
+      {@const shown = changeValue(change)}
       <ListItem density="compact">
         {#snippet title()}
           <Link
@@ -98,9 +65,14 @@
         {/snippet}
         <Layout pattern="cluster" gap="xs" align="center">
           {@const sides = holderSides(change)}
-          <RecordHolder holders={sides.added.map(holderBuild)} />
-          <Text as="span" size="sm" tone="muted">{relation[change.kind]()}</Text>
-          <RecordHolder holders={sides.others.map(holderBuild)} linked={false} />
+          {#if change.kind === "broken" && !beatsPrevious(change)}
+            <Text as="span" size="sm" tone="muted">{m.recordsChangeNowHeldBy()}</Text>
+            <RecordHolder holders={sides.added.map(holderBuild)} />
+          {:else}
+            <RecordHolder holders={sides.added.map(holderBuild)} />
+            <Text as="span" size="sm" tone="muted">{relation[change.kind]()}</Text>
+            <RecordHolder holders={sides.others.map(holderBuild)} linked={false} />
+          {/if}
         </Layout>
         {#if others.length > 0}
           <Disclosure summary={m.recordsChangeOthers({ count: others.length })}>

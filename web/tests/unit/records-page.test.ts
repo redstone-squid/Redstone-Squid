@@ -14,7 +14,11 @@ import {
   recordsFilterQuery,
   recordsRoute,
 } from "@/features/catalogue/records/records-route";
-import type { PublicRecordSummary, RecordListPage } from "@/generated/types.gen";
+import type {
+  PublicRecordSummary,
+  RecordHolderChange,
+  RecordListPage,
+} from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
   buildKindLabel,
@@ -268,38 +272,40 @@ describe("records page", () => {
     );
   });
 
-  it("links a recent change to its record and shows the previous measurement", () => {
-    render(RecentHolderChanges, {
-      changes: [
-        {
-          record_id: 7,
-          catalogue_name: {
-            formal: { first_line: "Fastest 3×3 door", second_line: null },
-            inline: "Fastest 3×3 door",
-          },
-          edition: "Java",
-          criterion: "fastest",
-          build_kind: "door",
-          published_at: "2026-09-01T00:00:00Z",
-          holder_build_ids: [2],
-          previous_holder_build_ids: [1],
-          kind: "broken",
-          metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
-          previous_metrics: { opening_time: { value: 10, unit: "game_ticks", display: "10 gt" } },
-          holders: [],
-          previous_holders: [],
-        },
-      ],
+  it("names the replaced record only when the new holder beat it", () => {
+    const change = (id: number, value: number): RecordHolderChange => ({
+      record_id: id,
+      catalogue_name: {
+        formal: { first_line: `Fastest ${String(id)}×3 door`, second_line: null },
+        inline: `Fastest ${String(id)}×3 door`,
+      },
+      edition: "Java",
+      criterion: "fastest",
+      build_kind: "door",
+      published_at: "2026-09-01T00:00:00Z",
+      holder_build_ids: [id],
+      previous_holder_build_ids: [1],
+      kind: "broken",
+      metrics: { opening_time: { value, unit: "game_ticks", display: `${String(value)} gt` } },
+      previous_metrics: { opening_time: { value: 10, unit: "game_ticks", display: "10 gt" } },
+      holders: [],
+      previous_holders: [],
     });
-    const recent = screen.getByRole("list", { name: m.recordsRecentChanges() });
-    expect(within(recent).getByRole("link", { name: "Fastest 3×3 door" })).toHaveAttribute(
+    const { unmount } = render(RecentHolderChanges, { changes: [change(7, 8)] });
+    expect(screen.getByRole("link", { name: "Fastest 7×3 door" })).toHaveAttribute(
       "href",
-      "/records/java/7-fastest-3-3-door",
+      "/records/java/7-fastest-7-3-door",
     );
     expect(
-      within(recent).getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
+      screen.getByText(m.recordsChangeValue({ value: "8 gt", previous: "10 gt" })),
     ).toBeVisible();
-    expect(within(recent).getByText(m.recordsChangeReplacing())).toBeVisible();
+    expect(screen.getByText(m.recordsChangeReplacing())).toBeVisible();
+    unmount();
+
+    render(RecentHolderChanges, { changes: [change(8, 12)] });
+    expect(screen.getByText("12 gt")).toBeVisible();
+    expect(screen.getByText(m.recordsChangeNowHeldBy())).toBeVisible();
+    expect(screen.queryByText(m.recordsChangeReplacing())).toBeNull();
   });
 
   it("keeps a typed opening in its field and links each suggestion with its builds", () => {

@@ -308,6 +308,7 @@ records-past-end-detail = 这些记录到第 { NUMBER($last) } 页为止。
 records-last-page = 前往第 { NUMBER($last) } 页
 records-recent-changes = 最近的纪录变动
 records-change-replacing = 取代
+records-change-now-held-by = 现由以下作品保持
 records-change-tying = 并列于
 records-change-joined-frontier = 进入前沿
 records-change-new = 新纪录

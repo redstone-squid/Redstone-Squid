@@ -324,6 +324,7 @@ records-past-end-detail = These records end at page { NUMBER($last) }.
 records-last-page = Go to page { NUMBER($last) }
 records-recent-changes = Recent record changes
 records-change-replacing = replacing
+records-change-now-held-by = now held by
 records-change-tying = tying with
 records-change-joined-frontier = joined the frontier
 records-change-new = new record

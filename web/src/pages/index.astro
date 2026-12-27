@@ -43,7 +43,7 @@ const [rows, changes] = await Promise.all([
     </Section>
     {changes.length > 0 && (
       <Section title={m.recordsRecentChanges()}>
-        <RecentHolderChanges {changes} limit={5} />
+        <RecentHolderChanges {changes} />
       </Section>
     )}
   </Layout>
