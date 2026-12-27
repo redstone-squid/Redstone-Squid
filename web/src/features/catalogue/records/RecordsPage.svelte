@@ -26,6 +26,7 @@
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordOverview from "./RecordOverview.svelte";
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
+  import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
   import { recordsFilter } from "@/features/catalogue/filters/saved-filters";
   import { NO_FILTERS } from "@/features/catalogue/filters/catalogue-filters";
@@ -255,4 +256,5 @@
       {/if}
     </div>
   </Layout>
+  <OtherCatalogues />
 </Layout>

@@ -5,6 +5,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import BuildBrowser from "./BuildBrowser.svelte";
+  import OtherCatalogues from "@/features/catalogue/OtherCatalogues.svelte";
   import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
   import { buildsFilter } from "@/features/catalogue/filters/saved-filters";
 
@@ -39,4 +40,5 @@
     </PageHeader>
   </div>
   <BuildBrowser {url} {state} {listing} {pagination} {lastPage} {filters} />
+  <OtherCatalogues />
 </Layout>
