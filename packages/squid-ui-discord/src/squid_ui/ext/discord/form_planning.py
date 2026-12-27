@@ -301,11 +301,22 @@ def plan_form(
     planner = _Planner(localization, limits)
     title = planner.text(adapted.title, limits.modal_title, "modal title")
     items: list[FieldPlan | StaticTextPlan] = []
+    unanswerable = [
+        field
+        for field in adapted.items
+        if isinstance(field, ChoiceField | MultiChoiceField | CheckboxGroupField) and not field.options
+    ]
     for field in adapted.items:
         if isinstance(field, FormText):
             items.append(
                 StaticTextPlan(planner.text(field.content, limits.modal_text, "modal text display", display=True))
             )
+            continue
+        if field in unanswerable and len(unanswerable) < len(adapted.field_keys):
+            # Discord has no empty menu. Say so instead, unless the form would be left without inputs.
+            label = field.label if field.label is not None else field.key
+            content = Text(t"{label}: {field.chrome.multi_choice_empty}")
+            items.append(StaticTextPlan(planner.text(content, limits.modal_text, f"field {field.key!r}", display=True)))
             continue
         planner.identifier(field.key, limits.custom_id, f"form field {field.key!r} key")
         description = field.description
