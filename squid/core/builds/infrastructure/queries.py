@@ -75,6 +75,7 @@ from squid.core.builds.models import (
     Extender,
 )
 from squid.core.errors import DataIntegrityError
+from squid.core.filters import SetMatchMode
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -619,6 +620,9 @@ class PostgresBuildQueries:
             filters=BuildListFilters(query=filters.query, lenient_query=filters.lenient_query),
         )
         filters = replace(await self._with_door_families(filters), query="")
+        if not filters.pattern_slugs and filters.pattern_match is SetMatchMode.ANY:
+            # The same builds as ALL, which is what widening gives, so the menus can share one query.
+            filters = replace(filters, pattern_match=SetMatchMode.ALL)
 
         def candidates(selection: BuildListFilters) -> Select[int]:
             return filter_build_listing(
