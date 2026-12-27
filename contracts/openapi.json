@@ -67313,6 +67313,13 @@
             "type": "array",
             "default": []
           },
+          "span_records": {
+            "items": {
+              "$ref": "#/components/schemas/BuildSpan"
+            },
+            "type": "array",
+            "default": []
+          },
           "record_categories": {
             "items": {
               "$ref": "#/components/schemas/CategorySearch"
@@ -67771,6 +67778,13 @@
             "type": "array",
             "default": []
           },
+          "span_records": {
+            "items": {
+              "$ref": "#/components/schemas/BuildSpan"
+            },
+            "type": "array",
+            "default": []
+          },
           "record_categories": {
             "items": {
               "$ref": "#/components/schemas/CategorySearch"
@@ -68187,6 +68201,52 @@
           "score"
         ],
         "title": "BuildSearchResult"
+      },
+      "BuildSpan": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/DoorWinningRegion"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "edition",
+          "record_id",
+          "regions",
+          "release",
+          "span"
+        ],
+        "title": "BuildSpan"
       },
       "BuildSpec": {
         "properties": {

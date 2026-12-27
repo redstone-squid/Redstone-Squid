@@ -83,10 +83,14 @@ class PublicRecordQueryService:
         self._listings = listings or RecordListingCache()
 
     async def build_titles(self, build_id: int) -> BuildRecords:
-        """Return the headline titles a build holds or held; a build that is not approved has none."""
+        """Return the headline titles and size ranges a build holds, and the titles it held.
+
+        Titles at sizes its ranges cover are left out. A build that is not approved has none.
+        """
         async with self._uow_factory() as uow:
-            titles = await uow.record_queries.build_titles((build_id,), headlines_only=True)
-        return titles.get(build_id, BuildRecords())
+            won = await uow.record_spans.won_by(build_id)
+            titles = await uow.record_queries.build_titles((build_id,), headlines_only=True, won=won)
+        return replace(titles.get(build_id, BuildRecords()), spans=won.headlines())
 
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
         """The category the build competes in with all its restrictions, once per edition it has.

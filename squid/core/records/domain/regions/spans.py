@@ -89,6 +89,11 @@ class OpeningSpan(BaseModel):
                 return None
 
     @property
+    def sort_key(self) -> tuple[int, int, int]:
+        """Lists spans by height, by width, squares, then any size."""
+        return list(SpanShape).index(self.shape), self.size or 0, self.depth
+
+    @property
     def title_size(self) -> str:
         """How record titles write the span, such as `3 high` or `n x n x 2`."""
         match self.shape:

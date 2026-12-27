@@ -400,6 +400,7 @@ export type BuildDetail = {
     history_count?: number;
     vote_session_id?: number | null;
     records?: Array<RecordFamily>;
+    span_records?: Array<BuildSpan>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -471,6 +472,7 @@ export type BuildEditReview = {
     history_count?: number;
     vote_session_id?: number | null;
     records?: Array<RecordFamily>;
+    span_records?: Array<BuildSpan>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -570,6 +572,18 @@ export type BuildSearchResult = {
     records?: Array<RecordSearchEntry>;
     matches?: Array<SearchMatch>;
     evidence?: Array<FieldMatch>;
+};
+
+/**
+ * BuildSpan
+ */
+export type BuildSpan = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
+    span: OpeningSpan;
+    regions: Array<DoorWinningRegion>;
 };
 
 /**

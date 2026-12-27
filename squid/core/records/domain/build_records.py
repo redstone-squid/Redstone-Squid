@@ -9,6 +9,8 @@ from typing import Self
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.versions.domain import Edition, ReleaseRange
 
 
@@ -92,10 +94,26 @@ class RecordFamily:
 
 
 @dataclass(frozen=True, slots=True)
+class BuildSpan:
+    """The sizes a door wins in a record that covers many, such as "Smallest 3 high Door".
+
+    `release` is None for all-time.
+    """
+
+    record_id: int
+    catalogue_name: CatalogueName
+    edition: Edition
+    release: RecordRelease | None
+    span: OpeningSpan
+    regions: tuple[DoorWinningRegion, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class BuildRecords:
     held: tuple[BuildTitle, ...] = ()
     former: tuple[BuildTitle, ...] = ()
     tied: tuple[BuildTitle, ...] = ()
+    spans: tuple[BuildSpan, ...] = ()
 
     @property
     def families(self) -> tuple[RecordFamily, ...]:

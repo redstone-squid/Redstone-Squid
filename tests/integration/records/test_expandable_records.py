@@ -114,6 +114,15 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         ("n \N{MULTIPLICATION SIGN} 3", "ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2")
     ]
 
+    # The door's page names the range, not the record at a size inside it.
+    titles = await records.build_titles(family_id)
+    (won,) = titles.spans
+    assert (won.record_id, [region.domain.origin for region in won.regions]) == (link.record_id, [(1, 3, 1)])
+    assert smallest.title_id not in {title.record_id for title in titles.held}
+    fixed_titles = await records.build_titles(fixed_id)
+    assert not fixed_titles.spans
+    assert first.title_id in {title.record_id for title in fixed_titles.held}
+
     async def search(text: str) -> list[SpanSearchHit]:
         async with factory() as uow:
             while (await uow.search_projection.process_batch())[0]:

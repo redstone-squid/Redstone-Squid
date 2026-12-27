@@ -13,7 +13,7 @@ from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.region_publications import DoorRegionReader
-from squid.core.records.application.doors.span_records import SpanRecordReader
+from squid.core.records.application.doors.span_records import SpanRecordReader, WonSpans
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.read_models import (
     ListedResult,
@@ -209,11 +209,12 @@ class RecordQueryRepository(Protocol):
         ...
 
     async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False
+        self, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
     ) -> Mapping[int, BuildRecords]:
         """Return the titles each approved build holds, ties or held; builds with none are left out.
 
         `headlines_only` leaves out titles that a broader one the build holds or held implies, and ties.
+        With `won`, the spans of a single build, it also leaves out records at the sizes they cover.
         """
         ...
 

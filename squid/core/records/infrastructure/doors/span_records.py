@@ -7,20 +7,20 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.openings import Opening
+from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.span_records import SpanWinner, StoredSpanRecord
+from squid.core.records.application.doors.span_records import SpanWinner, StoredSpanRecord, WonSpans
 from squid.core.records.application.doors.spans import ComputedDoorSpan, SpanFormula
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult
-from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
+from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from squid.core.records.models import DoorRegionQuery, DoorSpanHolder, DoorSpanRecord
 from squid.core.versions.models import Version
-
-_DISPLAY_ORDER = (SpanShape.HEIGHT, SpanShape.WIDTH, SpanShape.SQUARE, SpanShape.ANY)
 
 
 class PostgresSpanRecords:
@@ -70,9 +70,18 @@ class PostgresSpanRecords:
         return tuple(
             sorted(
                 (_stored(*row) for row in rows),
-                key=lambda record: (_DISPLAY_ORDER.index(record.span.shape), record.span.size or 0, record.span.depth),
+                key=lambda record: record.span.sort_key,
             )
         )
+
+    async def won_by(self, build_id: int) -> WonSpans:
+        rows = await self._active_session().execute(
+            self._rows()
+            .join(DoorSpanHolder, DoorSpanHolder.record_id == DoorSpanRecord.id)
+            .join(Build, Build.id == DoorSpanHolder.build_id)
+            .where(Build.id == build_id, Build.submission_status == BuildStatus.APPROVED)
+        )
+        return WonSpans.from_records(build_id, (_stored(*row) for row in rows))
 
     async def publish(
         self, computed: Mapping[int, Sequence[ComputedDoorSpan]], versions: Mapping[int, int | None]

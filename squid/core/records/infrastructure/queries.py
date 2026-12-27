@@ -50,6 +50,7 @@ from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
 from squid.core.persistence.paging import KeysetOrder
+from squid.core.records.application.doors.span_records import WonSpans
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
@@ -221,10 +222,10 @@ class PostgresRecordQueries:
         )
 
     async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False
+        self, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
     ) -> dict[int, BuildRecords]:
         return await reads.build_titles(
-            self._active_session(), await self._approved(build_ids), headlines_only=headlines_only
+            self._active_session(), await self._approved(build_ids), headlines_only=headlines_only, won=won
         )
 
     async def record_holders(self, build_ids: Collection[int]) -> set[int]:

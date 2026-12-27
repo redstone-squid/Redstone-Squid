@@ -35,6 +35,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
+from squid.core.records.application.doors.span_records import WonSpans
 from squid.core.records.application.metrics import RecordMetric, holder_metrics
 from squid.core.records.application.read_models import RecordCriterionTab, ReleaseRun
 from squid.core.records.application.results import RecordHolderPeriod, RecordOutcome, TitleResult
@@ -44,6 +45,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.models import (
+    DoorSpanHolder,
     RecordDefinition,
     RecordRecomputeQueueItem,
     RecordVersionAlias,
@@ -454,20 +456,30 @@ async def _results(session: AsyncSession, build_ids: Collection[int]) -> dict[tu
 
 
 def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
-    """Select the approved builds, of `build_ids` if given, that hold a named title now, each once."""
+    """Select the approved builds, of `build_ids` if given, that hold a record now, each once.
+
+    That is a named title, or some sizes of a record that covers many.
+    """
     named = select(RecordDefinition.record_id).where(RecordDefinition.record_id == TimelineCurrent.title_id)
-    holders = (
+    titles = (
         select(TimelineOutcomeBuild.build_id)
         .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
         .join(Build, Build.id == TimelineOutcomeBuild.build_id)
         .where(~TimelineOutcomeBuild.tied, Build.submission_status == BuildStatus.APPROVED, named.exists())
-        .distinct()
     )
-    return holders if build_ids is None else holders.where(TimelineOutcomeBuild.build_id.in_(build_ids))
+    spans = (
+        select(DoorSpanHolder.build_id)
+        .join(Build, Build.id == DoorSpanHolder.build_id)
+        .where(Build.submission_status == BuildStatus.APPROVED)
+    )
+    if build_ids is not None:
+        titles = titles.where(TimelineOutcomeBuild.build_id.in_(build_ids))
+        spans = spans.where(DoorSpanHolder.build_id.in_(build_ids))
+    return select(titles.union(spans).subquery().c.build_id)
 
 
 async def build_titles(
-    session: AsyncSession, build_ids: Collection[int], *, headlines_only: bool = False
+    session: AsyncSession, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
 ) -> dict[int, BuildRecords]:
     """Return the titles each build holds, ties or held, each once with its scopes.
 
@@ -475,6 +487,7 @@ async def build_titles(
     where a reconstructed period did. A title held before but in no scope now is former.
     With `headlines_only`, only headline titles are returned, so no ties; a build can
     hold thousands of titles that a broader one implies, and naming them is most of the cost.
+    A title that the ranges `won` already cover isn't a headline.
     """
     if not build_ids:
         return {}
@@ -510,7 +523,14 @@ async def build_titles(
         # Only held titles have stored headlines. A former title is one unless a broader
         # title the build holds or held implies it.
         if group != "former":
-            return (build_id, title_id) in headline_keys
+            if (build_id, title_id) not in headline_keys:
+                return False
+            title, result = titles[title_id][0], held[build_id, title_id, group == "tied"]
+            return (
+                won is None
+                or title.base_title != RecordCriterion.SMALLEST
+                or not won.covers(title.category.identity, all_time=result.all_time, releases=result.releases)
+            )
         title = titles[title_id][0]
         identity = title.category.identity
         return not any(
@@ -562,13 +582,12 @@ async def build_titles(
                 build_id=build_id,
             )
         )
+
+    def named(titles: list[BuildTitle]) -> tuple[BuildTitle, ...]:
+        return tuple(sorted(titles, key=lambda title: (title.catalogue_name.inline, title.record_id)))
+
     return {
-        build_id: BuildRecords(
-            *(
-                tuple(sorted(groups[group], key=lambda t: (t.catalogue_name.inline, t.record_id)))
-                for group in ("held", "former", "tied")
-            )
-        )
+        build_id: BuildRecords(held=named(groups["held"]), former=named(groups["former"]), tied=named(groups["tied"]))
         for build_id, groups in found.items()
     }
 

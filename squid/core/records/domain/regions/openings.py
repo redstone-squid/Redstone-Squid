@@ -59,6 +59,19 @@ class DoorWinningRegion(BaseModel):
             and all(condition.contains(opening) for condition in self.conditions)
         )
 
+    def covers(self, other: DoorWinningRegion) -> bool:
+        """Whether this region is known to have every opening of `other`.
+
+        A region with exclusions or conditions is only known to cover an identical one.
+        """
+        if self.excluded_lines or self.conditions:
+            return (self.domain, self.excluded_lines, self.conditions) == (
+                other.domain,
+                other.excluded_lines,
+                other.conditions,
+            )
+        return self.domain.covers(other.domain)
+
 
 class DoorRegionResult(BaseModel):
     """An exact partition of awarded openings or an explicit unsuccessful analysis.

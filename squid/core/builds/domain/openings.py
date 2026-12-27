@@ -18,6 +18,10 @@ class OpeningStep(BaseModel):
     last: int | None
 
 
+def _moved(opening: Opening, delta: Opening) -> Opening:
+    return opening[0] + delta[0], opening[1] + delta[1], opening[2] + delta[2]
+
+
 class OpeningGrid(BaseModel):
     """An origin and up to three independent steps with disjoint varying coordinates.
 
@@ -45,6 +49,29 @@ class OpeningGrid(BaseModel):
 
     def contains(self, opening: Opening) -> bool:
         return self.indices(opening) is not None
+
+    def covers(self, other: OpeningGrid) -> bool:
+        """Whether every opening of `other` is in this grid, if its steps only move forward through it."""
+        start = self.indices(other.origin)
+        if start is None:
+            return False
+        furthest: list[int | None] = list(start)
+        for step in other.steps:
+            following = self.indices(_moved(other.origin, step.delta), bounded=False)
+            if following is None:
+                return False
+            for i, (first, second) in enumerate(zip(start, following, strict=True)):
+                if second < first:
+                    return False
+                if second > first:
+                    reached = furthest[i]
+                    furthest[i] = (
+                        None if reached is None or step.last is None else reached + step.last * (second - first)
+                    )
+        return all(
+            step.last is None or (index is not None and index <= step.last)
+            for step, index in zip(self.steps, furthest, strict=True)
+        )
 
     def slice(self, axis: int, first: int, last: int | None) -> Self:
         step = self.steps[axis]
