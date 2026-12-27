@@ -10,13 +10,14 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.lines import DoorSource
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
+from squid.core.records.application.doors.spans import ComputedDoorSpan, SpanAnalysis, analyze_spans
 from squid.core.records.application.restrictions import (
     observed_thresholds,
     restriction_choice_groups,
     restriction_combinations,
     restriction_values,
 )
-from squid.core.records.domain import RecordVersionShortcut
+from squid.core.records.domain import RecordVersionShortcut, TitleFormatter
 from squid.core.versions.domain import Edition
 
 
@@ -27,10 +28,11 @@ class ComputedDoorRegions:
     captured_at: datetime
     sources: tuple[DoorSource, ...]
     result: DoorRegionResult
+    spans: tuple[ComputedDoorSpan, ...] = ()
 
 
 def compute_door_regions(
-    snapshot: RecordSnapshot, edition: Edition, *, category_limit: int
+    snapshot: RecordSnapshot, edition: Edition, *, category_limit: int, formatter: TitleFormatter
 ) -> tuple[ComputedDoorRegions, ...]:
     """Discover queries for expandable doors and compare every eligible fixed door and family.
 
@@ -73,7 +75,7 @@ def compute_door_regions(
 
         # Different restriction combinations often have exactly the same entrants.
         # Reuse the proof and immutable evidence within this edition/version snapshot.
-        analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[DoorSource, ...]]] = {}
+        analyzed: dict[tuple[int, ...], tuple[DoorRegionResult, tuple[DoorSource, ...], tuple[SpanAnalysis, ...]]] = {}
         for key in sorted(queries):
             record_rebuild_checkpoint("computing door regions")
             query = queries[key]
@@ -83,7 +85,10 @@ def compute_door_regions(
             ordered = sorted(entrants, key=lambda s: s.candidate.build_id)
             ids = tuple(s.candidate.build_id for s in ordered)
             if ids not in analyzed:
-                analyzed[ids] = analyze_door_regions(ordered), tuple(DoorSource.from_candidate(s) for s in ordered)
-            result, evidence = analyzed[ids]
-            computations.append(ComputedDoorRegions(query, version_id, snapshot.captured_at, evidence, result))
+                everywhere = analyze_door_regions(ordered)
+                evidence = tuple(DoorSource.from_candidate(s) for s in ordered)
+                analyzed[ids] = everywhere, evidence, analyze_spans(ordered, everywhere)
+            result, evidence, analyses = analyzed[ids]
+            spans = tuple(ComputedDoorSpan.name(analysis, query, ordered[0], formatter) for analysis in analyses)
+            computations.append(ComputedDoorRegions(query, version_id, snapshot.captured_at, evidence, result, spans))
     return tuple(computations)

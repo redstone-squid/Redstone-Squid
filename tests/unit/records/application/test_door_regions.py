@@ -12,10 +12,16 @@ from squid.core.builds.domain.expansion import (
     ExpansionEvidence,
     ExpansionParameter,
 )
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.openings import Opening
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
+from squid.core.records.application.doors.opening_regions import (
+    DoorRegionResult,
+    analyze_door_regions,
+    analyze_door_span,
+)
+from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus, RegionLimits
 from tests.unit.records.application.test_live import NOW, fixed
 
@@ -177,3 +183,42 @@ def test_invalid_legacy_fixed_opening_returns_diagnostic() -> None:
     result = analyze_door_regions((replace(fixed(), door_opening=(-1, 3, 1)),))
     assert result.status is RegionAnalysisStatus.LIMIT_EXCEEDED
     assert result.diagnostic is not None
+
+
+def test_span_compares_only_its_own_openings_and_joins_split_widths() -> None:
+    """A volume rounded per pair of widths is solved as odd and even widths, but reads as one range."""
+    grower = family(1, ("n",), ("n", "3", "1"), "20ceil(n/2)", minimum=2)
+    plane = family(2, ("w", "h"), ("w", "h", "1"), "9w+h+30")
+    small = replace(fixed(3, volume=1), door_opening=(9, 3, 1))
+    elsewhere = replace(fixed(4, volume=1), door_opening=(9, 4, 1))
+    # The complete comparison can't handle this door, but it has no 3 high opening.
+    curved = family(5, ("x", "y"), ("x", "y", "x*y+1"), "x+y")
+    result = analyze_door_span(
+        (grower, plane, small, elsewhere, curved), OpeningSpan(shape=SpanShape.HEIGHT, size=3, depth=1)
+    )
+    assert result.status is RegionAnalysisStatus.EXACT, result.diagnostic
+    for width in range(1, 60):
+        volumes = {2: 9 * width + 33} | ({1: 20 * -(-width // 2)} if width > 1 else {}) | ({3: 1} if width == 9 else {})
+        region = result.at((width, 3, 1))
+        assert region is not None
+        assert region.holder_ids == tuple(sorted(id_ for id_, v in volumes.items() if v == min(volumes.values())))
+    assert result.at((9, 4, 1)) is None
+    assert result.regions[-1].domain.steps[0].last is None
+
+
+@pytest.mark.parametrize(
+    ("axes", "span"),
+    [
+        (("2n+1", "3", "1"), "3 high"),
+        (("4", "n", "2"), "4 wide 2 deep"),
+        (("n+m", "n+m", "1"), "n \N{MULTIPLICATION SIGN} n"),
+        (("n", "m", "1"), "w \N{MULTIPLICATION SIGN} h"),
+        (("n", "n+1", "1"), None),
+        (("n", "3", "m"), None),
+    ],
+)
+def test_span_describes_what_an_opening_formula_keeps_fixed(axes: tuple[str, str, str], span: str | None) -> None:
+    source = family(1, ("n", "m"), axes, "1").parameterization
+    assert source is not None
+    found = OpeningSpan.from_branch(NormalizedExpansion.from_source(source).branches[0])
+    assert (found and found.title_size) == span

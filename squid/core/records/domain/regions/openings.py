@@ -1,7 +1,7 @@
 """Winning regions in integer opening coordinates. Bounds are inclusive."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict
 
@@ -74,6 +74,36 @@ class DoorRegionResult(BaseModel):
     regions: tuple[DoorWinningRegion, ...] = ()
     unsettled_build_ids: tuple[int, ...] = ()
     diagnostic: str | None = None
+
+    @property
+    def build_ids(self) -> tuple[int, ...]:
+        """The builds the result names: every holder, then the unsettled doors."""
+        holders = (build_id for region in self.regions for build_id in region.holder_ids)
+        return tuple(dict.fromkeys((*holders, *self.unsettled_build_ids)))
+
+    def at_depth(self, depth: int) -> Self:
+        """Keep the openings of one depth.
+
+        A region whose width or height changes along with its depth makes the result unsupported.
+        """
+        regions: list[DoorWinningRegion] = []
+        for region in self.regions:
+            grid = region.domain
+            axis = next((i for i, step in enumerate(grid.steps) if step.delta[2]), None)
+            if axis is not None:
+                step = grid.steps[axis]
+                if step.delta[0] or step.delta[1]:
+                    msg = "Openings that change width or height with depth can't be read at one depth."
+                    return self.model_copy(
+                        update={"status": RegionAnalysisStatus.UNSUPPORTED, "regions": (), "diagnostic": msg}
+                    )
+                index, remainder = divmod(depth - grid.origin[2], step.delta[2])
+                if remainder or index < 0 or (step.last is not None and index > step.last):
+                    continue
+                grid = grid.slice(axis, index, index)
+            if grid.origin[2] == depth:
+                regions.append(region.model_copy(update={"domain": grid}))
+        return self.model_copy(update={"regions": tuple(regions)})
 
     def at(self, opening: Opening) -> DoorWinningRegion | None:
         return next((region for region in self.regions if region.contains(opening)), None)

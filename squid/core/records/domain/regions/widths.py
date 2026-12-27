@@ -6,12 +6,12 @@ It partitions at domain endpoints and exact volume crossings, then checks a
 witness with the existing concrete resolver. Every returned region is nonempty.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
-from itertools import combinations, pairwise
+from itertools import combinations, pairwise, product
 from math import lcm
 
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
@@ -51,6 +51,49 @@ class IntegerProgression:
             and (self.maximum is None or value <= self.maximum)
             and value % self.period == self.residue
         )
+
+    def outside(self, first: int, last: int | None) -> Iterator[IntegerProgression]:
+        """The parts below `first` and above `last`."""
+        if self.minimum < first:
+            below = first - 1 - (first - 1 - self.residue) % self.period
+            yield replace(self, maximum=below if self.maximum is None else min(below, self.maximum))
+        if last is not None and (self.maximum is None or self.maximum > last):
+            yield replace(self, minimum=max(self.minimum, last + 1 + (self.residue - last - 1) % self.period))
+
+
+def merge_progressions(progressions: Sequence[IntegerProgression]) -> tuple[IntegerProgression, ...]:
+    """Cover the same integers with as few or fewer progressions, lowest first.
+
+    Solving splits widths into residue classes, so "every width from 3" can arrive as the odd
+    widths from 3 and the even widths from 4. The inputs must be disjoint and share one period.
+    """
+    if not progressions:
+        return ()
+    period = progressions[0].period
+    merged: list[IntegerProgression] = []
+    left = list(progressions)
+    for step in (n for n in range(1, period) if period % n == 0):
+        for residue in range(step):
+            classes = [[p for p in left if p.residue == r] for r in range(residue, period, step)]
+            # Around each progression, its own residue class has no uncovered integer until one
+            # period past either end. Where these gaps overlap, every `step`th integer is covered.
+            for parts in product(*classes):
+                first = max(p.minimum - period for p in parts) + 1
+                first += (residue - first) % step
+                first = max(first, min(p.minimum for p in parts))
+                ends = [p.maximum + period for p in parts if p.maximum is not None]
+                last = min(ends) - 1 if ends else None
+                if last is not None:
+                    last -= (last - residue) % step
+                if last is not None and last - first < step:
+                    continue
+                rest = [
+                    piece for p in left for piece in (p.outside(first, last) if p.residue % step == residue else (p,))
+                ]
+                if len(rest) < len(left):
+                    merged.append(IntegerProgression(first, last, step, residue))
+                    left = rest
+    return tuple(sorted((*merged, *left), key=lambda p: p.minimum))
 
 
 @dataclass(frozen=True, slots=True)

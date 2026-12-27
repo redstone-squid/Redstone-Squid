@@ -57,6 +57,7 @@ from squid.core.records.infrastructure.doors.region_publications import (
     PostgresDoorRegionPublisher,
     PostgresDoorRegionReader,
 )
+from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
 from squid.core.records.infrastructure.preview import PostgresPreviewReader
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.queries import PostgresRecordQueries
@@ -255,6 +256,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def record_regions(self) -> PostgresDoorRegionReader:
         return PostgresDoorRegionReader(self._active_session)
+
+    @cached_property
+    def record_spans(self) -> PostgresSpanRecords:
+        return PostgresSpanRecords(self._active_session)
 
     @cached_property
     def record_previews(self) -> PostgresPreviewReader:

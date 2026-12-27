@@ -270,7 +270,7 @@ class RecordComputationService(RecordCalculator):
                 for plan in plans
                 if plan.refresh_door_regions
                 for result in compute_door_regions(
-                    plan.snapshot, plan.edition, category_limit=self.planner.category_limit
+                    plan.snapshot, plan.edition, category_limit=self.planner.category_limit, formatter=self._formatter
                 )
             )
             if any(plan.refresh_door_regions for plan in plans)

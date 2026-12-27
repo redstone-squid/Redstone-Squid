@@ -22,6 +22,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
+    Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -42,6 +43,7 @@ from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RELEASE_KEY, MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.regions.spans import SpanShape
 from squid.core.records.timeline_models import TimelineTitle
 
 
@@ -467,3 +469,56 @@ class DoorRegionAttemptRow(Base, kw_only=True):
     result: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     published: Mapped[bool] = mapped_column(Boolean)
     retired: Mapped[bool] = mapped_column(Boolean)
+
+
+class DoorSpanRecord(Base, kw_only=True):
+    """A smallest-door record over many openings, such as every 3 high door, within a region query.
+
+    The row and its ID stay when the record retires, so links keep working and it can return.
+    """
+
+    __tablename__ = "door_span_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "query_id",
+            "shape",
+            "size",
+            "depth",
+            postgresql_nulls_not_distinct=True,
+            name="door_span_records_identity_key",
+        ),
+        CheckConstraint(
+            "(shape IN ('height', 'width') AND size >= 1) OR (shape IN ('square', 'any') AND size IS NULL)",
+            name="door_span_records_size_check",
+        ),
+        CheckConstraint("depth >= 1", name="door_span_records_depth_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    query_id: Mapped[int] = mapped_column(ForeignKey("door_region_queries.id", ondelete="RESTRICT"))
+    shape: Mapped[SpanShape] = mapped_column(StrEnumText(SpanShape))
+    size: Mapped[int | None] = mapped_column(Integer)
+    depth: Mapped[int] = mapped_column(Integer)
+    title_parts: Mapped[list[StoredTitleTerm]] = mapped_column(JSONB)
+    result: Mapped[dict[str, object]] = mapped_column(
+        JSONB, comment="The last exact comparison, kept while later ones fail."
+    )
+    formulas: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, comment="The opening and volume formulas of each winning variant."
+    )
+    version_id: Mapped[int | None] = mapped_column(
+        SmallInteger, comment="The release the doors were compared at; null for all-time."
+    )
+    changed_at: Mapped[Instant] = mapped_column(InstantUTC())
+    retired: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class DoorSpanHolder(Base, kw_only=True):
+    """A build that wins at least one opening of a current span record."""
+
+    __tablename__ = "door_span_holders"
+    __table_args__ = (Index("door_span_holders_build_idx", "build_id"),)
+
+    record_id: Mapped[int] = mapped_column(ForeignKey("door_span_records.id", ondelete="CASCADE"), primary_key=True)
+    # No foreign key: a build can be deleted while its records are being computed.
+    build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

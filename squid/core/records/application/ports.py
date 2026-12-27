@@ -13,6 +13,7 @@ from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.region_publications import DoorRegionReader
+from squid.core.records.application.doors.span_records import SpanRecordReader
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
 from squid.core.records.application.read_models import (
     ListedResult,
@@ -300,6 +301,9 @@ class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
 
     @property
     def record_regions(self) -> DoorRegionReader: ...
+
+    @property
+    def record_spans(self) -> SpanRecordReader: ...
 
 
 class RecordUnitOfWork(UnitOfWork, Protocol):

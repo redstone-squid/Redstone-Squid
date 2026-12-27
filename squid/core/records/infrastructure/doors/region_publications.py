@@ -22,6 +22,7 @@ from squid.core.records.application.doors.region_publications import (
 from squid.core.records.domain import RecordResolution
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
+from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
 from squid.core.records.models import (
     ComputationRun,
     DoorRegionAttemptRow,
@@ -233,6 +234,10 @@ class PostgresDoorRegionPublisher(PostgresDoorRegionReader):
             )
         session.add_all(attempts)
         await session.flush()
+        await PostgresSpanRecords(self._active_session).publish(
+            {existing[key].id: item.spans for key, item in by_key.items()},
+            {existing[key].id: item.version_id for key, item in by_key.items()},
+        )
 
 
 def _publication(
