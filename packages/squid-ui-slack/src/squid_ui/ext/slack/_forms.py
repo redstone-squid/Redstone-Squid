@@ -50,7 +50,7 @@ class SlackFormRenderer:
         if limit is not None:
             content = trim(content, limit)
         return scene.SlackText(
-            emoji_label(content, emoji, limit=limit), scene.SlackTextKind.PLAIN, emoji=True, verbatim=None
+            emoji_label(content, emoji, limit=limit), scene.SlackTextKind.PLAIN, emoji=False, verbatim=None
         )
 
     def _stable_id(self, value: str, path: str) -> None:
@@ -107,8 +107,8 @@ class SlackFormRenderer:
         ):
             minimum, maximum = (field.minimum, field.maximum) if isinstance(field, forms.TextField) else (None, None)
             if maximum is not None:
-                # Slack accepts no more than this, whatever the field allows.
-                maximum = min(maximum, components.text_input_length)
+                # Slack accepts a maximum in this range, whatever the field allows.
+                maximum = min(max(maximum, 1), components.text_input_length)
             return scene.SlackTextInput(
                 field.key,
                 initial,
@@ -189,9 +189,9 @@ class SlackFormRenderer:
         if isinstance(field, forms.MultiChoiceField):
             minimum = max(minimum, field.minimum)
             maximum = len(options) if field.maximum is None else field.maximum
-            # Slack rejects initial selections above the native cap. Keep an overfull retry
-            # editable and let the field parser enforce the original maximum.
-            maximum = max(maximum, len(selected))
+            # Slack rejects a cap of zero or below the initial selections. Keep an overfull
+            # retry editable and let the field parser enforce the original maximum.
+            maximum = min(max(maximum, len(selected), 1), len(options))
             # Checkboxes cannot enforce a cap below the number of options.
             if maximum == len(options) <= self.limits.components.choice_options:
                 return scene.SlackCheckboxes(field.key, options, selected)
