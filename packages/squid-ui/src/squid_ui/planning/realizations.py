@@ -89,6 +89,7 @@ class ProgressRealization(TextRealization):
     value: float = 0
     maximum: float = 1
     label: str | None = None
+    percent: int = 0
 
 
 @dataclass(frozen=True, slots=True)

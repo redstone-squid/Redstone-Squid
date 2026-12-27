@@ -544,13 +544,18 @@ def _progress_bar_offers[RenderTargetT](
     # Text-only targets retain the authored quantities, not just a rounded percentage.
     text = f"{label}: " if label is not None else ""
     ratio = value.value / value.maximum
-    filled = round(ratio * 10)
-    text += f"{value.value}/{value.maximum} {'█' * filled}{'░' * (10 - filled)} {ratio:.0%}"
+    # Rounding must not show unfinished work as complete.
+    complete = value.value == value.maximum
+    percent = 100 if complete else min(99, round(ratio * 100))
+    filled = 10 if complete else min(9, round(ratio * 10))
+    text += f"{value.value}/{value.maximum} {'█' * filled}{'░' * (10 - filled)} {percent}%"
     return (
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "progress",
-            ProgressRealization((tree.literal(text),), value=value.value, maximum=value.maximum, label=label),
+            ProgressRealization(
+                (tree.literal(text),), value=value.value, maximum=value.maximum, label=label, percent=percent
+            ),
         ),
     )
 

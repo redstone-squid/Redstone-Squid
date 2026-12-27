@@ -347,7 +347,7 @@ class _HtmlEvaluation[RenderTargetT]:
             case ProgressRealization() as progress:
                 # Browsers hide the contents of a supported progress element.
                 label = f"{progress.label} " if progress.label else ""
-                caption = text((tree.literal(f"{label}{progress.value / progress.maximum:.0%} "),))
+                caption = text((tree.literal(f"{label}{progress.percent}% "),))
                 bar = scene.HtmlElement(
                     scene.HtmlTag.PROGRESS,
                     (text((tree.literal(f"{progress.value}/{progress.maximum}"),)),),
