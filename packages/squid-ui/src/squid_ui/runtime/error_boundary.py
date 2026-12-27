@@ -45,9 +45,10 @@ class ErrorBoundary[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         self.error = None
 
     def catch(self, error: Exception) -> None:
-        """Record an error from below and switch to the fallback. Called by the runtime."""
+        """Log an error from below and switch to the fallback, keeping the first error. Called by the runtime."""
         _logger.error("%s is showing its fallback after an error", type(self).__name__, exc_info=error)
-        self.error = error
+        if self.error is None:
+            self.error = error
 
     @staticmethod
     def enclosing(component: AnyComponent) -> ErrorBoundary[Any, Any] | None:

@@ -71,6 +71,8 @@ class ComponentPreparation:
         paths: dict[AnyComponent, list[str]] = {}
         for path, component in placements.items():
             paths.setdefault(component, []).append(path)
+        # Before any load starts: one failing switches its boundary to the fallback, hiding it from siblings.
+        boundaries = {component: ErrorBoundary.enclosing(component) for component in paths}
         reports: dict[AnyComponent, PreparationReport] = {}
         started = perf_counter()
 
@@ -79,8 +81,7 @@ class ComponentPreparation:
             reused = component._loaded
             outcome: Literal["ready", "failed", "cancelled"] = "ready"
             failure: BaseException | None = None
-            # Before awaiting: a sibling's failure can switch the boundary to its fallback meanwhile.
-            boundary = ErrorBoundary.enclosing(component)
+            boundary = boundaries[component]
             try:
                 self._require_open()
                 if not reused:
@@ -92,8 +93,7 @@ class ComponentPreparation:
                 outcome = "failed"
                 if boundary is None or self._closed:
                     raise
-                if boundary.error is None:
-                    boundary.catch(error)
+                boundary.catch(error)
             except BaseException as error:
                 failure = error
                 outcome = "cancelled" if isinstance(error, anyio.get_cancelled_exc_class()) else "failed"
