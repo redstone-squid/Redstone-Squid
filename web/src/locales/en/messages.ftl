@@ -2104,6 +2104,11 @@ records-region-ranged = { $opening } for { $bounds }
 records-region-conditions = Where the opening w × h × d has { $conditions }
 records-region-except = Except { $opening }
 records-region-no-holder = No public record-holding build
+records-region-unsettled =
+    { $count ->
+        [one] This door might also compete at more sizes, but its limits aren’t known:
+       *[other] These doors might also compete at more sizes, but their limits aren’t known:
+    }
 build-opening-formulas = Door size formula
 build-opening-fact = Doorway { $opening }
 build-opening-configurations = { NUMBER($count) } configurations

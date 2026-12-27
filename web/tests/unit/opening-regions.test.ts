@@ -51,7 +51,16 @@ describe("opening regions", () => {
       },
       preview: null,
     } as PublicBuildSummary;
-    render(OpeningRegions, { regions: { regions, builds: [copper] } });
+    const vague = {
+      ...copper,
+      id: 8,
+      catalogue_name: {
+        ...copper.catalogue_name,
+        inline: "Vague door",
+        formal: { first_line: "Vague door", second_line: null },
+      },
+    };
+    render(OpeningRegions, { regions: { regions, builds: [copper], unsettled: [vague] } });
 
     const opening = m.recordsRegionRanged({
       opening: "(2n+3) × (m+4)",
@@ -84,6 +93,8 @@ describe("opening regions", () => {
     ).toBeVisible();
     expect(screen.getByText("5 × 5")).toBeVisible();
     expect(screen.getByText(m.recordsRegionNoHolder())).toBeVisible();
+    expect(screen.getByText(m.recordsRegionUnsettled({ count: 1 }))).toBeVisible();
+    expect(screen.getByText("Vague door")).toBeVisible();
   });
 
   it("shows every size and marks this record's", () => {

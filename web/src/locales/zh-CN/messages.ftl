@@ -2016,6 +2016,7 @@ records-region-ranged = { $opening }，其中 { $bounds }
 records-region-conditions = 开口 w × h × d 满足 { $conditions }
 records-region-except = 排除 { $opening }
 records-region-no-holder = 暂无公开的纪录保持作品
+records-region-unsettled = 以下 { NUMBER($count) } 扇活塞门可能也适用于更多尺寸，但其尺寸限制未知：
 build-opening-formulas = 门洞尺寸公式
 build-opening-fact = 门洞 { $opening }
 build-opening-configurations = { NUMBER($count) } 种配置
