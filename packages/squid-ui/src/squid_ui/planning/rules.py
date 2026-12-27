@@ -139,7 +139,7 @@ class _Lowering:
     localization: Localization
     scope: str
     uses: list[RuleUse] = field(default_factory=list)
-    names: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
+    names: dict[str, dict[tuple[str, int], int]] = field(default_factory=dict)
 
     def lower(self, node: AnyLayoutNode, path: str) -> list[AnyLayoutNode]:
         return [result for shown in self._shown(node, path) for result in self._offers(shown, path, ())]
@@ -192,10 +192,8 @@ class _Lowering:
     def _choice_key(self, scope: _OfferScope, index: int) -> str:
         """Name a form after its rule, numbering rules that share a name across the document."""
         name, identity = scope.rules[index][0].name, (scope.identity, index)
-        known = self.names.setdefault(name, [])
-        if identity not in known:
-            known.append(identity)
-        number = known.index(identity) + 1
+        known = self.names.setdefault(name, {})
+        number = known.setdefault(identity, len(known) + 1)
         return name if number == 1 else f"{name}#{number}"
 
     def _offers(self, node: AnyLayoutNode, path: str, scopes: tuple[_Position, ...]) -> list[AnyLayoutNode]:
