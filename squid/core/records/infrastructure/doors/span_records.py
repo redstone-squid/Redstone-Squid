@@ -155,20 +155,24 @@ class PostgresSpanRecords:
                 row.changed_at = now
                 changed.append(row)
         await session.flush()
-        if keys := [str(row.id) for row in (*changed, *renamed)]:
+        # Every winner has a headline, so a build without one was stored before they were marked
+        # and its records before they could be searched.
+        holders = DoorSpanHolder
+        unmarked = select(holders.build_id).group_by(holders.build_id).having(~func.bool_or(holders.headline))
+        old_builds = set(await session.scalars(unmarked))
+        unindexed = await session.scalars(select(holders.record_id).where(holders.build_id.in_(old_builds)))
+        if keys := sorted({str(id_) for id_ in (*(row.id for row in (*changed, *renamed)), *unindexed)}):
             await session.execute(
                 select(func.upsert_search_projection_requests("span", cast(keys, ARRAY(Text)), "upsert"))
             )
-        await self._replace_holders(changed)
+        await self._replace_holders(changed, old_builds)
 
-    async def _replace_holders(self, changed: Sequence[DoorSpanRecord]) -> None:
-        """Store who wins the changed records, and which records each of those builds' pages show."""
+    async def _replace_holders(self, changed: Sequence[DoorSpanRecord], build_ids: Collection[int]) -> None:
+        """Store who wins the changed records, and which records the pages of those builds and `build_ids` show."""
         session = self._active_session()
         changed_ids = {row.id for row in changed}
         holders = DoorSpanHolder
-        # Every winner has a headline, so a build without one was stored before they were.
-        unmarked = select(holders.build_id).group_by(holders.build_id).having(~func.bool_or(holders.headline))
-        affected = set(await session.scalars(unmarked))
+        affected = set(build_ids)
         won: dict[int, set[int]] = defaultdict(set)
         for row in changed:
             if not row.retired:

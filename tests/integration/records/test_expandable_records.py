@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from functools import partial
 
 import anyio
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -26,6 +26,7 @@ from squid.core.search.application import SearchService
 from squid.core.search.application.results import SpanSearchHit
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
+from squid.core.search.models import SearchProjectionQueueItem
 from tests.integration.records.test_live import document
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -129,9 +130,12 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     assert not fixed_titles.spans
     assert first.title_id in {title.record_id for title in fixed_titles.held}
 
-    # Ranges stored before headlines were marked get theirs from the next rebuild, unchanged or not.
+    # Ranges stored by a release without headlines or search get both from the next rebuild, unchanged or not.
     async with sessions.begin() as session:
         await session.execute(update(DoorSpanHolder).values(headline=False))
+        await session.execute(
+            delete(SearchProjectionQueueItem).where(SearchProjectionQueueItem.resource_kind == "span")
+        )
     assert not (await records.build_titles(family_id)).spans
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     assert (await records.build_titles(family_id)).spans == titles.spans
