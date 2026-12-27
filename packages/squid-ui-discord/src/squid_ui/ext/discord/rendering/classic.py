@@ -101,8 +101,8 @@ class ClassicRenderer:
         self.limits = limits
         self.audit = audit
         self.view_factory = view_factory
-        self.always_view = always_view
         self.cache = cache
+        self.always_view = always_view
         """Build a view even for a document with no controls.
 
         A static render of pure prose needs no view and should send none. A *mounted* one

@@ -149,7 +149,7 @@ class _Message:
         return None
 
     async def delete(self, mount_id: str) -> None:
-        """Delete the message from Discord, logging rather than raising when it cannot."""
+        """Delete the message from Discord, or log it if it is already gone or we cannot delete it."""
         if not self.sent:
             return
         if self.delete_handle is None:

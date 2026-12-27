@@ -236,10 +236,10 @@ class MessageRoot[
         self.limits = target.limits
         binding = _DiscordBinding.of(target)
         self.mode = binding.mode
+        """Which kind of Discord message this mount owns, for its whole life."""
         require_discord_py_target(target, binding.render_capability, "mount this message mode")
         require_discord_py_target(target, DiscordAdapterCapability.DISPATCH, "dispatch mounted interactions")
         require_discord_py_target(target, DiscordAdapterCapability.INTERACTION_DELIVERY, "deliver mounted interactions")
-        """Which kind of Discord message this mount owns, for its whole life."""
         self.strict = config.strict
         self.timeout = config.timeout
         if config.max_messages < 1:
