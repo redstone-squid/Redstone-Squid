@@ -399,24 +399,28 @@ function problem(request: Request, status: number, code: string, field?: string)
   });
 }
 
+// A full page of doors before Copper Bolt lets navigation cross a real page boundary.
+const doors = [
+  ...Array.from({ length: 20 }, (_, index) => ({
+    ...builds[0],
+    id: 23 - index,
+    catalogue_name: fixtureName(`Piston Door ${23 - index}`),
+    given_name: null,
+    preview: null,
+  })),
+  builds[0],
+];
+
 function buildPage(url: URL): BuildsListResponse {
-  if (url.searchParams.get("page_size") === "6")
-    return { items: builds, total: builds.length, next: null, prev: null };
-  if (url.searchParams.get("offset") === "40")
-    return { items: [], total: 3, next: null, prev: { offset: 20, cursor: null } };
-  if (url.searchParams.get("offset") === "20") {
-    return {
-      items: [builds[2]],
-      total: 3,
-      next: null,
-      prev: { offset: 0, cursor: null },
-    };
-  }
+  const rows = url.searchParams.get("category") === "Door" ? doors : builds;
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  const size = Number(url.searchParams.get("page_size") ?? 20);
+  const end = offset + size;
   return {
-    items: builds.slice(0, 2),
-    total: 3,
-    next: { offset: 20, cursor: null },
-    prev: null,
+    items: rows.slice(offset, end),
+    total: rows.length,
+    next: end < rows.length ? { offset: end, cursor: null } : null,
+    prev: offset > 0 ? { offset: Math.max(0, offset - size), cursor: null } : null,
   };
 }
 
@@ -429,7 +433,7 @@ function recordPage(url: URL): RecordsListResponse {
       total: 2,
       next: null,
       prev: { offset: 0, cursor: null },
-      start: 20,
+      start: 1,
       pages: 2,
     };
   }
@@ -1472,13 +1476,15 @@ async function routeRequest(request: Request): Promise<Response> {
     const id = Number(summary[2]);
     const found =
       summary[1] === "builds"
-        ? builds.find((build) => build.id === id)
+        ? (builds.find((build) => build.id === id) ?? doors.find((build) => build.id === id))
         : records.find((record) => record.record_id === id);
     return found === undefined ? problem(request, 404, "not_found") : json(found);
   }
-  if (url.pathname === "/v1/builds/1")
+  const door = doors.find((row) => url.pathname === `/v1/builds/${row.id}`);
+  if (door)
     return json({
       ...detail,
+      ...door,
       // Signed-in visitors may propose an edit, as members can.
       viewer:
         session(request).user === null

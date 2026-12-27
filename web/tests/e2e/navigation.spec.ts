@@ -9,24 +9,25 @@ test("keeps the visitor's place in a filtered listing across its pages", async (
   await page.goto("/builds?kind=door");
   const position = page.getByRole("navigation", { name: m.listPosition("en") });
   const next = position.getByRole("link", { name: m.listPositionNext("en") });
-  await page.locator("a[data-card-link][href='/builds/1']").click();
-  await expect(position).toContainText(m.listPositionCount({ current: "1", total: "3" }, "en"));
-  await expect(position.getByRole("link", { name: m.listPositionPrevious("en") })).toBeDisabled();
+  await page.locator("a[data-card-link][href='/builds/5']").click();
+  await expect(position).toContainText(m.listPositionCount({ current: "19", total: "21" }, "en"));
 
   await next.click();
-  await expect(page).toHaveURL("/builds/2");
-  // Build 3 is on the listing's second page.
-  await expect(next).toHaveAttribute("href", "/builds/3");
+  await expect(page).toHaveURL("/builds/4");
+  // Copper Bolt is on the listing's second page.
+  await expect(next).toHaveAttribute("href", "/builds/1");
   await expect(page).toPassAxe();
   await next.click();
-  await expect(page).toHaveURL("/builds/3");
+  await expect(page).toHaveURL("/builds/1");
+  await expect(position).toContainText(m.listPositionCount({ current: "21", total: "21" }, "en"));
+  await expect(next).toBeDisabled();
   // Going back restores the place on the listing page that build was opened from.
   await page.goBack();
-  await expect(position).toContainText(m.listPositionCount({ current: "2", total: "3" }, "en"));
+  await expect(position).toContainText(m.listPositionCount({ current: "20", total: "21" }, "en"));
   await page.goForward();
   await position.getByRole("link", { name: m.listPositionBack("en") }).click();
   await expect(page).toHaveURL("/builds?kind=door&page=2");
-  await expect(page.getByRole("main").locator("a[href='/builds/3']").first()).toBeFocused();
+  await expect(page.getByRole("main").locator("a[href='/builds/1']").first()).toBeFocused();
 
   // Nothing was listed in a new tab.
   const direct = await context.newPage();
