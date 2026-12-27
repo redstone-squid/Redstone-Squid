@@ -63,6 +63,6 @@ def choice_select(
             Text(choice.description).document(context.localization).plain() if choice.description is not None else None
         )
         options.append(controls.Option(label, choice.key, description, default=chosen, emoji=choice.emoji))
-    maximum = min(value.maximum, len(options)) if len(options) < len(value.choices) else value.maximum
+    maximum = min(value.maximum, len(options))
     select = controls.Select(tuple(options), destination, placeholder, value.minimum, maximum, not value.available)
     return SelectRealization(select, navigation=navigation, summaries=tuple(summaries) or None), binding
