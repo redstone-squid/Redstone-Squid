@@ -116,11 +116,12 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         self.dump = dump
         self.summary = summary
         self.machine = machine
-        if isinstance(self.machine, MultiChoice) and self.machine.commit is CommitMode.EXPLICIT:
-            # The editor owns Save. Share the option index but keep standalone
-            # uses of this picker and their Apply button unchanged.
-            self.machine = copy(machine)
-            cast(MultiChoice, self.machine).commit = CommitMode.IMMEDIATE
+        if isinstance(self.machine, MultiChoice | Editor) and self.machine.commit is CommitMode.EXPLICIT:
+            # The outer editor owns Save. Keep standalone uses of this machine
+            # and their own Apply or Save button unchanged.
+            nested = copy(cast(MultiChoice | Editor[Any, Any], machine))
+            nested.commit = CommitMode.IMMEDIATE
+            self.machine = cast(StateMachine[StateT, RenderTargetT, ContextT], nested)
         self.form = form
         self.issues = issues
 
@@ -196,7 +197,7 @@ class EditorSection(Generic[StateT, ValueT, RenderTargetT, ContextT]):
         Dump the draft without navigation. For a MultiChoice, pair
         ``load=picker.initial_from`` with ``dump=lambda state: state.staged``
         so undo can restore even an incomplete selection. The editor owns
-        Save and checks picker and collection limits unless issues overrides them.
+        Save and checks nested pickers, collections and editors unless issues overrides them.
         """
         section: EditorSection[StateT, ValueT, RenderTargetT, ContextT] = EditorSection(
             key,
@@ -535,6 +536,8 @@ class _Draft[RenderTargetT: RenderTarget, ContextT]:
                     yield FieldError(item, message=self.chrome.form_required)
         if section.issues is not None:
             yield from section.issues(section.state_of(slot))
+        elif isinstance(section.machine, Editor):
+            yield from section.machine.issues(section.state_of(slot), chrome=self.chrome)
         elif isinstance(section.machine, CollectionEditor | MultiChoice):
             for message in section.machine.errors(section.state_of(slot), chrome=self.chrome):
                 yield FormError(message)
