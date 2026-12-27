@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { on } from "svelte/events";
   import AccessCheck from "@/features/access/AccessCheck.svelte";
   import AccessHistory from "@/features/access/AccessHistory.svelte";
   import ChangeEffects from "@/features/access/ChangeEffects.svelte";
@@ -14,6 +13,7 @@
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
+  let { query = {} }: { query?: { where?: string; node?: string } } = $props();
   const from = workbench.group("access").href();
   const {
     ana,
@@ -32,17 +32,16 @@
     preview,
   } = accessScenario();
   const personal = assignments.filter((item) => item.subject === ana);
-  let where = $state(guild);
-  let node = $state(approve);
-  // Try the real form against the sample rules without navigating to an admin page.
-  function check(container: HTMLElement) {
-    return on(container, "submit", (event) => {
-      if (!(event.target instanceof HTMLFormElement)) return;
-      event.preventDefault();
-      const data = new FormData(event.target);
-      where = String(data.get("where"));
-      node = String(data.get("node"));
-    });
+  let where = $derived(query.where === "website" ? "website" : guild);
+  let node = $derived(query.node ?? approve);
+
+  // The same GET works before hydration. Once mounted, check the sample without navigating.
+  function check(event: SubmitEvent) {
+    if (!(event.target instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const data = new FormData(event.target);
+    where = String(data.get("where"));
+    node = String(data.get("node"));
   }
 </script>
 
@@ -51,7 +50,7 @@
   source="features/access/AccessCheck.svelte"
   description={m.storyAccessCheck()}
 >
-  <div {@attach check}>
+  <div role="presentation" onsubmit={check}>
     <AccessCheck
       subject={ana}
       {directory}

@@ -48,6 +48,8 @@ const description = GROUPS[group].description();
   {group === "patterns" && <PatternsStories forms={workbench.patternForms(Astro)} client:load />}
   {group === "catalogue" && <CatalogueStories client:load />}
   {group === "submissions" && <SubmissionsStories client:load />}
-  {group === "access" && <AccessStories client:load />}
+  {group === "access" && (
+    <AccessStories query={workbench.group(group).read(Astro.url)} client:load />
+  )}
   {group === "motion" && <MotionStories client:load />}
 </WorkbenchLayout>

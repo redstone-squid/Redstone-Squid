@@ -30,7 +30,7 @@ const trial = defineRoute(
 );
 const groupRoute = defineDynamicRoute(
   "/design-system/:group",
-  { ...fields, q: text, scope: text, category: text, holders: text },
+  { ...fields, q: text, scope: text, category: text, holders: text, where: text, node: text },
   appearanceQuery,
 );
 const group = (name: Group) => groupRoute({ group: name });
