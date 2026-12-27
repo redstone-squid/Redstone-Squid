@@ -19,6 +19,7 @@
   import BuildTable from "./BuildTable.svelte";
   import {
     BUILD_SORTS,
+    defaultSort,
     buildsFields,
     type BuildSort,
     type BuildsState,
@@ -85,6 +86,7 @@
     })),
   );
   const sortLabels = {
+    relevance: m.buildsSortRelevance,
     newest: m.buildsSortNewest,
     oldest: m.buildsSortOldest,
     fastest: m.buildsSortFastest,
@@ -96,11 +98,13 @@
   const sort = $derived({
     label: m.buildsSort(),
     current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),
-    options: BUILD_SORTS.map((value) => ({
-      label: sortLabels[value](),
-      href: go({ sort: value === "newest" ? null : value }),
-      current: value === state.sort,
-    })),
+    options: BUILD_SORTS.filter((value) => value !== "relevance" || state.q !== "").map(
+      (value) => ({
+        label: sortLabels[value](),
+        href: go({ sort: value === defaultSort(state.q) ? null : value }),
+        current: value === state.sort,
+      }),
+    ),
   });
   const views = $derived(
     table === undefined

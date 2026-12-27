@@ -5,6 +5,7 @@ import { unprefixedPath } from "@/locales/locale";
 import {
   API_SORTS,
   BUILD_SORTS,
+  defaultSort,
   buildsRoute,
   readBuildsState,
   type BuildsState,
@@ -118,7 +119,7 @@ export function listingHref(filter: ListingFilter): string {
         edition: filter.edition === null ? null : lowercase(filter.edition),
         version: filter.version,
         ...shared,
-        sort: buildSort(filter.sort),
+        sort: buildSort(filter),
       },
     });
   const kind = filter.kind ?? "all";
@@ -141,9 +142,9 @@ export function listingHref(filter: ListingFilter): string {
   });
 }
 
-/** The page's own orders; newest first is its default. */
-const buildSort = (sort: BuildsFilter["sort"]) =>
-  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", "newest");
+/** The filter's order as the page names it, or null for the page's default. */
+const buildSort = ({ sort, q }: BuildsFilter) =>
+  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", defaultSort(q ?? ""));
 
 /** Whether the listing is as it first opens, leaving nothing worth saving. */
 export const isUnfiltered = (filter: ListingFilter): boolean =>

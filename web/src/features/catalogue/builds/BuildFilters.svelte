@@ -60,6 +60,7 @@
       openings: data.openings,
     }}
     searchLabel={m.navSearchBuilds()}
+    searchExample={m.buildsSearchExample()}
     openingError={data.openingError}
   />
 </FilterBar>

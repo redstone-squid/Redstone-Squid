@@ -10,8 +10,9 @@ import {
   type CatalogueFilters,
 } from "@/features/catalogue/filters/catalogue-filters";
 
-/** Orders the builds page offers, default first. */
+/** Orders the builds page offers. Relevance needs a search, and is the default with one. */
 export const BUILD_SORTS = [
+  "relevance",
   "newest",
   "oldest",
   "fastest",
@@ -24,6 +25,7 @@ export type BuildSort = (typeof BUILD_SORTS)[number];
 
 /** The API's name for each order. */
 export const API_SORTS = {
+  relevance: "relevance",
   newest: "newest",
   oldest: "oldest",
   fastest: "fastest_open",
@@ -32,6 +34,8 @@ export const API_SORTS = {
   title: "title",
   id: "id",
 } as const satisfies Record<BuildSort, BuildListSort>;
+
+export const defaultSort = (q: string): BuildSort => (q === "" ? "newest" : "relevance");
 
 const EDITIONS = ["Java", "Bedrock"] as const;
 
@@ -72,7 +76,10 @@ const KINDS = Object.fromEntries(
 ) as Partial<Record<BuildCategory, BuildKind>>;
 export const buildKind = (category: BuildCategory): BuildKind | undefined => KINDS[category];
 
-/** The listing named by the query: every build, newest first, for missing or unknown values. */
+/**
+ * The listing named by the query: every build for missing or unknown values, newest first or by
+ * relevance to the search.
+ */
 export function readBuildsState(params: URLSearchParams): BuildsState {
   const query = buildsRoute.read(params);
   return {
@@ -81,7 +88,10 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
     q: query.q,
     edition: fromLowercase(EDITIONS, query.edition),
     version: query.version,
-    sort: query.sort ?? "newest",
+    sort:
+      query.sort === undefined || (query.sort === "relevance" && query.q === "")
+        ? defaultSort(query.q)
+        : query.sort,
   };
 }
 

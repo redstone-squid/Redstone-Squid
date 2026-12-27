@@ -64,6 +64,8 @@
     pending?: boolean;
     failed?: boolean;
     searchLabel?: string;
+    /** An example search, shown in the empty box in place of the label. */
+    searchExample?: string;
     openingError?: string;
     /** Whether any filter is set, which offers to clear them. */
     filtered: boolean;
@@ -84,6 +86,7 @@
     pending = false,
     failed = false,
     searchLabel,
+    searchExample = searchLabel,
     openingError,
     filtered,
     builds = false,
@@ -591,7 +594,7 @@
     maxlength={1000}
     compact
     label={searchLabel}
-    placeholder={searchLabel}
+    placeholder={searchExample}
     value={url.searchParams.get("q") ?? ""}
     submitLabel={m.navSearch()}
     clearLabel={m.navClearSearch()}

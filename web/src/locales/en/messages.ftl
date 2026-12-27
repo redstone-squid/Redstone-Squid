@@ -73,6 +73,8 @@ builds-count = { $count ->
 }
 builds-sort = Sort order
 builds-sort-current = Sort: { $order }
+builds-search-example = Search builds, such as 4x4 hipster
+builds-sort-relevance = Best match
 builds-sort-newest = Newest
 builds-sort-oldest = Oldest
 builds-sort-title = Title

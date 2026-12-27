@@ -20,6 +20,15 @@ describe("builds page state", () => {
     });
   });
 
+  it("puts the best matches first when searching, unless another order is chosen", () => {
+    const sort = (query: string) => readBuildsState(new URLSearchParams(query)).sort;
+    expect([sort("q=hipster"), sort("q=hipster&sort=newest"), sort("sort=relevance")]).toEqual([
+      "relevance",
+      "newest",
+      "newest",
+    ]);
+  });
+
   it("combines the door controls and search in one listing query", () => {
     const state = readBuildsState(
       new URLSearchParams(
