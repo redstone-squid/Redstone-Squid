@@ -24,7 +24,13 @@ from squid.core.schematics.application.attachments import (
     StoredSchematic,
 )
 from squid.core.schematics.application.commands import ConvertRequest, IngestRequest, RenderRequest, SimulationRequest
-from squid.core.schematics.application.duplicates import DuplicateCandidate, DuplicateDetectionPolicy, DuplicateTier
+from squid.core.schematics.application.duplicates import (
+    ALL_BUILDS,
+    DuplicateCandidate,
+    DuplicateDetectionPolicy,
+    DuplicateScope,
+    DuplicateTier,
+)
 from squid.core.schematics.application.ports import (
     SchematicAnalyzer,
     SchematicRepository,
@@ -336,7 +342,7 @@ class SchematicService:
         return stored if access.allowed else None
 
     async def find_duplicates(
-        self, ingested: IngestedSchematic, *, exclude_build_id: int | None = None
+        self, ingested: IngestedSchematic, *, scope: DuplicateScope = ALL_BUILDS
     ) -> list[DuplicateCandidate]:
         """Rank earlier submissions that are identical to or resemble an upload.
 
@@ -349,7 +355,7 @@ class SchematicService:
         metric similarity. Those comparisons can produce a structural-match or near result.
 
         The comparison count and remaining time budget limit that second pass. Worker errors are
-        logged and skipped, so the result can be partial. exclude_build_id omits the build being edited.
+        logged and skipped, so the result can be partial.
         """
         self._require_available()
         analysis = ingested.analysis
@@ -358,7 +364,7 @@ class SchematicService:
         # Establish byte identity and shape matches without loading the candidate files.
         file_matches = await self._store.find_file_matches(
             ingested.sha256,
-            exclude_build_id=exclude_build_id,
+            scope=scope,
             limit=25,
         )
         for stored in file_matches:
@@ -372,7 +378,7 @@ class SchematicService:
             analysis.fingerprints.shape,
             preset=FingerprintPreset.SHAPE,
             analyzer_version=analysis.analyzer_version,
-            exclude_build_id=exclude_build_id,
+            scope=scope,
             limit=25,
         )
         for stored in shape_matches:
@@ -387,13 +393,13 @@ class SchematicService:
             analysis.fingerprints.structural,
             preset=FingerprintPreset.STRUCTURAL,
             analyzer_version=analysis.analyzer_version,
-            exclude_build_id=exclude_build_id,
+            scope=scope,
             limit=25,
         )
         metric_matches = await self._store.find_metric_neighbours(
             analysis.metrics,
             tolerance=self._duplicates.metric_tolerance,
-            exclude_build_id=exclude_build_id,
+            scope=scope,
             limit=25,
         )
         fuzzy_by_schematic = {

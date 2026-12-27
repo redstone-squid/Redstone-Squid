@@ -22,6 +22,7 @@ from squid.core.actors import ActingContext, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
 from squid.core.pagination import FIRST_PAGE
 from squid.core.schematics.application import SchematicPublication
+from squid.core.schematics.application.duplicates import DuplicateScope
 from squid.core.schematics.application.jobs import SchematicJobService, VideoListFilters
 from squid.core.schematics.application.preview_storage import SchematicPreviewStorage
 from squid.core.schematics.application.storage import SchematicStorageService
@@ -297,7 +298,7 @@ async def test_a_fingerprint_lookup_finds_the_same_build_resubmitted_under_anoth
         "translated-shape",
         preset=FingerprintPreset.SHAPE,
         analyzer_version=shared.analyzer_version,
-        exclude_build_id=2,
+        scope=DuplicateScope(2),
     )
 
     assert [match.build_id for match in matches] == [1]

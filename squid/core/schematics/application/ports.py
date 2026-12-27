@@ -6,6 +6,7 @@ from whenever import Instant
 
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
@@ -132,13 +133,10 @@ class SchematicRepository(Protocol):
         self,
         sha256: str,
         *,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
-        """Return builds attached to exactly the same uploaded bytes.
-
-        `exclude_build_id` omits only the build whose submission is currently being edited.
-        """
+        """Return builds attached to exactly the same uploaded bytes."""
         ...
 
     async def find_fingerprint_matches(
@@ -147,14 +145,13 @@ class SchematicRepository(Protocol):
         *,
         preset: FingerprintPreset,
         analyzer_version: str,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         """Return schematics sharing a fingerprint, restricted to one analyzer version.
 
         Fingerprints are only comparable within the version that produced them, so callers
         must never widen this beyond a single `analyzer_version`.
-        `exclude_build_id` omits only the build whose submission is currently being edited.
         """
         ...
 
@@ -164,12 +161,9 @@ class SchematicRepository(Protocol):
         *,
         tolerance: float,
         limit: int = 25,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
     ) -> list[StoredSchematic]:
-        """Shortlist schematics of comparable size for pairwise near-duplicate ranking.
-
-        `exclude_build_id` omits only the build whose submission is currently being edited.
-        """
+        """Shortlist schematics of comparable size for pairwise near-duplicate ranking."""
         ...
 
     async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:

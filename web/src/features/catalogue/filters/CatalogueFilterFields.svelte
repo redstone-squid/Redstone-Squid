@@ -11,8 +11,7 @@
     RecordFilterOption,
     SetMatchMode,
   } from "@/generated/types.gen";
-  import { formatAlternatives, formatList, formatNumber } from "@/locales/format";
-  import { getLocale } from "@/locales/locale";
+  import { formatAlternatives, formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import {
     doorOrientationLabel,
@@ -151,7 +150,9 @@
       // A chosen option stays enabled, so it can be unchecked.
       disabled: unavailable(option) && !chosen.includes(option.value),
       count:
-        counted && option.builds != null ? formatNumber(getLocale(), option.builds) : undefined,
+        counted && option.builds != null
+          ? m.recordsFilterOptionCount({ count: option.builds })
+          : undefined,
       group:
         option.restriction_type == null ? undefined : restrictionTypeLabel(option.restriction_type),
     })),

@@ -18,6 +18,20 @@ class DuplicateDetectionPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class DuplicateScope:
+    """The builds an upload is compared with.
+
+    `public_only` keeps approved builds whose file anyone may open, for results a submitter sees.
+    """
+
+    exclude_build_id: int | None = None
+    public_only: bool = False
+
+
+ALL_BUILDS = DuplicateScope()
+
+
+@dataclass(frozen=True, slots=True)
 class DuplicateCandidate:
     """A previously submitted build whose schematic resembles the one under review."""
 

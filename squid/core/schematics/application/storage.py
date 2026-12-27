@@ -8,6 +8,7 @@ from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application.ports import BuildEditingUnitOfWork
 from squid.core.errors import DataIntegrityError
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.domain.models import (
     FingerprintPreset,
     SchematicAnalysis,
@@ -43,7 +44,7 @@ class SchematicMetadataRepository(Protocol):
     async def get_for_build(self, build_id: int, schematic_id: int) -> StoredSchematic | None: ...
     async def get_featured(self, build_id: int) -> StoredSchematic | None: ...
     async def find_file_matches(
-        self, sha256: str, *, exclude_build_id: int | None = None, limit: int = 25
+        self, sha256: str, *, scope: DuplicateScope = ALL_BUILDS, limit: int = 25
     ) -> list[StoredSchematic]: ...
     async def find_fingerprint_matches(
         self,
@@ -51,11 +52,11 @@ class SchematicMetadataRepository(Protocol):
         *,
         preset: FingerprintPreset,
         analyzer_version: str,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]: ...
     async def find_metric_neighbours(
-        self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, exclude_build_id: int | None = None
+        self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, scope: DuplicateScope = ALL_BUILDS
     ) -> list[StoredSchematic]: ...
     async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None: ...
 
@@ -176,12 +177,10 @@ class SchematicStorageService:
             return await uow.schematic_metadata.get_featured(build_id)
 
     async def find_file_matches(
-        self, sha256: str, *, exclude_build_id: int | None = None, limit: int = 25
+        self, sha256: str, *, scope: DuplicateScope = ALL_BUILDS, limit: int = 25
     ) -> list[StoredSchematic]:
         async with self._uow_factory() as uow:
-            return await uow.schematic_metadata.find_file_matches(
-                sha256, exclude_build_id=exclude_build_id, limit=limit
-            )
+            return await uow.schematic_metadata.find_file_matches(sha256, scope=scope, limit=limit)
 
     async def find_fingerprint_matches(
         self,
@@ -189,7 +188,7 @@ class SchematicStorageService:
         *,
         preset: FingerprintPreset,
         analyzer_version: str,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         async with self._uow_factory() as uow:
@@ -197,16 +196,16 @@ class SchematicStorageService:
                 fingerprint,
                 preset=preset,
                 analyzer_version=analyzer_version,
-                exclude_build_id=exclude_build_id,
+                scope=scope,
                 limit=limit,
             )
 
     async def find_metric_neighbours(
-        self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, exclude_build_id: int | None = None
+        self, metrics: SchematicMetrics, *, tolerance: float, limit: int = 25, scope: DuplicateScope = ALL_BUILDS
     ) -> list[StoredSchematic]:
         async with self._uow_factory() as uow:
             return await uow.schematic_metadata.find_metric_neighbours(
-                metrics, tolerance=tolerance, limit=limit, exclude_build_id=exclude_build_id
+                metrics, tolerance=tolerance, limit=limit, scope=scope
             )
 
     async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:

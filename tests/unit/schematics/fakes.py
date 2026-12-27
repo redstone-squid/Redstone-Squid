@@ -4,6 +4,7 @@ from whenever import Instant
 
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
 from squid.core.schematics.application.commands import RenderRequest, SimulationRequest
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.application.previews import PreviewObjectReservation, StoredRender
 from squid.core.schematics.domain.doors.detection import DoorDetection
 from squid.core.schematics.domain.models import (
@@ -255,11 +256,13 @@ class FakeSchematicStore(ActorBound):
         self,
         sha256: str,
         *,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         return [
-            stored for stored in self.stored if stored.file_sha256 == sha256 and stored.build_id != exclude_build_id
+            stored
+            for stored in self.stored
+            if stored.file_sha256 == sha256 and stored.build_id != scope.exclude_build_id
         ][:limit]
 
     async def find_fingerprint_matches(
@@ -268,7 +271,7 @@ class FakeSchematicStore(ActorBound):
         *,
         preset: FingerprintPreset,
         analyzer_version: str,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         attribute = {
@@ -281,7 +284,7 @@ class FakeSchematicStore(ActorBound):
             for stored in self.stored
             if getattr(stored.analysis.fingerprints, attribute) == fingerprint
             and stored.analysis.analyzer_version == analyzer_version
-            and stored.build_id != exclude_build_id
+            and stored.build_id != scope.exclude_build_id
         ][:limit]
 
     async def find_metric_neighbours(
@@ -290,14 +293,14 @@ class FakeSchematicStore(ActorBound):
         *,
         tolerance: float,
         limit: int = 25,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
     ) -> list[StoredSchematic]:
         low = int(metrics.block_count * (1 - tolerance))
         high = int(metrics.block_count * (1 + tolerance)) + 1
         return [
             stored
             for stored in self.stored
-            if low <= stored.analysis.metrics.block_count <= high and stored.build_id != exclude_build_id
+            if low <= stored.analysis.metrics.block_count <= high and stored.build_id != scope.exclude_build_id
         ][:limit]
 
     async def get_render(self, schematic_id: int, recipe_hash: str) -> StoredRender | None:

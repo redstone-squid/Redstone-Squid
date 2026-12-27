@@ -5574,6 +5574,15 @@ export type SchematicFormat = 'litematic' | 'schem' | 'schematic' | 'nbt' | 'mcs
 export type SchematicLicense = 'cc_by_4_0' | 'cc_by_nc_4_0' | 'cc0_1_0' | 'all_rights_reserved';
 
 /**
+ * SchematicLookalike
+ */
+export type SchematicLookalike = {
+    build_id: number;
+    title: string;
+    tier: 'identical' | 'structural-match' | 'near';
+};
+
+/**
  * SchematicMetrics
  */
 export type SchematicMetrics = {
@@ -20603,6 +20612,38 @@ export type SubmissionMediaAttachResponses = {
 };
 
 export type SubmissionMediaAttachResponse = SubmissionMediaAttachResponses[keyof SubmissionMediaAttachResponses];
+
+export type SubmissionSchematicLookalikesData = {
+    body?: never;
+    path: {
+        draft_id: string;
+        upload_id: string;
+    };
+    query?: never;
+    url: '/v1/submissions/drafts/{draft_id}/schematics/{upload_id}/lookalikes';
+};
+
+export type SubmissionSchematicLookalikesErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type SubmissionSchematicLookalikesError = SubmissionSchematicLookalikesErrors[keyof SubmissionSchematicLookalikesErrors];
+
+export type SubmissionSchematicLookalikesResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<SchematicLookalike>;
+};
+
+export type SubmissionSchematicLookalikesResponse = SubmissionSchematicLookalikesResponses[keyof SubmissionSchematicLookalikesResponses];
 
 export type SubmissionSchematicSuggestionsData = {
     body?: never;

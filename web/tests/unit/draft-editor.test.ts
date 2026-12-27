@@ -779,6 +779,9 @@ describe("DraftEditor states", () => {
           ],
         }),
       ),
+      http.get(`${drafts}/schematics/door/lookalikes`, () =>
+        HttpResponse.json([{ build_id: 12, title: "Thunderbolt", tier: "near" }]),
+      ),
     );
     render(DraftEditor, {
       baseUrl,
@@ -795,6 +798,10 @@ describe("DraftEditor states", () => {
     ).getByRole("textbox");
     await vi.waitFor(() => expect(width).toHaveValue("9"));
     expect(screen.getByText("Filled in from your schematic")).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Submit as a new version" })).toHaveAttribute(
+      "href",
+      "/builds/12/iterate",
+    );
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(width).toHaveValue("");

@@ -15,6 +15,7 @@
     submissionMediaUpload,
     submissionSchematicDiscard,
     submissionSchematicList,
+    submissionSchematicLookalikes,
     submissionSchematicPrimary,
     submissionSchematicSuggestions,
     submissionSchematicUpload,
@@ -23,10 +24,13 @@
     DraftMediaListResponse,
     DraftSchematicResponse,
     SchematicFieldSuggestion,
+    SchematicLookalike,
     SchematicSubmissionSuggestions,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { buildIterationRoute, buildRoute } from "@/navigation/builds";
   import Button from "@/ui/actions/Button.svelte";
+  import Link from "@/ui/content/Link.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -41,7 +45,8 @@
    * processes them; until the server has a thumbnail, an image shows the chosen file. Removing
    * waits a few seconds so it can be undone. Once a schematic added here is read, its
    * measurements go to `onmeasured`. Those that `describe` still finds missing or different are
-   * offered, to use with `onapply`. Each upload first calls `save`, which an unsaved draft needs
+   * offered, to use with `onapply`. Public builds it resembles are listed, in case it is a new
+   * version of one. Each upload first calls `save`, which an unsaved draft needs
    * to exist before it can hold files. `onfiles` is called when the draft gains or loses a
    * schematic, another becomes the main one, or an image or video is ready.
    */
@@ -79,6 +84,7 @@
   let schematics = $state(untrack(() => initialSchematics));
   let media = $state(untrack(() => initialMedia));
   let analysis = $state<SchematicSubmissionSuggestions>();
+  let lookalikes = $state<SchematicLookalike[]>([]);
   let error = $state("");
   /** Files this page is uploading or failed to upload, by upload id. */
   const local = new SvelteMap<
@@ -304,6 +310,25 @@
       .catch(() => undefined);
     return () => controller.abort();
   });
+  // Comparing files is slow, so it is done once, for a file added here. The submission carries on
+  // meanwhile, and reviewers get the same check if this one fails.
+  $effect(() => {
+    const id = primaryId;
+    lookalikes = [];
+    if (id === undefined || id === openedWith) return;
+    const controller = new AbortController();
+    submissionSchematicLookalikes({
+      client: api.client,
+      path: { ...path, upload_id: id },
+      signal: controller.signal,
+    })
+      .then(unwrap)
+      .then((found) => {
+        if (!controller.signal.aborted) lookalikes = found;
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  });
 
   onMount(() => () => {
     removing.forEach(({ timer }) => clearTimeout(timer));
@@ -493,6 +518,23 @@
   />
   {#if editable && hasBedrock}
     <Notice tone="warning" role="status">{m.draftSchematicBedrock()}</Notice>
+  {/if}
+  {#if lookalikes.length > 0}
+    <Notice title={m.draftLookalikes()} role="status">
+      <ul class="list-inside list-disc">
+        {#each lookalikes as build (build.build_id)}
+          {@const id = build.build_id}
+          <li>
+            <Link href={buildRoute({ id }).href()}
+              >{m.draftBuildChoice({ name: build.title, id })}</Link
+            >{#if build.tier === "identical"}
+              ({m.draftLookalikeSameFile()}){/if}
+            · <Link href={buildIterationRoute({ id }).href()}>{m.draftLookalikeNewVersion()}</Link>
+          </li>
+        {/each}
+      </ul>
+      <p>{m.draftLookalikesHint()}</p>
+    </Notice>
   {/if}
   {#if offered.length > 0}
     <Notice title={m.draftSuggestionsTitle()} actions={editable ? applyAll : undefined}>

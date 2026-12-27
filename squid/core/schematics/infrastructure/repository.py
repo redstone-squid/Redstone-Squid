@@ -6,8 +6,10 @@ from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.schematics.application.attachments import OutdatedSchematic, SchematicPublication, StoredSchematic
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateScope
 from squid.core.schematics.domain.models import (
     ANALYSIS_SCHEMA_VERSION,
     FingerprintPreset,
@@ -225,13 +227,11 @@ class PostgresSchematicRepository:
         self,
         sha256: str,
         *,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         """Find attachments pointing at the same content-addressed file."""
-        statement = self._joined().where(BuildSchematic.file_sha256 == sha256)
-        if exclude_build_id is not None:
-            statement = statement.where(BuildSchematic.build_id != exclude_build_id)
+        statement = self._comparable(scope).where(BuildSchematic.file_sha256 == sha256)
         return await self._fetch(statement.limit(limit))
 
     async def find_fingerprint_matches(
@@ -240,7 +240,7 @@ class PostgresSchematicRepository:
         *,
         preset: FingerprintPreset,
         analyzer_version: str,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
         limit: int = 25,
     ) -> list[StoredSchematic]:
         """Return matches produced by the same analyzer version.
@@ -248,11 +248,9 @@ class PostgresSchematicRepository:
         Fingerprint definitions can change between engine releases, so comparisons exclude other versions.
         """
         column = _FINGERPRINT_COLUMNS[preset]
-        statement = self._joined().where(
+        statement = self._comparable(scope).where(
             and_(column == fingerprint, BuildSchematic.analyzer_version == analyzer_version)
         )
-        if exclude_build_id is not None:
-            statement = statement.where(BuildSchematic.build_id != exclude_build_id)
         return await self._fetch(statement.limit(limit))
 
     async def find_metric_neighbours(
@@ -261,7 +259,7 @@ class PostgresSchematicRepository:
         *,
         tolerance: float,
         limit: int = 25,
-        exclude_build_id: int | None = None,
+        scope: DuplicateScope = ALL_BUILDS,
     ) -> list[StoredSchematic]:
         """Shortlist candidates by block count and approximate size, closest block count first.
 
@@ -272,15 +270,13 @@ class PostgresSchematicRepository:
         low, high = int(blocks * (1 - tolerance)), int(blocks * (1 + tolerance)) + 1
         sorted_dimensions = sorted((metrics.dimensions.width, metrics.dimensions.height, metrics.dimensions.length))
         span = max(1, int(max(sorted_dimensions) * tolerance))
-        statement = self._joined().where(
+        statement = self._comparable(scope).where(
             and_(
                 BuildSchematic.block_count.between(low, high),
                 # Match any axis against any requested extent to keep rotated candidates eligible.
                 or_(*(_dimension_within(value, span) for value in sorted_dimensions)),
             )
         )
-        if exclude_build_id is not None:
-            statement = statement.where(BuildSchematic.build_id != exclude_build_id)
         return await self._fetch(statement.order_by(func.abs(BuildSchematic.block_count - blocks)).limit(limit))
 
     async def record_simulation(self, schematic_id: int, result: SimulationResult) -> None:
@@ -299,6 +295,19 @@ class PostgresSchematicRepository:
         return select(BuildSchematic, SchematicFile.source_format, SchematicFile.byte_size).join(
             SchematicFile, BuildSchematic.file_sha256 == SchematicFile.sha256
         )
+
+    @classmethod
+    def _comparable(cls, scope: DuplicateScope) -> Select[BuildSchematic, str, int]:
+        statement = cls._joined()
+        if scope.exclude_build_id is not None:
+            statement = statement.where(BuildSchematic.build_id != scope.exclude_build_id)
+        if scope.public_only:
+            statement = statement.join(Build, Build.id == BuildSchematic.build_id).where(
+                Build.submission_status == BuildStatus.APPROVED,
+                BuildSchematic.visibility.in_(("public_view", "public_download")),
+                BuildSchematic.withdrawn_at.is_(None),
+            )
+        return statement
 
     async def _fetch(self, statement: Select[BuildSchematic, str, int]) -> list[StoredSchematic]:
         session = self._active_session()

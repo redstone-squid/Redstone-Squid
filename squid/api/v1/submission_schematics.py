@@ -18,7 +18,7 @@ from squid.api.v1.submissions import SubmissionContext, authenticated_submission
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.attachment_edits import AttachmentValues, FileMembership
 from squid.core.submissions.application.schematic_inference import SchematicSubmissionSuggestions
-from squid.core.submissions.application.schematics import DraftSchematicService
+from squid.core.submissions.application.schematics import DraftSchematicService, SchematicLookalike
 from squid.core.submissions.domain.schematics import DraftSchematic
 
 
@@ -84,6 +84,24 @@ async def schematic_suggestions(
 ) -> SchematicSubmissionSuggestions:
     """Suggest reviewable answers from a retained upload; pending uploads have no suggestions."""
     return await schematics.suggestions(draft_id, upload_id)
+
+
+@get(
+    "/{upload_id:uuid}/lookalikes",
+    operation_id="submission_schematic_lookalikes",
+    security=[WEB, DEVICE, MINECRAFT],
+    opt=_READ,
+    return_dto=None,
+    dependencies={
+        "context": Provide(authenticated_submission_context),
+        "schematics": Provide(schematic_service, sync_to_thread=False),
+    },
+)
+async def schematic_lookalikes(
+    draft_id: FromPath[UUID], upload_id: FromPath[UUID], context: SubmissionContext, schematics: Schematics
+) -> list[SchematicLookalike]:
+    """List public builds a new build's upload resembles, closest first. Comparing can take 15 seconds."""
+    return list(await schematics.lookalikes(draft_id, upload_id))
 
 
 @put(
@@ -224,6 +242,7 @@ router = Router(
     path="/submissions/drafts/{draft_id:uuid}/schematics",
     tags=["submissions"],
     route_handlers=[
+        schematic_lookalikes,
         schematic_suggestions,
         list_schematics,
         upload_schematic,

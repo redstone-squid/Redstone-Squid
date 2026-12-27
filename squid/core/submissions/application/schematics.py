@@ -18,9 +18,10 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.artifacts import ArtifactStore
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain.models import SchematicDuplicateInfo, SchematicDuplicateSource
+from squid.core.builds.models import Build
 from squid.core.errors import DataIntegrityError, InvalidStateError, NotFoundError, ValidationError
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
-from squid.core.schematics.application.duplicates import DuplicateCandidate
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateCandidate, DuplicateScope, DuplicateTier
 from squid.core.schematics.domain.components import ComponentEvidence
 from squid.core.schematics.domain.models import SCHEMATIC_FILE_SCHEMA_MAX_BYTES, SchematicAnalysis, SchematicMetrics
 from squid.core.schematics.errors import InvalidSchematicError, SchematicTooLargeError, SchematicWorkerCrashedError
@@ -81,13 +82,26 @@ class DraftEvidence:
         return cls(measurements, matches, tuple(conflicts))
 
 
+@dataclass(frozen=True, slots=True)
+class SchematicLookalike:
+    """A public build whose schematic resembles an upload."""
+
+    build_id: int
+    title: str
+    tier: DuplicateTier
+
+
+def _title(build: Build) -> str:
+    return build.catalogue_name.distinct(build.display_name) or build.catalogue_name.reference
+
+
 class DraftSchematicIngestor(Protocol):
     """Analyze supplied files and compare them with the schematics of existing builds."""
 
     async def ingest(self, request: IngestRequest) -> IngestedSchematic: ...
 
     async def find_duplicates(
-        self, ingested: IngestedSchematic, *, exclude_build_id: int | None = None
+        self, ingested: IngestedSchematic, *, scope: DuplicateScope = ALL_BUILDS
     ) -> list[DuplicateCandidate]: ...
 
 
@@ -254,7 +268,7 @@ class DraftSchematicService:
         matches: list[tuple[DraftSchematic, DuplicateCandidate]] = []
         with anyio.move_on_after(_DUPLICATE_CHECK_SECONDS) as budget:
             for source, ingested in files:
-                found = await self._ingestor.find_duplicates(ingested, exclude_build_id=predecessor_id)
+                found = await self._ingestor.find_duplicates(ingested, scope=DuplicateScope(predecessor_id))
                 matches.extend((source, candidate) for candidate in found)
         if budget.cancelled_caught:
             logger.warning("Ran out of time checking draft %s for duplicate schematics", draft_id)
@@ -263,10 +277,7 @@ class DraftSchematicService:
 
         async with self._uow_factory() as uow:
             builds = await uow.builds.get_many(list({candidate.build_id for _, candidate in matches}))
-            titles = {
-                build.id: build.catalogue_name.distinct(build.display_name) or build.catalogue_name.reference
-                for build in builds
-            }
+            titles = {build.id: _title(build) for build in builds}
         matches.sort(key=lambda match: (match[1].rank, match[1].build_id))
         sources: dict[int, list[SchematicDuplicateSource]] = {}
         evidence: list[SchematicDuplicateInfo] = []
@@ -287,6 +298,34 @@ class DraftSchematicService:
                 )
             sources[build_id].append({"attachment_id": str(source.id), "filename": source.filename})
         return evidence
+
+    async def lookalikes(self, draft_id: UUID, upload_id: UUID) -> tuple[SchematicLookalike, ...]:
+        """Find public builds one file resembles, closest first, for the submitter of a new build.
+
+        An edit or a new version already names the build it follows, so those drafts have none.
+        """
+        async with self._uow_factory() as uow:
+            draft = await self._drafts.get_accessible_in(uow, draft_id, self._actor)
+            analysis = await uow.draft_schematics.analysis_for_draft(draft_id, upload_id)
+        if (
+            self._ingestor is None
+            or analysis is None
+            or draft.edit_source is not None
+            or draft.predecessor_id is not None
+        ):
+            return ()
+        found = await self._ingestor.find_duplicates(
+            IngestedSchematic(analysis.metrics.sha256, analysis), scope=DuplicateScope(public_only=True)
+        )
+        if not found:
+            return ()
+        async with self._uow_factory() as uow:
+            builds = {build.id: build for build in await uow.builds.get_many([match.build_id for match in found])}
+        return tuple(
+            SchematicLookalike(match.build_id, _title(builds[match.build_id]), match.tier)
+            for match in found
+            if match.build_id in builds
+        )
 
     async def suggestions(
         self, draft_id: UUID, upload_id: UUID, *, empty_only: bool = False

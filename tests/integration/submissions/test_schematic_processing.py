@@ -17,10 +17,12 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.config import SchematicConfig
 from squid.core.actors import UserActor, WorkerActor
 from squid.core.artifacts.infrastructure import LocalArtifactStore
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import CheckedInFormManifestRegistry
+from squid.core.builds.models import Build
 from squid.core.permissions.application import PermissionService
 from squid.core.schematics.application import IngestedSchematic, IngestRequest
-from squid.core.schematics.application.duplicates import DuplicateCandidate
+from squid.core.schematics.application.duplicates import ALL_BUILDS, DuplicateCandidate, DuplicateScope
 from squid.core.schematics.application.jobs import SchematicJobService
 from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.errors import InvalidSchematicError
@@ -46,6 +48,7 @@ from squid.core.submissions.models.schematics import DraftSchematicSource
 from squid.core.versions.application.services import VersionService
 from tests.integration.submissions.test_commit import PreparedBuilds
 from tests.integration.submissions.test_schematics import create_draft, reload
+from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import claim_submission, normalized_submission, seed_account_and_version
 from tests.support.unit_of_work import transact
@@ -179,6 +182,12 @@ async def test_original_upload_reaches_build_and_preview_queue(
     assert [(match["build_id"], match["tier"]) for match in await worker.duplicates(draft.snapshot.id)] == [
         (attachment.build_id, "identical")
     ]
+    async with build_edit_session(sessions) as session:
+        build = await session.get_one(Build, attachment.build_id)
+        build.submission_status = BuildStatus.APPROVED
+    # Submitters only hear of builds whose file they could open.
+    seen = await uploads(actor=UserActor(account_id=owner)).lookalikes(draft.snapshot.id, source.id)
+    assert [match.build_id for match in seen] == ([attachment.build_id] if public else [])
 
 
 class ControlledIngestor:
@@ -196,7 +205,7 @@ class ControlledIngestor:
         return IngestedSchematic(digest, make_analysis(sha256=digest))
 
     async def find_duplicates(
-        self, ingested: IngestedSchematic, *, exclude_build_id: int | None = None
+        self, ingested: IngestedSchematic, *, scope: DuplicateScope = ALL_BUILDS
     ) -> list[DuplicateCandidate]:
         return []
 
