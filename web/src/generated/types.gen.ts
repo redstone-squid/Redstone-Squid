@@ -10086,6 +10086,45 @@ export type BuildsSummaryGetResponses = {
 
 export type BuildsSummaryGetResponse = BuildsSummaryGetResponses[keyof BuildsSummaryGetResponses];
 
+export type BuildsSimilarData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: never;
+    url: '/v1/builds/{build_id}/similar';
+};
+
+export type BuildsSimilarErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsSimilarError = BuildsSimilarErrors[keyof BuildsSimilarErrors];
+
+export type BuildsSimilarResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<PublicBuildSummary>;
+};
+
+export type BuildsSimilarResponse = BuildsSimilarResponses[keyof BuildsSimilarResponses];
+
 export type BuildsEditFormGetData = {
     body?: never;
     path: {

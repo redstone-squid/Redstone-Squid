@@ -1702,6 +1702,7 @@ build-component-restrictions = 元件限制
 build-miscellaneous-restrictions = 其他限制
 build-category-other = 其他
 build-more-records = 更多纪录
+build-similar = 相似建筑
 build-records = 保持过的纪录
 build-category-records = 此类别的纪录
 build-category-records-in-edition = { $edition }中此类别的纪录

@@ -1538,6 +1538,7 @@ async function routeRequest(request: Request): Promise<Response> {
         : records.find((record) => record.record_id === id);
     return found === undefined ? problem(request, 404, "not_found") : json(found);
   }
+  if (/^\/v1\/builds\/\d+\/similar$/.test(url.pathname)) return json(builds.slice(0, 5));
   const door = doors.find((row) => url.pathname === `/v1/builds/${row.id}`);
   if (door)
     return json({

@@ -9,7 +9,9 @@ import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
 import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
 import { buildShareImage, buildTitle } from "@/features/catalogue/builds/presentation";
-import { buildsGet, buildsPendingVersionResults } from "@/generated/sdk.gen";
+import { buildsGet, buildsPendingVersionResults, buildsSimilar } from "@/generated/sdk.gen";
+import SimilarBuilds from "@/features/catalogue/builds/SimilarBuilds.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
@@ -24,10 +26,12 @@ const route = buildRoute({ id });
 const posted = Astro.request.method === "POST" ? await answerBuildPost(Astro, id) : null;
 if (posted instanceof Response) return posted;
 if (posted) Astro.response.status = posted.status;
-const [build, results, favourite] = await Promise.all([
+const [build, results, favourite, similar] = await Promise.all([
   load(buildsGet({ client, path: { build_id: id } })),
   load(buildsPendingVersionResults({ client, path: { build_id: id } })),
   isFavourite(Astro, id),
+  // The page is whole without these.
+  load(buildsSimilar({ client, path: { build_id: id } })).catch(() => []),
 ]);
 const { done, decided_version: decided } = route.read(Astro.url);
 const notices = {
@@ -61,49 +65,52 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
   canonicalPath={route.path}
   image={buildShareImage(build)}
 >
-  <BuildDetail {build} schematicUrl={downloadUrl} {collectionHref}>
-    {favourite === null ? (
-      <FavouriteToggle
-        slot="favourite"
-        buildId={id}
-        favourite={{ signInHref: signInHref(Astro.locals.requestedPath) }}
-        apiBaseUrl={api}
-      />
-    ) : (
-      <FavouriteToggle slot="favourite" client:idle buildId={id} {favourite} apiBaseUrl={api} />
-    )}
-    <CollectionAction
-      slot="collections"
-      target={{ kind: "build", id }}
-      fallbackHref={collectionHref}
-      menuLink
-    />
-    <BuildMedia
-      slot="media"
-      client:visible
-      {schematic}
-      build={{
-        media: build.media,
-        catalogue_name: build.catalogue_name,
-        given_name: build.given_name,
-        preview: build.preview,
-      }}
-    />
-    <BuildVersions
-      slot="versions"
-      {build}
-      {results}
-      form={{ notice, failure: posted?.message ?? null }}
-    >
-      {Astro.locals.session?.user && (
-        <VersionReport
-          slot="report"
-          client:visible
-          build={{ id, compatibility_evidence: build.compatibility_evidence }}
-          version={posted?.version}
+  <Layout pattern="stack" gap="xl">
+    <BuildDetail {build} schematicUrl={downloadUrl} {collectionHref}>
+      {favourite === null ? (
+        <FavouriteToggle
+          slot="favourite"
+          buildId={id}
+          favourite={{ signInHref: signInHref(Astro.locals.requestedPath) }}
           apiBaseUrl={api}
         />
+      ) : (
+        <FavouriteToggle slot="favourite" client:idle buildId={id} {favourite} apiBaseUrl={api} />
       )}
-    </BuildVersions>
-  </BuildDetail>
+      <CollectionAction
+        slot="collections"
+        target={{ kind: "build", id }}
+        fallbackHref={collectionHref}
+        menuLink
+      />
+      <BuildMedia
+        slot="media"
+        client:visible
+        {schematic}
+        build={{
+          media: build.media,
+          catalogue_name: build.catalogue_name,
+          given_name: build.given_name,
+          preview: build.preview,
+        }}
+      />
+      <BuildVersions
+        slot="versions"
+        {build}
+        {results}
+        form={{ notice, failure: posted?.message ?? null }}
+      >
+        {Astro.locals.session?.user && (
+          <VersionReport
+            slot="report"
+            client:visible
+            build={{ id, compatibility_evidence: build.compatibility_evidence }}
+            version={posted?.version}
+            apiBaseUrl={api}
+          />
+        )}
+      </BuildVersions>
+    </BuildDetail>
+    {similar.length > 0 && <SimilarBuilds builds={similar} />}
+  </Layout>
 </CatalogueLayout>

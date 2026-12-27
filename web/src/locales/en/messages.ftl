@@ -1758,6 +1758,7 @@ build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
 build-category-other = Other
 build-more-records = More records
+build-similar = Similar builds
 build-records = Records held
 build-category-records = Records in this category
 build-category-records-in-edition = { $edition } records in this category

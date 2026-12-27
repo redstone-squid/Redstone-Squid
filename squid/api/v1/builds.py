@@ -406,6 +406,18 @@ async def get_build_summary(build_id: FromPath[int], build_queries: BuildQueries
 
 
 @get(
+    "/{build_id:int}/similar",
+    responses=responses(404, 422, 503),
+    operation_id="builds_similar",
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def list_similar_builds(build_id: FromPath[int], build_queries: BuildQueries) -> list[PublicBuildSummary]:
+    """List up to five approved builds like this one: same opening first, then shared tags and close size."""
+    return list(await build_queries.similar(build_id))
+
+
+@get(
     "/{build_id:int}/records",
     operation_id="builds_records",
     responses=responses(404, 422),
@@ -822,6 +834,7 @@ router = Router(
         change_build_category,
         get_build,
         get_build_summary,
+        list_similar_builds,
         get_build_form,
         get_build_history,
         get_build_media,
