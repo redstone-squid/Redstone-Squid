@@ -3,12 +3,46 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..365f90dce15a4671680f1f3baacab5337b683a45
 --- /dev/null
 +++ b/index.d.ts
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,82 @@
 +// The parts of the renderer the website uses. The package publishes TypeScript source, which
 +// would otherwise be checked under the website's stricter compiler options.
 +
 +export interface ParsedWorld {
 +  readonly blockCount?: number;
++  readonly entities: readonly { id: string; type: string }[];
++}
++
++/** What one simulated tick changed. */
++export interface SimulationDiff {
++  setBlocks: { x: number; y: number; z: number; name: string; properties: Record<string, string> }[];
++  removedBlocks: { x: number; y: number; z: number }[];
++  /** Every block a piston is moving; one left out has landed. */
++  movingPistons: {
++    x: number;
++    y: number;
++    z: number;
++    movedState: { name: string; properties: Record<string, string> };
++    direction: string;
++    extending: boolean;
++    isSourcePiston: boolean;
++    /** From 0 to 1, at this tick and the one before. */
++    progress: number;
++    progressO: number;
++  }[];
++  entities: {
++    id: string;
++    type: string;
++    position: [number, number, number];
++    properties: Record<string, string>;
++  }[];
++  removedEntityIds: string[];
++}
++
++export interface PickResult {
++  type: "block" | "entity" | "ground";
++  position: [number, number, number];
++  normal: [number, number, number];
++  block?: { x: number; y: number; z: number; name: string };
 +}
 +
 +export declare class SchematicViewer {
@@ -24,10 +58,25 @@ index 0000000000000000000000000000000000000000..365f90dce15a4671680f1f3baacab533
 +  /** Private upstream, which offers no public zoom. */
 +  readonly camera: { distance: number };
 +  setGridVisible(visible: boolean): void;
++  /** Show a wireframe box around each entity, which is the default. */
++  setEntityOutlines(on: boolean): void;
 +  setBackground(rgba: readonly [number, number, number, number]): void;
 +  loadResourcePack(pack: ArrayBuffer): Promise<number>;
-+  loadWorldModel(world: ParsedWorld): void;
++  /** Item types to prepare models for. A dropped block shows only if the build also has it. */
++  itemIds: readonly string[] | undefined;
++  /** `frame` points the camera at the build, and is the default. */
++  loadWorldModel(world: ParsedWorld, frame?: boolean): void;
 +  invalidate(): void;
++  /** Whether moving pistons keep sliding between ticks. */
++  simRunning: boolean;
++  applySimulationDiff(
++    diff: SimulationDiff,
++    options: { timing: { animate: boolean; interval: number; startedAtMs: number } },
++  ): Promise<void>;
++  /** What is under a point of the browser window. */
++  pick(clientX: number, clientY: number): PickResult | null;
++  /** Outline a block. */
++  showCursorForPick(pick: PickResult | null): void;
 +  /** Resolves once the scene is built. */
 +  whenReady(): Promise<void>;
 +  /** Resolves once the whole build has been drawn. */

@@ -2,7 +2,7 @@
   import Box from "@lucide/svelte/icons/box";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
-  import type { SchematicViewer } from "@openschematic/renderer";
+  import type { ParsedWorld, SchematicViewer } from "@openschematic/renderer";
   import { onDestroy, onMount, tick } from "svelte";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -14,11 +14,12 @@
   import Spinner from "@/ui/feedback/Spinner.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { PREVIEW_FRAME } from "./preview-frame";
+  import SimulationControls from "./SimulationControls.svelte";
 
   /**
    * A schematic shown as its preview image until the visitor opens it in 3D. The renderer
    * and textures weigh several megabytes, so they download only then; without JavaScript the
-   * preview stays.
+   * preview stays. Visitors can then run the build and use its levers and buttons.
    * `viewUrl` is the schematic's `view_url`, whose bytes the API sends in reverse order.
    * `resourcePackUrl` supplies the textures, normally the API's `/v1/schematic-resource-pack`.
    * A missing pack fails like a missing schematic.
@@ -41,11 +42,16 @@
   let fullscreenFailed = $state(false);
   let request: AbortController | undefined;
   let viewer: SchematicViewer | undefined;
+  /** What the open view shows, for simulating it. */
+  let shown = $state.raw<{ viewer: SchematicViewer; world: ParsedWorld; schematic: Uint8Array }>();
+  let simulating = $state(false);
   onMount(() => (hydrated = true));
   onDestroy(close);
 
   function close(): void {
     request?.abort();
+    shown = undefined;
+    simulating = false;
     if (viewer === undefined) return;
     viewer.onDeviceError = null;
     viewer.dispose();
@@ -65,13 +71,15 @@
     status = "loading";
     fullscreenFailed = false;
     try {
-      const [{ SchematicViewer, parseSchematicInWorker }, schematic, pack] = await Promise.all([
+      const [{ SchematicViewer, parseSchematicInWorker }, reversed, pack] = await Promise.all([
         import("@openschematic/renderer"),
         download(viewUrl, signal),
         download(resourcePackUrl, signal),
       ]);
       signal.throwIfAborted();
-      const world = await parseSchematicInWorker(new Uint8Array(schematic).reverse(), title);
+      const schematic = new Uint8Array(reversed).reverse();
+      // Parsing takes the bytes it is given.
+      const world = await parseSchematicInWorker(schematic.slice(), title);
       // The canvas renders with the loading state; it is gone if the viewer was destroyed.
       await tick();
       signal.throwIfAborted();
@@ -81,6 +89,7 @@
       opened.onDeviceError = fail;
       opened.dynamicFps = true;
       opened.setGridVisible(false);
+      opened.setEntityOutlines(false);
       opened.setBackground(backgroundOf(canvas.parentElement ?? canvas));
       await opened.loadResourcePack(pack);
       signal.throwIfAborted();
@@ -93,6 +102,7 @@
       await opened.whenLoaded();
       signal.throwIfAborted();
       status = "ready";
+      shown = { viewer: opened, world, schematic };
       await tick();
       // The button that opened the view is gone. Leave visitors who moved on where they are.
       if (!signal.aborted && document.activeElement === document.body) focusCanvas();
@@ -183,6 +193,11 @@
           />
         </div>
       {/if}
+      {#if shown && canvas}
+        <div class="absolute start-2 bottom-2">
+          <SimulationControls {...shown} {canvas} bind:started={simulating} />
+        </div>
+      {/if}
       {#if status === "loading"}
         <div class="absolute inset-0 grid place-items-center">
           <Spinner size="md" label={m.schematicViewerLoading()} />
@@ -200,7 +215,10 @@
     {#if fullscreenFailed}
       <Notice tone="warning" role="status">{m.schematicViewerFullscreenFailed()}</Notice>
     {/if}
-    <Text id={helpId} size="sm" tone="muted">{m.schematicViewerHelp()}</Text>
+    <Text id={helpId} size="sm" tone="muted">
+      {m.schematicViewerHelp()}
+      {#if simulating}{m.simulationHelp()}{/if}
+    </Text>
   {:else if status === "closed" && hydrated}
     <div>
       <Button variant="secondary" icon={Box} onclick={open}>{m.schematicViewerOpen()}</Button>

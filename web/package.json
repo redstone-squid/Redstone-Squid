@@ -46,6 +46,7 @@
     "d3-scale": "^4.0.3",
     "es-toolkit": "^1.53.2",
     "layerchart": "2.11.0",
+    "nucleation": "0.22.0",
     "photoswipe": "5.4.4",
     "runed": "^0.38.0",
     "shiki": "^4.6.0",

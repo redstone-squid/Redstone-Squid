@@ -3,7 +3,7 @@ import { expect, test } from "@tests/support/test";
 
 // Catches a renderer that the production CSP blocks (its workers and WebAssembly), which the
 // shared fixture reports as console errors, or that never draws the schematic.
-test("a schematic opens in 3D under the production policy", async ({ page }) => {
+test("a schematic opens in 3D and runs under the production policy", async ({ page }) => {
   test.setTimeout(90_000);
   // The workbench has no API, and Minecraft's own textures cannot be committed.
   await page.route("**/v1/schematic-resource-pack", (route) =>
@@ -21,4 +21,9 @@ test("a schematic opens in 3D under the production policy", async ({ page }) => 
   });
   await expect(view).toBeFocused();
   await view.screenshot({ path: test.info().outputPath("schematic-viewer.png") });
+
+  await story.getByRole("button", { name: m.simulationStart("en") }).click();
+  await story.getByRole("button", { name: m.simulationFlipLever("en") }).click({ timeout: 30_000 });
+  await story.getByRole("button", { name: m.simulationPause("en") }).click();
+  await view.screenshot({ path: test.info().outputPath("simulation.png") });
 });
