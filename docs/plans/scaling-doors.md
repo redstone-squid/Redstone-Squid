@@ -19,16 +19,13 @@ Tileable is mostly handled as an exception to expandable.
 
 ## 1. Don't let one vague door block a category
 
-`analyze_door_regions` works out the smallest door across all openings of a category. One
-competing door with an unknown minimum, an unsolvable opening formula or unresolved membership
-makes the whole result unsupported, so the category keeps its last publication or has none.
+Done. A door whose source leaves some openings unresolved competes only at the openings it settles,
+as in point lookups. `DoorRegionResult.unsettled_build_ids` names these doors, and record pages list
+them below the winning ranges.
 
-Set that door aside and publish the rest, as point lookups already do. Store the build IDs set
-aside, with the reason, in `DoorRegionResult`, and name them wherever the ranges are shown:
-"Door C might also compete here." Exceeding a computation limit still fails the whole category.
-
-A door set aside entirely can still have a dated completion at an exact opening. Decide from
-the point resolver whether it competes there, so ranges and point lookups never disagree.
+A door still fails its whole category when it definitely supports openings the solver can't compare,
+such as a width and height that both vary with a depth of `x*y`. Leaving it out could name the wrong
+winner. Registered width ranges (`squid/core/door_ranges`) still fail on any unresolved opening.
 
 ## 2. Expandable records
 

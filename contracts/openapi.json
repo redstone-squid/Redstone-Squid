@@ -72580,6 +72580,13 @@
             "type": "array",
             "default": []
           },
+          "unsettled_build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
           "diagnostic": {
             "oneOf": [
               {
@@ -78298,6 +78305,13 @@
               "$ref": "#/components/schemas/PublicBuildSummary"
             },
             "type": "array"
+          },
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",

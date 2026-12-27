@@ -61,13 +61,18 @@ class DoorWinningRegion(BaseModel):
 
 
 class DoorRegionResult(BaseModel):
-    """An exact partition of awarded openings or an explicit unsuccessful analysis."""
+    """An exact partition of awarded openings or an explicit unsuccessful analysis.
+
+    `unsettled_build_ids` are expandable doors that might support more openings than their source
+    settles. They compete only where it does, as in point lookups.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: Literal[1] = 1
     status: RegionAnalysisStatus
     regions: tuple[DoorWinningRegion, ...] = ()
+    unsettled_build_ids: tuple[int, ...] = ()
     diagnostic: str | None = None
 
     def at(self, opening: Opening) -> DoorWinningRegion | None:

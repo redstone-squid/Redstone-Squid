@@ -151,6 +151,22 @@ class NormalizedExpansion:
                     return True
         return False
 
+    def settled(self) -> DoorParameterization:
+        """The source without claims that leave membership unresolved; equal to `source` when it has none.
+
+        `evaluate` finds the same supported openings in both. A door that grows from 3 wide with no
+        known limit keeps only 3 wide. Branches keep their indexes; one that can't be settled is
+        emptied. A domain that only fails to evaluate at some openings is kept, so those openings
+        stay unresolved.
+        """
+        parameters = tuple(_settled_parameter(parameter) for parameter in self.source.parameters)
+        known = all(parameter.minimum is not None for parameter in parameters)
+        branches = list(self.source.branches)
+        for branch in self.branches:
+            if branch.opening_stated and not (known and branch.inverse is not None and branch.domain_valid):
+                branches[branch.index] = ExpansionBranch()
+        return self.source.model_copy(update={"parameters": parameters, "branches": tuple(branches)})
+
     def review(self, sample: OpeningSample) -> ExpansionReview:
         """Check these facts against the measured opening, for an editor to show as warnings."""
         width, height, depth = sample
@@ -428,6 +444,29 @@ def _contains(parameter: ExpansionParameter, value: int) -> bool | None:
     if not supported:
         return False
     return True if parameter.maximum_kind != "unknown" else None
+
+
+def _settled_parameter(parameter: ExpansionParameter) -> ExpansionParameter:
+    """Limit a parameter to the values `_contains` accepts, unless its minimum is unknown."""
+    if parameter.minimum is None or parameter.maximum == parameter.minimum:
+        return parameter
+    last = parameter.minimum
+    if parameter.maximum_kind != "unknown" and parameter.initial_steps is not None:
+        if parameter.repeating_steps is not None:
+            return parameter
+        for step in parameter.initial_steps:
+            if parameter.maximum is not None and last + step > parameter.maximum:
+                break
+            last += step
+    return parameter.model_copy(
+        update={
+            "maximum_kind": "finite",
+            "maximum": last,
+            "initial_steps": parameter.initial_steps or (),
+            # The limit stops the parameter before these steps could apply.
+            "repeating_steps": parameter.repeating_steps or (1,),
+        }
+    )
 
 
 def _evaluate_branch(

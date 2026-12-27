@@ -108,9 +108,37 @@ def test_unbounded_plane_with_a_diagonal_competitor() -> None:
     compare((plane, diagonal), [(x, y, 2) for x, y in product(range(1, 14), repeat=2)])
 
 
-def test_unsupported_mapping_cannot_publish_an_empty_result() -> None:
-    build = family(1, ("x", "y", "z"), ("x", "y", "x"), "x+y+z", maximum=2)
-    assert analyze_door_regions([build]).status is RegionAnalysisStatus.UNSUPPORTED
+@pytest.mark.parametrize(
+    "vague",
+    [
+        {"maximum_kind": "unknown"},
+        {"minimum": None},
+        {"initial_steps": None},
+        {"initial_steps": (1, 2), "repeating_steps": None},
+        {"maximum_kind": "finite", "maximum": 5, "initial_steps": (1, 9), "repeating_steps": None},
+    ],
+)
+def test_unclear_growth_competes_only_where_its_source_settles_it(vague: dict[str, object]) -> None:
+    known = family(1, ("n",), ("n", "3", "1"), "10n", minimum=2)
+    unclear = family(2, ("n",), ("n", "3", "1"), "n", minimum=3)
+    assert unclear.parameterization is not None
+    (parameter,) = unclear.parameterization.parameters
+    document = unclear.parameterization.model_copy(update={"parameters": (parameter.model_copy(update=vague),)})
+    result = compare((known, replace(unclear, parameterization=document)), [(n, 3, 1) for n in range(1, 20)])
+    assert result.unsettled_build_ids == (2,)
+
+
+@pytest.mark.parametrize(("axes", "domain"), [(("n", "3", "m"), None), (("n", "3", "1"), "n is odd")])
+def test_unusable_formulas_leave_the_rest_of_the_category(axes: tuple[str, str, str], domain: str | None) -> None:
+    known = family(1, ("n",), ("n", "3", "1"), "10n")
+    result = compare((known, family(2, ("n",), axes, "n", domain=domain)), [(n, 3, 1) for n in range(1, 9)])
+    assert result.unsettled_build_ids == (2,)
+
+
+def test_solver_limits_do_not_name_a_wrong_winner() -> None:
+    simple = family(1, ("x", "y"), ("x", "y", "1"), "10x+10y")
+    curved = family(2, ("x", "y"), ("x", "y", "x*y"), "x+y")
+    assert analyze_door_regions((simple, curved)).status is RegionAnalysisStatus.UNSUPPORTED
 
 
 def test_dated_configuration_breaks_xyz_tie_only_at_demonstrated_opening() -> None:

@@ -244,6 +244,7 @@ class PublicRecordQueryService:
             pending = await uow.record_queries.refresh_pending(result.build_kind)
             ranges = await _RegisteredRanges.load(uow) if result.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: tuple[DoorWinningRegion, ...] = ()
+            unsettled_ids: tuple[int, ...] = ()
             identity = result.category
             # Regions are compared at one release, so only that scope shows them.
             if (
@@ -256,6 +257,7 @@ class PublicRecordQueryService:
                 and published.version_id == result.version_id
             ):
                 regions = published.result.regions
+                unsettled_ids = published.result.unsettled_build_ids
         outcome = result.outcome
         region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
         named_ids = tuple(
@@ -267,6 +269,7 @@ class PublicRecordQueryService:
                     *(build_id for period in result.history for build_id in period.build_ids),
                     *(build_id for run in runs for build_id in run.holder_build_ids),
                     *region_ids,
+                    *unsettled_ids,
                 )
             )
         )
@@ -296,7 +299,11 @@ class PublicRecordQueryService:
             changed_at=result.changed_at,
             refresh_pending=pending,
             range_query_id=ranges.covering(result.category, result.version_id),
-            opening_regions=OpeningRegions(regions, region_builds) if region_builds else None,
+            opening_regions=OpeningRegions(
+                regions, region_builds, tuple(by_id[build_id] for build_id in unsettled_ids if build_id in by_id)
+            )
+            if region_builds
+            else None,
         )
 
 

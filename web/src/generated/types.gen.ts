@@ -1815,6 +1815,7 @@ export type DoorRegionResult = {
     schema_version?: 1;
     status: RegionAnalysisStatus;
     regions?: Array<DoorWinningRegion>;
+    unsettled_build_ids?: Array<number>;
     diagnostic?: string | null;
 };
 
@@ -3363,6 +3364,7 @@ export type OpeningGrid = {
 export type OpeningRegions = {
     regions: Array<DoorWinningRegion>;
     builds: Array<PublicBuildSummary>;
+    unsettled?: Array<PublicBuildSummary>;
 };
 
 /**

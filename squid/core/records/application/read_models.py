@@ -388,11 +388,13 @@ class OpeningRegions:
     """Who holds a door category's smallest record at each opening size.
 
     The regions come from the last exact comparison. `builds` holds their public holders;
-    a region whose holders are all hidden names none of them.
+    a region whose holders are all hidden names none of them. `unsettled` are expandable doors
+    that might also compete at openings their sources leave unclear.
     """
 
     regions: tuple[DoorWinningRegion, ...]
     builds: tuple[PublicBuildSummary, ...]
+    unsettled: tuple[PublicBuildSummary, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

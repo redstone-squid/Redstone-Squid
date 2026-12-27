@@ -50,9 +50,24 @@ class _Branch:
 def analyze_door_regions(
     sources: Sequence[CandidateBuild], *, limits: RegionLimits = DEFAULT_REGION_LIMITS
 ) -> DoorRegionResult:
-    """Analyze sources already filtered to one query's edition, version and tags."""
+    """Analyze sources already filtered to one query's edition, version and tags.
+
+    Openings that a door's source leaves unresolved are ignored, and the door is named in the
+    result. A door that supports openings this analysis can't compare still fails it, since
+    ignoring those could name the wrong winner.
+    """
+    settled: list[CandidateBuild] = []
+    unsettled: list[int] = []
+    for source in sources:
+        if (document := source.parameterization) is not None:
+            known = NormalizedExpansion.from_source(document).settled()
+            if known != document:
+                unsettled.append(source.candidate.build_id)
+                source = replace(source, parameterization=known)
+        settled.append(source)
     try:
-        return _analyze(sources, limits)
+        result = _analyze(settled, limits)
+        return result.model_copy(update={"unsettled_build_ids": tuple(sorted(unsettled))})
     except (RegionLimitError, ExpressionError) as error:
         return DoorRegionResult(status=RegionAnalysisStatus.LIMIT_EXCEEDED, diagnostic=str(error))
     except RegionArithmeticError as error:
