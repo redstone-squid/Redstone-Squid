@@ -69,7 +69,8 @@
       )}
     >
       <div class="grid min-w-0 gap-1">
-        <p class={cn("min-w-0 wrap-break-word", unread ? "font-semibold" : "font-medium")}>
+        <!-- A title snippet can contain a stack of links, which would close a paragraph. -->
+        <div class={cn("min-w-0 wrap-break-word", unread ? "font-semibold" : "font-medium")}>
           {#if unread && unreadLabel !== undefined}<span class="sr-only">{unreadLabel}:</span>{/if}
           {#if href !== undefined}<a
               {href}
@@ -78,7 +79,7 @@
               class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
               >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a
             >{:else}{#if typeof title === "string"}{title}{:else}{@render title()}{/if}{/if}
-        </p>
+        </div>
         {#if description}<p class="text-sm wrap-break-word text-fg-muted">{description}</p>{/if}
       </div>
       {#if meta}<div
