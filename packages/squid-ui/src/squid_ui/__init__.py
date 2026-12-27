@@ -6,6 +6,9 @@ A Document groups those nodes with any files needed to display them. A target
 planner chooses a supported representation and produces a Scene that a renderer
 can turn into the target's payload.
 
+Nodes keep all their content unless told otherwise. Methods such as .truncate(), .spill(),
+.optional() and .budget() say how a node may adapt when space runs out; see adaptations.
+
 For interactive interfaces, Component groups state with a render method that
 returns the current layout. The component runtime tracks which state that render
 reads so changes can trigger another render. Frontends, such as squid-ui-discord,
