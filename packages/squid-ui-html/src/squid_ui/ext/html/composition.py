@@ -256,8 +256,6 @@ class _HtmlEvaluation[RenderTargetT]:
                     return (rendered_form,)
                 action, route, url = _references(control.destination)
                 label = emoji_label(control.label, control.emoji)
-                if url is not None and not label.strip():
-                    label = url.url
                 self.texts.append(label)
                 attributes = _attributes(
                     (scene.HtmlAttributeName.DISABLED, control.disabled or None),

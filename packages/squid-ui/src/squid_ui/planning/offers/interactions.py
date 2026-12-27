@@ -851,6 +851,8 @@ def action_control_offers[RenderTargetT](
                 emoji=value.emoji,
             )
         case sem.Link():
+            if not label.strip() and value.emoji is None:
+                label = value.url
             payload = ControlRealization(label, controls.Url(value.url), emoji=value.emoji)
     return (
         RealizationOffer[RenderTargetT, Realization](
