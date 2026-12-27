@@ -40,8 +40,9 @@
     if (!(event.target instanceof HTMLFormElement)) return;
     event.preventDefault();
     const data = new FormData(event.target);
-    where = String(data.get("where"));
-    node = String(data.get("node"));
+    where = data.get("where") === "website" ? "website" : guild;
+    const name = data.get("node");
+    if (typeof name === "string") node = name;
   }
 </script>
 

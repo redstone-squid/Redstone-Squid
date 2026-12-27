@@ -88,11 +88,12 @@
     const data = new FormData(event.target);
     const chosen = new Set(data.getAll("collection"));
     const titles = collections.filter((item) => chosen.has(item.id)).map((item) => item.title);
-    const title = String(data.get("title") ?? "").trim();
-    if (title !== "") titles.push(title);
-    selection = titles.length
-      ? m.storyCollectionsChosen({ titles: formatList(titles) })
-      : m.storyNoCollectionsChosen();
+    const title = data.get("title");
+    if (typeof title === "string" && title.trim() !== "") titles.push(title.trim());
+    selection =
+      titles.length > 0
+        ? m.storyCollectionsChosen({ titles: formatList(titles) })
+        : m.storyNoCollectionsChosen();
   }
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);

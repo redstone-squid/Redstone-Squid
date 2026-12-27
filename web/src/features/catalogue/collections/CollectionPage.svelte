@@ -207,7 +207,7 @@
     finishing = true;
     void pending.then(() => {
       finishing = false;
-      if (!pending && !failure) location.assign(route.href());
+      if (!pending && failure === null) location.assign(route.href());
     });
   }
 

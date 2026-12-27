@@ -16,7 +16,7 @@ export async function loadEveryPage<T>(
       items.push(...page.items);
       if (page.next === null) return items;
       const next = page.next.cursor;
-      if (!next || seen.has(next)) throw new ApiError(502);
+      if (next == null || next === "" || seen.has(next)) throw new ApiError(502);
       seen.add(next);
       cursor = next;
     }
