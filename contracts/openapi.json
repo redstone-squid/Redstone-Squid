@@ -87434,6 +87434,7 @@
             "enum": [
               "build",
               "record",
+              "span",
               "metadata"
             ]
           },
@@ -87599,6 +87600,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/RecordSearchResult"
+                },
+                {
+                  "$ref": "#/components/schemas/SpanSearchResult"
                 },
                 {
                   "$ref": "#/components/schemas/MetadataSearchResult"
@@ -88177,6 +88181,138 @@
           "span"
         ],
         "title": "SpanRecordLink"
+      },
+      "SpanSearchEntry": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/SpanSearchRange"
+            },
+            "type": "array"
+          },
+          "remaining_ranges": {
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FieldMatch"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "edition",
+          "opening",
+          "ranges",
+          "record_id",
+          "release",
+          "remaining_ranges",
+          "span"
+        ],
+        "title": "SpanSearchEntry"
+      },
+      "SpanSearchRange": {
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/DoorWinningRegion"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderSummary"
+            },
+            "type": "array"
+          },
+          "volumes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holders",
+          "region",
+          "volumes"
+        ],
+        "title": "SpanSearchRange"
+      },
+      "SpanSearchResult": {
+        "properties": {
+          "resource_kind": {
+            "type": "string",
+            "const": "span",
+            "default": "span"
+          },
+          "score": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/SpanSearchEntry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "span"
+        ],
+        "title": "SpanSearchResult"
       },
       "SpanShape": {
         "type": "string",

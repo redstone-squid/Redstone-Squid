@@ -77,6 +77,7 @@ class SettingsRecorder(RuntimeSettingsStub):
 @dataclass
 class CogBot:
     application: BotApplication
+    notification_site_url: str | None = None
 
     def __post_init__(self) -> None:
         serve(self, self.application)

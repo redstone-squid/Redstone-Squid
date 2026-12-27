@@ -166,7 +166,7 @@ class _Compiler:
                     RecordVersionAlias.name == stored_value, RecordVersionAlias.version_id.is_not(None)
                 )
                 scope = SearchValue.normalized_text.in_(targets)
-            return and_(SearchDocument.resource_kind == "record", _values("record_version", scope).exists())
+            return and_(SearchDocument.resource_kind.in_(("record", "span")), _values("record_version", scope).exists())
         if field.value_type is FieldType.TEXT:
             if expression.operator is not ComparisonOperator.EQUAL or isinstance(stored_value, RangeValue):
                 return false()

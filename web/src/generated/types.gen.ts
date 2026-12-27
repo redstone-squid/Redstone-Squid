@@ -5766,7 +5766,7 @@ export type SearchHistogramBin = {
  * SearchMatch
  */
 export type SearchMatch = {
-    resource_kind: 'build' | 'record' | 'metadata';
+    resource_kind: 'build' | 'record' | 'span' | 'metadata';
     source_id: string;
     branches?: Array<string>;
 };
@@ -5812,7 +5812,7 @@ export type SearchPredicate = {
  */
 export type SearchResultPage = {
     title_baseline?: BaselineRestriction | null;
-    items: Array<BuildSearchResult | RecordSearchResult | MetadataSearchResult>;
+    items: Array<BuildSearchResult | RecordSearchResult | SpanSearchResult | MetadataSearchResult>;
     total: number;
     /**
      * `total` is a lower bound: ranking limited the candidates or counting stopped early.
@@ -5990,6 +5990,43 @@ export type SpanRecordLink = {
     record_id: number;
     catalogue_name: CatalogueName;
     span: OpeningSpan;
+};
+
+/**
+ * SpanSearchEntry
+ */
+export type SpanSearchEntry = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
+    span: OpeningSpan;
+    opening: [
+        number,
+        number,
+        number
+    ] | null;
+    ranges: Array<SpanSearchRange>;
+    remaining_ranges: number;
+    evidence?: Array<FieldMatch>;
+};
+
+/**
+ * SpanSearchRange
+ */
+export type SpanSearchRange = {
+    region: DoorWinningRegion;
+    holders: Array<RecordHolderSummary>;
+    volumes: Array<string>;
+};
+
+/**
+ * SpanSearchResult
+ */
+export type SpanSearchResult = {
+    resource_kind?: 'span';
+    score: number | null;
+    span: SpanSearchEntry;
 };
 
 /**

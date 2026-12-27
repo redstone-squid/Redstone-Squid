@@ -14,10 +14,19 @@ from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding, SearchBackend
 from squid.core.search.application.query_analysis import is_filter_only
-from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchHit, SearchPage
+from squid.core.search.application.results import (
+    BuildSearchHit,
+    RecordSearchHit,
+    SearchHit,
+    SearchPage,
+    SpanRange,
+    SpanSearchHit,
+)
+from squid.core.search.application.spans import SpanQuery
 from squid.core.search.domain import QueryClause, SearchMode, SearchQuery, SearchRequest, SearchScope
 from squid.core.search.domain.models import SearchRange
 from squid.core.search.domain.query import BooleanOperator, QueryExpression, combine_clauses, has_holder_clauses
+from squid.core.search.domain.text import normalize_text
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.validation import (
     AboveMaximum,
@@ -30,6 +39,8 @@ from squid.core.validation import (
 from squid_i18n import md_tr
 
 logger = logging.getLogger(__name__)
+_SHOWN_RANGES = 3
+"""How many ranges of a record over many sizes a result lists."""
 
 
 class SearchFieldRegistryProvider(Protocol):
@@ -156,7 +167,7 @@ class SearchService:
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
-            hits=await self._with_holders(result.hits),
+            hits=await self._with_holders(result.hits, query),
             total=result.total,
             total_is_bounded=result.total_is_bounded,
             records_indexing=result.records_indexing,
@@ -170,14 +181,22 @@ class SearchService:
             distributions=bins,
         )
 
-    async def _with_holders(self, hits: tuple[SearchHit, ...]) -> tuple[SearchHit, ...]:
+    async def _with_holders(self, hits: tuple[SearchHit, ...], query: SearchQuery) -> tuple[SearchHit, ...]:
         records = [
             record
             for hit in hits
             for record in (hit.records if isinstance(hit, BuildSearchHit) else (hit,))
             if isinstance(record, RecordSearchHit)
         ]
-        holder_ids = tuple(dict.fromkeys(id for record in records for id in record.holder_build_ids))
+        ranges = [found for hit in hits if isinstance(hit, SpanSearchHit) for found in hit.ranges]
+        holder_ids = tuple(
+            dict.fromkeys(
+                (
+                    *(id for record in records for id in record.holder_build_ids),
+                    *(id for found in ranges for id in found.region.holder_ids),
+                )
+            )
+        )
         if not holder_ids:
             return hits
         builds = {
@@ -193,11 +212,46 @@ class SearchService:
                 record, holders=holders, build_title=build.catalogue_name.inline if build else record.build_title
             )
 
+        spans = SpanQuery.from_query(query)
+        creators = spans.creators if spans is not None else frozenset[str]()
+
+        def credits_creator(found: SpanRange) -> bool:
+            credited = (creator for holder in found.holders for creator in holder.creators)
+            return any(
+                normalize_text(name) in creators
+                for creator in credited
+                for name in (creator.name, str(creator.account_id))
+            )
+
+        def fill_ranges(hit: SpanSearchHit) -> SpanSearchHit:
+            named = [
+                replace(
+                    found,
+                    holders=tuple(
+                        RecordHolderSummary.from_build(builds[id]) for id in found.region.holder_ids if id in builds
+                    ),
+                    volumes=found.volumes
+                    or tuple(
+                        dict.fromkeys(
+                            str(volume)
+                            for id, branch in found.region.configurations
+                            if branch is None and id in builds and (volume := builds[id].volume) is not None
+                        )
+                    ),
+                )
+                for found in hit.ranges
+            ]
+            # Show what the named creator wins, unless the name only matched some other way.
+            named = [found for found in named if credits_creator(found)] or named
+            return replace(hit, ranges=tuple(named[:_SHOWN_RANGES]), remaining_ranges=len(named[_SHOWN_RANGES:]))
+
         return tuple(
             replace(hit, records=tuple(summarize(record) for record in hit.records))
             if isinstance(hit, BuildSearchHit)
             else summarize(hit)
             if isinstance(hit, RecordSearchHit)
+            else fill_ranges(hit)
+            if isinstance(hit, SpanSearchHit)
             else hit
             for hit in hits
         )

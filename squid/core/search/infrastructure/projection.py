@@ -19,8 +19,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 
-from sqlalchemy import case, cast, delete, func, select
-from sqlalchemy.dialects.postgresql import TSVECTOR, insert
+from sqlalchemy import Text, case, cast, delete, func, select
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -48,6 +48,8 @@ from squid.core.records.application.metrics import MetricUnit, snapshot_values
 from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.regions.spans import SpanShape
+from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
 from squid.core.records.infrastructure.reads import (
     RecordCategory,
     RecordVersionAlias,
@@ -56,6 +58,7 @@ from squid.core.records.infrastructure.reads import (
     title_definitions,
     title_result,
 )
+from squid.core.records.models import DoorSpanHolder
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
 from squid.core.search.domain.fields import tag_name_fields
@@ -379,6 +382,8 @@ class SearchProjectionLoader:
         if resource_kind == "record":
             key = RecordDocumentKey.parse(source_key)
             return await self._record(key) if key is not None else None
+        if resource_kind == "span":
+            return await self._span(int(source_key)) if source_key.isdecimal() else None
         parsed = parse_projection_key(resource_kind, source_key)
         if parsed is None:
             return None
@@ -581,31 +586,14 @@ class SearchProjectionLoader:
         definitions = await title_definitions(self._session, (key.record_id,))
         title_parts = definitions[key.record_id][1].title_parts if key.record_id in definitions else None
         outcome = result.outcome
-        # Holder snapshots carry the record category title. The build document
-        # supplies the actual build title and its public credits in one join.
-        rows = (
-            await self._session.execute(
-                select(
-                    SearchDocument.source_key,
-                    SearchDocument.title,
-                    SearchDocument.document_data["creators"],
-                    SearchDocument.document_data["account_ids"],
-                ).where(
-                    SearchDocument.resource_kind == "build",
-                    SearchDocument.source_key.in_([str(holder.build_id) for holder in outcome.holders]),
-                    SearchDocument.status == "approved",
-                )
-            )
-            if outcome.holders
-            else ()
-        )
-        documents = {int(build_id): (title, creators, account_ids) for build_id, title, creators, account_ids in rows}
+        # Holder snapshots carry the record category title, so take each build's own.
+        documents = await self._holder_documents(outcome.holder_build_ids)
         holders = tuple(
             RecordHolderProjectionSource(
                 build_id=holder.build_id,
                 title=title,
-                creators=tuple(creators or ()),
-                account_ids=tuple(account_ids or ()),
+                creators=creators,
+                account_ids=account_ids,
                 metric=dict(holder.measurement),
             )
             for holder in outcome.holders
@@ -632,6 +620,76 @@ class SearchProjectionLoader:
             ),
             holders,
         )
+
+    async def _span(self, record_id: int) -> SearchProjection | None:
+        """Load a door record that covers many sizes. Retired ones aren't searchable."""
+        record = await PostgresSpanRecords(lambda: self._session).get(record_id)
+        if record is None or record.retired:
+            return None
+        name, span, query = record.title.render(), record.span, record.query
+        sides = {SpanShape.HEIGHT: "door_height", SpanShape.WIDTH: "door_width"}
+        winners = {id_ for region in record.result.regions for id_ in region.holder_ids}
+        credited = await self._holder_documents(sorted(winners))
+        return SearchProjection(
+            resource_kind="span",
+            source_key=str(record.id),
+            title=name.formal.first_line,
+            subtitle=name.formal.second_line,
+            status="current",
+            document_data={
+                "title_parts": record.title.parts(),
+                "span": span.model_dump(mode="json"),
+                "restriction_ids": sorted(query.restriction_ids),
+            },
+            values=(
+                *(
+                    FieldValue("title", title, locale=DEFAULT_LOCALE)
+                    for title in dict.fromkeys((name.formal.first_line, name.inline))
+                ),
+                *_translated_title_values(record.title.parts()),
+                FieldValue("base_title", query.criterion),
+                FieldValue("record_state", "current"),
+                FieldValue("kind", BuildKind.DOOR),
+                *((FieldValue("version_scope", "all_time"),) if record.release is None else ()),
+                FieldValue("record_version", str(record.release.version_id) if record.release else "all_time"),
+                *((FieldValue(sides[span.shape], Decimal(span.size)),) if span.size is not None else ()),
+                FieldValue("door_depth", Decimal(span.depth)),
+                FieldValue("orientation", query.orientation),
+                *(() if query.type_ids else (FieldValue("type", "Regular"),)),
+                *await self._record_tag_values(query.type_ids, query.restriction_ids),
+                *(
+                    FieldValue("creator", name)
+                    for name in dict.fromkeys(n for _, ns, _ in credited.values() for n in ns)
+                ),
+                *(
+                    FieldValue(ACCOUNT_ID_STORAGE, public_id)
+                    for public_id in dict.fromkeys(i for _, _, ids in credited.values() for i in ids)
+                ),
+            ),
+        )
+
+    async def _holder_documents(
+        self, build_ids: Sequence[int]
+    ) -> dict[int, tuple[str, tuple[str, ...], tuple[str, ...]]]:
+        """Read public builds' titles, credited names and creator IDs from their own documents."""
+        if not build_ids:
+            return {}
+        rows = await self._session.execute(
+            select(
+                SearchDocument.source_key,
+                SearchDocument.title,
+                SearchDocument.document_data["creators"],
+                SearchDocument.document_data["account_ids"],
+            ).where(
+                SearchDocument.resource_kind == "build",
+                SearchDocument.source_key.in_([str(build_id) for build_id in build_ids]),
+                SearchDocument.status == "approved",
+            )
+        )
+        return {
+            int(build_id): (title, tuple(creators or ()), tuple(account_ids or ()))
+            for build_id, title, creators, account_ids in rows
+        }
 
     async def _record_category_values(self, identity: CategoryIdentity) -> tuple[FieldValue, ...]:
         values: list[FieldValue] = []
@@ -668,7 +726,13 @@ class SearchProjectionLoader:
             if shape.type_names:
                 values.append(FieldValue("type", ",".join(shape.type_names)))
 
-        restriction_ids = frozenset(identity.restriction_ids)
+        values.extend(await self._record_tag_values(pattern_ids, frozenset(identity.restriction_ids)))
+        return tuple(values)
+
+    async def _record_tag_values(
+        self, pattern_ids: frozenset[int], restriction_ids: frozenset[int]
+    ) -> tuple[FieldValue, ...]:
+        values: list[FieldValue] = []
         tag_ids = pattern_ids | restriction_ids
         if tag_ids:
             values.extend(FieldValue("category_tag_id", Decimal(tag_id)) for tag_id in sorted(tag_ids))
@@ -767,6 +831,7 @@ class SearchProjectionWorker:
                                 await self._store.delete_document(resource_kind, source_key)
                             else:
                                 await self._store.replace(projection)
+                        await self._queue_dependent_spans(resource_kind, source_key)
                         await self._store.complete(item_id, token)
                     succeeded += 1
                 except Exception as error:
@@ -784,6 +849,34 @@ class SearchProjectionWorker:
         if succeeded or failed:
             await bind_work_attribution(self._session, None, reset=True)
         return succeeded, failed
+
+    async def _queue_dependent_spans(self, resource_kind: str, source_key: str) -> None:
+        """Queue the records over many sizes that credit a changed build or carry a changed tag.
+
+        A trigger does the same for records of one size.
+        """
+        if resource_kind == "build" and source_key.isdecimal():
+            dependents = select(cast(DoorSpanHolder.record_id, Text)).where(DoorSpanHolder.build_id == int(source_key))
+        elif resource_kind == "metadata" and (parsed := parse_projection_key(resource_kind, source_key)):
+            subtype, tag_id = parsed
+            if subtype != "tag":
+                return
+            dependents = (
+                select(SearchDocument.source_key)
+                .join(SearchValue, SearchValue.document_id == SearchDocument.id)
+                .where(
+                    SearchDocument.resource_kind == "span",
+                    SearchValue.field_name == "category_tag_id",
+                    SearchValue.numeric_value == tag_id,
+                )
+            )
+        else:
+            return
+        keys = (await self._session.scalars(dependents)).all()
+        if keys:
+            await self._session.execute(
+                select(func.upsert_search_projection_requests("span", cast(keys, ARRAY(Text)), "upsert"))
+            )
 
 
 class PostgresSearchProjection:

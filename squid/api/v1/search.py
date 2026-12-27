@@ -28,6 +28,8 @@ from squid.api.v1.schemas.search import (
     SearchResult,
     SearchResultPage,
     SearchSuggestions,
+    SpanSearchEntry,
+    SpanSearchResult,
     search_node,
 )
 from squid.core.builds.application import BuildQueryService, PublicBuildSummary
@@ -245,6 +247,8 @@ async def search(
                     )
             case "record":
                 items.append(RecordSearchResult(score=hit.score, record=RecordSearchEntry.from_domain(hit)))
+            case "span":
+                items.append(SpanSearchResult(score=hit.score, span=SpanSearchEntry.from_domain(hit)))
             case "metadata":
                 items.append(
                     MetadataSearchResult(

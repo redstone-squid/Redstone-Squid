@@ -4806,6 +4806,34 @@ record-rule-smallest-fastest = Fastest timing, then lowest volume, then earliest
 
 record-search-query-help = Name, keywords, or filters, e.g. kind:door criterion:smallest.
 
+record-span-between = { $start } to { $end }
+
+record-span-from = { $size } and up
+
+record-span-high = { $size } high
+
+record-span-more =
+    { $remaining ->
+        [one] { $remaining } more range
+       *[other] { $remaining } more ranges
+    }
+
+record-span-no-holder = No public record-holding build
+
+record-span-none = { $sizes }: no known door
+
+record-span-open = Open on the website
+
+record-span-range = { $sizes }: { $winner }
+
+record-span-some = Some sizes
+
+record-span-square = { $size } square
+
+record-span-volume = , { $volume } blocks
+
+record-span-wide = { $size } wide
+
 records-apply-restrictions = Apply to existing category
 
 records-candidate-no-typed = Candidate { $build_id } has no typed category facts.

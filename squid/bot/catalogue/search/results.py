@@ -15,6 +15,7 @@ from squid.bot.catalogue.record_display import BuildOpener, RecordResults, recor
 from squid.bot.catalogue.rows import RECORD_MARKER, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
+from squid.bot.catalogue.span_display import span_lines
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
@@ -30,6 +31,7 @@ from squid.core.search.application.results import (
     RecordSearchHit,
     SearchHit,
     SearchPage,
+    SpanSearchHit,
 )
 from squid.core.search.domain import (
     FieldMatch,
@@ -126,8 +128,10 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         load_build: BuildLoader | None,
         render_build: CardRenderer | None,
         build_detail: BuildDetailFactory | None = None,
+        site_url: str | None = None,
     ) -> None:
         self.hit = hit
+        self._site_url = site_url
         self._load_build = load_build
         self._render_build = render_build
         build_id = _build_id(hit)
@@ -148,6 +152,17 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         build_id = _build_id(self.hit)
         return (
             detail,
+            isinstance(self.hit, SpanSearchHit)
+            and self._site_url is not None
+            and ui.actions(
+                ui.link(
+                    tr(t"record-span-open = Open on the website"),
+                    f"{self._site_url}/records/{self.hit.edition.lower()}/spans/{self.hit.record_id}",
+                    key="open-span",
+                ),
+                key="span-actions",
+                overflow="menu",
+            ),
             build_id is not None
             and ui.actions(
                 ui.action(
@@ -323,6 +338,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
     ) -> None:
         self._build_detail = build_detail
         self._open_holder = open_holder
+        self._site_url = client.notification_site_url
         request = replace(request, offset=request.offset if page.offset is None else page.offset, anchor=None)
         self._source = _SearchSource(client, request)
         self._load_build = load_build
@@ -445,6 +461,7 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
             load_build=self._load_build,
             render_build=self._render_build,
             build_detail=self._build_detail,
+            site_url=self._site_url,
         )
 
     def _layout(
@@ -638,7 +655,7 @@ def _holder_lines(hit: RecordSearchHit) -> tuple[Text, ...]:
 def _hit_label(hit: SearchHit) -> Text:
     if isinstance(hit, BuildSearchHit):
         return build_reference(hit)
-    return Text(hit.catalogue_name.inline if isinstance(hit, RecordSearchHit) else hit.title)
+    return Text(hit.title if isinstance(hit, MetadataSearchHit) else hit.catalogue_name.inline)
 
 
 def _result_label(hit: SearchHit, request: SearchRequest) -> str:
@@ -691,10 +708,15 @@ def _result_description(
         )
     if isinstance(hit, RecordSearchHit):
         return catalogue_row(_record_line(hit, common_criterion), *record_result_line(hit), note)
+    if isinstance(hit, SpanSearchHit):
+        title = _highlighted(hit.evidence.highlight(hit.catalogue_name.inline, "title"))
+        return catalogue_row(title, *span_lines(hit), note)
     return catalogue_row(_title(hit), _metadata_label(hit.metadata_kind), note)
 
 
 def _detail_text(hit: SearchHit) -> ui.TextLike:
+    if isinstance(hit, SpanSearchHit):
+        return Text.join("\n", span_lines(hit))
     if isinstance(hit, RecordSearchHit):
         tags = ""
         build_title = hit.build_title

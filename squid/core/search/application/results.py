@@ -5,12 +5,15 @@ from dataclasses import dataclass, field
 from re import fullmatch
 from typing import Literal, Self, override
 
+from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.search.domain import QueryClause, SearchEvidence, SearchMatch, SearchQuery, SearchScope
 from squid.core.versions.domain import Edition
 
@@ -119,7 +122,42 @@ class MetadataSearchHit:
     resource_kind: Literal["metadata"] = field(default="metadata", init=False)
 
 
-type SearchHit = RecordSearchHit | BuildSearchHit | MetadataSearchHit
+@dataclass(frozen=True, slots=True)
+class SpanRange:
+    """Sizes a door wins. `volumes` are block counts, or formulas when the door grows with its opening."""
+
+    region: DoorWinningRegion
+    holders: tuple[RecordHolderSummary, ...] = ()
+    volumes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SpanSearchHit:
+    """A door record that covers many sizes, with the ranges that answer the search.
+
+    A search for one size sets `opening` and has only the range that includes it, with the volume
+    there, or no range when nobody wins that size.
+    """
+
+    source_id: str
+    catalogue_name: CatalogueName
+    span: OpeningSpan
+    edition: Edition = "Java"
+    release: RecordRelease | None = None
+    opening: Opening | None = None
+    ranges: tuple[SpanRange, ...] = ()
+    remaining_ranges: int = 0
+    score: float | None = None
+    evidence: SearchEvidence = field(default_factory=SearchEvidence)
+    """The values that made this hit match."""
+    resource_kind: Literal["span"] = field(default="span", init=False)
+
+    @property
+    def record_id(self) -> int:
+        return int(self.source_id)
+
+
+type SearchHit = RecordSearchHit | SpanSearchHit | BuildSearchHit | MetadataSearchHit
 
 
 @dataclass(frozen=True, slots=True)

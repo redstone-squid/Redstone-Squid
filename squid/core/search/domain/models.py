@@ -143,6 +143,6 @@ class SearchRequest:
 class SearchMatch:
     """A contributing document and its ranking branches, if relevance was used."""
 
-    resource_kind: Literal["build", "record", "metadata"]
+    resource_kind: Literal["build", "record", "span", "metadata"]
     source_id: str
     branches: tuple[str, ...] = ()

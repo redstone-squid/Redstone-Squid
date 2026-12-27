@@ -7,20 +7,29 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, For
 from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
-from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
+from squid.core.records.domain.regions.spans import OpeningSpan
+from squid.core.search.application.results import (
+    BuildSearchHit,
+    MetadataSearchHit,
+    RecordSearchHit,
+    SearchHit,
+    SpanSearchHit,
+)
 from squid.core.search.models import SearchDocument
 
 
-def public_identity(document: SearchDocument) -> tuple[Literal["build", "record", "metadata"], str]:
+def public_identity(document: SearchDocument) -> tuple[Literal["build", "record", "span", "metadata"], str]:
     """Return the resource kind and source ID that search results expose for a document.
 
-    Builds and records keep their stored key. Every other stored kind is metadata,
+    Builds and both kinds of record keep their stored key. Every other stored kind is metadata,
     whose source ID is prefixed with the stored kind to keep it unique.
     """
     if document.resource_kind == "build":
         return "build", document.source_key
     if document.resource_kind == "record":
         return "record", document.source_key
+    if document.resource_kind == "span":
+        return "span", document.source_key
     return "metadata", f"{document.resource_kind}:{document.source_key}"
 
 
@@ -77,6 +86,16 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             else None,
             edition="Bedrock" if data.get("edition") == "Bedrock" else "Java",
         )
+    if document.resource_kind == "span":
+        # The backend adds the ranges, which are read from the published record.
+        name = formatted or CatalogueName(FormalHeading(document.title, document.subtitle), document.title)
+        restriction_ids = data.get("restriction_ids")
+        baseline = display_baseline.get()
+        if baseline is not None and isinstance(restriction_ids, list):
+            name = baseline.render(name, kind="door", ids=restriction_ids, record_category=True)
+        elif isinstance(name, FormattedTitle):
+            name = name.render()
+        return SpanSearchHit(document.source_key, name, OpeningSpan.model_validate(data["span"]), score=score)
     if document.resource_kind == "build":
         given_name = data.get("given_name")
         name = CatalogueName(

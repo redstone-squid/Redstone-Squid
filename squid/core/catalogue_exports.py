@@ -184,6 +184,23 @@ class CatalogueExports:
                                 "holder_build_ids": [str(holder.build_id) for holder in hit.holders],
                                 "retired": hit.retired,
                             }
+                        elif hit.resource_kind == "span":
+                            title = hit.catalogue_name.inline
+                            details = {
+                                "catalogue_name": asdict(hit.catalogue_name),
+                                "span": hit.span.model_dump(mode="json"),
+                                "version_id": hit.release.version_id if hit.release else None,
+                                "release": hit.release.name(hit.edition) if hit.release else None,
+                                "ranges": [
+                                    {
+                                        "sizes": found.region.model_dump(mode="json"),
+                                        "holder_build_ids": [str(holder.build_id) for holder in found.holders],
+                                        "volumes": found.volumes,
+                                    }
+                                    for found in hit.ranges
+                                ],
+                                "remaining_ranges": hit.remaining_ranges,
+                            }
                         else:
                             title = hit.title
                             details = {

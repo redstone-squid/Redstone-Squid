@@ -19,6 +19,9 @@ from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.search.application import SearchService
+from squid.core.search.application.results import SpanSearchHit
+from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from tests.integration.records.test_live import document
 from tests.support.build_edits import build_edit_session
@@ -108,6 +111,29 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     assert [(f.opening, f.volume) for f in span.formulas] == [
         ("n \N{MULTIPLICATION SIGN} 3", "ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2")
     ]
+
+    async def search(text: str) -> list[SpanSearchHit]:
+        async with factory() as uow:
+            while (await uow.search_projection.process_batch())[0]:
+                pass
+            await uow.commit()
+        page = await SearchService(uow_factory=factory, builds=public_builds(factory)).search(
+            SearchRequest(text, scope=SearchScope.ALL)
+        )
+        return [hit for hit in page.hits if isinstance(hit, SpanSearchHit)]
+
+    (hit,) = await search("smallest 3 high door")
+    (found,) = hit.ranges
+    assert [holder.build_id for holder in found.holders] == [family_id]
+    assert found.volumes == ("ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2",)
+    for text in ("5x3 door", "door_width:5 door_height:3 volume<=30", "door 5x3 volume:[30 TO 40]"):
+        (hit,) = await search(text)
+        assert hit.opening == (5, 3, 1)
+        assert [found.volumes for found in hit.ranges] == [("30",)]
+    # Another height, a volume no winner has, and a volume without a size don't match.
+    for text in ("5x4 door", "5x3 door volume<30", "door volume<=30", "criterion:fastest 5x3"):
+        assert not await search(text), text
+
     async with sessions() as session:
         loader = SearchProjectionLoader(session)
         build_projection = await loader.load("build", str(family_id))
@@ -173,4 +199,5 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     span = await records.span(link.record_id)
     assert span is not None
     assert span.retired
+    assert not await search("smallest 3 high door")
     assert span.openings.regions

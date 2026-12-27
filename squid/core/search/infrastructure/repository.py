@@ -6,14 +6,17 @@ from dataclasses import dataclass, replace
 from itertools import batched
 from typing import Any, override
 
-from sqlalchemy import Select, case, func, or_, select, true
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
+from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.errors import ValidationError
+from squid.core.records.domain.regions.spans import SpanShape
+from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,
@@ -26,6 +29,8 @@ from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
 from squid.core.search.application.ranking import Relevance
+from squid.core.search.application.results import SearchHit, SpanRange, SpanSearchHit
+from squid.core.search.application.spans import SpanQuery
 from squid.core.search.domain import (
     FieldDefinition,
     SearchMode,
@@ -44,7 +49,7 @@ from squid.core.search.infrastructure.vocabulary import expand_words, title_matc
 from squid.core.search.models import SearchDocument, SearchValue
 
 _CANDIDATE_LIMIT = 200
-_KIND_SCOPES = {"record": SearchScope.RECORDS, "build": SearchScope.BUILDS}
+_KIND_SCOPES = {"record": SearchScope.RECORDS, "span": SearchScope.RECORDS, "build": SearchScope.BUILDS}
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
 _SEMANTIC_WARNING = "Semantic search is temporarily unavailable; showing lexical results."
 logger = logging.getLogger(__name__)
@@ -92,7 +97,8 @@ class PostgresSearchBackend(SearchBackend):
         """Search indexed documents and return the window starting at `request.offset`."""
         session = await self._session()
         expansion = await self._expansion(session, query)
-        predicate = self.compile_predicate(request, query, expansion)
+        spans = SpanQuery.from_query(query)
+        predicate = await self._with_spans(session, request, query, expansion)
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
         bounded = False
@@ -100,6 +106,7 @@ class PostgresSearchBackend(SearchBackend):
         if sort_field is None and not is_filter_only(query):
             order, warnings, bounded = await self._ranked(session, request, query, predicate, query_embedding, pager)
         page = await pager.page(predicate, order, warnings=warnings)
+        page = replace(page, hits=await self._fill_spans(page.hits, spans))
         indexing = False
         if (
             request.include_record_index_health
@@ -190,7 +197,8 @@ class PostgresSearchBackend(SearchBackend):
     ) -> dict[SearchScope, int]:
         session = await self._session()
         scope = next(iter(scopes)) if len(scopes) == 1 else SearchScope.ALL
-        predicate = self.compile_predicate(replace(request, scope=scope), query, await self._expansion(session, query))
+        expansion = await self._expansion(session, query)
+        predicate = await self._with_spans(session, replace(request, scope=scope), query, expansion)
         kind = SearchDocument.resource_kind
         counts = dict.fromkeys(SearchScope, 0)
         for found, count in await session.execute(select(kind, func.count()).where(predicate).group_by(kind)):
@@ -203,13 +211,81 @@ class PostgresSearchBackend(SearchBackend):
     ) -> ColumnElement[bool]:
         """Compile scope, visibility policy, and the complete user predicate.
 
-        Retired records only match a query that mentions `record_state`.
+        Retired records only match a query that mentions `record_state`. Records that cover many
+        sizes never match; `_with_spans` adds them.
         """
         return visible_documents(
             request.scope,
             statuses=request.visible_statuses,
             include_retired=mentions_field(query, "record_state"),
         ) & compile_query(query, expansion or TermExpansion())
+
+    async def _with_spans(
+        self, session: AsyncSession, request: SearchRequest, query: SearchQuery, expansion: TermExpansion
+    ) -> ColumnElement[bool]:
+        """Compile a predicate that also matches the records over many sizes that answer the query.
+
+        They are looked up first, by document ID, because their sizes and volumes follow other
+        rules than a document's own fields. Searches that match none keep their plain predicate.
+        """
+        predicate = self.compile_predicate(request, query, expansion)
+        spans = SpanQuery.from_query(query)
+        if spans is None or request.scope not in (SearchScope.ALL, SearchScope.RECORDS):
+            return predicate
+        statement = (
+            select(SearchDocument.id, SearchDocument.source_key)
+            .where(SearchDocument.resource_kind == "span", compile_query(spans.query, expansion))
+            .order_by(SearchDocument.normalized_title, SearchDocument.id)
+            .limit(_CANDIDATE_LIMIT)
+        )
+        if spans.opening is not None:
+            statement = statement.where(_span_includes(spans.opening))
+        documents = {int(key): id_ for id_, key in await session.execute(statement)}
+        if spans.volumes and spans.opening is not None and documents:
+            store = PostgresSpanRecords(self._active_session)
+            winners = await store.winners_at((await store.get_many(documents)).values(), spans.opening)
+            documents = {
+                key: id_
+                for key, id_ in documents.items()
+                if (winner := winners.get(key)) is not None and spans.accepts(winner.volume)
+            }
+        return or_(predicate, SearchDocument.id.in_(documents.values())) if documents else predicate
+
+    async def _fill_spans(self, hits: tuple[SearchHit, ...], spans: SpanQuery | None) -> tuple[SearchHit, ...]:
+        """Read the ranges of the page's span records as last published, holders by ID only."""
+        ids = [hit.record_id for hit in hits if isinstance(hit, SpanSearchHit)]
+        if not ids:
+            return hits
+        store = PostgresSpanRecords(self._active_session)
+        records = await store.get_many(ids)
+        opening = spans.opening if spans is not None else None
+        winners = await store.winners_at(records.values(), opening) if opening is not None else {}
+
+        def fill(hit: SpanSearchHit) -> SpanSearchHit:
+            record = records[hit.record_id]
+            regions = record.result.regions
+            if opening is not None:
+                region, winner = record.result.at(opening), winners.get(record.id)
+                volumes = (str(winner.volume),) if winner is not None and winner.volume is not None else ()
+                ranges = () if region is None else (SpanRange(region, volumes=volumes),)
+            else:
+                formulas: dict[tuple[int, int | None], str | None] = {
+                    (f.build_id, f.branch_index): f.volume for f in record.formulas
+                }
+                ranges = tuple(
+                    SpanRange(
+                        region,
+                        volumes=tuple(
+                            dict.fromkeys(
+                                volume for key in region.configurations if (volume := formulas.get(key)) is not None
+                            )
+                        ),
+                    )
+                    for region in sorted(regions, key=lambda region: region.domain.origin)
+                )
+            return replace(hit, edition=record.query.edition, release=record.release, opening=opening, ranges=ranges)
+
+        return tuple(fill(hit) if isinstance(hit, SpanSearchHit) else hit for hit in hits)
 
     @override
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]:
@@ -420,14 +496,29 @@ class PostgresSearchBackend(SearchBackend):
         )
 
 
+def _span_includes(opening: Opening) -> ColumnElement[bool]:
+    """Whether a span record's sizes include an opening, as `OpeningSpan.contains` decides."""
+    width, height, depth = opening
+    span = SearchDocument.document_data["span"]
+    shape, size = span["shape"].astext, span["size"].astext
+    return and_(
+        span["depth"].astext == str(depth),
+        or_(
+            and_(shape == SpanShape.HEIGHT, size == str(height)),
+            and_(shape == SpanShape.WIDTH, size == str(width)),
+            shape.in_((SpanShape.SQUARE, SpanShape.ANY) if width == height else (SpanShape.ANY,)),
+        ),
+    )
+
+
 def visible_documents(
     scope: SearchScope, *, statuses: frozenset[str] | None = None, include_retired: bool = False
 ) -> ColumnElement[bool]:
-    """Restrict results and indexed completions to the same catalogue."""
+    """Restrict results and indexed completions to the same catalogue, without records over many sizes."""
     kind = SearchDocument.resource_kind
     if scope is SearchScope.METADATA:
-        return kind.not_in(("record", "build"))
-    predicate: ColumnElement[bool] = true()
+        return kind.not_in(("record", "span", "build"))
+    predicate: ColumnElement[bool] = kind != "span"
     if scope is SearchScope.RECORDS:
         predicate = kind == "record"
     elif scope is SearchScope.BUILDS:

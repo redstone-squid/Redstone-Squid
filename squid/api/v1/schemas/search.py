@@ -13,7 +13,9 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
-from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit
+from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.spans import OpeningSpan
+from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit, SpanSearchHit
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -147,6 +149,54 @@ class RecordSearchEntry(BaseModel):
         )
 
 
+class SpanSearchRange(BaseModel):
+    """Sizes a door wins, and its volume there as block counts or formulas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    region: DoorWinningRegion
+    holders: list[RecordHolderSummary]
+    volumes: list[str]
+
+
+class SpanSearchEntry(BaseModel):
+    """A door record that covers many sizes, such as every 3 high door.
+
+    `ranges` lists the first few ranges of sizes, or those a searched creator wins. A search for
+    one size sets `opening` and lists only the range with that size, or none when nobody wins it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_id: int
+    catalogue_name: CatalogueName
+    edition: Edition
+    release: RecordRelease | None
+    span: OpeningSpan
+    opening: tuple[int, int, int] | None
+    ranges: list[SpanSearchRange]
+    remaining_ranges: int
+    evidence: list[FieldMatch] = Field(default_factory=list)
+    """Values that made the record match, with character ranges to highlight."""
+
+    @classmethod
+    def from_domain(cls, hit: SpanSearchHit) -> SpanSearchEntry:
+        return cls(
+            record_id=hit.record_id,
+            catalogue_name=hit.catalogue_name,
+            edition=hit.edition,
+            release=hit.release,
+            span=hit.span,
+            opening=hit.opening,
+            ranges=[
+                SpanSearchRange(region=found.region, holders=list(found.holders), volumes=list(found.volumes))
+                for found in hit.ranges
+            ],
+            remaining_ranges=hit.remaining_ranges,
+            evidence=list(hit.evidence.matches),
+        )
+
+
 class MetadataSearchEntry(BaseModel):
     """A matched tag or version entry."""
 
@@ -196,6 +246,16 @@ class RecordSearchResult(BaseModel):
     record: RecordSearchEntry
 
 
+class SpanSearchResult(BaseModel):
+    """A match among door records that cover many sizes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    resource_kind: Literal["span"] = "span"
+    score: float | None
+    span: SpanSearchEntry
+
+
 class MetadataSearchResult(BaseModel):
     """A tag or version match."""
 
@@ -210,7 +270,7 @@ class MetadataSearchResult(BaseModel):
 
 
 type SearchResult = Annotated[
-    BuildSearchResult | RecordSearchResult | MetadataSearchResult,
+    BuildSearchResult | RecordSearchResult | SpanSearchResult | MetadataSearchResult,
     Field(discriminator="resource_kind"),
 ]
 

@@ -24,7 +24,13 @@ from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
 from squid.core.search.application.query_analysis import mentions_field, positive_text_expressions, tag_keywords
 from squid.core.search.application.ranking import RankedCandidate, RankingBranch
-from squid.core.search.application.results import BuildSearchHit, MetadataSearchHit, RecordSearchHit, SearchHit
+from squid.core.search.application.results import (
+    BuildSearchHit,
+    MetadataSearchHit,
+    RecordSearchHit,
+    SearchHit,
+    SpanSearchHit,
+)
 from squid.core.search.domain import (
     FieldDefinition,
     FieldType,
@@ -321,8 +327,12 @@ class ResultPager:
                         evidence=evidence[unit_id],
                     )
                 )
-            elif isinstance(hit, MetadataSearchHit):
-                hits.append(replace(hit, matches=sources, evidence=evidence[unit_id]))
+            elif isinstance(hit, MetadataSearchHit | SpanSearchHit):
+                hits.append(
+                    replace(hit, evidence=evidence[unit_id])
+                    if isinstance(hit, SpanSearchHit)
+                    else replace(hit, matches=sources, evidence=evidence[unit_id])
+                )
         return tuple(hits)
 
     async def _evidence(self, documents: Iterable[SearchDocument]) -> dict[int, SearchEvidence]:

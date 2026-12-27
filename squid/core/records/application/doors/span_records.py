@@ -36,6 +36,14 @@ class StoredSpanRecord:
         return baseline.render(self.title, kind=BuildKind.DOOR, ids=self.query.restriction_ids, record_category=True)
 
 
+@dataclass(frozen=True, slots=True)
+class SpanWinner:
+    """The winners of a span record at one of its openings, and their volume there."""
+
+    build_ids: tuple[int, ...]
+    volume: int | None
+
+
 class SpanRecordReader(Protocol):
     async def get(self, record_id: int) -> StoredSpanRecord | None: ...
 
