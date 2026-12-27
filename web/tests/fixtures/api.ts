@@ -692,7 +692,7 @@ function cookie(request: Request, name: string): string | undefined {
 const baselineOption = {
   id: 21,
   name: "No Slime Blocks",
-  opposite: "Slime Allowed",
+  opposite: "Slime Blocks",
   aliases: ["Slimeless"],
   kinds: ["Door"],
 };

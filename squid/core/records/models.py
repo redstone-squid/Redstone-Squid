@@ -199,7 +199,7 @@ class RecordDefinition(Base, kw_only=True):
                     omit_criterion=omit_criterion,
                 )
             return title.render(omit_criterion=omit_criterion)
-        name = identity.display_name(self.source_name, criterion) if identity else self.source_name
+        name = identity.display_name(self.source_name) if identity else self.source_name
         return name.without_criterion(criterion) if omit_criterion else name
 
     def family_for_category(self, category: CategoryIdentity, criterion: str) -> tuple[CatalogueName, tuple[str, ...]]:

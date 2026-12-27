@@ -15,7 +15,7 @@ from squid.core.records.models import RecordDefinition
 from squid_i18n import localization_scope
 from tests.support.tags import assign_tags, official_tag
 
-SLIMELESS = BaselineRestriction(21, "No Slime Blocks", "Slime Allowed", ("Slimeless",), ("Door",))
+SLIMELESS = BaselineRestriction(21, "No Slime Blocks", "Slime Blocks", ("Slimeless",), ("Door",))
 NO_SLIME = official_tag("No Slime Blocks", "component", id=21, translations={"zh-CN": "无黏液块"})
 NO_OBSERVERS = official_tag("No Observers", "component", translations={"zh-CN": "无侦测器"})
 
@@ -42,17 +42,21 @@ def test_record_baseline_uses_the_category_and_preserves_the_criterion() -> None
     general = CatalogueName(FormalHeading("Fastest 3x3 Door", None), "Fastest 3x3 Door")
     restricted = CatalogueName(FormalHeading("Fastest 3x3 Door", "No Slime Blocks"), "Fastest No Slime Blocks 3x3 Door")
     with display_baseline.set(TitleBaseline((SLIMELESS,))):
-        assert open_category.display_name(general, "fastest").inline == "Fastest Slime Allowed 3x3 Door"
-        assert slimeless_category.display_name(restricted, "fastest") == general
+        assert open_category.display_name(general).inline == "Fastest 3x3 Door (incl. Slime Blocks)"
+        assert slimeless_category.display_name(restricted) == general
+        wiring = CatalogueName(
+            FormalHeading("3x3 Door", "Only Wiring Slime Blocks"), "Only Wiring Slime Blocks 3x3 Door"
+        )
+        assert open_category.display_name(wiring) == wiring
 
 
 def test_multiple_assumptions_follow_catalogue_order_and_ignore_retired_ids() -> None:
-    glass = BaselineRestriction(53, "No Glass", "Glass Allowed", (), ("Door",))
+    glass = BaselineRestriction(53, "No Glass", "Glass", (), ("Door",))
     prefs = BaselinePreferences((glass, SLIMELESS), (999, 21, 53), ())
     title = CatalogueName(FormalHeading("Fastest 3x3 Door", None), "Fastest 3x3 Door")
     with display_baseline.set(prefs.effective):
         open_category = CategoryIdentity(DoorShape("3x3", "Door"), ())
-        assert open_category.display_name(title, "fastest").inline == "Fastest Glass Allowed Slime Allowed 3x3 Door"
+        assert open_category.display_name(title).inline == "Fastest 3x3 Door (incl. Glass, Slime Blocks)"
         door = Door(door_width=3, door_height=3, orientation="Door", submission_status=BuildStatus.APPROVED)
         assign_tags(door, NO_SLIME, official_tag("No Glass", "component", id=53))
         assert "No Glass" in format_build_category(door).catalogue_name.inline

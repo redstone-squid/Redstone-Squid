@@ -10,9 +10,8 @@ from squid.core.catalogue.domain.titles import (
     CatalogueName,
     FormalHeading,
     FormattedTitle,
-    TitleSection,
     TitleToken,
-    criterion_term,
+    included_label,
 )
 
 
@@ -21,37 +20,33 @@ class BaselineRestriction:
     id: int
     name: str
     opposite: str
+    """What builds without the restriction may have, as titles write it after `incl.`"""
     aliases: tuple[str, ...]
     kinds: tuple[str, ...]
 
     def applies(self, kind: str) -> bool:
         return any(item.casefold() == kind.casefold() for item in self.kinds)
 
-    def display(self, name: CatalogueName, *, present: bool, criterion: str = "") -> CatalogueName:
-        """Adapt a stored heading whose restriction terms precede the miscellaneous terms."""
-        prefix = criterion_term(criterion)
-        if present:
-            labels = sorted((self.name, *self.aliases), key=len, reverse=True)
-            term = re.compile(r"(?<![^\s(])(?:" + "|".join(map(re.escape, labels)) + r")(?:,|(?![^\s)]))", re.I)
+    @staticmethod
+    def default_opposite(name: str) -> str:
+        """What a build without the restriction `name` may have, such as `Observers` for `No Observers`."""
+        negated = re.fullmatch(r"(?:not|no) (.+)", name, re.I)
+        return negated[1] if negated else f"Non-{name}"
 
-            def omit(line: str) -> str:
-                stripped = re.sub(r",\s*(?=\)|$)", "", term.sub("", line, count=1))
-                stripped = re.sub(r"\(\s*\)", "", stripped)
-                return " ".join(stripped.replace("( ", "(").replace(" )", ")").split())
+    def omit(self, name: CatalogueName) -> CatalogueName:
+        """Drop the restriction from a stored heading whose terms can no longer be told apart."""
+        labels = sorted((self.name, *self.aliases), key=len, reverse=True)
+        term = re.compile(r"(?<![^\s(])(?:" + "|".join(map(re.escape, labels)) + r")(?:,|(?![^\s)]))", re.I)
 
-            return CatalogueName(
-                FormalHeading(omit(name.formal.first_line), omit(name.formal.second_line or "") or None),
-                omit(name.inline),
-                name.opening,
-            )
-
-        def insert(line: str) -> str:
-            if prefix and line.startswith(prefix + " "):
-                return f"{prefix} {self.opposite}{line[len(prefix) :]}"
-            return f"{self.opposite} {line}"
+        def omit(line: str) -> str:
+            stripped = re.sub(r",\s*(?=\)|$)", "", term.sub("", line, count=1))
+            stripped = re.sub(r"\(\s*\)", "", stripped)
+            return " ".join(stripped.replace("( ", "(").replace(" )", ")").split())
 
         return CatalogueName(
-            FormalHeading(insert(name.formal.first_line), name.formal.second_line), insert(name.inline), name.opening
+            FormalHeading(omit(name.formal.first_line), omit(name.formal.second_line or "") or None),
+            omit(name.inline),
+            name.opening,
         )
 
 
@@ -67,10 +62,14 @@ class TitleBaseline:
         ids: Collection[int] = (),
         labels: Collection[str] = (),
         record_category: bool = False,
-        criterion: str = "",
         omit_criterion: bool = False,
     ) -> CatalogueName:
-        """A category defines allowed restrictions exhaustively. An untagged build does not."""
+        """Word a title for a reader who takes these restrictions for granted.
+
+        A category lists its restrictions exhaustively, so one that lacks an assumed restriction
+        says what it lets in: `2x2 Door (incl. Locational)`. A build may only be missing the tag,
+        so its title says nothing.
+        """
         missing: list[BaselineRestriction] = []
         omit_ids: set[int] = set()
         omit_labels: set[str] = set()
@@ -87,30 +86,39 @@ class TitleBaseline:
                     omit_ids.add(option.id)
                     omit_labels.update(names)
                 else:
-                    title = option.display(title, present=True, criterion=criterion)
+                    title = option.omit(title)
             elif record_category:
                 missing.append(option)
         if isinstance(title, FormattedTitle):
             if omit_ids:
                 title = title.without_restrictions(omit_ids, omit_labels)
-            return title.render(opposites=tuple(item.opposite for item in missing), omit_criterion=omit_criterion)
-        name = title
-        for option in reversed(missing):
-            name = option.display(name, present=False, criterion=criterion)
-        return name
+            stated = [token.value for token in (*title.title_tokens, *title.subtitle_tokens)]
+            return title.render(included=_included(missing, stated), omit_criterion=omit_criterion)
+        return title.including(_included(missing, [title.inline]))
 
     def restriction_labels(self, terms: Sequence[TitleToken], *, kind: str, ids: Collection[int]) -> tuple[str, ...]:
         """Word a record category's restriction `terms` as `render` words its title.
 
-        Restrictions this baseline assumes go unsaid, and those it assumes but the category
-        lacks read as their opposite.
+        Restrictions this baseline assumes go unsaid. What the category lets in without them comes last.
         """
         options = [option for option in self.restrictions if option.applies(kind)]
         assumed = {option.id for option in options}
-        opposites = [
-            TitleToken(option.opposite, TitleSection.WIRING).label() for option in options if option.id not in ids
-        ]
-        return (*opposites, *(term.label() for term in terms if term.tag_id not in assumed))
+        shown = [term for term in terms if term.tag_id not in assumed]
+        included = _included([option for option in options if option.id not in ids], [term.value for term in shown])
+        labels = tuple(term.label() for term in shown)
+        return (*labels, included_label(included)) if included else labels
+
+
+def _included(missing: Sequence[BaselineRestriction], stated: Sequence[str]) -> tuple[str, ...]:
+    """What a category without the `missing` restrictions lets in, unless its `stated` terms cover it.
+
+    `Locational With Fixes` already says how far a category goes, and so does `Only Wiring Slime Blocks`.
+    """
+    return tuple(
+        option.opposite
+        for option in missing
+        if not any(option.opposite.casefold() in term.casefold() for term in stated)
+    )
 
 
 @dataclass(frozen=True)

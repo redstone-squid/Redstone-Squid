@@ -41,7 +41,6 @@ TITLE_TERMS = {
     },
     "wiring": {
         "full deluxe": tr(t"catalogue-term-full-deluxe = Full Deluxe"),
-        "slime allowed": tr(t"catalogue-term-slime-allowed = Slime Allowed"),
         "weatherproof": tr(t"catalogue-term-weatherproof = Weatherproof"),
     },
     "animated": {

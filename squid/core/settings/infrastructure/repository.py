@@ -85,7 +85,7 @@ class PostgresSettingsRepository:
             BaselineRestriction(
                 row.id,
                 row.display_name,
-                row.opposite_names[0] if row.opposite_names else f"{row.display_name} not required",
+                row.opposite_names[0] if row.opposite_names else BaselineRestriction.default_opposite(row.display_name),
                 tuple(row.alias_names),
                 tuple(a.build_kind for a in row.applicabilities),
             )

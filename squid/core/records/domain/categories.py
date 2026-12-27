@@ -204,12 +204,10 @@ class CategoryIdentity:
                 return False
         return True
 
-    def display_name(self, name: CatalogueName, criterion: str) -> CatalogueName:
+    def display_name(self, name: CatalogueName) -> CatalogueName:
         baseline = display_baseline.get()
         if baseline is not None:
-            return baseline.render(
-                name, kind=self.kind, ids=self.restriction_ids, record_category=True, criterion=criterion
-            )
+            return baseline.render(name, kind=self.kind, ids=self.restriction_ids, record_category=True)
         return name
 
 

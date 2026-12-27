@@ -66,7 +66,6 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
                 kind=_string(data, "build_kind", ""),
                 ids=restriction_ids,
                 record_category=True,
-                criterion=criterion,
             )
         return RecordSearchHit(
             source_id=document.source_key,

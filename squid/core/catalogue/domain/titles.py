@@ -8,6 +8,7 @@ class, such as Fastest, before the category title.
 """
 
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Final, NotRequired, TypedDict
@@ -204,6 +205,18 @@ class CatalogueName:
             self.opening,
         )
 
+    def including(self, terms: Sequence[str]) -> CatalogueName:
+        """Add what a category lets in to the qualifiers of an English name."""
+        if not terms:
+            return self
+        note = _included_text(terms)
+        second = self.formal.second_line
+        return CatalogueName(
+            FormalHeading(self.formal.first_line, f"{second}, {note}" if second else note),
+            f"{self.inline[:-1]}, {note})" if self.inline.endswith(")") else f"{self.inline} ({note})",
+            self.opening,
+        )
+
     def distinct(self, given_name: str | None) -> str | None:
         """Return a creator's name for the build, or None when it only repeats words of this name.
 
@@ -214,6 +227,26 @@ class CatalogueName:
             return None
         words = set(re.findall(r"\w+", f"{self.inline} {self.formal.first_line}".casefold()))
         return None if set(re.findall(r"\w+", given_name.casefold())) <= words else given_name
+
+
+def _included_text(terms: Sequence[str]) -> str:
+    return f"incl. {', '.join(terms)}"
+
+
+def included_label(terms: Sequence[str]) -> str:
+    """Say in the reader's language that a category also lets in `terms`."""
+    if current_localization().locale in (None, "en"):
+        return _included_text(terms)
+    listed = _listed(TitleToken(term, TitleSection.MISCELLANEOUS).label() for term in terms)
+    return tr(t"catalogue-title-included = incl. {listed}").resolve()
+
+
+def _listed(labels: Iterable[str]) -> str:
+    value = ""
+    for label in labels:
+        left, right = value, label
+        value = tr(t"catalogue-title-list-join = {left}, {right}").resolve() if left else right
+    return value
 
 
 def criterion_term(criterion: str) -> str:
@@ -295,10 +328,10 @@ class FormattedTitle:
             )
         return cls(tuple(heading), tuple(subtitle))
 
-    def render(self, *, opposites: tuple[str, ...] = (), omit_criterion: bool = False) -> CatalogueName:
-        """Render the classified terms for the current reader."""
+    def render(self, *, included: tuple[str, ...] = (), omit_criterion: bool = False) -> CatalogueName:
+        """Render the classified terms for the current reader, then what the category lets in as `included`."""
         if current_localization().locale in (None, "en"):
-            return self._english_name(opposite=" ".join(opposites), omit_criterion=omit_criterion)
+            return self._english_name(omit_criterion=omit_criterion).including(included)
         sections: dict[TitleSection, str] = {}
         components, qualifiers = self._subtitle_groups()
         for token in (*self.title_tokens, *components):
@@ -327,25 +360,18 @@ class FormattedTitle:
             .resolve()
             .strip()
         )
-        opposite = " ".join(TitleToken(term, TitleSection.WIRING).label() for term in opposites)
-
-        def listed(tokens: tuple[TitleToken, ...]) -> str:
-            value = ""
-            for token in tokens:
-                left, right = value, token.label()
-                value = tr(t"catalogue-title-list-join = {left}, {right}").resolve() if left else right
-            return value
 
         def line(components: str, notes: str) -> str:
-            value = tr(
-                t"catalogue-title-line = {criterion} {edition} {opposite} {components} {category} {notes}"
-            ).resolve()
+            value = tr(t"catalogue-title-line = {criterion} {edition} {components} {category} {notes}").resolve()
             return value.strip()
 
-        misc = listed(qualifiers)
+        qualifier_labels = [token.label() for token in qualifiers]
+        if included:
+            qualifier_labels.append(included_label(included))
+        misc = _listed(qualifier_labels)
         notes = tr(t"catalogue-title-notes = ({misc})").resolve() if misc else ""
         return CatalogueName(
-            FormalHeading(line("", ""), listed((*components, *qualifiers)) or None),
+            FormalHeading(line("", ""), _listed((*(token.label() for token in components), *qualifier_labels)) or None),
             line(sections.get(TitleSection.COMPONENT, ""), notes),
             self._opening(),
         )
@@ -403,7 +429,7 @@ class FormattedTitle:
         """English wording stored in record definitions and search projections."""
         return self._english_name()
 
-    def _english_name(self, *, opposite: str = "", omit_criterion: bool = False) -> CatalogueName:
+    def _english_name(self, *, omit_criterion: bool = False) -> CatalogueName:
         components, qualifiers = self._subtitle_groups()
         criterion = [term.value for term in self.title_tokens if term.section is TitleSection.CRITERION]
         edition = [term.value for term in self.title_tokens if term.section is TitleSection.EDITION]
@@ -412,7 +438,7 @@ class FormattedTitle:
             for term in self.title_tokens
             if term.section not in {TitleSection.CRITERION, TitleSection.EDITION}
         ]
-        prefix = ([] if omit_criterion else criterion) + edition + ([opposite] if opposite else [])
+        prefix = ([] if omit_criterion else criterion) + edition
         words = [*prefix, *(term.value for term in components), *category]
         if qualifiers:
             words.append(f"({', '.join(term.value for term in qualifiers)})")

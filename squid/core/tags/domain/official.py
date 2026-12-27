@@ -72,7 +72,8 @@ class OfficialTag:
             follow ranked ones alphabetically.
         applies_to: The build kinds the tag may be used on.
         edition: The only edition the tag applies to, or None for both.
-        opposite: Names for the absence of the tag, preferred title wording first.
+        opposite: What builds without the tag may have, as titles write it after `incl.`, preferred first.
+            Left empty, `No Observers` gives `Observers`.
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
         is_a: Keys of the broader tags this one is a kind of, in the same family.
         family: The family whose tiers this restriction belongs to.

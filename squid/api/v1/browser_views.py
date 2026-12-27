@@ -161,7 +161,9 @@ class TagDetail(PublicTagFields):
     implied_tier_ids: list[int] = Field(default_factory=list)
     broader: list[RelatedTag] = Field(validation_alias="broader_tags")
     narrower: list[RelatedTag] = Field(validation_alias="narrower_tags")
-    opposite_names: list[str] = Field(description="Names for the absence of this tag, preferred title wording first.")
+    opposite_names: list[str] = Field(
+        description="What builds without this tag may have, preferred title wording first."
+    )
     rules_anchor: str | None
     revision: int
     viewer: TagViewer | None = None

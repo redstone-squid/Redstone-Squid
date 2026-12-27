@@ -6383,7 +6383,7 @@ export type TagDetail = {
     broader: Array<RelatedTag>;
     narrower: Array<RelatedTag>;
     /**
-     * Names for the absence of this tag, preferred title wording first.
+     * What builds without this tag may have, preferred title wording first.
      */
     opposite_names: Array<string>;
     rules_anchor: string | null;

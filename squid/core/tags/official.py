@@ -776,7 +776,6 @@ OFFICIAL_TAGS = OfficialTags(
             applies_to=("Door", "Entrance", "Extender", "Other", "Utility"),
             description="the use of slime blocks is not permitted.",
             rules_anchor="/rules#2.1.6-component-restrictions",
-            opposite=("Slime Allowed",),
             aliases=(
                 "no slime",
                 "no slime block",

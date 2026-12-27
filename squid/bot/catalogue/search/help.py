@@ -48,7 +48,7 @@ def baseline_search_hint() -> Text | None:
     name, opposite = baseline.name, baseline.opposite
     query = "restriction:" + render_value(name, quoted=True)
     return md_tr(
-        t"search-baseline-help = Search ignores your title preference. Leave “{opposite}” out of the name you type. "
+        t"search-baseline-help = Search ignores your title preference. Leave “incl. {opposite}” out of the name you type. "
         t"Add `{query}` for {name}, or `NOT {query}` for the others."
     )
 

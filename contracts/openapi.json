@@ -89893,7 +89893,7 @@
               "type": "string"
             },
             "type": "array",
-            "description": "Names for the absence of this tag, preferred title wording first."
+            "description": "What builds without this tag may have, preferred title wording first."
           },
           "rules_anchor": {
             "oneOf": [

@@ -2014,8 +2014,6 @@ catalogue-term-shutter = Shutter
 
 catalogue-term-skydoor = Skydoor
 
-catalogue-term-slime-allowed = Slime Allowed
-
 catalogue-term-spiral = Spiral
 
 catalogue-term-super-sync = Super Sync
@@ -2048,9 +2046,11 @@ catalogue-title-formal = { $wiring } { $animated } { $size } { $expansion } { $o
 
 catalogue-title-high = { $number } high
 
+catalogue-title-included = incl. { $listed }
+
 catalogue-title-join = { $left } { $right }
 
-catalogue-title-line = { $criterion } { $edition } { $opposite } { $components } { $category } { $notes }
+catalogue-title-line = { $criterion } { $edition } { $components } { $category } { $notes }
 
 catalogue-title-list-join = { $left }, { $right }
 
@@ -5229,7 +5229,7 @@ screen-command-pick = Select a match
 
 search-align-increments = { $field_name } must align to increments of { $step }
 
-search-baseline-help = Search ignores your title preference. Leave “{ $opposite }” out of the name you type. Add `{ $query }` for { $name }, or `NOT { $query }` for the others.
+search-baseline-help = Search ignores your title preference. Leave “incl. { $opposite }” out of the name you type. Add `{ $query }` for { $name }, or `NOT { $query }` for the others.
 
 search-boolean-minimum-operands = Boolean expressions require at least two operands
 
