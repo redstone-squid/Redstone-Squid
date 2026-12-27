@@ -31,6 +31,7 @@
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { focusAfterRemoval } from "@/ui/lib/focus";
+  import { isPlainClick } from "@/ui/lib/navigation";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildsRoute } from "@/features/catalogue/builds/builds-route";
@@ -201,7 +202,7 @@
 
   // Clicking Done blurs the note field and starts its save just before the click arrives.
   function finish(event: MouseEvent) {
-    if (!pending || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!pending || !isPlainClick(event)) return;
     event.preventDefault();
     finishing = true;
     void pending.then(() => {

@@ -8,6 +8,7 @@
   import { mount, type Snippet } from "svelte";
   import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
+  import { isPlainClick } from "@/ui/lib/navigation";
   import Image from "./Image.svelte";
 
   type Item = {
@@ -200,7 +201,7 @@
             variant="secondary"
             size="sm"
             onclick={(event: MouseEvent) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              if (!isPlainClick(event)) return;
               event.preventDefault();
               void openLightbox(current);
             }}
@@ -221,7 +222,7 @@
                 itemIndex === index ? "border-fg" : "border-transparent hover:border-line-strong",
               )}
               onclick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                if (!isPlainClick(event)) return;
                 event.preventDefault();
                 index = itemIndex;
               }}

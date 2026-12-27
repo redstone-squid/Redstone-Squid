@@ -15,6 +15,7 @@
   import { onMount, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { cn } from "@/ui/cn";
+  import { isPlainClick } from "@/ui/lib/navigation";
   import Skeleton from "@/ui/feedback/Skeleton.svelte";
   import Menu from "@/ui/overlays/Menu.svelte";
   import type { DataTableColumn, DataTableSort, SortDirection } from "./types";
@@ -165,7 +166,7 @@
   }
 
   function toggle(event: MouseEvent, rowId: string) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || expansion === undefined) return;
+    if (!isPlainClick(event) || expansion === undefined) return;
     event.preventDefault();
     if (!open.delete(rowId)) open.add(rowId);
     history.replaceState(history.state, "", expansion.href([...open]));
