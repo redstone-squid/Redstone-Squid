@@ -18,7 +18,6 @@ pgvector. Run `just db-upgrade` before editing the models.
 Edit one definition per SQL file in [postgres_entities](../squid/core/persistence/postgres_entities/).
 Use `functions/` or `triggers/`. The SQL determines the entity's identity.
 Inspect the generated SQL because `alembic-utils` only partially parses each file.
-Leave `pre_schema_audit_entities/` alone. Older revisions depend on those definitions.
 
 ## An applied revision changed
 
@@ -33,18 +32,14 @@ digests with [repair_script_digests](../squid/core/persistence/migration_history
 inside a database transaction. This appends a stamp and preserves the original
 history. A missing digest leaves that revision unverified.
 
-## Adopting the existing Supabase database
+## Databases older than the baseline
 
-The baseline matches Supabase through migration `20260330091500`. The next
-Alembic revision includes `20260728090000_vote_session_options.sql`.
-
-**Stamping skips schema changes.** Verify a backup and confirm that the target
-matches the baseline before running these commands.
+The [baseline](../squid/core/persistence/migrations/versions/2026_12_27_1800-f3b8d61c7e29_baseline.py)
+replaced every revision up to `f3b8d61c7e29` and kept that ID. Alembic cannot
+locate the revision of an older database or restored backup. Upgrade it with the
+last commit that has the full chain, then return to the current code:
 
 ```sh
-uv run --locked alembic stamp 20260728_baseline
+git switch --detach 585a05c94
 uv run --locked alembic upgrade head
-uv run --locked alembic check
 ```
-
-After cutover, manage revisions with Alembic. Stop using `supabase db push`.

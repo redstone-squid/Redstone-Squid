@@ -64,14 +64,3 @@ def load_entities(directory: Path) -> list[ReplaceableEntity]:
 def current_entities() -> list[ReplaceableEntity]:
     """Read and cache the current definitions on first use, not at import time."""
     return load_entities(ENTITY_SQL_DIR)
-
-
-@cache
-def alembic_util_entities() -> list[ReplaceableEntity]:
-    """Return the frozen definitions imported by migrations before the schema audit.
-
-    Keep this entry point stable: older revisions run before the queue column
-    renames, so using current definitions would install triggers that reference
-    columns which do not yet exist. New revisions embed their SQL explicitly.
-    """
-    return load_entities(Path(__file__).with_name("pre_schema_audit_entities"))

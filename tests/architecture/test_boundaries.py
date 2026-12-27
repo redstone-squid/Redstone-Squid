@@ -321,13 +321,13 @@ def test_builds_do_not_depend_on_records() -> None:
     )
 
 
-def test_migration_revisions_only_import_frozen_sql_entities() -> None:
+def test_migration_revisions_embed_their_sql() -> None:
     registry = "squid.core.persistence.alembic_entities"
     violations: list[str] = []
     for path in sorted(Path("squid/core/persistence/migrations/versions").glob("*.py")):
         for node in source_nodes(source_tree(path)):
             if isinstance(node, ast.ImportFrom) and node.module == registry:
-                forbidden = [alias.name for alias in node.names if alias.name != "alembic_util_entities"]
+                forbidden = [alias.name for alias in node.names]
             elif isinstance(node, ast.Import):
                 forbidden = [alias.name for alias in node.names if alias.name == registry]
             elif isinstance(node, ast.ImportFrom) and node.module == "squid.core.persistence":

@@ -6,7 +6,7 @@ import pytest
 from alembic_utils.pg_function import PGFunction
 from alembic_utils.pg_trigger import PGTrigger
 
-from squid.core.persistence.alembic_entities import alembic_util_entities, current_entities, load_entities
+from squid.core.persistence.alembic_entities import load_entities
 
 FUNCTION = """CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $body$
 BEGIN
@@ -52,13 +52,3 @@ def test_rejects_duplicate_entities_across_subfolders(tmp_path: Path, folder: st
 
     assert str(first) in str(error.value)
     assert str(second) in str(error.value)
-
-
-def test_loads_current_and_frozen_definitions() -> None:
-    current = current_entities()
-    historical = alembic_util_entities()
-
-    assert all(entity.schema == "public" and entity.signature for entity in [*current, *historical])
-    assert any(entity.signature == "delete_vote_session_after_build_vote_session_delete()" for entity in current)
-    assert any(entity.signature == "delete_orphaned_build_vote_sessions_after_builds_delete()" for entity in historical)
-    assert not any(entity.signature == "delete_vote_session_after_build_vote_session_delete()" for entity in historical)

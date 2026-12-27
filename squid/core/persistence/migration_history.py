@@ -170,6 +170,9 @@ def divergent_revisions(connection: Connection, script_directory: ScriptDirector
     A revision with no recorded digest is absent from the result rather than reported. This
     database may predate the ledger, or have been stamped past the revision, and neither is
     evidence of an edit -- absence means unknown, not divergence.
+
+    A baseline names the digest of the script it took over from in `replaces_sha256`; that
+    digest still matches.
     """
     recorded = recorded_digests(connection)
     divergent: dict[str, tuple[str, str]] = {}
@@ -178,7 +181,7 @@ def divergent_revisions(connection: Connection, script_directory: ScriptDirector
         if expected is None:
             continue
         current = script_digest(script)
-        if current != expected:
+        if expected not in (current, getattr(script.module, "replaces_sha256", None)):
             divergent[revision] = (expected, current)
     return divergent
 

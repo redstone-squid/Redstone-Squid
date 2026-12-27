@@ -94,14 +94,3 @@ After verifying release dates in `versions.released_at`, use
 edition. [The backfill](../schema/structure/public/FUNCTIONS/backfill_build_compatibility.sql)
 infers the release current at submission for builds that name the edition but
 no release. New submissions without a release get the newest one when submitted.
-
-## Older installations
-
-When upgrading an installation that predates build history, pause writers
-until all of them use editing scopes. The initial migration captures a
-baseline for each existing build. It cannot reconstruct earlier edits.
-
-The [Speed-Size Frontier migration](../squid/core/persistence/migrations/versions/2026_12_02_1840-e3fc8075a124_publish_speed_size_frontiers.py)
-queues an initial rebuild. Once frontier titles exist, the old title
-constraint blocks downgrade. Preserve those titles and publications in an
-archive or restore a pre-migration backup before reverting.

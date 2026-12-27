@@ -28,10 +28,9 @@ def test_migration_round_trip(migrated_database_url: str) -> None:
     head = script_directory.get_revision("head")
     assert head is not None
     # Alembic cannot choose a parent for "-1" at a merge revision.
-    parent = head.down_revision
-    assert parent is not None
-    command.downgrade(config, parent if isinstance(parent, str) else parent[0])
-    command.upgrade(config, "head")
+    if parent := head.down_revision:  # The baseline has none.
+        command.downgrade(config, parent if isinstance(parent, str) else parent[0])
+        command.upgrade(config, "head")
     command.check(config)
 
     engine = create_engine(migrated_database_url)

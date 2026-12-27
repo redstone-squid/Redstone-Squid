@@ -223,8 +223,6 @@ known-first-party = [
 "env.py" = ["E402"]
 
 "squid/core/persistence/migrations/**.py" = ["INP"]
-# Preserve recorded revision digests, including historical import order and TypeVar helpers.
-"squid/core/persistence/migrations/versions/**.py" = ["I001", "UP047"]
 "squid/core/persistence/migrations/versions/*.py" = ["D"]
 "scripts/**.py" = ["INP"]
 
