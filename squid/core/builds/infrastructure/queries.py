@@ -496,10 +496,6 @@ class PostgresBuildQueries:
             listing.options(*BuildLoader.load_options()),
             selector,
             page_size=page_size,
-            total=await self._active_session().scalar(
-                listing.with_only_columns(func.count(), maintain_column_froms=True)
-            )
-            or 0,
         )
         return page.with_items(await self._loader.load_many(session, list(page.items)))
 
@@ -520,7 +516,6 @@ class PostgresBuildQueries:
             listing,
             selector,
             page_size=page_size,
-            total=await session.scalar(listing.with_only_columns(func.count(), maintain_column_froms=True)) or 0,
         )
         if not page.items:
             return page.with_items(())
@@ -550,10 +545,6 @@ class PostgresBuildQueries:
             listing,
             selector,
             page_size=page_size,
-            total=await self._active_session().scalar(
-                listing.with_only_columns(func.count(), maintain_column_froms=True)
-            )
-            or 0,
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.

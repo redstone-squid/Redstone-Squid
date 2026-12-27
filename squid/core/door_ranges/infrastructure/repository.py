@@ -374,8 +374,7 @@ class PostgresRangePublicationRepository:
             filters,
         )
         order = KeysetOrder("newest", DoorRangeRegistration.id, DoorRangeRegistration.id, descending=True)
-        total = await session.scalar(_filtered(select(func.count()).select_from(DoorRangeRegistration), filters))
-        page = await order.page(session, listing, selector, page_size=page_size, total=total or 0)
+        page = await order.page(session, listing, selector, page_size=page_size)
         return page.with_items(
             RangeRegistration(
                 registration.id,

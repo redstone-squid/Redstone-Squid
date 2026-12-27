@@ -863,14 +863,19 @@ class PostgresAccountRepository:
             .join(CreatorAlias, CreatorAlias.id == AliasClaim.alias_id)
             .where(condition)
         )
-        total = await session.scalar(select(func.count()).select_from(AliasClaim).where(condition))
         order = KeysetOrder(
             "resolved_claims" if history else "pending_claims",
             AliasClaim.resolved_at if history else AliasClaim.created_at,
             AliasClaim.id,
             descending=history or not staff,
         )
-        page = await order.page(session, statement, selector, page_size=page_size, total=total or 0)
+        page = await order.page(
+            session,
+            statement,
+            selector,
+            page_size=page_size,
+            count=select(func.count()).select_from(AliasClaim).where(condition),
+        )
         claimants = (
             await self._claimants(session, {claim.account_id for claim, _ in page.items})
             if staff and not history and page.items

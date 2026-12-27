@@ -55,8 +55,7 @@ class PostgresErrorReportRepository(ErrorReportRepository):
     ) -> Page[ErrorReport]:
         order = KeysetOrder("newest", ErrorReport.occurred_at, ErrorReport.id, descending=True)
         listing = _unexpired(select(ErrorReport), now, filters)
-        total = await self.count_recent(now=now, filters=filters)
-        return await order.page(self._active_session(), listing, selector, page_size=page_size, total=total)
+        return await order.page(self._active_session(), listing, selector, page_size=page_size)
 
     async def count_recent(self, *, now: Instant, filters: ErrorReportFilters = EVERY_REPORT) -> int:
         statement = _unexpired(select(func.count()).select_from(ErrorReport), now, filters)

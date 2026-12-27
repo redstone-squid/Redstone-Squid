@@ -106,7 +106,7 @@ class PostgresRecordDiagnostics:
             ),
             selector,
             page_size=page_size,
-            total=await self._active_session().scalar(select(func.count()).select_from(RecordDriftRow)) or 0,
+            count=select(func.count()).select_from(RecordDriftRow),
         )
         return page.with_items(
             RecordDrift(

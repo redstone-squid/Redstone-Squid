@@ -42,13 +42,14 @@ class KeysetOrder:
         selector: PageSelector,
         *,
         page_size: int,
-        total: int | None = None,
+        count: Select[int] | None = None,
     ) -> Page[Any]:
         """Read the page of a filtered `statement` that `selector` addresses.
 
         Items are the statement's rows, unwrapped to a single value when it selects one entity or
         column. Cursor and first pages link their neighbours by cursor; offset pages by offset.
-        When the requested page establishes the total, skip the separate count query.
+        Supply `count` when counting can skip expensive joins. No count runs if the page
+        itself establishes the total.
 
         Raises:
             InvalidPageCursorError: The cursor belongs to another order or has a mistyped key.
@@ -71,12 +72,13 @@ class KeysetOrder:
         result = await session.execute(statement.limit(page_size + 1))
         rows = list(result.unique(lambda row: row[-1]).all())
         overflow = len(rows) > page_size
-        if total is None:
-            # A nonempty last page fixes the total. An empty page past the end does not.
-            if cursor is None and not overflow and (rows or not selector.offset):
-                total = (selector.offset or 0) + len(rows)
-            else:
-                total = await session.scalar(select(func.count()).select_from(listing.subquery())) or 0
+        # A nonempty last page fixes the total. An empty page past the end does not.
+        if cursor is None and not overflow and (rows or not selector.offset):
+            total = (selector.offset or 0) + len(rows)
+        else:
+            if count is None:
+                count = select(func.count()).select_from(listing.subquery())
+            total = await session.scalar(count) or 0
         rows = rows[:page_size]
         if backward:
             rows.reverse()

@@ -336,15 +336,18 @@ class PostgresRecordQueries:
         if group_by is not None:
             return await self._grouped_page(listing, order, group_by, series, selector.offset or 0, page_size)
         listing = listing.join(series, true())
-        total = await session.scalar(select(func.count()).select_from(current.subquery())) or 0
         page = await order.page(
-            session, listing.add_columns(series.c.series_id), selector, page_size=page_size, total=total
+            session,
+            listing.add_columns(series.c.series_id),
+            selector,
+            page_size=page_size,
+            count=select(func.count()).select_from(current.subquery()),
         )
         items = await self._listed(page.items)
         if selector.offset is None:
-            return RecordPage(items, total, page.next, page.prev)
-        pages = min(-(-total // page_size), MAX_PAGE_OFFSET // page_size + 1)
-        return RecordPage(items, total, page.next, page.prev, start=selector.offset, pages=pages)
+            return RecordPage(items, page.total, page.next, page.prev)
+        pages = min(-(-page.total // page_size), MAX_PAGE_OFFSET // page_size + 1)
+        return RecordPage(items, page.total, page.next, page.prev, start=selector.offset, pages=pages)
 
     async def _grouped_page(
         self,

@@ -112,10 +112,7 @@ class PostgresRecalculationProposals:
                 else_=func.coalesce(proposal.applied_at, proposal.created_at),
             )
             order = KeysetOrder(sort, key, proposal.id, descending=True)
-        total = await session.scalar(_filtered(select(func.count()).select_from(proposal), filters, now))
-        page = await order.page(
-            session, _filtered(select(proposal), filters, now), selector, page_size=page_size, total=total or 0
-        )
+        page = await order.page(session, _filtered(select(proposal), filters, now), selector, page_size=page_size)
         return page.with_items(_recalculation_proposal(row) for row in page.items)
 
     async def match(self, proposal: RecalculationProposal) -> RecalculationProposal:

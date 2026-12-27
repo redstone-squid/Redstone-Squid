@@ -236,9 +236,8 @@ class PostgresConversations:
             .join(BuildSubmission, _submission_of(latest.c.build_id, latest.c.edit_submission_id))
             .where(or_(latest.c.kind == EntryKind.MESSAGE, BuildSubmission.decision.in_(_OPEN)))
         )
-        total = await session.scalar(select(func.count()).select_from(submission.subquery()))
         page = await KeysetOrder("cases_waiting", latest.c.since, latest.c.id, descending=False).page(
-            session, submission, selector, page_size=page_size, total=total or 0
+            session, submission, selector, page_size=page_size
         )
         items = tuple(
             WaitingCase(submission_id, build_id, edit, since) for _, since, submission_id, build_id, edit in page.items

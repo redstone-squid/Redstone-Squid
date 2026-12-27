@@ -61,9 +61,8 @@ class PostgresViewerRepository:
             .group_by(Build.id)
         )
         session = self._active_session()
-        total = await session.scalar(select(func.count()).select_from(rows.subquery()))
         page = await KeysetOrder("credited_builds", Build.id, Build.id, descending=True).page(
-            session, rows, selector, page_size=page_size, total=total or 0
+            session, rows, selector, page_size=page_size
         )
         summaries = {
             build.id: build
@@ -110,7 +109,6 @@ class PostgresViewerRepository:
         where = BuildSubmission.submitter_account_id == account_id if account_id is not None else true()
         if filters.statuses:
             where = where & BuildSubmission.decision.in_(filters.statuses)
-        total = await session.scalar(select(func.count()).select_from(BuildSubmission).where(where))
         query = (
             select(BuildSubmission, Build.display_name, Build.submission_status)
             .outerjoin(Build, Build.id == BuildSubmission.build_id)
@@ -121,7 +119,7 @@ class PostgresViewerRepository:
             BuildSubmission.submitted_at,
             BuildSubmission.id,
             descending=account_id is not None,
-        ).page(session, query, selector, page_size=page_size, total=total or 0)
+        ).page(session, query, selector, page_size=page_size)
         return page.with_items(self._submission_summary(*row) for row in page.items)
 
     async def submission(

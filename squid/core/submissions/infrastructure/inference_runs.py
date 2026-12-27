@@ -217,8 +217,7 @@ class PostgresInferenceRunRepository(InferenceRunRepository):
         else:
             query = query.where(run.owner_account_id == owner, run.unexpired(func.now()))
             order = KeysetOrder("inference_active", run.expires_at, run.id, descending=True, nulls_first=True)
-        total = await session.scalar(select(func.count()).select_from(query.subquery()))
-        page = await order.page(session, query, selector, page_size=page_size, total=total or 0)
+        page = await order.page(session, query, selector, page_size=page_size)
         return page.with_items(
             RunListing(
                 run_id,

@@ -541,13 +541,11 @@ class PostgresPermissionAdminRepository:
     ) -> Page[PermissionAuditEntry]:
         session = self._active_session()
         order = KeysetOrder("newest", PermissionAuditEntry.at, PermissionAuditEntry.id, descending=True)
-        total = await session.scalar(_audit_matching(select(func.count()).select_from(PermissionAuditEntry), filters))
         return await order.page(
             session,
             _audit_matching(select(PermissionAuditEntry), filters),
             selector,
             page_size=page_size,
-            total=total or 0,
         )
 
 

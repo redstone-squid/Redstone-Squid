@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from typing import override
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 from whenever import Instant
@@ -90,9 +90,8 @@ class PostgresFinalizationJobRepository(FinalizationJobRepository):
     ) -> Page[FinalizationJobSnapshot]:
         session = self._active_session()
         number = SubmissionFinalizationJob.attempt_number
-        total = await session.scalar(select(func.count()).where(SubmissionFinalizationJob.draft_id == draft_id))
         page = await KeysetOrder("newest", number, number, descending=True).page(
-            session, _attempts_for_draft(draft_id), selector, page_size=page_size, total=total or 0
+            session, _attempts_for_draft(draft_id), selector, page_size=page_size
         )
         return page.with_items(_finalization_job_snapshot(*row) for row in page.items)
 

@@ -496,8 +496,7 @@ class PostgresNotificationRepository:
             select(InboxNotification), account_id=account_id, visibility=visibility, unread_only=filters.unread_only
         )
         order = KeysetOrder("newest", InboxNotification.id, InboxNotification.id, descending=True)
-        total = await self.count_inbox(account_id, visibility=visibility, unread_only=filters.unread_only)
-        return await order.page(self._active_session(), statement, selector, page_size=page_size, total=total)
+        return await order.page(self._active_session(), statement, selector, page_size=page_size)
 
     async def count_inbox(self, account_id: int, *, visibility: InboxVisibility, unread_only: bool = False) -> int:
         """Count web-visible inbox items, mirroring the visibility rules of `list_inbox`."""

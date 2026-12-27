@@ -113,9 +113,8 @@ class BuildHistoryQueries:
             )
         )
         session = self._active_session()
-        total = await session.scalar(select(func.count()).select_from(statement.subquery()))
         page = await KeysetOrder("newest", BuildHistoryEntry.id, BuildHistoryEntry.id, descending=True).page(
-            session, statement, selector, page_size=page_size, total=total or 0
+            session, statement, selector, page_size=page_size
         )
         actors = await history_actors(
             session, {entry.actor_account_id for entry, _, _ in page.items if entry.actor_account_id is not None}
@@ -238,11 +237,8 @@ class BuildHistoryQueries:
             .where(BuildHistoryEntry.build_id == build_id)
         )
         session = self._active_session()
-        total = await session.scalar(
-            select(func.count()).select_from(BuildHistoryEntry).where(BuildHistoryEntry.build_id == build_id)
-        )
         order = KeysetOrder("newest", BuildHistoryEntry.id, BuildHistoryEntry.id, descending=True)
-        page = await order.page(session, statement, selector, page_size=page_size, total=total or 0)
+        page = await order.page(session, statement, selector, page_size=page_size)
         return page.with_items(_summary(record, old, new) for record, old, new in page.items)
 
     async def get_history_entry(self, build_id: int, entry_id: int) -> BuildHistoryDetail | None:

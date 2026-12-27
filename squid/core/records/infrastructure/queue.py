@@ -137,9 +137,8 @@ class PostgresRecordQueue:
     async def list_items(self, *, selector: PageSelector, page_size: int) -> Page[RecomputeItem]:
         queue = RecordRecomputeQueueItem
         session = self._active_session()
-        total = await session.scalar(select(func.count()).select_from(queue))
         page = await KeysetOrder("oldest", queue.enqueued_at, queue.id, descending=False).page(
-            session, select(queue), selector, page_size=page_size, total=total or 0
+            session, select(queue), selector, page_size=page_size
         )
         return page.with_items(
             RecomputeItem(

@@ -473,13 +473,11 @@ class PostgresVoteRepository:
             else VoteSession.id
         )
         order = KeysetOrder(sort, key, VoteSession.id, descending=sort is not ReviewSort.OLDEST)
-        total = await session.scalar(_reviews(select(func.count()).select_from(VoteSession), filters))
         page = await order.page(
             session,
             _reviews(select(VoteSession).options(*_LOAD_MENU), filters),
             selector,
             page_size=page_size,
-            total=total or 0,
         )
         return page.with_items(await self._snapshots(session, page.items))
 

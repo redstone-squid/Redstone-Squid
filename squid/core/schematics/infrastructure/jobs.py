@@ -93,15 +93,11 @@ class PostgresSchematicJobRepository:
     ) -> Page[SchematicJobSnapshot]:
         session = self._active_session()
         order = KeysetOrder("newest", SchematicJob.id, SchematicJob.id, descending=True)
-        total = await session.scalar(
-            _videos(select(func.count()).select_from(SchematicJob), account_id, filters.schematic_ids)
-        )
         page = await order.page(
             session,
             _videos(select(SchematicJob), account_id, filters.schematic_ids),
             selector,
             page_size=page_size,
-            total=total or 0,
         )
         return page.with_items(_schematic_job_snapshot(row) for row in page.items)
 

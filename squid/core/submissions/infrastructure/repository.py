@@ -109,9 +109,8 @@ class PostgresDraftRepository(DraftRepository):
     async def list_attention(self, *, selector: PageSelector, page_size: int, now: Instant) -> Page[StoredDraft]:
         session = self._active_session()
         order = KeysetOrder("oldest", SubmissionDraft.created_at, SubmissionDraft.id, descending=False)
-        total = await session.scalar(_needing_attention(select(func.count()).select_from(SubmissionDraft), now))
         page = await order.page(
-            session, _needing_attention(select(SubmissionDraft), now), selector, page_size=page_size, total=total or 0
+            session, _needing_attention(select(SubmissionDraft), now), selector, page_size=page_size
         )
         return page.with_items(await _with_related(session, page.items))
 
@@ -152,11 +151,8 @@ class PostgresDraftRepository(DraftRepository):
             SubmissionDraft.status.in_(_ACTIVE_STATUSES),
             SubmissionDraft.unexpired(now),
         )
-        total = await session.scalar(select(func.count()).select_from(SubmissionDraft).where(*filters))
         order = KeysetOrder("newest", SubmissionDraft.updated_at, SubmissionDraft.id, descending=True)
-        page = await order.page(
-            session, select(SubmissionDraft).where(*filters), selector, page_size=page_size, total=total or 0
-        )
+        page = await order.page(session, select(SubmissionDraft).where(*filters), selector, page_size=page_size)
         return page.with_items(await _with_related(session, page.items))
 
     @override

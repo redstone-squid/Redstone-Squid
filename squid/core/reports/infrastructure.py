@@ -104,10 +104,9 @@ class PostgresCatalogueReportRepository:
             .subquery()
         )
         session = self._active_session()
-        total = await session.scalar(select(func.count()).select_from(keys))
         key = keys.c.oldest
         page = await KeysetOrder("reports_oldest", key, key, descending=False).page(
-            session, select(keys.c.kind, keys.c.subject_id), selector, page_size=page_size, total=total or 0
+            session, select(keys.c.kind, keys.c.subject_id), selector, page_size=page_size
         )
         grouped: dict[tuple[ReportKind, int], list[CatalogueReport]] = {key: [] for key in page.items}
         if grouped:

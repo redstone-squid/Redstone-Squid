@@ -93,8 +93,7 @@ class PostgresReviewArchive:
                 raise NotFoundError
         if item is not None:
             query = query.where(order.id == item)
-        total = await session.scalar(select(func.count()).select_from(query.subquery()))
-        page = await order.page(session, query, selector, page_size=page_size, total=total or 0)
+        page = await order.page(session, query, selector, page_size=page_size)
         rows = [row if isinstance(row, tuple) else (row,) for row in page.items]
         people: set[int] = set()
         for row, *_ in rows:

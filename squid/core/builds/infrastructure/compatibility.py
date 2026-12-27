@@ -101,7 +101,6 @@ class PostgresVersionReportRepository:
             .subquery()
         )
         session = self._active_session()
-        total = await session.scalar(select(func.count()).select_from(groups))
         key = groups.c.oldest
         page = await KeysetOrder("versions_oldest", key, key, descending=False).page(
             session,
@@ -110,7 +109,7 @@ class PostgresVersionReportRepository:
             ),
             selector,
             page_size=page_size,
-            total=total or 0,
+            count=select(func.count()).select_from(groups),
         )
         items = tuple(PendingVersionResults(b, v.name, w, f) for b, v, w, f in page.items)
         return page.with_items(items)
