@@ -1,8 +1,11 @@
 """Portable emoji metadata shared by forms, primitives, scenes, and renderers."""
 
+import re
 from dataclasses import dataclass
 
 __all__ = ["Emoji", "EmojiLike", "emoji_label", "normalize_emoji"]
+
+_CUSTOM_EMOJI = re.compile(r"<(?P<animated>a?):(?P<name>\w+):(?P<id>\d+)>")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,8 +37,13 @@ type EmojiLike = str | Emoji
 
 
 def normalize_emoji(value: EmojiLike | None) -> Emoji | None:
-    """Normalize shorthand Unicode emoji to the public metadata value."""
-    return Emoji(value) if isinstance(value, str) else value
+    """Read a Unicode emoji, or a custom one written like `<:squid:123>`, as metadata."""
+    if not isinstance(value, str):
+        return value
+    match = _CUSTOM_EMOJI.fullmatch(value)
+    if match is None:
+        return Emoji(value)
+    return Emoji(match["name"], int(match["id"]), bool(match["animated"]))
 
 
 def emoji_label(label: str, emoji: EmojiLike | None, *, limit: int | None = None) -> str:
