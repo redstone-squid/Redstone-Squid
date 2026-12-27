@@ -242,16 +242,18 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
 
     async def choose(self, event: ChoiceEvent) -> None:
         """Open the item chosen from a menu."""
-        await self.controls.choose(event)
-        self._entered()
+        if self.controls.current:
+            await self.controls.choose(event)
+            self._entered()
 
     def open(self, key: str) -> PressHandler:
         """Bind a custom row to the item it shows."""
         opening = self.controls.open(key)
 
         async def open_item(event: PressEvent) -> None:
-            await opening(event)
-            self._entered()
+            if self.controls.current:
+                await opening(event)
+                self._entered()
 
         return open_item
 
@@ -314,9 +316,10 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
 
     def _step(self, move: PressHandler) -> PressHandler:
         async def step(event: PressEvent) -> None:
-            await move(event)
-            # The item changed, so anything opened inside the previous one is gone.
-            self._entered()
+            if self.controls.current:
+                await move(event)
+                # The item changed, so anything opened inside the previous one is gone.
+                self._entered()
 
         return step
 
