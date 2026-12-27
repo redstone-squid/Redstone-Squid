@@ -232,7 +232,8 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     )
                 ),
                 tree.literal(sequence.suffix),
-                *((tree.literal("\n"), *sequence.notice) if sequence.notice else ()),
+                *((tree.literal("\n"),) if items and sequence.notice else ()),
+                *sequence.notice,
             )
             value = self._spans(identity, nodes)
             # A menu of 100 valid options can exceed a single section. Split only between rows.

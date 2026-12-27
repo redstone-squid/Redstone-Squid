@@ -456,13 +456,18 @@ def _metric_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.M
     context = scope.context
     label = Text(value.label).document(context.localization).nodes
     rendered = f"{value.value}{' ' + value.unit if value.unit is not None else ''}"
+    named = any(tree.plain(node).strip() for node in label)
     nodes = (
-        tree.Node("strong", children=(*label, tree.literal(":")), tag="strong", markup="**"),
-        tree.literal(" " + rendered),
+        (
+            tree.Node("strong", children=(*label, tree.literal(":")), tag="strong", markup="**"),
+            tree.literal(" " + rendered),
+        )
+        if named
+        else (tree.literal(rendered),)
     )
     return (
         RealizationOffer[RenderTargetT, Realization](
-            occurrence, "metric", MetricRealization(nodes, label=label, value=rendered)
+            occurrence, "metric", MetricRealization(nodes, label=label if named else (), value=rendered)
         ),
     )
 

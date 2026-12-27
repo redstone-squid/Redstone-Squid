@@ -325,7 +325,7 @@ class _HtmlEvaluation[RenderTargetT]:
                     tree.literal(sequence.suffix),
                 )
                 return (
-                    paragraph(rendered),
+                    *((paragraph(rendered),) if sequence.items or not sequence.notice else ()),
                     *((paragraph(sequence.notice),) if sequence.notice else ()),
                     *self._visit_all(part.children),
                 )
@@ -355,7 +355,7 @@ class _HtmlEvaluation[RenderTargetT]:
                     ),
                 )
                 return (scene.HtmlElement(scene.HtmlTag.LABEL, (caption, bar)),)
-            case MetricRealization() as metric:
+            case MetricRealization() as metric if metric.label:
                 return (
                     scene.HtmlElement(
                         scene.HtmlTag.DL,
