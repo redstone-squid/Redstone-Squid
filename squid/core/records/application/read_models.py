@@ -61,15 +61,17 @@ class RecordPage[ItemT](Page[ItemT]):
 
     `start` is the zero-based position of the first item and `pages` the number of pages at this
     page size; both are None for cursor pages. Grouped pages hold whole groups, so their sizes
-    vary around the page size and `start` may differ from the offset requested.
+    vary around the page size and `start` may differ from the offset requested. `spans` lists each
+    series' records that cover many sizes, by series ID.
     """
 
     start: int | None = None
     pages: int | None = None
+    spans: Mapping[int, tuple[SpanRecordLink, ...]] = field(default_factory=dict)
 
     @override
     def with_items[T](self, items: Iterable[T]) -> RecordPage[T]:
-        return RecordPage(tuple(items), self.total, self.next, self.prev, self.start, self.pages)
+        return RecordPage(tuple(items), self.total, self.next, self.prev, self.start, self.pages, self.spans)
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +201,18 @@ class RecordListFilters:
             or self.restriction_slugs
             or self.restriction_match is SetMatchMode.EXACT
             or self.creator_name_ids
+        )
+
+    @property
+    def narrows_holders(self) -> bool:
+        """Whether a filter depends on a record's result rather than on its category or criterion."""
+        return bool(
+            self.record_ids
+            or self.statuses
+            or self.tag_ids
+            or self.tag_slugs
+            or self.creator_name_ids
+            or self.measurements
         )
 
 

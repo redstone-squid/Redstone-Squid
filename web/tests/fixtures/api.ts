@@ -465,7 +465,15 @@ function buildPage(url: URL): BuildsListResponse {
 
 function recordPage(url: URL): RecordsListResponse {
   if (url.searchParams.get("page_size") === "3")
-    return { items: records, total: records.length, next: null, prev: null, start: 0, pages: 1 };
+    return {
+      items: records,
+      total: records.length,
+      next: null,
+      prev: null,
+      start: 0,
+      pages: 1,
+      spans: {},
+    };
   if (url.searchParams.get("offset") === "20") {
     return {
       items: [records[1]],
@@ -474,6 +482,7 @@ function recordPage(url: URL): RecordsListResponse {
       prev: { offset: 0, cursor: null },
       start: 1,
       pages: 2,
+      spans: {},
     };
   }
   return {
@@ -483,6 +492,7 @@ function recordPage(url: URL): RecordsListResponse {
     prev: null,
     start: 0,
     pages: 2,
+    spans: {},
   };
 }
 
@@ -570,7 +580,7 @@ function catalogueRecords(url: URL): PublicRecordSummary[] {
 function groupedRecordPage(url: URL): RecordsListResponse {
   if (url.searchParams.get("opening")?.startsWith("nxnx1, ")) {
     const items = showcaseRecords(url);
-    return { items, total: items.length, next: null, prev: null, start: 0, pages: 1 };
+    return { items, total: items.length, next: null, prev: null, start: 0, pages: 1, spans: {} };
   }
   const criteria = url.searchParams.getAll("criterion");
   const matching = catalogueRecords(url).filter(
@@ -584,6 +594,7 @@ function groupedRecordPage(url: URL): RecordsListResponse {
     prev: offset > 0 ? { offset: 0, cursor: null } : null,
     start: offset,
     pages: matching.length > 0 ? 1 : 0,
+    spans: {},
   };
 }
 

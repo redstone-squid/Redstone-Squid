@@ -36052,7 +36052,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord; inside one, smaller sizes come first, then criteria in order.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord; inside one, smaller sizes come first, then criteria in order. Grouped by series,\n`spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -83618,6 +83618,15 @@
                 "type": "null"
               }
             ]
+          },
+          "spans": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SpanRecordLink"
+              },
+              "type": "array"
+            },
+            "type": "object"
           }
         },
         "type": "object",
@@ -83626,6 +83635,7 @@
           "next",
           "pages",
           "prev",
+          "spans",
           "start",
           "total"
         ],

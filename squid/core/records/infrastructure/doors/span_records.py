@@ -1,12 +1,11 @@
 """Publish and read door records that cover many openings."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from sqlalchemy import Select, delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.span_records import StoredSpanRecord
@@ -18,7 +17,7 @@ from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.models import DoorRegionQuery, DoorSpanHolder, DoorSpanRecord
 from squid.core.versions.models import Version
 
-_NARROWEST_FIRST = (SpanShape.HEIGHT, SpanShape.WIDTH, SpanShape.SQUARE, SpanShape.ANY)
+_DISPLAY_ORDER = (SpanShape.HEIGHT, SpanShape.WIDTH, SpanShape.SQUARE, SpanShape.ANY)
 
 
 class PostgresSpanRecords:
@@ -29,12 +28,19 @@ class PostgresSpanRecords:
         row = (await self._active_session().execute(self._rows().where(DoorSpanRecord.id == record_id))).one_or_none()
         return None if row is None else _stored(*row)
 
-    async def covering(self, query: DoorRecordQuery, opening: Opening) -> tuple[StoredSpanRecord, ...]:
+    async def current(self, queries: Iterable[DoorRecordQuery]) -> tuple[StoredSpanRecord, ...]:
+        keys = {query.key for query in queries}
+        if not keys:
+            return ()
         rows = await self._active_session().execute(
-            self._rows().where(DoorRegionQuery.identity_key == query.key, ~DoorSpanRecord.retired)
+            self._rows().where(DoorRegionQuery.identity_key.in_(keys), ~DoorSpanRecord.retired)
         )
-        records = [record for row in rows if (record := _stored(*row)).span.contains(opening)]
-        return tuple(sorted(records, key=lambda record: _NARROWEST_FIRST.index(record.span.shape)))
+        return tuple(
+            sorted(
+                (_stored(*row) for row in rows),
+                key=lambda record: (_DISPLAY_ORDER.index(record.span.shape), record.span.size or 0, record.span.depth),
+            )
+        )
 
     async def publish(
         self, computed: Mapping[int, Sequence[ComputedDoorSpan]], versions: Mapping[int, int | None]

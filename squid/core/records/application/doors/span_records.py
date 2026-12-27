@@ -1,10 +1,10 @@
 """Stored door records that cover many openings, and the port that reads them."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -39,6 +39,6 @@ class StoredSpanRecord:
 class SpanRecordReader(Protocol):
     async def get(self, record_id: int) -> StoredSpanRecord | None: ...
 
-    async def covering(self, query: DoorRecordQuery, opening: Opening) -> tuple[StoredSpanRecord, ...]:
-        """The query's current records that include `opening`, narrowest first."""
+    async def current(self, queries: Iterable[DoorRecordQuery]) -> tuple[StoredSpanRecord, ...]:
+        """The queries' current records: by height, by width, squares, then any size."""
         ...

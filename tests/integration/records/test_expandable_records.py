@@ -10,12 +10,13 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, UserActor, WorkerActor
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import Door
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.queries import PublicRecordQueryService
+from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
@@ -94,6 +95,12 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     assert detail is not None
     (link,) = detail.spans
     assert link.catalogue_name.inline == "Smallest 3 high Door"
+    page = await records.list_page(group_by=RecordGrouping.SERIES)
+    assert page.spans == {page.items[0].series_id: (link,)}
+    for opening, listed in (("6x3", True), ("3x6", False)):
+        filters = RecordListFilters(door_opening=DoorOpeningFilter.parse(opening))
+        page = await records.list_page(group_by=RecordGrouping.SERIES, filters=filters)
+        assert bool(page.spans) is listed
     span = await records.span(link.record_id)
     assert span is not None
     assert [build.id for build in span.openings.builds] == [family_id]

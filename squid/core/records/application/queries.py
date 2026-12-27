@@ -1,11 +1,13 @@
 """Public catalogue queries for published and retired records."""
 
+from collections import defaultdict
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Self
 
 from squid.core.builds.application.queries import PublicBuildMention
+from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.errors import DataIntegrityError
@@ -131,9 +133,12 @@ class PublicRecordQueryService:
 
         async def load() -> RecordPage[ListedResult]:
             async with self._uow_factory() as uow:
-                return await uow.record_queries.list_published_records(
+                page = await uow.record_queries.list_published_records(
                     selector=selector, sort=sort, filters=filters, page_size=page_size, group_by=group_by
                 )
+                if group_by is not RecordGrouping.SERIES or filters.query or filters.narrows_holders:
+                    return page
+                return replace(page, spans=await _series_spans(uow, page.items, filters))
 
         if filters.query or filters.record_ids:
             page = await load()
@@ -263,8 +268,9 @@ class PublicRecordQueryService:
                     regions = published.result
                 spans = tuple(
                     record
-                    for record in await uow.record_spans.covering(query, door.opening)
-                    if (record.release and record.release.version_id) == result.version_id
+                    for record in await uow.record_spans.current((query,))
+                    if record.span.contains(door.opening)
+                    and (record.release and record.release.version_id) == result.version_id
                 )
         outcome = result.outcome
         named_ids = tuple(
@@ -337,6 +343,36 @@ async def _category_search(
 ) -> tuple[CategorySearch | None, tuple[TagLink, ...]]:
     slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
     return identity.search(slugs), links
+
+
+async def _series_spans(
+    uow: PublicRecordUnitOfWork, listed: Sequence[ListedResult], filters: RecordListFilters
+) -> dict[int, tuple[SpanRecordLink, ...]]:
+    """Find the records over many sizes of each listed series of smallest doors.
+
+    With an opening filter, keep those that include an opening the page lists.
+    """
+    series: dict[str, tuple[DoorRecordQuery, int, int | None]] = {}
+    openings: dict[int, set[Opening]] = defaultdict(set)
+    for item in listed:
+        result = item.result
+        if result.criterion is not RecordCriterion.SMALLEST:
+            continue
+        query = DoorRecordQuery.comparing(result.category, result.version_id)
+        door = door_category_lookup(result.category)
+        if query is None or door is None:
+            continue
+        series[query.key] = query, item.series_id, result.version_id
+        openings[item.series_id].add(door.opening)
+    links: dict[int, list[SpanRecordLink]] = defaultdict(list)
+    for record in await uow.record_spans.current(query for query, _, _ in series.values()):
+        _, series_id, version_id = series[record.query.key]
+        if (record.release and record.release.version_id) != version_id:
+            continue
+        if filters.door_opening.expression and not any(map(record.span.contains, openings[series_id])):
+            continue
+        links[series_id].append(SpanRecordLink(record.id, record.display_name(), record.span))
+    return {series_id: tuple(found) for series_id, found in links.items()}
 
 
 @dataclass(frozen=True, slots=True)

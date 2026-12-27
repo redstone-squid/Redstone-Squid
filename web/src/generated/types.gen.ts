@@ -4701,6 +4701,9 @@ export type RecordListPage = {
     prev: PageAnchor | null;
     start: number | null;
     pages: number | null;
+    spans: {
+        [key: string]: Array<SpanRecordLink>;
+    };
 };
 
 /**

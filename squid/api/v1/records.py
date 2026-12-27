@@ -69,6 +69,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordReleaseAlias,
     RecordVariants,
+    SpanRecordLink,
 )
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -90,7 +91,8 @@ class RecordListPage:
     """One page of records.
 
     `start` is the zero-based position of the first item and `pages` the number of pages at this
-    page size; both are null for cursor pages.
+    page size; both are null for cursor pages. `spans` maps a series ID to its records that cover
+    many sizes.
     """
 
     items: list[PublicRecordSummary]
@@ -99,6 +101,7 @@ class RecordListPage:
     prev: PageAnchor | None
     start: int | None
     pages: int | None
+    spans: dict[int, tuple[SpanRecordLink, ...]]
 
 
 def record_filters(
@@ -317,7 +320,9 @@ async def list_records(
 
     With group_by, a group goes on the page its first record falls in, so a page holds about
     page_size records and `start` says where it begins. Groups follow the sort by their first
-    record; inside one, smaller sizes come first, then criteria in order.
+    record; inside one, smaller sizes come first, then criteria in order. Grouped by series,
+    `spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,
+    unless a filter depends on the holders.
     """
     if group_by is not None and cursor is not None:
         msg = "group_by and cursor cannot be combined"
@@ -343,6 +348,7 @@ async def list_records(
         None if page.prev is None else PageAnchor.from_domain(page.prev),
         page.start,
         page.pages,
+        dict(page.spans),
     )
 
 

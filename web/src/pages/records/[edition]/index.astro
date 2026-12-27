@@ -89,6 +89,7 @@ const NO_RECORDS: RecordListPage = {
   prev: null,
   start: 0,
   pages: 0,
+  spans: {},
 };
 const loadListing = () =>
   loadPage().catch((caught: unknown) => {
