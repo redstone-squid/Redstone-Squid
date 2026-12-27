@@ -64,7 +64,7 @@
       const count = results?.counts?.[value];
       return {
         label: scopeLabels[value](),
-        href: nav.update({ scope: value === "all" ? null : value, page: null }),
+        href: nav.update({ type: value === "all" ? null : value, page: null }),
         current: value === scope,
         count: count == null ? undefined : m.searchCount({ count }),
       };
@@ -116,7 +116,7 @@
             >
               {#snippet actions()}
                 {#if scope !== "all"}
-                  <Button href={nav.update({ scope: null, page: null })}
+                  <Button href={nav.update({ type: null, page: null })}
                     >{m.searchEverything()}</Button
                   >
                 {/if}

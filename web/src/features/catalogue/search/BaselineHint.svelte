@@ -30,7 +30,7 @@
     searchRoute.at(url).link(searchRoute, {
       query: {
         q: query === "" ? filter : `${query} ${filter}`,
-        scope: scope === "all" ? null : scope,
+        type: scope === "all" ? null : scope,
       },
     });
 </script>

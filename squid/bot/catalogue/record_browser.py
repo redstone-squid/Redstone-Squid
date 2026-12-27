@@ -111,7 +111,12 @@ def record_browser(
                 ui.actions(
                     history_action(record.record_id, record.release),
                     follow_control(
-                        SubscriptionTarget(SubscriptionKind.RECORD, record_id=record.record_id, record_scope=scope)
+                        SubscriptionTarget(
+                            SubscriptionKind.RECORD,
+                            record_id=record.record_id,
+                            # Follows name a release by ID, but saved filters by number.
+                            record_scope=str(record.release.version_id) if record.release and "." in scope else scope,
+                        )
                     ),
                     key="record-follow",
                     overflow="menu",

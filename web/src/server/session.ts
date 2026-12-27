@@ -9,7 +9,7 @@ type Context = Pick<APIContext, "cookies" | "locals">;
 
 /** The sign-in page, returning to `back` (a localized path) afterwards. */
 export function signInHref(back: string): string {
-  return signInRoute.href({ query: { redirect_to: back } });
+  return signInRoute.href({ query: { return: back } });
 }
 
 /**
@@ -75,7 +75,7 @@ export async function signOut(context: Context): Promise<void> {
 }
 
 /**
- * A `redirect_to` or `return` value as a path on this site, or the localized home page.
+ * A `return` value as a path on this site, or the localized home page.
  * Anything a browser would take to another origin is refused so sign-in cannot become an open
  * redirect: `//evil.example`, `/\evil.example`, and `/.//evil.example`, whose path resolves
  * to `//evil.example`.

@@ -1,5 +1,6 @@
 // The header search, and the on-demand parts of site navigation.
 import type { Destination } from "@/ui/lib/hotkeys";
+import { OUTCOME_FIELDS } from "@/navigation/outcome";
 import { isPlainClick, isThisPage } from "@/ui/lib/navigation";
 
 const { quickSearchProps, shortcuts } = document.body.dataset;
@@ -144,8 +145,17 @@ if (shortcuts !== "off")
 let followingLists = false;
 let controls: HTMLElement | null = null;
 
+/** Drop a form's outcome from the address once the page shows it. */
+function forgetOutcome(): void {
+  const url = new URL(location.href);
+  if (!OUTCOME_FIELDS.some((field) => url.searchParams.has(field))) return;
+  for (const field of OUTCOME_FIELDS) url.searchParams.delete(field);
+  history.replaceState(history.state, "", url);
+}
+
 /** A swap can introduce a listing or replace its controls, while leaving other regions intact. */
 function prepareContent(): void {
+  forgetOutcome();
   const position = document.querySelector<HTMLElement>("[data-list-position]");
   if (!followingLists && (position !== null || document.querySelector("[data-list]") !== null)) {
     followingLists = true;

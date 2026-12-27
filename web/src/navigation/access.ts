@@ -41,7 +41,7 @@ export const accessPermissionRoute = defineDynamicRoute("/admin/access/permissio
 /** The `scope` of a rule that is not limited to a server. */
 export const EVERYWHERE = "everywhere";
 
-/** Fields a link can fill in. `from` is the page to return to. */
+/** Fields a link can fill in. `return` is the page to return to. */
 export const accessChangeRoute = defineRoute("/admin/access/change", {
   kind: oneOf(CHANGE_KINDS),
   subject: text,
@@ -50,7 +50,7 @@ export const accessChangeRoute = defineRoute("/admin/access/change", {
   pattern: text,
   effect: oneOf(["allow", "deny"]),
   scope: text,
-  from: text,
+  return: text,
 });
 
 type SubjectIdentity =

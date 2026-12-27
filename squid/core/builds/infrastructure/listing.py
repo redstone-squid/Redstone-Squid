@@ -62,6 +62,13 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .where(BuildCompatibleVersion.build_id == Build.id, BuildCompatibleVersion.version_id.in_(versions))
             .exists()
         )
+    if filters.version is not None:
+        statement = statement.where(
+            select(BuildCompatibleVersion.build_id)
+            .join(Version, Version.id == BuildCompatibleVersion.version_id)
+            .where(BuildCompatibleVersion.build_id == Build.id, Version.numbered(filters.version, filters.edition))
+            .exists()
+        )
     # A name and an account must describe the same credit. Each required name
     # or account can use a different credit to satisfy its own group.
     creator_mode = MatchMode.ANY if filters.creator_match == SetMatchMode.ANY else MatchMode.ALL

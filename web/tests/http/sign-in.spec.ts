@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("a signed-in visitor skips sign-in", async ({ request }) => {
   const cookies = { Cookie: "__Host-squid_session=member; squid_csrf=fixture-csrf" };
-  const signIn = await request.get("/sign-in?redirect_to=/builds", {
+  const signIn = await request.get("/sign-in?return=/builds", {
     headers: cookies,
     maxRedirects: 0,
   });

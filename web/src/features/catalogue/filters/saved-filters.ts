@@ -1,7 +1,10 @@
 import type { SavedFilterDetail } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { lowercase } from "@/navigation/query";
 import { unprefixedPath } from "@/locales/locale";
 import {
+  API_SORTS,
+  BUILD_SORTS,
   buildsRoute,
   readBuildsState,
   type BuildsState,
@@ -51,8 +54,8 @@ export function buildsFilter(state: BuildsState): BuildsFilter {
     q: state.q,
     kind: state.kind,
     edition: state.edition ?? null,
-    version_id: state.version ?? null,
-    sort: state.sort,
+    version: state.version ?? null,
+    sort: API_SORTS[state.sort],
   };
 }
 
@@ -65,7 +68,7 @@ export function recordsFilter(state: RecordsState): RecordsFilter {
     edition: state.edition,
     version: state.scope,
     record_criteria: state.criteria,
-    view: state.view,
+    view: state.view === "table" ? "grid" : "series",
     sort: "catalogue",
   };
 }
@@ -95,8 +98,8 @@ export function listingHref(filter: ListingFilter): string {
   const shared = {
     q: unless(filter.q, ""),
     opening: unless(filter.opening, ""),
-    door_type: filter.door_orientation,
-    direction: filter.extender_direction,
+    door_type: filter.door_orientation === null ? null : lowercase(filter.door_orientation),
+    direction: filter.extender_direction === null ? null : lowercase(filter.extender_direction),
     pattern: filter.patterns.toSorted(),
     pattern_match: filter.pattern_match === "any" ? null : filter.pattern_match,
     restriction: restrictions,
@@ -110,10 +113,10 @@ export function listingHref(filter: ListingFilter): string {
     return buildsRoute.href({
       query: {
         kind: filter.kind,
-        edition: filter.edition,
-        version: filter.version_id,
+        edition: filter.edition === null ? null : lowercase(filter.edition),
+        version: filter.version,
         ...shared,
-        sort: unless(filter.sort, "newest"),
+        sort: buildSort(filter.sort),
       },
     });
   const kind = filter.kind ?? "all";
@@ -124,17 +127,21 @@ export function listingHref(filter: ListingFilter): string {
   return recordsRoute(filter.edition).href({
     query: {
       kind: unless(kind, "door"),
-      scope: unless(filter.version, "all_time"),
+      version: unless(filter.version, "all_time"),
       ...shared,
       ...restrictionQuery(
         { restrictions, restrictionMatch: filter.restriction_match },
         { q: filter.q, creators: shared.creator, tags: filter.tags },
       ),
-      view: series || kind === "all" ? null : "grid",
+      view: series || kind === "all" ? null : "table",
       criterion: series ? (criteria[0] === "smallest" ? null : criteria.slice(0, 1)) : criteria,
     },
   });
 }
+
+/** The page's own orders; newest first is its default. */
+const buildSort = (sort: BuildsFilter["sort"]) =>
+  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", "newest");
 
 /** Whether the listing is as it first opens, leaving nothing worth saving. */
 export const isUnfiltered = (filter: ListingFilter): boolean =>

@@ -40,21 +40,21 @@ async def test_saved_filters_keep_one_default_through_edits_and_a_merge(
 
     path = "/accounts/me/saved-filters"
 
-    async def saved(http: httpx.AsyncClient) -> dict[str, tuple[int | None, bool]]:
+    async def saved(http: httpx.AsyncClient) -> dict[str, tuple[str | None, bool]]:
         rows = (await http.get(path)).json()
-        return {row["name"]: (row["filter"]["version_id"], row["is_default"]) for row in rows}
+        return {row["name"]: (row["filter"]["version"], row["is_default"]) for row in rows}
 
-    async def save(http: httpx.AsyncClient, name: str, version: int | None, *, is_default: bool) -> str:
-        body = {"name": name, "is_default": is_default, "filter": {"listing": "builds", "version_id": version}}
+    async def save(http: httpx.AsyncClient, name: str, version: str, *, is_default: bool) -> str:
+        body = {"name": name, "is_default": is_default, "filter": {"listing": "builds", "version": version}}
         result = await http.post(path, json=body)
         assert result.status_code == 201, result.text
         return result.json()["id"]
 
     async with client(owner) as mine, client(other) as theirs:
-        doors = await save(mine, "Doors", 1, is_default=True)
-        small = await save(mine, "Small", 3, is_default=True)
-        assert await save(mine, "Doors", 2, is_default=False) == doors
-        assert await saved(mine) == {"Doors": (2, False), "Small": (3, True)}
+        doors = await save(mine, "Doors", "1.21.1", is_default=True)
+        small = await save(mine, "Small", "1.21.3", is_default=True)
+        assert await save(mine, "Doors", "1.21.2", is_default=False) == doors
+        assert await saved(mine) == {"Doors": ("1.21.2", False), "Small": ("1.21.3", True)}
 
         unreadable = {"name": "Typo", "filter": {"listing": "builds", "opening": "banana"}}
         assert (await mine.post(path, json=unreadable)).status_code == 400
@@ -63,15 +63,15 @@ async def test_saved_filters_keep_one_default_through_edits_and_a_merge(
         assert (await theirs.delete(f"{path}/{small}")).status_code == 204
         assert (await mine.put(f"{path}/{doors}", json={"name": "Doors", "is_default": True})).status_code == 200
 
-        await save(theirs, "Doors", 4, is_default=False)
-        await save(theirs, "Extenders", 5, is_default=True)
+        await save(theirs, "Doors", "1.21.4", is_default=False)
+        await save(theirs, "Extenders", "1.21.5", is_default=True)
         async with factory() as uow:
             await uow.accounts.merge(surviving_account_id=owner.id, absorbed_account_id=other.id)
             await uow.commit()
         assert await saved(mine) == {
-            "Doors": (2, True),
-            "Extenders": (5, False),
-            "Small": (3, False),
+            "Doors": ("1.21.2", True),
+            "Extenders": ("1.21.5", False),
+            "Small": ("1.21.3", False),
         }
         assert (await mine.delete(f"{path}/{small}")).status_code == 204
         assert set(await saved(mine)) == {"Doors", "Extenders"}

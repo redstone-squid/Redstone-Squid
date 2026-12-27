@@ -72,8 +72,8 @@ export async function loadReviewQueue(context: Context) {
   const state = readReviewState(context.url.searchParams);
   const navigation = reviewRoute.at(context.url);
 
-  const { manage, build, view, item } = reviewRoute.read(context.url);
-  const history = view !== undefined;
+  const { manage, build, status, item } = reviewRoute.read(context.url);
+  const history = status !== undefined;
   if (history && context.request.method === "POST") throw new ApiError(405);
 
   // A failed decision renders the queue again with the reason, under the API's status.
@@ -94,8 +94,8 @@ export async function loadReviewQueue(context: Context) {
   if (
     history &&
     (tab === "attention" ||
-      (view === "waiting" && tab !== "cases") ||
-      (view !== "waiting" && view !== "history" && tab !== "tags"))
+      (status === "waiting" && tab !== "cases") ||
+      (status !== "waiting" && status !== "history" && tab !== "tags"))
   )
     throw new ApiError(404);
   const address = readPageAddress(context.url.searchParams, tab === "issues" && !history ? 1 : 20);
@@ -104,7 +104,13 @@ export async function loadReviewQueue(context: Context) {
     return context.redirect(navigation.update({ build: null, page: issue.position }), 303);
   }
   const [listing, manifest, choices, management] = await Promise.all([
-    loadListing(client, headers, { tab, address, view, item, unvoted: !history && state.unvoted }),
+    loadListing(client, headers, {
+      tab,
+      address,
+      status,
+      item,
+      unvoted: !history && state.unvoted,
+    }),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
     !history && tab === "tags" ? loadTagChoices(context) : null,
     !history && tab === "tags" && manage !== undefined
@@ -138,7 +144,7 @@ export async function loadReviewQueue(context: Context) {
     listing,
     pagination,
     history,
-    view,
+    status,
     item,
     unvoted: !history && state.unvoted,
     filterHref: (unvoted: boolean) =>
@@ -170,7 +176,7 @@ type ListingQuery = {
   tab: ReviewTab;
   address: Address;
   /** A past view of the tab, such as its history; absent for the open queue. */
-  view?: ReturnType<typeof reviewRoute.read>["view"];
+  status?: ReturnType<typeof reviewRoute.read>["status"];
   /** Only this item's history. */
   item?: number;
   unvoted: boolean;
@@ -179,17 +185,17 @@ type ListingQuery = {
 async function loadListing(
   client: Client,
   headers: { Cookie: string },
-  { tab, address, view, item, unvoted }: ListingQuery,
+  { tab, address, status, item, unvoted }: ListingQuery,
 ): Promise<ReviewListing> {
-  const history = view !== undefined;
-  if (tab === "tags" && view !== undefined && view !== "history" && view !== "waiting") {
+  const history = status !== undefined;
+  if (tab === "tags" && status !== undefined && status !== "history" && status !== "waiting") {
     return {
       tab: "proposals",
       ...(await load(
         tagProposalsList({
           client,
           headers,
-          query: { ...address, status: view, sort: "newest" },
+          query: { ...address, status, sort: "newest" },
         }),
       )),
     };
@@ -202,7 +208,7 @@ async function loadListing(
           client,
           headers,
           path: { queue_key: tab },
-          query: { ...address, item, waiting: view === "waiting" },
+          query: { ...address, item, waiting: status === "waiting" },
         }),
       )),
     };

@@ -1,5 +1,13 @@
 import type { BuildKind, CategorySearch, SetMatchMode } from "@/generated/types.gen";
-import { type QueryState, integer, oneOf, repeated, trimmedText } from "@/navigation/query";
+import {
+  type QueryState,
+  fromLowercase,
+  integer,
+  lowercase,
+  oneOf,
+  repeated,
+  trimmedText,
+} from "@/navigation/query";
 
 /** Build kinds in tab order. */
 export const BUILD_KINDS = [
@@ -99,8 +107,8 @@ export function hasFilters(state: CatalogueFilters): boolean {
 const filters = {
   ...boundFields,
   opening: trimmedText,
-  door_type: oneOf(DOOR_TYPES),
-  direction: oneOf(EXTENDER_DIRECTIONS),
+  door_type: oneOf(DOOR_TYPES.map(lowercase)),
+  direction: oneOf(EXTENDER_DIRECTIONS.map(lowercase)),
   pattern: repeated,
   pattern_match: oneOf(["all", "exact"]),
   restriction: repeated,
@@ -134,8 +142,9 @@ export function readCatalogueFilters(
   return {
     measurements,
     opening: kind === "door" ? query.opening : "",
-    doorType: kind === "door" ? (query.door_type ?? null) : null,
-    direction: kind === "extender" ? (query.direction ?? null) : null,
+    doorType: kind === "door" ? (fromLowercase(DOOR_TYPES, query.door_type) ?? null) : null,
+    direction:
+      kind === "extender" ? (fromLowercase(EXTENDER_DIRECTIONS, query.direction) ?? null) : null,
     patterns: [...new Set(query.pattern)],
     patternMatch: query.pattern_match ?? "any",
     restrictions: [...new Set(query.restriction)],

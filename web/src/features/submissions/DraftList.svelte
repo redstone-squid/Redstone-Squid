@@ -52,10 +52,10 @@
     closeLabel={m.draftClose()}
     pendingLabel={m.draftDiscarding()}
     fallbackHref={myBuildsRoute.href({
-      query: { confirm: draft.id, drafts: draftPage },
+      query: { confirm: draft.id, drafts_page: draftPage },
       fragment: `draft-${draft.id}`,
     })}
-    cancelHref={myBuildsRoute.href({ query: { drafts: draftPage } })}
+    cancelHref={myBuildsRoute.href({ query: { drafts_page: draftPage } })}
     confirming={confirming === draft.id}
   />
 {/snippet}

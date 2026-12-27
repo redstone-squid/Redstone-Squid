@@ -4,7 +4,7 @@
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Table from "@lucide/svelte/icons/table";
   import type { ComponentProps, Snippet } from "svelte";
-  import type { BuildListSort, PublicBuildSummary } from "@/generated/types.gen";
+  import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { buildKindLabel } from "@/locales/vocabulary.gen";
   import { oneOf } from "@/navigation/query";
@@ -17,7 +17,13 @@
   import ResultsToolbar from "@/ui/patterns/ResultsToolbar.svelte";
   import BuildCard from "./BuildCard.svelte";
   import BuildTable from "./BuildTable.svelte";
-  import { BUILD_SORTS, buildsFields, type BuildsState, type BuildView } from "./builds-route";
+  import {
+    BUILD_SORTS,
+    buildsFields,
+    type BuildSort,
+    type BuildsState,
+    type BuildView,
+  } from "./builds-route";
   import {
     BUILD_KINDS,
     hasFilters,
@@ -81,12 +87,12 @@
   const sortLabels = {
     newest: m.buildsSortNewest,
     oldest: m.buildsSortOldest,
-    fastest_open: m.buildsSortFastest,
-    smallest_volume: m.buildsSortSmallest,
+    fastest: m.buildsSortFastest,
+    smallest: m.buildsSortSmallest,
     updated: m.buildsSortUpdated,
     title: m.buildsSortTitle,
     id: m.buildsSortId,
-  } satisfies Record<BuildListSort, () => string>;
+  } satisfies Record<BuildSort, () => string>;
   const sort = $derived({
     label: m.buildsSort(),
     current: m.buildsSortCurrent({ order: sortLabels[state.sort]() }),

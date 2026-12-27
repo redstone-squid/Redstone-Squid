@@ -53,8 +53,8 @@ const views = [
     ? [
         {
           label: m.reviewWaitingAuthor(),
-          href: reviewRoute.href({ query: { tab, view: "waiting" } }),
-          current: page.view === "waiting",
+          href: reviewRoute.href({ query: { tab, status: "waiting" } }),
+          current: page.status === "waiting",
         },
       ]
     : []),
@@ -65,18 +65,18 @@ const views = [
         : tab === "issues" || tab === "tags"
           ? m.reviewRecentActions()
           : m.reviewHistory(),
-    href: reviewRoute.href({ query: { tab, view: "history" } }),
-    current: page.view === "history" && !page.item,
+    href: reviewRoute.href({ query: { tab, status: "history" } }),
+    current: page.status === "history" && !page.item,
   },
   ...(tab === "tags"
-    ? (["approved", "rejected", "archived"] as const).map((view) => ({
+    ? (["approved", "rejected", "archived"] as const).map((status) => ({
         label: {
           approved: m.creatorClaimApproved,
           rejected: m.creatorClaimRejected,
           archived: m.reviewArchived,
-        }[view](),
-        href: reviewRoute.href({ query: { tab, view } }),
-        current: view === page.view,
+        }[status](),
+        href: reviewRoute.href({ query: { tab, status } }),
+        current: status === page.status,
       }))
     : []),
 ];

@@ -67,7 +67,7 @@ const from = Astro.locals.requestedPath;
         <Button
           slot="actions"
           size="sm"
-          href={accessChangeRoute.href({ query: { kind: "grant", pattern: name, from } })}
+          href={accessChangeRoute.href({ query: { kind: "grant", pattern: name, return: from } })}
           data-form-dialog
         >
           {m.accessAllow()}

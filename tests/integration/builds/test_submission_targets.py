@@ -674,7 +674,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
 
     async with repository() as uow:
         (saved,) = (await uow.build_queries.list_page(statuses=frozenset({BuildStatus.PENDING}), page_size=2)).items
-        compatible = await uow.versions.add(MinecraftVersion("Java", 1, 21, 1))
+        await uow.versions.add(MinecraftVersion("Java", 1, 21, 1))
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 2), breaks_compatibility=True)
         await uow.versions.add(MinecraftVersion("Java", 1, 21, 3))
         await uow.commit()
@@ -692,7 +692,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
         page = await uow.build_queries.list_page(
             page_size=10,
             statuses=frozenset({BuildStatus.PENDING}),
-            filters=BuildListFilters(version_ids=(compatible.id,)),
+            filters=BuildListFilters(version="1.21.1", edition="Java"),
         )
         assert [item.id for item in page.items] == [saved.id]
 

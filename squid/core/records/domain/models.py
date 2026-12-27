@@ -82,7 +82,9 @@ class RecordRelease:
 RELEASE_KEY = re.compile(
     r"[1-9][0-9]{0,3}|[12][0-9]{4}|3[01][0-9]{3}|32[0-6][0-9]{2}|327[0-5][0-9]|3276[0-7]",
 )
-"""A version scope key naming a release by ID, without leading zeros; other keys are aliases.
+"""A version scope key naming a release by ID, without leading zeros.
+
+A key with a dot is a release number such as 1.21.5; other keys are aliases.
 
 Release IDs are 16-bit, so a number above 32767 names nothing.
 """

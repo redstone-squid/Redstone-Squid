@@ -102,7 +102,7 @@ describe("catalogue", () => {
     const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
     expect(within(heading).getByRole("link")).toHaveAttribute(
       "href",
-      "/records/java/902-smallest-iris-door?version=7",
+      "/records/java/902-smallest-iris-door?version=1.21.7",
     );
     expect(screen.getByText(m.recordRefreshPending(), { exact: false })).toBeVisible();
   });
@@ -198,7 +198,7 @@ describe("catalogue", () => {
     const criteria = screen.getByRole("navigation", { name: m.recordCriteria() });
     expect(within(criteria).getByRole("link", { name: "Smallest" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/records\/java\/8(-[^?]*)?\?version=7$/),
+      expect.stringMatching(/^\/records\/java\/8(-[^?]*)?\?version=1\.21\.7$/),
     );
     // The menu's popover is closed, which hides its list from role queries.
     const versions = screen.getByLabelText(m.recordVersionScope(), { selector: "ul" });
@@ -570,12 +570,13 @@ it("links a record without a holder to its release's contenders", () => {
         pattern_match: "exact",
         version_id: 12,
       },
+      release: { version_id: 12, major: 1, minor: 21, patch: 12 },
     }),
   });
 
   const link = screen.getByRole("link", { name: m.catalogueCategoryBuilds() });
   expect(new URL(link.getAttribute("href") ?? "", "https://catalogue.test").search).toBe(
-    "?kind=door&opening=3x3x1&pattern=regular&pattern_match=exact&edition=Java&version=12",
+    "?kind=door&opening=3x3x1&pattern=regular&pattern_match=exact&edition=java&version=1.21.12",
   );
 });
 
@@ -608,17 +609,18 @@ describe("build category links", () => {
     const filters = {
       kind: "door",
       opening: "3x3x1",
-      door_type: "Door",
+      door_type: "door",
       pattern: "regular",
       pattern_match: "exact",
       restriction: "no-slime",
     };
     expect(builds?.pathname).toBe("/builds");
-    expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({ ...filters, edition: "Java" });
+    expect(Object.fromEntries(builds?.searchParams ?? [])).toEqual({ ...filters, edition: "java" });
     expect(grid?.pathname).toBe("/records/java");
     expect(Object.fromEntries(grid?.searchParams ?? [])).toEqual({
       ...filters,
-      view: "grid",
+      restriction_match: "exact",
+      view: "table",
     });
   });
 
@@ -653,7 +655,7 @@ describe("build records", () => {
       within(records)
         .getByRole("link", { name: irisName([m.storyNoSlime()]) })
         .getAttribute("href"),
-    ).toMatch(/\?version=4$/);
+    ).toMatch(/\?version=1\.20\.4$/);
     expect(within(records).getByText(m.recordFormer())).toBeInTheDocument();
   });
 });

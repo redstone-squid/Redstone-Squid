@@ -10,6 +10,7 @@ import { isFavourite, writeFavourite } from "@/server/favourites";
 import { signInHref } from "@/server/session";
 import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
 import { buildShareImage } from "@/features/catalogue/builds/presentation";
+import { releaseNumber } from "@/features/catalogue/releases";
 import { recordDestination } from "@/features/catalogue/records/presentation";
 import { recordsGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -23,6 +24,7 @@ import { uniq } from "es-toolkit";
 // The sole holder's favourite toggle posts here. The parameter is the record ID, optionally followed by a slug of its name.
 const id = pathId(Astro.params.id, { slug: true });
 // The scope is all-time unless `version` names a release or an alias such as up_to_date.
+// Notifications link with a release's ID, which the address then replaces by its number.
 const { version } = recordDetail.read(Astro.url);
 const record = await load(
   recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
@@ -42,10 +44,22 @@ const favourite = holder ? await isFavourite(Astro, holder.id) : null;
 const { path } = destination;
 // Names change with rules revisions, so a slug may go stale, and a link may name the wrong
 // edition; send readers to the current path.
-if (`/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path) {
+const release =
+  version !== undefined && /^\d+$/.test(version) && record.release
+    ? releaseNumber(record.release)
+    : undefined;
+if (
+  `/records/${Astro.params.edition ?? ""}/${Astro.params.id ?? ""}` !== path ||
+  release !== undefined
+) {
   return new Response(null, {
     status: 302,
-    headers: { Location: destination.from(Astro.url), "Cache-Control": "no-store" },
+    headers: {
+      Location: destination.from(Astro.url, {
+        query: { version: release },
+      }),
+      "Cache-Control": "no-store",
+    },
   });
 }
 const details = record.catalogue_name.formal.second_line ?? record.catalogue_name.formal.first_line;
@@ -68,7 +82,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
   title={record.catalogue_name.inline}
   description={attribution ? `${attribution} · ${details}` : details}
   canonicalPath={destination.href({
-    query: { version: record.release && String(record.release.version_id) },
+    query: { version: record.release && releaseNumber(record.release) },
   })}
   image={record.holder_builds.map(buildShareImage).find(Boolean)}
 >

@@ -17,8 +17,8 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
-const { tab = "submissions", view, claim } = requestsRoute.read(Astro.url);
-const history = view !== "active";
+const { tab = "submissions", status, claim } = requestsRoute.read(Astro.url);
+const history = status !== "active";
 const address = readPageAddress(Astro.url.searchParams);
 const query = { ...address, history };
 const page =
@@ -32,7 +32,7 @@ const page =
     : { tab, ...(await load(submissionsList({ client, headers, query }))) };
 const title = m.requestsTitle();
 const href = (active: boolean) =>
-  requestsRoute.href({ query: { tab, view: active ? "active" : undefined } });
+  requestsRoute.href({ query: { tab, status: active ? "active" : undefined } });
 ---
 
 <CatalogueLayout {title} noindex>
@@ -43,12 +43,12 @@ const href = (active: boolean) =>
       items={[
         {
           label: m.requestsSubmissions(),
-          href: requestsRoute.href({ query: { view } }),
+          href: requestsRoute.href({ query: { status } }),
           current: tab === "submissions",
         },
         {
           label: m.reviewTabClaims(),
-          href: requestsRoute.href({ query: { tab: "claims", view } }),
+          href: requestsRoute.href({ query: { tab: "claims", status } }),
           current: tab === "claims",
         },
       ]}

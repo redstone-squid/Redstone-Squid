@@ -1,4 +1,5 @@
 import * as m from "@/locales/messages.gen";
+import { releaseNumber } from "@/features/catalogue/releases";
 import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
 import {
   type Edition,
@@ -11,12 +12,13 @@ import type {
   CatalogueName,
   PublicRecordSummary,
   RecordCriterion,
+  RecordRelease,
 } from "@/generated/types.gen";
 import { durationText } from "@/locales/durations";
 import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 
 type RecordLink = { record_id: number; catalogue_name: CatalogueName; edition: Edition };
-export type ScopedRecordLink = RecordLink & { release?: { version_id: number } | null };
+export type ScopedRecordLink = RecordLink & { release?: RecordRelease | null };
 
 /**
  * A record's unlocalized path: its edition's catalogue, its ID, then its name as a slug for people
@@ -42,7 +44,10 @@ export const recordReportHref = (record: RecordLink): string =>
 export const scopeOf = (record: ScopedRecordLink, recordScope?: RecordScope): RecordScope =>
   recordScope?.edition === record.edition
     ? recordScope
-    : { edition: record.edition, scope: String(record.release?.version_id ?? "all_time") };
+    : {
+        edition: record.edition,
+        scope: record.release == null ? "all_time" : releaseNumber(record.release),
+      };
 
 /** Open the record at the listing's scope, or at the release the result names. */
 export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope): string =>

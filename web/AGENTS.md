@@ -41,7 +41,7 @@ code to the right layer. Import across directories with `@/`.
   can project named `NavigationContext` values into its query. Use `from` when a redirect or
   related page needs the source query. Listings use `readPageAddress` and `pageHref` or
   `pageLinks` from `src/server/pagination.ts` and mark pages after the first `noindex`.
-- Never delete a public URL: add `old → new` to `src/server/redirects.ts`.
+- When a page moves, add `old → new` to `src/server/redirects.ts`. Old query fields may break for now.
 
 ## JavaScript
 

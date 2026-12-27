@@ -36,17 +36,19 @@ test.describe("without JavaScript", () => {
   test("retains a release through record detail and returns with the browser's own URL", async ({
     page,
   }) => {
-    await page.goto("/records/java?view=grid&criterion=fastest_smallest&scope=6");
+    await page.goto("/records/java?view=table&criterion=fastest_smallest&version=1.21.6");
     await page.getByRole("link", { name: "12 gt", exact: true }).click();
-    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
+    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=1\.21\.6$/);
 
     const navigation = await openNavigation(page, "en");
     await navigation.getByRole("link", { name: m.navRecords("en") }).click();
-    await expect(page).toHaveURL("/records/java?scope=6");
+    await expect(page).toHaveURL("/records/java?version=1.21.6");
     await page.goBack();
-    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=6$/);
+    await expect(page).toHaveURL(/\/records\/java\/11-[^?]+\?version=1\.21\.6$/);
     await page.goBack();
-    await expect(page).toHaveURL("/records/java?view=grid&criterion=fastest_smallest&scope=6");
+    await expect(page).toHaveURL(
+      "/records/java?view=table&criterion=fastest_smallest&version=1.21.6",
+    );
   });
 });
 

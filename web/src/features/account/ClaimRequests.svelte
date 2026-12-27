@@ -20,7 +20,7 @@
         query: {
           tab: "claims",
           claim: claim.id,
-          view: claim.status === "pending" ? "active" : undefined,
+          status: claim.status === "pending" ? "active" : undefined,
         },
       })}
       description={claim.resolved_at != null

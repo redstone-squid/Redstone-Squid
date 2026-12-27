@@ -5,6 +5,7 @@
     RecordCriterion,
     RecordHolderSummary,
     RecordMetric,
+    RecordRelease,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -31,7 +32,7 @@
       metrics?: Record<string, RecordMetric>;
       holders?: RecordHolderSummary[];
       /** The release the row links to, or all-time when null or omitted. */
-      release?: { version_id: number } | null;
+      release?: RecordRelease | null;
     };
   };
   let { record, highlight, children }: Props = $props();

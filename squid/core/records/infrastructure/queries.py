@@ -151,7 +151,7 @@ class PostgresRecordQueries:
                                 scope
                                 for name, release in aliases
                                 if release.edition == edition
-                                for scope in (name, str(release.id))
+                                for scope in (name, release.release.number)
                             ),
                         ]
                     )
@@ -797,12 +797,15 @@ class PostgresRecordQueries:
         return tuple(result)
 
     async def _scope(self, filters: RecordListFilters) -> frozenset[int] | None:
-        """Resolve a release, edition-specific alias, or all-time scope."""
+        """Resolve a release ID or number, an edition-specific alias, or the all-time scope."""
         key = filters.version if filters.version is not None else filters.version_scope
         if key == RecordVersionShortcut.ALL_TIME:
             return None
         if RELEASE_KEY.fullmatch(key):
             return frozenset({int(key)})
+        if "." in key:
+            releases = select(Version.id).where(Version.numbered(key, filters.edition))
+            return frozenset(await self._active_session().scalars(releases))
         aliases = select(RecordVersionAlias.version_id).where(
             RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
         )

@@ -38,7 +38,7 @@ export async function loadTagChoices(context: Context) {
 }
 
 /**
- * Every community tag, with tag `id` and a batch of the builds using it, for editing the tag
+ * Every community tag, with tag `id` and a page of the builds using it, for editing the tag
  * or moving its builds to others.
  */
 export async function loadTagManagement(
@@ -60,17 +60,16 @@ export async function loadTagManagement(
     ? await load(communityTagUses({ client, headers, path: { tag_id: id } }))
     : [];
   const size = 25;
-  const batch = Math.max(
-    0,
-    Math.min(reviewRoute.read(url).batch ?? 0, Math.ceil(uses.length / size) - 1),
+  const page = Math.max(
+    1,
+    Math.min(reviewRoute.read(url).uses_page ?? 1, Math.ceil(uses.length / size)),
   );
   return {
     tags,
     current,
-    uses: uses.slice(batch * size, (batch + 1) * size),
+    uses: uses.slice((page - 1) * size, page * size),
     total: uses.length,
-    previous: batch > 0 ? navigation.update({ batch: batch - 1, done: null }) : null,
-    next:
-      (batch + 1) * size < uses.length ? navigation.update({ batch: batch + 1, done: null }) : null,
+    previous: page > 1 ? navigation.update({ uses_page: page - 1, done: null }) : null,
+    next: page * size < uses.length ? navigation.update({ uses_page: page + 1, done: null }) : null,
   };
 }

@@ -8,11 +8,12 @@
     PageAnchor,
     VersionDetail,
   } from "@/generated/types.gen";
+  import { lowercase } from "@/navigation/query";
   import * as m from "@/locales/messages.gen";
   import { pageQueryClient } from "@/ui/lib/query-client";
   import Picker from "@/ui/overlays/Picker.svelte";
   import { buildsRoute } from "./builds-route";
-  import { editionLabel } from "@/features/catalogue/releases";
+  import { editionLabel, releaseNumber } from "@/features/catalogue/releases";
 
   /**
    * The builds page's edition and version in one picker, like the records page's. Each edition
@@ -22,7 +23,7 @@
   type Props = {
     url: URL;
     edition?: "Java" | "Bedrock";
-    version?: number;
+    version?: string;
     apiBaseUrl: string;
   };
   let { url, edition, version, apiBaseUrl }: Props = $props();
@@ -51,9 +52,17 @@
   );
 
   const nav = $derived(buildsRoute.at(url));
-  const href = (scope: { edition: "Java" | "Bedrock" | null; version: number | null }) =>
-    nav.update({ ...scope, page: null });
-  const release = $derived(releases.data?.find(({ id }) => id === version));
+  const href = (scope: { edition: "Java" | "Bedrock" | null; version: string | null }) =>
+    nav.update({
+      edition: scope.edition === null ? null : lowercase(scope.edition),
+      version: scope.version,
+      page: null,
+    });
+  const release = $derived(
+    releases.data?.find(
+      (each) => releaseNumber(each) === version && each.edition === (edition ?? each.edition),
+    ),
+  );
   // A version without an edition in the address still belongs to one.
   const shown = $derived(edition ?? release?.edition);
   const sets = $derived([
@@ -84,8 +93,8 @@
         .filter((v) => v.edition === each)
         .map((v) => ({
           label: v.display_name,
-          href: href({ edition: each, version: v.id }),
-          current: v.id === version,
+          href: href({ edition: each, version: releaseNumber(v) }),
+          current: v.id === release?.id,
         })),
     })),
   ]);
@@ -95,9 +104,7 @@
       : m.recordsScopeCurrent({
           edition: editionLabel(shown),
           version:
-            version === undefined
-              ? m.buildsScopeAnyVersion()
-              : (release?.display_name ?? String(version)),
+            version === undefined ? m.buildsScopeAnyVersion() : (release?.display_name ?? version),
         }),
   );
 </script>

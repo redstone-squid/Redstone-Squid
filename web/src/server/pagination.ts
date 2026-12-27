@@ -1,6 +1,7 @@
 import { integer } from "@/navigation/query";
 import type { PageAnchor } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { OUTCOME_FIELDS } from "@/navigation/outcome";
 import { RouteNavigation } from "@/navigation/route";
 
 const defaultPageSize = 20;
@@ -26,12 +27,13 @@ export function pageHref(url: URL, anchor: PageAnchor, pageSize = defaultPageSiz
   return numberHref(url, (anchor.offset ?? 0) / pageSize + 1);
 }
 
+type OutcomeField = (typeof OUTCOME_FIELDS)[number];
 /** What a page reports once after a form, such as "Tag approved"; another page must not repeat it. */
-const outcome = { done: null, failed: null, mapped: null, removed: null };
-type PageQuery = { page: number; cursor: string; offset: number } & Record<
-  keyof typeof outcome,
-  string
+const outcome = Object.fromEntries(OUTCOME_FIELDS.map((field) => [field, null])) as Record<
+  OutcomeField,
+  null
 >;
+type PageQuery = { page: number; cursor: string; offset: number } & Record<OutcomeField, string>;
 
 /** The parts of the address that a page number replaces. */
 const replaced = { ...outcome, cursor: null, offset: null };

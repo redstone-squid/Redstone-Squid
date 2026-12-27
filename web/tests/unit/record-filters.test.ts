@@ -48,7 +48,7 @@ function renderFilters(search: string, answer: RecordCategoryChoices = choices) 
 
 it("submits the latest typed query with the active filters and starts on page one", async () => {
   server.use(http.get(`${apiBaseUrl}/v1/records/choices`, () => HttpResponse.json(choices)));
-  const url = new URL("https://catalogue.test/records/java?view=grid&tag=silent&page=2");
+  const url = new URL("https://catalogue.test/records/java?view=table&tag=silent&page=2");
   render(RecordFilters, {
     url,
     state: readRecordsState("Java", url.searchParams),
@@ -65,7 +65,7 @@ it("submits the latest typed query with the active filters and starts on page on
   await fireEvent.focusOut(input);
   expect(submit).toHaveBeenCalledOnce();
   expect(Object.fromEntries(new FormData(form))).toEqual({
-    view: "grid",
+    view: "table",
     tag: "silent",
     q: "slime criterion:smallest",
   });
@@ -101,10 +101,10 @@ it("asks for records by any chosen creator unless the visitor wants all of them"
   expect(query("pattern=funnel&pattern_match=exact").pattern_match).toBe("exact");
 });
 
-it("asks for exactly the chosen restrictions by default, and with none for unrestricted", () => {
+it("asks for every chosen restriction by default, and exactly none for unrestricted", () => {
   expect(query("restriction=flush&tag=silent&creator=2x")).toMatchObject({
     restriction_slug: ["flush"],
-    restriction_match: "exact",
+    restriction_match: undefined,
     tag_slug: ["silent"],
     creator_name_id: undefined,
   });
@@ -115,11 +115,11 @@ it("asks for exactly the chosen restrictions by default, and with none for unres
   });
   expect(query("restriction_match=any").restriction_match).toBeUndefined();
   // Door types only narrow doors.
-  expect(query("kind=extender&door_type=Skydoor").door_orientation).toBeUndefined();
+  expect(query("kind=extender&door_type=skydoor").door_orientation).toBeUndefined();
 });
 
 it("shows each chosen filter on its pill, with a link that clears only that filter", async () => {
-  renderFilters("pattern=regular&pattern_match=all&creator=2&view=grid&page=2");
+  renderFilters("pattern=regular&pattern_match=all&creator=2&view=table&page=2");
 
   expect(
     await screen.findByRole("button", { name: `${m.recordsFilterPattern()} Regular` }),
@@ -129,16 +129,16 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
     screen.getByRole("link", {
       name: m.recordsFilterClear({ filter: m.recordsFilterPattern() }),
     }),
-  ).toHaveAttribute("href", "/records/java?creator=2&view=grid");
+  ).toHaveAttribute("href", "/records/java?creator=2&view=table");
   expect(screen.getByRole("link", { name: m.recordsClearFilters() })).toHaveAttribute(
     "href",
-    "/records/java?view=grid",
+    "/records/java?view=table",
   );
 });
 
 it.each([
   [
-    "restriction_match=exact&door_type=Trapdoor&opening=3x3",
+    "restriction_match=exact&door_type=trapdoor&opening=3x3",
     () => [
       `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
       `${m.recordsFilterDoorType()} Trapdoor`,
@@ -219,7 +219,7 @@ it("adds and removes a popular restriction, back to the plain address", async ()
   const popular = await screen.findByRole("navigation", { name: m.recordsPopular() });
   expect(within(popular).getByRole("link", { name: m.recordsFullSeamless() })).toHaveAttribute(
     "href",
-    `/records/java?${assumed}&restriction=full-seamless`,
+    `/records/java?${assumed}&restriction=full-seamless&restriction_match=exact`,
   );
   expect(
     screen.getByRole("button", {
@@ -228,7 +228,7 @@ it("adds and removes a popular restriction, back to the plain address", async ()
   ).toBeVisible();
   cleanup();
 
-  renderFilters(`${assumed}&restriction=full-seamless`);
+  renderFilters(`${assumed}&restriction=full-seamless&restriction_match=exact`);
   const picked = screen.getByRole("link", { name: m.recordsFullSeamless() });
   expect(picked).toHaveAttribute("aria-current", "true");
   expect(picked).toHaveAttribute("href", "/records/java");

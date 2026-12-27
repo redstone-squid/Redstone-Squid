@@ -113,7 +113,7 @@ async def title_result(
 ) -> TitleResult | None:
     """Return a title's result in a scope, with its holder history when read as current.
 
-    `version` is `all_time`, a version ID or an alias name of the title's edition. A
+    `version` is `all_time`, a release number, a version ID or an alias name of the title's edition. A
     current result without holders keeps its history and, once archived, when it
     retired. Return None for an unknown title or scope, or when nothing was held at
     `at` or published by `as_published_at`.
@@ -121,7 +121,7 @@ async def title_result(
     title = await session.get(TimelineTitle, title_id, options=[joinedload(TimelineTitle.category)])
     if title is None:
         return None
-    release = await _resolve_scope(session, title.edition, version)
+    release = await _resolve_scope(session, type_cast(Edition, title.edition), version)
     if release is False:
         return None
     version_id = release.id if release is not None else None
@@ -160,12 +160,14 @@ async def title_result(
     return await _name(session, result)
 
 
-async def _resolve_scope(session: AsyncSession, edition: str, version: str) -> Version | Literal[False] | None:
+async def _resolve_scope(session: AsyncSession, edition: Edition, version: str) -> Version | Literal[False] | None:
     """Return the release a scope key names, None for all-time, or False when it names none."""
     if version == RecordVersionShortcut.ALL_TIME:
         return None
     if RELEASE_KEY.fullmatch(version):
         release = await session.get(Version, int(version))
+    elif "." in version:
+        release = await session.scalar(select(Version).where(Version.numbered(version, edition)))
     else:
         release = await session.scalar(
             select(Version)

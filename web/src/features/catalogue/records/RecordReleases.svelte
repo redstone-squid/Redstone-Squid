@@ -48,8 +48,8 @@
     <Section title={minor}>
       <Layout pattern="cluster" gap="md">
         {#each members as { release, href } (release.version_id)}
-          {@const key = String(release.version_id)}
-          <Link variant="standalone" {href} current={key === scope}>{releaseNumber(release)}</Link>
+          {@const number = releaseNumber(release)}
+          <Link variant="standalone" {href} current={number === scope}>{number}</Link>
         {/each}
       </Layout>
     </Section>

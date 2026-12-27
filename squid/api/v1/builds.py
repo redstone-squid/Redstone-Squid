@@ -242,6 +242,13 @@ def build_filters(
             description="Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all."
         ),
     ] = None,
+    version: Annotated[
+        str | None,
+        QueryParameter(
+            description="Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.",
+            max_length=40,
+        ),
+    ] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
     account_id: FromQuery[list[UUID] | None] = None,
@@ -264,6 +271,7 @@ def build_filters(
     return BuildListFilters(
         tuple(dict.fromkeys(category or ())),
         tuple(dict.fromkeys(version_id or ())),
+        version,
         tag_ids=tuple(dict.fromkeys(tag_id or ())),
         tag_slugs=tuple(dict.fromkeys(tag_slug or ())),
         public_account_ids=tuple(dict.fromkeys(account_id or ())),

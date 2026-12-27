@@ -61,7 +61,7 @@ if (Astro.request.method === "POST") {
   }
 }
 const address = readPageAddress(Astro.url.searchParams);
-const draftPage = myBuildsRoute.read(Astro.url).drafts ?? 1;
+const draftPage = myBuildsRoute.read(Astro.url).drafts_page ?? 1;
 if (draftPage < 1 || draftPage > 1001) throw new ApiError(404);
 const offset = (draftPage - 1) * 10;
 const [manifest, { drafts, can_create, total }, pending, changes, published] = await Promise.all([
@@ -132,12 +132,12 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
     <Pagination
       prevHref={
         draftPage > 1
-          ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage - 1, done: null })
+          ? myBuildsRoute.at(Astro.url).update({ drafts_page: draftPage - 1, done: null })
           : null
       }
       nextHref={
         offset + 10 < total
-          ? myBuildsRoute.at(Astro.url).update({ drafts: draftPage + 1, done: null })
+          ? myBuildsRoute.at(Astro.url).update({ drafts_page: draftPage + 1, done: null })
           : null
       }
       labels={{ nav: m.draftsContinue(), previous: m.commonPrevious(), next: m.commonNext() }}
@@ -159,7 +159,7 @@ const { done, confirm } = myBuildsRoute.read(Astro.url);
       </Section>
     )}
     {(pending.next || changes.next) && (
-      <Button href={requestsRoute.href({ query: { view: "active" } })}>
+      <Button href={requestsRoute.href({ query: { status: "active" } })}>
         {m.requestsAllActive()}
       </Button>
     )}

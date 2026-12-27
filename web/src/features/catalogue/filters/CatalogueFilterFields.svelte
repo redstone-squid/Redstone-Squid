@@ -1,7 +1,7 @@
 <script lang="ts">
   import { partition } from "es-toolkit";
   import type { ComponentProps, Snippet } from "svelte";
-  import { integer } from "@/navigation/query";
+  import { integer, lowercase } from "@/navigation/query";
   import { appearanceRoute } from "@/navigation/site";
   import { defineRoute } from "@/navigation/route";
   import type {
@@ -272,11 +272,11 @@
     name="door_type"
     label={m.recordsFilterDoorType()}
     labelVisibility="hidden"
-    value={filters.doorType ?? ""}
+    value={filters.doorType === null ? "" : lowercase(filters.doorType)}
     options={[
       any,
       ...DOOR_TYPES.map((type) => ({
-        value: type,
+        value: lowercase(type),
         label: doorOrientationLabel(type) ?? type,
         disabled:
           !pending && !choices.door_orientations.includes(type) && type !== filters.doorType,
@@ -291,11 +291,11 @@
     name="direction"
     label={m.recordsFilterDirection()}
     labelVisibility="hidden"
-    value={filters.direction ?? ""}
+    value={filters.direction === null ? "" : lowercase(filters.direction)}
     options={[
       any,
       ...EXTENDER_DIRECTIONS.map((direction) => ({
-        value: direction,
+        value: lowercase(direction),
         label: extenderDirectionLabel(direction) ?? direction,
         disabled:
           !pending &&

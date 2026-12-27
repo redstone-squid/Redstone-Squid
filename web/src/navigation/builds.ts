@@ -1,9 +1,10 @@
 import { integer, oneOf, repeated, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
+/** After a form, `done` names the notice and `decided_version` the release staff decided. */
 export const buildRoute = defineDynamicRoute("/builds/:id", {
   done: oneOf(["added", "pending", "decided"]),
-  version: text,
+  decided_version: text,
 });
 export const buildIterationRoute = defineDynamicRoute("/builds/:id/iterate");
 export const buildEditRoute = defineDynamicRoute("/builds/:id/edit");
@@ -20,11 +21,12 @@ export const submissionRoute = defineDynamicRoute("/submissions/:id", {
 /**
  * The visitor's drafts, submissions and published builds, and where a submission starts.
  * `done=deleted` follows a deleted draft; `confirm` names the draft a visitor without
- * JavaScript is asked to confirm deleting; `page` pages the published builds.
+ * JavaScript is asked to confirm deleting; `page` pages the published builds and
+ * `drafts_page` the drafts.
  */
 export const myBuildsRoute = defineRoute("/me/builds", {
   done: oneOf(["deleted"]),
   confirm: text,
-  drafts: integer,
+  drafts_page: integer,
   page: integer,
 });

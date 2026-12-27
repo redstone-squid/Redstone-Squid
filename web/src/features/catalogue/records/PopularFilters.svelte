@@ -31,7 +31,7 @@
     {
       label: doorOrientationLabel("Trapdoor") ?? "Trapdoor",
       current: trapdoor,
-      href: nav.update({ door_type: trapdoor ? null : "Trapdoor", page: null }),
+      href: nav.update({ door_type: trapdoor ? null : "trapdoor", page: null }),
     },
     ...["full-floor-hipster", "expandable"].map(restriction),
   ]);

@@ -359,7 +359,7 @@
         {#if sessionEnded}
           <Link
             href={signInRoute.href({
-              query: { redirect_to: route.href({ query: { edit: "1" } }), reauth: "1" },
+              query: { return: route.href({ query: { edit: "1" } }), reauth: "1" },
             })}>{m.signInTitle()}</Link
           >
         {/if}

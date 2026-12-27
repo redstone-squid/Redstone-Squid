@@ -29,11 +29,11 @@ const [build, results, favourite] = await Promise.all([
   load(buildsPendingVersionResults({ client, path: { build_id: id } })),
   isFavourite(Astro, id),
 ]);
-const { done, version } = route.read(Astro.url);
+const { done, decided_version: decided } = route.read(Astro.url);
 const notices = {
   added: () => m.buildVersionsAdded(),
   pending: () => m.buildVersionsAddedPending(),
-  decided: () => m.buildVersionsDecided({ version: version ?? "" }),
+  decided: () => m.buildVersionsDecided({ version: decided ?? "" }),
 };
 const notice = done === undefined ? null : notices[done]();
 const creators = formatList(build.creators.map((creator) => creator.name));

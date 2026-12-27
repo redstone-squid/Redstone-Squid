@@ -10,7 +10,7 @@ describe("builds page state", () => {
 
   it("asks the API for the kind's category, door opening, and tags", () => {
     const state = readBuildsState(
-      new URLSearchParams("kind=door&opening=nxn&tag=flush&sort=fastest_open"),
+      new URLSearchParams("kind=door&opening=nxn&tag=flush&sort=fastest"),
     );
     expect(buildsQuery(state)).toMatchObject({
       category: ["Door"],
@@ -23,14 +23,14 @@ describe("builds page state", () => {
   it("combines the door controls and search in one listing query", () => {
     const state = readBuildsState(
       new URLSearchParams(
-        "kind=door&q=piston&edition=Bedrock&version=27&opening=nxn&door_type=Trapdoor&pattern=full&pattern_match=exact&creator=42&creator_match=all&restriction_match=exact&width_max=6&closing_time_min=0",
+        "kind=door&q=piston&edition=bedrock&version=1.21.50&opening=nxn&door_type=trapdoor&pattern=full&pattern_match=exact&creator=42&creator_match=all&restriction_match=exact&width_max=6&closing_time_min=0",
       ),
     );
     expect(buildsQuery(state)).toMatchObject({
       category: ["Door"],
       q: "piston",
       edition: "Bedrock",
-      version_id: [27],
+      version: "1.21.50",
       opening: "nxn",
       door_orientation: ["Trapdoor"],
       pattern_slug: ["full"],

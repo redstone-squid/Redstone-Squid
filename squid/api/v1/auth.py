@@ -268,7 +268,7 @@ async def browser_authorization_callback(
         params = {"auth_error": failure.callback_code}
         if failure.redirect_to:
             _validate_redirect(request, failure.redirect_to)
-            params["redirect_to"] = failure.redirect_to
+            params["return"] = failure.redirect_to
         prefix = f"/{failure.locale.lower()}" if failure.locale in ("zh-CN", "en-XA") else ""
         return Redirect(f"{site}{prefix}/sign-in?{urlencode(params)}", status_code=307)
     destination = redirect_to or "/"

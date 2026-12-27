@@ -141,7 +141,7 @@ const list = { directory, canGrant: access.canGrant, from, now };
         {canClear && (
           <Button
             size="sm"
-            href={accessChangeRoute.href({ query: { kind: "clear", subject: key, from } })}
+            href={accessChangeRoute.href({ query: { kind: "clear", subject: key, return: from } })}
             data-form-dialog
           >
             {m.accessRemoveAll()}
@@ -156,7 +156,7 @@ const list = { directory, canGrant: access.canGrant, from, now };
         <Button
           slot="actions"
           size="sm"
-          href={accessChangeRoute.href({ query: { kind: "assign", subject: key, from } })}
+          href={accessChangeRoute.href({ query: { kind: "assign", subject: key, return: from } })}
           data-form-dialog
         >
           {m.accessAddRole()}
@@ -173,7 +173,7 @@ const list = { directory, canGrant: access.canGrant, from, now };
         <Button
           slot="actions"
           size="sm"
-          href={accessChangeRoute.href({ query: { kind: "grant", subject: key, from } })}
+          href={accessChangeRoute.href({ query: { kind: "grant", subject: key, return: from } })}
           data-form-dialog
         >
           {m.accessAddPermission()}

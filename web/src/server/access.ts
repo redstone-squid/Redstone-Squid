@@ -157,7 +157,7 @@ const FIELDS = [
   "reason",
   "mode",
   "rank",
-  "from",
+  "return",
 ] as const;
 type ChangeFields = Record<(typeof FIELDS)[number], string>;
 
@@ -188,7 +188,7 @@ export async function loadAccessChange(context: Context) {
   const kind = CHANGE_KINDS.find((item) => item === fields.kind);
   if (kind === undefined) throw new ApiError(404);
   const access = await loadAccess(context);
-  const from = fields.from === "" ? accessRoute.href() : returnPath(fields.from);
+  const from = fields.return === "" ? accessRoute.href() : returnPath(fields.return);
 
   const role = access.roles.find((item) => String(item.id) === fields.role);
   const other = access.roles.find((item) => String(item.id) === fields.other);

@@ -2,14 +2,14 @@
 
 from dataclasses import replace
 
-from sqlalchemy import CheckConstraint, Index, Integer, SmallInteger, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, ColumnElement, Index, Integer, SmallInteger, Text, UniqueConstraint, and_, text
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
 from squid.core.errors import DataIntegrityError
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC
-from squid.core.versions.domain import MinecraftVersion
+from squid.core.versions.domain import Edition, MinecraftVersion
 
 
 class Version(Base):
@@ -47,6 +47,16 @@ class Version(Base):
             msg = f"Unsupported Minecraft edition in database: {self.edition!r}"
             raise DataIntegrityError(msg, context={"edition": self.edition})
         return replace(MinecraftVersion.parse(self.label, self.edition), position=self.sort_order)
+
+    @classmethod
+    def numbered(cls, number: str, edition: Edition | None = None) -> ColumnElement[bool]:
+        """Match the release written as `number`, such as 1.21.5 or Beta 1.7.3, in one edition or both.
+
+        Raises:
+            InvalidVersionError: `number` is not a release number.
+        """
+        labelled = cls.label == MinecraftVersion.parse(number, edition).number
+        return labelled if edition is None else and_(cls.edition == edition, labelled)
 
     @property
     def name(self) -> str:

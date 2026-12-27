@@ -10,7 +10,7 @@ import { ApiError } from "@/api-client/api-error";
 const edition = readEdition(Astro.params.edition);
 if (edition === undefined) throw new ApiError(404);
 const route = changesRoute(edition);
-const { kind = "all", scope } = route.read(Astro.url);
+const { kind = "all", version: scope } = route.read(Astro.url);
 const changes = await load(
   recordsChanges({
     client: Astro.locals.api,

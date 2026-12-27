@@ -1,7 +1,9 @@
-import type { CategorySearch } from "@/generated/types.gen";
+import type { CategorySearch, RecordRelease } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { doorOrientationLabel } from "@/locales/vocabulary.gen";
 import { buildKind, buildsRoute } from "@/features/catalogue/builds/builds-route";
+import { releaseNumber } from "@/features/catalogue/releases";
+import { lowercase } from "@/navigation/query";
 import { categoryLabel } from "@/features/catalogue/builds/presentation";
 import { recordsRoute, restrictionQuery } from "@/features/catalogue/records/records-route";
 
@@ -9,8 +11,8 @@ import { recordsRoute, restrictionQuery } from "@/features/catalogue/records/rec
 const categoryQuery = (search: CategorySearch) => ({
   kind: buildKind(search.category),
   opening: search.opening ?? undefined,
-  door_type: search.door_orientation ?? undefined,
-  direction: search.extender_direction ?? undefined,
+  door_type: search.door_orientation == null ? undefined : lowercase(search.door_orientation),
+  direction: search.extender_direction == null ? undefined : lowercase(search.extender_direction),
   length_min: search.length ?? undefined,
   length_max: search.length ?? undefined,
   pattern: search.pattern_slug,
@@ -18,13 +20,16 @@ const categoryQuery = (search: CategorySearch) => ({
   restriction: search.restriction_slug,
 });
 
-/** The builds listing of a record category's contenders: builds with at least its restrictions. */
-export const contendersHref = (search: CategorySearch): string =>
+/**
+ * The builds listing of a record category's contenders: builds with at least its restrictions,
+ * and compatible with `release` when the record is of one.
+ */
+export const contendersHref = (search: CategorySearch, release?: RecordRelease | null): string =>
   buildsRoute.href({
     query: {
       ...categoryQuery(search),
-      edition: search.edition,
-      version: search.version_id ?? undefined,
+      edition: lowercase(search.edition),
+      version: release == null ? undefined : releaseNumber(release),
     },
   });
 
@@ -37,7 +42,7 @@ export const categoryRecordsHref = (search: CategorySearch): string =>
         restrictions: search.restriction_slug ?? [],
         restrictionMatch: "exact",
       }),
-      view: "grid",
+      view: "table",
     },
   });
 

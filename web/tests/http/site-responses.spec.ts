@@ -30,7 +30,7 @@ test("settings distinguishes expired sessions from lookup failures", async ({ re
     maxRedirects: 0,
   });
   expect(expired.status()).toBe(303);
-  expect(expired.headers().location).toBe(`/zh-cn/sign-in?redirect_to=${encodeURIComponent(path)}`);
+  expect(expired.headers().location).toBe(`/zh-cn/sign-in?return=${encodeURIComponent(path)}`);
   const failed = await request.get(path, {
     headers: { Cookie: "__Host-squid_session=outage" },
     maxRedirects: 0,
@@ -54,7 +54,7 @@ test("an expired session can read a build and returns to it after signing in", a
     maxRedirects: 0,
   });
   expect(post.status()).toBe(303);
-  expect(post.headers().location).toBe(`/zh-cn/sign-in?redirect_to=${encodeURIComponent(path)}`);
+  expect(post.headers().location).toBe(`/zh-cn/sign-in?return=${encodeURIComponent(path)}`);
   expect(post.headers()["set-cookie"]).toMatch(
     /__Host-squid_session=[^\n]*Expires=Thu, 01 Jan 1970/,
   );
@@ -70,9 +70,7 @@ test("a valid session gets a new write token after a browser restart", async ({ 
     maxRedirects: 0,
   });
   expect(missing.status()).toBe(303);
-  expect(missing.headers().location).toBe(
-    `/sign-in?redirect_to=${encodeURIComponent(path)}&reauth=1`,
-  );
+  expect(missing.headers().location).toBe(`/sign-in?return=${encodeURIComponent(path)}&reauth=1`);
   expect(missing.headers()["set-cookie"]).toBeUndefined();
 
   const build = await request.get(path, { headers: { Cookie: session } });

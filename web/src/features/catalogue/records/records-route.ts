@@ -11,11 +11,13 @@ import {
   isDefaultRestrictions,
 } from "@/features/catalogue/filters/restriction-names";
 import type { RecordCriterion, RecordEditionReleases, RecordView } from "@/generated/types.gen";
+import { isReleaseNumber, releaseNumber } from "@/features/catalogue/releases";
 import { integer, oneOf, repeated, scalar, text } from "@/navigation/query";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 
 export type Edition = RecordView["edition"];
 const EDITIONS = ["Java", "Bedrock"] as const satisfies readonly Edition[];
+/** `scope` is `all_time`, a release number or an alias such as `up_to_date`; `version` in addresses. */
 export type RecordScope = { edition: Edition; scope: string };
 
 declare module "@/navigation/route" {
@@ -25,11 +27,13 @@ declare module "@/navigation/route" {
   }
 }
 
-export const recordsEntry = defineRoute("/records", { scope: text });
+export const recordsEntry = defineRoute("/records", { version: text });
 
 /** Missing and malformed scope values use all-time. */
 export const readRecordScope = (value: string | null | undefined): string =>
-  /^(?:[a-z][a-z0-9_-]{0,63}|\d{1,5})$/.exec(value ?? "")?.[0] ?? "all_time";
+  value != null && (/^[a-z][a-z0-9_-]{0,63}$/.test(value) || isReleaseNumber(value))
+    ? value
+    : "all_time";
 
 export const recordDetail = defineDynamicRoute(
   "/records/:edition/:id",
@@ -44,9 +48,9 @@ export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
 type RecordsKind = (typeof RECORD_KINDS)[number];
 const changes = defineDynamicRoute("/records/:edition/changes", {
   kind: oneOf(RECORD_KINDS),
-  scope: scalar(readRecordScope),
+  version: scalar(readRecordScope),
 });
-const releases = defineDynamicRoute("/records/:edition/releases", { page: integer, scope: text });
+const releases = defineDynamicRoute("/records/:edition/releases", { page: integer, version: text });
 
 export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
   return recordDetail({
@@ -62,7 +66,7 @@ export const recordReportRoute = (edition: Edition, id: number, slug: string) =>
 export function recordReleaseChoices(url: URL, { edition, releases }: RecordEditionReleases) {
   return releases.map((release) => ({
     release,
-    href: scopeHref(url, edition, String(release.version_id)),
+    href: scopeHref(url, edition, releaseNumber(release)),
   }));
 }
 
@@ -79,7 +83,7 @@ export const releasesRoute = (edition: Edition) => releases({ edition: edition.t
 
 export function releasesHref(url: URL, edition: Edition, keepScope: boolean): string {
   return releasesRoute(edition).from(url, {
-    query: { page: null, scope: keepScope ? undefined : null },
+    query: { page: null, version: keepScope ? undefined : null },
   });
 }
 
@@ -99,15 +103,15 @@ export const CRITERION_COLUMNS = [
 
 /**
  * Ways to show the listing: `series` is cards of one criterion's records by size under each
- * pattern; `grid` is a table with every criterion side by side for each category.
+ * pattern; `table` is a table with every criterion side by side for each category.
  */
-const RECORD_VIEWS = ["series", "grid"] as const;
+const RECORD_VIEWS = ["series", "table"] as const;
 
 export type RecordsState = CatalogueFilters & {
   edition: Edition;
   kind: RecordsKind;
   scope: string;
-  /** Always `grid` for every kind together, since series compare one kind's sizes. */
+  /** Always `table` for every kind together, since series compare one kind's sizes. */
   view: (typeof RECORD_VIEWS)[number];
   /**
    * Criteria to list, in column order; empty lists every criterion. The series view always
@@ -122,14 +126,14 @@ const listing = defineDynamicRoute(
   {
     ...filterFields,
     kind: oneOf(RECORD_KINDS),
-    scope: scalar(readRecordScope),
+    version: scalar(readRecordScope),
     view: oneOf(RECORD_VIEWS),
     criterion: repeatedCriteria,
     page: integer,
   },
   ({ recordScope }, { edition }) =>
     recordScope?.edition.toLowerCase() === edition
-      ? { scope: recordScope.scope === "all_time" ? null : recordScope.scope }
+      ? { version: recordScope.scope === "all_time" ? null : recordScope.scope }
       : {},
 );
 
@@ -149,8 +153,8 @@ const searches = ({ q, creators, tags }: Pick<RecordsState, "q" | "creators" | "
   q !== "" || creators.length > 0 || tags.length > 0;
 
 /**
- * Restrictions as the listing's query fields. Picks match exactly unless `restriction_match`
- * says otherwise, and the defaults need no fields.
+ * Restrictions as the listing's query fields. The defaults need no fields, so matching
+ * all of no restrictions, which lists everything, is spelled out.
  */
 export function restrictionQuery(
   filters: Pick<RecordsState, "restrictions" | "restrictionMatch">,
@@ -164,7 +168,7 @@ export function restrictionQuery(
   return {
     restriction: restrictions,
     restriction_match:
-      restrictionMatch === "exact" && restrictions.length > 0 ? null : restrictionMatch,
+      restrictionMatch === "all" && restrictions.length > 0 ? null : restrictionMatch,
   };
 }
 
@@ -176,13 +180,13 @@ export const hasRecordFilters = (state: RecordsState): boolean =>
 export function readRecordsState(edition: Edition, params: URLSearchParams): RecordsState {
   const query = recordsRoute(edition).read(params);
   const kind = query.kind ?? "door";
-  const view = kind === "all" ? "grid" : (query.view ?? "series");
+  const view = kind === "all" ? "table" : (query.view ?? "series");
   const filters = readCatalogueFilters(query, kind);
   const picked = query.restriction.length > 0 || query.restriction_match !== undefined;
   const restrictions = picked
     ? {
         restrictions: filters.restrictions,
-        restrictionMatch: query.restriction_match ?? ("exact" as const),
+        restrictionMatch: filters.restrictionMatch,
       }
     : searches({ ...filters, q: query.q })
       ? { restrictions: [], restrictionMatch: "all" as const }
@@ -192,7 +196,7 @@ export function readRecordsState(edition: Edition, params: URLSearchParams): Rec
     ...restrictions,
     edition,
     kind,
-    scope: query.scope,
+    scope: query.version,
     view,
     criteria: view === "series" ? [query.criterion[0] ?? "smallest"] : [...query.criterion],
     q: query.q,

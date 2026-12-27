@@ -116,7 +116,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       if (error instanceof WriteTokenRequired) {
         response = context.redirect(
           signInRoute.href(
-            { query: { redirect_to: context.locals.requestedPath, reauth: "1" } },
+            { query: { return: context.locals.requestedPath, reauth: "1" } },
             { locale },
           ),
           303,
@@ -124,7 +124,7 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       } else if (error.status === 401 && context.locals.requiresSession) {
         if (apiSessionCookie(context) !== undefined) clearApiSession(context);
         response = context.redirect(
-          signInRoute.href({ query: { redirect_to: context.locals.requestedPath } }, { locale }),
+          signInRoute.href({ query: { return: context.locals.requestedPath } }, { locale }),
           303,
         );
       } else {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
+  import { lowercase } from "@/navigation/query";
   import Link from "@/ui/content/Link.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
@@ -20,7 +21,10 @@
     <Section title={name}>
       {#snippet actions()}
         <Link
-          href={nav.update({ door_type: row.doorType, ...restrictionQuery(row) })}
+          href={nav.update({
+            door_type: row.doorType === null ? null : lowercase(row.doorType),
+            ...restrictionQuery(row),
+          })}
           variant="standalone"
           aria-label={m.recordsSeeAllNamed({ name })}>{m.recordsSeeAll()}</Link
         >

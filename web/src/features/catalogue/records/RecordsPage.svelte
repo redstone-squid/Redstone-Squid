@@ -104,7 +104,7 @@
     })),
   );
 
-  const table = $derived(state.view === "grid");
+  const table = $derived(state.view === "table");
   const shown = $derived(table ? undefined : state.criteria[0]);
   const offered = $derived(
     CRITERION_COLUMNS.filter((criterion) => criteria.includes(criterion) || criterion === shown),
@@ -141,7 +141,7 @@
       {
         label: m.recordsCompare(),
         description: m.recordsCompareHint(),
-        href: go({ criterion: null, view: "grid" }),
+        href: go({ criterion: null, view: "table" }),
         current: table,
       },
     ],
@@ -165,7 +165,7 @@
           href={changesRoute(state.edition).href({
             query: {
               kind: state.kind === "door" ? null : state.kind,
-              scope: state.scope === "all_time" ? null : state.scope,
+              version: state.scope === "all_time" ? null : state.scope,
             },
           })}
           variant="standalone">{m.recordsRecentChangesLink()}</Link

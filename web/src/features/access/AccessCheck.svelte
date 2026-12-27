@@ -90,7 +90,7 @@
             subject: key,
             pattern: direct.pattern,
             scope: direct.scope_guild_id ?? EVERYWHERE,
-            from,
+            return: from,
           },
         }),
       });
@@ -103,7 +103,7 @@
             subject: key,
             role: role.role_id,
             scope: role.scope_guild_id ?? EVERYWHERE,
-            from,
+            return: from,
           },
         }),
       });
@@ -115,7 +115,7 @@
       links.push({
         label: m.accessAddRole(),
         href: accessChangeRoute.href({
-          query: { kind: "assign", subject: key, pattern: node, from },
+          query: { kind: "assign", subject: key, pattern: node, return: from },
         }),
       });
     if (canGrant)
@@ -127,7 +127,7 @@
             subject: key,
             pattern: node,
             effect: decision.allowed ? "deny" : "allow",
-            from,
+            return: from,
           },
         }),
       });

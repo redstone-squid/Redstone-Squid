@@ -43,7 +43,7 @@ const from = Astro.locals.requestedPath;
 const change = (
   kind: "assign" | "pattern-add" | "include-add" | "rank" | "delete-role",
   back = from,
-) => accessChangeRoute.href({ query: { kind, role: id, from: back } });
+) => accessChangeRoute.href({ query: { kind, role: id, return: back } });
 ---
 
 <CatalogueLayout title={role.name} noindex>

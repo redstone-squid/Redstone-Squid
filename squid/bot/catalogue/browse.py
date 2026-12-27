@@ -658,7 +658,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             if self._mode == "records":
                 query_text = self._search.query.effective_query(self._search_parser).normalized
             if query_text:
-                query = urlencode({"scope": self._mode, "q": query_text})
+                query = urlencode({"type": self._mode, "q": query_text})
                 path = f"/search?{query}"
             browse_url = self._client.notification_site_url + path
 

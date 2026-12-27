@@ -51,7 +51,7 @@
     {/if}
     <Layout pattern="cluster">
       <Button href={searchHref} icon={Search}>{m.settingsClaimsFind()}</Button>
-      {#if more}<Button href={requestsRoute.href({ query: { tab: "claims", view: "active" } })}
+      {#if more}<Button href={requestsRoute.href({ query: { tab: "claims", status: "active" } })}
           >{m.requestsAllActive()}</Button
         >{/if}
       <Button href={requestsRoute.href({ query: { tab: "claims" } })}

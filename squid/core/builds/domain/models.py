@@ -165,6 +165,8 @@ class BuildCategory(StrEnum):
 class BuildListFilters:
     categories: tuple[BuildCategory, ...] = ()
     version_ids: tuple[int, ...] = ()
+    version: str | None = None
+    """A compatible release's number, such as 1.21.5, in `edition` when that is set."""
     tag_ids: tuple[int, ...] = ()
     tag_slugs: tuple[str, ...] = ()
     """Current or former slugs."""

@@ -70,7 +70,7 @@ function searchResults(): SearchResultPage {
   };
 }
 const props = {
-  url: new URL("https://catalogue.test/search?q=door&scope=builds&page=2"),
+  url: new URL("https://catalogue.test/search?q=door&type=builds&page=2"),
   query: "door",
   scope: "builds" as const,
   nextHref: null,
@@ -98,19 +98,19 @@ it("changes search scope, keeps the query and drops the old page", () => {
   );
   expect(within(list).getByRole("link", { name: m.storySmallestIris() })).toHaveAttribute(
     "href",
-    "/records/java/902-smallest-iris-door?version=7",
+    "/records/java/902-smallest-iris-door?version=1.21.7",
   );
   const tabs = screen.getByRole("navigation", { name: m.searchScopes() });
   expect(within(tabs).getByRole("link", { name: new RegExp(m.navRecords()) })).toHaveAttribute(
     "href",
-    "/search?q=door&scope=records",
+    "/search?q=door&type=records",
   );
   expect(screen.getByRole("link", { name: /Slimeless/ })).toHaveAttribute(
     "href",
-    "/search?q=door+NOT+restriction%3A%22Slime%22&scope=builds",
+    "/search?q=door+NOT+restriction%3A%22Slime%22&type=builds",
   );
-  expect(readSearchState(new URLSearchParams("scope=records")).scope).toBe("records");
-  expect(readSearchState(new URLSearchParams("scope=anything")).scope).toBe("all");
+  expect(readSearchState(new URLSearchParams("type=records")).scope).toBe("records");
+  expect(readSearchState(new URLSearchParams("type=anything")).scope).toBe("all");
 });
 
 it("distinguishes an untouched search from an empty scoped result", async () => {

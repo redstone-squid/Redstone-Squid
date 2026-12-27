@@ -66,7 +66,7 @@ export async function loadNewSavedFilter(
   read: (href: string) => SavedFilterCreate["filter"] | null,
 ) {
   requireSession(context);
-  const back = returnPath(newSavedFilterRoute.read(context.url).from);
+  const back = returnPath(newSavedFilterRoute.read(context.url).return);
   const filter = read(back);
   if (filter === null) throw new ApiError(404);
   const page = { listing: filter.listing, name: "", isDefault: false, back, failure: null };

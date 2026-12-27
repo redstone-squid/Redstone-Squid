@@ -17,7 +17,8 @@ export type ReviewTab = (typeof REVIEW_TABS)[number];
 
 export const reviewRoute = defineRoute("/review", {
   tab: oneOf(REVIEW_TABS),
-  view: oneOf(["history", "waiting", "approved", "rejected", "archived"]),
+  /** A past view of the queue; absent for its open work. */
+  status: oneOf(["history", "waiting", "approved", "rejected", "archived"]),
   item: integer,
   unvoted: oneOf(["1"]),
   page: integer,
@@ -25,7 +26,8 @@ export const reviewRoute = defineRoute("/review", {
   done: text,
   mapped: text,
   manage: integer,
-  batch: integer,
+  /** The page of builds using the tag under `manage`. */
+  uses_page: integer,
   /** Builds a tag decision couldn't change. */
   failed: integer,
 });

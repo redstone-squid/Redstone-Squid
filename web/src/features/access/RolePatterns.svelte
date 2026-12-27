@@ -27,7 +27,7 @@
     <Button
       size="xs"
       variant="quiet"
-      href={accessChangeRoute.href({ query: { ...change, role: role.id, from } })}
+      href={accessChangeRoute.href({ query: { ...change, role: role.id, return: from } })}
       data-form-dialog
       aria-label={m.accessRemoveNamed({ name })}>{m.accessRemove()}</Button
     >

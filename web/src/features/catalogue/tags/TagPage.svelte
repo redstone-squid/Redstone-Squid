@@ -79,11 +79,7 @@
   const scope = $derived(appliesToText(tag));
   const alsoCounts = $derived(family.filter((tier) => tag.implied_tier_ids?.includes(tier.id)));
   const viewer = $derived(tag.viewer ?? null);
-  const filter = $derived(
-    pattern
-      ? { pattern: [tag.slug] }
-      : { restriction: [tag.slug], restriction_match: "all" as const },
-  );
+  const filter = $derived(pattern ? { pattern: [tag.slug] } : { restriction: [tag.slug] });
   const recordsHref = $derived(
     recordsRoute(tag.edition ?? "Java").href({
       query: {

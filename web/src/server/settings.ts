@@ -124,7 +124,7 @@ export async function handleSettingsPost<Done extends string, Value = never>(
 
 /** Sign in again and come back to `back`, for actions that need a recent sign-in. */
 export function reauthHref(back: string): string {
-  return signInRoute.href({ query: { reauth: "1", redirect_to: back } });
+  return signInRoute.href({ query: { reauth: "1", return: back } });
 }
 
 /** Whether the browser signed in recently enough for merging and deleting, which need ten minutes. */

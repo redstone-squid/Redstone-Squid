@@ -37,6 +37,7 @@ Measurement = Literal[
 ]
 Slugs = Annotated[tuple[Annotated[str, StringConstraints(min_length=1, max_length=200)], ...], Field(max_length=50)]
 Bound = Annotated[int, Field(ge=0, le=2**31 - 1)]
+_RELEASE_NUMBER = r"(?:Beta )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:_\d{1,5})?"
 RowId = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
@@ -87,14 +88,15 @@ class _ListingFilter(BaseModel, ABC):
 class BuildsFilter(_ListingFilter):
     listing: Literal["builds"] = "builds"
     edition: Edition | None = None
-    version_id: RowId | None = None
+    version: Annotated[str, StringConstraints(pattern=rf"^{_RELEASE_NUMBER}$")] | None = None
+    """A release number such as 1.21.5."""
     sort: BuildListSort = BuildListSort.NEWEST
 
     @override
     def criteria(self) -> BuildListFilters:
         return BuildListFilters(
             categories=() if self.kind is None else (BuildCategory(self.kind.value.capitalize()),),
-            version_ids=() if self.version_id is None else (self.version_id,),
+            version=self.version,
             edition=self.edition,
             query=self.q,
             lenient_query=True,
@@ -115,8 +117,8 @@ class BuildsFilter(_ListingFilter):
 class RecordsFilter(_ListingFilter):
     listing: Literal["records"] = "records"
     edition: Edition
-    version: Annotated[str, StringConstraints(pattern=r"^([a-z][a-z0-9_-]{0,63}|\d{1,5})$")] = "all_time"
-    """A release ID, an alias such as `up_to_date`, or `all_time`."""
+    version: Annotated[str, StringConstraints(pattern=rf"^([a-z][a-z0-9_-]{{0,63}}|{_RELEASE_NUMBER})$")] = "all_time"
+    """A release number, an alias such as `up_to_date`, or `all_time`."""
     record_criteria: Annotated[tuple[RecordCriterion, ...], Field(max_length=len(RecordCriterion))] = ()
     """Empty lists every criterion."""
     view: Literal["series", "grid"] = "series"

@@ -3,7 +3,7 @@ import { defineDynamicRoute, defineRoute } from "./route";
 
 export const requestsRoute = defineRoute("/me/requests", {
   tab: oneOf(["submissions", "claims"]),
-  view: oneOf(["active"]),
+  status: oneOf(["active"]),
   claim: integer,
   page: integer,
 });
@@ -51,8 +51,8 @@ export const favouritesRoute = defineRoute("/me/favourites", {
 /** The visitor's saved filters for the builds and records listings. */
 export const savedFiltersRoute = defineRoute("/me/filters");
 
-/** The form that names and saves the filters of the listing at `from`. */
-export const newSavedFilterRoute = defineRoute("/me/filters/new", { from: text });
+/** The form that names and saves the filters of the listing at `return`. */
+export const newSavedFilterRoute = defineRoute("/me/filters/new", { return: text });
 
 /** One saved filter's settings. The bot links to `/me/filters/:id/open`, which lists its results. */
 export const savedFilterRoute = defineDynamicRoute("/me/filters/:id");

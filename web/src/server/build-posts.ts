@@ -40,7 +40,7 @@ export async function answerBuildPost(
       const compatible = outcome === "works" ? true : outcome === "fails" ? false : null;
       await load(buildsDecideVersionResults({ ...options, body: { version, compatible } }));
       return context.redirect(
-        route.href({ query: { done: "decided", version }, fragment: "versions" }),
+        route.href({ query: { done: "decided", decided_version: version }, fragment: "versions" }),
         303,
       );
     }

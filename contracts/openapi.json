@@ -10126,6 +10126,27 @@
             "allowReserved": false
           },
           {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 40,
+              "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number."
+            },
+            "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "tag_id",
             "in": "query",
             "schema": {
@@ -13321,6 +13342,27 @@
             "allowReserved": false
           },
           {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 40,
+              "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number."
+            },
+            "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "tag_id",
             "in": "query",
             "schema": {
@@ -14414,6 +14456,27 @@
               "description": "Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all."
             },
             "description": "Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 40,
+              "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number."
+            },
+            "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -15747,6 +15810,27 @@
               "description": "Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all."
             },
             "description": "Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 40,
+              "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number."
+            },
+            "description": "Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -34421,9 +34505,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35296,7 +35380,7 @@
           "records"
         ],
         "summary": "GetRecord",
-        "description": "Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.\n\n`version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope\nwithout holders keeps the history of who held it.",
+        "description": "Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.\n\n`version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`. A scope\nwithout holders keeps the history of who held it.",
         "operationId": "records_get",
         "parameters": [
           {
@@ -35313,10 +35397,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35534,10 +35618,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -35689,10 +35773,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -36126,9 +36210,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -37342,9 +37426,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -38407,9 +38491,9 @@
                   "type": "null"
                 }
               ],
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -41147,7 +41231,7 @@
           "records"
         ],
         "summary": "InspectRecord",
-        "description": "Compute the record in one scope from current builds, without publishing, and compare it with what is published.\n\n`version` is `all_time`, a version ID or an alias such as `up_to_date`.",
+        "description": "Compute the record in one scope from current builds, without publishing, and compare it with what is published.\n\n`version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`.",
         "operationId": "records_inspect",
         "parameters": [
           {
@@ -41164,10 +41248,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
               "default": "all_time"
             },
-            "description": "Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -68726,19 +68810,18 @@
             "default": null,
             "title": "Edition"
           },
-          "version_id": {
+          "version": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 1,
-                "type": "integer"
+                "pattern": "^(?:Beta )?\\d{1,5}\\.\\d{1,5}(?:\\.\\d{1,5})?(?:_\\d{1,5})?$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "title": "Version Id"
+            "title": "Version"
           },
           "sort": {
             "$ref": "#/components/schemas/BuildListSort",
@@ -68761,7 +68844,7 @@
           "measurements",
           "listing",
           "edition",
-          "version_id",
+          "version",
           "sort"
         ],
         "title": "BuildsFilter",
@@ -84113,7 +84196,7 @@
           },
           "version": {
             "default": "all_time",
-            "pattern": "^([a-z][a-z0-9_-]{0,63}|\\d{1,5})$",
+            "pattern": "^([a-z][a-z0-9_-]{0,63}|(?:Beta )?\\d{1,5}\\.\\d{1,5}(?:\\.\\d{1,5})?(?:_\\d{1,5})?)$",
             "title": "Version",
             "type": "string"
           },

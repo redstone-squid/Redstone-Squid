@@ -8,6 +8,10 @@ export const editionLabel = compatibilityEdition;
 export const releaseNumber = (release: Omit<MinecraftVersion, "edition">): string =>
   release.label ?? `${release.major}.${release.minor}.${release.patch}`;
 
+/** Whether a query value is written as a release number. */
+export const isReleaseNumber = (value: string): boolean =>
+  /^(?:Beta )?\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:_\d{1,5})?$/.test(value);
+
 /**
  * Consecutive releases as one span. A span reaching the newest release reads as open-ended
  * ("1.21.0+") unless `exact`, which test results use because they cover only the listed releases.

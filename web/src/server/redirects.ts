@@ -6,6 +6,9 @@
  * `"/build/:id": "/builds/:id"` redirects `/build/7` to `/builds/7`. Middleware answers with a
  * 308 in the request's locale and keeps the query string. Never remove an entry; tests check
  * that every target is a real route and that redirects do not chain.
+ *
+ * We don't hold ourselves to this strictly yet: a change may still break old links, as renaming
+ * the query fields did.
  */
 export const REDIRECTS: Readonly<Record<string, string>> = {
   "/design-system/media": "/design-system/data",

@@ -37,7 +37,7 @@ test("keeps a door search and its filters together when selecting a release", as
   const panel = page.getByRole("dialog", { name: m.recordsScope("en") });
   await panel.locator("label", { hasText: m.recordsEditionJava("en") }).click();
   await panel.getByRole("link", { name: "Java 1.21", exact: true }).click();
-  await expect(page).toHaveURL(/version=1/);
+  await expect(page).toHaveURL(/version=1\.21/);
   const params = new URL(page.url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({
     kind: "door",
@@ -45,6 +45,6 @@ test("keeps a door search and its filters together when selecting a release", as
     q: "piston",
     creator: "1",
     creator_match: "exact",
-    edition: "Java",
+    edition: "java",
   });
 });

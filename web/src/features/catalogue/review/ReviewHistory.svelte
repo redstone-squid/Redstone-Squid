@@ -88,7 +88,7 @@
         ? submissionRoute({ id: item.submission_id }).href()
         : proposals
           ? undefined
-          : reviewRoute.href({ query: { tab, view: "history", item: item.id } })}
+          : reviewRoute.href({ query: { tab, status: "history", item: item.id } })}
       description={item.filed
         ? m.submissionSubmittedOn({ date: item.occurred_at })
         : tab === "cases"

@@ -4,7 +4,7 @@ import { NO_FILTERS } from "@/features/catalogue/filters/catalogue-filters";
 export const GET: APIRoute = ({ locals }) => {
   const { config } = locals;
   return new Response(
-    // Every page links to its own /sign-in?redirect_to=..., so crawlers would fetch one per page.
+    // Every page links to its own /sign-in?return=..., so crawlers would fetch one per page.
     // Filters combine into endless listings that each miss the API's caches, and report forms
     // are noindex, so crawlers only spend the server's time on them.
     [

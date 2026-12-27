@@ -36,7 +36,7 @@ describe("records page", () => {
       readRecordsState(
         "Java",
         new URLSearchParams(
-          "kind=lamp&scope=%2Fsoon&sort=x&tag=&tag=flush&restriction_match=x" +
+          "kind=lamp&version=%2Fsoon&sort=x&tag=&tag=flush&restriction_match=x" +
             "&criterion=first&criterion=most&criterion=smallest",
         ),
       ),
@@ -65,8 +65,8 @@ describe("records page", () => {
     const state = (query: string) => readRecordsState("Java", new URLSearchParams(query));
     expect(state("").criteria).toEqual(["smallest"]);
     expect(state("criterion=first&criterion=fastest").criteria).toEqual(["fastest"]);
-    expect(state("view=grid").criteria).toEqual([]);
-    expect(state("view=grid&criterion=first&criterion=fastest").criteria).toEqual([
+    expect(state("view=table").criteria).toEqual([]);
+    expect(state("view=table&criterion=first&criterion=fastest").criteria).toEqual([
       "fastest",
       "first",
     ]);
@@ -75,9 +75,9 @@ describe("records page", () => {
   it("lists every kind in the grid on the All tab, without door filters", () => {
     const state = readRecordsState(
       "Java",
-      new URLSearchParams("kind=all&view=series&opening=3x3&door_type=Door"),
+      new URLSearchParams("kind=all&view=series&opening=3x3&door_type=door"),
     );
-    expect(state).toMatchObject({ kind: "all", view: "grid", criteria: [], opening: "" });
+    expect(state).toMatchObject({ kind: "all", view: "table", criteria: [], opening: "" });
     expect(recordsFilterQuery(state)).toMatchObject({
       build_kind: undefined,
       opening: undefined,
@@ -195,7 +195,7 @@ describe("records page", () => {
   const editions = [
     {
       edition: "Java" as const,
-      searchable_scopes: ["all_time", "up_to_date", "7"],
+      searchable_scopes: ["all_time", "up_to_date", "1.21.7"],
       aliases: [{ key: "up_to_date", release: release(7, 7) }],
       releases: [release(7, 7), release(6, 6)],
     },
@@ -208,8 +208,10 @@ describe("records page", () => {
   ];
 
   it("picks a version of either edition, keeping the filters from the first page", async () => {
-    const url = new URL("https://catalogue.invalid/records/java?kind=extender&scope=6&page=2");
-    render(RecordScopePicker, { url, edition: "Java", scope: "6", editions });
+    const url = new URL(
+      "https://catalogue.invalid/records/java?kind=extender&version=1.21.6&page=2",
+    );
+    render(RecordScopePicker, { url, edition: "Java", scope: "1.21.6", editions });
 
     expect(
       screen.getByRole("button", {
@@ -221,7 +223,7 @@ describe("records page", () => {
       screen.getByRole("link", { name: new RegExp(`^${name}`), hidden: true });
     expect(link(versionScopeLabel("up_to_date"))).toHaveAttribute(
       "href",
-      "/records/java?kind=extender&scope=up_to_date",
+      "/records/java?kind=extender&version=up_to_date",
     );
     expect(link("1.21.6")).toHaveAttribute("aria-current", "true");
 
@@ -233,11 +235,16 @@ describe("records page", () => {
       "href",
       "/records/bedrock?kind=extender",
     );
-    expect(link("1.21.50")).toHaveAttribute("href", "/records/bedrock?kind=extender&scope=9");
+    expect(link("1.21.50")).toHaveAttribute(
+      "href",
+      "/records/bedrock?kind=extender&version=1.21.50",
+    );
   });
 
   it("lists an edition's releases under their minor version, marking the current one", () => {
-    const url = new URL("https://catalogue.invalid/records/java/releases?kind=extender&scope=6");
+    const url = new URL(
+      "https://catalogue.invalid/records/java/releases?kind=extender&version=1.21.6",
+    );
     render(RecordReleases, {
       url,
       releases: {
@@ -260,15 +267,15 @@ describe("records page", () => {
     );
     expect(screen.getByRole("link", { name: "1.20.1" })).toHaveAttribute(
       "href",
-      "/records/java?kind=extender&scope=3",
+      "/records/java?kind=extender&version=1.20.1",
     );
     expect(screen.getByRole("link", { name: "1.21.4" })).toHaveAttribute(
       "href",
-      "/records/java?kind=extender&scope=4",
+      "/records/java?kind=extender&version=1.21.4",
     );
     expect(screen.getByRole("link", { name: m.recordsReleasesBack() })).toHaveAttribute(
       "href",
-      "/records/java?kind=extender&scope=6",
+      "/records/java?kind=extender&version=1.21.6",
     );
   });
 
@@ -470,12 +477,12 @@ describe("records page", () => {
       });
     expect(applied("restriction=flush")).toMatchObject({
       restriction_slug: ["flush"],
-      restriction_match: "exact",
+      restriction_match: undefined,
     });
   });
 
   it("switches criterion from the table, keeping the filters", () => {
-    const url = new URL("https://catalogue.invalid/records/java?view=grid&door_type=Door&page=2");
+    const url = new URL("https://catalogue.invalid/records/java?view=table&door_type=door&page=2");
     render(RecordsPage, {
       url,
       state: readRecordsState("Java", url.searchParams),
@@ -490,10 +497,10 @@ describe("records page", () => {
         .getAllByRole("link", { hidden: true })
         .map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")]),
     ).toEqual([
-      ["/records/java?door_type=Door", null],
-      ["/records/java?door_type=Door&criterion=fastest", null],
-      ["/records/java?door_type=Door&criterion=frontier", null],
-      ["/records/java?view=grid&door_type=Door", "true"],
+      ["/records/java?door_type=door", null],
+      ["/records/java?door_type=door&criterion=fastest", null],
+      ["/records/java?door_type=door&criterion=frontier", null],
+      ["/records/java?view=table&door_type=door", "true"],
     ]);
     expect(screen.getByRole("button", { name: m.recordsCompare() })).toBeVisible();
   });
@@ -501,7 +508,8 @@ describe("records page", () => {
   it("puts everyday names in front and drops the restrictions the page assumes", () => {
     const url = new URL(
       "https://catalogue.invalid/records/java?restriction=not-locational" +
-        "&restriction=not-directional&restriction=full-seamless&restriction=no-observers",
+        "&restriction=not-directional&restriction=full-seamless&restriction=no-observers" +
+        "&restriction_match=exact",
     );
     const [record] = recordFixtures();
     if (!record) throw new Error("The workbench needs a record fixture.");

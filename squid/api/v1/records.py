@@ -78,7 +78,7 @@ from squid.core.versions.domain import Edition
 RecordVersionParam = Annotated[
     str,
     QueryParameter(
-        description="Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions."
+        description="Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions."
     ),
 ]
 RecordFilters = NamedDependency[SkipValidation[RecordListFilters]]
@@ -126,7 +126,7 @@ def record_filters(
     version: Annotated[
         str | None,
         QueryParameter(
-            description="Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+            description="Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
         ),
     ] = None,
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
@@ -208,7 +208,7 @@ async def get_record(
 ) -> RecordView:
     """Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.
 
-    `version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope
+    `version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`. A scope
     without holders keeps the history of who held it.
     """
     _check_moments(at, as_published_at)
@@ -610,7 +610,7 @@ async def inspect_record(
 ) -> RecordInspection:
     """Compute the record in one scope from current builds, without publishing, and compare it with what is published.
 
-    `version` is `all_time`, a version ID or an alias such as `up_to_date`.
+    `version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`.
     """
     inspection = await records.inspect(record_id, version=version)
     if inspection is None:

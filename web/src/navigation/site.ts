@@ -8,7 +8,7 @@ export const privacyRoute = defineRoute("/privacy");
 export const appearanceRoute = defineRoute("/appearance");
 /** `reauth` asks a signed-in visitor to sign in again before a sensitive action. */
 export const signInRoute = defineRoute("/sign-in", {
-  redirect_to: text,
+  return: text,
   auth_error: text,
   reauth: oneOf(["1"]),
 });

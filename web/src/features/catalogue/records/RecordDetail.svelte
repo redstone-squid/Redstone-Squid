@@ -153,7 +153,12 @@
       ? [
           {
             term: m.catalogueCategoryLinks(),
-            value: [{ text: m.catalogueCategoryBuilds(), href: contendersHref(record.contenders) }],
+            value: [
+              {
+                text: m.catalogueCategoryBuilds(),
+                href: contendersHref(record.contenders, record.release),
+              },
+            ],
           },
         ]
       : []),
@@ -219,7 +224,10 @@
       )
       .map((tab) => ({
         label: recordCriterionLabel(tab.criterion),
-        href: scoped(tab, requestedScope ?? String(version ?? "all_time")),
+        href: scoped(
+          tab,
+          requestedScope ?? (record.release == null ? "all_time" : releaseNumber(record.release)),
+        ),
         current: tab.record_id === record.record_id,
       })),
   );
@@ -237,7 +245,7 @@
       .flatMap((run) => run.releases)
       .map((release) => ({
         label: releaseNumber(release),
-        href: scoped(record, String(release.version_id)),
+        href: scoped(record, releaseNumber(release)),
         current: release.version_id === version,
       })),
   ]);
@@ -405,7 +413,8 @@
       {#snippet actions()}
         {#if record.contenders}
           <Text as="span" size="sm"
-            ><Link href={contendersHref(record.contenders)}>{m.catalogueCategoryBuilds()}</Link
+            ><Link href={contendersHref(record.contenders, record.release)}
+              >{m.catalogueCategoryBuilds()}</Link
             ></Text
           >
         {/if}

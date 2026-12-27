@@ -37,11 +37,7 @@ const row =
 ---
 
 {inFlow ? null : user === null ? (
-  <Button
-    variant="quiet"
-    size="sm"
-    href={signInRoute.href({ query: { redirect_to: requestedPath } })}
-  >
+  <Button variant="quiet" size="sm" href={signInRoute.href({ query: { return: requestedPath } })}>
     {m.navSignIn()}
   </Button>
 ) : (

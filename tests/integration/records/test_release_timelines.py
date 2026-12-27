@@ -77,7 +77,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         assert await lookup(version_id=first) == live.outcome
 
         listings = PostgresRecordQueries(lambda: session)
-        filters = RecordListFilters(edition="Java", version=str(first))
+        filters = RecordListFilters(edition="Java", version=versions[0].label)
         releases = await listings.list_releases()
         assert (await listings.record_category_choices(filters=filters)).criteria == (RecordCriterion.SMALLEST,)
         retirement = await session.begin_nested()
@@ -106,7 +106,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             ([first], (11,)),
         ]
         read = partial(title_result, session, title_id=live_title)
-        unheld = await read(version=str(middle))
+        unheld = await read(version=versions[1].label)
         assert unheld is not None
         assert (unheld.holder_build_ids, unheld.history, unheld.retired_at) == ((), (), None)
         assert await read(version="java-server") is None

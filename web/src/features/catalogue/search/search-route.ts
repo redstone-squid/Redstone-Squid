@@ -8,12 +8,12 @@ export type SearchPageScope = (typeof SEARCH_SCOPES)[number];
 
 export const searchRoute = defineRoute("/search", {
   q: trimmedText,
-  scope: oneOf(SEARCH_SCOPES),
+  type: oneOf(SEARCH_SCOPES),
   page: integer,
 });
 
-/** The scope named by `?scope=`, falling back to all for missing or unknown values. */
+/** The scope named by `?type=`, falling back to all for missing or unknown values. */
 export function readSearchState(source: URL | URLSearchParams) {
-  const { q, scope = "all" } = searchRoute.read(source);
+  const { q, type: scope = "all" } = searchRoute.read(source);
   return { q, scope };
 }

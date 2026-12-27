@@ -28,6 +28,16 @@ export function parseUuid(value: string | undefined): string | undefined {
     : undefined;
 }
 
+/** A value as query strings spell it. */
+export const lowercase = <Value extends string>(value: Value) =>
+  value.toLowerCase() as Lowercase<Value>;
+
+/** Undo `lowercase` for a value that is one of `choices`. */
+export const fromLowercase = <Value extends string>(
+  choices: readonly Value[],
+  value: Lowercase<Value> | undefined,
+): Value | undefined => choices.find((choice) => lowercase(choice) === value);
+
 export function parseInteger(value: string | undefined): number | undefined {
   if (value === undefined || !/^-?\d+$/.test(value)) return undefined;
   const number = Number(value);

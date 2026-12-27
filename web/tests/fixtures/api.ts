@@ -1326,7 +1326,7 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/builds") return json(buildPage(url) satisfies BuildsListResponse);
   if (url.pathname === "/v1/versions")
     return json({
-      items: [{ id: 1, edition: "Java", display_name: "Java 1.21" }],
+      items: [{ id: 1, edition: "Java", major: 1, minor: 21, patch: 0, display_name: "Java 1.21" }],
       total: 1,
       next: null,
       prev: null,
@@ -1525,7 +1525,7 @@ async function routeRequest(request: Request): Promise<Response> {
     return json([
       {
         edition: "Java",
-        searchable_scopes: ["all_time", "up_to_date", "7", "example-server", "6"],
+        searchable_scopes: ["all_time", "up_to_date", "1.21.7", "example-server", "1.21.6"],
         aliases: [
           { key: "up_to_date", release: { version_id: 7, major: 1, minor: 21, patch: 7 } },
           { key: "example-server", release: java1216 },

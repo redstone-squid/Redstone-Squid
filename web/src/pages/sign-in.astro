@@ -12,7 +12,7 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 const { session, config } = Astro.locals;
 const query = signInRoute.read(Astro.url);
-const redirectTo = returnPath(query.redirect_to);
+const redirectTo = returnPath(query.return);
 // Merging and deleting need a fresh sign-in, so `reauth` lets a signed-in visitor sign in again.
 const reauth = query.reauth === "1" && session?.user != null;
 if (session?.user != null && !reauth) return Astro.redirect(redirectTo);

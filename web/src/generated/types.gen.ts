@@ -740,9 +740,9 @@ export type BuildsFilter = {
      */
     edition: 'Java' | 'Bedrock' | null;
     /**
-     * Version Id
+     * Version
      */
-    version_id: number | null;
+    version: string | null;
     sort: BuildListSort;
 };
 
@@ -9492,6 +9492,10 @@ export type BuildsExportData = {
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
         version_id?: Array<number> | null;
+        /**
+         * Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.
+         */
+        version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
@@ -10195,6 +10199,10 @@ export type BuildsOpeningsData = {
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
         version_id?: Array<number> | null;
+        /**
+         * Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.
+         */
+        version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
@@ -10393,6 +10401,10 @@ export type BuildsChoicesData = {
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
         version_id?: Array<number> | null;
+        /**
+         * Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.
+         */
+        version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
@@ -10635,6 +10647,10 @@ export type BuildsListData = {
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
         version_id?: Array<number> | null;
+        /**
+         * Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.
+         */
+        version?: string | null;
         tag_id?: Array<number> | null;
         tag_slug?: Array<string> | null;
         account_id?: Array<string> | null;
@@ -15029,7 +15045,7 @@ export type RecordsExportData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -15223,7 +15239,7 @@ export type RecordsGetData = {
     };
     query?: {
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
         at?: string | null;
@@ -15273,7 +15289,7 @@ export type RecordsSummaryGetData = {
     };
     query?: {
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
     };
@@ -15317,7 +15333,7 @@ export type RecordsVariantsData = {
     };
     query?: {
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
     };
@@ -15394,7 +15410,7 @@ export type RecordsListData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -15617,7 +15633,7 @@ export type RecordsChoicesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -15813,7 +15829,7 @@ export type RecordsChangesData = {
          */
         creator_match?: SetMatchMode;
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
          */
         version?: string | null;
         tag_match?: MatchMode;
@@ -16460,7 +16476,7 @@ export type RecordsInspectData = {
     };
     query?: {
         /**
-         * Results for all_time, a numeric release ID, or an alias such as up_to_date. See /v1/records/versions.
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
          */
         version?: string;
     };

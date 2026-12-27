@@ -118,7 +118,7 @@
     {#if report}
       {@render report()}
     {:else if form}
-      <Link href={signInRoute.href({ query: { redirect_to: path } })} variant="standalone">
+      <Link href={signInRoute.href({ query: { return: path } })} variant="standalone">
         {m.buildVersionsSignIn()}
       </Link>
     {/if}

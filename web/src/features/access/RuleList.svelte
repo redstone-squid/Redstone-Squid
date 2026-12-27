@@ -101,7 +101,7 @@
       subject: subject ?? "",
       role: assignment.role_id,
       scope: assignment.scope_guild_id ?? EVERYWHERE,
-      from,
+      return: from,
     }}
     <ListItem
       title={name}
@@ -144,7 +144,7 @@
       subject: subject ?? "",
       pattern: grant.pattern,
       scope: grant.scope_guild_id ?? EVERYWHERE,
-      from,
+      return: from,
     }}
     <ListItem
       href={by === "subject"

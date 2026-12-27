@@ -69,7 +69,7 @@ describe("navigation", () => {
   });
 
   it("keeps repeated filters and clears the page when switching scopes", () => {
-    const url = new URL("https://example.test/records/java?tag=a&tag=b&page=3&scope=5");
+    const url = new URL("https://example.test/records/java?tag=a&tag=b&page=3&version=1.21.5");
     expect(scopeHref(url, "Bedrock", "all_time")).toBe("/records/bedrock?tag=a&tag=b");
   });
 });

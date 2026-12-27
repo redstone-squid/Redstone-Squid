@@ -1,5 +1,6 @@
 import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
-import { integer, oneOf } from "@/navigation/query";
+import { isReleaseNumber } from "@/features/catalogue/releases";
+import { fromLowercase, integer, lowercase, oneOf, scalar } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 import {
   BUILD_KINDS,
@@ -13,20 +14,35 @@ import {
 export const BUILD_SORTS = [
   "newest",
   "oldest",
-  "fastest_open",
-  "smallest_volume",
+  "fastest",
+  "smallest",
   "updated",
   "title",
   "id",
-] as const satisfies readonly BuildListSort[];
+] as const;
+export type BuildSort = (typeof BUILD_SORTS)[number];
+
+/** The API's name for each order. */
+export const API_SORTS = {
+  newest: "newest",
+  oldest: "oldest",
+  fastest: "fastest_open",
+  smallest: "smallest_volume",
+  updated: "updated",
+  title: "title",
+  id: "id",
+} as const satisfies Record<BuildSort, BuildListSort>;
+
+const EDITIONS = ["Java", "Bedrock"] as const;
 
 export type BuildsState = CatalogueFilters & {
   q: string;
-  version?: number;
-  edition?: "Java" | "Bedrock";
+  /** A release number, such as 1.21.5. */
+  version?: string;
+  edition?: (typeof EDITIONS)[number];
   /** Null lists every kind, including builds filed as other. */
   kind: BuildKind | null;
-  sort: BuildListSort;
+  sort: BuildSort;
 };
 
 /** How a list of builds shows them. Cards are the default and leave `view` out of the URL. */
@@ -36,8 +52,8 @@ export type BuildView = "cards" | "table";
 export const buildsFields = {
   kind: oneOf(BUILD_KINDS),
   ...filterFields,
-  version: integer,
-  edition: oneOf(["Java", "Bedrock"]),
+  version: scalar((value) => (value !== undefined && isReleaseNumber(value) ? value : undefined)),
+  edition: oneOf(EDITIONS.map(lowercase)),
   sort: oneOf(BUILD_SORTS),
   page: integer,
 };
@@ -63,8 +79,8 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
     kind: query.kind ?? null,
     ...readCatalogueFilters(query, query.kind ?? null),
     q: query.q,
-    edition: query.edition,
-    version: query.version !== undefined && query.version > 0 ? query.version : undefined,
+    edition: fromLowercase(EDITIONS, query.edition),
+    version: query.version,
     sort: query.sort ?? "newest",
   };
 }
@@ -76,7 +92,7 @@ export function buildsQuery(state: BuildsState) {
     ...catalogueFilterQuery(state),
     q: state.q === "" ? undefined : state.q,
     edition: state.edition,
-    version_id: state.version === undefined ? undefined : [state.version],
-    sort: state.sort,
+    version: state.version,
+    sort: API_SORTS[state.sort],
   };
 }

@@ -37,7 +37,7 @@
           ),
         ],
         rest: recordReleaseChoices(url, entry).map(({ release, href }) => ({
-          ...item(String(release.version_id), releaseNumber(release)),
+          ...item(releaseNumber(release), releaseNumber(release)),
           href,
         })),
         restHref: releasesHref(url, each, current),

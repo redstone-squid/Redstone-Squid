@@ -2660,7 +2660,7 @@ export const recordsExport = <ThrowOnError extends boolean = false>(options?: Op
  *
  * Return a record in one scope, as current, reconstructed at `at`, or as Squid showed it at `as_published_at`.
  *
- * `version` is `all_time`, a version ID or an alias such as `up_to_date`. A scope
+ * `version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`. A scope
  * without holders keeps the history of who held it.
  */
 export const recordsGet = <ThrowOnError extends boolean = false>(options: Options<RecordsGetData, ThrowOnError>): RequestResult<RecordsGetResponses, RecordsGetErrors, ThrowOnError> => (options.client ?? client).get<RecordsGetResponses, RecordsGetErrors, ThrowOnError>({
@@ -2915,7 +2915,7 @@ export const recordsRecompute = <ThrowOnError extends boolean = false>(options: 
  *
  * Compute the record in one scope from current builds, without publishing, and compare it with what is published.
  *
- * `version` is `all_time`, a version ID or an alias such as `up_to_date`.
+ * `version` is `all_time`, a release number, a version ID or an alias such as `up_to_date`.
  */
 export const recordsInspect = <ThrowOnError extends boolean = false>(options: Options<RecordsInspectData, ThrowOnError>): RequestResult<RecordsInspectResponses, RecordsInspectErrors, ThrowOnError> => (options.client ?? client).get<RecordsInspectResponses, RecordsInspectErrors, ThrowOnError>({
     security: [

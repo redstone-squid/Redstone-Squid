@@ -31,7 +31,7 @@
     if (!isUnfiltered(current) && !own.some(({ href }) => href === here))
       actions.push({
         label: m.savedFiltersSave(),
-        href: newSavedFilterRoute.href({ query: { from: here } }),
+        href: newSavedFilterRoute.href({ query: { return: here } }),
         formDialog: true,
       });
     if (own.length > 0)

@@ -86,7 +86,7 @@ const visible = new Set<string>([
   ...(editable && kind === "rank" ? ["rank"] : []),
   ...(choosing ? ["subject"] : []),
 ]);
-const hidden = Object.entries({ ...fields, from }).filter(
+const hidden = Object.entries({ ...fields, return: from }).filter(
   ([key, value]) => value !== "" && !visible.has(key),
 );
 const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);

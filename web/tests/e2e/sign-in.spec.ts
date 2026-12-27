@@ -16,7 +16,7 @@ test.describe("with JavaScript disabled", () => {
     await openHeader(page, "zh-CN");
     await page.getByRole("link", { name: m.navSignIn("zh-CN") }).click();
     await expect(page).toHaveURL(
-      `/zh-cn/sign-in?redirect_to=${encodeURIComponent("/zh-cn/records/java?page_size=3")}`,
+      `/zh-cn/sign-in?return=${encodeURIComponent("/zh-cn/records/java?page_size=3")}`,
     );
     const provider = page.getByRole("link", {
       name: m.signInContinue({ provider: "Discord" }, "zh-CN"),
@@ -29,7 +29,7 @@ test.describe("with JavaScript disabled", () => {
   });
 
   test("refuses to send the visitor to another site after sign-in", async ({ page }) => {
-    await page.goto("/sign-in?redirect_to=//evil.example/");
+    await page.goto("/sign-in?return=//evil.example/");
     await expect(
       page.getByRole("link", { name: m.signInContinue({ provider: "Discord" }, "en") }),
     ).toHaveAttribute("href", /redirect_to=%2F$/);
