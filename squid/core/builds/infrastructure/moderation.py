@@ -14,6 +14,8 @@ from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.media.models import BuildImageMirror
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.schematics.models import BuildSchematic
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
@@ -25,6 +27,7 @@ _CONFLICT = (
 )
 _NOTES = func.jsonb_array_length(Build.extra_info["inference_review_notes"]) > 0
 _ATTACHMENTS = func.jsonb_array_length(Build.extra_info["attachment_failures"]) > 0
+_ISSUE = (Build.submission_status == BuildStatus.APPROVED) & (_CONFLICT | _NOTES | _ATTACHMENTS)
 
 
 class PostgresModeration:
@@ -32,13 +35,21 @@ class PostgresModeration:
         self._session = session
         self._builds = builds
 
-    async def issue_ids(self) -> list[int]:
-        rows = await self._session().scalars(
-            select(Build.id)
-            .where(Build.submission_status == BuildStatus.APPROVED, _CONFLICT | _NOTES | _ATTACHMENTS)
-            .order_by(Build.id)
+    async def issues(self, selector: PageSelector, page_size: int) -> Page[int]:
+        session = self._session()
+        total = await session.scalar(select(func.count()).select_from(Build).where(_ISSUE)) or 0
+        return await KeysetOrder("catalogue-issues", Build.id, Build.id, descending=False).page(
+            session, select(Build.id).where(_ISSUE), selector, page_size=page_size, total=total
         )
-        return list(rows)
+
+    async def issue_position(self, build_id: int) -> int | None:
+        # Count through this ID only if it still ends the prefix of the queue.
+        return await self._session().scalar(
+            select(func.count())
+            .select_from(Build)
+            .where(_ISSUE, Build.id <= build_id)
+            .having(func.max(Build.id) == build_id)
+        )
 
     async def inbox(self, category: Queue, offset: int) -> Inbox:
         session = self._session()

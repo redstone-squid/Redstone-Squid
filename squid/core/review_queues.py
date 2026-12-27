@@ -16,7 +16,7 @@ from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.history import HistoryActor
 from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
-from squid.core.pagination import FIRST_PAGE, Page, PageSelector, collection_page
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_LIST,
@@ -292,16 +292,8 @@ class CreditClaimQueue(ReviewQueue):
 class CatalogueIssues(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        ids = await sources.build_moderation.issue_ids()
-        return collection_page(
-            [ReviewItem(str(key), "build", str(key)) for key in ids],
-            selector=selector,
-            page_size=page_size,
-            sort=ReviewSort.OLDEST,
-            identifier=lambda item: int(item.id),
-            display_key=lambda _: (),
-            key_types=(),
-        )
+        page = await sources.build_moderation.issues(selector, page_size)
+        return page.with_items(ReviewItem(str(key), "build", str(key)) for key in page.items)
 
 
 REVIEW_QUEUES = (

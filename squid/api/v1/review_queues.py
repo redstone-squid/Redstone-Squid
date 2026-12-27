@@ -383,9 +383,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     """Read the evidence for a published catalogue issue."""
     caller.require_account_id()
     build = await issue_build(application.builds, build_id)
-    keys = await application.build_moderation.issue_ids()
-    if build_id not in keys:
-        raise NotFoundError
+    position = await application.build_moderation.issue_position(build_id)
     sources = []
     for ref in build.source_messages:
         if ref.guild_id and ref.link:
@@ -401,7 +399,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         description=build.description,
         credits=list(build.creators_ign),
         timings={field: ticks for field, ticks, _ in build.timings()},
-        position=keys.index(build_id) + 1,
+        position=position,
         width=build.width,
         height=build.height,
         depth=build.depth,

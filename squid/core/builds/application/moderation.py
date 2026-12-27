@@ -12,8 +12,9 @@ from squid.core.builds.models import Build
 from squid.core.conversations.application import ConversationRepository
 from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subject
 from squid.core.conversations.reasons import ReasonChoice
-from squid.core.errors import ValidationError
+from squid.core.errors import NotFoundError, ValidationError
 from squid.core.i18n import tr
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -52,7 +53,8 @@ class Inbox:
 
 class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
-    async def issue_ids(self) -> list[int]: ...
+    async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
+    async def issue_position(self, build_id: int) -> int | None: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
 
@@ -95,10 +97,19 @@ class BuildModeration:
             await self._permissions.require(self._actor, node, uow=uow)
             return await uow.moderation.inbox(category, offset)
 
-    async def issue_ids(self) -> list[int]:
+    async def issues(self, selector: PageSelector, page_size: int) -> Page[int]:
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
-            return await uow.moderation.issue_ids()
+            return await uow.moderation.issues(selector, page_size)
+
+    async def issue_position(self, build_id: int) -> int:
+        """Return the one-based page of a build still waiting on a decision."""
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            position = await uow.moderation.issue_position(build_id)
+            if position is None:
+                raise NotFoundError
+            return position
 
     async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
         async with self._factory() as uow:
