@@ -14,6 +14,7 @@ import { buildName, buildShareImage } from "@/features/catalogue/builds/presenta
 import { recordDestination } from "@/features/catalogue/records/presentation";
 import { similarTags } from "@/ui/lib/similar-tags";
 import * as m from "@/locales/messages.gen";
+import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import {
   buildDetailScenarios,
   buildFixtures,
@@ -637,26 +638,20 @@ describe("build category links", () => {
 });
 
 describe("build records", () => {
-  it("names each record in full, a family's under when they were held", () => {
+  it("sums up the records held now and lists the others in full", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: door });
-    const records = screen.getByRole("region", { name: m.buildRecords() });
+    const now = within(screen.getByRole("region", { name: m.buildRecords() }));
+    expect(now.getByText(m.storyFlushDoor())).toBeInTheDocument();
     expect(
-      within(records).getByRole("link", { name: m.storyFastestFlushDoor() }),
-    ).toBeInTheDocument();
-    expect(within(records).getByText(m.recordFamilyNow())).toBeInTheDocument();
-    expect(
-      within(records).getByRole("link", {
-        name: irisName([m.storyNoSlime(), m.storyNoObservers()]),
-      }),
-    ).toBeInTheDocument();
+      now.getByRole("link", { name: recordCriterionLabel("fastest") }).getAttribute("href"),
+    ).toContain("/901");
+    const others = within(screen.getByRole("region", { name: m.buildMoreRecords() }));
     // A record held only in older releases links to the newest of them.
     expect(
-      within(records)
-        .getByRole("link", { name: irisName([m.storyNoSlime()]) })
-        .getAttribute("href"),
+      others.getByRole("link", { name: irisName([m.storyNoSlime()]) }).getAttribute("href"),
     ).toMatch(/\?version=1\.20\.4$/);
-    expect(within(records).getByText(m.recordFormer())).toBeInTheDocument();
+    expect(others.getByText(m.recordFormer())).toBeInTheDocument();
   });
 });
 

@@ -574,6 +574,7 @@ async def build_titles(
                 RecordCriterion(title.base_title),
                 type_cast(Edition, title.edition),
                 family,
+                definition.name_for_category(identity, title.base_title, omit_criterion=True),
                 restrictions,
                 all_time=result.all_time,
                 aliases=tuple(name for id_ in sorted(result.releases) for name in aliases.get(id_, ())),

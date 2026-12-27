@@ -26,6 +26,8 @@
   import RecordCard from "@/features/catalogue/records/RecordCard.svelte";
   import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
   import RecordList from "@/features/catalogue/records/RecordList.svelte";
+  import { heldRecords } from "@/features/catalogue/records/held-records";
+  import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
   import RecordRow from "@/features/catalogue/records/RecordRow.svelte";
   import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.svelte";
@@ -367,6 +369,16 @@
       <RecordRow record={records.single} />
       <RecordRow record={records.shared} />
     </List>
+  </Variant>
+</Story>
+
+<Story
+  name="HeldRecords"
+  source="features/catalogue/records/HeldRecords.svelte"
+  description={m.storyHeldrecordsDescription()}
+>
+  <Variant label={m.storyOnABuildPage()}>
+    <HeldRecords categories={heldRecords(buildPages.door.records ?? []).categories} />
   </Variant>
 </Story>
 

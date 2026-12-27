@@ -144,7 +144,7 @@ export function listingHref(filter: ListingFilter): string {
 
 /** The filter's order as the page names it, or null for the page's default. */
 const buildSort = ({ sort, q }: BuildsFilter) =>
-  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", defaultSort(q ?? ""));
+  unless(BUILD_SORTS.find((each) => API_SORTS[each] === sort) ?? "newest", defaultSort(q));
 
 /** Whether the listing is as it first opens, leaving nothing worth saving. */
 export const isUnfiltered = (filter: ListingFilter): boolean =>

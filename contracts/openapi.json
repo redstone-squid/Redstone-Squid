@@ -68904,6 +68904,9 @@
           "family": {
             "$ref": "#/components/schemas/CatalogueName"
           },
+          "category": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
           "restrictions": {
             "items": {
               "type": "string"
@@ -68983,6 +68986,7 @@
         "type": "object",
         "required": [
           "catalogue_name",
+          "category",
           "criterion",
           "edition",
           "family",

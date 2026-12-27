@@ -29,7 +29,7 @@ def test_families_list_headlines_held_now_first() -> None:
 
     def title(id_: int, family: str, *restrictions: str, **scope: object) -> BuildTitle:
         full = name(" ".join((family, *restrictions)))
-        return BuildTitle(id_, full, RecordCriterion.SMALLEST, "Java", name(family), restrictions, **scope)  # type: ignore[arg-type]
+        return BuildTitle(id_, full, RecordCriterion.SMALLEST, "Java", name(family), full, restrictions, **scope)  # type: ignore[arg-type]
 
     old = RecordRelease(1, 1, 16, 4)
     families = RecordFamily.group(

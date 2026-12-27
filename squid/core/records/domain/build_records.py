@@ -29,6 +29,7 @@ class BuildTitle:
 
     `family` names the title without its restrictions, such as "Smallest 5x5 Door", and
     `restrictions` are the terms that narrow it, as the viewer's title baseline words them.
+    `category` names the title without its criterion, such as "No Observers 5x5 Door".
     """
 
     record_id: int
@@ -36,6 +37,7 @@ class BuildTitle:
     criterion: RecordCriterion
     edition: Edition
     family: CatalogueName
+    category: CatalogueName
     restrictions: tuple[str, ...] = ()
     all_time: bool = False
     aliases: tuple[str, ...] = ()

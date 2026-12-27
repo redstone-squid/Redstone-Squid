@@ -681,6 +681,7 @@ export type BuildTitle = {
     criterion: RecordCriterion;
     edition: 'Java' | 'Bedrock';
     family: CatalogueName;
+    category: CatalogueName;
     restrictions?: Array<string>;
     all_time?: boolean;
     aliases?: Array<string>;

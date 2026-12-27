@@ -16,6 +16,7 @@
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
   import { buildTitle, holderBuild } from "@/features/catalogue/builds/presentation";
   import { describeSpanRegion } from "./door-regions";
+  import { heldNow } from "./held-records";
   import { recordHref, spanDestination } from "./presentation";
   import { releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
   import { linkPreview } from "@/features/catalogue/links";
@@ -32,10 +33,8 @@
   const RANGE_LIMIT = 3;
   const holderById = $derived(new Map((holders ?? []).map((holder) => [holder.build_id, holder])));
 
-  const isNow = (title: BuildTitle) =>
-    title.all_time === true || (title.aliases ?? []).includes("up_to_date");
   const standing = (title: BuildTitle) =>
-    isNow(title)
+    heldNow(title)
       ? m.recordFamilyNow()
       : (title.releases ?? []).length > 0
         ? formatList((title.releases ?? []).map((range) => releaseRangeText(range)))
@@ -87,11 +86,11 @@
     {#if family.titles.length === 1 && family.titles[0]}
       {@const title = family.titles[0]}
       {#snippet when()}
-        {#if isNow(title) && title.since != null}
+        {#if heldNow(title) && title.since != null}
           {m.recordSince({ date: title.since })}
-        {:else if !isNow(title) && title.since != null && title.until != null}
+        {:else if !heldNow(title) && title.since != null && title.until != null}
           {m.recordHeldRange({ from: title.since, until: title.until })}
-        {:else if !isNow(title)}
+        {:else if !heldNow(title)}
           {standing(title)}
         {/if}
       {/snippet}
@@ -100,7 +99,7 @@
         href={recordHref(title)}
         {description}
         leading={shown.length > 0 ? thumbnail : undefined}
-        meta={isNow(title) && title.since == null ? undefined : when}
+        meta={heldNow(title) && title.since == null ? undefined : when}
       />
     {:else}
       <ListItem

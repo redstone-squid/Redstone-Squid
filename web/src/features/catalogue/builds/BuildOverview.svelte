@@ -15,7 +15,8 @@
 
   /**
    * A build's media beside its timings, size, configurations, description and tags. `media`
-   * replaces the static gallery, such as with a hydrated one. `intro` heads the text column.
+   * replaces the static gallery, such as with a hydrated one. `intro` heads the text column and
+   * `children` end it.
    * `measurements` are the numbers a record is decided by: they lead, large, and the build's
    * other figures shrink beneath them. A leading volume names the dimensions it comes from.
    */
@@ -24,8 +25,9 @@
     media?: Snippet;
     intro?: Snippet;
     measurements?: Measurement[];
+    children?: Snippet;
   };
-  let { build, media, intro, measurements = [] }: Props = $props();
+  let { build, media, intro, measurements = [], children }: Props = $props();
   const details = $derived(build.details);
   // Keys match record metric keys, so a record's measurement replaces the build's own.
   const timings = $derived.by(() => {
@@ -238,5 +240,6 @@
         </Layout>
       </Layout>
     {/if}
+    {@render children?.()}
   </Layout>
 </Layout>

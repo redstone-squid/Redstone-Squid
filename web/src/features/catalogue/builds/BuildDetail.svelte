@@ -3,7 +3,6 @@
   import BuildActions from "./BuildActions.svelte";
   import BuildLabel from "./BuildLabel.svelte";
   import Server from "@lucide/svelte/icons/server";
-  import Trophy from "@lucide/svelte/icons/trophy";
   import type { Snippet } from "svelte";
   import type { BuildDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -25,6 +24,8 @@
   import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
+  import { heldRecords } from "@/features/catalogue/records/held-records";
+  import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
   import { buildTitle, categoryLabel } from "./presentation";
   import { editionLabel } from "@/features/catalogue/releases";
@@ -102,12 +103,7 @@
   );
   const records = $derived(build.records ?? []);
   const spans = $derived(build.span_records ?? []);
-  const holdsRecords = $derived(records.length > 0 || spans.length > 0);
-  const relatedRecords = $derived(
-    holdsRecords
-      ? [{ label: m.catalogueRelatedRecords(), href: "#build-records", icon: Trophy }]
-      : [],
-  );
+  const held = $derived(heldRecords(recordsSection ? [] : records));
   // Links are untrusted input: only HTTPS ones are offered.
   const external = (url: string) =>
     URL.canParse(url) && url.startsWith("https://") ? [new URL(url)] : [];
@@ -126,6 +122,17 @@
 </script>
 
 {#snippet creators()}<CreatorLinks creators={build.creators} />{/snippet}
+{#snippet categoryRecords()}
+  {#each categories as search (search.edition)}
+    <Text as="span" size="sm"
+      ><Link href={categoryRecordsHref(search)}
+        >{named
+          ? m.buildCategoryRecordsInEdition({ edition: editionLabel(search.edition) })
+          : m.buildCategoryRecords()}</Link
+      ></Text
+    >
+  {/each}
+{/snippet}
 
 <Layout pattern="stack" gap="xl">
   <PageHeader
@@ -133,9 +140,6 @@
     byline={build.creators.length > 0 ? creators : undefined}
     {breadcrumbs}
     {notice}
-    related={recordsSection || relatedRecords.length === 0
-      ? undefined
-      : { label: m.buildRelated(), items: relatedRecords }}
   >
     {#snippet position()}{#if !preview}<ListPosition />{/if}{/snippet}
     {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
@@ -174,24 +178,24 @@
         >{/each}
     </Section>
   {/if}
-  <BuildOverview {build} {media} />
+  <BuildOverview {build} {media}>
+    {#if held.categories.length > 0}
+      <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
+        <HeldRecords categories={held.categories} />
+      </Section>
+    {/if}
+  </BuildOverview>
   {#if recordsSection}
     {@render recordsSection()}
-  {:else if holdsRecords}
-    <Section id="build-records" title={m.buildRecords()}>
-      {#snippet actions()}
-        {#each categories as search (search.edition)}
-          <Text as="span" size="sm"
-            ><Link href={categoryRecordsHref(search)}
-              >{named
-                ? m.buildCategoryRecordsInEdition({ edition: editionLabel(search.edition) })
-                : m.buildCategoryRecords()}</Link
-            ></Text
-          >
-        {/each}
-      {/snippet}
-      <RecordFamilies families={records} {spans} />
-    </Section>
+  {:else if held.rest.length > 0 || spans.length > 0}
+    {#if held.categories.length > 0}
+      <Section title={m.buildMoreRecords()}><RecordFamilies families={held.rest} {spans} /></Section
+      >
+    {:else}
+      <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
+        <RecordFamilies families={held.rest} {spans} />
+      </Section>
+    {/if}
   {/if}
   {@render children?.()}
   {#if versions}

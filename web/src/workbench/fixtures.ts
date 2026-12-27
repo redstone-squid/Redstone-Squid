@@ -580,6 +580,9 @@ export const irisName = (restrictions: string[]) =>
     ? m.storySmallestIris()
     : `${m.storySmallestIris()} (${restrictions.join(", ")})`;
 
+const irisCategory = (restrictions: string[]) =>
+  [m.storyIrisDoor(), restrictions.join(", ")].filter(Boolean).join(" · ");
+
 const irisTitle = (
   record_id: number,
   restrictions: string[],
@@ -588,6 +591,7 @@ const irisTitle = (
   record_id,
   catalogue_name: fixtureName(irisName(restrictions)),
   family: fixtureName(m.storySmallestIris()),
+  category: fixtureName(irisCategory(restrictions)),
   restrictions,
   edition: "Java",
   criterion: "smallest",
@@ -610,6 +614,7 @@ const buildRecordFamilies = (): RecordFamily[] => [
         record_id: 901,
         catalogue_name: fixtureName(m.storyFastestFlushDoor()),
         family: fixtureName(m.storyFastestFlushDoor()),
+        category: fixtureName(m.storyFlushDoor()),
         edition: "Java",
         criterion: "fastest",
         all_time: true,

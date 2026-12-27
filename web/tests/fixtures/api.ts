@@ -1011,6 +1011,7 @@ async function routeRequest(request: Request): Promise<Response> {
               record_id: records[0].record_id + index,
               catalogue_name: name,
               family: name,
+              category: name,
               criterion: "smallest" as const,
               edition: records[0].edition,
               all_time: true,
