@@ -1,4 +1,6 @@
 <script lang="ts">
+  // web/patches/openschematic-renderer.patch declares these types and limits the camera keys to the
+  // canvas, until Schem-at/openschematic-renderer#1 and #2 are fixed.
   import Box from "@lucide/svelte/icons/box";
   import Maximize from "@lucide/svelte/icons/maximize";
   import Minimize from "@lucide/svelte/icons/minimize";
@@ -96,7 +98,7 @@
       opened.loadWorldModel(world);
       await opened.whenReady();
       signal.throwIfAborted();
-      // Its own framing leaves a wide margin.
+      // Its own framing leaves a wide margin. Schem-at/openschematic-renderer#3 asks for a public zoom.
       opened.camera.distance *= 0.75;
       opened.invalidate();
       await opened.whenLoaded();
