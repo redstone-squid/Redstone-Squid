@@ -9,7 +9,7 @@ from sqlalchemy import func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.accounts.domain import avatar_url_for
+from squid.core.accounts.domain import IdentityProvider, avatar_url_for
 from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.accounts.errors import AccountNotFoundError
 from squid.core.accounts.infrastructure.attribution import attributed_credits
@@ -200,6 +200,15 @@ class PostgresViewerRepository:
             SubmissionDraft.status.in_((DraftStatus.EDITING, DraftStatus.PROCESSING, DraftStatus.NEEDS_ATTENTION)),
         )
         draft_counts = drafts.subquery()
+        discord_identity = (
+            select(func.min(AccountIdentity.id))
+            .where(
+                AccountIdentity.account_id == account_id,
+                AccountIdentity.provider == IdentityProvider.DISCORD,
+                AccountIdentity.avatar_key.is_not(None),
+            )
+            .scalar_subquery()
+        )
         query = (
             select(
                 Account.public_account_id,
@@ -213,7 +222,8 @@ class PostgresViewerRepository:
             .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
             .outerjoin(
                 AccountIdentity,
-                (AccountIdentity.id == AccountProfile.avatar_identity_id) & (AccountIdentity.account_id == Account.id),
+                (AccountIdentity.id == func.coalesce(AccountProfile.avatar_identity_id, discord_identity))
+                & (AccountIdentity.account_id == Account.id),
             )
             .where(Account.id == account_id)
         )

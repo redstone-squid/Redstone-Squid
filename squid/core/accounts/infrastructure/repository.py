@@ -347,6 +347,18 @@ class PostgresAccountRepository:
             .values(username=username)
         )
 
+    async def record_avatar_key(self, provider: IdentityProvider, subject: str, avatar_key: str | None) -> None:
+        """Save the avatar key last seen for a linked identity, or None when it has no avatar."""
+        await self._active_session().execute(
+            update(AccountIdentity)
+            .where(
+                AccountIdentity.provider == provider,
+                AccountIdentity.subject == subject,
+                AccountIdentity.avatar_key.is_distinct_from(avatar_key),
+            )
+            .values(avatar_key=avatar_key)
+        )
+
     async def discord_ids_without_username(self) -> Sequence[int]:
         subjects = await self._active_session().scalars(
             select(AccountIdentity.subject)

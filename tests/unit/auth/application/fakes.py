@@ -12,8 +12,9 @@ from uuid import UUID
 from whenever import Instant
 
 from squid.core.accounts.application import AccountService
-from squid.core.accounts.domain import IdentityDetails, IdentityProvider, PrivacyNoticeReceipt
+from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account, MergeTicket
+from squid.core.auth.application.providers import VerifiedIdentity
 from squid.core.auth.domain.sessions import WebSessionIdentity
 from squid.core.auth.models.sessions import OAuthState, WebSession
 
@@ -36,6 +37,8 @@ class AccountServiceRecorder(AccountService):
         return MergeTicket(account_id=absorbed_account_id, offered_to_account_id=surviving_account_id)
 
     async def record_username(self, provider: IdentityProvider, subject: str, username: str) -> None: ...
+
+    async def record_avatar_key(self, provider: IdentityProvider, subject: str, avatar_key: str | None) -> None: ...
 
     async def link_browser_identity(self, account_id: int, provider: IdentityProvider, subject: str) -> bool:
         self.identities.append((provider, subject))
@@ -128,6 +131,6 @@ class FakeXboxOAuthProvider:
     def authorize_url(self, *, state: str, code_challenge: str) -> str:
         return f"https://xbox.example/authorize?state={state}&code_challenge={code_challenge}"
 
-    async def fetch_identity(self, *, code: str, code_verifier: str) -> IdentityDetails:
+    async def fetch_identity(self, *, code: str, code_verifier: str) -> VerifiedIdentity:
         self.exchanges.append((code, code_verifier))
-        return IdentityDetails(self.provider, self._subject, "Gamertag")
+        return VerifiedIdentity(self.provider, self._subject, "Gamertag")

@@ -36,6 +36,8 @@ class SessionUser:
 
     name: str | None
     avatar_url: str | None
+    """The avatar they chose for their profile, or else their Discord avatar. Only they see the
+    latter, since they did not choose to publish it."""
 
 
 @dataclass(frozen=True)

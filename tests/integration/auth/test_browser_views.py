@@ -60,6 +60,7 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert await accounts.link_browser_identity(owner.id, IdentityProvider.DISCORD, "123")
         assert not await accounts.link_browser_identity(other.id, IdentityProvider.DISCORD, "123")
+        await accounts.record_avatar_key(IdentityProvider.DISCORD, "123", "a1b2")
     views = partial(
         ViewerQueries,
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
@@ -71,6 +72,8 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
     user, counts, allowed = await views(actor=owner_context.effective).session()
     assert BUILD_SUBMISSION_VIEW_PENDING.name not in allowed
     assert user.id == owner.public_account_id
+    assert user.avatar_url is not None
+    assert "/123/a1b2" in user.avatar_url
     assert counts == SessionCounts(0, 1, 1, None)
     _, counts, allowed = await views(actor=staff_context.effective).session()
     assert BUILD_SUBMISSION_VIEW_PENDING.name in allowed
