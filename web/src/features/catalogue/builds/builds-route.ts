@@ -12,11 +12,13 @@ import {
 /** Orders the builds page offers, default first. */
 export const BUILD_SORTS = [
   "newest",
+  "oldest",
   "fastest_open",
   "smallest_volume",
   "updated",
+  "title",
+  "id",
 ] as const satisfies readonly BuildListSort[];
-export type BuildSort = (typeof BUILD_SORTS)[number];
 
 export type BuildsState = CatalogueFilters & {
   q: string;
@@ -24,7 +26,7 @@ export type BuildsState = CatalogueFilters & {
   edition?: "Java" | "Bedrock";
   /** Null lists every kind, including builds filed as other. */
   kind: BuildKind | null;
-  sort: BuildSort;
+  sort: BuildListSort;
 };
 
 /** How a list of builds shows them. Cards are the default and leave `view` out of the URL. */

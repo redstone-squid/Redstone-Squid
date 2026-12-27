@@ -8,6 +8,7 @@ import {
 } from "@/features/catalogue/builds/builds-route";
 import { MEASUREMENTS, type Bound, type CatalogueFilters } from "./catalogue-filters";
 import {
+  CRITERION_COLUMNS,
   readEdition,
   readRecordsState,
   recordsRoute,
@@ -83,21 +84,25 @@ const unless = <T>(value: T, usual: T): T | null => (value === usual ? null : va
 /** The listing with a filter applied. Equal filters have equal addresses. */
 export function listingHref(filter: ListingFilter): string {
   const bounds: Partial<Record<Bound, number>> = {};
-  for (const { measurement, min, max } of filter.measurements) {
+  for (const { measurement, min, max } of filter.measurements.toSorted(
+    (a, b) => MEASUREMENTS.indexOf(a.measurement) - MEASUREMENTS.indexOf(b.measurement),
+  )) {
     if (min != null) bounds[`${measurement}_min`] = min;
     if (max != null) bounds[`${measurement}_max`] = max;
   }
+  // The menu compares addresses. Picks made in a different order still name the same filter.
+  const restrictions = filter.restrictions.toSorted();
   const shared = {
     q: unless(filter.q, ""),
     opening: unless(filter.opening, ""),
     door_type: filter.door_orientation,
     direction: filter.extender_direction,
-    pattern: filter.patterns,
+    pattern: filter.patterns.toSorted(),
     pattern_match: filter.pattern_match === "any" ? null : filter.pattern_match,
-    restriction: filter.restrictions,
+    restriction: restrictions,
     restriction_match: filter.restriction_match === "all" ? null : filter.restriction_match,
-    tag: filter.tags,
-    creator: filter.creators.map(String),
+    tag: filter.tags.toSorted(),
+    creator: filter.creators.toSorted((a, b) => a - b).map(String),
     creator_match: filter.creator_match === "any" ? null : filter.creator_match,
     ...bounds,
   };
@@ -108,29 +113,28 @@ export function listingHref(filter: ListingFilter): string {
         edition: filter.edition,
         version: filter.version_id,
         ...shared,
-        sort: buildSort(filter.sort),
+        sort: unless(filter.sort, "newest"),
       },
     });
   const kind = filter.kind ?? "all";
   const series = kind !== "all" && filter.view === "series";
+  const criteria = CRITERION_COLUMNS.filter((criterion) =>
+    filter.record_criteria.includes(criterion),
+  );
   return recordsRoute(filter.edition).href({
     query: {
       kind: unless(kind, "door"),
       scope: unless(filter.version, "all_time"),
       ...shared,
       ...restrictionQuery(
-        { restrictions: filter.restrictions, restrictionMatch: filter.restriction_match },
+        { restrictions, restrictionMatch: filter.restriction_match },
         { q: filter.q, creators: shared.creator, tags: filter.tags },
       ),
       view: series || kind === "all" ? null : "grid",
-      criterion: series && filter.record_criteria[0] === "smallest" ? null : filter.record_criteria,
+      criterion: series ? (criteria[0] === "smallest" ? null : criteria.slice(0, 1)) : criteria,
     },
   });
 }
-
-/** The page's own orders; newest first is its default. */
-const buildSort = (sort: BuildsFilter["sort"]) =>
-  sort === "fastest_open" || sort === "smallest_volume" || sort === "updated" ? sort : null;
 
 /** Whether the listing is as it first opens, leaving nothing worth saving. */
 export const isUnfiltered = (filter: ListingFilter): boolean =>
