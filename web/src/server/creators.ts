@@ -28,10 +28,6 @@ import { signInHref, writeHeaders } from "./session";
  * builds narrowed by `builds` as on the builds page.
  */
 
-const ACCOUNT_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-
-export const isAccountId = (key: string): boolean => ACCOUNT_ID.test(key);
-
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
 
 export async function loadAccountPage(context: Context, id: string, builds: BuildsQuery) {

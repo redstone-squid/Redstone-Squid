@@ -2,6 +2,7 @@
 import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
 import { submissionDraftRecordPreview } from "@/generated/sdk.gen";
 import { load } from "@/server/api";
+import { pathUuid } from "@/server/path-id";
 import { requireSession } from "@/server/session";
 
 // The draft editor swaps this region in after each save, reading the generated title from it.
@@ -11,7 +12,7 @@ const preview = await load(
   submissionDraftRecordPreview({
     client: Astro.locals.api,
     headers: { Cookie: requireSession(Astro) },
-    path: { draft_id: Astro.params.id ?? "" },
+    path: { draft_id: pathUuid(Astro.params.id) },
   }),
 );
 ---

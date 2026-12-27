@@ -1,4 +1,4 @@
-import { integer, oneOf, text } from "./query";
+import { integer, oneOf, parseUuid, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
 /** The ways an access page can change permissions, each a form or a review on `/admin/access/change`. */
@@ -69,6 +69,7 @@ export function parseSubjectKey(key: string): SubjectRequest | null {
   const [, guild_id, discord_role_id] = /^role-(\d{1,20})-(\d{1,20})$/.exec(key) ?? [];
   if (guild_id !== undefined && discord_role_id !== undefined)
     return { kind: "discord_role", guild_id, discord_role_id };
-  const account_id = /^person-([\da-f-]{36})$/.exec(key)?.[1];
+  if (!key.startsWith("person-")) return null;
+  const account_id = parseUuid(key.slice("person-".length));
   return account_id === undefined ? null : { kind: "account", account_id };
 }

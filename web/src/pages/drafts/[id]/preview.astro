@@ -2,13 +2,14 @@
 import { submissionDraftBuildPreview } from "@/generated/sdk.gen";
 import { draftPreviewRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
+import { pathUuid } from "@/server/path-id";
 import { requireSession } from "@/server/session";
 import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
 
 // The draft editor swaps this region in when Preview opens.
 export const partial = true;
 
-const id = Astro.params.id ?? "";
+const id = pathUuid(Astro.params.id);
 const { removed_media } = draftPreviewRoute({ id }).read(Astro.url);
 const build = await load(
   submissionDraftBuildPreview({

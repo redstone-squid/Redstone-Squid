@@ -20,6 +20,14 @@ export function oneOf<const Value extends string>(choices: readonly Value[]) {
   return scalar((value) => choices.find((choice) => choice === value));
 }
 
+/** The hyphenated UUID used in account, collection, draft and submission addresses. */
+export function parseUuid(value: string | undefined): string | undefined {
+  return value !== undefined &&
+    /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
 export function parseInteger(value: string | undefined): number | undefined {
   if (value === undefined || !/^-?\d+$/.test(value)) return undefined;
   const number = Number(value);

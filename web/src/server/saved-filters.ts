@@ -10,6 +10,7 @@ import {
 import type { SavedFilterCreate, SavedFilterDetail } from "@/generated/types.gen";
 import { newSavedFilterRoute, savedFiltersRoute } from "@/navigation/accounts";
 import { load } from "./api";
+import { pathUuid } from "./path-id";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
@@ -83,7 +84,8 @@ export async function requireSavedFilter(
   id: string | undefined,
 ): Promise<SavedFilterDetail> {
   requireSession(context);
-  const saved = (await loadSavedFilters(context))?.find((filter) => filter.id === id);
+  const key = pathUuid(id);
+  const saved = (await loadSavedFilters(context))?.find((filter) => filter.id === key);
   if (saved === undefined) throw new ApiError(404);
   return saved;
 }

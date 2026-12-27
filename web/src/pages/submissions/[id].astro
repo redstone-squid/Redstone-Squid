@@ -31,6 +31,7 @@ import * as m from "@/locales/messages.gen";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Link from "@/ui/content/Link.svelte";
 import { load } from "@/server/api";
+import { pathUuid } from "@/server/path-id";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
 
@@ -42,7 +43,7 @@ const headers = { Cookie: requireSession(Astro) };
 const { review_session_id: reviewSession } = submissionRoute.read(Astro.url);
 const query = reviewSession === undefined ? {} : { review_session_id: Number(reviewSession) };
 const detail = await load(
-  submissionsGet({ client, headers, query, path: { submission_id: Astro.params.id ?? "" } }),
+  submissionsGet({ client, headers, query, path: { submission_id: pathUuid(Astro.params.id) } }),
 );
 const row = detail.submission;
 const votePath =

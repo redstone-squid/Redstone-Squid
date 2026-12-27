@@ -1,5 +1,5 @@
 ---
-import { ApiError } from "@/api-client/api-error";
+import { pathUuid } from "@/server/path-id";
 import CollectionPage from "@/features/catalogue/collections/CollectionPage.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import { localizePath } from "@/locales/locale";
@@ -8,8 +8,7 @@ import CopyButton from "@/ui/actions/CopyButton.svelte";
 import { collectionRoute } from "@/navigation/accounts";
 import { loadCollection } from "@/server/collections";
 
-const id = Astro.params.id ?? "";
-if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id)) throw new ApiError(404);
+const id = pathUuid(Astro.params.id);
 const page = await loadCollection(Astro, id);
 if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;

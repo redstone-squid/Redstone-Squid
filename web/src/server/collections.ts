@@ -1,4 +1,4 @@
-import { parseInteger } from "@/navigation/query";
+import { parseInteger, parseUuid } from "@/navigation/query";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { collectionsFor, membershipChanges } from "@/api-client/collections";
@@ -53,7 +53,10 @@ function settings(form: PostedForm) {
 
 /** A target a form or query names as `kind` and `id`, or null when it names none. */
 function readTarget(kind: string, id: string): Target | null {
-  if (kind === "creator") return /^[\da-f-]{36}$/i.test(id) ? { kind, id } : null;
+  if (kind === "creator") {
+    const uuid = parseUuid(id);
+    return uuid === undefined ? null : { kind, id: uuid };
+  }
   const number = parseInteger(id);
   if (number === undefined || number < 1) return null;
   return kind === "build" || kind === "record" || kind === "tag" ? { kind, id: number } : null;
