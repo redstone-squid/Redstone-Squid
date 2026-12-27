@@ -90,7 +90,8 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
         if isinstance(value, bool) or not isinstance(value, int):
             return _prefill(value)
         for suffix, unit in reversed(_DURATION_UNITS.items()):
-            if value % unit == 0:
+            # Zero divides evenly by every unit, but reads best in seconds.
+            if value % unit == 0 and (value or unit == 1):
                 return f"{value // unit}{suffix}"
         return None
 
