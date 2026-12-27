@@ -15,7 +15,8 @@
    * Lines, steps or bars over a shared x axis, with one y axis from zero. `x.type` picks the
    * scale: `band` for categories such as years, `time` for dates, `linear` for numbers. A
    * point with `href` is a link, so marks work without JavaScript. `annotations` draw
-   * labelled threshold lines across the plot.
+   * labelled threshold lines across the plot, and `moments` faint labelled ones up from x
+   * values within it, such as releases; a label without room is left out.
    *
    * With `interactive`, the hydrated plot shows a tooltip under the pointer and takes focus:
    * arrow keys move between x values, Home and End jump to either end, the tooltip text is
@@ -29,6 +30,7 @@
     y: ChartAxis<number>;
     series: Series[];
     annotations?: { value: number; label: string }[];
+    moments?: { x: Date | number; label: string }[];
     table?: ChartTable;
     height?: "sm" | "md" | "lg";
     interactive?: boolean;
@@ -45,6 +47,7 @@
     y,
     series,
     annotations = [],
+    moments = [],
     table,
     height,
     interactive = false,
@@ -119,6 +122,26 @@
       })),
     },
   );
+
+  /** The moments on the plot in order, naming one only when the last name leaves it room. */
+  function marked(
+    all: { x: Date | number; label: string }[],
+    place: (value: X) => number,
+    width: number,
+  ) {
+    let end = 0;
+    return all
+      .map(({ x: value, label }) => ({ label, at: place(value) }))
+      .filter(({ at }) => at >= 0 && at <= width)
+      .toSorted((a, b) => a.at - b.at)
+      .map(({ label, at }) => {
+        // A rough width for xs text.
+        const half = label.length * 3.5 + 4;
+        const named = at - half >= end;
+        if (named) end = at + half;
+        return { label, at, named };
+      });
+  }
 
   let active = $state<number>();
   // Pointer and keyboard handling only exist once hydrated.
@@ -213,6 +236,12 @@
             tickOcclusion
             classes={axisClasses}
           />
+          {#each marked(moments, px, context.width) as { label, at, named } (label)}
+            <line x1={at} x2={at} y1={0} y2={context.height} class="stroke-line" />
+            {#if named}
+              <text x={at} y={-6} text-anchor="middle" class="fill-fg-muted text-xs">{label}</text>
+            {/if}
+          {/each}
           {#each annotations as annotation (annotation.label)}
             <g class="text-xs">
               <line

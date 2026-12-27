@@ -28,6 +28,7 @@
   import RecordList from "@/features/catalogue/records/RecordList.svelte";
   import { heldRecords } from "@/features/catalogue/records/held-records";
   import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
+  import RecordHistoryChart from "@/features/catalogue/records/RecordHistoryChart.svelte";
   import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
   import RecordRow from "@/features/catalogue/records/RecordRow.svelte";
@@ -50,6 +51,7 @@
     recordScenarios,
     frontierCompetitors,
     frontierSeriesFixtures,
+    longHistory,
     recordSeriesFixtures,
     seriesSpanFixtures,
     recordTableFixtures,
@@ -458,6 +460,23 @@
   <Variant label={m.storyEmpty()}>
     <RecordList records={[]} prevHref={null} nextHref={null} />
   </Variant>
+</Story>
+
+<Story
+  name="RecordHistoryChart"
+  source="features/catalogue/records/RecordHistoryChart.svelte"
+  description={m.storyRecordhistorychartDescription()}
+>
+  <RecordHistoryChart
+    history={longHistory()}
+    criterion="fastest"
+    releases={[
+      { label: "1.18", date: "2021-11-30T00:00:00Z" },
+      { label: "1.19", date: "2022-06-07T00:00:00Z" },
+      { label: "1.20", date: "2023-06-07T00:00:00Z" },
+      { label: "1.21", date: "2024-06-13T00:00:00Z" },
+    ]}
+  />
 </Story>
 
 <Story

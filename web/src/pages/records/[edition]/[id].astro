@@ -18,6 +18,7 @@ import { formatList } from "@/locales/format";
 import { recordDetail } from "@/features/catalogue/records/records-route";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
+import { majorReleases } from "@/server/releases";
 import { PostedForm } from "@/server/posted-form";
 import { uniq } from "es-toolkit";
 
@@ -67,6 +68,11 @@ const creators = formatList(
   uniq(record.holder_builds.flatMap((build) => build.creators.map((creator) => creator.name))),
 );
 const attribution = creators ? m.recordShareAttribution({ creators }) : undefined;
+// Only a history long enough to be charted needs them, and the chart stands without them.
+const releases =
+  (record.history ?? []).length > 3
+    ? await majorReleases(Astro, record.edition).catch(() => [])
+    : [];
 const api = Astro.locals.config.apiBaseUrl;
 const primary = holder?.schematics?.primary;
 const schematic = primary
@@ -92,6 +98,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
     schematicUrl={downloadUrl}
     {collectionHref}
     {holderCollectionHref}
+    {releases}
   >
     <RecordVariants
       slot="variants"

@@ -1970,6 +1970,16 @@ record-none-yet = None yet
 record-history-since = Since { DATETIME($from, dateStyle: "medium") }
 record-held-range = Held from { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
 record-history-range = { DATETIME($from, dateStyle: "medium") } to { DATETIME($until, dateStyle: "medium") }
+record-history-known = Known record history
+record-history-chart = { $measure } of each record so far
+record-history-date = Record since
+record-history-month = { DATETIME($date, year: "numeric", month: "short") }
+record-history-blocks = { NUMBER($before) } → { NUMBER($after) } { $after ->
+    [one] block
+   *[other] blocks
+}
+record-history-ticks = { NUMBER($before) } → { NUMBER($after) } gt
+record-history-seconds = { NUMBER($before, maximumFractionDigits: 2) } → { NUMBER($after, maximumFractionDigits: 2) } s
 record-history-metric = { $label }: { $value }
 record-criteria = Criteria
 record-variant-length = Length
@@ -2092,6 +2102,7 @@ story-first-iris = First iris door
 story-from-a-record-summary = From a record summary
 story-full-seamless = Full seamless
 story-record-badge = Record
+story-recordhistorychart-description = How a record improved over time, with Minecraft releases marked. Shown once it has had three past holders.
 story-holdertimeline-description = How a record changed over time, newest first, with each build and its number.
 story-named-holders = Named holders
 story-no-observers = No observers

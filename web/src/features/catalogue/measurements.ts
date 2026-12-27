@@ -72,46 +72,40 @@ export function metricValue(value: number | string, unit: string, time?: TimeUni
 /** One deciding metric, shaped for `StatGroup`. */
 export type Measurement = { key: string; label: string; value: TimeText | string };
 
+type Decided = { criterion: RecordCriterion; metrics?: Record<string, RecordMetric> };
+
 /**
  * The metrics that decide a record, headline first: the completion date for "first", the
  * volume for "smallest", the first timing the record measures for "fastest", and both for
  * the combined criteria in the order they are compared ("fastest smallest" ranks by volume
  * first).
  */
-export function recordMeasurements(record: {
-  criterion: RecordCriterion;
-  metrics?: Record<string, RecordMetric>;
-}): Measurement[] {
-  const metrics = record.metrics ?? {};
-  const measure = (key: MetricKey | undefined): Measurement[] => {
+export function decidingMetrics({
+  criterion,
+  metrics = {},
+}: Decided): { key: MetricKey; metric: RecordMetric }[] {
+  const speed = TIMINGS.find((key) => metrics[key] !== undefined);
+  const keys: Record<RecordCriterion, (MetricKey | undefined)[]> = {
+    frontier: [],
+    first: ["completion_at"],
+    smallest: ["volume"],
+    fastest: [speed],
+    fastest_smallest: ["volume", speed],
+    smallest_fastest: [speed, "volume"],
+  };
+  return keys[criterion].flatMap((key) => {
     const metric = key === undefined ? undefined : metrics[key];
-    if (key === undefined || metric === undefined) return [];
-    const value =
+    return key === undefined || metric === undefined ? [] : [{ key, metric }];
+  });
+}
+
+/** The deciding metrics of `decidingMetrics` as labelled values. */
+export const recordMeasurements = (record: Decided): Measurement[] =>
+  decidingMetrics(record).map(({ key, metric }) => ({
+    key,
+    label: metricLabel(key),
+    value:
       typeof metric.value === "number" && metric.unit === "game_ticks"
         ? timing(metric.value)
-        : metric.display;
-    return [{ key, label: metricLabel(key), value }];
-  };
-  const speed = measure(TIMINGS.find((key) => metrics[key] !== undefined));
-  const volume = measure("volume");
-  switch (record.criterion) {
-    case "frontier": {
-      return [];
-    }
-    case "first": {
-      return measure("completion_at");
-    }
-    case "smallest": {
-      return volume;
-    }
-    case "fastest": {
-      return speed;
-    }
-    case "fastest_smallest": {
-      return [...volume, ...speed];
-    }
-    case "smallest_fastest": {
-      return [...speed, ...volume];
-    }
-  }
-}
+        : metric.display,
+  }));

@@ -441,6 +441,19 @@ function history(): RecordHolderPeriod[] {
   ];
 }
 
+/** A record that five builds held in turn, the first with no known number. */
+export const longHistory = (): RecordHolderPeriod[] =>
+  ([null, 40, 31, 22, 12] as const).map((ticks, index, all): RecordHolderPeriod => {
+    const start = (year: number) => `${String(year)}-04-10T00:00:00Z`;
+    const [period] = history();
+    return {
+      ...(period ?? { build_ids: [] }),
+      held_from: start(2021 + index),
+      held_until: index === all.length - 1 ? null : start(2022 + index),
+      ...(ticks === null ? { metrics: {} } : { metrics: { opening_time: ticksMetric(ticks) } }),
+    };
+  });
+
 /** Holder history whose periods name only build numbers, as older records do. */
 export const unnamedHistory = (): RecordHolderPeriod[] =>
   history().map((period) => omit(period, ["holders", "metrics"]));

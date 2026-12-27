@@ -37,6 +37,7 @@
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
+  import RecordHistoryChart from "./RecordHistoryChart.svelte";
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
   import OpeningRegions from "./OpeningRegions.svelte";
   import RecordFrontier from "./RecordFrontier.svelte";
@@ -76,6 +77,9 @@
    * build should hold it. `favourite`, `holderCollectionHref` and `holderCollections` do the
    * same for the sole holder's actions. `variants` sits under the title and changes the category.
    */
+  // With fewer past holders the list below says it all.
+  const CHARTED_HOLDERS = 3;
+
   type Props = {
     record: RecordView;
     requestedScope?: string;
@@ -90,6 +94,8 @@
     favourite?: Snippet;
     holderCollectionHref?: string;
     holderCollections?: Snippet;
+    /** When Minecraft releases came out, marked on the chart of a long history. */
+    releases?: { label: string; date: string }[];
     /** Never rendered. Astro's type check passes two or more named slots as `children`. */
     children?: Snippet;
   };
@@ -106,6 +112,7 @@
     favourite,
     holderCollectionHref,
     holderCollections,
+    releases = [],
   }: Props = $props();
   const gapsByBuild = $derived(groupBy(record.gaps ?? [], (gap) => gap.build_id));
   const missing = (buildId: number): string[] =>
@@ -474,6 +481,9 @@
   {/if}
   {#if history.length > 0}
     <Section id="record-history" title={m.recordHistory()}>
+      {#if pastHolders >= CHARTED_HOLDERS}
+        <RecordHistoryChart {history} criterion={record.criterion} {releases} />
+      {/if}
       <HolderTimeline {history} criterion={record.criterion} label={m.recordHistory()} />
     </Section>
   {/if}
