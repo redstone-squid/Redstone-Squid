@@ -28,7 +28,7 @@
   {:else if groups.length === 0}
     <Text tone="muted">{m.accessNoEffect()}</Text>
   {/if}
-  {#each groups as outcome (outcome.names.join("\n"))}
+  {#each groups as outcome (outcome)}
     {@const names = formatList(outcome.names)}
     {#each parts as { key, title } (key)}
       {#if outcome[key].length > 0}

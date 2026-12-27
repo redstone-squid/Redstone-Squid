@@ -109,7 +109,7 @@ const canClear =
   assignments.length + removable.length > 1 &&
   (removable.length === 0 || access.canGrant) &&
   assignments.every((item) => directory.role(item.role_id)?.can_assign);
-const now = new Date().toISOString();
+const now = Date.now();
 const from = Astro.locals.requestedPath;
 const title = subjectName(subject);
 // Null for a Discord role, or an account that was merged away.

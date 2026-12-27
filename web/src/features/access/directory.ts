@@ -12,18 +12,24 @@ import { hoverCard } from "@/ui/overlays/hover-card";
 
 /** Names for the roles, servers and permissions an access page mentions by ID. */
 export class AccessDirectory {
+  private readonly rolesById: Map<number, RoleDetail>;
+  private readonly nodesByName: Map<string, PermissionNodeDetail>;
+
   constructor(
     readonly roles: RoleDetail[],
     readonly servers: ServerDetail[],
     readonly nodes: PermissionNodeDetail[],
-  ) {}
+  ) {
+    this.rolesById = new Map(roles.map((role) => [role.id, role]));
+    this.nodesByName = new Map(nodes.map((node) => [node.name, node]));
+  }
 
   role(id: number | null): RoleDetail | undefined {
-    return this.roles.find((role) => role.id === id);
+    return id === null ? undefined : this.rolesById.get(id);
   }
 
   node(name: string): PermissionNodeDetail | undefined {
-    return this.nodes.find((node) => node.name === name);
+    return this.nodesByName.get(name);
   }
 
   serverName(id: string): string {
@@ -43,17 +49,24 @@ export class AccessDirectory {
    * includes already, one that includes it, or one from another server.
    */
   includable(role: RoleDetail): RoleDetail[] {
-    const reaches = (from: RoleDetail): boolean =>
-      from.id === role.id ||
-      from.included_role_ids.some((id) => {
-        const next = this.role(id);
-        return next !== undefined && reaches(next);
-      });
+    // Follow inclusion edges backwards once, even when roles share many ancestors.
+    const parents = new Map<number, number[]>();
+    for (const parent of this.roles) {
+      for (const child of parent.included_role_ids) {
+        const ids = parents.get(child);
+        if (ids === undefined) parents.set(child, [parent.id]);
+        else ids.push(parent.id);
+      }
+    }
+    const excluded = new Set([role.id]);
+    for (const id of excluded) {
+      for (const parent of parents.get(id) ?? []) excluded.add(parent);
+    }
+    for (const child of role.included_role_ids) excluded.add(child);
     return this.roles.filter(
       (other) =>
         other.can_assign &&
-        !reaches(other) &&
-        !role.included_role_ids.includes(other.id) &&
+        !excluded.has(other.id) &&
         (other.guild_id === null || other.guild_id === role.guild_id),
     );
   }
@@ -89,6 +102,10 @@ export class AccessDirectory {
       ...[...groups, ...tags].map((value) => ({ value, label: "" })),
     ];
   }
+}
+
+export function expired(rule: { expires_at: string | null }, now: number): boolean {
+  return rule.expires_at !== null && Date.parse(rule.expires_at) <= now;
 }
 
 export function subjectName(subject: PermissionsSubjectResponse): string {

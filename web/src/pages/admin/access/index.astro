@@ -31,7 +31,7 @@ const [{ assignments, grants }, found, history] = await Promise.all([
     ? load(permissionsAudit({ client: Astro.locals.api, query: { page_size: 5 } }))
     : null,
 ]);
-const now = new Date().toISOString();
+const now = Date.now();
 const from = Astro.locals.requestedPath;
 const title = m.accessTitle();
 ---

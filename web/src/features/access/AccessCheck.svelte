@@ -63,13 +63,23 @@
   const fixes = $derived.by(() => {
     if (decision === undefined || decision.reason === "owner") return [];
     const rule = decision.trace.find((step) => step.decisive);
+    // An inherited rule can look identical to a grant on the account being inspected.
+    const discordRole = "guild_id" in subject ? subject.discord_role_id : null;
     const direct = grants.find(
       (grant) =>
         rule?.origin.endsWith("_grant") === true &&
+        rule.discord_role_id === discordRole &&
+        grant.scope_guild_id === rule.scope_guild_id &&
         grant.pattern === rule.pattern &&
         grant.effect === rule.effect,
     );
-    const role = assignments.find((item) => item.role_id === rule?.role_id);
+    const role = assignments.find(
+      (item) =>
+        rule?.origin === "role" &&
+        rule.discord_role_id === discordRole &&
+        item.scope_guild_id === rule.scope_guild_id &&
+        item.role_id === rule.role_id,
+    );
     const links: { label: string; href: string }[] = [];
     if (direct !== undefined && direct.effect !== "forbid" && canGrant)
       links.push({

@@ -99,7 +99,7 @@ const change = (
           by="subject"
           canGrant={access.canGrant}
           {from}
-          now={new Date().toISOString()}
+          now={Date.now()}
         />
       ) : (
         <Text tone="muted">{m.accessNone()}</Text>

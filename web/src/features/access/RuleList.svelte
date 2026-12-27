@@ -15,7 +15,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
   import ByPerson from "./ByPerson.svelte";
-  import { subjectHref, subjectName, type AccessDirectory } from "./directory";
+  import { expired, subjectHref, subjectName, type AccessDirectory } from "./directory";
 
   /**
    * Stored roles and permissions, one per row with who gave it and until when. Rows are titled
@@ -33,7 +33,7 @@
     canGrant: boolean;
     /** The page to return to after a change. */
     from: string;
-    now: string;
+    now: number;
   };
   let {
     label,
@@ -51,13 +51,13 @@
     deny: { label: m.accessDeny, tone: "danger" },
     forbid: { label: m.accessForbid, tone: "danger" },
   } as const;
-  const expired = (rule: { expires_at: string | null }) =>
-    rule.expires_at !== null && rule.expires_at <= now;
 
   function facts(rule: AssignmentDetail | GrantDetail): string[] {
     const discordRole = "guild_id" in rule.subject;
     return [
-      rule.expires_at === null || expired(rule) ? null : m.accessUntil({ date: rule.expires_at }),
+      rule.expires_at === null || expired(rule, now)
+        ? null
+        : m.accessUntil({ date: rule.expires_at }),
       // A Discord role only exists in its own server.
       rule.scope_guild_id === null || discordRole
         ? null
@@ -111,7 +111,7 @@
       description={assignment.reason ?? undefined}
     >
       {#snippet meta()}
-        {#if expired(assignment)}<Badge>{m.accessExpired()}</Badge>{/if}
+        {#if expired(assignment, now)}<Badge>{m.accessExpired()}</Badge>{/if}
         {@render terms(assignment)}
       {/snippet}
       {#snippet trailing()}
@@ -125,7 +125,7 @@
       {/snippet}
     </ListItem>
   {/each}
-  {#each inherited as item (`${item.role}:${item.discordRole}`)}
+  {#each inherited as item (`${item.role}:${item.href}`)}
     <ListItem
       title={directory.role(item.role)?.name ?? m.accessRoleUnknown()}
       href={accessRoleRoute({ id: item.role }).href()}
@@ -160,7 +160,7 @@
       {#snippet meta()}
         <Badge tone={effect.tone}>{effect.label()}</Badge>
         {#if by === "subject"}<Code>{grant.pattern}</Code>{/if}
-        {#if expired(grant)}<Badge>{m.accessExpired()}</Badge>{/if}
+        {#if expired(grant, now)}<Badge>{m.accessExpired()}</Badge>{/if}
         {@render terms(grant)}
       {/snippet}
       {#snippet trailing()}
