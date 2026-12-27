@@ -45,7 +45,7 @@ class FakeStore:
     """State for administration checks, shared by the read and write ports.
 
     Actor loads filter account grants and assignments; Discord role subjects are
-    not modeled. Role lookups ignore guild scope. Some removal methods only record
+    not modeled. Some removal methods only record
     the audit call, so their storage behavior needs integration coverage.
     """
 
@@ -136,8 +136,20 @@ class FakeStore:
     async def list_roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[PermissionRole, ...]:
         return tuple(self.roles.values())
 
-    async def get_role(self, slug: str, *, guild_id: int | None = None) -> PermissionRole | None:
-        return next((role for role in self.roles.values() if role.slug == slug), None)
+    async def get_role(self, key: str | int, *, guild_id: int | None = None) -> PermissionRole | None:
+        if isinstance(key, int):
+            return self.roles.get(key)
+        matches = {role.guild_id: role for role in self.roles.values() if role.slug == key}
+        return matches.get(guild_id) or matches.get(None)
+
+    async def role_slug_available(self, slug: str, guild_id: int | None, role_id: int | None = None) -> bool:
+        return all(r.slug != slug or r.guild_id != guild_id or r.id == role_id for r in self.roles.values())
+
+    async def get_grant(self, grant_id: int) -> PermissionGrant | None:
+        return next((row for row in self.rules if row.id == grant_id), None)
+
+    async def get_assignment(self, assignment_id: int) -> PermissionRoleAssignment | None:
+        return next((row for row in self.assignments if row.id == assignment_id), None)
 
     async def reserve_role_identity(self) -> int:
         return max(self.roles, default=0) + 1
@@ -334,7 +346,6 @@ class TestRankGate:
             rules=granted("**", "role.definition.manage_guild"),
         )
         service = admin(store)
-        actor = await service(actor=UserActor(account_id=7, guild_id=GUILD)).resolve_actor()
         store.value.assignments.append(
             PermissionRoleAssignment(
                 id=1, role_id=50, role_slug="moderator", subject_account_id=7, scope_guild_id=GUILD
@@ -344,7 +355,7 @@ class TestRankGate:
 
         with pytest.raises(PermissionRankError, match="at or above"):
             await service(actor=actor).set_rank(
-                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("moderator"),
+                await service(actor=UserActor(discord_user_id=1, is_bot_owner=True)).role("moderator", guild_id=GUILD),
                 10,
             )
 

@@ -553,33 +553,27 @@ class PermissionAdministrationService:
         async with self._read() as uow:
             return await uow.permission_admin.list_audit(filters=filters, selector=selector, page_size=page_size)
 
-    async def stored_grant(self, grant_id: int) -> PermissionGrant:
-        async with self._read() as uow:
-            found = next((rule for rule in await uow.permission_admin.list_rules() if rule.id == grant_id), None)
-        if found is None:
-            msg = f"No permission grant {grant_id}."
-            raise NotFoundError(msg, resource="permission_grant")
-        return found
-
     async def revoke_stored(self, grant_id: int) -> None:
-        """Revoke one stored grant by ID, with the same checks as `revoke`."""
-        grant = await self.stored_grant(grant_id)
-        await self.revoke(subject=subject_of(grant), pattern=grant.pattern, scope_guild_id=grant.scope_guild_id)
-
-    async def stored_assignment(self, assignment_id: int) -> PermissionRoleAssignment:
-        async with self._read() as uow:
-            assignments = await uow.permission_admin.list_assignments()
-        found = next((assignment for assignment in assignments if assignment.id == assignment_id), None)
-        if found is None:
-            msg = f"No role assignment {assignment_id}."
-            raise NotFoundError(msg, resource="permission_assignment")
-        return found
+        """Resolve the ID under the same graph lock as the revocation."""
+        async with self._write() as uow:
+            grant = await uow.permission_admin.get_grant(grant_id)
+            if grant is None:
+                msg = f"No permission grant {grant_id}."
+                raise NotFoundError(msg, resource="permission_grant")
+            await self.in_transaction(uow).revoke(
+                subject=subject_of(grant), pattern=grant.pattern, scope_guild_id=grant.scope_guild_id
+            )
 
     async def unassign_stored(self, assignment_id: int) -> None:
-        """Remove one stored assignment by ID, with the same checks as `unassign`."""
-        assignment = await self.stored_assignment(assignment_id)
-        role = await self.role_by_id(assignment.role_id)
-        await self.unassign(role, subject=subject_of(assignment), scope_guild_id=assignment.scope_guild_id)
+        """Resolve the assignment and its role under the same lock as the removal."""
+        async with self._write() as uow:
+            assignment = await uow.permission_admin.get_assignment(assignment_id)
+            if assignment is None:
+                msg = f"No role assignment {assignment_id}."
+                raise NotFoundError(msg, resource="permission_assignment")
+            admin = self.in_transaction(uow)
+            role = await admin.role_by_id(assignment.role_id)
+            await admin.unassign(role, subject=subject_of(assignment), scope_guild_id=assignment.scope_guild_id)
 
     async def explain(
         self, subject: GrantSubject, *, guild_id: int | None = None, nodes: Sequence[str] = ()
@@ -798,7 +792,7 @@ class PermissionAdministrationService:
 
     async def role_by_id(self, role_id: int) -> PermissionRole:
         async with self._read() as uow:
-            found = next((role for role in await uow.permission_admin.list_roles() if role.id == role_id), None)
+            found = await uow.permission_admin.get_role(role_id)
         if found is None:
             msg = f"No permission role {role_id}."
             raise NotFoundError(msg, resource="permission_role")
@@ -827,7 +821,7 @@ class PermissionAdministrationService:
         async with self._write() as uow:
             actor = await self._resolve_actor(uow, self._actor)
             self.check_role_creation(actor, rank=rank, guild_id=guild_id)
-            if await uow.permission_admin.get_role(slug, guild_id=guild_id) is not None:
+            if not await uow.permission_admin.role_slug_available(slug, guild_id):
                 msg = f"A role named {slug!r} already exists here."
                 raise ConflictError(msg, public_context={"role": slug})
             return await uow.permission_admin.create_role(

@@ -308,14 +308,28 @@ class PostgresPermissionAdminRepository:
         session = self._active_session()
         return _role_records((await session.execute(statement)).all())
 
-    async def get_role(self, slug: str, *, guild_id: int | None = None) -> PermissionRole | None:
-        # A guild's own role shadows a global one of the same slug, which is what
-        # makes `/role create moderator` usable in more than one server.
-        candidates = [
-            role for role in await self.list_roles(filters=GuildListFilters.for_guild(guild_id)) if role.slug == slug
-        ]
-        candidates.sort(key=lambda role: role.guild_id is None)
-        return candidates[0] if candidates else None
+    async def get_role(self, key: str | int, *, guild_id: int | None = None) -> PermissionRole | None:
+        """Resolve an active role by ID, or a slug with a server override of a global role."""
+        if isinstance(key, int):
+            statement = _ROLE_DEFINITIONS.where(PermissionRole.id == key)
+        else:
+            scope = PermissionRole.guild_id.is_(None)
+            if guild_id is not None:
+                scope = or_(scope, PermissionRole.guild_id == guild_id)
+            statement = (
+                _ROLE_DEFINITIONS.where(PermissionRole.slug == key, scope)
+                .order_by(None)
+                .order_by(PermissionRole.guild_id.is_(None))
+                .limit(1)
+            )
+        roles = _role_records((await self._active_session().execute(statement)).all())
+        return roles[0] if roles else None
+
+    async def get_grant(self, grant_id: int) -> PermissionGrant | None:
+        return await self._active_session().get(PermissionGrant, grant_id)
+
+    async def get_assignment(self, assignment_id: int) -> PermissionRoleAssignment | None:
+        return await self._active_session().get(PermissionRoleAssignment, assignment_id)
 
     async def reserve_role_identity(self) -> int:
         identity = await self._active_session().scalar(
@@ -341,17 +355,14 @@ class PostgresPermissionAdminRepository:
         )
         return not used
 
-    async def role_slug_available(self, slug: str, guild_id: int | None, role_id: int) -> bool:
-        return (
-            await self._active_session().scalar(
-                select(PermissionRole.id).where(
-                    PermissionRole.slug == slug,
-                    PermissionRole.guild_id.is_not_distinct_from(guild_id),
-                    PermissionRole.id != role_id,
-                )
-            )
-            is None
+    async def role_slug_available(self, slug: str, guild_id: int | None, role_id: int | None = None) -> bool:
+        # Withdrawn roles reserve their slug so that an undo can restore them.
+        statement = select(PermissionRole.id).where(
+            PermissionRole.slug == slug, PermissionRole.guild_id.is_not_distinct_from(guild_id)
         )
+        if role_id is not None:
+            statement = statement.where(PermissionRole.id != role_id)
+        return await self._active_session().scalar(statement) is None
 
     async def save_role_presence(self, role: PermissionRole, *, audit: AuditEntry) -> None:
         session = self._active_session()
