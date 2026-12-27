@@ -55,6 +55,8 @@ class AttachedFragment:
     plan: PlanResult[ComponentsV2]
     assets: tuple[Asset, ...]
     fingerprint: str
+    host_attachments: int = 0
+    """Files the host sends beyond this fragment's assets, as counted in `fingerprint`."""
 
     @property
     def report(self) -> PlanReport:
@@ -75,11 +77,9 @@ class AttachedFragment:
     def stale(self) -> bool:
         """Compare the view's current measurements with its attachment-time fingerprint.
 
-        Content changes preserving those measurements are not detected. The comparison
-        omits external attachment counts, so a nonzero attachments argument at attach time
-        makes this report stale even when the view has not changed.
+        Content changes preserving those measurements are not detected.
         """
-        return measure(self.view).fingerprint != self.fingerprint
+        return measure(self.view, attachments=self.host_attachments).fingerprint != self.fingerprint
 
     def remove(self) -> None:
         """Remove exactly the items this fragment inserted.
@@ -171,6 +171,7 @@ class Fragment:
             plan=self.plan,
             assets=self.assets,
             fingerprint=measure(view, attachments=attachments).fingerprint,
+            host_attachments=attachments,
         )
 
     def _claim(self) -> None:
