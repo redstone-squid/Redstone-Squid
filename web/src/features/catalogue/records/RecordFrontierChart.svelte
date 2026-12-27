@@ -1,6 +1,5 @@
 <script lang="ts">
   import { partition } from "es-toolkit";
-  import { createQuery } from "@tanstack/svelte-query";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
   import { recordsCompetitors } from "@/generated/sdk.gen";
@@ -12,7 +11,6 @@
   import MetaList from "@/ui/content/MetaList.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import { pageQueryClient } from "@/ui/lib/query-client";
   import type { FrontierMark } from "@/ui/chart/types";
   import { buildHref } from "@/features/catalogue/builds/presentation";
   import { frontierTiebreak, HOLDER_LIMIT, timingMethods } from "./presentation";
@@ -31,23 +29,25 @@
     competitors?: MeasuredBuilds;
   };
   let { record, source, competitors }: Props = $props();
-  const loaded = createQuery(
-    () => ({
-      queryKey: ["record-competitors", record.record_id, source?.scope],
-      queryFn: async ({ signal }) =>
-        unwrap(
-          await recordsCompetitors({
-            client: new BrowserApi(source?.apiBaseUrl ?? "").client,
-            path: { record_id: record.record_id },
-            query: { version: source?.scope },
-            signal,
-          }),
-        ),
-      enabled: source !== undefined && !import.meta.env.SSR,
-      staleTime: 5 * 60_000,
-    }),
-    () => pageQueryClient(),
-  );
+  let loaded = $state.raw<MeasuredBuilds>();
+  // A plain request, since the chart asks once and a query cache would weigh more than the dots.
+  $effect(() => {
+    if (source === undefined) return;
+    const controller = new AbortController();
+    recordsCompetitors({
+      client: new BrowserApi(source.apiBaseUrl).client,
+      path: { record_id: record.record_id },
+      query: { version: source.scope },
+      signal: controller.signal,
+    })
+      .then(unwrap)
+      .then((found) => {
+        if (!controller.signal.aborted) loaded = found;
+      })
+      // The frontier stands without them.
+      .catch(() => undefined);
+    return () => controller.abort();
+  });
   let showOthers = $state(true);
   const methods = $derived(timingMethods(record.build_kind));
   const speed = $derived(recordFactLabel(methods[0]));
@@ -65,7 +65,7 @@
   const yDomain = $derived(
     domain((record.frontier?.points ?? []).map(({ timings }) => timings[0])),
   );
-  const compared = $derived(competitors ?? loaded.data);
+  const compared = $derived(competitors ?? loaded);
   const others = $derived.by(() => {
     const ranked = new Set(
       (record.frontier?.points ?? []).flatMap(({ holder_ids, tied_ids }) => [

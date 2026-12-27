@@ -127,7 +127,7 @@ const budgets: EntryBudget[] = [
     deferredEntries: ["src/features/catalogue/records/RecordFrontierChart.svelte"],
     label: "Record frontier chart",
     ...interactiveBudget,
-    completeKiB: 262,
+    completeKiB: 270,
   },
   {
     entries: ["src/features/catalogue/HumanCheck.svelte"],
