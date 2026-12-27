@@ -38,9 +38,7 @@ from squid.core.permissions.application.ports import AuditEntry, PermissionAdmin
 from squid.core.permissions.application.roles import PermissionRuleSnapshot
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain import (
-    CATALOGUE,
     BuiltinRoleKeys,
-    Catalogue,
     Decision,
     Effect,
     InvalidPatternError,
@@ -59,6 +57,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.permissions.domain.models import (
     ALL_AUDIT,
     ALL_GUILDS,
+    MAX_ROLE_RANK,
     AccountGrantSubject,
     AuditAction,
     AuditFilters,
@@ -82,9 +81,6 @@ from squid.core.validation import (
     FieldErrorCode,
     SimpleIssue,
 )
-
-MAX_ROLE_RANK = 999
-"""Below `owner`, so no created role can ever be unmanageable by the owner."""
 
 
 class PermissionAuthorityError(AuthorizationError):
@@ -141,7 +137,6 @@ class PermissionAdministrationService:
         permissions: PermissionService,
         *,
         uow_factory: UnitOfWorkFactory[PermissionAdminUnitOfWork],
-        catalogue: Catalogue = CATALOGUE,
         transaction: PermissionAdminUnitOfWork | None = None,
         members: GuildMembers | None = None,
         actor: Actor,
@@ -149,7 +144,7 @@ class PermissionAdministrationService:
         self._actor = actor
         self._uow_factory = uow_factory
         self._permissions = permissions
-        self._catalogue = catalogue
+        self._catalogue = permissions.catalogue
         self._transaction = transaction
         self._members = members
 
@@ -158,7 +153,6 @@ class PermissionAdministrationService:
         return PermissionAdministrationService(
             self._permissions,
             uow_factory=self._uow_factory,
-            catalogue=self._catalogue,
             transaction=uow,
             members=self._members,
             actor=self._actor,
@@ -190,50 +184,7 @@ class PermissionAdministrationService:
     async def resolve_actor(self) -> UserActor:
         """Resolve the caller's capabilities and highest role rank in one transaction."""
         async with self._read() as uow:
-            return await self._resolve_actor(uow, self._actor)
-
-    async def _resolve_actor(self, uow: PermissionAdminUnitOfWork, subject: Actor) -> UserActor:
-        subject = subject.require_user()
-        unrestricted_owner = subject.is_bot_owner and subject.credential_scopes is None
-        held = (
-            frozenset()
-            if unrestricted_owner
-            else (await self._permissions.check(subject, *self._catalogue, uow=uow)).allowed_nodes
-        )
-        return replace(
-            subject,
-            capabilities=held,
-            is_bot_owner=unrestricted_owner,
-            highest_permission_rank=await self._highest_rank(uow, subject),
-        )
-
-    async def _highest_rank(self, uow: PermissionAdminUnitOfWork, subject: UserActor) -> int:
-        if subject.is_bot_owner:
-            return MAX_ROLE_RANK + 1
-        roles = {role.id: role for role in await uow.permission_admin.list_roles()}
-        assignments = await uow.permission_admin.list_assignments(
-            filters=PermissionSubjectFilters.for_subject(account_id=subject.account_id, guild_id=subject.guild_id),
-        )
-        # The same two tests the resolver applies to a rule: an assignment that
-        # confers nothing any more must not confer rank either. The store's
-        # guild filter admits every account assignment whatever its scope, so
-        # the scope test happens here rather than in SQL.
-        now = Instant.now()
-        held_ranks = [
-            roles[assignment.role_id].rank
-            for assignment in assignments
-            if assignment.role_id in roles
-            and _is_live(assignment.expires_at, now)
-            and assignment.scope_guild_id in (None, subject.guild_id)
-        ]
-        # Discord's Manage Server implies the guild-admin built-in, so its rank
-        # counts too; otherwise a server administrator could not manage any role
-        # they had not also been explicitly assigned.
-        if subject.discord_guild_admin:
-            bridge = next((role for role in roles.values() if role.builtin_key == BuiltinRoleKeys.GUILD_ADMIN), None)
-            if bridge is not None:
-                held_ranks.append(bridge.rank)
-        return max(held_ranks, default=0)
+            return await self._permissions.administrator(self._actor, uow=uow)
 
     # ---- Authorization checks ------------------------------------------
 
@@ -444,7 +395,7 @@ class PermissionAdministrationService:
         discord_role_id = subject.discord_role_id
         guild_id = subject.guild_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self.check_grant(actor, pattern=pattern, effect=effect, scope_guild_id=scope_guild_id, reason=reason)
             return await uow.permission_admin.upsert_grant(
                 pattern=pattern,
@@ -479,7 +430,7 @@ class PermissionAdministrationService:
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             await self.check_revoke(uow, actor, pattern=pattern, account_id=account_id, scope_guild_id=scope_guild_id)
             return await uow.permission_admin.delete_grant(
                 pattern=pattern,
@@ -742,7 +693,7 @@ class PermissionAdministrationService:
     ) -> Page[RoleAccess]:
         """Resolve the whole graph once, describing just the roles on this page."""
         async with self._read() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             roles = await uow.permission_admin.list_roles()
         visible = [
             role
@@ -829,7 +780,7 @@ class PermissionAdministrationService:
     ) -> PermissionRole:
         """Create an empty role. Patterns are added separately, each gated."""
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self.check_role_creation(actor, rank=rank, guild_id=guild_id)
             if not await uow.permission_admin.role_slug_available(slug, guild_id):
                 msg = f"A role named {slug!r} already exists here."
@@ -852,7 +803,7 @@ class PermissionAdministrationService:
 
     async def delete_role(self, role: PermissionRole) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self._require_role_management(actor, role)
             return await uow.permission_admin.delete_role(
                 role.id,
@@ -867,7 +818,7 @@ class PermissionAdministrationService:
 
     async def set_rank(self, role: PermissionRole, rank: int) -> None:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self.check_rank(actor, role, rank)
             await uow.permission_admin.set_role_rank(
                 role.id,
@@ -888,7 +839,7 @@ class PermissionAdministrationService:
         the role, so they require management authority but not the excluded permissions.
         """
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self.check_pattern(actor, role, pattern, mode)
             await uow.permission_admin.set_role_pattern(
                 role.id,
@@ -907,7 +858,7 @@ class PermissionAdministrationService:
 
     async def remove_pattern(self, role: PermissionRole, pattern: str) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self._require_role_management(actor, role)
             return await uow.permission_admin.remove_role_pattern(
                 role.id,
@@ -928,7 +879,7 @@ class PermissionAdministrationService:
         Refuse cycles, and refuse a guild role unless `role` belongs to the same guild.
         """
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             await self.check_include(uow, actor, role, included)
             await uow.permission_admin.add_role_include(
                 role.id,
@@ -960,7 +911,7 @@ class PermissionAdministrationService:
 
     async def remove_include(self, role: PermissionRole, included: PermissionRole) -> bool:
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             self._require_role_management(actor, role)
             return await uow.permission_admin.remove_role_include(
                 role.id,
@@ -988,7 +939,7 @@ class PermissionAdministrationService:
         discord_role_id = subject.discord_role_id
         guild_id = subject.guild_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             await self.check_assignment(uow, actor, role, scope_guild_id=scope_guild_id)
             return await uow.permission_admin.assign_role(
                 role.id,
@@ -1017,7 +968,7 @@ class PermissionAdministrationService:
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
         async with self._write() as uow:
-            actor = await self._resolve_actor(uow, self._actor)
+            actor = await self._permissions.administrator(self._actor, uow=uow)
             await self.check_unassignment(uow, actor, role, scope_guild_id)
             return await uow.permission_admin.unassign_role(
                 role.id,

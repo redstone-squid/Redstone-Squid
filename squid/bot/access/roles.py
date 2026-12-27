@@ -36,7 +36,7 @@ from squid.core.permissions.domain.catalogue import (
     ROLE_DEFINITION_MANAGE,
     ROLE_DEFINITION_MANAGE_GUILD,
 )
-from squid.core.permissions.domain.models import GuildListFilters, PatternMode, PermissionNode
+from squid.core.permissions.domain.models import MAX_ROLE_RANK, GuildListFilters, PatternMode, PermissionNode
 from squid.core.permissions.models import PermissionRole
 from squid.core.suggestions.domain import Suggestion
 from squid_i18n import Text, md_tr, mention
@@ -252,7 +252,7 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
                                 key="rank",
                                 label=tr(t"access-view-management-rank = Management rank"),
                                 minimum=0,
-                                maximum=999,
+                                maximum=MAX_ROLE_RANK,
                                 description=tr(t"access-rank-description = Your management rank is {rank}."),
                                 default=role.rank,
                             ),
@@ -545,7 +545,7 @@ class _CreateRoleForm(ui.forms.Form[Request[Any, Any]]):
         ),
         default=0,
         minimum=0,
-        maximum=999,
+        maximum=MAX_ROLE_RANK,
     )
     scope = scope_field()
 

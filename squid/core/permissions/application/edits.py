@@ -11,10 +11,11 @@ from squid.core.edits.application import EditUnitOfWork
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
 from squid.core.edits.fields import Aggregate, FieldCommand, PreparedFields
 from squid.core.errors import ConflictError, NotFoundError, ValidationError
-from squid.core.permissions.application.administration import MAX_ROLE_RANK, PermissionAdministrationService
+from squid.core.permissions.application.administration import PermissionAdministrationService
 from squid.core.permissions.application.ports import AuditEntry, PermissionAdminRepository, PermissionAdminUnitOfWork
 from squid.core.permissions.domain import Effect
 from squid.core.permissions.domain.models import (
+    MAX_ROLE_RANK,
     AccountGrantSubject,
     AuditAction,
     ExternalRoleGrantSubject,

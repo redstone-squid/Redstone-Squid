@@ -10,6 +10,9 @@ from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector, collection_page
 from squid_i18n import Text
 
+MAX_ROLE_RANK = 999
+"""Highest manageable rank, one below the bot owner."""
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RolePermissionSubject:

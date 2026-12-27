@@ -6,8 +6,10 @@ here. Stored rows remain separate from the caller's mutable Discord membership.
 
 from collections.abc import Iterable
 
+from whenever import Instant
+
 from squid.core.actors import UserActor
-from squid.core.permissions.application.ports import PermissionSubject, SubjectRecords
+from squid.core.permissions.application.ports import SubjectRecords
 from squid.core.permissions.domain import (
     BUILTIN_ROLES_BY_KEY,
     BuiltinRoleKeys,
@@ -29,19 +31,49 @@ class PermissionRuleSnapshot:
 
     def __init__(self, records: SubjectRecords, *, catalogue: Catalogue) -> None:
         """Convert stored grants and role assignments into rules, including the guild-admin bridge."""
-        self._catalogue = catalogue
+        self._records = records
+        self.epoch = records.epoch
         graph = RoleGraph(self.role_specs(records.roles), catalogue=catalogue)
         rules = [self._grant_rule(grant) for grant in records.grants]
-        rules.extend(self._assignment_rules(records, graph))
+        rules.extend(self._assignment_rules(graph))
 
-        bridge = self._bridge_rules(records, graph, records.subject)
-        rules.extend(bridge)
+        # Discord's Manage Server bridge contributes both rules and management rank.
+        subject = records.subject
+        self._bridge_id: int | None = None
+        if isinstance(subject, UserActor) and subject.discord_guild_admin and subject.guild_id is not None:
+            self._bridge_id = next(
+                (role.id for role in records.roles if role.builtin_key == BuiltinRoleKeys.GUILD_ADMIN), None
+            )
+            if self._bridge_id is not None:
+                rules.extend(
+                    rules_from_role(
+                        graph.expand(str(self._bridge_id)),
+                        subject_kind=SubjectKind.DISCORD_ROLE,
+                        origin=Origin.GUILD_ADMIN_BRIDGE,
+                        scope_guild_id=subject.guild_id,
+                        source="discord:manage-server",
+                        role_id=self._bridge_id,
+                    )
+                )
         self.rules = tuple(rules)
 
-    def _assignment_rules(self, records: SubjectRecords, graph: RoleGraph) -> list[Rule]:
-        slugs = {str(role.id): role.slug for role in records.roles}
+    def highest_rank(self, now: Instant) -> int:
+        """Count live assignments for this subject, including inherited Discord roles."""
+        subject = self._records.subject
+        held = {
+            assignment.role_id
+            for assignment in self._records.assignments
+            if (assignment.expires_at is None or assignment.expires_at > now)
+            and assignment.scope_guild_id in (None, subject.guild_id)
+        }
+        if self._bridge_id is not None:
+            held.add(self._bridge_id)
+        return max((role.rank for role in self._records.roles if role.id in held), default=0)
+
+    def _assignment_rules(self, graph: RoleGraph) -> list[Rule]:
+        slugs = {str(role.id): role.slug for role in self._records.roles}
         rules: list[Rule] = []
-        for assignment in records.assignments:
+        for assignment in self._records.assignments:
             key = str(assignment.role_id)
             by_account = assignment.subject_account_id is not None
             rules.extend(
@@ -58,33 +90,6 @@ class PermissionRuleSnapshot:
                 )
             )
         return rules
-
-    def _bridge_rules(
-        self,
-        records: SubjectRecords,
-        graph: RoleGraph,
-        subject: PermissionSubject,
-    ) -> list[Rule]:
-        """Add guild-admin rules for Discord members with Manage Server.
-
-        The bridge has the lowest origin rank. Specificity, scope, and subject rank
-        still take precedence, so an explicit rule does not always outrank it.
-        """
-        if not isinstance(subject, UserActor) or not subject.discord_guild_admin or subject.guild_id is None:
-            return []
-        key = next((str(role.id) for role in records.roles if role.builtin_key == BuiltinRoleKeys.GUILD_ADMIN), None)
-        if key is None:
-            return []
-        return list(
-            rules_from_role(
-                graph.expand(key),
-                subject_kind=SubjectKind.DISCORD_ROLE,
-                origin=Origin.GUILD_ADMIN_BRIDGE,
-                scope_guild_id=subject.guild_id,
-                source="discord:manage-server",
-                role_id=int(key),
-            )
-        )
 
     @staticmethod
     def _grant_rule(record: PermissionGrant) -> Rule:
