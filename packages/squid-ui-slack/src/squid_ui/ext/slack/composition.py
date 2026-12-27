@@ -471,7 +471,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     scene.SlackActions(
                         (
                             scene.SlackButton(
-                                scene.SlackText(label, scene.SlackTextKind.PLAIN),
+                                scene.SlackText(label, scene.SlackTextKind.PLAIN, emoji=False),
                                 asset=scene.Asset.from_source(download.asset),
                             ),
                         )
