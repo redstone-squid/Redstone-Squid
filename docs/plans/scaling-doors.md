@@ -48,7 +48,8 @@ answers a size with the range that includes it.
 ## 3. Records on a door's page
 
 Done. `WonSpans` works this out when the page is read, so `record_headlines` still holds only records
-at one size. A door that wins any range counts as a record holder. Creator pages still list only
+at one size. A door has one such record per combination of its restrictions, so
+[door-model.md](door-model.md) stores the result instead. A door that wins any range counts as a record holder. Creator pages still list only
 single sizes.
 
 Show the ranges a door wins, against every door first:
@@ -61,6 +62,8 @@ Omit the expandable record when both ranges match, since the broader one implies
 single openings inside a listed range are omitted too.
 
 ## 4. Model
+
+Designed in [door-model.md](door-model.md).
 
 Replace the nullable `parameterization` with the three kinds above, so code that wants an
 opening or a volume has to say what it does for each. The example's measurements move under
