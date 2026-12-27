@@ -21,18 +21,22 @@ set, those describe an example instead of the door, and nothing in the types say
 ```python
 type DoorForm = FixedDoor | ExpandableDoor | TileableDoor
 
-class DoorMeasurements:            # one door someone built and measured
+
+class DoorMeasurements:  # one door someone built and measured
     opening: Opening | None
     dimensions: Dimensions
     volume: ReportedVolume | None  # only when it isn't width x height x depth
-    timings: DoorTimings           # including which are approximate
+    timings: DoorTimings  # including which are approximate
+
 
 class FixedDoor:
     measured: DoorMeasurements
 
+
 class ExpandableDoor:
-    formulas: ExpansionFormulas    # today's DoorParameterization; can have no branches
+    formulas: ExpansionFormulas  # today's DoorParameterization; can have no branches
     example: DoorMeasurements | None
+
 
 class TileableDoor:
     tile: DoorMeasurements | None  # None until someone adds it
