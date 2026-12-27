@@ -2,15 +2,15 @@
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { createQuery } from "@tanstack/svelte-query";
   import { onMount, tick } from "svelte";
-  import { ApiError, unwrap } from "@/api-client/api-error";
+  import { collectionsFor } from "@/api-client/collections";
+  import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
   import {
     collectionsCreate,
     collectionsEntriesAdd,
     collectionsEntriesRemove,
-    collectionsList,
   } from "@/generated/sdk.gen";
-  import type { CatalogueTarget, CollectionSummary, CreatorTarget } from "@/generated/types.gen";
+  import type { CatalogueTarget, CreatorTarget } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -65,30 +65,11 @@
   let pending = $state(false);
   let title = $state("");
   const queryKey = $derived(["collections", "membership", target.kind, target.id]);
-  const filter = $derived(
-    target.kind === "creator" ? { creator_id: target.id } : { [`${target.kind}_id`]: target.id },
-  );
 
-  // An account has at most 200 collections, so the dialog reads every page.
   const collections = createQuery(
     () => ({
       queryKey,
-      queryFn: async ({ signal }) => {
-        const items: CollectionSummary[] = [];
-        let cursor: string | undefined;
-        do {
-          const page = unwrap(
-            await collectionsList({
-              client: api.client,
-              query: { ...filter, cursor, page_size: 50 },
-              signal,
-            }),
-          );
-          items.push(...page.items);
-          cursor = page.next?.cursor ?? undefined;
-        } while (cursor !== undefined);
-        return items;
-      },
+      queryFn: ({ signal }) => collectionsFor(api.client, target, { signal }),
       enabled: open,
     }),
     () => pageQueryClient(),

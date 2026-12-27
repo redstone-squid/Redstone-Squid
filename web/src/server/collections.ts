@@ -1,6 +1,7 @@
 import { parseInteger } from "@/navigation/query";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
+import { collectionsFor } from "@/api-client/collections";
 import { errorMessage } from "@/api-client/mutation";
 import {
   accountListFavourites,
@@ -18,7 +19,7 @@ import {
 import type { CatalogueTarget, CollectionVisibility, CreatorTarget } from "@/generated/types.gen";
 import { addToCollectionRoute, collectionRoute, myCollectionsRoute } from "@/navigation/accounts";
 import { load } from "./api";
-import { cursorLinks, loadEveryPage } from "./pagination";
+import { cursorLinks } from "./pagination";
 import { PostedForm } from "./posted-form";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
@@ -224,26 +225,6 @@ function addTarget(url: URL): Target | null {
   return named.length === 1 ? (named[0] ?? null) : null;
 }
 
-/** Every collection the visitor owns, reading each page; an account has at most 200. */
-function allCollections(
-  context: Context,
-  headers: { Cookie: string },
-  query: ReturnType<typeof targetQuery>,
-) {
-  return loadEveryPage((cursor) =>
-    load(
-      collectionsList({
-        client: context.locals.api,
-        headers,
-        query: { ...query, cursor, page_size: 50 },
-      }),
-    ),
-  );
-}
-
-const targetQuery = (target: Target) =>
-  target.kind === "creator" ? { creator_id: target.id } : { [`${target.kind}_id`]: target.id };
-
 /**
  * `/collections/add` lists every collection with a checkbox saying whether it holds the item;
  * submitting adds the item to newly checked ones and removes it from unchecked ones, and can
@@ -254,7 +235,6 @@ export async function loadAddToCollection(context: Context) {
   const headers = { Cookie: requireSession(context) };
   const target = addTarget(context.url);
   if (target === null) throw new ApiError(404);
-  const everyCollection = () => allCollections(context, headers, targetQuery(target));
   let failure: Failure | null = null;
 
   if (context.request.method === "POST") {
@@ -301,5 +281,5 @@ export async function loadAddToCollection(context: Context) {
   }
 
   const back = returnPath(addToCollectionRoute.read(context.url).return);
-  return { collections: await everyCollection(), back, failure };
+  return { collections: await collectionsFor(client, target, { headers }), back, failure };
 }

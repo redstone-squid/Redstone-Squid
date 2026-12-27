@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
+import { loadEveryPage } from "@/api-client/pagination";
 import {
   buildsList,
   notificationSubscriptionCreate,
@@ -12,7 +13,6 @@ import type { TagSemanticKind, TagsListData } from "@/generated/types.gen";
 import { officialTagRoute, tagsRoute } from "@/navigation/tags";
 import { load } from "./api";
 import { apiSessionCookie } from "./cookies";
-import { loadEveryPage } from "./pagination";
 import { signInHref, writeHeaders } from "./session";
 
 /**
@@ -26,7 +26,7 @@ type Official = Extract<TagSemanticKind, "pattern" | "restriction">;
 /** Every published tag matching `query`, across pages. */
 export function allTags(context: Context, query: NonNullable<TagsListData["query"]>) {
   return loadEveryPage((cursor) =>
-    load(tagsList({ client: context.locals.api, query: { ...query, cursor, page_size: 50 } })),
+    tagsList({ client: context.locals.api, query: { ...query, cursor, page_size: 50 } }),
   );
 }
 

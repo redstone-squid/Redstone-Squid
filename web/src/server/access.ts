@@ -1,6 +1,7 @@
 import type { AstroGlobal } from "astro";
 import { omit } from "es-toolkit";
 import { ApiError } from "@/api-client/api-error";
+import { loadEveryPage } from "@/api-client/pagination";
 import { errorMessage } from "@/api-client/mutation";
 import {
   permissionsAssignmentsList,
@@ -31,7 +32,6 @@ import {
   type ChangeKind,
 } from "@/navigation/access";
 import { load } from "./api";
-import { loadEveryPage } from "./pagination";
 import { PostedForm } from "./posted-form";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
@@ -48,9 +48,7 @@ export async function loadAccess(context: Context) {
   requireSession(context);
   const client = context.locals.api;
   const [roles, servers, domains] = await Promise.all([
-    loadEveryPage((cursor) =>
-      load(permissionsRolesList({ client, query: { cursor, page_size: PAGE } })),
-    ),
+    loadEveryPage((cursor) => permissionsRolesList({ client, query: { cursor, page_size: PAGE } })),
     load(permissionsServers({ client })),
     load(permissionsNodes({ client })),
   ]);
@@ -78,10 +76,8 @@ export async function loadRules(context: Context, subject?: SubjectRequest) {
     }),
   };
   const [assignments, grants] = await Promise.all([
-    loadEveryPage((cursor) =>
-      load(permissionsAssignmentsList({ client, query: { ...query, cursor } })),
-    ),
-    loadEveryPage((cursor) => load(permissionsGrantsList({ client, query: { ...query, cursor } }))),
+    loadEveryPage((cursor) => permissionsAssignmentsList({ client, query: { ...query, cursor } })),
+    loadEveryPage((cursor) => permissionsGrantsList({ client, query: { ...query, cursor } })),
   ]);
   return { assignments, grants };
 }

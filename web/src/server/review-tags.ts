@@ -1,8 +1,8 @@
+import { loadEveryPage } from "@/api-client/pagination";
 import { communityTagUses, tagProposalsList } from "@/generated/sdk.gen";
 import type { ReviewedNameView, TagSummary } from "@/generated/types.gen";
 import { reviewRoute } from "@/navigation/review";
 import { load } from "./api";
-import { loadEveryPage } from "./pagination";
 import { allTags } from "./tags";
 
 type Context = Parameters<typeof allTags>[0];
@@ -49,7 +49,7 @@ export async function loadTagManagement(
   const navigation = reviewRoute.at(url);
   async function definitions(status: "approved" | "archived") {
     const tags = await loadEveryPage((cursor) =>
-      load(tagProposalsList({ client, headers, query: { status, cursor, page_size: 50 } })),
+      tagProposalsList({ client, headers, query: { status, cursor, page_size: 50 } }),
     );
     return tags.filter((item) => item.value_type === "none");
   }

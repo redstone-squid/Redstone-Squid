@@ -2,6 +2,7 @@ import { accessSubjectRoute, subjectKey } from "@/navigation/access";
 import { creditedNameRoute, creatorRoute } from "@/navigation/accounts";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
+import { loadEveryPage } from "@/api-client/pagination";
 import {
   accountCreatorStats,
   accountProfileClear,
@@ -17,7 +18,6 @@ import * as m from "@/locales/messages.gen";
 import { load } from "./api";
 import { loadBuildListing, type BuildsQuery } from "./builds";
 import { apiSessionCookie } from "./cookies";
-import { loadEveryPage } from "./pagination";
 import { PostedForm } from "./posted-form";
 import { signInHref, writeHeaders } from "./session";
 
@@ -112,13 +112,11 @@ export async function loadAccountPage(context: Context, id: string, builds: Buil
     load(accountCreatorStats({ client, path: { account_id: profile.id } })),
     // An account has at most 200 collections.
     loadEveryPage((cursor) =>
-      load(
-        accountPublicCollections({
-          client,
-          path: { account_id: profile.id },
-          query: { cursor, page_size: 50 },
-        }),
-      ),
+      accountPublicCollections({
+        client,
+        path: { account_id: profile.id },
+        query: { cursor, page_size: 50 },
+      }),
     ),
     loadBuildListing(context, { ...builds, account_id: [profile.id] }),
     // Clearing sends the revision staff saw, so a later edit by the owner is not lost.
