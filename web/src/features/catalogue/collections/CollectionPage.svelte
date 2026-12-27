@@ -36,7 +36,7 @@
   import { buildsRoute } from "@/features/catalogue/builds/builds-route";
   import CollectionEntry from "./CollectionEntry.svelte";
   import CollectionSettingsForm from "./CollectionSettingsForm.svelte";
-  import { collectionVisibilityLabel } from "./visibility";
+  import { collectionVisibilityLabel } from "./presentation";
   import { linkPreview } from "@/features/catalogue/links";
 
   /**

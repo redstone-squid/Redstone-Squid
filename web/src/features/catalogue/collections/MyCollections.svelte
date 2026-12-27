@@ -12,7 +12,7 @@
   import Pagination from "@/ui/navigation/Pagination.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import CollectionCard from "./CollectionCard.svelte";
-  import { collectionVisibilityLabel } from "./visibility";
+  import { collectionFacts } from "./presentation";
 
   /**
    * The visitor's collections, most recently updated first, after a card for their favourites,
@@ -48,10 +48,7 @@
         title={collection.title}
         href={collectionRoute({ id: collection.id }).href()}
         previews={collection.thumbnails}
-        facts={[
-          `${m.collectionEntryCount({ count: collection.entry_count })} · ${collectionVisibilityLabel(collection.visibility)}`,
-          m.collectionUpdated({ date: collection.updated_at }),
-        ]}
+        facts={[collectionFacts(collection), m.collectionUpdated({ date: collection.updated_at })]}
       />
     {/each}
   </Layout>

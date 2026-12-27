@@ -7,7 +7,7 @@
   import FormActions from "@/ui/forms/FormActions.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
-  import { collectionVisibilityLabel } from "./visibility";
+  import { collectionChoices } from "./presentation";
 
   /**
    * Every collection of the visitor's, checked when it holds the item, and a field naming a new
@@ -30,20 +30,7 @@
           value={`${item.id}:${item.revision}:${item.entry_id ?? ""}`}
         />
       {/each}
-      <ChoiceGroup
-        type="checkbox"
-        name="collection"
-        label={m.collectionsTitle()}
-        labelVisibility="hidden"
-        value={collections.filter((item) => item.entry_id !== null).map((item) => item.id)}
-        options={collections.map((item) => ({
-          value: item.id,
-          label: item.title,
-          description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
-        }))}
-        search={{ label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }}
-        add={{ label: m.collectionsNew(), name: "title", maxlength: 160 }}
-      />
+      <ChoiceGroup {...collectionChoices(collections)} />
       <FormActions>
         {#snippet primary()}<Button type="submit" variant="primary">{m.collectionsSave()}</Button
           >{/snippet}

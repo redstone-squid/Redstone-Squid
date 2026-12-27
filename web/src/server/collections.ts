@@ -1,7 +1,7 @@
 import { parseInteger } from "@/navigation/query";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
-import { collectionsFor } from "@/api-client/collections";
+import { collectionsFor, membershipChanges } from "@/api-client/collections";
 import { errorMessage } from "@/api-client/mutation";
 import {
   accountListFavourites,
@@ -241,7 +241,7 @@ export async function loadAddToCollection(context: Context) {
     const form = await PostedForm.read(context.request);
     const checked = new Set(form.data.getAll("collection").map(String));
     try {
-      const changes = form.data.getAll("original").flatMap((value) => {
+      const original = form.data.getAll("original").map((value) => {
         if (typeof value !== "string") throw new ApiError(400);
         const [collection_id, rawRevision, entry, extra] = value.split(":");
         const revision = parseInteger(rawRevision);
@@ -254,16 +254,9 @@ export async function loadAddToCollection(context: Context) {
           extra !== undefined
         )
           throw new ApiError(400);
-        return checked.has(collection_id) === Boolean(entry)
-          ? []
-          : [
-              {
-                collection_id,
-                revision,
-                remove_entry_id: entry === "" ? null : entry,
-              },
-            ];
+        return { id: collection_id, revision, entry_id: entry === "" ? null : entry };
       });
+      const changes = membershipChanges(original, checked);
       const new_title = form.optional("title");
       if (changes.length > 0 || new_title !== null)
         await load(

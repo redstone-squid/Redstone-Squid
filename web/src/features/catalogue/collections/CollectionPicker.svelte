@@ -2,15 +2,11 @@
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import { createQuery } from "@tanstack/svelte-query";
   import { onMount, tick } from "svelte";
-  import { collectionsFor } from "@/api-client/collections";
+  import { collectionsFor, membershipChanges } from "@/api-client/collections";
   import { ApiError } from "@/api-client/api-error";
   import { BrowserApi, errorMessage } from "@/api-client/mutation";
-  import {
-    collectionsCreate,
-    collectionsEntriesAdd,
-    collectionsEntriesRemove,
-  } from "@/generated/sdk.gen";
-  import type { CatalogueTarget, CreatorTarget } from "@/generated/types.gen";
+  import { collectionsMemberships } from "@/generated/sdk.gen";
+  import type { CatalogueTarget, CreatorTarget, MembershipChange } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
@@ -20,7 +16,7 @@
   import { isPlainClick } from "@/ui/lib/navigation";
   import { pageQueryClient } from "@/ui/lib/query-client";
   import Dialog from "@/ui/overlays/Dialog.svelte";
-  import { collectionVisibilityLabel } from "./visibility";
+  import { collectionChoices } from "./presentation";
 
   /**
    * "Add to collection…": a dialog listing the visitor's collections, each checked when it holds
@@ -75,22 +71,32 @@
     () => pageQueryClient(),
   );
   const items = $derived(collections.data ?? []);
-  const holding = $derived(items.filter((item) => item.entry_id !== null).map((item) => item.id));
+  const choices = $derived(collectionChoices(items, m.collectionsCreateShort()));
   // Follows the visitor's clicks until the collections load again.
-  let checked = $derived(holding);
+  let checked = $derived(choices.value);
 
-  async function write(send: () => Promise<unknown>) {
+  async function write(changes: MembershipChange[], new_title?: string) {
+    if (pending) return;
     const pressed = document.activeElement;
     pending = true;
     failure = null;
     try {
-      await send();
+      await api.mutate(
+        (headers) =>
+          collectionsMemberships({
+            client: api.client,
+            headers,
+            body: { target, changes, new_title },
+          }),
+        { idempotencyKey: crypto.randomUUID() },
+      );
+      if (new_title !== undefined) title = "";
     } catch (caught) {
       failure = errorMessage(ApiError.from(caught));
     }
     // The next change is worked out from the stored collections, so wait until they are current.
     await pageQueryClient().invalidateQueries({ queryKey });
-    checked = holding;
+    checked = choices.value;
     pending = false;
     // Disabling the form dropped focus. Return it unless the visitor has moved on.
     await tick();
@@ -99,45 +105,14 @@
 
   function toggle(value: string | string[]) {
     const now = new Set(Array.isArray(value) ? value : [value]);
-    const changed = items.find((item) => now.has(item.id) !== (item.entry_id !== null));
-    if (changed === undefined) return;
-    const path = { collection_id: changed.id };
-    const options = { idempotencyKey: crypto.randomUUID() };
-    void write(() =>
-      changed.entry_id === null
-        ? api.mutate(
-            (headers) =>
-              collectionsEntriesAdd({ client: api.client, headers, path, body: { target } }),
-            options,
-          )
-        : api.mutate(
-            (headers) =>
-              collectionsEntriesRemove({
-                client: api.client,
-                headers,
-                path: { ...path, entry_id: changed.entry_id ?? "" },
-              }),
-            options,
-          ),
-    );
+    const changes = membershipChanges(items, now);
+    if (changes.length > 0) void write(changes);
   }
 
   function create(event: SubmitEvent) {
     event.preventDefault();
     const name = title.trim();
-    if (name === "") return;
-    void write(async () => {
-      await api.mutate(
-        (headers) =>
-          collectionsCreate({
-            client: api.client,
-            headers,
-            body: { title: name, visibility: "private", first_entry: { target } },
-          }),
-        { idempotencyKey: crypto.randomUUID() },
-      );
-      title = "";
-    });
+    if (name !== "") void write([], name);
   }
 </script>
 
@@ -160,25 +135,10 @@
       {:else}
         <form onsubmit={create}>
           <ChoiceGroup
-            type="checkbox"
-            name="collection"
-            label={m.collectionsTitle()}
-            labelVisibility="hidden"
+            {...choices}
             bind:value={() => checked, (next) => (checked = [next].flat())}
             disabled={pending}
             onchange={toggle}
-            options={items.map((item) => ({
-              value: item.id,
-              label: item.title,
-              description: `${m.collectionEntryCount({ count: item.entry_count })} · ${collectionVisibilityLabel(item.visibility)}`,
-            }))}
-            search={{ label: m.collectionsFilter(), empty: m.collectionsFilterEmpty() }}
-            add={{
-              label: m.collectionsNew(),
-              name: "title",
-              maxlength: 160,
-              submit: m.collectionsCreateShort(),
-            }}
             bind:addValue={title}
           />
         </form>
