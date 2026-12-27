@@ -379,7 +379,10 @@ async def test_source_messages_round_trip(
         MessageRef(request_id, channel_id=5000, guild_id=4000),
         MessageRef(attachment_id, channel_id=5000, guild_id=4000),
     )
-    assert loaded.source_message_content == "the original submission text"
+    assert await transact(repository, lambda uow: uow.moderation.source_contents(frozen.id)) == {
+        request_id: "the original submission text",
+        attachment_id: "a follow-up",
+    }
     # The submission link points at the request, not at a trailing image.
     assert loaded.original_link == f"https://discord.com/channels/4000/5000/{request_id}"
     stored = await transact(repository, lambda uow: uow.messages.get(request_id))

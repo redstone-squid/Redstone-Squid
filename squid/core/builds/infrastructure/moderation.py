@@ -14,6 +14,7 @@ from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.media.models import BuildImageMirror
+from squid.core.messages.models import Message
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.schematics.models import BuildSchematic
@@ -50,6 +51,19 @@ class PostgresModeration:
             .where(_ISSUE, Build.id <= build_id)
             .having(func.max(Build.id) == build_id)
         )
+
+    async def source_contents(self, build_id: int) -> dict[int, str | None]:
+        rows = await self._session().execute(
+            select(Message.id, Message.content)
+            .join(BuildSourceMessage, BuildSourceMessage.message_id == Message.id)
+            .where(
+                BuildSourceMessage.build_id == build_id,
+                Message.deleted_at.is_(None),
+                Message.guild_id.is_not(None),
+                Message.channel_id.is_not(None),
+            )
+        )
+        return dict(rows.all())
 
     async def inbox(self, category: Queue, offset: int) -> Inbox:
         session = self._session()

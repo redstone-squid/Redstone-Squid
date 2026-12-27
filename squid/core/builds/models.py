@@ -306,8 +306,6 @@ class Build(Base, kw_only=True):
     submitter_discord_id: int | None = None
     source_messages: Final[tuple[MessageRef, ...]] = frozen_field(default=())
     """Source messages in submission order. New builds may carry snapshots from their drafts."""
-    source_message_content: str | None = field(default=None, compare=False)
-    """Latest stored text of the first linkable source message."""
 
     def __post_init__(self) -> None:
         if type(self) is Build:
@@ -668,8 +666,6 @@ class Build(Base, kw_only=True):
             copied.build_id = original.build_id
         if source_messages is not None:
             values["source_messages"] = source_messages
-        else:
-            values["source_message_content"] = self.source_message_content
         copied = type(self)(**values)
         copied.credited_creator_account_ids = self.credited_creator_account_ids
         copied.compatibility_attestation = self.compatibility_attestation

@@ -50,7 +50,6 @@ class _CrossContextValues:
     compatibility: Mapping[int, list[VersionCompatibility]]
     catalogue: ReleaseCatalogue
     source_messages: Mapping[int, list[MessageRef]]
-    source_message_contents: Mapping[int, str | None]
 
 
 class BuildLoader:
@@ -289,23 +288,18 @@ class BuildLoader:
 
         # Join source links to messages so the whole page needs one origin query.
         source_messages: dict[int, list[MessageRef]] = {build_id: [] for build_id in build_ids}
-        source_message_contents: dict[int, str | None] = {}
-        for build_id, message_id, channel_id, guild_id, content in await session.execute(
+        for build_id, message_id, channel_id, guild_id in await session.execute(
             select(
                 BuildSourceMessage.build_id,
                 Message.id,
                 Message.channel_id,
                 Message.guild_id,
-                case((Message.deleted_at.is_(None), Message.content)),
             )
             .join(Message, BuildSourceMessage.message_id == Message.id)
             .where(BuildSourceMessage.build_id.in_(build_ids))
             .order_by(BuildSourceMessage.build_id, BuildSourceMessage.position)
         ):
             source_messages[build_id].append(MessageRef(message_id, channel_id=channel_id, guild_id=guild_id))
-
-            if channel_id is not None and guild_id is not None:
-                source_message_contents.setdefault(build_id, content)
 
         return _CrossContextValues(
             credits,
@@ -315,7 +309,6 @@ class BuildLoader:
             compatibility,
             (await ReleaseSnapshot.load(session)).catalogue,
             source_messages,
-            source_message_contents,
         )
 
     @staticmethod
@@ -347,7 +340,6 @@ class BuildLoader:
         sql_build.submitter_discord_id = submitter_discord_id
         # These facts are immutable to callers; loading supplies their initial values.
         object.__setattr__(sql_build, "__frozen_source_messages", source_messages)
-        sql_build.source_message_content = values.source_message_contents.get(sql_build.id)
         object.__setattr__(sql_build, "__frozen_sponsor", _sponsor(sql_build))
         return sql_build
 

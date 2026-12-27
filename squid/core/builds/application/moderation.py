@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
+from pydantic import BaseModel
+
 from squid.core.actors import Actor
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildStatus
@@ -51,10 +53,16 @@ class Inbox:
     offset: int
 
 
+class IssueSource(BaseModel):
+    link: str
+    content: str | None
+
+
 class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
+    async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
 
@@ -102,14 +110,16 @@ class BuildModeration:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return await uow.moderation.issues(selector, page_size)
 
-    async def issue_position(self, build_id: int) -> int:
-        """Return the one-based page of a build still waiting on a decision."""
+    async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource]]:
+        """Return the one-based queue position and server sources in submission order."""
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
-            position = await uow.moderation.issue_position(build_id)
+            position = await uow.moderation.issue_position(build.id)
             if position is None:
                 raise NotFoundError
-            return position
+            links = [(ref.id, link) for ref in build.source_messages if (link := ref.link) is not None]
+            contents = await uow.moderation.source_contents(build.id) if links else {}
+            return position, [IssueSource(link=link, content=contents.get(key)) for key, link in links]
 
     async def preview(self, keep: int, duplicate: int) -> DuplicatePair:
         async with self._factory() as uow:

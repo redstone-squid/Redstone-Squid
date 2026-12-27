@@ -16,6 +16,7 @@ from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.builds.application.issues import IssueDecision, issue_build
+from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain import BuildCategory
@@ -340,11 +341,6 @@ async def list_history(
     raise NotFoundError
 
 
-class IssueSource(BaseModel):
-    link: str
-    content: str | None
-
-
 class IssueAttachment(BaseModel):
     filename: str
     detail: str
@@ -383,14 +379,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     """Read the evidence for a published catalogue issue."""
     caller.require_account_id()
     build = await issue_build(application.builds, build_id)
-    position = await application.build_moderation.issue_position(build_id)
-    sources = []
-    for ref in build.source_messages:
-        if ref.guild_id and ref.link:
-            message = await application.messages.get(ref.id)
-            sources.append(
-                IssueSource(link=ref.link, content=message.content if message and not message.deleted_at else None)
-            )
+    position, sources = await application.build_moderation.issue_evidence(build)
     gallery = await application.published_build_media.gallery(build) if application.published_build_media else []
     return CatalogueIssue(
         id=build_id,
