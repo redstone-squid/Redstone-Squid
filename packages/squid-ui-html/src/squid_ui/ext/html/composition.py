@@ -328,6 +328,7 @@ class _HtmlEvaluation[RenderTargetT]:
                 )
                 return (
                     paragraph(rendered),
+                    *((paragraph(sequence.notice),) if sequence.notice else ()),
                     *self._visit_all(part.children),
                 )
             case StatusRealization() as status:
