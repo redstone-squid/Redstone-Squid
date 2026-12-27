@@ -28,6 +28,7 @@
   import RecordList from "@/features/catalogue/records/RecordList.svelte";
   import { heldRecords } from "@/features/catalogue/records/held-records";
   import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
+  import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
   import RecordRow from "@/features/catalogue/records/RecordRow.svelte";
   import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.svelte";
@@ -47,6 +48,7 @@
     recordDetailScenarios,
     recordPerCriterion,
     recordScenarios,
+    frontierCompetitors,
     frontierSeriesFixtures,
     recordSeriesFixtures,
     seriesSpanFixtures,
@@ -379,6 +381,16 @@
 >
   <Variant label={m.storyOnABuildPage()}>
     <HeldRecords categories={heldRecords(buildPages.door.records ?? []).categories} />
+  </Variant>
+</Story>
+
+<Story
+  name="RecordFrontierChart"
+  source="features/catalogue/records/RecordFrontierChart.svelte"
+  description={m.recordFrontierChartDescription()}
+>
+  <Variant label={m.storyFrontierWithOthers()}>
+    <RecordFrontierChart record={details.frontier} competitors={frontierCompetitors()} />
   </Variant>
 </Story>
 

@@ -41,6 +41,7 @@ from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.api.validation import request_instant
+from squid.core.builds.application.queries import MeasuredBuilds
 from squid.core.builds.domain import AttachmentKind, DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
@@ -265,6 +266,24 @@ async def get_span_record(record_id: FromPath[int], records: PublicRecords) -> P
     if record is None:
         raise RecordNotFoundError(record_id)
     return record
+
+
+@get(
+    "/{record_id:int}/competitors",
+    responses=responses(404, 422, 503),
+    operation_id="records_competitors",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def list_record_competitors(
+    record_id: FromPath[int], records: PublicRecords, version: RecordVersionParam = RecordVersionShortcut.ALL_TIME
+) -> MeasuredBuilds:
+    """List the volume and time of the builds a record compares, holders included."""
+    competitors = await records.competitors(record_id, version=version)
+    if competitors is None:
+        raise RecordNotFoundError(record_id)
+    return competitors
 
 
 @get(
@@ -739,6 +758,7 @@ router = Router(
         get_record,
         get_record_summary,
         get_span_record,
+        list_record_competitors,
         get_record_variants,
         list_records,
         get_record_choices,

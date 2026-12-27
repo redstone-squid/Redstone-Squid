@@ -2,6 +2,7 @@ import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import { omit, pick } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import type {
+  MeasuredBuilds,
   BuildDetail,
   BuildSpan,
   BuildTitle,
@@ -443,6 +444,17 @@ function history(): RecordHolderPeriod[] {
 /** Holder history whose periods name only build numbers, as older records do. */
 export const unnamedHistory = (): RecordHolderPeriod[] =>
   history().map((period) => omit(period, ["holders", "metrics"]));
+
+/** Builds behind the frontier scenario's points, three of them too big or slow for its chart. */
+export const frontierCompetitors = (): MeasuredBuilds => ({
+  builds: Array.from({ length: 48 }, (_, index) => ({
+    id: 200 + index,
+    name: m.storyCopperBolt(),
+    volume: Math.round(150 * 1.045 ** index) + ((index * 37) % 90),
+    time: 23 + ((index * 13) % 30),
+  })),
+  unmeasured: 31,
+});
 
 /** Named holders of the frontier scenario's points, all but build 101. */
 const frontierHolders = () => {

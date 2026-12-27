@@ -136,6 +136,27 @@ class PublicBuildDimensions:
 
 
 @dataclass(frozen=True, slots=True)
+class MeasuredBuild:
+    """A build's exact volume in blocks and first timing in game ticks, the measures of a frontier.
+
+    `time` is the opening time of a door or entrance and the retraction time of an extender.
+    """
+
+    id: int
+    name: str
+    volume: int
+    time: int
+
+
+@dataclass(frozen=True, slots=True)
+class MeasuredBuilds:
+    """Builds that compete for records. `unmeasured` counts those without both exact measures."""
+
+    builds: tuple[MeasuredBuild, ...]
+    unmeasured: int
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogueBuildRow:
     """The name and size shown before the reader opens a build."""
 
@@ -403,6 +424,8 @@ class BuildQueries(Protocol):
 
     async def similar(self, source: Build) -> Sequence[PublicBuildSummary]: ...
 
+    async def measured(self, filters: BuildListFilters) -> MeasuredBuilds: ...
+
     async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None: ...
 
     async def approved_successors(self, build_id: int) -> Sequence[int]: ...
@@ -639,6 +662,11 @@ class BuildQueryService:
             if source is None:
                 raise BuildNotFoundError(build_id)
             return await uow.build_queries.similar(source)
+
+    async def measured(self, filters: BuildListFilters) -> MeasuredBuilds:
+        """Return the approved builds matching `filters` that may hold records, by volume and time."""
+        async with self._uow_factory() as uow:
+            return await uow.build_queries.measured(filters)
 
     async def get_public_summary(self, build_id: int) -> PublicBuildSummary:
         """Return an approved build's summary, or raise BuildNotFoundError as `get_public` does."""

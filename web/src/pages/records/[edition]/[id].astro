@@ -105,7 +105,18 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
       scope={version ?? "all_time"}
       apiBaseUrl={api}
     />
-    {record.frontier && <RecordFrontierChart {record} client:visible slot="frontierChart" />}
+    {record.frontier && (
+      <RecordFrontierChart
+        record={{
+          record_id: record.record_id,
+          build_kind: record.build_kind,
+          frontier: record.frontier,
+        }}
+        source={{ apiBaseUrl: api, scope: version ?? "all_time" }}
+        client:visible
+        slot="frontierChart"
+      />
+    )}
     <CollectionAction
       slot="collections"
       target={{ kind: "record", id: record.record_id }}

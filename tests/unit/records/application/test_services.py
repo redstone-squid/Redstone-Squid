@@ -9,6 +9,8 @@ import pytest
 
 from squid.core.actors import AnonymousActor, WorkerActor
 from squid.core.builds.application.queries import (
+    BuildListFilters,
+    MeasuredBuilds,
     PublicBuildDimensions,
     PublicBuildMention,
     PublicBuildStatus,
@@ -80,6 +82,9 @@ class FakePublicBuilds:
     ) -> Sequence[PublicBuildSummary]:
         self.requests.append(tuple(build_ids))
         return tuple(self.summaries[build_id] for build_id in build_ids if build_id in self.summaries)
+
+    async def measured(self, filters: BuildListFilters) -> MeasuredBuilds:
+        raise NotImplementedError
 
 
 def _public_build(build_id: int) -> PublicBuildSummary:

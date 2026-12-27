@@ -19,6 +19,10 @@
    * with an unknown coordinate sits in a lane past that axis, labelled `labels.unknown`, and the
    * steps reaching it are dashed.
    *
+   * `others` are results behind the frontier, drawn as small dots under it. Those outside the
+   * axes, which only the frontier or `domain` sets, are left out. The pointer reaches them but
+   * the arrow keys do not.
+   *
    * Points with `href` are links. With `interactive`, the hydrated plot shows a point's
    * details under the pointer, a tap picks the nearest point, and the plot takes focus: arrow
    * keys step along the frontier, Home and End jump to either end, and Enter follows the link.
@@ -27,6 +31,7 @@
     title: string;
     description: string;
     marks: FrontierMark[];
+    others?: FrontierMark[];
     /** Ticks fall on 1, 2, 3 or 5 of a power of ten times `tickUnit`, such as 20 for seconds. */
     x: ChartAxis<number> & { tickUnit?: number };
     y: ChartAxis<number> & { tickUnit?: number };
@@ -40,6 +45,7 @@
     title,
     description,
     marks,
+    others = [],
     x,
     y,
     table,
@@ -110,9 +116,17 @@
       .filter((part) => part !== undefined)
       .join(", ");
 
+  const within = (value: number | null, [low, high]: [number, number]) =>
+    value !== null && value >= low && value <= high;
+  // The frontier's points come first, so the arrow keys stay among them.
+  const reachable = $derived([
+    ...marks,
+    ...others.filter((mark) => within(mark.x, xDomain) && within(mark.y, yDomain)),
+  ]);
+
   let active = $state<number>();
   const mounted = new IsMounted();
-  const activeMark = $derived(active === undefined ? undefined : marks[active]);
+  const activeMark = $derived(active === undefined ? undefined : reachable[active]);
 </script>
 
 <Chart
@@ -169,7 +183,7 @@
           const scale = width / box.width;
           const pointerX = (event.clientX - box.left) * scale - context.padding.left;
           const pointerY = (event.clientY - box.top) * scale - context.padding.top;
-          const distances = marks.map((mark) =>
+          const distances = reachable.map((mark) =>
             Math.hypot(px(mark) - pointerX, py(mark) - pointerY),
           );
           return distances.indexOf(Math.min(...distances));
@@ -258,6 +272,27 @@
                 onclick={(event) => (active = nearest(event))}
               />
             {/if}
+            {#each reachable.slice(marks.length) as mark, index (mark.id)}
+              {@const isActive = active === marks.length + index}
+              {#snippet dot()}
+                <!-- The transparent stroke makes the small dot easier to press. -->
+                <circle
+                  cx={px(mark)}
+                  cy={py(mark)}
+                  r={isActive ? 5 : 3}
+                  class={isActive
+                    ? "fill-fg-muted stroke-transparent"
+                    : "fill-line-strong stroke-transparent"}
+                  stroke-width="10"
+                  pointer-events="all"
+                />
+              {/snippet}
+              {#if mark.href !== undefined}
+                <a href={mark.href} tabindex="-1" aria-label={describe(mark)}>{@render dot()}</a>
+              {:else}
+                {@render dot()}
+              {/if}
+            {/each}
             {#each marks.slice(1) as mark, index (mark.id)}
               {@const previous = marks[index]}
               {#if previous !== undefined}

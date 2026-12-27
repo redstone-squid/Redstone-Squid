@@ -35,6 +35,8 @@ from squid.core.builds.application.queries import (
     CreatorCollaborator,
     CreatorYear,
     ListedBuild,
+    MeasuredBuild,
+    MeasuredBuilds,
     PublicBuildMention,
     PublicBuildPreview,
     PublicBuildSummary,
@@ -301,6 +303,50 @@ class PostgresBuildQueries:
                 distance = distance + case((column.is_(None), value + 1), else_=func.abs(column - value))
         ids = await self._active_session().scalars(listing.order_by(distance, Build.id.desc()).limit(5))
         return await self.get_public_summaries(tuple(ids))
+
+    async def measured(self, filters: BuildListFilters) -> MeasuredBuilds:
+        time = case(
+            (
+                Entrance.build_id.is_not(None) & ~Entrance.normal_opening_time_approximate,
+                Build.newest_timing_expression(Entrance.normal_opening_time),
+            ),
+            (Extender.build_id.is_not(None) & ~Extender.retraction_time_approximate, Extender.retraction_time),
+        )
+        rows = await self._active_session().execute(
+            await self._listing(
+                _catalogue_listing()
+                .add_columns(
+                    Build.reported_volume,
+                    Build.reported_volume_approximate,
+                    Build.dimensions_approximate,
+                    time.label("time"),
+                )
+                .where(Build.record_eligible),
+                statuses=frozenset({BuildStatus.APPROVED}),
+                submitter_account_id=None,
+                filters=filters,
+            )
+        )
+        competing = rows.mappings().all()
+        # An expandable door's own measurements are those of one example size.
+        timed = [row for row in competing if row["time"] is not None and row["door_expansion"] is None]
+        assignments = await self._catalogue_tags([row["id"] for row in timed], titles_only=True)
+        builds = []
+        for row in timed:
+            build = _catalogue_build(
+                cast(Mapping[str, Any], row),
+                assignments[row["id"]],
+                reported_volume=row["reported_volume"],
+                reported_volume_approximate=row["reported_volume_approximate"],
+                dimensions_approximate=row["dimensions_approximate"],
+            )
+            volume, approximate = build.catalogue_volume
+            if volume is not None and not approximate and not build.volume_conflict:
+                named = CatalogueBuildRow.from_build(build)
+                builds.append(
+                    MeasuredBuild(build.id, named.given_name or named.catalogue_name.inline, volume, row["time"])
+                )
+        return MeasuredBuilds(tuple(builds), len(competing) - len(builds))
 
     async def _with_door_families(self, filters: BuildListFilters) -> BuildListFilters:
         """`filters` with the families that compete at its exact opening, if it names one."""

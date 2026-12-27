@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
+from squid.core.builds.application.queries import (
+    BuildListFilters,
+    MeasuredBuilds,
+    PublicBuildMention,
+    PublicBuildSummary,
+)
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild
@@ -120,6 +125,8 @@ class PublicBuildSummaryReader(Protocol):
 
 class RecordBuildReader(PublicBuildSummaryReader, Protocol):
     async def get_public_mentions(self, build_ids: Sequence[int]) -> Sequence[PublicBuildMention]: ...
+
+    async def measured(self, filters: BuildListFilters) -> MeasuredBuilds: ...
 
 
 class RecordVersionReader(Protocol):

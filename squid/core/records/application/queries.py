@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Self
 
-from squid.core.builds.application.queries import PublicBuildMention
+from squid.core.builds.application.queries import MeasuredBuilds, PublicBuildMention
 from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -170,6 +170,17 @@ class PublicRecordQueryService:
         """Return the records one change away from a record in one scope, or None for an unknown record."""
         async with self._uow_factory() as uow:
             return await uow.record_queries.list_variants(record_id, version)
+
+    async def competitors(self, record_id: int, *, version: str) -> MeasuredBuilds | None:
+        """Return the builds a record compares in one scope, holders included, or None for an unknown record."""
+        async with self._uow_factory() as uow:
+            result = await uow.record_queries.get_title_result(record_id, version)
+            if result is None:
+                return None
+            search, _ = await _category_search(uow, result.category)
+        if search is None:
+            return MeasuredBuilds((), 0)
+        return await self._builds.measured(replace(search, version_id=result.version_id).filters)
 
     async def pattern_examples(self, tag_ids: Sequence[int]) -> dict[int, PatternExample]:
         """Choose the newest visible holder with a preview for each pattern."""

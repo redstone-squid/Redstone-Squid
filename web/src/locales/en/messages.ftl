@@ -1975,6 +1975,15 @@ record-variant-remove = Remove
 record-variant-none = No builds
 record-variant-replaces = Replaces { $names }
 record-variant-listing = Browse this category in records
+record-frontier-show-others = Show other builds ({ NUMBER($count) })
+record-frontier-others-shown =
+    { $count ->
+        [one] 1 build shown
+       *[other] { NUMBER($count) } builds shown
+    }
+record-frontier-others-off-chart = { NUMBER($count) } off the chart
+record-frontier-others-unmeasured = { NUMBER($count) } without an exact size and time
+story-frontier-with-others = With other builds
 record-frontier-chart = { $fact } by volume
 record-frontier-chart-description = The fastest build at each size. Moving right trades size for speed.
 record-frontier-volume-axis = Volume (blocks)

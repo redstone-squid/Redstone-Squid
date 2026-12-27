@@ -3056,6 +3056,24 @@ export type MappingResponse = {
 export type MatchMode = 'any' | 'all';
 
 /**
+ * MeasuredBuild
+ */
+export type MeasuredBuild = {
+    id: number;
+    name: string;
+    volume: number;
+    time: number;
+};
+
+/**
+ * MeasuredBuilds
+ */
+export type MeasuredBuilds = {
+    builds: Array<MeasuredBuild>;
+    unmeasured: number;
+};
+
+/**
  * MeasurementChange
  */
 export type MeasurementChange = {
@@ -15512,6 +15530,50 @@ export type RecordsSpanGetResponses = {
 };
 
 export type RecordsSpanGetResponse = RecordsSpanGetResponses[keyof RecordsSpanGetResponses];
+
+export type RecordsCompetitorsData = {
+    body?: never;
+    path: {
+        record_id: number;
+    };
+    query?: {
+        /**
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+    };
+    url: '/v1/records/{record_id}/competitors';
+};
+
+export type RecordsCompetitorsErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsCompetitorsError = RecordsCompetitorsErrors[keyof RecordsCompetitorsErrors];
+
+export type RecordsCompetitorsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: MeasuredBuilds;
+};
+
+export type RecordsCompetitorsResponse = RecordsCompetitorsResponses[keyof RecordsCompetitorsResponses];
 
 export type RecordsVariantsData = {
     body?: never;

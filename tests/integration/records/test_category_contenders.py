@@ -88,6 +88,7 @@ async def test_contender_search_lists_each_category_membership(
                     height=3,
                     depth=length + 2,
                     extension_time=length,
+                    retraction_time=length,
                 ),
                 *tags,
             )
@@ -139,6 +140,12 @@ async def test_contender_search_lists_each_category_membership(
             )
             listed = {names[build.id] for build in page.items}
             assert listed == {names[build_id] for build_id in members}, identity
+            # Only the family, whose own numbers are of one example size, has no single measure.
+            competitors = await uow.build_queries.measured(search.filters)
+            measured = {names[build.id]: (build.volume, build.time) for build in competitors.builds}
+            assert measured.keys() == listed - {"family"}, identity
+            assert competitors.unmeasured == len(listed & {"family"})
+            assert measured.get("slime", (100, 13)) == (100, 13)
             compared[identity] = listed
 
     slime_3x3 = next(
