@@ -22,10 +22,10 @@ from squid_ui_widgets.machines.wizard import WizardStep as WizardStep
 class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     ComponentDriver[WizardState, RenderTargetT, ContextT]
 ):
-    """Own a wizard's state and notify when incomplete state becomes complete.
+    """Own a wizard's state and notify when it completes or its final answers change.
 
     The callback receives only answers in the current branch. It may run again after
-    navigation reopens the wizard, and must request finish_on_success if completion
+    the reader corrects an answer, and must request finish_on_success if completion
     should close the presentation. Machine state is not persisted automatically.
     """
 
@@ -51,7 +51,13 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         machine = WizardMachine[RenderTargetT, ContextT](title, steps, key=key, review=review, layout=layout)
 
         async def changed(event: TransitionEvent[WizardState, ContextT]) -> None:
-            if on_finish is not None and event.state.complete and not event.previous.complete:
+            state, previous = event.state, event.previous
+            # The last form stays open after finishing, so its answers can be corrected and sent again.
+            if (
+                on_finish is not None
+                and state.complete
+                and (not previous.complete or state.answers != previous.answers)
+            ):
                 await on_finish(event, machine.live_answers(event.state))
 
         self._definition = machine

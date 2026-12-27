@@ -165,6 +165,9 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         if REVIEW_STEP in keys:
             message = f"Wizard step key {REVIEW_STEP!r} is reserved for the review screen"
             raise ValueError(message)
+        if "back" in keys:
+            message = "Wizard step key 'back' is reserved for the Back button"
+            raise ValueError(message)
         return resolved
 
     def live_steps(self, state: WizardState) -> tuple[WizardStep[RenderTargetT, ContextT], ...]:
