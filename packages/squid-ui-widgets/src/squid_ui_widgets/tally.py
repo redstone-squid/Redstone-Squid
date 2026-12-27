@@ -85,7 +85,7 @@ def tally[ContextT = object](
         raise ValueError(message)
     # Keep counts visible when the picker is closed. Native option limits
     # then apply only to the labels supplied by the caller.
-    entries = tuple(choice(option.label, key=option.key) for option in options)
+    entries = tuple(choice(option.label, key=option.key, emoji=option.emoji) for option in options)
     picker = choices(
         *entries,
         key=key,
