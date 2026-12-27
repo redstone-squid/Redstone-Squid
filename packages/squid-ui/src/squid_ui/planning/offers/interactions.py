@@ -47,7 +47,7 @@ from squid_ui.planning.interaction_handlers import (
     ToggleDetails,
 )
 from squid_ui.planning.interaction_semantics import DisclosureToggle, ItemBack, ItemSummary, NavigationChoice
-from squid_ui.planning.offers.choices import choice_select, unavailable_choice
+from squid_ui.planning.offers.choices import choice_select, option_rows, readonly_menu, unavailable_choice
 from squid_ui.planning.offers.content import _list_offers, container_offers
 from squid_ui.planning.offers.navigation import control_key, cursor_key, pagination_chrome
 from squid_ui.planning.offers.policy import Offers, OfferScope
@@ -394,15 +394,7 @@ class _ChoiceMenu:
             if not self.disabled_controls:
                 # A page with no legal action still has results to read and navigation.
                 if rows is None:
-                    labels: list[ReferencedText] = []
-                    for option in options:
-                        label = option.label
-                        if option.description:
-                            label += f" — {option.description}"
-                        if option.default:
-                            label += " · " + Text(self.chrome.selected).document(self.localization).plain()
-                        labels.append(ReferencedText(self.reference, (tree.literal(label),)))
-                    rows = tuple(labels)
+                    rows = option_rows(options, self.reference, self.chrome, self.localization)
                 return BoundFragment(TextSequenceRealization(rows, notice=hint.nodes), None)
             placeholder = hint.plain()
         node = replace(
@@ -638,6 +630,18 @@ def _choice_rows_offers[RenderTargetT](
         )
     action = control_key(occurrence, consume=context.work.consume)
     menu, binding = choice_select(value, action, context, row_labels=labels, reference=occurrence.reference)
+    readonly = readonly_menu(replace(menu, summaries=unavailable(0, len(refs)) or None), occurrence.reference, context)
+    if readonly is not None:
+        return (
+            *button_offers,
+            RealizationOffer[RenderTargetT, Realization](
+                occurrence,
+                "choices.readonly",
+                readonly,
+                preference=1,
+                preference_priority=int(value.flexibility),
+            ),
+        )
     if value.maximum != 1:
         # Splitting a multiple choice across pages would drop the choices made elsewhere.
         return (
@@ -743,8 +747,8 @@ def _choices_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.
     key = control_key(occurrence, consume=context.work.consume)
     payload, binding = choice_select(value, key, context, reference=occurrence.reference)
     options = payload.node.options
-    if not options and payload.summaries:
-        return (RealizationOffer(occurrence, "choices.readonly", TextSequenceRealization(payload.summaries)),)
+    if (readonly := readonly_menu(payload, occurrence.reference, context)) is not None:
+        return (RealizationOffer(occurrence, "choices.readonly", readonly),)
     offer = RealizationOffer[RenderTargetT, Realization](
         occurrence, "select", payload, interaction=True, binding=binding
     )

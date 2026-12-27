@@ -5,12 +5,13 @@ from typing import Any
 from squid_i18n import tree
 from squid_ui.authoring import semantic as sem
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.content.text import Text
+from squid_ui.chrome import Chrome
+from squid_ui.content.text import Localization, Text
 from squid_ui.interactions import ActionBinding
 from squid_ui.planning import controls
 from squid_ui.planning.composition import PlanningContext
 from squid_ui.planning.control_bindings import choice_binding
-from squid_ui.planning.realizations import ReferencedText, SelectRealization
+from squid_ui.planning.realizations import ReferencedText, SelectRealization, TextSequenceRealization
 
 
 def unavailable_choice(
@@ -21,6 +22,41 @@ def unavailable_choice(
         label += " · " + Text(context.chrome.selected).document(context.localization).plain()
     label += " · " + Text(context.chrome.unavailable).document(context.localization).plain()
     return ReferencedText(reference, (tree.literal(label),))
+
+
+def option_rows(
+    options: tuple[controls.Option, ...], reference: SemanticRef, chrome: Chrome, localization: Localization
+) -> tuple[ReferencedText, ...]:
+    """Write a menu's options as text, for when none of them can be picked."""
+    rows: list[ReferencedText] = []
+    for option in options:
+        label = option.label
+        if option.description:
+            label += f" — {option.description}"
+        if option.default:
+            label += " · " + Text(chrome.selected).document(localization).plain()
+        rows.append(ReferencedText(reference, (tree.literal(label),)))
+    return tuple(rows)
+
+
+def readonly_menu(
+    menu: SelectRealization, reference: SemanticRef, context: PlanningContext
+) -> TextSequenceRealization | None:
+    """Show a menu as text when too few of its options are available to submit it, or return None."""
+    options, minimum = menu.node.options, menu.node.min_values
+    if options and len(options) >= minimum:
+        return None
+    summaries = menu.summaries or ()
+    if options:
+        reason = context.chrome.multi_choice_too_few(minimum)
+    elif not summaries:
+        reason = context.chrome.multi_choice_empty
+    else:
+        return TextSequenceRealization(summaries)
+    return TextSequenceRealization(
+        (*summaries, *option_rows(options, reference, context.chrome, context.localization)),
+        notice=Text(reason).document(context.localization).nodes,
+    )
 
 
 def choice_select(

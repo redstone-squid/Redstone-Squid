@@ -31,14 +31,13 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.composition_input import RootRegion
 from squid_ui.planning.control_bindings import action_binding, form_binding
-from squid_ui.planning.offers.choices import choice_select
+from squid_ui.planning.offers.choices import choice_select, readonly_menu
 from squid_ui.planning.pagination.navigation import NavFactory, default_nav
 from squid_ui.planning.realizations import (
     ActionsRealization,
     ControlRealization,
     Realization,
     TextRealization,
-    TextSequenceRealization,
 )
 from squid_ui.planning.semantic_index import UnsupportedSemanticError
 from squid_ui.target_types import Capability
@@ -179,8 +178,8 @@ def navigation_candidate[R](
         )
     elif isinstance(node, sem.Choices):
         menu, binding = choice_select(node, node.key, context, navigation=True, reference=occurrence.reference)
-        if not menu.node.options and menu.summaries:
-            payload = TextSequenceRealization(menu.summaries)
+        if (readonly := readonly_menu(menu, occurrence.reference, context)) is not None:
+            payload = readonly
             binding = None
         else:
             payload = menu
