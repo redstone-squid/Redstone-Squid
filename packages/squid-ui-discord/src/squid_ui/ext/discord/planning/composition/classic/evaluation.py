@@ -242,9 +242,11 @@ class ClassicEvaluation[RenderTargetT]:
                 name, content = self._markdown(label), self._markdown(value)
                 self._limit(identity, "embed.field_name", len(name), self.limits.embeds.field_name)
                 self._limit(identity, "embed.field_value", len(content), self.limits.embeds.field_value)
-                if not name or not content:
-                    self.violations.append(ConstraintViolation(identity, "embed field needs a name and value"))
-                entry = scene.EmbedField(name=name, value=content)
+                # Discord rejects a blank name or value. This character takes its place unseen.
+                entry = scene.EmbedField(
+                    name=name if name.strip() else "\N{ZERO WIDTH SPACE}",
+                    value=content if content.strip() else "\N{ZERO WIDTH SPACE}",
+                )
                 if len(self.field_stack) == 1:
                     self._cards([entry], scene.Embed())
                 else:

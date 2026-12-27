@@ -602,13 +602,14 @@ def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Fi
     occurrence = scope.occurrence
     context = scope.context
     label = value.label.document(context.localization).nodes
+    separator = (tree.literal(": "),) if any(tree.plain(node).strip() for node in label) else ()
     effects = occurrence.scope_effects((Replacement(SemanticRef((*occurrence.reference.keys, "value"))),))
     context.work.consume(1 + len(value.fallbacks))
     return tuple(
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
             "field" if index == 0 else f"field-fallback-{index}",
-            FieldRealization((*label, tree.literal(": "), *nodes), label=label, value=nodes),
+            FieldRealization((*label, *separator, *nodes), label=label, value=nodes),
             effects=effects if index else (),
             preference=index,
             preference_priority=value.importance if value.fallbacks else None,
