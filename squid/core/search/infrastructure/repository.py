@@ -6,7 +6,8 @@ from dataclasses import dataclass, replace
 from itertools import batched
 from typing import Any, override
 
-from sqlalchemy import Select, and_, case, func, or_, select
+from sqlalchemy import Double, Select, and_, case, func, or_, select
+from sqlalchemy import cast as sql_cast
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 from sqlalchemy.orm import aliased
@@ -159,6 +160,23 @@ class PostgresSearchBackend(SearchBackend):
         if request.scope is SearchScope.RECORDS:
             keys = keys.where(SearchDocument.status == "current")
         return keys
+
+    async def match_score(self, request: SearchRequest) -> ColumnElement[float] | None:
+        """Score how well a document matches, for ordering what `matching_keys` selects.
+
+        Exact headings score highest, then documents matching more of the words. Returns None
+        when the query only filters, which leaves nothing to rank.
+        """
+        registry = await PostgresFieldRegistryProvider(self._active_session).registry()
+        query = SearchQueryParser(registry, scope=request.scope, lenient=request.lenient).parse(request.query)
+        text = _ranking_text(query)
+        expansion = await self._expansion(await self._session(), query)
+        score = _full_text_score(text, _clue_lookups(text, expansion), expansion)
+        if score is None:
+            return None
+        exact = SearchDocument.heading_terms == sorted(set(terms(text)))
+        # Above any sum of word matches, since a query longer than 16 words adds none.
+        return sql_cast(score + case((exact, 100.0), else_=0.0), Double)
 
     @override
     async def histogram(self, request: SearchRequest, query: SearchQuery, field: str) -> list[tuple[int, int, int]]:
@@ -369,19 +387,8 @@ class PostgresSearchBackend(SearchBackend):
         )
         heading_terms = sorted(set(terms(request.query if record_query else text)))
         branches: dict[RankingBranch, Sequence[_Candidate]] = {}
-        lookups = {word: clue_lookup(word, pager.expansion) for word in dict.fromkeys(clues(text))}
-        if (ranking := rank_query(text)) is not None:
-            # Give complete matches a chance to enter the pool even when the
-            # rarest word only matched through spelling correction.
-            vector = SearchDocument.search_vector
-            score = func.ts_rank(vector, ranking, 32)
-            if pager.expansion.close:
-                # A typo-only hit still competes on which fields it matched.
-                expanded = rank_query(text, pager.expansion)
-                score = case((vector.bool_op("@@")(ranking), 1.0 + score), else_=func.ts_rank(vector, expanded, 32))
-            if 1 < len(lookups) <= 16:
-                for hit in lookups.values():
-                    score = score + case((hit, 2.0), else_=0.0)
+        lookups = _clue_lookups(text, pager.expansion)
+        if (score := _full_text_score(text, lookups, pager.expansion)) is not None:
             branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(
                 session, predicate, score.desc(), heading_terms
             )
@@ -536,6 +543,30 @@ def _visible_builds(statuses: frozenset[str]) -> ColumnElement[bool]:
         SearchDocument.resource_kind != "build",
         func.lower(SearchDocument.status).in_(sorted(status.casefold() for status in statuses)),
     )
+
+
+def _clue_lookups(text: str, expansion: TermExpansion) -> dict[str, ColumnElement[bool]]:
+    return {word: clue_lookup(word, expansion) for word in dict.fromkeys(clues(text))}
+
+
+def _full_text_score(
+    text: str, lookups: dict[str, ColumnElement[bool]], expansion: TermExpansion
+) -> ColumnElement[Any] | None:
+    """Rank documents by how many words of `text` they match, then by where they match them."""
+    if (ranking := rank_query(text)) is None:
+        return None
+    # Give complete matches a chance to enter the pool even when the
+    # rarest word only matched through spelling correction.
+    vector = SearchDocument.search_vector
+    score: ColumnElement[Any] = func.ts_rank(vector, ranking, 32)
+    if expansion.close:
+        # A typo-only hit still competes on which fields it matched.
+        expanded = rank_query(text, expansion)
+        score = case((vector.bool_op("@@")(ranking), 1.0 + score), else_=func.ts_rank(vector, expanded, 32))
+    if 1 < len(lookups) <= 16:
+        for hit in lookups.values():
+            score = score + case((hit, 2.0), else_=0.0)
+    return score
 
 
 def _ranking_text(query: SearchQuery) -> str:

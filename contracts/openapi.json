@@ -11106,7 +11106,7 @@
             "schema": {
               "$ref": "#/components/schemas/BuildListSort"
             },
-            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal.\n",
+            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -16865,7 +16865,7 @@
             "schema": {
               "$ref": "#/components/schemas/BuildListSort"
             },
-            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal.\n",
+            "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -68184,10 +68184,11 @@
           "updated",
           "fastest_open",
           "smallest_volume",
-          "title"
+          "title",
+          "relevance"
         ],
         "title": "BuildListSort",
-        "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal.\n",
+        "description": "A named display order for build listings.\n\nEach order is total, so cursors work with all of them. `ID` lists the newest IDs first and\nnever moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best\nmatches for the search text first, and is the same as `NEWEST` when there is none.\n",
         "default": "newest"
       },
       "BuildMedia": {

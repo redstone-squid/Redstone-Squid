@@ -80,7 +80,8 @@ class BuildListSort(StrEnum):
     """A named display order for build listings.
 
     Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
-    never moves a row, which makes it the order for full traversal.
+    never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
+    matches for the search text first, and is the same as `NEWEST` when there is none.
     """
 
     ID = "id"
@@ -90,6 +91,7 @@ class BuildListSort(StrEnum):
     FASTEST_OPEN = "fastest_open"
     SMALLEST_VOLUME = "smallest_volume"
     TITLE = "title"
+    RELEVANCE = "relevance"
 
 
 @dataclass(frozen=True, slots=True)

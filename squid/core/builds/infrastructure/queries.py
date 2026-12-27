@@ -206,11 +206,12 @@ def _public_summary_from_selected_row(
 
 
 class PostgresBuildQueries:
-    __slots__ = ("_active_session", "_loader")
+    __slots__ = ("_active_session", "_loader", "_search")
 
     def __init__(self, active_session: Callable[[], AsyncSession], *, media_base_url: str | None = None) -> None:
         self._active_session = active_session
         self._loader = BuildLoader(media_base_url)
+        self._search = PostgresSearchBackend(active_session)
 
     async def _listing[S: Select[*tuple[Any, ...]]](
         self,
@@ -222,17 +223,28 @@ class PostgresBuildQueries:
     ) -> S:
         filters = await self._with_door_families(filters)
         if filters.query:
-            request = SearchRequest(
-                filters.query,
-                scope=SearchScope.BUILDS,
-                visible_statuses=frozenset(status.name.lower() for status in statuses),
-                lenient=filters.lenient_query,
-            )
-            keys = await PostgresSearchBackend(self._active_session).matching_keys(request)
+            keys = await self._search.matching_keys(_search_request(filters, statuses))
             statement = statement.where(Build.id.cast(String).in_(keys))
         return filter_build_listing(
             statement, statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
+
+    async def _order(
+        self, sort: BuildListSort, *, statuses: frozenset[BuildStatus], filters: BuildListFilters
+    ) -> KeysetOrder:
+        """Return the keyset order a build listing displays in."""
+        if sort is not BuildListSort.RELEVANCE:
+            return _build_order(sort)
+        score = await self._search.match_score(_search_request(filters, statuses)) if filters.query else None
+        if score is None:
+            return _build_order(sort)
+        matched = (
+            select(score)
+            .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == Build.id.cast(String))
+            .correlate(Build)
+            .scalar_subquery()
+        )
+        return KeysetOrder(sort, matched, Build.id, descending=True)
 
     async def pick(self, query: str, day: str | None) -> int | None:
         listing = await self._listing(
@@ -492,7 +504,8 @@ class PostgresBuildQueries:
         listing = await self._listing(
             select(Build), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
-        page = await _build_order(sort).page(
+        order = await self._order(sort, statuses=statuses, filters=filters)
+        page = await order.page(
             session,
             listing.options(*BuildLoader.load_options()),
             selector,
@@ -512,7 +525,8 @@ class PostgresBuildQueries:
         """Load the fields used by the title formatter without hydrating a full summary."""
         session = self._active_session()
         listing = await self._listing(select(Build.id), statuses=statuses, submitter_account_id=None, filters=filters)
-        page = await _build_order(sort).page(
+        order = await self._order(sort, statuses=statuses, filters=filters)
+        page = await order.page(
             session,
             listing,
             selector,
@@ -541,7 +555,8 @@ class PostgresBuildQueries:
         listing = await self._listing(
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
-        page = await _build_order(sort).page(
+        order = await self._order(sort, statuses=statuses, filters=filters)
+        page = await order.page(
             self._active_session(),
             listing,
             selector,
@@ -859,13 +874,22 @@ async def load_build_access(session: AsyncSession, statement: Select[int]) -> Se
     return tuple(BuildAccess(*row) for row in rows)
 
 
+def _search_request(filters: BuildListFilters, statuses: frozenset[BuildStatus]) -> SearchRequest:
+    return SearchRequest(
+        filters.query,
+        scope=SearchScope.BUILDS,
+        visible_statuses=frozenset(status.name.lower() for status in statuses),
+        lenient=filters.lenient_query,
+    )
+
+
 def _build_order(sort: BuildListSort) -> KeysetOrder:
-    """Return the keyset order a build listing displays in."""
+    """Return the order of a sort, which for relevance is the one used without search text."""
     match sort:
         case BuildListSort.ID:
             return KeysetOrder(sort, Build.id, Build.id, descending=True)
-        case BuildListSort.NEWEST:
-            return KeysetOrder(sort, Build.submission_time, Build.id, descending=True)
+        case BuildListSort.NEWEST | BuildListSort.RELEVANCE:
+            return KeysetOrder(BuildListSort.NEWEST, Build.submission_time, Build.id, descending=True)
         case BuildListSort.OLDEST:
             return KeysetOrder(sort, Build.submission_time, Build.id, descending=False)
         case BuildListSort.UPDATED:

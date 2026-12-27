@@ -530,10 +530,11 @@ export type BuildLinks = {
  * A named display order for build listings.
  *
  * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
- * never moves a row, which makes it the order for full traversal.
+ * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
+ * matches for the search text first, and is the same as `NEWEST` when there is none.
  *
  */
-export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'title';
+export type BuildListSort = 'id' | 'newest' | 'oldest' | 'updated' | 'fastest_open' | 'smallest_volume' | 'title' | 'relevance';
 
 /**
  * BuildMedia
@@ -9776,7 +9777,8 @@ export type BuildsExportData = {
          * A named display order for build listings.
          *
          * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
-         * never moves a row, which makes it the order for full traversal.
+         * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
+         * matches for the search text first, and is the same as `NEWEST` when there is none.
          *
          */
         sort?: BuildListSort;
@@ -10943,7 +10945,8 @@ export type BuildsListData = {
          * A named display order for build listings.
          *
          * Each order is total, so cursors work with all of them. `ID` lists the newest IDs first and
-         * never moves a row, which makes it the order for full traversal.
+         * never moves a row, which makes it the order for full traversal. `RELEVANCE` puts the best
+         * matches for the search text first, and is the same as `NEWEST` when there is none.
          *
          */
         sort?: BuildListSort;

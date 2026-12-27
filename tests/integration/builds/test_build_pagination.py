@@ -9,9 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.application.queries import BuildListSort
-from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.models import Build, OtherBuild
 from squid.core.pagination import FIRST_PAGE, Page, PageAnchor, PageSelector
+from squid.core.search.domain import FieldValue
+from squid.core.search.infrastructure.documents import SearchProjection
+from squid.core.search.infrastructure.projection import SearchProjectionRepository
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
@@ -131,3 +134,37 @@ async def test_a_cursor_survives_its_boundary_row_leaving_the_listing(
     second = await page(repository, selector=follow(first.next), sort=BuildListSort.NEWEST)
 
     assert ids(second) == list(reversed(identifiers))[2:]
+
+
+async def test_relevance_puts_builds_matching_more_of_the_search_first(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    exact, every_word, newest = await seed(migrated_session_factory, 3)
+    titles = {
+        exact: "Full Seamless 3x3 Door",
+        every_word: "Full Seamless Flush 3x3 Glass Door",
+        newest: "Quart Seamless 3x3 Door",
+    }
+    async with migrated_session_factory.begin() as session:
+        for build_id, title in titles.items():
+            await SearchProjectionRepository(session).replace(
+                SearchProjection("build", str(build_id), title, status="approved", values=(FieldValue("title", title),))
+            )
+    repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+
+    async def search(selector: PageSelector = FIRST_PAGE) -> Page[Build]:
+        return await transact(
+            repository,
+            lambda uow: uow.build_queries.list_page(
+                statuses=_CONFIRMED,
+                filters=BuildListFilters(query="full seamless 3x3 door", lenient_query=True),
+                sort=BuildListSort.RELEVANCE,
+                selector=selector,
+                page_size=2,
+            ),
+        )
+
+    first = await search()
+    second = await search(follow(first.next))
+
+    assert ids(first) + ids(second) == [exact, every_word, newest]
