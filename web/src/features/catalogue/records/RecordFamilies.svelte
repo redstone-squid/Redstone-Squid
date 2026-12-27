@@ -1,6 +1,11 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
-  import type { BuildTitle, RecordFamily, RecordHolderSummary } from "@/generated/types.gen";
+  import type {
+    BuildSpan,
+    BuildTitle,
+    RecordFamily,
+    RecordHolderSummary,
+  } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -10,18 +15,21 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
   import { buildTitle, holderBuild } from "@/features/catalogue/builds/presentation";
-  import { recordHref } from "./presentation";
-  import { releaseRangeText } from "@/features/catalogue/releases";
+  import { describeSpanRegion } from "./door-regions";
+  import { recordHref, spanDestination } from "./presentation";
+  import { releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
   import { linkPreview } from "@/features/catalogue/links";
 
   /**
    * Records by family, each family's titles differing only in restrictions. A family of one
    * title is one row. A larger one lists its titles under when they were held: now, in older
    * releases, or formerly. With `holders`, as on a creator's page, each family shows the builds
-   * holding it.
+   * holding it. A door's page puts its `spans` first: the sizes it wins in records over many.
    */
-  type Props = { families: RecordFamily[]; holders?: RecordHolderSummary[] };
-  let { families, holders }: Props = $props();
+  type Props = { families: RecordFamily[]; spans?: BuildSpan[]; holders?: RecordHolderSummary[] };
+  let { families, spans = [], holders }: Props = $props();
+  /** The most ranges of sizes to list before linking to the rest. */
+  const RANGE_LIMIT = 3;
   const holderById = $derived(new Map((holders ?? []).map((holder) => [holder.build_id, holder])));
 
   const isNow = (title: BuildTitle) =>
@@ -42,6 +50,24 @@
 </script>
 
 <List>
+  {#each spans as record (`span:${record.record_id}`)}
+    {#snippet release()}{#if record.release}{releaseNumber(record.release)}{/if}{/snippet}
+    <ListItem
+      title={record.catalogue_name.inline}
+      href={spanDestination(record).href()}
+      meta={record.release ? release : undefined}
+    >
+      {#each record.regions.slice(0, RANGE_LIMIT) as region, index (index)}
+        {@const { opening, limits } = describeSpanRegion(region, record.span.shape)}
+        <Text size="sm" tone="muted">{[opening, ...limits].join(" · ")}</Text>
+      {/each}
+      {#if record.regions.length > RANGE_LIMIT}
+        <Text size="sm" tone="muted"
+          >{m.recordsSpanMore({ count: record.regions.length - RANGE_LIMIT })}</Text
+        >
+      {/if}
+    </ListItem>
+  {/each}
   {#each families as family (`${family.name.inline}|${family.criterion}|${family.edition}`)}
     {@const shown = familyHolders(family)}
     {@const description = shown.length > 0 ? formatList(shown.map(buildTitle)) : undefined}

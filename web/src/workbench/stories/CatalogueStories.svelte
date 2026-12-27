@@ -376,7 +376,10 @@
   description={m.storyRecordfamiliesDescription()}
 >
   <Variant label={m.storyOnABuildPage()}>
-    <RecordFamilies families={buildPages.door.records ?? []} />
+    <RecordFamilies
+      families={buildPages.door.records ?? []}
+      spans={buildPages.door.span_records ?? []}
+    />
   </Variant>
   <Variant label={m.storyOnACreatorPage()}>
     <RecordFamilies families={creator.stats.records} holders={creator.stats.record_holders} />

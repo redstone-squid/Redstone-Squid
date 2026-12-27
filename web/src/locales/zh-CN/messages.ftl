@@ -1044,6 +1044,7 @@ story-bedrock-version = 基岩版 1.20
 story-slim-extender = 薄型活塞延伸器
 story-fastest-flush-door = 最快的 3×3 平墙活塞门
 story-full-flush-seamless = 双面平墙，无痕
+story-smallest-three-high = 最小 3 格高活塞门
 story-smallest-iris = 最小的虹膜门
 story-observerless-iris = 无侦测器全隐藏虹膜门
 error-generic = 出了点问题。请重试；如果反复出现，请在 Discord 上告诉我们。

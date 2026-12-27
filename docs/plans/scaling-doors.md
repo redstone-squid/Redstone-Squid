@@ -38,18 +38,22 @@ or **any width and height**. Depth is part of the group when it isn't 1.
   no record until we see enough of them to name a group.
 - Only *smallest* has ranges. Other criteria are answered at one opening at a time.
 - Record pages list one line per winning range: the openings, the holder and its volume formula.
-- These records appear in lists, search and `record_headlines`. "Held since" is left out,
+- These records appear in lists, search and on door pages. "Held since" is left out,
   because a range can shrink or split when a door arrives.
 
 Storage, record pages, lists and search are done: `door_span_records` holds each group with its
 winners, `door_span_holders` finds them by build, a listed series links to its groups, and search
-answers a size with the range that includes it. `record_headlines` remains.
+answers a size with the range that includes it.
 
 ## 3. Records on a door's page
 
+Done. `WonSpans` works this out when the page is read, so `record_headlines` still holds only records
+at one size. A door that wins any range counts as a record holder. Creator pages still list only
+single sizes.
+
 Show the ranges a door wins, against every door first:
 
-> Smallest 3 High Door: 7 wide and up, except 9 wide
+> Smallest 3 High Door: 7 to 8 wide, 10 wide and up
 >
 > Smallest Expandable 3 High Door: 7 wide and up
 

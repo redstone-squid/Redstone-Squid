@@ -101,8 +101,10 @@
       : build.catalogue_name.inline,
   );
   const records = $derived(build.records ?? []);
+  const spans = $derived(build.span_records ?? []);
+  const holdsRecords = $derived(records.length > 0 || spans.length > 0);
   const relatedRecords = $derived(
-    records.length > 0
+    holdsRecords
       ? [{ label: m.catalogueRelatedRecords(), href: "#build-records", icon: Trophy }]
       : [],
   );
@@ -175,7 +177,7 @@
   <BuildOverview {build} {media} />
   {#if recordsSection}
     {@render recordsSection()}
-  {:else if records.length > 0}
+  {:else if holdsRecords}
     <Section id="build-records" title={m.buildRecords()}>
       {#snippet actions()}
         {#each categories as search (search.edition)}
@@ -188,7 +190,7 @@
           >
         {/each}
       {/snippet}
-      <RecordFamilies families={records} />
+      <RecordFamilies families={records} {spans} />
     </Section>
   {/if}
   {@render children?.()}

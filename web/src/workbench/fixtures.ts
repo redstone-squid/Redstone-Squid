@@ -3,6 +3,7 @@ import { omit, pick } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import type {
   BuildDetail,
+  BuildSpan,
   BuildTitle,
   CandidateGap,
   CollectionSummary,
@@ -639,6 +640,29 @@ const buildRecordFamilies = (): RecordFamily[] => [
   },
 ];
 
+/** The sizes the door wins in a record over many sizes. */
+const buildSpans = (): BuildSpan[] => [
+  {
+    record_id: 910,
+    catalogue_name: fixtureName(m.storySmallestThreeHigh()),
+    edition: "Java",
+    release: null,
+    span: { shape: "height", size: 3 },
+    regions: [
+      {
+        domain: { origin: [2, 3, 1], steps: [{ delta: [1, 0, 0], last: 3 }] },
+        resolution: { holder_ids: [1] },
+        configurations: [[1, 0]],
+      },
+      {
+        domain: { origin: [7, 3, 1], steps: [{ delta: [1, 0, 0], last: null }] },
+        resolution: { holder_ids: [1] },
+        configurations: [[1, 0]],
+      },
+    ],
+  },
+];
+
 const credit = (name: string, creditId: string, nameId: number): PublicBuildCredit => ({
   name,
   kind: "name",
@@ -812,6 +836,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       },
       approved_at: "2026-01-14T00:00:00Z",
       records: buildRecordFamilies(),
+      span_records: buildSpans(),
       sponsor: {
         installation_id: "story-sponsor",
         display_name: m.storyCoppercraft(),

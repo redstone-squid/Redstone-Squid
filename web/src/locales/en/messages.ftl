@@ -1069,6 +1069,7 @@ story-bedrock-version = Bedrock 1.20
 story-slim-extender = Slim Piston Extender
 story-fastest-flush-door = Fastest 3×3 flush piston door
 story-full-flush-seamless = Full-flush, seamless
+story-smallest-three-high = Smallest 3 high door
 story-smallest-iris = Smallest iris door
 story-observerless-iris = Observerless Iris / 无侦测器全隐藏虹膜门
 error-generic = Something went wrong. Try again, and if it keeps happening, tell us on Discord.
