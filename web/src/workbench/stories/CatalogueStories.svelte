@@ -125,6 +125,15 @@
       href={(opening) => `#openingfilter-${opening ?? "any"}`}
     />
   </Variant>
+  <Variant label={m.storyOpeningRow()}>
+    <OpeningFilter
+      row
+      opening="nx(n+1), n>=3"
+      choices={openingChoices}
+      form={{ action: "#openingfilter", hidden: [] }}
+      href={(opening) => `#openingfilter-row-${opening ?? "any"}`}
+    />
+  </Variant>
   <Variant label={m.storyOpeningRejected()}>
     <OpeningFilter
       opening="nxm, k>2"

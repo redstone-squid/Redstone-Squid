@@ -1,5 +1,6 @@
 ---
 import { OVERVIEW_ROWS, overviewQuery } from "@/features/catalogue/records/overview";
+import RecordCriterionPicker from "@/features/catalogue/records/RecordCriterionPicker.svelte";
 import RecordFilters from "@/features/catalogue/records/RecordFilters.svelte";
 import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
 import {
@@ -112,6 +113,7 @@ const [{ overview, choices, listing }, editions, saved] = await Promise.all([
   editionsRequest,
   loadSavedFilters(Astro),
 ]);
+const criteria = choices?.criteria ?? [...CRITERION_COLUMNS];
 const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = overview === null && listing.items.length === 0 && last !== null;
@@ -132,7 +134,7 @@ if (
     {state}
     {listing}
     {overview}
-    criteria={choices?.criteria ?? [...CRITERION_COLUMNS]}
+    {criteria}
     names={new Map(choices?.restrictions.map(({ value, name }) => [value, name]))}
     {pagination}
     lastPage={pastEnd ? last : null}
@@ -155,6 +157,8 @@ if (
       searchable={indexedScope(editions)}
       {openingError}
       moreOpen={readPreference(Astro, "filters_more") === "1"}
-    />
+    >
+      <RecordCriterionPicker slot="criterion" url={Astro.url} {state} {criteria} />
+    </RecordFilters>
   </RecordsPage>
 </CatalogueLayout>

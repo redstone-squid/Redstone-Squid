@@ -1,5 +1,5 @@
 import * as m from "@/locales/messages.gen";
-import { buildKindLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
+import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
 import { expect, openNavigation, test } from "@tests/support/test";
 
 /** The edition and version picker's button. */
@@ -54,7 +54,7 @@ test.describe("without JavaScript", () => {
 
 test("applies a typed opening on Enter and shows why the API rejects one", async ({ page }) => {
   await page.goto("/records/java?tag=flush");
-  const pill = page.getByRole("button", { name: new RegExp(`^${m.doorOpeningLabel("en")}`) });
+  const pill = page.getByRole("button", { name: new RegExp(`^${m.doorOpeningOther("en")}`) });
   const field = page.getByRole("textbox", { name: m.doorOpeningLabel("en") });
   // Before the filters hydrate, Enter would load the page instead of swapping the results.
   await expect(page.locator("astro-island[ssr]").filter({ has: pill })).toHaveCount(0);
@@ -63,6 +63,16 @@ test("applies a typed opening on Enter and shows why the API rejects one", async
   await field.press("Enter");
   await expect(page).toHaveURL("/records/java?tag=flush&opening=nxn");
   await expect(page.getByText(m.recordsNoMatch("en"))).toBeHidden();
+
+  // The criterion sits inside the hydrated filters but swaps on its own, so it keeps up.
+  const criteria = page.getByRole("navigation", { name: m.recordsCriterion("en") });
+  await criteria.getByRole("link", { name: recordCriterionLabel("fastest", "en") }).click();
+  await expect(page).toHaveURL("/records/java?tag=flush&opening=nxn&criterion=fastest");
+  await expect(
+    criteria.getByRole("link", { name: recordCriterionLabel("fastest", "en") }),
+  ).toHaveAttribute("aria-current", "true");
+  await page.goBack();
+  await expect(page).toHaveURL("/records/java?tag=flush&opening=nxn");
 
   // The fixture API rejects this one; the panel closes, so the row says why and the field
   // keeps the expression.

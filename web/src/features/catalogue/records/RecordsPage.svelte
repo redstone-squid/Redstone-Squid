@@ -10,15 +10,13 @@
     SavedFilterDetail,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { buildKindLabel, recordCriterionLabel } from "@/locales/vocabulary.gen";
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
-  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Tabs from "@/ui/navigation/Tabs.svelte";
-  import Menu from "@/ui/overlays/Menu.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import type { OverviewSection } from "./overview";
@@ -46,7 +44,7 @@
    * as a table with all criteria side by side. The All tab, which only links from elsewhere
    * open, always uses the table. Kind, edition and version, criterion and filters are links or
    * GET forms, so every view has its own URL. The page passes the scope picker as `scope` and
-   * the filters as `filters`, so only they hydrate.
+   * the filters, with the criterion picker, as `filters`, so only they hydrate.
    *
    * `listing` holds each series' or category's records together, as `state.view` groups them.
    * `criteria` are those the listing could show, whatever criteria `state` picks. `names` maps
@@ -106,46 +104,13 @@
 
   const table = $derived(state.view === "table");
   const shown = $derived(table ? undefined : state.criteria[0]);
-  const offered = $derived(
-    CRITERION_COLUMNS.filter((criterion) => criteria.includes(criterion) || criterion === shown),
+  const columns = $derived(
+    CRITERION_COLUMNS.filter(
+      (criterion) =>
+        criteria.includes(criterion) &&
+        (state.criteria.length === 0 || state.criteria.includes(criterion)),
+    ),
   );
-  // Compound criteria wait behind "More", each saying what it compares.
-  const compound = {
-    fastest_smallest: m.recordsCriterionFastestSmallestHint,
-    smallest_fastest: m.recordsCriterionSmallestFastestHint,
-    frontier: m.recordsCriterionFrontierHint,
-  } as const;
-  const isCompound = (criterion: RecordCriterion): criterion is keyof typeof compound =>
-    criterion in compound;
-  const choice = (criterion: RecordCriterion) => ({
-    href: go({ criterion: criterion === "smallest" ? null : [criterion], view: null }),
-    current: criterion === shown,
-  });
-  const moreMenu = $derived({
-    trigger: {
-      variant: "segment" as const,
-      label: table
-        ? m.recordsCompare()
-        : shown !== undefined && isCompound(shown)
-          ? criterionName(shown)
-          : m.recordsCriterionMore(),
-      current: table || (shown !== undefined && isCompound(shown)),
-    },
-    items: [
-      ...offered.filter(isCompound).map((criterion) => ({
-        ...choice(criterion),
-        label: criterionName(criterion),
-        description: compound[criterion](),
-      })),
-      { kind: "separator" as const },
-      {
-        label: m.recordsCompare(),
-        description: m.recordsCompareHint(),
-        href: go({ criterion: null, view: "table" }),
-        current: table,
-      },
-    ],
-  });
 
   const heading = $derived.by(() => {
     const what = listingName(state.kind, state, names);
@@ -175,29 +140,13 @@
       {/snippet}
     </PageHeader>
   </div>
-  <Layout pattern="stack" gap="md">
-    <div data-swap="records-scope">
-      <Layout pattern="stack" gap="md">
+  <Layout pattern="stack" gap="lg">
+    <Layout pattern="stack" gap="md">
+      <div data-swap="records-scope">
         <Tabs label={m.recordBuildKind()} items={kinds} />
-        {#if state.kind !== "all" && offered.length > 1}
-          <SegmentedControl
-            label={m.recordsCriterion()}
-            size="md"
-            items={offered
-              .filter((criterion) => !isCompound(criterion))
-              .map((criterion) => ({
-                ...choice(criterion),
-                label: recordCriterionLabel(criterion),
-              }))}
-          >
-            {#snippet more()}
-              <Menu nojs align="start" label={m.recordsCriterionMore()} {...moreMenu} />
-            {/snippet}
-          </SegmentedControl>
-        {/if}
-      </Layout>
-    </div>
-    {@render filters?.()}
+      </div>
+      {@render filters?.()}
+    </Layout>
     <div data-swap="records-results" data-list>
       {#if overview !== null}
         <RecordOverview {url} {state} rows={overview} />
@@ -216,9 +165,7 @@
             <RecordCategoryTable
               records={listing.items}
               recordScope={state}
-              criteria={offered.filter(
-                (criterion) => state.criteria.length === 0 || state.criteria.includes(criterion),
-              )}
+              criteria={columns}
               caption={heading}
               names={reworded}
             />

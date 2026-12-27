@@ -48,7 +48,7 @@
   <ButtonBase
     {...look}
     class={cn(
-      "relative flex min-h-9.5 max-w-full cursor-pointer items-center gap-1.5 rounded-xs px-3 text-sm font-medium hover:text-fg",
+      "relative flex min-h-7.5 max-w-full cursor-pointer items-center gap-1.5 rounded-xs px-3 text-sm font-medium hover:text-fg pointer-coarse:hit-area",
       trigger.current ? "forced-highlight bg-selected text-fg" : "text-fg-muted",
       look.class,
     )}

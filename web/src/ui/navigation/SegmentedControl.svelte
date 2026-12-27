@@ -19,17 +19,17 @@
    * A compact choice between a few options.
    *
    * In `link` mode (the default) each segment is a link, for views kept in the URL such as
-   * cards or table; views of the same page replace each other in place. With
-   * `size="md"`, `more` can end the row with a menu. `radio` mode is a native radio group named `name`, for a choice inside a
+   * cards or table; views of the same page replace each other in place, and
+   * `more` can end the row with a menu. `radio` mode is a native radio group named `name`, for a choice inside a
    * form such as a vote or a unit; it submits without JavaScript and arrow keys move the choice.
    * In `submit` mode each segment is a submit button named `name`, pressed when it is `value`,
    * for a preference saved as soon as it is picked, such as the theme.
    */
-  type Props = { label: string; size?: "sm" | "md"; compact?: boolean; class?: string } & (
+  type Props = { label: string; compact?: boolean; class?: string } & (
     | {
         mode?: "link";
         items: LinkSegment[];
-        /** A `Menu` whose trigger is a `segment`, for less common choices. */
+        /** A `Menu` or `FilterButton` drawn as a `segment`, for less common choices. */
         more?: Snippet;
       }
     | {
@@ -44,19 +44,17 @@
   );
   let {
     label,
-    size = "sm",
     compact = false,
     class: className,
     value = $bindable(),
     ...props
   }: Props & { value?: string } = $props();
 
+  // With the track's 2px padding and 1px border, a segment makes exactly a small control's height.
   const segmentClass = $derived(
     cn(
-      "relative flex items-center gap-2 rounded-xs px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline hover:text-fg",
+      "relative flex min-h-7.5 items-center gap-2 rounded-xs px-3 text-sm font-medium whitespace-nowrap text-fg-muted no-underline hover:text-fg pointer-coarse:hit-area",
       compact && "@max-sm:px-2",
-      // The track's 2px padding and 1px border make it exactly a control's height.
-      size === "sm" ? "min-h-7.5 pointer-coarse:hit-area" : "min-h-9.5",
     ),
   );
   const trackClass =

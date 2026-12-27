@@ -6,6 +6,7 @@ import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.sv
 import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
 import RecordReleases from "@/features/catalogue/records/RecordReleases.svelte";
 import RecordScopePicker from "@/features/catalogue/records/RecordScopePicker.svelte";
+import RecordCriterionPicker from "@/features/catalogue/records/RecordCriterionPicker.svelte";
 import RecordsPage from "@/features/catalogue/records/RecordsPage.svelte";
 import { openingLabel } from "@/features/catalogue/filters/door-opening";
 import { HOLDER_LIMIT } from "@/features/catalogue/records/presentation";
@@ -367,7 +368,6 @@ describe("records page", () => {
       "href",
       "/records/java",
     );
-    expect(screen.queryByRole("navigation", { name: m.recordsCriterion() })).toBeNull();
     // An extender has no first record, so its cell under that column is empty.
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent.trim());
     expect(headers.slice(1)).toEqual(
@@ -483,12 +483,10 @@ describe("records page", () => {
 
   it("switches criterion from the table, keeping the filters", () => {
     const url = new URL("https://catalogue.invalid/records/java?view=table&door_type=door&page=2");
-    render(RecordsPage, {
+    render(RecordCriterionPicker, {
       url,
       state: readRecordsState("Java", url.searchParams),
-      listing: listing([sized(1, 1, 2, [])]),
       criteria: ["smallest", "fastest", "frontier"],
-      pagination: {},
     });
 
     const choices = screen.getByRole("navigation", { name: m.recordsCriterion() });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { createQuery, keepPreviousData } from "@tanstack/svelte-query";
   import { unwrap } from "@/api-client/api-error";
   import { BrowserApi } from "@/api-client/mutation";
@@ -16,11 +17,10 @@
   } from "./records-route";
 
   /**
-   * The records listing's filters: for doors, the opening on a row of its own, then a pill for
-   * door type or direction, pattern and restrictions. Creator, tags and measurements follow a
-   * "More filters" toggle, folded away unless in use. Doors end with the popular restrictions,
-   * each one click to add. The pills depend only on the build kind,
-   * so the row stays put as filters change. A pill whose other filters leave nothing to choose
+   * The records listing's search, criterion and filters. Doors show their sizes, types and
+   * popular restrictions in named rows, each one click to apply; every other filter is a pill.
+   * Creator, tags and measurements follow a "More filters" toggle, folded away unless in use.
+   * What is offered depends only on the build kind, so it stays put as filters change. A pill whose other filters leave nothing to choose
    * is muted but still opens and says so. Door types, patterns and restrictions keep
    * every option in place and disable those that would match nothing; the long creator and tag
    * lists leave those out.
@@ -40,6 +40,8 @@
     searchable?: boolean;
     /** Whether the secondary filters start unfolded. */
     moreOpen?: boolean;
+    /** The page's `RecordCriterionPicker`, which stays static HTML. */
+    criterion?: Snippet;
   };
   let props: Props = $props();
   // The bar keeps its own address, since swapping the results doesn't reload it. It asks for
@@ -100,7 +102,9 @@
     {pending}
     failed={loaded.isError}
     {openingError}
+    criterion={props.criterion}
     searchLabel={props.searchable ? m.recordsSearch() : undefined}
-  />
-  {#if filters.kind === "door"}<PopularFilters {url} {filters} />{/if}
+  >
+    {#snippet popular()}<PopularFilters {url} {filters} />{/snippet}
+  </CatalogueFilterFields>
 </FilterBar>

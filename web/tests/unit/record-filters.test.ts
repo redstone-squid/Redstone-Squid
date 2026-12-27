@@ -138,16 +138,16 @@ it("shows each chosen filter on its pill, with a link that clears only that filt
 
 it.each([
   [
-    "restriction_match=exact&door_type=trapdoor&opening=3x3",
+    "restriction_match=exact&opening=3-5x4",
     () => [
-      `${m.recordsFilterRestrictions()} ${m.recordsFilterUnrestricted()}`,
-      `${m.recordsFilterDoorType()} Trapdoor`,
+      `${m.recordsFilterAllRestrictions()} ${m.recordsFilterUnrestricted()}`,
+      `${m.doorOpeningOther()} 3-5×4`,
     ],
   ],
   [
     "restriction=flush&tag=a&tag=b&tag=c&creator=9&pattern=regular&pattern=funnel&pattern=x",
     () => [
-      `${m.recordsFilterRestrictions()} Flush`,
+      `${m.recordsFilterAllRestrictions()} Flush`,
       `${m.recordsTags()} ${m.recordsFilterTagCount({ count: 3 })}`,
       `${m.recordsFilterCreator()} ${m.recordsFilterUnknownCreator()}`,
       `${m.recordsFilterPattern()} ${m.recordsFilterPatternCount({ count: 3 })}`,
@@ -168,7 +168,7 @@ it.each([
 
 it("offers no door filters on the extender tab", () => {
   renderFilters("kind=extender", { ...choices, openings: [], door_orientations: [] });
-  expect(screen.queryByRole("button", { name: new RegExp(`^${m.doorOpeningLabel()}`) })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: m.doorOpeningLabel() })).toBeNull();
   expect(screen.queryByRole("link", { name: m.recordsClearFilters() })).toBeNull();
 });
 
@@ -185,10 +185,8 @@ it("asks for every kind's choices and offers no door filters on the All tab", as
 
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]?.searchParams.has("build_kind")).toBe(false);
-  expect(screen.queryByRole("button", { name: new RegExp(`^${m.doorOpeningLabel()}`) })).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: new RegExp(`^${m.recordsFilterDoorType()}`) }),
-  ).toBeNull();
+  expect(screen.queryByRole("navigation", { name: m.doorOpeningLabel() })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: m.recordsFilterDoorType() })).toBeNull();
 });
 
 it("shows the chosen filters before the choices arrive", () => {
@@ -206,7 +204,8 @@ it("shows the chosen filters before the choices arrive", () => {
   expect(
     screen.getByRole("link", { name: m.recordsFilterClear({ filter: m.recordsTags() }) }),
   ).toHaveAttribute("href", "/records/java?opening=3x3");
-  expect(screen.getByRole("button", { name: `${m.doorOpeningLabel()} 3×3` })).toBeVisible();
+  const sizes = screen.getByRole("navigation", { name: m.doorOpeningLabel() });
+  expect(within(sizes).getByRole("link", { name: "3×3" })).toHaveAttribute("aria-current", "true");
   expect(
     screen.getByRole("button", { name: `${m.recordsFilterCreator()} ${m.recordsFilterAny()}` }),
   ).toBeVisible();
@@ -223,7 +222,7 @@ it("adds and removes a popular restriction, back to the plain address", async ()
   );
   expect(
     screen.getByRole("button", {
-      name: `${m.recordsFilterRestrictions()} ${m.recordsFilterDefaultsShort()}`,
+      name: `${m.recordsFilterAllRestrictions()} ${m.recordsFilterDefaultsShort()}`,
     }),
   ).toBeVisible();
   cleanup();

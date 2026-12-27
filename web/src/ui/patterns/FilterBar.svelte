@@ -133,7 +133,7 @@
 <div
   data-filter-bar={name}
   data-filter-data={JSON.stringify(data)}
-  class="flex min-w-0 flex-wrap items-center gap-2"
+  class="@container flex min-w-0 flex-wrap items-center gap-2"
   oninput={hydrated ? oninput : undefined}
   onfocusout={hydrated ? onfocusout : undefined}
   onclick={hydrated ? onclick : undefined}

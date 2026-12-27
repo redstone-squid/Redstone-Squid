@@ -21,8 +21,11 @@
   import SelectField from "@/ui/forms/SelectField.svelte";
   import ActiveFilters from "@/ui/patterns/ActiveFilters.svelte";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterMore from "@/ui/patterns/FilterMore.svelte";
+  import FilterRow from "@/ui/patterns/FilterRow.svelte";
+  import FilterRows from "@/ui/patterns/FilterRows.svelte";
   import FilterTags from "@/ui/patterns/FilterTags.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
@@ -417,6 +420,41 @@
       { label: m.recordsObserverless(), href: "#filtertags-observerless", current: false },
     ]}
   />
+</Story>
+
+<Story name="FilterRow" source="patterns/FilterRow">
+  <FilterBar name="workbench-row" data={null} onswap={() => undefined}>
+    <FilterRow label={m.storyFilterTags()}>
+      <FilterTags
+        label={m.storyFilterTags()}
+        items={[
+          { label: m.recordsFullSeamless(), href: "#filterrow-seamless", current: true },
+          { label: m.recordsSlimeless(), href: "#filterrow-slimeless", current: false },
+        ]}
+      />
+    </FilterRow>
+  </FilterBar>
+</Story>
+
+<Story name="FilterRows" source="patterns/FilterRows">
+  <FilterBar name="workbench-rows" data={null} onswap={() => undefined}>
+    <FilterRows toggleLabel={m.storyFiltersTwo()}>
+      <FilterRow label={m.storyView()}>
+        <SegmentedControl
+          label={m.storyFilterrowsView()}
+          items={[
+            { label: m.storyCards(), href: "#filterrows", current: true },
+            { label: m.storyTable(), href: "#filterrows-table" },
+          ]}
+        />
+      </FilterRow>
+      <FilterRow>
+        <FilterButton label={m.storyWidth()} value={m.storyFilterbuttonAny()}>
+          {m.storyFilterbuttonPanel()}
+        </FilterButton>
+      </FilterRow>
+    </FilterRows>
+  </FilterBar>
 </Story>
 
 <Story name="FilterBar" source="patterns/FilterBar" description={m.storyFilterbarDescription()}>

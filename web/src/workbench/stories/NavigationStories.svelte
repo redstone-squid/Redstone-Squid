@@ -97,7 +97,6 @@
   <Variant label={m.storyLinkModeMenu()}>
     <SegmentedControl
       label={m.recordsCriterion()}
-      size="md"
       items={[{ label: m.storyCards(), href: "#segmentedcontrol", current: true }]}
     >
       {#snippet more()}
@@ -110,12 +109,11 @@
       {/snippet}
     </SegmentedControl>
   </Variant>
-  <Variant label={m.storyRadioModeSizeMd()}>
+  <Variant label={m.storyRadioModeSmall()}>
     <SegmentedControl
       mode="radio"
       label={m.storyDurationUnit()}
       name="unit"
-      size="md"
       bind:value={unit}
       items={[
         { label: m.storyTicks(), value: "ticks" },

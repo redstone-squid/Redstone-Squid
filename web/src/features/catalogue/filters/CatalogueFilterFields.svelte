@@ -24,6 +24,8 @@
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import FilterButton from "@/ui/patterns/FilterButton.svelte";
   import FilterMore from "@/ui/patterns/FilterMore.svelte";
+  import FilterRow from "@/ui/patterns/FilterRow.svelte";
+  import FilterRows from "@/ui/patterns/FilterRows.svelte";
   import FilterPanel from "@/ui/patterns/FilterPanel.svelte";
   import SearchBox from "@/ui/patterns/SearchBox.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
@@ -66,6 +68,10 @@
     creatorFilter?: boolean;
     /** Whether the secondary filters start unfolded, as the visitor last left them. */
     moreOpen?: boolean;
+    /** Shown between the search and the filters. */
+    criterion?: Snippet;
+    /** Common restrictions as one-click links. Doors then lay out their filters in named rows. */
+    popular?: Snippet;
   };
   let {
     url,
@@ -80,6 +86,8 @@
     builds = false,
     creatorFilter = true,
     moreOpen = false,
+    criterion,
+    popular,
   }: Props = $props();
   type NameOptions = { match?: SetMatchMode; name?: (value: string) => string };
   const nav = $derived(defineRoute(url.pathname, { ...filterFields, page: integer }).at(url));
@@ -90,6 +98,8 @@
     "label" | "value" | "active" | "muted" | "folded"
   > & {
     fields: Parameters<typeof form>[0];
+    /** The pill's text, when its row already names the filter. */
+    pill?: string;
     /** The panel's heading, when it says more than the pill. */
     title?: string;
   };
@@ -168,6 +178,13 @@
       ...listed.filter(({ value }) => !DEFAULT_RESTRICTIONS.includes(value) && !popular.has(value)),
     ];
   });
+  // Doors on the records page show their choices in named rows, others as pills.
+  const rows = $derived(kind === "door" && popular !== undefined);
+  // What the restrictions pill has to say: in rows, the popular ones beside it speak for themselves.
+  const unsaid = $derived.by(() => {
+    const picked = filters.restrictions.filter((slug) => !DEFAULT_RESTRICTIONS.includes(slug));
+    return rows ? picked.filter((slug) => !popularRestrictions().has(slug)) : picked;
+  });
   // The pill abbreviates the records page's defaults, so it has room for what was picked.
   const restrictionText = $derived.by(() => {
     const { restrictions, restrictionMatch } = filters;
@@ -180,10 +197,9 @@
       !DEFAULT_RESTRICTIONS.every((slug) => restrictions.includes(slug))
     )
       return named(restrictions, many, { match: restrictionMatch });
-    const picked = restrictions.filter((slug) => !DEFAULT_RESTRICTIONS.includes(slug));
-    return picked.length === 0
+    return unsaid.length === 0
       ? m.recordsFilterDefaultsShort()
-      : m.recordsFilterWithDefaults({ restrictions: named(picked, many) });
+      : m.recordsFilterWithDefaults({ restrictions: named(unsaid, many) });
   });
   const restricted = $derived(
     builds
@@ -217,11 +233,38 @@
     creator: exhausted(choices.creators),
     tags: exhausted(choices.tags),
   });
+  // The door types as links, for a row that shows them all.
+  const doorTypes = $derived([
+    {
+      label: m.recordsFilterAny(),
+      href: go({ door_type: null }),
+      current: filters.doorType === null,
+    },
+    ...DOOR_TYPES.map((type) => ({
+      label: doorOrientationLabel(type) ?? type,
+      href: go({ door_type: lowercase(type) }),
+      current: type === filters.doorType,
+      disabled: !pending && !choices.door_orientations.includes(type) && type !== filters.doorType,
+    })),
+  ]);
   const measures = $derived(measurementsFor(kind));
   const measureGroups = $derived([
     { title: m.recordsFilterSize(), fields: measures.size, unit: m.recordsFilterBlocks() },
     { title: m.recordsFilterSpeed(), fields: measures.speed, unit: m.recordsFilterTicks() },
   ]);
+  const activeCount = $derived(
+    [
+      filters.opening !== "",
+      filters.doorType !== null,
+      filters.patterns.length > 0,
+      restricted,
+      filters.creators.length > 0,
+      filters.tags.length > 0,
+      ...measureGroups.map(({ fields }) =>
+        boundsFor(fields).some((key) => filters.measurements[key] !== undefined),
+      ),
+    ].filter(Boolean).length,
+  );
   const any = { value: "", label: m.recordsFilterAny() };
   // A filter's default mode submits nothing, so it stays out of the URL. Records always send the
   // restrictions' mode, since no restriction fields at all mean the page's defaults.
@@ -241,11 +284,14 @@
 </script>
 
 <!-- One filter as a pill whose panel edits `fields`, the query fields that clearing it removes. -->
-{#snippet filter({ fields, label, title = label, ...pill }: Filter, children: Snippet)}
+{#snippet filter(
+  { fields, label, pill = label, title = label, ...state }: Filter,
+  children: Snippet,
+)}
   {@const destination = form(fields)}
   <FilterButton
-    {label}
-    {...pill}
+    label={pill}
+    {...state}
     clearHref={go(Object.fromEntries(fields.map((field) => [field, null])))}
     labels={{ clear: m.recordsFilterClear({ filter: label }) }}
   >
@@ -381,6 +427,120 @@
   {@render note(empty.tags)}
 {/snippet}
 
+{#snippet openingFilter()}
+  <OpeningFilter
+    row={rows}
+    opening={filters.opening}
+    choices={pending ? undefined : choices.openings}
+    error={openingError}
+    form={form(["opening"])}
+    href={(opening) => go({ opening })}
+  />
+{/snippet}
+
+{#snippet patternFilter()}
+  {@render filter(
+    {
+      fields: ["pattern", "pattern_match"],
+      label: m.recordsFilterPattern(),
+      value: named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }), {
+        match: filters.patternMatch,
+      }),
+      active: filters.patterns.length > 0,
+      muted: empty.pattern,
+    },
+    patternFields,
+  )}
+{/snippet}
+
+{#snippet restrictionFilter()}
+  {@render filter(
+    {
+      fields: ["restriction", "restriction_match"],
+      label: m.recordsFilterRestrictions(),
+      pill: rows ? m.recordsFilterAllRestrictions() : undefined,
+      value: restrictionText,
+      active: restricted && !(rows && restrictionText === m.recordsFilterDefaultsShort()),
+      muted: empty.restrictions,
+    },
+    restrictionFields,
+  )}
+{/snippet}
+
+{#snippet foldedFilters()}
+  <!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
+  {#if creatorFilter}
+    {@render filter(
+      {
+        fields: ["creator", "creator_match"],
+        folded: true,
+        label: m.recordsFilterCreator(),
+        value: named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
+          match: filters.creatorMatch,
+          name: (value) => creatorNames.get(value) ?? unknownCreator,
+        }),
+        active: filters.creators.length > 0,
+        muted: empty.creator,
+      },
+      creatorFields,
+    )}
+  {/if}
+  {@render filter(
+    {
+      fields: ["tag"],
+      folded: true,
+      label: m.recordsTags(),
+      title: builds ? m.buildsTags() : m.recordsTagsTitle(),
+      value: named(filters.tags, (count) => m.recordsFilterTagCount({ count })),
+      active: filters.tags.length > 0,
+      muted: empty.tags,
+    },
+    tagFields,
+  )}
+  {#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
+    {@const bounds = boundsFor(group.fields)}
+    {#snippet boundFields()}
+      {#each group.fields as field (field)}
+        {@const label =
+          searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
+        <FieldGroup {label} layout="row" compound>
+          {#each ["min", "max"] as end (end)}
+            {@const key = `${field}_${end}` as Bound}
+            <TextField
+              name={key}
+              label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
+              value={String(filters.measurements[key] ?? "")}
+              suffix={group.unit}
+              width="sm"
+              inputmode="numeric"
+              pattern="[0-9]+"
+            />
+          {/each}
+        </FieldGroup>
+      {/each}
+    {/snippet}
+    {@render filter(
+      {
+        fields: bounds,
+        folded: true,
+        label: group.title,
+        active: bounds.some((key) => filters.measurements[key] !== undefined),
+      },
+      boundFields,
+    )}
+  {/each}
+  <FilterMore
+    open={moreOpen}
+    labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
+    ontoggle={remember}
+  />
+  {#if filtered}
+    <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
+      >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
+    >
+  {/if}
+{/snippet}
+
 {#if searchLabel}
   <SearchBox
     {...form(["q"])}
@@ -394,133 +554,58 @@
     clearLabel={m.navClearSearch()}
   />
 {/if}
-{#if door}
-  <OpeningFilter
-    opening={filters.opening}
-    choices={pending ? undefined : choices.openings}
-    error={openingError}
-    form={form(["opening"])}
-    href={(opening) => go({ opening })}
-  />
-  {@render filter(
-    {
-      fields: ["door_type"],
-      label: m.recordsFilterDoorType(),
-      value:
-        filters.doorType === null
-          ? m.recordsFilterAny()
-          : (doorOrientationLabel(filters.doorType) ?? filters.doorType),
-      active: filters.doorType !== null,
-      muted: empty.doorType,
-    },
-    doorTypeFields,
-  )}
-{/if}
-{#if kind === "extender"}
-  {@render filter(
-    {
-      fields: ["direction"],
-      label: m.recordsFilterDirection(),
-      value:
-        filters.direction === null
-          ? m.recordsFilterAny()
-          : (extenderDirectionLabel(filters.direction) ?? filters.direction),
-      active: filters.direction !== null,
-      muted: empty.direction,
-    },
-    directionFields,
-  )}
-{/if}
-{@render filter(
-  {
-    fields: ["pattern", "pattern_match"],
-    label: m.recordsFilterPattern(),
-    value: named(filters.patterns, (count) => m.recordsFilterPatternCount({ count }), {
-      match: filters.patternMatch,
-    }),
-    active: filters.patterns.length > 0,
-    muted: empty.pattern,
-  },
-  patternFields,
-)}
-{@render filter(
-  {
-    fields: ["restriction", "restriction_match"],
-    label: m.recordsFilterRestrictions(),
-    value: restrictionText,
-    active: restricted,
-    muted: empty.restrictions,
-  },
-  restrictionFields,
-)}
-<!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
-{#if creatorFilter}
-  {@render filter(
-    {
-      fields: ["creator", "creator_match"],
-      folded: true,
-      label: m.recordsFilterCreator(),
-      value: named(filters.creators, (count) => m.recordsFilterCreatorCount({ count }), {
-        match: filters.creatorMatch,
-        name: (value) => creatorNames.get(value) ?? unknownCreator,
-      }),
-      active: filters.creators.length > 0,
-      muted: empty.creator,
-    },
-    creatorFields,
-  )}
-{/if}
-{@render filter(
-  {
-    fields: ["tag"],
-    folded: true,
-    label: m.recordsTags(),
-    title: builds ? m.buildsTags() : m.recordsTagsTitle(),
-    value: named(filters.tags, (count) => m.recordsFilterTagCount({ count })),
-    active: filters.tags.length > 0,
-    muted: empty.tags,
-  },
-  tagFields,
-)}
-{#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
-  {@const bounds = boundsFor(group.fields)}
-  {#snippet boundFields()}
-    {#each group.fields as field (field)}
-      {@const label =
-        searchFieldLabel(field === "length" ? "extender_length" : field) ?? metricLabel(field)}
-      <FieldGroup {label} layout="row" compound>
-        {#each ["min", "max"] as end (end)}
-          {@const key = `${field}_${end}` as Bound}
-          <TextField
-            name={key}
-            label={end === "min" ? m.recordsFilterMinimum() : m.recordsFilterMaximum()}
-            value={String(filters.measurements[key] ?? "")}
-            suffix={group.unit}
-            width="sm"
-            inputmode="numeric"
-            pattern="[0-9]+"
-          />
-        {/each}
-      </FieldGroup>
-    {/each}
-  {/snippet}
-  {@render filter(
-    {
-      fields: bounds,
-      folded: true,
-      label: group.title,
-      active: bounds.some((key) => filters.measurements[key] !== undefined),
-    },
-    boundFields,
-  )}
-{/each}
-<FilterMore
-  open={moreOpen}
-  labels={{ more: m.recordsFilterMore(), fewer: m.recordsFilterFewer() }}
-  ontoggle={remember}
-/>
-{#if filtered}
-  <Link href={go(builds ? { ...NO_FILTERS, q: null } : NO_FILTERS)} variant="standalone"
-    >{builds ? m.buildsClearFilters() : m.recordsClearFilters()}</Link
+{#if criterion}<div class="basis-full">{@render criterion()}</div>{/if}
+{#if rows}
+  <FilterRows
+    toggleLabel={m.recordsFilterToggle({ count: activeCount })}
+    open={openingError !== undefined}
   >
+    <FilterRow label={m.doorOpeningLabel()} children={openingFilter} />
+    <FilterRow label={m.recordsFilterDoorType()}>
+      <SegmentedControl label={m.recordsFilterDoorType()} items={doorTypes} />
+    </FilterRow>
+    <FilterRow label={m.recordsFilterRestrictions()}>
+      {@render popular?.()}
+      {@render restrictionFilter()}
+    </FilterRow>
+    <FilterRow>
+      {@render patternFilter()}
+      {@render foldedFilters()}
+    </FilterRow>
+  </FilterRows>
+{:else}
+  {#if door}
+    {@render openingFilter()}
+    {@render filter(
+      {
+        fields: ["door_type"],
+        label: m.recordsFilterDoorType(),
+        value:
+          filters.doorType === null
+            ? m.recordsFilterAny()
+            : (doorOrientationLabel(filters.doorType) ?? filters.doorType),
+        active: filters.doorType !== null,
+        muted: empty.doorType,
+      },
+      doorTypeFields,
+    )}
+  {/if}
+  {#if kind === "extender"}
+    {@render filter(
+      {
+        fields: ["direction"],
+        label: m.recordsFilterDirection(),
+        value:
+          filters.direction === null
+            ? m.recordsFilterAny()
+            : (extenderDirectionLabel(filters.direction) ?? filters.direction),
+        active: filters.direction !== null,
+        muted: empty.direction,
+      },
+      directionFields,
+    )}
+  {/if}
+  {@render patternFilter()}
+  {@render restrictionFilter()}
+  {@render foldedFilters()}
 {/if}

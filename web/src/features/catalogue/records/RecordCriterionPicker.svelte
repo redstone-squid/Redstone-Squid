@@ -1,0 +1,96 @@
+<script lang="ts">
+  import type { RecordCriterion } from "@/generated/types.gen";
+  import * as m from "@/locales/messages.gen";
+  import { recordCriterionLabel } from "@/locales/vocabulary.gen";
+  import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+  import Menu from "@/ui/overlays/Menu.svelte";
+  import FilterRow from "@/ui/patterns/FilterRow.svelte";
+  import { criterionName } from "./presentation";
+  import { CRITERION_COLUMNS, recordsRoute, type RecordsState } from "./records-route";
+
+  /**
+   * Which record of each category the listing shows, or all of them side by side. The page
+   * renders it into the filters' `criterion` slot: it needs no hydration, and swaps in place
+   * with the results. It is empty when there is only one criterion to pick. `criteria` are
+   * those the listing could show, whatever criteria `state` picks.
+   */
+  type Props = { url: URL; state: RecordsState; criteria: RecordCriterion[] };
+  let { url, state, criteria }: Props = $props();
+
+  const nav = $derived(recordsRoute(state.edition).at(url));
+  const table = $derived(state.view === "table");
+  const shown = $derived(table ? undefined : state.criteria[0]);
+  // Doors keep every criterion when nothing matches, so the rows below don't jump.
+  const offered = $derived(
+    state.kind === "door" && criteria.length === 0
+      ? [...CRITERION_COLUMNS]
+      : CRITERION_COLUMNS.filter(
+          (criterion) => criteria.includes(criterion) || criterion === shown,
+        ),
+  );
+  // Compound criteria wait behind "More", each saying what it compares.
+  const compound = {
+    fastest_smallest: m.recordsCriterionFastestSmallestHint,
+    smallest_fastest: m.recordsCriterionSmallestFastestHint,
+    frontier: m.recordsCriterionFrontierHint,
+  } as const;
+  const isCompound = (criterion: RecordCriterion): criterion is keyof typeof compound =>
+    criterion in compound;
+  const choice = (criterion: RecordCriterion) => ({
+    href: nav.update({
+      criterion: criterion === "smallest" ? null : [criterion],
+      view: null,
+      page: null,
+    }),
+    current: criterion === shown,
+  });
+  const moreMenu = $derived({
+    trigger: {
+      variant: "segment" as const,
+      label: table
+        ? m.recordsCompare()
+        : shown !== undefined && isCompound(shown)
+          ? criterionName(shown)
+          : m.recordsCriterionMore(),
+      current: table || (shown !== undefined && isCompound(shown)),
+    },
+    items: [
+      ...offered.filter(isCompound).map((criterion) => ({
+        ...choice(criterion),
+        label: criterionName(criterion),
+        description: compound[criterion](),
+      })),
+      { kind: "separator" as const },
+      {
+        label: m.recordsCompare(),
+        description: m.recordsCompareHint(),
+        href: nav.update({ criterion: null, view: "table", page: null }),
+        current: table,
+      },
+    ],
+  });
+</script>
+
+{#snippet picker()}
+  <SegmentedControl
+    label={m.recordsCriterion()}
+    items={offered
+      .filter((criterion) => !isCompound(criterion))
+      .map((criterion) => ({ ...choice(criterion), label: recordCriterionLabel(criterion) }))}
+  >
+    {#snippet more()}
+      <Menu nojs align="start" label={m.recordsCriterionMore()} {...moreMenu} />
+    {/snippet}
+  </SegmentedControl>
+{/snippet}
+
+<div data-swap="records-criterion">
+  {#if state.kind !== "all" && offered.length > 1}
+    <!-- Only doors lay their filters out in named rows. -->
+    {#if state.kind === "door"}
+      <FilterRow label={m.recordsCriterion()} children={picker} />
+    {:else}
+      {@render picker()}
+    {/if}
+  {/if}
+</div>

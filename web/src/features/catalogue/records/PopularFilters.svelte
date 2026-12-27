@@ -1,6 +1,5 @@
 <script lang="ts">
   import * as m from "@/locales/messages.gen";
-  import { doorOrientationLabel } from "@/locales/vocabulary.gen";
   import FilterTags from "@/ui/patterns/FilterTags.svelte";
   import { popularRestrictions } from "@/features/catalogue/filters/restriction-names";
   import { recordsRoute, restrictionQuery, type RecordsState } from "./records-route";
@@ -25,16 +24,16 @@
       href: nav.update({ ...restrictionQuery({ ...filters, restrictions }, filters), page: null }),
     };
   };
-  const trapdoor = $derived(filters.doorType === "Trapdoor");
-  const tags = $derived([
-    ...["full-seamless", "no-slime-blocks", "no-observers", "dentless"].map(restriction),
-    {
-      label: doorOrientationLabel("Trapdoor") ?? "Trapdoor",
-      current: trapdoor,
-      href: nav.update({ door_type: trapdoor ? null : "trapdoor", page: null }),
-    },
-    ...["full-floor-hipster", "expandable"].map(restriction),
-  ]);
+  const tags = $derived(
+    [
+      "full-seamless",
+      "no-slime-blocks",
+      "no-observers",
+      "dentless",
+      "full-floor-hipster",
+      "expandable",
+    ].map(restriction),
+  );
 </script>
 
 <FilterTags label={m.recordsPopular()} items={tags} />

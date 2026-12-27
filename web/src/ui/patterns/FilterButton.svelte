@@ -28,6 +28,8 @@
     /** Room for a grid or two columns of fields. */
     wide?: boolean;
     folded?: boolean;
+    /** Drawn as the last choice of a `SegmentedControl`, whose other choices replace it. */
+    segment?: boolean;
     children: Snippet;
   };
   let {
@@ -39,6 +41,7 @@
     labels,
     wide = false,
     folded = false,
+    segment = false,
     children,
   }: Props = $props();
   const id = $props.id();
@@ -48,19 +51,25 @@
 <div
   data-folded={folded && !active ? "" : undefined}
   class={cn(
-    "inline-flex max-w-full min-w-0 items-center rounded-full border text-sm",
-    active
-      ? "border-accent forced-highlight bg-accent-soft"
-      : muted
-        ? "border-dashed border-line-strong text-fg-muted"
-        : "border-line-strong bg-surface",
+    "inline-flex max-w-full min-w-0 items-center text-sm",
+    segment
+      ? ["rounded-xs", active ? "forced-highlight bg-selected" : "text-fg-muted"]
+      : [
+          "rounded-full border",
+          active
+            ? "border-accent forced-highlight bg-accent-soft"
+            : muted
+              ? "border-dashed border-line-strong text-fg-muted"
+              : "border-line-strong bg-surface",
+        ],
   )}
 >
   <button
     type="button"
     popovertarget={id}
     class={cn(
-      "relative flex min-h-control-sm min-w-0 cursor-pointer items-center gap-1.5 rounded-full ps-3 hover:text-fg pointer-coarse:hit-area",
+      "relative flex min-w-0 cursor-pointer items-center gap-1.5 ps-3 hover:text-fg pointer-coarse:hit-area",
+      segment ? "min-h-7.5 rounded-xs" : "min-h-control-sm rounded-full",
       "focus-visible:outline-3 focus-visible:outline-focus",
       clearable ? "pe-1" : "pe-2.5",
     )}
