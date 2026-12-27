@@ -14,10 +14,10 @@ from squid.core.permissions.domain import (
     Pattern,
     Reason,
     RoleCycleError,
+    RoleGraph,
     RoleSpec,
     Rule,
     SubjectKind,
-    expand_role,
     resolve,
 )
 
@@ -77,7 +77,7 @@ class TestRoleExpansion:
             "helper": RoleSpec("helper", includes=("build.**",)),
             "moderator": RoleSpec("moderator", excludes=("@diagnostic",), includes_roles=("helper",)),
         }
-        expansion = expand_role("moderator", roles)
+        expansion = RoleGraph(roles).expand("moderator")
 
         assert Pattern.parse("build.**") in expansion.includes
         assert expansion.excluded == {node.name for node in CATALOGUE.expand("@diagnostic")}
@@ -90,7 +90,7 @@ class TestRoleExpansion:
         }
 
         with pytest.raises(RoleCycleError):
-            expand_role("a", roles)
+            RoleGraph(roles)
 
 
 @given(name=node_names(), ruleset=rule_sets(), pattern=patterns())

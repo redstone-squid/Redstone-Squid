@@ -222,11 +222,11 @@ async def _row_names(
 
 
 async def _role(admin: PermissionAdministrationService, role_id: int) -> RoleDetail:
-    found = next((access for access in await admin.role_access() if access.role.id == role_id), None)
-    if found is None:
+    page = await admin.role_access(role_id=role_id)
+    if not page.items:
         msg = f"No permission role {role_id}."
         raise NotFoundError(msg, resource="permission_role")
-    return RoleDetail.of(found)
+    return RoleDetail.of(page.items[0])
 
 
 async def _change(application: Application, caller: Caller, change: ChangeRequest) -> PermissionChange:
@@ -372,18 +372,13 @@ async def list_roles(
     offset: OffsetParam = None,
 ) -> Page[RoleDetail]:
     """List roles, highest rank first. Selecting guilds includes their roles and all global roles."""
-    roles = {
-        access.role.id: access
-        for access in await admin.role_access(filters=GuildListFilters(tuple(map(int, guild_id or ()))))
-    }
-    return Page[RoleDetail].from_domain(
-        sort.page(
-            [access.role for access in roles.values()],
-            selector=resolve_selector(offset=offset, cursor=cursor),
-            page_size=page_size,
-        ),
-        lambda role: RoleDetail.of(roles[role.id]),
+    page = await admin.role_access(
+        filters=GuildListFilters(tuple(map(int, guild_id or ()))),
+        sort=sort,
+        selector=resolve_selector(offset=offset, cursor=cursor),
+        page_size=page_size,
     )
+    return Page[RoleDetail].from_domain(page, RoleDetail.of)
 
 
 @get(

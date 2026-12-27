@@ -311,16 +311,11 @@ class RoleGraph:
         self._expanded[key] = result
         return result
 
-
-def expand_role(
-    key: str,
-    roles: Mapping[str, RoleSpec],
-    *,
-    catalogue: Catalogue = CATALOGUE,
-    max_depth: int = MAX_ROLE_DEPTH,
-) -> RoleExpansion:
-    """Expand a role, rejecting missing roles, cycles, and excessive depth."""
-    return RoleGraph(roles, catalogue=catalogue, max_depth=max_depth).expand(key)
+    def leaves(self, key: str) -> tuple[str, ...]:
+        """The node names this role grants after inheritance and exclusions."""
+        expansion = self.expand(key)
+        nodes = {node.name for pattern in expansion.includes for node in self._catalogue.expand(pattern)}
+        return tuple(sorted(nodes - expansion.excluded))
 
 
 def rules_from_role(

@@ -48,7 +48,6 @@ from squid.core.permissions.domain import (
     Pattern,
     RoleGraph,
     RoleGraphError,
-    expand_role,
 )
 from squid.core.permissions.domain.catalogue import (
     PERM_GRANT_GLOBAL,
@@ -69,6 +68,7 @@ from squid.core.permissions.domain.models import (
     GuildListFilters,
     PatternMode,
     PermissionSubjectFilters,
+    RoleListSort,
     RolePermissionSubject,
 )
 from squid.core.permissions.models import (
@@ -391,13 +391,13 @@ class PermissionAdministrationService:
             specs[parent_key], includes_roles=(*specs[parent_key].includes_roles, str(included.id))
         )
         try:
-            RoleGraph(specs, catalogue=self._catalogue)
+            graph = RoleGraph(specs, catalogue=self._catalogue)
         except RoleGraphError as error:
             raise ValidationError(str(error)) from error
         # Including a role gives it to every holder, so it takes the same rank and
         # capabilities as assigning it.
         self._require_rank(actor, included)
-        self._require_authority(actor, self.resolved_leaves(included, roles))
+        self._require_authority(actor, graph.leaves(str(included.id)))
 
     async def check_assignment(
         self,
@@ -731,18 +731,33 @@ class PermissionAdministrationService:
 
     # ---- Permission roles ----------------------------------------------
 
-    async def role_access(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[RoleAccess, ...]:
-        """Describe each role visible from the selected guilds, highest rank first."""
+    async def role_access(
+        self,
+        *,
+        filters: GuildListFilters = ALL_GUILDS,
+        role_id: int | None = None,
+        sort: RoleListSort = RoleListSort.HIGHEST_RANK,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 50,
+    ) -> Page[RoleAccess]:
+        """Resolve the whole graph once, describing just the roles on this page."""
         async with self._read() as uow:
             actor = await self._resolve_actor(uow, self._actor)
             roles = await uow.permission_admin.list_roles()
+        visible = [
+            role
+            for role in roles
+            if (role_id is None or role.id == role_id)
+            and (not filters.guild_ids or role.guild_id is None or role.guild_id in filters.guild_ids)
+        ]
+        page = sort.page(visible, selector=selector, page_size=page_size)
         specs = PermissionRuleSnapshot.role_specs(roles)
+        graph = RoleGraph(specs, catalogue=self._catalogue)
         found: list[RoleAccess] = []
-        for role in sorted(roles, key=lambda role: (-role.rank, role.slug)):
-            if filters.guild_ids and role.guild_id is not None and role.guild_id not in filters.guild_ids:
-                continue
-            permissions = self.resolved_leaves(role, roles)
-            spec = specs[str(role.id)]
+        for role in page.items:
+            key = str(role.id)
+            permissions = graph.leaves(key)
+            spec = specs[key]
             found.append(
                 RoleAccess(
                     role,
@@ -753,7 +768,7 @@ class PermissionAdministrationService:
                     can_assign=_permitted(partial(self._require_assignable, actor, role, permissions, None)),
                 )
             )
-        return tuple(found)
+        return page.with_items(found)
 
     async def roles(self, *, filters: GuildListFilters = ALL_GUILDS) -> tuple[PermissionRole, ...]:
         """Every role visible from one guild, highest rank first."""
@@ -772,12 +787,7 @@ class PermissionAdministrationService:
     def resolved_leaves(self, role: PermissionRole, roles: Sequence[PermissionRole]) -> tuple[str, ...]:
         """The node names a role actually confers, composition and subtraction applied."""
         specs = PermissionRuleSnapshot.role_specs(roles)
-        catalogue = self._permissions.catalogue
-        expansion = expand_role(str(role.id), specs, catalogue=catalogue)
-        leaves: set[str] = set()
-        for pattern in expansion.includes:
-            leaves.update(node.name for node in catalogue.expand(pattern))
-        return tuple(sorted(leaves - expansion.excluded))
+        return RoleGraph(specs, catalogue=self._catalogue).leaves(str(role.id))
 
     def _is_delegable_by_guild_admin(self, pattern: str) -> bool:
         """Return whether a valid pattern selects only guild-scoped catalogue nodes.

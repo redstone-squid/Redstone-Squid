@@ -11,18 +11,16 @@ from squid.core.permissions.domain import (
     CatalogueError,
     Default,
     NodeScope,
+    RoleGraph,
     RoleSpec,
     UnknownPermissionNodeError,
-    expand_role,
 )
 
 
 def builtin_leaves(key: str) -> frozenset[str]:
     """The node names a built-in role resolves to right now."""
     roles = {role.key: RoleSpec(role.key, role.includes, role.excludes) for role in BUILTIN_ROLES}
-    expansion = expand_role(key, roles)
-    reached = {node.name for pattern in expansion.includes for node in CATALOGUE.expand(pattern)}
-    return frozenset(reached - expansion.excluded)
+    return frozenset(RoleGraph(roles).leaves(key))
 
 
 def test_unknown_nodes_raise_rather_than_deny() -> None:
