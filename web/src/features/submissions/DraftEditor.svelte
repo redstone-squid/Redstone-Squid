@@ -524,7 +524,7 @@
             labels={{
               idle: m.draftSaveSaved(),
               dirty: m.draftSaveDirty(),
-              saving: m.draftSaveSaving(),
+              saving: m.commonSaving(),
               saved: m.draftSaveSaved(),
               offline: m.draftSaveOffline(),
               error: m.draftSaveError(),

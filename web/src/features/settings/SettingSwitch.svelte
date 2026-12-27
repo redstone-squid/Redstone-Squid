@@ -87,7 +87,7 @@
         labels={{
           idle: "",
           dirty: "",
-          saving: m.settingsSaving(),
+          saving: m.commonSaving(),
           saved: m.settingsSaved(),
           offline: m.errorOffline(),
           error: m.errorGeneric(),

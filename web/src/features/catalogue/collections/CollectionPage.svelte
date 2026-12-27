@@ -76,7 +76,8 @@
   let failure = $derived(props.failure);
   let removed = $derived(props.removed);
   let sessionEnded = $state(false);
-  let pending = Promise.resolve();
+  let pending: Promise<void> | undefined;
+  let finishing = $state(false);
   // False in the server's HTML, so the forms post until the island takes over.
   let live = $state(false);
   onMount(() => {
@@ -182,16 +183,30 @@
 
   function run(work: () => Promise<unknown>) {
     // A note can autosave just before another edit. Each write needs the preceding ETag.
-    pending = pending.then(async () => {
-      if (sessionEnded) return;
-      failure = null;
+    const operation = (pending ?? Promise.resolve()).then(async () => {
       try {
+        if (sessionEnded) return;
+        failure = null;
         await work();
       } catch (caught) {
         const error = ApiError.from(caught);
         sessionEnded = error.status === 401;
         failure = sessionEnded ? m.errorSignedOut() : errorMessage(error);
+      } finally {
+        if (pending === operation) pending = undefined;
       }
+    });
+    pending = operation;
+  }
+
+  // Clicking Done blurs the note field and starts its save just before the click arrives.
+  function finish(event: MouseEvent) {
+    if (!pending || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    finishing = true;
+    void pending.then(() => {
+      finishing = false;
+      if (!pending && !failure) location.assign(route.href());
     });
   }
 
@@ -309,7 +324,14 @@
     {/snippet}
     {#snippet actions()}
       {#if editing}
-        <Button href={route.href()} variant="primary" icon={Check}>{m.collectionDone()}</Button>
+        <Button
+          href={route.href()}
+          variant="primary"
+          icon={Check}
+          onclick={finish}
+          pending={finishing}
+          pendingLabel={m.commonSaving()}>{m.collectionDone()}</Button
+        >
       {:else if owned}
         <Button
           href={route.href({ query: { edit: "1" } })}

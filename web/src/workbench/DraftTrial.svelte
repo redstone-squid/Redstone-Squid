@@ -155,7 +155,7 @@
   <Layout pattern="cluster">
     <Button type="submit" variant="primary" disabled={!ready || busy}
       >{(phase === "saving"
-        ? m.trialSaving
+        ? m.commonSaving
         : phase === "error"
           ? m.trialRetry
           : m.workbenchSaveDraft)()}</Button

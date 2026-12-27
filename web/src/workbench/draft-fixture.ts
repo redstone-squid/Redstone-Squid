@@ -19,7 +19,7 @@ export type DraftPhase = "idle" | "saving" | "saved" | "uploading" | "error";
 
 const phaseMessages = {
   idle: { tone: "info", message: m.trialReady },
-  saving: { tone: "info", message: m.trialSaving },
+  saving: { tone: "info", message: m.commonSaving },
   saved: { tone: "success", message: m.trialSaved },
   uploading: { tone: "info", message: m.trialUploading },
   error: { tone: "warning", message: m.trialFailed },
