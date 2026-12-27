@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CreditedNameSummary } from "@/generated/types.gen";
+  import type { CreditedNameSummary, SavedFilterDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages-catalogue.gen";
   import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
@@ -10,6 +10,13 @@
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
   import BuildTable from "@/features/catalogue/builds/BuildTable.svelte";
   import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
+  import { formatList } from "@/locales/format";
+  import AddToCollection from "@/features/catalogue/collections/AddToCollection.svelte";
+  import MyCollections from "@/features/catalogue/collections/MyCollections.svelte";
+  import SavedFilterList from "@/features/catalogue/filters/SavedFilterList.svelte";
+  import SavedFilters from "@/features/catalogue/filters/SavedFilters.svelte";
+  import { buildsFilter, recordsFilter } from "@/features/catalogue/filters/saved-filters";
+  import { readRecordsState } from "@/features/catalogue/records/records-route";
   import { readBuildsState } from "@/features/catalogue/builds/builds-route";
   import CreditedName from "@/features/catalogue/creators/CreditedName.svelte";
   import BuildOverview from "@/features/catalogue/builds/BuildOverview.svelte";
@@ -25,6 +32,7 @@
   import RecordTable from "@/features/catalogue/records/RecordTable.svelte";
   import SchematicViewer from "@/features/catalogue/builds/SchematicViewer.svelte";
   import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
+  import Notice from "@/ui/feedback/Notice.svelte";
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
@@ -32,6 +40,7 @@
     buildFixtures,
     buildScenarios,
     buildVersionScenarios,
+    collectionFixtures,
     creatorFixtures,
     recordDetailScenarios,
     recordPerCriterion,
@@ -63,6 +72,28 @@
   const buildPages = buildDetailScenarios();
   const versions = buildVersionScenarios();
   const creator = creatorFixtures();
+  const collections = collectionFixtures();
+  const doors = buildsFilter(readBuildsState(new URLSearchParams("kind=door&sort=title")));
+  const fastestDoors = recordsFilter(
+    readRecordsState("Java", new URLSearchParams("opening=3x3&criterion=fastest")),
+  );
+  const saved: SavedFilterDetail[] = [
+    { id: "doors", name: m.storyDoorBuilds(), filter: doors, is_default: true },
+    { id: "fastest", name: m.storyFastest33PistonDoor(), filter: fastestDoors, is_default: false },
+  ];
+  let selection = $state<string | null>(null);
+  function showSelection(event: SubmitEvent) {
+    if (!(event.target instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const data = new FormData(event.target);
+    const chosen = new Set(data.getAll("collection"));
+    const titles = collections.filter((item) => chosen.has(item.id)).map((item) => item.title);
+    const title = String(data.get("title") ?? "").trim();
+    if (title !== "") titles.push(title);
+    selection = titles.length
+      ? m.storyCollectionsChosen({ titles: formatList(titles) })
+      : m.storyNoCollectionsChosen();
+  }
   const holderHistory = details.single.history ?? [];
   const [fastest] = recordPerCriterion().slice(3);
   // Whole pages sit in a frame, so their page headers read as part of the specimen.
@@ -480,4 +511,51 @@
     previewUrl="/fixtures/copper-door.svg"
     resourcePackUrl="/v1/schematic-resource-pack"
   />
+</Story>
+
+<Story name="SavedFilters" source="features/catalogue/filters/SavedFilters.svelte">
+  <Variant label={m.savedFiltersDefaultBadge()}>
+    <SavedFilters current={doors} {saved} />
+  </Variant>
+  <Variant label={m.storyUnsaved()}>
+    <SavedFilters current={{ ...fastestDoors, opening: "5x5" }} {saved} />
+  </Variant>
+</Story>
+
+<Story name="SavedFilterList" source="features/catalogue/filters/SavedFilterList.svelte">
+  <div class={pageFrame}><SavedFilterList {saved} /></div>
+</Story>
+
+<Story name="MyCollections" source="features/catalogue/collections/MyCollections.svelte">
+  <Variant label={m.storySaved()}>
+    <div class={pageFrame}>
+      <MyCollections
+        collections={{ items: collections }}
+        favourites={{ items: buildFixtures(), total: 3 }}
+        pagination={{}}
+        failure={null}
+      />
+    </div>
+  </Variant>
+  <Variant label={m.storyEmpty()}>
+    <div class={pageFrame}>
+      <MyCollections
+        collections={{ items: [] }}
+        favourites={{ items: [], total: 0 }}
+        pagination={{}}
+        failure={null}
+      />
+    </div>
+  </Variant>
+</Story>
+
+<Story
+  name="AddToCollection"
+  source="features/catalogue/collections/AddToCollection.svelte"
+  description={m.workbenchDraftDescription()}
+>
+  <div class={pageFrame} role="presentation" onsubmit={showSelection}>
+    <AddToCollection {collections} back="#mycollections" failure={null} />
+  </div>
+  {#if selection}<Notice role="status">{selection}</Notice>{/if}
 </Story>

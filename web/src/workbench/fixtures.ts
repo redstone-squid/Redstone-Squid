@@ -5,6 +5,7 @@ import type {
   BuildDetail,
   BuildTitle,
   CandidateGap,
+  CollectionSummary,
   CompatibilityRun,
   CreatorStats,
   CreditedNameSummary,
@@ -79,6 +80,40 @@ export function buildFixtures(): PublicBuildSummary[] {
       dimensions: { width: 3, height: 5, depth: 8 },
       opening_time: null,
     }),
+  ];
+}
+
+/** The first build belongs to one shared collection and can be added to a private one. */
+export function collectionFixtures(): CollectionSummary[] {
+  const fields = {
+    revision: 1,
+    description: null,
+    owner: null,
+    updated_at: "2026-03-08T12:00:00Z",
+  };
+  return [
+    {
+      ...fields,
+      id: "00000000-0000-4000-8000-000000000001",
+      title: m.storyRecordsHeld(),
+      visibility: "unlisted",
+      entry_count: 3,
+      entry_id: "00000000-0000-4000-8000-000000000011",
+      thumbnails: [
+        image("/fixtures/copper-door.svg"),
+        image("/fixtures/iris-door.svg"),
+        image("/fixtures/slim-extender.svg"),
+      ],
+    },
+    {
+      ...fields,
+      id: "00000000-0000-4000-8000-000000000002",
+      title: m.storyDoorBuilds(),
+      visibility: "private",
+      entry_count: 1,
+      entry_id: null,
+      thumbnails: [image("/fixtures/iris-door.svg")],
+    },
   ];
 }
 
