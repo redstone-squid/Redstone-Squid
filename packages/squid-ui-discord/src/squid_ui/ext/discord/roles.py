@@ -44,8 +44,8 @@ class Cardinality:
         if type(self.minimum) is not int or self.minimum < 0:
             message = "Cardinality.minimum must be a non-negative integer"
             raise ValueError(message)
-        if self.maximum is not None and (type(self.maximum) is not int or self.maximum < 0):
-            message = "Cardinality.maximum must be a non-negative integer or None"
+        if self.maximum is not None and (type(self.maximum) is not int or self.maximum < 1):
+            message = "Cardinality.maximum must be a positive integer or None"
             raise ValueError(message)
         if self.maximum is not None and self.minimum > self.maximum:
             message = "Cardinality.minimum must not exceed maximum"
@@ -650,7 +650,11 @@ class RolePanel(Component[DiscordTarget, Any]):
                     return frozenset(selected), "The selection contains a role outside this category."
                 selected.append(role_id)
             candidate = frozenset(selected)
+            if not category.cardinality.minimum <= len(candidate) <= maximum:
+                return candidate, "The selection does not satisfy this category's cardinality."
         else:
+            # One press changes one role, so it may leave a member who starts outside the limits
+            # still outside them, as long as it moves towards them.
             assert toggle_role_id is not None
             if toggle_role_id not in role_ids:
                 return frozenset({toggle_role_id}), "The requested role is outside this category."
@@ -664,9 +668,6 @@ class RolePanel(Component[DiscordTarget, Any]):
                 return current, "This category is already at its role limit."
             else:
                 candidate = current | {toggle_role_id}
-
-        if not category.cardinality.minimum <= len(candidate) <= maximum:
-            return candidate, "The selection does not satisfy this category's cardinality."
         return candidate, None
 
     async def _notice(self, interaction: discord.Interaction[Any], result: RoleTransitionResult) -> None:
