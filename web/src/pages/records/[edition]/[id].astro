@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
 import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
@@ -18,11 +19,9 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
 import { uniq } from "es-toolkit";
-import { ApiError } from "@/api-client/api-error";
 
 // The sole holder's favourite toggle posts here. The parameter is the record ID, optionally followed by a slug of its name.
-const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
-if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const id = pathId(Astro.params.id, { slug: true });
 // The scope is all-time unless `version` names a release or an alias such as up_to_date.
 const { version } = recordDetail.read(Astro.url);
 const record = await load(

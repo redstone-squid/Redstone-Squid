@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import {
   readEdition,
   recordDetailRoute,
@@ -9,9 +10,8 @@ import { ApiError } from "@/api-client/api-error";
 // Release results used to have their own pages. The records list and the record page now
 // serve any release, so old links go there with their filters.
 const edition = readEdition(Astro.params.edition);
-const version = Number(Astro.params.version);
-if (edition === undefined || !Number.isInteger(version) || version < 1 || version > 32767)
-  throw new ApiError(404);
+const version = pathId(Astro.params.version);
+if (edition === undefined || version > 32767) throw new ApiError(404);
 const params = Astro.url.searchParams;
 const title = params.get("title");
 const location =

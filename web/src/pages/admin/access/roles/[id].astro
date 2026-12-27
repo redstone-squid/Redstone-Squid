@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import { ApiError } from "@/api-client/api-error";
 import AccessHistory from "@/features/access/AccessHistory.svelte";
 import { AccessDirectory } from "@/features/access/directory";
@@ -28,7 +29,7 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
 
 // A role: who has it, then what it allows. Built-in roles are defined in code.
-const id = Number(Astro.params.id);
+const id = pathId(Astro.params.id);
 const [access, rules] = await Promise.all([loadAccess(Astro), loadRules(Astro)]);
 const directory = new AccessDirectory(access.roles, access.servers, access.nodes);
 const role = directory.role(id);

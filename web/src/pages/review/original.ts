@@ -1,19 +1,23 @@
+import { originalFileRoute } from "@/navigation/review";
 import type { APIRoute } from "astro";
 import { catalogueIssueFile } from "@/generated/sdk.gen";
 import { requireSession } from "@/server/session";
 
 export const GET: APIRoute = async (context) => {
-  const params = context.url.searchParams;
-  const path = {
-    build_id: Number(params.get("build")),
-    index: Number(params.get("index")),
-    revision: Number(params.get("revision")),
-  };
-  if (!Object.values(path).every(Number.isSafeInteger)) return new Response(null, { status: 400 });
+  const { build, index, revision } = originalFileRoute.read(context.url);
+  if (
+    build === undefined ||
+    build < 1 ||
+    index === undefined ||
+    index < 0 ||
+    revision === undefined ||
+    revision < 0
+  )
+    return new Response(null, { status: 400 });
   const { response } = await catalogueIssueFile({
     client: context.locals.api,
     headers: { Cookie: requireSession(context) },
-    path,
+    path: { build_id: build, index, revision },
     parseAs: "stream",
   });
   if (!response?.ok) return new Response(null, { status: response?.status ?? 502 });

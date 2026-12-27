@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import { buildRoute, draftRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
@@ -16,8 +17,7 @@ import FormActions from "@/ui/forms/FormActions.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
-const id = Number(Astro.params.id);
-if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const id = pathId(Astro.params.id);
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const build = await load(buildsGet({ client, headers, path: { build_id: id } }));

@@ -20,11 +20,13 @@ export function oneOf<const Value extends string>(choices: readonly Value[]) {
   return scalar((value) => choices.find((choice) => choice === value));
 }
 
-export const integer = scalar((value) => {
+export function parseInteger(value: string | undefined): number | undefined {
   if (value === undefined || !/^-?\d+$/.test(value)) return undefined;
   const number = Number(value);
   return Number.isSafeInteger(number) ? number : undefined;
-});
+}
+
+export const integer = scalar(parseInteger);
 
 /** Read repeated keys in URL order. Empty controls contribute no value. */
 export function repeated(params: URLSearchParams, key: string): readonly string[] {

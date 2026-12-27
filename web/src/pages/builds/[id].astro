@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import { buildRoute } from "@/navigation/builds";
 import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
@@ -16,10 +17,8 @@ import { load } from "@/server/api";
 import { answerBuildPost } from "@/server/build-posts";
 import { isFavourite } from "@/server/favourites";
 import { signInHref } from "@/server/session";
-import { ApiError } from "@/api-client/api-error";
 
-const id = Number(Astro.params.id);
-if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const id = pathId(Astro.params.id);
 const client = Astro.locals.api;
 const route = buildRoute({ id });
 const posted = Astro.request.method === "POST" ? await answerBuildPost(Astro, id) : null;

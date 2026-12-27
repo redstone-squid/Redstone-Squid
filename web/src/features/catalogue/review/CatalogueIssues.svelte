@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { originalFileRoute } from "@/navigation/review";
   import type { CatalogueIssue } from "@/generated/types.gen";
   import { buildRoute, buildEditRoute } from "@/navigation/builds";
   import * as m from "@/locales/messages.gen";
@@ -81,7 +82,9 @@
     {#if issue.attachments.length > 0}
       <h3 class="font-semibold">{m.issueAttachments()} · {issue.attachments.length}</h3>
       {#each issue.attachments as file, i (i)}
-        {@const src = `/review/original?build=${issue.id}&index=${i}&revision=${issue.revision}`}
+        {@const src = originalFileRoute.href({
+          query: { build: issue.id, index: i, revision: issue.revision },
+        })}
         <Card
           ><Layout pattern="stack" gap="sm">
             <h4 class="font-medium wrap-anywhere">{file.filename}</h4>

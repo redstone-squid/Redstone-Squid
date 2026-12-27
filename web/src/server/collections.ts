@@ -1,3 +1,4 @@
+import { parseInteger } from "@/navigation/query";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
@@ -52,8 +53,8 @@ function settings(form: PostedForm) {
 /** A target a form or query names as `kind` and `id`, or null when it names none. */
 function readTarget(kind: string, id: string): Target | null {
   if (kind === "creator") return /^[\da-f-]{36}$/i.test(id) ? { kind, id } : null;
-  const number = Number(id);
-  if (!Number.isSafeInteger(number) || number < 1) return null;
+  const number = parseInteger(id);
+  if (number === undefined || number < 1) return null;
   return kind === "build" || kind === "record" || kind === "tag" ? { kind, id: number } : null;
 }
 
@@ -263,15 +264,22 @@ export async function loadAddToCollection(context: Context) {
     try {
       const changes = form.data.getAll("original").flatMap((value) => {
         if (typeof value !== "string") throw new ApiError(400);
-        const [collection_id, revision, entry] = value.split(":");
-        if (collection_id === undefined || revision === undefined || entry === undefined)
+        const [collection_id, rawRevision, entry, extra] = value.split(":");
+        const revision = parseInteger(rawRevision);
+        if (
+          !collection_id ||
+          revision === undefined ||
+          revision < 1 ||
+          entry === undefined ||
+          extra !== undefined
+        )
           throw new ApiError(400);
         return checked.has(collection_id) === Boolean(entry)
           ? []
           : [
               {
                 collection_id,
-                revision: Number(revision),
+                revision,
                 remove_entry_id: entry === "" ? null : entry,
               },
             ];

@@ -394,9 +394,7 @@ function buildChanges(
       ];
     }
     case "rank": {
-      const rank = Number(form.required("rank"));
-      if (!Number.isSafeInteger(rank)) throw new ApiError(400);
-      return [{ kind: "role_rank", role_id: form.id("role"), rank }];
+      return [{ kind: "role_rank", role_id: form.id("role"), rank: form.integer("rank") }];
     }
     case "delete-role": {
       return [{ kind: "role_delete", role_id: form.id("role") }];

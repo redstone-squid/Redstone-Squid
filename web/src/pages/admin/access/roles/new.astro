@@ -23,7 +23,6 @@ let failure: string | null = null;
 if (Astro.request.method === "POST") {
   form = await PostedForm.read(Astro.request);
   const name = form.required("name");
-  const rank = Number(form.required("rank"));
   const words = name
     .normalize("NFKD")
     .toLowerCase()
@@ -40,7 +39,7 @@ if (Astro.request.method === "POST") {
           // The API needs a Latin identifier, which a name such as "管理员" can't give.
           slug: words.length < 2 ? `role-${Date.now().toString(36)}` : words,
           description: form.optional("description"),
-          rank: Number.isSafeInteger(rank) ? rank : -1,
+          rank: form.integer("rank"),
         },
       }),
     );

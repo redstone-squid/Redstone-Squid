@@ -121,15 +121,15 @@ async function decide(
           path: { build_id: form.id("build_id") },
           body: {
             decision: action,
-            revision: Number(form.text("revision")),
-            index: Number(form.text("index")),
+            revision: form.integer("revision"),
+            index: form.integer("index"),
             reason: form.text("reason"),
             ...(action === "measurements"
               ? {
-                  width: form.id("width"),
-                  height: form.id("height"),
-                  depth: form.id("depth"),
-                  reported: form.text("reported") !== "" ? form.id("reported") : null,
+                  width: form.integer("width", 1),
+                  height: form.integer("height", 1),
+                  depth: form.integer("depth", 1),
+                  reported: form.text("reported") !== "" ? form.integer("reported", 1) : null,
                 }
               : {}),
           },
@@ -190,12 +190,11 @@ async function decide(
       return 0;
     }
     case "tag-reassign": {
-      const choices = form.data.getAll("build_id").flatMap((key) => {
-        if (typeof key !== "string") throw new ApiError(400);
-        const build_id = Number(key);
-        const tags = form.data.getAll(`targets-${key}`).map(Number);
-        if (form.data.has(`remove-${key}`) && tags.length > 0) throw new ApiError(400);
-        return tags.length > 0 || form.data.has(`remove-${key}`) ? [{ build_id, tags }] : [];
+      const choices = form.ids("build_id").flatMap((build_id) => {
+        const tags = form.ids(`targets-${build_id}`);
+        const remove = form.data.has(`remove-${build_id}`);
+        if (remove && tags.length > 0) throw new ApiError(400);
+        return tags.length > 0 || remove ? [{ build_id, tags }] : [];
       });
       await load(
         tagReviewReassign({

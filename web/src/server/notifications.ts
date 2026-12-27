@@ -1,3 +1,4 @@
+import { parseInteger } from "@/navigation/query";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
@@ -121,9 +122,9 @@ async function write(context: Context, form: PostedForm): Promise<void> {
 export async function openNotification(context: Context, value: string | undefined) {
   requireSession(context);
   const destination = returnPath(openNotificationRoute.read(context.url).to);
-  const id = Number(value);
+  const id = parseInteger(value);
   const headers = writeHeaders(context);
-  if (Number.isSafeInteger(id) && id > 0 && headers !== undefined) {
+  if (id !== undefined && id > 0 && headers !== undefined) {
     const result = await notificationInboxMarkRead({
       client: context.locals.api,
       headers,

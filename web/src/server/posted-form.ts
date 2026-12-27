@@ -1,3 +1,4 @@
+import { parseInteger } from "@/navigation/query";
 import { ApiError } from "@/api-client/api-error";
 
 /** A submitted form's fields. A field a page's own form would always send fails as a 400. */
@@ -27,11 +28,23 @@ export class PostedForm {
     return value;
   }
 
-  /** A positive integer field. */
-  id(name: string): number {
-    const value = Number(this.text(name));
-    if (!Number.isSafeInteger(value) || value <= 0) throw new ApiError(400);
+  /** A required whole number. Indices and revisions can start at zero. */
+  integer(name: string, minimum = 0): number {
+    const value = parseInteger(this.text(name));
+    if (value === undefined || value < minimum) throw new ApiError(400);
     return value;
+  }
+
+  id(name: string): number {
+    return this.integer(name, 1);
+  }
+
+  ids(name: string): number[] {
+    return this.data.getAll(name).map((field) => {
+      const value = typeof field === "string" ? parseInteger(field.trim()) : undefined;
+      if (value === undefined || value < 1) throw new ApiError(400);
+      return value;
+    });
   }
 
   /** Whether a checkbox without a value of its own was checked. */

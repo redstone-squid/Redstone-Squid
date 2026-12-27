@@ -1,4 +1,5 @@
 ---
+import { pathId } from "@/server/path-id";
 import { buildRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
@@ -23,8 +24,7 @@ import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
 // The build page's Report link opens this form. A report is filed only by its POST.
-const id = Number(Astro.params.id);
-if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const id = pathId(Astro.params.id);
 const client = Astro.locals.api;
 // Signed-out visitors may report when this deployment has a human check; otherwise sign in.
 const siteKey = Astro.locals.session?.user ? null : Astro.locals.config.turnstileSiteKey;

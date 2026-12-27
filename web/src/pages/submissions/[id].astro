@@ -78,7 +78,7 @@ if (Astro.request.method === "POST") {
           path: { submission_id: row.id },
           body: {
             decision,
-            revision: Number(form.text("revision")),
+            revision: form.integer("revision"),
             reasons: reasons.map((code) =>
               fields[code]?.length ? { code, fields: fields[code] } : { code },
             ),
@@ -117,8 +117,7 @@ if (Astro.request.method === "POST") {
       failure.conversation = { message: refused(caught), kind, signed, text: form.text("body") };
     }
   } else {
-    if (!votePath || Number(form.text("vote_session_id")) !== detail.vote_session_id)
-      throw new ApiError(409);
+    if (!votePath || form.id("vote_session_id") !== detail.vote_session_id) throw new ApiError(409);
     const option = form.data.get("option");
     if (typeof option !== "string") throw new ApiError(400);
     if (option)

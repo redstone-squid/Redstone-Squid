@@ -30,6 +30,12 @@ export const reviewRoute = defineRoute("/review", {
   failed: integer,
 });
 
+export const originalFileRoute = defineRoute("/review/original", {
+  build: integer,
+  index: integer,
+  revision: integer,
+});
+
 export type ReviewState = {
   /** Null when the URL names no queue, so the page opens the first one with work. */
   tab: ReviewTab | null;

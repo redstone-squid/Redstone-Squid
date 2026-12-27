@@ -1,6 +1,6 @@
 ---
+import { pathId } from "@/server/path-id";
 import { draftRoute } from "@/navigation/builds";
-import { ApiError } from "@/api-client/api-error";
 import DraftEditor from "@/features/submissions/DraftEditor.svelte";
 import { WEB_CAPABILITIES } from "@/features/submissions/draft-form";
 import { submissionDraftOpenEdit } from "@/generated/sdk.gen";
@@ -14,8 +14,7 @@ import { loadDraftEditor } from "@/pages/drafts/_editor";
 
 // The build page's Edit button leads here. A saved edit draft of the build opens at its own
 // address; otherwise the editor starts from the build and saves a draft on the first change.
-const id = Number(Astro.params.id);
-if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const id = pathId(Astro.params.id);
 const client = Astro.locals.api;
 const headers = { Cookie: requireSession(Astro) };
 const opened = await load(
