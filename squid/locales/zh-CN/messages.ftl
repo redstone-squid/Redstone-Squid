@@ -2686,6 +2686,8 @@ widgets-collection-too-many =
         [one] 保存不超过{ NUMBER($maximum) }条目。
        *[other] 保存不超过{ NUMBER($maximum) }条目。
     }
+widgets-collection-duplicate = 此条目已添加。
+widgets-collection-incomplete = 请填写更多信息以添加此条目。
 widgets-multi-choice-empty = 暂无可用选项。
 widgets-multi-choice-exclusive = { $group_label } 与其他互斥组不能同时选择。
 widgets-multi-choice-limit = 请先取消一项选择，再选择其他选项。

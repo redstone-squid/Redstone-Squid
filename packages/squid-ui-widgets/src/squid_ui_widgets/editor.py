@@ -480,7 +480,7 @@ class Editor[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         machine = section.machine
         if slot is None or not isinstance(machine, FormPresentingMachine):
             return None
-        if isinstance(machine, MultiChoice | Editor):
+        if isinstance(machine, MultiChoice | CollectionEditor | Editor):
             return machine.form_for(section.state_of(slot), nested_action, chrome=chrome)
         return machine.form_for(section.state_of(slot), nested_action)
 

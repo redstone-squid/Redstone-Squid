@@ -6592,6 +6592,10 @@ welcome-relay-greeting = Welcome, { $member }!
 
 widgets-agreement-participant = { $mark } { $display }
 
+widgets-collection-duplicate = This entry has already been added.
+
+widgets-collection-incomplete = Fill in more details to add this entry.
+
 widgets-collection-too-few =
     { NUMBER($minimum) ->
         [one] Add at least { NUMBER($minimum) } entry.

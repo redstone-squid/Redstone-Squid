@@ -241,6 +241,8 @@ CHROME = ui.chrome.Chrome(
     agreement_participant=_agreement_participant,
     collection_too_few=_collection_too_few,
     collection_too_many=_collection_too_many,
+    collection_duplicate=tr(t"widgets-collection-duplicate = This entry has already been added."),
+    collection_incomplete=tr(t"widgets-collection-incomplete = Fill in more details to add this entry."),
     multi_choice_select_options=tr(t"widgets-multi-choice-select-options = Select options"),
     multi_choice_too_few=_multi_choice_too_few,
     multi_choice_too_many=_multi_choice_too_many,

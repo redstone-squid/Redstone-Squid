@@ -1,9 +1,10 @@
 """Add, edit, remove, and reorder records through forms and selection controls."""
 
-from collections.abc import Awaitable, Callable, Container, Iterable
+from collections.abc import Awaitable, Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import cached_property
+from inspect import isawaitable
 from itertools import chain
 from types import MappingProxyType
 from typing import Any, Literal
@@ -14,7 +15,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, paragraph, stack, status
-from squid_ui.interactions.forms import Form, FormLike, FormSpec
+from squid_ui.interactions.forms import Form, FormError, FormIssue, FormLike, FormSpec
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionWindow
@@ -300,16 +301,35 @@ class CollectionEditor:
             return replace(state, entries=_Entries(entries), page=target // self.window_size)
         return state
 
-    def form_for(self, state: CollectionState, action: str) -> FormSpec[Any] | None:
+    def form_for(self, state: CollectionState, action: str, *, chrome: Chrome = default_chrome) -> FormSpec[Any] | None:
         """Return the create or edit form available for `action`."""
         if action == _Action.ADD:
             if self.maximum is not None and len(state.entries) >= self.maximum:
                 return None
-            return self.create
+            return self._create_form(state, chrome)
         index = state.selected_index
         if index is None or action != state.entry_action("edit"):
             return None
         return self._edit_form(state.entries[index])
+
+    def _create_form(self, state: CollectionState, chrome: Chrome) -> FormSpec[Any]:
+        """Reject a new entry whose identity is empty or already used."""
+        identity, validator = self.identity, self.create.validator
+        if identity is None:
+            return self.create
+
+        async def validate(values: Mapping[str, object]) -> Iterable[FormIssue]:
+            if validator is not None:
+                validated = validator(values)
+                issues = tuple(await validated if isawaitable(validated) else validated)
+                if issues:
+                    return issues
+            key = identity(values)
+            if key == "":
+                return (FormError(chrome.collection_incomplete),)
+            return (FormError(chrome.collection_duplicate),) if key in state._positions else ()
+
+        return replace(self.create, validator=validate)
 
     def _edit_form(self, entry: CollectionEntry) -> FormSpec[Any]:
         values = self._mapping(entry)
@@ -341,7 +361,7 @@ class CollectionEditor:
             if window.choices
             else None
         )
-        add_form = self.form_for(state, _Action.ADD)
+        add_form = self.form_for(state, _Action.ADD, chrome=controls.chrome)
         bound = state._entry_actions
         edit_action = bound["edit"]
         edit_form = self._edit_form(state.entries[selected_index]) if selected_index is not None else None

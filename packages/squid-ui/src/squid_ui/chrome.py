@@ -319,6 +319,8 @@ class Chrome:
     agreement_participant: Callable[[str, TextLike], TextLike] = _default_agreement_participant
     collection_too_few: Callable[[int], TextLike] = _default_collection_too_few
     collection_too_many: Callable[[int], TextLike] = _default_collection_too_many
+    collection_duplicate: TextLike = "This entry has already been added."
+    collection_incomplete: TextLike = "Fill in more details to add this entry."
     multi_choice_select_options: TextLike = "Select options"
     multi_choice_too_few: Callable[[int], TextLike] = _default_multi_choice_too_few
     multi_choice_too_many: Callable[[int], TextLike] = _default_multi_choice_too_many
