@@ -40,7 +40,6 @@ const collection: CollectionDetail = {
 };
 const page = {
   collection,
-  owned: false,
   editing: false,
   confirmingDelete: false,
   failure: null,
@@ -63,7 +62,6 @@ it("limits moves at each end and keeps the original note editable", () => {
   render(CollectionPage, {
     ...page,
     collection: { ...collection, owned: true },
-    owned: true,
     editing: true,
   });
   expect(screen.getByRole("button", { name: m.collectionMoveUp({ title: "Red" }) })).toBeDisabled();
@@ -95,7 +93,6 @@ it("lets the owner undo removal of the final item while showing the empty collec
       entries: [],
       entry_count: 0,
     },
-    owned: true,
     editing: true,
     removed: { target: { kind: "tag", id: 5 }, note: null, title: "Spiral", before: null },
   });

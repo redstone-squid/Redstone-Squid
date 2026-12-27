@@ -52,7 +52,6 @@
    */
   type Props = {
     collection: CollectionDetail;
-    owned: boolean;
     editing: boolean;
     confirmingDelete: boolean;
     failure: string | null;
@@ -66,10 +65,12 @@
     apiBaseUrl?: string;
   };
   let props: Props = $props();
-  const { owned, editing, confirmingDelete, share } = $derived(props);
 
   // The props seed the page; once hydrated, each write's response replaces them.
   let collection = $derived(props.collection);
+  const owned = $derived(collection.owned);
+  const editing = $derived(owned && props.editing);
+  const entryIds = $derived(collection.entries.map(({ id }) => id));
   // Proxies can rewrite the response ETag when compressing the collection.
   const etag = $derived(`"collection-${collection.id}-r${collection.revision}"`);
   let failure = $derived(props.failure);
@@ -136,25 +137,16 @@
         return;
       }
       case "remove": {
-        const index = collection.entries.findIndex((entry) => entry.id === entry_id);
-        const note = collection.entries[index]?.note ?? null;
-        const before = collection.entries[index + 1]?.id ?? null;
+        const index = entryIds.indexOf(entry_id);
+        const entry = collection.entries[index];
+        if (!entry) return;
+        const before = entryIds[index + 1] ?? null;
         await send((headers) =>
           collectionsEntriesRemove({ client, headers, path: { ...path, entry_id } }),
         );
-        const kind = text("kind");
-        const id = text("target");
-        let target: CatalogueTarget | CreatorTarget | null = null;
-        if (kind === "creator") target = { kind, id };
-        else if (kind === "build" || kind === "record" || kind === "tag")
-          target = { kind, id: Number(id) };
-        if (target !== null)
-          removed = {
-            target,
-            note,
-            title: text("title"),
-            before,
-          };
+        removed = entry.target
+          ? { target: entry.target, note: entry.note, title: text("title"), before }
+          : null;
         return;
       }
       case "restore": {
@@ -211,7 +203,7 @@
     event.preventDefault();
     const { submitter } = event;
     run(async () => {
-      const before = collection.entries.map(({ id }) => id);
+      const before = entryIds;
       try {
         await apply(data);
       } finally {
@@ -234,14 +226,11 @@
       next?.focus();
       return;
     }
-    const after = collection.entries.map(({ id }) => id);
-    // The entry now missing, or the one Undo brought back.
-    const changed =
-      after.length < before.length
-        ? before.findIndex((id) => !after.includes(id))
-        : after.findIndex((id) => !before.includes(id));
+    // Removing or restoring one entry shifts the rest by one place.
+    const longer = before.length > entryIds.length ? before : entryIds;
+    const changed = longer.findIndex((_, index) => before[index] !== entryIds[index]);
     focusAfterRemoval(
-      after.map((id) => document.querySelector<HTMLElement>(`#entry-${id} button[value=remove]`)),
+      [...document.querySelectorAll<HTMLElement>('[id^="entry-"] button[value="remove"]')],
       changed,
       document.querySelector("h1"),
     );
@@ -284,11 +273,11 @@
     dragged = null;
     if (moving === null || over === null || over === moving) return;
     event.preventDefault();
-    run(() => {
-      const ids = collection.entries.map((entry) => entry.id);
-      const before =
-        ids.indexOf(moving) < ids.indexOf(over) ? (ids[ids.indexOf(over) + 1] ?? null) : over;
-      return moveEntry(moving, before);
+    run(async () => {
+      const from = entryIds.indexOf(moving);
+      const to = entryIds.indexOf(over);
+      if (from < 0 || to < 0) return;
+      await moveEntry(moving, from < to ? (entryIds[to + 1] ?? null) : over);
     });
   }
 </script>
@@ -319,7 +308,7 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      {#if owned && editing}
+      {#if editing}
         <Button href={route.href()} variant="primary" icon={Check}>{m.collectionDone()}</Button>
       {:else if owned}
         <Button
@@ -329,8 +318,8 @@
           data-hotkey="e">{m.collectionEdit()}</Button
         >
       {/if}
-      {#if collection.visibility !== "private"}{@render share?.()}{/if}
-      {#if owned && editing}
+      {#if collection.visibility !== "private"}{@render props.share?.()}{/if}
+      {#if editing}
         <Button
           href={route.href({ query: { edit: "1", confirm: "delete" } })}
           variant="quiet"
@@ -355,7 +344,7 @@
     </Notice>
   {/if}
 
-  {#if confirmingDelete}
+  {#if owned && props.confirmingDelete}
     <Notice
       tone="danger"
       role="alert"
@@ -435,15 +424,14 @@
     >
       <List as="ol" label={collection.title}>
         {#each collection.entries as entry, index (entry.id)}
-          {@const ids = collection.entries.map((other) => other.id)}
           <CollectionEntry
             {entry}
             edit={editing
               ? {
                   etag,
-                  up: index > 0 ? ids[index - 1] : undefined,
-                  down: index < ids.length - 1 ? (ids[index + 2] ?? "end") : undefined,
-                  next: ids[index + 1] ?? null,
+                  up: entryIds[index - 1],
+                  down: index < entryIds.length - 1 ? (entryIds[index + 2] ?? "end") : undefined,
+                  next: entryIds[index + 1] ?? null,
                   draggable: live,
                 }
               : undefined}

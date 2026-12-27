@@ -15,13 +15,19 @@ if (page instanceof Response) return page;
 if (page.failure) Astro.response.status = page.failure.status;
 const props = {
   collection: page.collection,
-  owned: page.owned,
   editing: page.editing,
   confirmingDelete: page.confirmingDelete,
   failure: page.failure?.message ?? null,
   removed: page.removed,
 };
 const link = new URL(localizePath(collectionRoute({ id }).path), Astro.locals.config.siteUrl).href;
+const share = {
+  value: link,
+  label: m.collectionShare(),
+  copiedLabel: m.collectionShareCopied(),
+  failedLabel: m.collectionShareFailed(),
+  size: "md" as const,
+};
 ---
 
 <CatalogueLayout
@@ -34,27 +40,11 @@ const link = new URL(localizePath(collectionRoute({ id }).path), Astro.locals.co
     // Only the owner's edit mode hydrates the page; readers get the copy button alone.
     page.editing ? (
       <CollectionPage client:load {...props} apiBaseUrl={Astro.locals.config.apiBaseUrl}>
-        <CopyButton
-          slot="share"
-          client:visible
-          value={link}
-          label={m.collectionShare()}
-          copiedLabel={m.collectionShareCopied()}
-          failedLabel={m.collectionShareFailed()}
-          size="md"
-        />
+        <CopyButton slot="share" client:visible {...share} />
       </CollectionPage>
     ) : (
       <CollectionPage {...props}>
-        <CopyButton
-          slot="share"
-          client:visible
-          value={link}
-          label={m.collectionShare()}
-          copiedLabel={m.collectionShareCopied()}
-          failedLabel={m.collectionShareFailed()}
-          size="md"
-        />
+        <CopyButton slot="share" client:visible {...share} />
       </CollectionPage>
     )
   }
