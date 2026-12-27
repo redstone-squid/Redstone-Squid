@@ -111,6 +111,8 @@ class DiscordFrontend:
             durable_message = await self._normal_message(message)
         except discord.NotFound:
             return NotDurable("Discord no longer has the delivered message")
+        except discord.Forbidden:
+            return NotDurable("Discord denied access to the delivered message")
 
         handle = handle_for(durable_message)
         await message_root.adopt_handle(handle)
