@@ -267,7 +267,8 @@ export async function loadAddToCollection(context: Context) {
         const [collection_id, rawRevision, entry, extra] = value.split(":");
         const revision = parseInteger(rawRevision);
         if (
-          !collection_id ||
+          collection_id === undefined ||
+          collection_id === "" ||
           revision === undefined ||
           revision < 1 ||
           entry === undefined ||
