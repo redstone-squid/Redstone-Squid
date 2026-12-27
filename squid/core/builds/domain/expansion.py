@@ -6,6 +6,7 @@ alternative constructions or phases; their overlap is not resolved at ingestion.
 """
 
 import re
+from collections.abc import Iterable
 from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -107,11 +108,14 @@ class ExpansionBranchFacts(ExpansionFact):
         axes = (self.opening_width, self.opening_height, self.opening_depth)
         if not any(axes):
             return None
-        shown = axes[:2] if self.opening_depth in (None, "1") else axes
-        return " \N{MULTIPLICATION SIGN} ".join(
-            "?" if axis is None else f"({axis})" if re.search(r".[-+−*/]", axis) else axis  # noqa: RUF001
-            for axis in shown
-        )
+        return _product(axes[:2] if self.opening_depth in (None, "1") else axes)
+
+    def volume_formula(self) -> str | None:
+        """The stated volume, or else the physical dimensions as a product when all three are stated."""
+        dimensions = self.reported_build_dimensions()
+        if dimensions is not None and None not in (axes := (dimensions.width, dimensions.height, dimensions.depth)):
+            return self.volume if self.build_dimensions and self.volume else _product(map(str, axes))
+        return self.volume if dimensions is None or self.build_dimensions else None
 
     def reported_build_dimensions(self) -> ExpansionBuildDimensions | None:
         """Read older branches whose evidence labels a dimension triple as Size."""
@@ -129,6 +133,18 @@ class ExpansionBranchFacts(ExpansionFact):
             return None
         axes = [int(value) if value.isdigit() else value for value in match.groups()]
         return ExpansionBuildDimensions(width=axes[0], height=axes[1], depth=axes[2])
+
+
+def _product(axes: Iterable[str | None]) -> str:
+    """Join axes with multiplication signs, bracketing sums and products such as `2n+1` but not `ceil(n/2)`."""
+
+    def factor(axis: str) -> str:
+        bare = axis
+        while (outer := re.sub(r"\([^()]*\)", "", bare)) != bare:
+            bare = outer
+        return f"({axis})" if re.search(r".[-+−*/]", bare) else axis  # noqa: RUF001
+
+    return " \N{MULTIPLICATION SIGN} ".join("?" if axis is None else factor(axis) for axis in axes)
 
 
 class ExpansionCompletion(ExpansionFact):
