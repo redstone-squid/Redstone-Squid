@@ -54,13 +54,14 @@
 
 {#if href !== undefined}
   <a
-    href={disabled ? undefined : href}
-    role={disabled ? "link" : undefined}
-    aria-disabled={disabled ? "true" : undefined}
+    tabindex={pending && !disabled ? 0 : undefined}
+    href={disabled || pending ? undefined : href}
+    role={disabled || pending ? "link" : undefined}
+    aria-disabled={disabled || pending ? "true" : undefined}
     data-disabled={disabled ? "" : undefined}
     aria-label={name}
     rel={externalNote === undefined ? undefined : "noreferrer"}
-    onclick={onclick as HTMLAnchorAttributes["onclick"]}
+    onclick={disabled || pending ? undefined : (onclick as HTMLAnchorAttributes["onclick"])}
     {...rest as HTMLAnchorAttributes}>{@render content()}</a
   >
 {:else}

@@ -41,6 +41,7 @@
   <Variant label={m.storyPending()}>
     <div class="flex flex-wrap items-center gap-3">
       <Button variant="primary" pending pendingLabel={m.storySaving()}>{m.storySave()}</Button>
+      <Button href="#button" pending pendingLabel={m.storySaving()}>{m.collectionDone()}</Button>
       <Button
         icon={Plus}
         {pending}
