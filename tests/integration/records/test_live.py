@@ -38,6 +38,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, record_queries
 from tests.support.public_builds import public_builds
+from tests.support.releases import declared
 
 
 def document() -> DoorParameterization:
@@ -182,6 +183,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             orientation="Door",
             parameterization=document(),
             build_versions=[BuildVersion(version_id=version.id)],
+            release_declaration=declared("Java 1.21.0"),
         )
         fixed = Door(
             submitter_account_id=account.id,
@@ -193,6 +195,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             height=1,
             depth=1,
             build_versions=[BuildVersion(version_id=version.id)],
+            release_declaration=declared("Java 1.21.0"),
         )
         other_version = Door(
             submitter_account_id=account.id,
@@ -210,6 +213,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             orientation="Door",
             parameterization=DoorParameterization(raw_description="not reviewed"),
             build_versions=[BuildVersion(version_id=version.id)],
+            release_declaration=declared("Java 1.21.0"),
         )
         session.add_all([family, fixed, other_version, pending])
         await session.flush()

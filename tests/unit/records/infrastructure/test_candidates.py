@@ -22,7 +22,7 @@ from squid.core.tags.models import (
 def test_an_extender_competes_on_its_own_timings() -> None:
     extender = Extender(id=1, orientation="Upward", extension_length=3, extension_time=4, retraction_time=6)
 
-    candidate = extender_candidate(extender, versions=frozenset(), bedrock=frozenset())
+    candidate = extender_candidate(extender, versions=frozenset())
 
     assert candidate is not None
     assert candidate.candidate.timing_variants == (TimingVariant((6, 4, None, None)),)
@@ -43,7 +43,7 @@ def test_door_records_compare_in_newest_terms(convention: TimingConvention | Non
         visible_closing_time=20,
         closing_reset_time=-1,
     )
-    source = door_candidate(door, versions=frozenset(), bedrock=frozenset())
+    source = door_candidate(door, versions=frozenset())
     assert source.candidate.timing_variants == (TimingVariant((12 + offset, None, None, 20 + offset, None, -1)),)
     assert (door.normal_opening_time, door.visible_closing_time) == (12, 20)
 
@@ -66,7 +66,7 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
         build.width, build.height, build.depth = build.id, 4, 3
         if isinstance(build, Entrance):
             assert build.catalogue_name.inline == f"{build.door_width}x2 Pattern {pattern}"
-        candidate = pattern_candidate(build, versions=frozenset(), bedrock=frozenset())
+        candidate = pattern_candidate(build, versions=frozenset())
         assert candidate is not None
         return candidate
 
@@ -104,4 +104,4 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
             assert shared.category_text.catalogue_name.inline == "2x2 Pattern 12"
             assert results[RecordCriterion.FASTEST] == (2,)
             assert results[RecordCriterion.FRONTIER] == (1, 2)
-    assert pattern_candidate(Utility(id=4), versions=frozenset(), bedrock=frozenset()) is None
+    assert pattern_candidate(Utility(id=4), versions=frozenset()) is None

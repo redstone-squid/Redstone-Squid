@@ -46,6 +46,7 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
+from tests.support.releases import declared
 
 
 async def seed_door(sessions: async_sessionmaker[AsyncSession]) -> int:
@@ -116,6 +117,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         door = await session.get(Door, build_id)
         assert door is not None
         door.completion_at = Instant(completed)
+        door.release_declaration = declared(release.name)
         session.add(BuildVersion(build=door, version_id=release.id))
         await session.flush()
         await session.execute(select(func.refresh_build_compatibility(build_id)))

@@ -1,6 +1,5 @@
 """Declared Minecraft editions and release ranges for a build."""
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import ClassVar, Literal, override
@@ -8,10 +7,12 @@ from typing import ClassVar, Literal, override
 from pydantic import ConfigDict, StrictBool, TypeAdapter
 from pydantic import ValidationError as SchemaError
 
-from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice, VersionCompatibility
+from squid.core.builds.domain.compatibility import BuildEditions, VersionCompatibility
 from squid.core.errors import JSONValue
 from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
+
+EDITIONS: tuple[Edition, ...] = ("Java", "Bedrock")
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +34,44 @@ class ReleaseClaim:
         if self.kind not in {"exact", "from", "between"} or (self.kind == "between") != (self.last is not None):
             msg = "Only a closed release range takes an ending release."
             raise InvalidVersionError(msg)
+
+    @classmethod
+    def parse(cls, text: str, edition: Edition, catalogue: ReleaseCatalogue) -> ReleaseClaim:
+        """Read one selection such as "1.21.4", "1.21+", "1.16-1.20.4" or "!1.17".
+
+        A release without its patch number stands for all of its patches.
+
+        Raises:
+            InvalidVersionError: If the text is not a selection of catalogued releases.
+        """
+        excluded = text.startswith("!")
+        selection = text.removeprefix("!").strip()
+        onward = selection.endswith("+")
+        # People type ranges with many dashes.
+        for dash in "~\uff5e\u2013\u2014":
+            selection = selection.replace(dash, "-")
+        bounds = [bound.strip().casefold() for bound in selection.removesuffix("+").split("-")]
+        releases = [release for release in catalogue if release.edition == edition]
+
+        def matching(bound: str) -> list[MinecraftVersion]:
+            exact = [release for release in releases if release.number.casefold() == bound]
+            return exact or [
+                release for release in releases if not release.label and release.number.rpartition(".")[0] == bound
+            ]
+
+        starts, ends = matching(bounds[0]), matching(bounds[-1])
+        if len(bounds) > 2 or not starts or not ends:
+            msg = f'"{text}" is not a known {edition} version or range.'
+            raise InvalidVersionError(msg)
+        first, last = starts[0], ends[-1]
+        if first.release_kind != last.release_kind or first.sort_key > last.sort_key:
+            msg = f'"{text}" needs its releases in order, from the same release series.'
+            raise InvalidVersionError(msg)
+        if onward:
+            return cls("from", first.number, exclude=excluded)
+        if first != last:
+            return cls("between", first.number, last.number, exclude=excluded)
+        return cls("exact", first.number, exclude=excluded)
 
     @override
     def __str__(self) -> str:
@@ -71,15 +110,8 @@ class EditionClaims:
     @classmethod
     def parse(cls, edition: Edition, text: str, catalogue: ReleaseCatalogue) -> EditionClaims:
         """Read comma-separated releases and ranges, such as "1.16-1.20.4, 1.21+"."""
-        releases = {str(release): release for release in catalogue}
-        claims: list[ReleaseClaim] = []
-        for part in filter(None, map(str.strip, text.split(","))):
-            claim = _legacy_claim(edition, part, releases)
-            if claim is None:
-                msg = f'"{part}" is not a known {edition} version or range.'
-                raise InvalidVersionError(msg)
-            claims.append(claim)
-        return cls(edition, tuple(claims))
+        parts = filter(None, map(str.strip, text.split(",")))
+        return cls(edition, tuple(ReleaseClaim.parse(part, edition, catalogue) for part in parts))
 
     @override
     def __str__(self) -> str:
@@ -105,8 +137,39 @@ class BuildCompatibility:
             msg = "Invalid Minecraft compatibility declaration."
             raise InvalidVersionError(msg) from error
 
+    @classmethod
+    def read(cls, text: str, edition: Edition, catalogue: ReleaseCatalogue) -> tuple[BuildCompatibility, bool]:
+        """Read a post's wording, such as "Java 1.8+, !1.16+", as far as the catalogue allows.
+
+        `edition` applies until the text names one. Also return whether every part was understood.
+        """
+        understood = True
+        claims: dict[Edition, list[ReleaseClaim]] = {}
+        for part in filter(None, map(str.strip, text.casefold().split(","))):
+            named: list[Edition] = [name for name in EDITIONS if name.casefold() in part]
+            for name in named:
+                edition = name
+                part = part.replace(name.casefold(), "")
+                claims.setdefault(name, [])
+            selected = claims.setdefault(edition, [])
+            if not (part := part.strip(" :")):
+                continue
+            if len(named) > 1:
+                understood = False
+                continue
+            try:
+                selected.append(ReleaseClaim.parse(part, edition, catalogue))
+            except InvalidVersionError:
+                understood = False
+        entries = [EditionClaims(name, tuple(claims[name])) for name in EDITIONS if name in claims]
+        return cls(tuple(entries or [EditionClaims(edition)])), understood
+
     def to_json(self) -> dict[str, JSONValue]:
         return _JSON.dump_python(self, mode="json")
+
+    @property
+    def edition_names(self) -> BuildEditions:
+        return BuildEditions(entry.edition for entry in self.editions)
 
     def resolve(self, releases: Iterable[MinecraftVersion]) -> tuple[str, ...]:
         """Resolve declarations in catalogue order, applying exclusions within each edition."""
@@ -204,96 +267,6 @@ class BuildCompatibility:
             if name in declared or carries[series]:
                 working.append(name)
         return working
-
-    @classmethod
-    def from_legacy(
-        cls,
-        spec: str | None,
-        versions: Iterable[str],
-        releases: Iterable[MinecraftVersion],
-        *,
-        reported_versions: Iterable[str] = (),
-        preserve_declared: bool = False,
-    ) -> BuildCompatibility:
-        """Recover declarations from catalogue rows and interpretable parts of the old text.
-
-        Reports identify an edition without becoming declarations. Keep the original text
-        in migration history for labels and freeform notes outside the catalogue.
-        With preserve_declared, concrete legacy declarations take precedence over a
-        conflicting text range. This preserves the starting points for inferred releases.
-        """
-        declared = tuple(versions)
-        known = BuildEditions.from_compatibility(spec, (*declared, *reported_versions))
-        if preserve_declared and spec:
-            # Historical catalogue and record filters also recognized edition names
-            # inside freeform text, such as "Java and Bedrock".
-            text = CompatibilityChoice.parse(spec.strip()).version.casefold()
-            known = BuildEditions((*known, *(name for name in ("Java", "Bedrock") if name.lower() in text)))
-        groups: dict[Edition, list[ReleaseClaim]] = {}
-        for edition in ("Java", "Bedrock"):
-            if edition in known:
-                groups[edition] = []
-        catalogue = {str(v): v for v in sorted(releases, key=lambda v: v.sort_key)}
-        if spec:
-            choice = CompatibilityChoice.parse(spec.strip())
-            if not choice.server_only:
-                prefix = re.match(r"^(Java|Bedrock)\b\s*", choice.version, re.I)
-                edition = "Bedrock" if prefix and prefix[1].casefold() == "bedrock" else "Java"
-                body = choice.version[prefix.end() :] if prefix else choice.version
-                for part in body.split(","):
-                    claim = _legacy_claim(edition, part.strip(), catalogue)
-                    if claim:
-                        groups.setdefault(edition, []).append(claim)
-        if not groups:
-            groups["Java"] = []
-        if preserve_declared:
-            saved = set(declared)
-            for edition, claims in groups.items():
-                reconciled: list[ReleaseClaim] = []
-                for item in claims:
-                    selected = item.select(edition, catalogue)
-                    if item.exclude and saved.intersection(selected):
-                        # A concrete legacy declaration overrode an exclusion at this release.
-                        reconciled.extend(
-                            ReleaseClaim("exact", catalogue[name].number, exclude=True)
-                            for name in selected
-                            if name not in saved
-                        )
-                    elif item.exclude or saved.issuperset(selected):
-                        reconciled.append(item)
-                groups[edition] = reconciled
-        provisional = cls(tuple(EditionClaims(edition, tuple(claims)) for edition, claims in groups.items()))
-        covered = set(provisional.resolve(catalogue.values()))
-        for name in dict.fromkeys(declared):
-            release = catalogue.get(name)
-            if release and name not in covered:
-                groups.setdefault(release.edition, []).append(ReleaseClaim("exact", release.number))
-        return cls(tuple(EditionClaims(edition, tuple(claims)) for edition, claims in groups.items()))
-
-
-def _legacy_claim(edition: Edition, part: str, catalogue: dict[str, MinecraftVersion]) -> ReleaseClaim | None:
-    excluded = part.startswith("!")
-    selection = part.removeprefix("!").strip()
-    bounds = re.split(r"\s*[-~\uff5e\u2013\u2014]\s*", selection.removesuffix("+"))
-    if not selection or len(bounds) > 2:
-        return None
-
-    def matches(bound: str) -> list[MinecraftVersion]:
-        if re.fullmatch(r"\d+\.\d+", bound):
-            return [v for v in catalogue.values() if v.edition == edition and v.number.startswith(f"{bound}.")]
-        return [v for v in catalogue.values() if v.edition == edition and v.number.casefold() == bound.casefold()]
-
-    starts, ends = matches(bounds[0]), matches(bounds[-1])
-    if not starts or not ends:
-        return None
-    first, last = starts[0], ends[-1]
-    if first.release_kind != last.release_kind or first.sort_key > last.sort_key:
-        return None
-    if selection.endswith("+"):
-        return ReleaseClaim("from", first.number, exclude=excluded)
-    if first != last or len(bounds) > 1:
-        return ReleaseClaim("between", first.number, last.number, exclude=excluded)
-    return ReleaseClaim("exact", first.number, exclude=excluded)
 
 
 _JSON = TypeAdapter(BuildCompatibility)

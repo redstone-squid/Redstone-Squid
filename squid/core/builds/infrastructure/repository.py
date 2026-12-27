@@ -35,7 +35,6 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.credits import CreditedName, NoOne, ProviderIdentity
 from squid.core.builds.domain.events import BuildEdited
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildRevisionMismatchError, InvalidBuildError
 from squid.core.builds.history import BuildEditActor, BuildEditContext, HistoryOperation
 from squid.core.builds.infrastructure.compatibility import load_versions, refresh_compatibility
@@ -466,19 +465,6 @@ class PostgresBuildRepository:
         await self._setup_tag_assignments(build, session, sql_build)
 
         releases = {row.name: row for row in await session.scalars(select(Version))}
-        declaration = build.compatibility
-        if declaration is None:
-            missing = set(build.versions) - releases.keys()
-            if missing:
-                message = f"Unknown canonical Minecraft versions: {sorted(missing)}"
-                raise InvalidBuildError(message)
-            declaration = BuildCompatibility.from_legacy(
-                build.compatibility_attestation.option_value if build.compatibility_attestation else build.version_spec,
-                build.versions,
-                (row.release for row in releases.values()),
-                reported_versions=build.reported_versions,
-                preserve_declared=True,
-            )
         # A new build may come from an old post, so judge its claims by the releases out back then.
         declared_at = build.submission_time if sql_build in session.new else None
         known = ReleaseCatalogue(
@@ -486,9 +472,8 @@ class PostgresBuildRepository:
             for row in releases.values()
             if declared_at is None or row.released_at is None or row.released_at <= declared_at
         )
-        declaration = declaration.with_onward(map(str, known.newest_releases))
+        declaration = build.compatibility.with_onward(map(str, known.newest_releases))
         build.compatibility = sql_build.compatibility = declaration
-        selected = {entry.edition for entry in declaration.editions}
         conflicts = (
             (
                 await session.scalars(
@@ -497,7 +482,7 @@ class PostgresBuildRepository:
                     .where(
                         BuildCompatibleVersion.build_id == build.id,
                         BuildCompatibleVersion.origin == "attested",
-                        Version.edition.not_in(selected),
+                        Version.edition.not_in(declaration.edition_names),
                     )
                 )
             ).all()

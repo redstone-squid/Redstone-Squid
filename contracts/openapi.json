@@ -66805,16 +66805,6 @@
               }
             ]
           },
-          "version_spec": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "timing_convention": {
             "oneOf": [
               {
@@ -66824,12 +66814,6 @@
                 "type": "null"
               }
             ]
-          },
-          "versions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           },
           "patterns": {
             "items": {
@@ -67053,6 +67037,9 @@
               }
             ]
           },
+          "compatibility": {
+            "$ref": "#/components/schemas/BuildCompatibility"
+          },
           "version_spec": {
             "oneOf": [
               {
@@ -67120,16 +67107,6 @@
           "details_need_verification": {
             "type": "boolean",
             "default": false
-          },
-          "compatibility": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/BuildCompatibility"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "holds_record": {
             "type": "boolean",
@@ -67431,6 +67408,7 @@
           "catalogue_name",
           "category",
           "closing_time",
+          "compatibility",
           "created_at",
           "creators",
           "description",
@@ -67517,6 +67495,9 @@
               }
             ]
           },
+          "compatibility": {
+            "$ref": "#/components/schemas/BuildCompatibility"
+          },
           "version_spec": {
             "oneOf": [
               {
@@ -67584,16 +67565,6 @@
           "details_need_verification": {
             "type": "boolean",
             "default": false
-          },
-          "compatibility": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/BuildCompatibility"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "holds_record": {
             "type": "boolean",
@@ -67901,6 +67872,7 @@
           "catalogue_name",
           "category",
           "closing_time",
+          "compatibility",
           "created_at",
           "creators",
           "description",
@@ -68335,13 +68307,6 @@
                 "type": "null"
               }
             ]
-          },
-          "versions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
           },
           "patterns": {
             "items": {
@@ -81449,6 +81414,9 @@
               }
             ]
           },
+          "compatibility": {
+            "$ref": "#/components/schemas/BuildCompatibility"
+          },
           "version_spec": {
             "oneOf": [
               {
@@ -81516,16 +81484,6 @@
           "details_need_verification": {
             "type": "boolean",
             "default": false
-          },
-          "compatibility": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/BuildCompatibility"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "holds_record": {
             "type": "boolean",
@@ -81598,6 +81556,7 @@
           "catalogue_name",
           "category",
           "closing_time",
+          "compatibility",
           "created_at",
           "creators",
           "dimensions",

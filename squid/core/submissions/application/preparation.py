@@ -139,7 +139,7 @@ class SubmissionPreparation:
         if self._forms is not None and spec.compatibility is not None:
             # A build whose submitter names no release was built in the newest one.
             versions = await self._forms.options("approved_source_versions", draft.snapshot.category, locale=None)
-            declaration = spec.compatibility.with_default_release(versions.releases, next(iter(spec.versions), None))
+            declaration = spec.compatibility.with_default_release(versions.releases, submission.source_version)
             submission = replace(submission, spec=replace(spec, compatibility=declaration))
         return PreparedSubmission(submission)
 

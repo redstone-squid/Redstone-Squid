@@ -6,7 +6,7 @@ from squid.core.builds.application.ports import (
 )
 from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults
+from squid.core.builds.domain.compatibility import PendingVersionResults
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build
 from squid.core.errors import (
@@ -120,16 +120,11 @@ class BuildCompatibilityService:
 def _release_name(build: Build, version: str, *, confirming: bool = False) -> str:
     version = version.strip()
     if version.split(" ", 1)[0].casefold() in {"java", "bedrock"}:
-        if confirming and (declaration := build.compatibility):
-            edition = version.split(" ", 1)[0].title()
-            if all(entry.edition != edition for entry in declaration.editions):
-                msg = f"Add {edition} to the build before confirming a working release."
-                raise ValidationError(msg)
+        edition = version.split(" ", 1)[0].title()
+        if confirming and edition not in build.compatibility.edition_names:
+            msg = f"Add {edition} to the build before confirming a working release."
+            raise ValidationError(msg)
         return version
-    editions = (
-        BuildEditions(entry.edition for entry in declaration.editions)
-        if (declaration := build.compatibility)
-        else BuildEditions.from_compatibility(build.version_spec, build.versions)
-    )
+    editions = build.compatibility.edition_names
     edition = next(iter(editions)) if len(editions) == 1 else "Java"
     return f"{edition} {version}"

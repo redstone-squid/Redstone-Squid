@@ -321,9 +321,7 @@ export type BuildChanges = {
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
     compatibility?: BuildCompatibility | null;
-    version_spec?: string | null;
     timing_convention?: TimingConvention | null;
-    versions?: Array<string>;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
     animated_restrictions?: Array<string>;
@@ -364,6 +362,7 @@ export type BuildDetail = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
+    compatibility: BuildCompatibility;
     version_spec: string | null;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
@@ -372,7 +371,6 @@ export type BuildDetail = {
     created_at: string | null;
     updated_at: string | null;
     details_need_verification?: boolean;
-    compatibility?: BuildCompatibility | null;
     holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
@@ -435,6 +433,7 @@ export type BuildEditReview = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
+    compatibility: BuildCompatibility;
     version_spec: string | null;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
@@ -443,7 +442,6 @@ export type BuildEditReview = {
     created_at: string | null;
     updated_at: string | null;
     details_need_verification?: boolean;
-    compatibility?: BuildCompatibility | null;
     holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;
@@ -592,7 +590,6 @@ export type BuildSpec = {
     compatibility?: BuildCompatibility | null;
     version_spec?: string | null;
     timing_convention?: TimingConvention | null;
-    versions?: Array<string>;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
     animated_restrictions?: Array<string>;
@@ -4144,6 +4141,7 @@ export type PublicBuildSummary = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
+    compatibility: BuildCompatibility;
     version_spec: string | null;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
@@ -4152,7 +4150,6 @@ export type PublicBuildSummary = {
     created_at: string | null;
     updated_at: string | null;
     details_need_verification?: boolean;
-    compatibility?: BuildCompatibility | null;
     holds_record?: boolean;
     credits?: Array<PublicBuildCredit>;
     dimensions_approximate?: boolean;

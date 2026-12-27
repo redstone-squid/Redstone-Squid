@@ -85,10 +85,7 @@ class BuildChanges(_Changes):
     reported_volume: int | None = Field(default=None, gt=0, le=MAX_REPORTED_VOLUME)
     reported_volume_approximate: bool = False
     compatibility: BuildCompatibility | None = None
-    version_spec: str | None = None
     timing_convention: TimingConvention | None = None
-    versions: list[str] = Field(default_factory=list)
-    """Canonical version names, such as "Java 1.20.4"."""
     patterns: list[str] = Field(default_factory=list, max_length=100)
     wiring_placement_restrictions: list[str] = Field(default_factory=list, max_length=100)
     animated_restrictions: list[str] = Field(default_factory=list, max_length=100)
@@ -114,11 +111,7 @@ class BuildChanges(_Changes):
 
     @model_validator(mode="after")
     def validate_compatibility(self) -> Self:
-        if "compatibility" in self.model_fields_set:
-            if self.compatibility is None:
-                msg = "Select at least one Minecraft edition."
-                raise ValidationError(msg)
-            if self.model_fields_set & {"version_spec", "versions"}:
-                msg = "Send the compatibility declaration without the legacy version fields."
-                raise ValidationError(msg)
+        if "compatibility" in self.model_fields_set and self.compatibility is None:
+            msg = "Select at least one Minecraft edition."
+            raise ValidationError(msg)
         return self

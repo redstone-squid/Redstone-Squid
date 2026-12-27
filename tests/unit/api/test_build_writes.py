@@ -123,13 +123,13 @@ async def test_edit_rejects_invalid_revision_tags(tag: str) -> None:
 
 def test_changes_document_holds_only_supplied_fields_with_details_nested() -> None:
     changes = BuildChanges(
-        version_spec="1.21+",
+        display_name="Lamp door",
         patterns=["Full Lamp"],
         details=DoorChanges(door_dimensions=(2, 3, None), orientation="Trapdoor"),
     )
 
     assert changes.document() == {
-        "version_spec": "1.21+",
+        "display_name": "Lamp door",
         "patterns": ["Full Lamp"],
         "details": {"door_dimensions": [2, 3, None], "orientation": "Trapdoor"},
     }
@@ -141,9 +141,8 @@ def test_lists_and_details_cannot_be_null() -> None:
     assert valued.document() == {"showcase_tags": [{"key": "compact", "value": None}, {"key": "speed", "value": "1.5"}]}
     for invalid in (
         {"showcase_tags": ["compact"]},
-        {"versions": None},
         {"compatibility": None},
-        {"compatibility": {"editions": [{"edition": "Java"}]}, "version_spec": "Bedrock"},
+        {"version_spec": "Bedrock"},
         {"showcase_tags": None},
         {"patterns": None},
         {"details": None},

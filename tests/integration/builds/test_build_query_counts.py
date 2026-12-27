@@ -17,6 +17,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, record_queries
+from tests.support.releases import declared
 
 # Keep the budget independent of page size; fixture data exercises related creator and version loads.
 # Category columns load in one extra query per category on the page; the fixtures use only `OtherBuild`.
@@ -49,7 +50,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
         build = OtherBuild(
             submission_status=BuildStatus.PENDING,
             submitter_account_id=account_id,
-            versions=["Java 1.21.0"],
+            release_declaration=declared("Java 1.21.0"),
             credits=name_credits([f"Builder {index}"], legacy=True),
             ai_generated=False,
         )

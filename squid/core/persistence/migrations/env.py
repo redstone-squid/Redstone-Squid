@@ -12,6 +12,7 @@ from sqlalchemy.schema import SchemaItem
 
 import squid.core.persistence.model_registry  # noqa: F401
 from squid.config import load_database_config
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.persistence.alembic_entities import current_entities
 from squid.core.persistence.base import Base
 from squid.core.persistence.migration_history import (
@@ -20,6 +21,10 @@ from squid.core.persistence.migration_history import (
     create_history_table,
     verify_script_digests,
 )
+from squid.core.persistence.migrations.legacy_compatibility import compatibility_from_legacy
+
+# Revision a1b7c901ed34 calls this method, which the application no longer has, and an applied revision cannot change.
+BuildCompatibility.from_legacy = compatibility_from_legacy  # type: ignore[attr-defined]
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)-5.5s [%(name)s] %(message)s")
 logging.getLogger("alembic").setLevel(logging.INFO)

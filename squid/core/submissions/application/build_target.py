@@ -84,8 +84,8 @@ class SubmissionBuildPreparation:
             if existing.submitter_account_id != submission.owner_account_id or existing.sponsor != submission.sponsor:
                 return _target_rejected()
             return existing
-        if submission.spec.versions:
-            rejection = await self._validate_source_version(submission.spec.versions[0])
+        if submission.source_version is not None:
+            rejection = await self._validate_source_version(submission.source_version)
             if rejection is not None:
                 return rejection
         resolved = await self._resolve_tags(submission)
@@ -99,9 +99,7 @@ class SubmissionBuildPreparation:
             )
         if submission.tested_server:
             selected = CompatibilityChoice.parse(submission.tested_server)
-            if selected.server_key is None or selected.version.split(" ", 1)[0] not in {
-                entry.edition for entry in declaration.editions
-            }:
+            if selected.server_key is None or selected.version.split(" ", 1)[0] not in declaration.edition_names:
                 return BuildSubmissionRejected(
                     (SubmissionAttentionIssue("tested_server", SubmissionAttentionReason.INCOMPATIBLE_EDITION),)
                 )
@@ -146,11 +144,7 @@ class SubmissionBuildPreparation:
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
         compatibility = submission.spec.compatibility
-        editions = (
-            BuildEditions(entry.edition for entry in compatibility.editions)
-            if compatibility is not None
-            else BuildEditions()
-        )
+        editions = compatibility.edition_names if compatibility is not None else BuildEditions()
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
             **{
@@ -309,7 +303,7 @@ def _source_submission(submission: NormalizedSubmission) -> dict[str, JSONValue]
         "source_draft_id": str(submission.source_draft_id),
         "owner_account_id": submission.owner_account_id,
         "origin": submission.origin.value,
-        **({"export_version": submission.spec.versions[0]} if submission.spec.versions else {}),
+        **({"export_version": submission.source_version} if submission.source_version is not None else {}),
         "schema_id": submission.schema_id,
         "schema_revision": submission.schema_revision,
         "sponsor_attribution": submission.sponsor_attribution,

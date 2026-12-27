@@ -229,9 +229,7 @@ class NormalizedSubmission:
     schema_id: str
     schema_revision: int
     spec: BuildSpec
-    """The submitted build. Its restrictions and patterns are in `tags` as catalogue keys,
-    `versions` holds the capture's export version when known, and `version_spec` the
-    compatibility answer."""
+    """The submitted build. Its restrictions and patterns are in `tags` as catalogue keys."""
     tags: SubmissionTags
     schematic_policy: SchematicRightsPolicy
     ai_generated: bool
@@ -240,6 +238,8 @@ class NormalizedSubmission:
     source_installation_id: UUID | None = None
     sponsor: PublicSponsor | None = None
     tested_server: str | None = None
+    source_version: str | None = None
+    """The release the capture was exported from, when known."""
 
     @property
     def category(self) -> SubmissionCategory:

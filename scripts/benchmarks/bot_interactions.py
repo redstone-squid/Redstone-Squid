@@ -39,7 +39,7 @@ async def opened(screen, samples: dict[str, list[float]], label: str) -> AsyncIt
 async def run() -> None:
     samples: dict[str, list[float]] = defaultdict(list)
     for _ in range(12):
-        door = Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1, version_spec="1.20")
+        door = Door(id=1, submission_status=BuildStatus.APPROVED, submitter_account_id=1)
         screen = BuildEditor(door).screen
         await screen.projection.reload()
         assert screen.workspace.prefill({"server_ip": "example.org"}) is None

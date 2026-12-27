@@ -15,7 +15,6 @@ from squid.core.builds.form.binding import answers_from_spec
 from squid.core.errors import JSONValue
 from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.domain.finalization import RESTRICTION_PROPOSAL_FIELDS
-from squid.core.versions.domain import MinecraftVersion
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +55,7 @@ def project_submission(
     category = source.category.value.lower() if source.category is not None else None
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
-    versions = options.get("approved_source_versions", ())
-    values = answers_from_spec(source, releases=(MinecraftVersion.parse(option.label) for option in versions))
+    values = answers_from_spec(source)
     asked = {field.id for field in manifest.fields_for(category)}
     for_origin = {field.id for field in manifest.fields_for(category) if origin in field.origins}
     answers: dict[str, JSONValue] = {
@@ -85,6 +83,9 @@ def project_submission(
             current.append(value)
     patterns = [*source.patterns, *unresolved_tags.patterns]
     unresolved: list[str] = []
+    if source.version_spec is not None:
+        # Some of the wording names no release in the catalogue.
+        unresolved.append("compatibility")
     for field_id, proposed_id, names, catalog in (("patterns", "pattern_proposals", patterns, "approved_patterns"),):
         if not names:
             continue

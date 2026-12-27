@@ -1452,8 +1452,6 @@ build-card-size-performance = Size & performance
 
 build-card-tags = Tags
 
-build-card-unknown-version = Unknown
-
 build-card-updated = Updated { $updated }
 
 build-card-view-web = Open on web

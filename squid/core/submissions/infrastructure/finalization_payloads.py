@@ -102,6 +102,7 @@ class FinalizationPayload(_StrictPayloadModel):
     """The current durable schema. Migrations rewrite older schemas to it."""
 
     tested_server: str | None = None
+    source_version: str | None = None
     payload_schema: Literal[2]
     source_draft_id: str
     owner_account_id: int
@@ -126,6 +127,7 @@ class FinalizationPayload(_StrictPayloadModel):
             schema_id=self.schema_id,
             schema_revision=self.schema_revision,
             tested_server=self.tested_server,
+            source_version=self.source_version,
             spec=BuildSpec.from_json(self.spec),
             tags=self.tags.to_domain(),
             schematic_policy=self.schematic_policy.to_domain(),
@@ -169,6 +171,7 @@ def _submission_document(submission: NormalizedSubmission) -> dict[str, object]:
         "schema_id": submission.schema_id,
         "schema_revision": submission.schema_revision,
         "tested_server": submission.tested_server,
+        "source_version": submission.source_version,
         "spec": submission.spec.to_json(),
         "tags": {
             "restriction_keys": list(submission.tags.restriction_keys),

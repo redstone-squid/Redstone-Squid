@@ -90,7 +90,7 @@ async def test_correction_changes_only_supplied_fields_and_requires_authority() 
         await service(actor=owner.effective).correct(2, correction)
 
 
-async def test_version_service_resolves_ranges_and_newest_version() -> None:
+async def test_newest_version() -> None:
     committed = CommittedState(FakeVersionRepository())
     committed.value.versions = [
         MinecraftVersion("Java", 1, 19, 0),
@@ -101,28 +101,3 @@ async def test_version_service_resolves_ranges_and_newest_version() -> None:
     service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
 
     assert await service.newest("Java") == "Java 1.21.0"
-    assert await service.resolve_spec("1.19 - 1.20, 1.21+") == [
-        "Java 1.19.0",
-        "Java 1.19.1",
-        "Java 1.20.0",
-        "Java 1.21.0",
-    ]
-
-
-@pytest.mark.parametrize("separator", ["~", "\uff5e", "\u2013", "\u2014", " - "])
-async def test_version_ranges_accept_message_separators(separator: str) -> None:
-    committed = CommittedState(FakeVersionRepository())
-    committed.value.versions = [
-        MinecraftVersion("Java", 1, 16, 4),
-        MinecraftVersion("Java", 1, 16, 5),
-        MinecraftVersion("Java", 1, 17, 0),
-        MinecraftVersion("Java", 1, 17, 1),
-        MinecraftVersion("Java", 1, 18, 0),
-    ]
-    service = VersionService(uow_factory=partial(FakeVersionUnitOfWork, committed), actor=AnonymousActor())
-
-    assert await service.resolve_spec(f"Java 1.16.5{separator}1.17") == [
-        "Java 1.16.5",
-        "Java 1.17.0",
-        "Java 1.17.1",
-    ]

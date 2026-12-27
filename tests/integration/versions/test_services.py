@@ -34,10 +34,6 @@ async def test_version_service_commits_and_lists_versions_in_numeric_order(
     assert await service(actor=AnonymousActor()).newest("Java") == "Java 99.10.0"
     assert bedrock in await service(actor=AnonymousActor()).list_all()
     assert bedrock not in await service(actor=AnonymousActor()).list_versions("Java")
-    assert await service(actor=AnonymousActor()).resolve_spec("99.2 - 99.10") == [
-        "Java 99.2.0",
-        "Java 99.10.0",
-    ]
 
     with pytest.raises(InvalidVersionError):
         await service(actor=UserActor(account_id=1, is_bot_owner=True)).add("40000.0.0")

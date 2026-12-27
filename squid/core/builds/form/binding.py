@@ -7,7 +7,7 @@ proposals and showcase tags) are left to callers: their answers are catalogue ke
 catalogue turns keys into names depends on the caller.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import fields, replace
 from typing import Any, cast
 
@@ -29,7 +29,6 @@ from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.errors import JSONValue, ValidationError
-from squid.core.versions.domain import MinecraftVersion
 
 SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "display_name": ("display_name",),
@@ -67,11 +66,10 @@ _EXTENDER_DIRECTIONS = {"Horizontal": "horizontal", "Upward": "vertical_up", "Do
 _STORED_EXTENDER_DIRECTIONS = {answer: stored for stored, answer in _EXTENDER_DIRECTIONS.items()}
 
 
-def answers_from_spec(spec: BuildSpec, *, releases: Iterable[MinecraftVersion] | None = None) -> dict[str, JSONValue]:
+def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
     """Return the spec's non-catalogue fields as answers.
 
-    Unknown values are `None`. `releases` turns a build's legacy `version_spec` into
-    compatibility claims when it has none.
+    Unknown values are `None`.
     """
     known = CompletionDate.parse(spec.completion_time)
     answers: dict[str, JSONValue] = {
@@ -83,14 +81,7 @@ def answers_from_spec(spec: BuildSpec, *, releases: Iterable[MinecraftVersion] |
         "reported_volume": spec.reported_volume,
         "reported_volume_approximate": spec.reported_volume_approximate or None,
         "dimensions_approximate": spec.dimensions_approximate or None,
-        "compatibility": (
-            spec.compatibility
-            or BuildCompatibility.from_legacy(
-                spec.version_spec,
-                spec.versions,
-                releases if releases is not None else (MinecraftVersion.parse(value) for value in spec.versions),
-            )
-        ).to_json(),
+        "compatibility": spec.compatibility.to_json() if spec.compatibility is not None else None,
         "credits": [credit.to_json() for credit in spec.credits],
         "links": [
             link.to_json() for link in {link.url: link for link in spec.links if link.media_type in LINK_KINDS}.values()
@@ -160,7 +151,6 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
                 continue
         return tuple(readable)
 
-    source_version = text("source_version")
     convention = text("timing_convention")
     spec = BuildSpec(
         category=category,
@@ -170,7 +160,6 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         dimensions_approximate=answers.get("dimensions_approximate") is True,
         reported_volume=integer("reported_volume"),
         reported_volume_approximate=answers.get("reported_volume_approximate") is True,
-        versions=(source_version,) if source_version is not None else (),
         timing_convention=TimingConvention(convention)
         if convention is not None and convention in TimingConvention
         else None,

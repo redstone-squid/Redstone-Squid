@@ -219,8 +219,9 @@ class PublicBuildSummary:
     creators: tuple[PublicBuildCreator, ...]
     tags: tuple[PublicBuildTag, ...]
     preview: PublicBuildPreview | None
+    compatibility: BuildCompatibility
     version_spec: str | None
-    """The submitter's own description of the releases, kept for when none could be resolved."""
+    """The source's wording for the releases, when `compatibility` could not hold all of it."""
     versions: tuple[str, ...]
     version_ranges: tuple[ReleaseRange, ...]
     """`versions` collapsed into consecutive runs: show these rather than the full list."""
@@ -229,7 +230,6 @@ class PublicBuildSummary:
     created_at: datetime | None
     updated_at: datetime | None
     details_need_verification: bool = False
-    compatibility: BuildCompatibility | None = None
     holds_record: bool = False
     """Whether the build holds a record now. Set only where summaries are read with their records."""
     credits: tuple[PublicBuildCredit, ...] = ()

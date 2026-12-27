@@ -1,6 +1,5 @@
 """The evidence behind a build's compatibility with a Minecraft release."""
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -159,16 +158,12 @@ class BuildEditions(frozenset[str]):
     """Known editions for tag applicability. An empty set permits any tag."""
 
     @classmethod
-    def from_compatibility(cls, spec: str | None, versions: Iterable[str] = ()) -> BuildEditions:
-        editions = {value.split(" ", 1)[0] for value in versions}
-        if spec:
-            claim = CompatibilityChoice.parse(spec.strip()).version
-            prefix = claim.split(" ", 1)[0].casefold()
-            if prefix in {"java", "bedrock"}:
-                editions.add(prefix.title())
-            elif re.match(r"^\d+\.\d+", claim):
-                editions.add("Java")
-        return cls(editions & {"Java", "Bedrock"})
+    def of_release(cls, choice: str | None) -> BuildEditions:
+        """The edition of a release option such as "Bedrock 1.21.50". A bare number is a Java release."""
+        release = CompatibilityChoice.parse((choice or "").strip()).version
+        if release[:1].isdigit():
+            return cls({"Java"})
+        return cls({release.split(" ", 1)[0].title()} & {"Java", "Bedrock"})
 
     @classmethod
     def from_answers(cls, answers: Mapping[str, object], reports: Iterable[str] = ()) -> BuildEditions:
@@ -181,7 +176,7 @@ class BuildEditions(frozenset[str]):
                 and isinstance(entry.get("edition"), str)
                 and entry["edition"] in {"Java", "Bedrock"}
             )
-        return cls.from_compatibility(None, reports)
+        return cls(release.split(" ", 1)[0] for release in reports)
 
     def allows(self, edition: Edition | None) -> bool:
         return edition is None or not self or edition in self

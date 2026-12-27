@@ -226,11 +226,7 @@ def build_card(
     """
     name = build.catalogue_name
     heading = name.formal
-    versions = (
-        ", ".join(map(str, build.version_ranges))
-        or (compatibility_summary(declaration) if (declaration := build.compatibility) else build.version_spec)
-        or tr(t"build-card-unknown-version = Unknown").resolve()
-    )
+    versions = ", ".join(map(str, build.version_ranges)) or compatibility_summary(build.compatibility)
     showcase = [
         assignment.rendered
         for assignment in build.tags

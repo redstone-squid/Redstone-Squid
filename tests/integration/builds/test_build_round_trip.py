@@ -48,6 +48,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
+from tests.support.releases import declared
 
 # Canonical display names of the official tags seeded below, one per
 # restriction type plus two patterns. Tests that expect a clean round trip
@@ -149,7 +150,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
     common: dict[str, Any] = {
         "submission_status": BuildStatus.PENDING,
         "submitter_account_id": account_id,
-        "versions": ["Java 1.21.0"],
+        "release_declaration": declared("Java 1.21.0"),
         "version_spec": "1.21+",
         "width": 5,
         "height": 7,
@@ -350,7 +351,7 @@ async def test_source_messages_round_trip(
     frozen = OtherBuild(
         submission_status=build.submission_status,
         submitter_account_id=account_id,
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
         source_messages=(
             MessageSnapshot(
                 id=request_id,
@@ -531,7 +532,7 @@ async def test_round_trip_property(
     build = BUILD_CLASS_BY_CATEGORY[category](
         submission_status=BuildStatus.PENDING,
         submitter_account_id=account_id,
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
         **field_values,  # type: ignore[arg-type]
     )
     await _resolve_and_save(session_factory, repository, build)

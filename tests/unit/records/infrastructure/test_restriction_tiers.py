@@ -31,10 +31,10 @@ def test_seamless_extenders_also_qualify_for_flush_but_doors_do_not() -> None:
         tag = TagAssignment(definitions["full_seamless"])
         tag.tag_id = 1
         build.tags.append(tag)
-    extension = extender_candidate(extender, versions=frozenset(), bedrock=frozenset(), definitions=definitions)
+    extension = extender_candidate(extender, versions=frozenset(), definitions=definitions)
     assert extension is not None
     assert {t.stable_key for t in extension.restrictions} == {"full_seamless", "quart_seamless", "flush"}
-    candidate = door_candidate(door, versions=frozenset(), bedrock=frozenset(), expansion_tags=definitions)
+    candidate = door_candidate(door, versions=frozenset(), expansion_tags=definitions)
     assert {t.stable_key for t in candidate.restrictions} == {"full_seamless", "semi_seamless", "quart_seamless"}
     assert all(
         len(tags) <= 1 for tags in restriction_combinations(restriction_choice_groups(candidate, {}), max_size=8)
@@ -43,5 +43,5 @@ def test_seamless_extenders_also_qualify_for_flush_but_doors_do_not() -> None:
     flush = TagAssignment(definitions["flush"])
     flush.tag_id = 4
     door.tags.append(flush)
-    skydoor = door_candidate(door, versions=frozenset(), bedrock=frozenset(), expansion_tags=definitions)
+    skydoor = door_candidate(door, versions=frozenset(), expansion_tags=definitions)
     assert "semi_flush" not in {t.stable_key for t in skydoor.restrictions}

@@ -21,6 +21,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
     ExpansionTiming,
 )
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels
 from squid.core.door_ranges.application.ports import (
     RangePublicationRepository,
@@ -93,6 +94,7 @@ def _public_build(build_id: int) -> PublicBuildSummary:
         creators=(),
         tags=(),
         preview=None,
+        compatibility=BuildCompatibility((EditionClaims("Java"),)),
         version_spec=None,
         versions=(),
         version_ranges=(),

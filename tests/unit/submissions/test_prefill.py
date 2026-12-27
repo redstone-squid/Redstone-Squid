@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 from squid.core.builds.domain import BuildCategory, BuildSpec, UnresolvedTags
-from squid.core.builds.domain.release_claims import BuildCompatibility
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import DraftSnapshot
@@ -15,7 +15,8 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
     draft = BuildSpec(
         patterns=("Regular", "New pattern"),
         component_restrictions=("Observerless",),
-        version_spec="Java 1.21.0",
+        compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.21.0"),)),)),
+        version_spec="Java 1.21, some snapshot",
     ).with_category(BuildCategory.DOOR)
     result = project_submission(
         draft,
@@ -31,6 +32,7 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
     assert result.answers["pattern_proposals"] == ["New pattern"]
     assert result.answers["restrictions"] == ["observerless"]
     assert "source_version" not in result.answers
+    assert "compatibility" in result.unresolved
     assert (
         result.answers["compatibility"]
         == BuildCompatibility.from_json(

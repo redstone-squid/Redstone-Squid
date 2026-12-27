@@ -851,7 +851,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
 
 type VersionsScenario = Pick<
   BuildDetail,
-  "id" | "compatibility_evidence" | "version_ranges" | "version_spec" | "compatibility"
+  "id" | "compatibility_evidence" | "version_ranges" | "compatibility"
 >;
 
 /** Build 8785's Versions section with no failures reported, with one, and with a result awaiting a moderator. */
@@ -870,7 +870,10 @@ export function buildVersionScenarios(): Record<
     last,
     ...(newest ? { through_newest: true } : {}),
   });
-  const base = { id: 8785, version_spec: null };
+  const base = {
+    id: 8785,
+    compatibility: { editions: [{ edition: "Java" as const, claims: [] }] },
+  };
   const submitted: CompatibilityRun = {
     releases: range(java(20, 4)),
     result: "works",

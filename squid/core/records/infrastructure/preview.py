@@ -111,8 +111,6 @@ class PostgresPreviewReader:
                 ReleaseCatalogue(version.release for version in catalogue),
                 ai_generated=subject.ingested,
             )
-            # A draft's export version is not a compatibility claim; its claims resolve below.
-            build.versions = []
         else:
             history = await session.scalar(
                 select(BuildHistorySnapshot.snapshot)
@@ -122,7 +120,8 @@ class PostgresPreviewReader:
             )
             if not history:
                 return RecordPreview(revision, at, ("review_revision",), ())
-            build = _historical_build(history, definitions)
+            current = await session.scalar(select(Build.release_declaration).where(Build.id == build_id))
+            build = _historical_build(history, definitions, current or {})
             if build is not None:
                 state = BuildState.of(build)
                 if isinstance(subject, StoredDraft):
@@ -147,11 +146,10 @@ class PostgresPreviewReader:
         if not isinstance(build, Entrance | Extender | Utility):
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
-        if declaration := build.compatibility:
-            try:
-                build.versions = list(declaration.resolve(v.release for v in catalogue))
-            except InvalidVersionError:
-                return RecordPreview(revision, at, ("compatibility",), ())
+        try:
+            build.versions = list(build.compatibility.resolve(v.release for v in catalogue))
+        except InvalidVersionError:
+            return RecordPreview(revision, at, ("compatibility",), ())
         compatible = frozenset(versions[name] for name in build.versions if name in versions)
         if changes:
             selected: dict[str, set[str]] = {}
@@ -193,7 +191,7 @@ class PostgresPreviewReader:
         if not build.record_eligible:
             return RecordPreview(revision, at, (), (), name)
         bedrock = frozenset(id for name, id in versions.items() if name.startswith("Bedrock "))
-        candidate = _candidate(build, versions=compatible, bedrock=bedrock, definitions=approved)
+        candidate = _candidate(build, versions=compatible, definitions=approved)
         if isinstance(candidate, tuple):
             return RecordPreview(revision, at, candidate, (), name)
         kind = candidate.kind
@@ -281,7 +279,6 @@ def _candidate(
     build: Entrance | Extender | Utility,
     *,
     versions: frozenset[int],
-    bedrock: frozenset[int],
     definitions: Mapping[str, TagDefinition],
 ) -> CandidateBuild | tuple[str, ...]:
     """Return the build as a record candidate, or the form fields it needs before it can compete."""
@@ -302,7 +299,6 @@ def _candidate(
             candidate = door_candidate(
                 build,
                 versions=versions,
-                bedrock=bedrock,
                 expansion_tags=definitions,
                 size="variable" if build.parameterization else None,
             )
@@ -312,7 +308,7 @@ def _candidate(
         if build.extension_length is None:
             missing.append("extension_length")
         if not missing:
-            candidate = extender_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+            candidate = extender_candidate(build, versions=versions, definitions=definitions)
     else:
         if isinstance(build, Entrance):
             if not build.door_width:
@@ -320,13 +316,16 @@ def _candidate(
             if not build.door_height:
                 missing.append("opening_height")
         if not missing:
-            candidate = pattern_candidate(build, versions=versions, bedrock=bedrock, definitions=definitions)
+            candidate = pattern_candidate(build, versions=versions, definitions=definitions)
             if candidate is None:
                 missing.append("patterns")
     return candidate if candidate is not None else tuple(missing)
 
 
-def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinition]) -> Build | None:
+def _historical_build(
+    history: dict[str, Any], definitions: dict[int, TagDefinition], declaration: dict[str, JSONValue]
+) -> Build | None:
+    """Rebuild a snapshot. `declaration` stands in for one the snapshot is too old to hold."""
     common = history["build"]
     if details := history.get("doors"):
         attributes = dict(details)
@@ -346,7 +345,7 @@ def _historical_build(history: dict[str, Any], definitions: dict[int, TagDefinit
     build.dimensions_approximate = common.get("dimensions_approximate", False)
     build.reported_volume = common.get("reported_volume")
     build.reported_volume_approximate = common.get("reported_volume_approximate", False)
-    build.release_declaration = common.get("release_declaration")
+    build.release_declaration = common.get("release_declaration") or declaration
     build.version_spec = common.get("version_spec")
     if convention := common.get("timing_convention"):
         build.timing_convention = TimingConvention(convention)

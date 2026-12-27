@@ -14,12 +14,11 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.builds.application.tags import validate_tag_editions
-from squid.core.builds.domain.compatibility import BuildEditions, PendingVersionResults, VersionResultStatus
+from squid.core.builds.domain.compatibility import PendingVersionResults, VersionResultStatus
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.errors import BuildNotFoundError, InvalidBuildError
 from squid.core.builds.models import (
     Build,
-    BuildCompatibleVersion,
     BuildVersionReport,
 )
 from squid.core.pagination import Page, PageSelector
@@ -169,20 +168,8 @@ async def _validate_tag_editions(session: AsyncSession, build_id: int) -> None:
         )
     ).all()
     if scoped:
-        spec, declaration = (
-            await session.execute(select(Build.version_spec, Build.release_declaration).where(Build.id == build_id))
-        ).one()
-        if declaration is not None:
-            selected = BuildCompatibility.from_json(declaration)
-            validate_tag_editions(scoped, BuildEditions(entry.edition for entry in selected.editions))
-            return
-        editions = await session.scalars(
-            select(Version.edition)
-            .join(BuildCompatibleVersion, BuildCompatibleVersion.version_id == Version.id)
-            .where(BuildCompatibleVersion.build_id == build_id)
-            .distinct()
-        )
-        validate_tag_editions(scoped, BuildEditions.from_compatibility(spec, editions))
+        declaration = await session.scalar(select(Build.release_declaration).where(Build.id == build_id))
+        validate_tag_editions(scoped, BuildCompatibility.from_json(declaration).edition_names)
 
 
 async def load_versions(session: AsyncSession, version_strings: list[str]) -> list[Version]:

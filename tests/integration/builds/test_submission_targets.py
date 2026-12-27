@@ -61,6 +61,7 @@ from squid.core.versions.domain import MinecraftVersion
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
+from tests.support.releases import declared
 from tests.support.submission_targets import (
     claim_submission,
     normalized_submission,
@@ -169,8 +170,8 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
     )
 
     invalid_build = submission_build(BuildCategory.OTHER, account_id)
-    invalid_build.versions = ["Java 1.21.99"]
-    with pytest.raises(InvalidBuildError, match="Unknown canonical Minecraft versions"):
+    invalid_build.release_declaration = declared("Java 1.21.99")
+    with pytest.raises(InvalidBuildError, match="Unknown Java release"):
         await transact(
             repository,
             lambda uow: uow.builds.save(invalid_build),
@@ -181,16 +182,16 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
         assert await session.scalar(select(func.count()).select_from(Build)) == 1
 
     submission = normalized_submission(account_id, uuid.uuid4(), "Java 1.21.0")
-    declared = BuildCompatibility((EditionClaims("Bedrock"),))
+    claimed = BuildCompatibility((EditionClaims("Bedrock"),))
     result = await _execute_submission(
         target,
         migrated_session_factory,
-        replace(submission, spec=replace(submission.spec, compatibility=declared)),
+        replace(submission, spec=replace(submission.spec, compatibility=claimed)),
     )
     assert isinstance(result, FinalizedBuild)
     persisted = await transact(repository, lambda uow: uow.builds.get(result.build_id))
     assert persisted is not None
-    assert persisted.compatibility == declared
+    assert persisted.compatibility == claimed
     assert persisted.versions == []
     assert persisted.effective_version_names == []
 
@@ -667,8 +668,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     starting_version = "Java 1.21.0"
     build = submission_build(BuildCategory.DOOR, account)
-    build.versions = [starting_version]
-    build.version_spec = starting_version
+    build.release_declaration = declared(starting_version)
     build.compatibility_attestation = CompatibilityChoice(starting_version, "synergy")
     await transact(repository, lambda uow: uow.builds.save(build.copy_for_edit()), commit=True)
 

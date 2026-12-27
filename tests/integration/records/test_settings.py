@@ -38,6 +38,7 @@ from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 from tests.support.public_builds import NoPublicBuilds
+from tests.support.releases import declared
 
 
 async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publications(
@@ -198,6 +199,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
                     depth=depth,
                     normal_opening_time=10,
                     build_versions=[BuildVersion(version_id=release.id)],
+                    release_declaration=declared(release.name),
                 )
             )
         older_id, newer_id = older.id, newer.id

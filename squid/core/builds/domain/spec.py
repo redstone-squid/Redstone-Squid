@@ -189,8 +189,8 @@ class BuildSpec:
     reported_volume_approximate: bool = False
     compatibility: BuildCompatibility | None = None
     version_spec: str | None = None
+    """The source's wording about releases, kept when `compatibility` could not hold all of it."""
     timing_convention: TimingConvention | None = None
-    versions: tuple[str, ...] = ()
     patterns: tuple[str, ...] = ()
     wiring_placement_restrictions: tuple[str, ...] = ()
     animated_restrictions: tuple[str, ...] = ()

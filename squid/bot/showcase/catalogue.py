@@ -10,6 +10,7 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import build_card
 from squid.bot.ui import tr
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.domain.models import BuildKind, RecordCriterion
@@ -51,7 +52,9 @@ class CataloguePreview(Screen[None, Any, RedstoneSquid]):
             door_depth=1,
             normal_opening_time=8,
             component_restrictions=["Observerless"],
-            version_spec="1.20+",
+            release_declaration=BuildCompatibility(
+                (EditionClaims("Java", (ReleaseClaim("from", "1.20.0"),)),)
+            ).to_json(),
         )
         self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
             (

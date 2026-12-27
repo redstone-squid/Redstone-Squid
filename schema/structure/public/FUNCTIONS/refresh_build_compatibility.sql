@@ -22,10 +22,6 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         GROUP BY r.build_id, v.id
     ), declared_releases AS (
         SELECT build_id, version_id, onward FROM selections WHERE NOT excluded
-        UNION ALL
-        SELECT bv.build_id, bv.version_id, true FROM public.build_versions bv
-        JOIN public.builds b ON b.id = bv.build_id AND b.release_declaration IS NULL
-        WHERE target_build_id IS NULL OR bv.build_id = target_build_id
     ), latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome, reported_at
@@ -33,8 +29,8 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only AND status = 'confirmed'
           AND EXISTS (
               SELECT 1 FROM public.builds b JOIN public.versions v ON v.id = version_id
-              WHERE b.id = build_id AND (b.release_declaration IS NULL OR b.release_declaration @>
-                  jsonb_build_object('editions', jsonb_build_array(jsonb_build_object('edition', v.edition))))
+              WHERE b.id = build_id AND b.release_declaration @>
+                  jsonb_build_object('editions', jsonb_build_array(jsonb_build_object('edition', v.edition)))
           )
         ORDER BY build_id, version_id, id DESC
     ), claims AS (
@@ -66,12 +62,9 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     ), releases AS (
         SELECT s.build_id, v.id AS version_id, v.edition, v.release_kind, v.sort_order,
                c.report_id, c.outcome, coalesce(c.onward, false) AS onward,
-               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility OR
-                   CASE WHEN b.release_declaration IS NULL THEN public.minecraft_spec_excludes(b.version_spec, v)
-                   ELSE coalesce(x.excluded, false)
-                   END AS stops
+               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility
+                   OR coalesce(x.excluded, false) AS stops
         FROM starts s
-        JOIN public.builds b ON b.id = s.build_id
         JOIN public.versions v ON v.edition = s.edition AND
             v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
         LEFT JOIN claims c ON c.build_id = s.build_id AND c.version_id = v.id

@@ -40,6 +40,7 @@ from squid.core.versions.application import VersionService
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, acting_as
+from tests.support.releases import declared
 from tests.support.submission_targets import seed_account_and_version
 
 
@@ -126,7 +127,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
         submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
         ai_generated=False,
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
     )
     build.extra_info = {"unknown_showcase_tags": ["Glowing", "junk"]}
     await transact(factory, lambda uow: uow.builds.save(build), commit=True)

@@ -13,6 +13,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
@@ -749,7 +750,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
     async with build_edit_session(migrated_session_factory) as session:
         corrected = await session.get(Door, bedrock_id)
         assert corrected is not None
-        corrected.version_spec = "Bedrock"
+        corrected.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
     await computation(actor=context.effective).process_queue()
 
     async with factory() as uow:

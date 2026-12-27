@@ -80,6 +80,7 @@ def normalize_submission(
         source_installation_id=source_installation_id,
         sponsor=sponsor,
         tested_server=_optional_str(answers, "tested_server"),
+        source_version=_optional_str(answers, "source_version"),
     )
 
 

@@ -85,11 +85,11 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
             display_name="Version integrity test",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),
-            versions=(source_version,),
             compatibility=BuildCompatibility(
                 (EditionClaims(release.edition, (ReleaseClaim("exact", release.number),)),)
             ),
         ),
+        source_version=source_version,
         tags=SubmissionTags(),
         schematic_policy=SchematicRightsPolicy(
             visibility=SubmissionSchematicVisibility.REVIEWER_ONLY,

@@ -103,8 +103,8 @@ def _payload(draft: StoredDraft, *media_upload_ids: UUID) -> NormalizedSubmissio
             display_name="Test build",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),
-            versions=("26.1.2",),
         ),
+        source_version="26.1.2",
         tags=SubmissionTags(restriction_keys=("locational",)),
         schematic_policy=SchematicRightsPolicy(
             visibility=SubmissionSchematicVisibility.REVIEWER_ONLY,

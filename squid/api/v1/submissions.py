@@ -457,9 +457,7 @@ async def form_options(
 ) -> FormOptionSetResponse:
     """Return one revisioned dynamic option source for a build category."""
     option_set = await forms.options(source, category, locale=locale_for_request(request))
-    return FormOptionSetResponse.from_domain(
-        option_set.for_editions(BuildEditions.from_compatibility(version_compatibility))
-    )
+    return FormOptionSetResponse.from_domain(option_set.for_editions(BuildEditions.of_release(version_compatibility)))
 
 
 @post(

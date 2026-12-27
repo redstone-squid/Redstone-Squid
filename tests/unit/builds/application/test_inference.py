@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import BaseModel
@@ -21,7 +20,7 @@ from squid.core.builds.domain import DoorSpec, RestrictionTypeLiteral
 from squid.core.builds.domain.credits import CreditKind, CreditRole, ProviderIdentity, read_creditee
 from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
-from squid.core.versions.errors import InvalidVersionError
+from squid.core.versions.domain import MinecraftVersion, VersionEntry
 from tests.support.expansion import expansion_document
 
 
@@ -94,12 +93,9 @@ class FakeTags:
 
 
 class FakeVersions:
-    def __init__(self) -> None:
-        self.resolved_specs: list[str] = []
-
-    async def resolve_spec(self, version_spec: str) -> list[str]:
-        self.resolved_specs.append(version_spec)
-        return ["Java 1.20.0", "Java 1.21.0"]
+    async def list_all(self) -> list[VersionEntry]:
+        labels = ("1.20.0", "1.21.0")
+        return [VersionEntry(id_, MinecraftVersion.parse(label)) for id_, label in enumerate(labels, 1)]
 
 
 def source(*, images: tuple[InlineImage, ...] = ()) -> BuildInferenceInput:
@@ -135,6 +131,7 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     assert build.source_messages[0].guild_id == 40
     assert str(build.source_messages[0].created_at) == "2026-01-01T00:00:00Z"
     assert build.spec.category is not None
+    assert build.spec.compatibility is not None
     assert build.spec.category.value == "Door"
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.door_dimensions == (3, 4, 1)
@@ -143,8 +140,8 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     assert build.spec.unresolved.restrictions == (("component_restrictions", "Mystery"),)
     assert build.spec.patterns == ("Regular",)
     assert build.spec.unresolved.patterns == ("Unknown Pattern",)
-    assert build.spec.version_spec == "1.20+"
-    assert build.spec.versions == ("Java 1.20.0", "Java 1.21.0")
+    assert build.spec.version_spec is None
+    assert str(build.spec.compatibility.editions[0]) == "Java 1.20.0+"
     assert build.spec.description is None
     assert build.spec.details.normal_opening_time == 20
     assert build.spec.details.normal_closing_time == 10
@@ -175,26 +172,20 @@ async def test_infer_passes_images_to_generator() -> None:
     assert generator.calls[0][4] == (image,)
 
 
-@pytest.mark.parametrize("error", [ValueError("invalid number"), InvalidVersionError("invalid selection")])
-async def test_invalid_version_preserves_candidates_for_review(
-    error: Exception, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    versions = FakeVersions()
-    resolve = AsyncMock(side_effect=[error, ["Java 1.20.0"]])
-    monkeypatch.setattr(versions, "resolve_spec", resolve)
+async def test_unknown_release_keeps_the_wording_and_the_readable_parts() -> None:
     service = BuildInferenceService(
-        FakeTextGenerator(InferenceResult(builds=[inferred(version_spec="Java unknown"), inferred()])),
+        FakeTextGenerator(InferenceResult(builds=[inferred(version_spec="Java 1.20, some snapshot"), inferred()])),
         FakeTags(),
-        versions,
+        FakeVersions(),
         "prompt",
     )
 
-    builds = await service.infer(source(), model="model")
+    unread, understood = await service.infer(source(), model="model")
 
-    assert len(builds) == 2
-    assert builds[0].spec.version_spec == "Java unknown"
-    assert builds[0].spec.versions == ()
-    assert builds[1].spec.versions == ("Java 1.20.0",)
+    assert unread.spec.version_spec == "Java 1.20, some snapshot"
+    assert unread.spec.compatibility is not None
+    assert str(unread.spec.compatibility.editions[0]) == "Java 1.20.0"
+    assert understood.spec.version_spec is None
 
 
 async def test_unparseable_timings_preserve_source_facts_without_model_review_commentary() -> None:

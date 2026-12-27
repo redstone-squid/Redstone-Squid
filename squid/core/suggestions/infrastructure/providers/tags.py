@@ -60,7 +60,7 @@ class TagProvider:
         candidates = await self._cache.get(
             ("tags", self._semantic_kind, self._build_kind, self._authority, self._by_id), self._load
         )
-        editions = BuildEditions.from_compatibility(request.context.get("edition"))
+        editions = BuildEditions.of_release(request.context.get("edition"))
         return (
             tuple(item for item in candidates if editions.allows(item.suggestion.edition)) if editions else candidates
         )

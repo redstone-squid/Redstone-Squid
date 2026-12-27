@@ -126,7 +126,6 @@ def _submission(category: SubmissionCategory) -> NormalizedSubmission:
         description="A synchronized submission",
         credits=tuple(name_credits(["Builder"], legacy=True)),
         dimensions=(8, 9, 10),
-        versions=("Java 26.1.2",),
         compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "26.1.2"),)),)),
         completion_time="August 2026",
     )

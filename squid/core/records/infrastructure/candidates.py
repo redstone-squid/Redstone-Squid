@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildCategory, BuildStatus
-from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Entrance, Extender, Utility
@@ -60,7 +59,6 @@ class PostgresRecordCandidateRepository:
             .options(defer(model.embedding), selectinload(model.tags).options(*assignment_display_options()))
         )
         builds = tuple(rows.unique())
-        bedrock = await self.bedrock_version_ids()
         definitions = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(build.id for build in builds))
         return tuple(
@@ -68,7 +66,7 @@ class PostgresRecordCandidateRepository:
             for build in builds
             if (
                 candidate := pattern_candidate(
-                    build, versions=versions.get(build.id, frozenset()), bedrock=bedrock, definitions=definitions
+                    build, versions=versions.get(build.id, frozenset()), definitions=definitions
                 )
             )
             is not None
@@ -81,7 +79,6 @@ class PostgresRecordCandidateRepository:
             .where(Door.id == build_id, _competes(Door), Door.orientation.is_not(None))
             .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
         )
-        bedrock = await self.bedrock_version_ids()
         versions = (await self._version_ids((build_id,))).get(build_id, frozenset())
         if door is not None:
             if door.parameterization is None and (door.door_width is None or door.door_height is None):
@@ -89,7 +86,6 @@ class PostgresRecordCandidateRepository:
             return door_candidate(
                 door,
                 versions=versions,
-                bedrock=bedrock,
                 expansion_tags=await self._restriction_definitions(session),
                 size="variable" if door.parameterization is not None else None,
             )
@@ -100,7 +96,7 @@ class PostgresRecordCandidateRepository:
         )
         if extender is not None:
             return extender_candidate(
-                extender, versions=versions, bedrock=bedrock, definitions=await self._restriction_definitions(session)
+                extender, versions=versions, definitions=await self._restriction_definitions(session)
             )
         build = await session.scalar(
             select(Build)
@@ -112,9 +108,7 @@ class PostgresRecordCandidateRepository:
             .options(defer(Build.embedding), selectinload(Build.tags).options(*assignment_display_options()))
         )
         return (
-            pattern_candidate(
-                build, versions=versions, bedrock=bedrock, definitions=await self._restriction_definitions(session)
-            )
+            pattern_candidate(build, versions=versions, definitions=await self._restriction_definitions(session))
             if isinstance(build, Entrance | Utility)
             else None
         )
@@ -157,14 +151,12 @@ class PostgresRecordCandidateRepository:
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
         doors = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
         return tuple(
             door_candidate(
                 door,
                 versions=versions.get(door.id, frozenset()),
-                bedrock=bedrock,
                 expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
             )
@@ -188,14 +180,12 @@ class PostgresRecordCandidateRepository:
             .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self.bedrock_version_ids()
         expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
         return tuple(
             door_candidate(
                 door,
                 versions=versions.get(door.id, frozenset()),
-                bedrock=bedrock,
                 expansion_tags=expansion_tags,
                 size="variable" if door.parameterization is not None else None,
             )
@@ -223,7 +213,6 @@ class PostgresRecordCandidateRepository:
             .options(defer(Extender.embedding), selectinload(Extender.tags).options(*assignment_display_options()))
         )
         extenders = tuple((await session.execute(statement)).unique().scalars())
-        bedrock = await self.bedrock_version_ids()
         definitions = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(extender.id for extender in extenders))
         return tuple(
@@ -234,7 +223,6 @@ class PostgresRecordCandidateRepository:
                     extender,
                     versions=versions.get(extender.id, frozenset()),
                     definitions=definitions,
-                    bedrock=bedrock,
                 )
             )
             is not None
@@ -253,16 +241,8 @@ class PostgresRecordCandidateRepository:
         return {build_id: frozenset(ids) for build_id, ids in grouped.items()}
 
 
-def _editions(build: Build, versions: frozenset[int], bedrock: frozenset[int]) -> frozenset[Edition]:
-    if declaration := build.compatibility:
-        return frozenset(entry.edition for entry in declaration.editions)
-    release = CompatibilityChoice.parse(build.version_spec or "").version.lower()
-    editions: set[Edition] = set()
-    if versions & bedrock or "bedrock" in release:
-        editions.add("Bedrock")
-    if versions - bedrock or "java" in release or not editions:
-        editions.add("Java")
-    return frozenset(editions)
+def _editions(build: Build) -> frozenset[Edition]:
+    return frozenset(entry.edition for entry in build.compatibility.editions)
 
 
 def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
@@ -305,7 +285,6 @@ def pattern_candidate(
     build: Entrance | Utility,
     *,
     versions: frozenset[int],
-    bedrock: frozenset[int],
     definitions: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
     """Compare only like functions, and only like openings for entrances."""
@@ -314,7 +293,7 @@ def pattern_candidate(
         return None
     editions: frozenset[Edition] = frozenset(
         edition
-        for edition in _editions(build, versions, bedrock)
+        for edition in _editions(build)
         if any(tag.edition in (None, edition) and tag.stable_key != "regular" for tag in patterns)
     )
     if not editions:
@@ -349,7 +328,6 @@ def door_candidate(
     door: Door,
     *,
     versions: frozenset[int],
-    bedrock: frozenset[int],
     expansion_tags: Mapping[str, TagDefinition] | None = None,
     size: str | None = None,
 ) -> CandidateBuild:
@@ -381,7 +359,7 @@ def door_candidate(
         door_opening=(door.door_width, door.door_height, door.door_depth or 1)
         if door.parameterization is None and door.door_width is not None and door.door_height is not None
         else None,
-        editions=_editions(door, versions, bedrock),
+        editions=_editions(door),
         version_ids=versions,
         restrictions=restrictions,
         types=patterns,
@@ -431,7 +409,6 @@ def extender_candidate(
     extender: Extender,
     *,
     versions: frozenset[int],
-    bedrock: frozenset[int],
     definitions: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
     if extender.orientation is None or extender.extension_length is None:
@@ -460,7 +437,7 @@ def extender_candidate(
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,
-        editions=_editions(extender, versions, bedrock),
+        editions=_editions(extender),
         version_ids=versions,
         restrictions=restrictions,
         types=patterns,

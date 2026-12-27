@@ -29,11 +29,11 @@ def test_tag_choices_follow_the_builds_known_editions() -> None:
     java = ChoiceOption("b", "B", edition="Java")
     bedrock = ChoiceOption("c", "C", edition="Bedrock")
     options = FormOptionSet("approved_patterns", "door", 1, (shared, java, bedrock))
-    for spec in (None, "unknown"):
-        assert options.for_editions(BuildEditions.from_compatibility(spec)) is options
-    assert options.for_editions(BuildEditions.from_compatibility("Bedrock", ["Java 1.21.0"])) is options
-    for spec in ("Java", "1.21+", "server-only:example:Java 1.21.0"):
-        filtered = options.for_editions(BuildEditions.from_compatibility(spec))
+    for choice in (None, "unknown"):
+        assert options.for_editions(BuildEditions.of_release(choice)) is options
+    assert options.for_editions(BuildEditions({"Java", "Bedrock"})) is options
+    for choice in ("Java", "1.21", "server-only:example:Java 1.21.0"):
+        filtered = options.for_editions(BuildEditions.of_release(choice))
         assert filtered.options == (shared, java)
         assert filtered.revision == content_revision(filtered.options)
-    assert options.for_editions(BuildEditions.from_compatibility("Bedrock 1.21")).options == (shared, bedrock)
+    assert options.for_editions(BuildEditions.of_release("Bedrock 1.21")).options == (shared, bedrock)

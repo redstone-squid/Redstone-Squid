@@ -58,7 +58,7 @@ from squid.core.builds.domain.credits import (
 )
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
-from squid.core.builds.domain.release_claims import BuildCompatibility
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE, RESTRICTION_FIELDS
 from squid.core.builds.domain.timing import (
@@ -85,8 +85,8 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import ReleaseCatalogue, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 
-_SEQUENCE_SPEC_FIELDS = ("versions", "patterns", "credits", *RESTRICTION_FIELDS)
-_SPECIAL_SPEC_FIELDS = {"category", "unresolved", "links", "details"}
+_SEQUENCE_SPEC_FIELDS = ("patterns", "credits", *RESTRICTION_FIELDS)
+_SPECIAL_SPEC_FIELDS = {"category", "compatibility", "unresolved", "links", "details"}
 _DIRECT_SPEC_FIELDS = tuple(
     item.name
     for item in fields(BuildSpec)
@@ -206,15 +206,21 @@ class Build(Base, kw_only=True):
         nullable=False,
         default=None,
     )
-    release_declaration: Mapped[dict[str, JSONValue] | None] = mapped_column(JSONB(none_as_null=True), default=None)
+    release_declaration: Mapped[dict[str, JSONValue]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("""'{"editions": [{"edition": "Java", "claims": []}]}'::jsonb"""),
+        default_factory=lambda: BuildCompatibility((EditionClaims("Java"),)).to_json(),
+    )
+    """Builds are for Java unless something says otherwise."""
 
     @property
-    def compatibility(self) -> BuildCompatibility | None:
-        return BuildCompatibility.from_json(self.release_declaration) if self.release_declaration is not None else None
+    def compatibility(self) -> BuildCompatibility:
+        return BuildCompatibility.from_json(self.release_declaration)
 
     @compatibility.setter
-    def compatibility(self, value: BuildCompatibility | None) -> None:
-        self.release_declaration = value.to_json() if value is not None else None
+    def compatibility(self, value: BuildCompatibility) -> None:
+        self.release_declaration = value.to_json()
 
     version_spec: Mapped[str | None] = mapped_column(Text, default=None)
     timing_convention: Mapped[TimingConvention | None] = mapped_column(StrEnumText(TimingConvention), default=None)
@@ -287,6 +293,7 @@ class Build(Base, kw_only=True):
     }
 
     versions: list[str] = field(default_factory=list)
+    """The releases `compatibility` selects. Saving works them out again."""
 
     effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
     compatibility_evidence: tuple[VersionCompatibility, ...] = field(default=(), repr=False, compare=False)
@@ -422,10 +429,8 @@ class Build(Base, kw_only=True):
         A declaration naming a release outside the catalogue leaves the names unknown.
         """
         self.effective_version_names = None
-        if (declaration := self.compatibility) is None:
-            return
         with suppress(InvalidVersionError):
-            self.effective_version_names = declaration.with_onward(
+            self.effective_version_names = self.compatibility.with_onward(
                 map(str, self.release_catalogue.newest_releases)
             ).working_releases(self.release_catalogue, self.compatibility_evidence)
 
@@ -590,6 +595,7 @@ class Build(Base, kw_only=True):
         values.update((name, tuple(getattr(self, name) or ())) for name in _SEQUENCE_SPEC_FIELDS)
         return BuildSpec(
             category=self.category,
+            compatibility=self.compatibility,
             unresolved=UnresolvedTags.read(self.extra_info),
             links=tuple(
                 MediaLink(link.url, media_type)
@@ -621,6 +627,8 @@ class Build(Base, kw_only=True):
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
+        if spec.compatibility is not None and spec.compatibility != current.compatibility:
+            self.compatibility = spec.compatibility
         for name in _SEQUENCE_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, list(getattr(spec, name)))

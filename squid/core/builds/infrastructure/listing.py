@@ -237,25 +237,8 @@ def _tag_set_conditions(
 
 
 def _in_edition(edition: Edition) -> ColumnElement[bool]:
-    """Builds with a release in `edition` or a release claim naming it, as record candidates read editions.
-
-    A build that says nothing of Bedrock counts as Java, so builds without known releases stay listed.
-    """
-
-    def claims(name: Edition) -> ColumnElement[bool]:
-        return or_(
-            select(BuildCompatibleVersion.build_id)
-            .join(Version, Version.id == BuildCompatibleVersion.version_id)
-            .where(BuildCompatibleVersion.build_id == Build.id, Version.edition == name)
-            .exists(),
-            func.lower(func.coalesce(Build.version_spec, "")).contains(name.lower()),
-        )
-
-    legacy = claims("Bedrock") if edition == "Bedrock" else or_(claims("Java"), ~claims("Bedrock"))
-    return or_(
-        Build.release_declaration.contains({"editions": [{"edition": edition}]}),
-        Build.release_declaration.is_(None) & legacy,
-    )
+    """Builds declared for `edition`, as record candidates read editions."""
+    return Build.release_declaration.contains({"editions": [{"edition": edition}]})
 
 
 def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:

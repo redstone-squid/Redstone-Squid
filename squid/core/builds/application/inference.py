@@ -30,15 +30,15 @@ from squid.core.builds.domain.credits import (
     read_creditee,
 )
 from squid.core.builds.domain.models import MediaTypeLiteral
+from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import CategorySpec, DoorSpec, EntranceSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.concurrency import run_all
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
+from squid.core.versions.domain import ReleaseCatalogue, VersionEntry
 
 logger = logging.getLogger(__name__)
-
-_EDITION_PREFIX = re.compile(r"(java|bedrock)(?![a-z])", re.IGNORECASE)
 
 
 class InferredTiming(BaseModel):
@@ -293,17 +293,6 @@ class InferredBuild(BaseModel):
             closing_reset_time_approximate=closing_reset.approximate,
         )
 
-    @property
-    def edition_version_spec(self) -> str | None:
-        """The version claim, prefixed with the stated edition unless it already names one."""
-        version_spec = (self.version_spec or "").strip() or None
-        if version_spec is None:
-            return self.edition
-        if named := _EDITION_PREFIX.match(version_spec):
-            # Specifications only recognize the capitalized names.
-            return named[1].capitalize() + version_spec[named.end() :]
-        return version_spec if self.edition is None else f"{self.edition} {version_spec}"
-
     def links_in(self, contents: Sequence[str]) -> dict[str, MediaTypeLiteral | None]:
         """The web links that occur in one of `contents`, each with the first media type stated for it."""
         links: dict[str, MediaTypeLiteral | None] = {}
@@ -432,17 +421,17 @@ class BuildTagVocabulary(Protocol):
     async def inference_vocabulary(self) -> str: ...
 
 
-class VersionResolver(Protocol):
-    """Resolve build version specifications."""
+class ReleaseLister(Protocol):
+    """List the catalogued releases."""
 
-    async def resolve_spec(self, version_spec: str) -> list[str]: ...
+    async def list_all(self) -> Sequence[VersionEntry]: ...
 
 
 class BuildInferenceService:
     """Turn structured model output into build drafts with recognized tag names."""
 
     def __init__(
-        self, generator: StructuredGenerator, tags: BuildTagVocabulary, versions: VersionResolver, system_prompt: str
+        self, generator: StructuredGenerator, tags: BuildTagVocabulary, versions: ReleaseLister, system_prompt: str
     ) -> None:
         self._generator = generator
         self._tags = tags
@@ -684,15 +673,11 @@ class BuildInferenceService:
             if media_type is None:
                 notes.mention(url)
 
-        version_spec = inferred.edition_version_spec
-        versions: tuple[str, ...] = ()
-        if version_spec is not None:
-            try:
-                versions = tuple(await self._versions.resolve_spec(version_spec))
-            except ValueError:
-                # Keep the original claim available for correction instead of losing
-                # this build and every other candidate in the same model response.
-                logger.warning("Could not resolve inferred version specification %r; retained for review", version_spec)
+        wording = (inferred.version_spec or "").strip()
+        releases = ReleaseCatalogue(entry.version for entry in await self._versions.list_all())
+        compatibility, understood = BuildCompatibility.read(wording, inferred.edition or "Java", releases)
+        if not understood:
+            logger.warning("Could not read all of the inferred releases %r; retained for review", wording)
 
         return replace(
             spec,
@@ -702,9 +687,9 @@ class BuildInferenceService:
             dimensions_approximate=inferred.dimensions_approximate,
             reported_volume=read_volume(inferred.volume),
             reported_volume_approximate=is_approximate(inferred.volume),
-            version_spec=version_spec,
+            compatibility=compatibility,
+            version_spec=None if understood else wording,
             timing_convention=inferred.timing_convention if isinstance(details, EntranceSpec) else None,
-            versions=versions,
             display_name=inferred.display_name,
             completion_time=(inferred.completion_time or "").strip() or None,
             links=tuple(MediaLink(url, media_type) for url, media_type in links.items() if media_type is not None),

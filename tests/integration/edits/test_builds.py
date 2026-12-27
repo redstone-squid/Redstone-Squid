@@ -102,6 +102,7 @@ from squid.worker.events import ApplyBuildVoteOutcomeHandler
 from tests.integration.media.test_jobs_repository import completed_artifacts, enqueue_upload, upload
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER, acting_as, edit_executor
+from tests.support.releases import declared
 from tests.support.submission_form import Forms
 from tests.support.submission_targets import seed_account_and_version
 from tests.unit.schematics.fakes import FakeSchematicAnalyzer, FakeVersionResolver, make_analysis
@@ -133,7 +134,7 @@ async def setup(
     build = OtherBuild(
         submitter_account_id=account_id,
         submission_status=BuildStatus.PENDING,
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
         description="original",
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
@@ -166,7 +167,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
         door_height=4,
         normal_opening_time=12,
         credits=[Credit(who=CreditedName("Builder"))],
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
         display_name="Example",
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
@@ -950,7 +951,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
         door_height=4,
         normal_opening_time=12,
         credits=[Credit(who=CreditedName("Builder"))],
-        versions=["Java 1.21.0"],
+        release_declaration=declared("Java 1.21.0"),
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
         await uow.builds.save(door)

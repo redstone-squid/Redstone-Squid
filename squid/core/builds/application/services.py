@@ -475,7 +475,7 @@ class BuildService:
         if (category := state.spec.category) is not None and category is not build.category:
             build = build.recategorized(category)
         build.apply_spec(state.spec)
-        if (compatibility := build.compatibility) is not None and compatibility != declared:
+        if (compatibility := build.compatibility) != declared:
             # Decide now what the claims reached, since a proposal may be approved after a new release.
             newest = [await self._versions.newest(entry.edition) for entry in compatibility.editions if entry.claims]
             build.compatibility = compatibility.with_onward(newest)

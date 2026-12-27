@@ -17,7 +17,6 @@ from squid.core.builds.domain import (
     read_showcase_tags,
 )
 from squid.core.builds.domain.community import CommunityTag
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues
@@ -126,19 +125,9 @@ class BuildState:
             # The form checks only the kinds of link it can edit.
             message = "Each link needs a web URL."
             raise ValidationError(message)
-        if changes.get("compatibility") is not None:
-            # Full undo documents carry both the declaration and its resolved versions.
-            if "versions" not in changes:
-                spec = replace(spec, versions=(), version_spec=None)
-        elif {"versions", "version_spec"} & changes.keys():
-            spec = replace(spec, compatibility=None)
-            if (
-                "versions" not in changes
-                and spec.version_spec
-                and spec.version_spec.strip().casefold() in {"java", "bedrock"}
-            ):
-                edition = "Bedrock" if spec.version_spec.strip().casefold() == "bedrock" else "Java"
-                spec = replace(spec, compatibility=BuildCompatibility((EditionClaims(edition),)), versions=())
+        if "compatibility" in changes and "version_spec" not in changes:
+            # Stated claims settle the source's wording. Undo documents carry both.
+            spec = replace(spec, version_spec=None)
         replaced = changes.keys() & {*RESTRICTION_FIELDS, "patterns"}
         if replaced and "unresolved" not in changes:
             # Saving resolves unresolved names again with the listed ones, which would bring a
@@ -167,10 +156,7 @@ class BuildState:
         mine, theirs = self.document(), other.document()
         changed = {key for key, value in theirs.items() if mine[key] != value}
         if "compatibility" in changed:
-            if other.spec.compatibility is None:
-                changed.remove("compatibility")
-            else:
-                changed -= {"versions", "version_spec"}
+            changed.discard("version_spec")
         if changed & {*RESTRICTION_FIELDS, "patterns"}:
             changed.add("unresolved")
         return {key: theirs[key] for key in changed}

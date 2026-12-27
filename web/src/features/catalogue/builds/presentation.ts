@@ -78,15 +78,9 @@ export const buildHref = (id: number): string => buildRoute({ id }).href();
 
 /** Where a build works, one line per edition, such as "Java 1.21.5+". */
 export function buildVersionLines(
-  build: Pick<PublicBuildSummary, "version_ranges" | "version_spec" | "compatibility">,
+  build: Pick<PublicBuildSummary, "version_ranges" | "compatibility">,
 ): string[] {
-  const entries = build.compatibility?.editions ?? [];
-  if (entries.length === 0 && build.version_ranges.length === 0)
-    return build.version_spec != null && build.version_spec !== "" ? [build.version_spec] : [];
-  const fallback = [...new Set(build.version_ranges.map((range) => range.first.edition))].map(
-    (edition) => ({ edition, claims: [] }),
-  );
-  return (entries.length > 0 ? entries : fallback).map((entry) => {
+  return build.compatibility.editions.map((entry) => {
     const known = build.version_ranges.filter((range) => range.first.edition === entry.edition);
     return known.length > 0
       ? m.buildEditionReleases({
