@@ -726,14 +726,32 @@ def _entity_picker_offers[RenderTargetT](
     )
     if not value.choices:
         return (native,)
+    menu = SelectRealization(
+        controls.Select(
+            options,
+            controls.Action(key, value.selection.policy.mode),
+            placeholder,
+            value.minimum,
+            min(value.maximum, len(options)),
+        ),
+        summaries=tuple(
+            unavailable_choice(
+                occurrence.reference,
+                Text(choice.label).document(context.localization).plain(),
+                selected=True,
+                context=context,
+            )
+            for choice in value.choices
+            if not choice.available and choice.ref in previous
+        )
+        or None,
+    )
+    if (readonly := readonly_menu(menu, occurrence.reference, context)) is not None:
+        return (native, RealizationOffer(occurrence, "entity-choices.readonly", readonly, preference=1))
     fallback = RealizationOffer[RenderTargetT, Realization](
         occurrence,
         "entity-choices",
-        SelectRealization(
-            controls.Select(
-                options, controls.Action(key, value.selection.policy.mode), placeholder, value.minimum, value.maximum
-            )
-        ),
+        menu,
         preference=1,
         interaction=True,
         binding=entity_binding(key, value, fallback=True),
