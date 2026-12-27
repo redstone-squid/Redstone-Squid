@@ -21,8 +21,8 @@
       ? submissionRoute({ id: vote.submission_id }).href({
           query: { review_session_id: vote.status === "closed" ? String(vote.id) : undefined },
         })
-      : vote.build_id != null
-        ? buildHref(vote.build_id)
+      : vote.build
+        ? buildHref(vote.build.id)
         : undefined;
 </script>
 
@@ -31,11 +31,13 @@
     <ListItem
       title={vote.build
         ? catalogueReference(vote.build.catalogue_name)
-        : m.submissionBuildNumber({ id: vote.build_id ?? 0 })}
+        : vote.build_id !== null
+          ? m.submissionBuildNumber({ id: vote.build_id })
+          : m.reviewBuildUnavailable()}
       href={href(vote)}
-      description={m.reviewSubmittedBy({
-        name: vote.submitted_by?.name ?? m.reportsFormerMember(),
-      })}
+      description={vote.build || vote.submitted_by
+        ? m.reviewSubmittedBy({ name: vote.submitted_by?.name ?? m.reportsFormerMember() })
+        : undefined}
     >
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">

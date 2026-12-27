@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { metricLabel } from "@/features/catalogue/measurements";
+  import { formatList } from "@/locales/format";
   import { originalFileRoute } from "@/navigation/review";
   import type { CatalogueIssue } from "@/generated/types.gen";
   import { buildRoute, buildEditRoute } from "@/navigation/builds";
@@ -66,7 +68,7 @@
       {#each issue.sources as source, i (source.link)}
         <div>
           <a class="text-sm underline" href={source.link} target="_blank" rel="noopener noreferrer"
-            >{m.issueSource()} {i + 1} ↗</a
+            >{m.issueSourceNumber({ number: i + 1 })} ↗</a
           >
           <p class="wrap-anywhere whitespace-pre-wrap">{source.content ?? ""}</p>
         </div>
@@ -80,7 +82,7 @@
   >
   <Layout pattern="stack" gap="md">
     {#if issue.attachments.length > 0}
-      <h3 class="font-semibold">{m.issueAttachments()} · {issue.attachments.length}</h3>
+      <h3 class="font-semibold">{m.issueAttachmentCount({ count: issue.attachments.length })}</h3>
       {#each issue.attachments as file, i (i)}
         {@const src = originalFileRoute.href({
           query: { build: issue.id, index: i, revision: issue.revision },
@@ -116,14 +118,14 @@
     {/if}
     <Card
       ><Layout pattern="stack" gap="sm">
-        {#if issue.credits.length > 0}<p class="font-medium">{issue.credits.join(", ")}</p>{/if}
+        {#if issue.credits.length > 0}<p class="font-medium">{formatList(issue.credits)}</p>{/if}
         {#if issue.description}<p class="wrap-anywhere whitespace-pre-wrap">
             {issue.description}
           </p>{/if}
         {#if Object.keys(issue.timings).length > 0}
           <h3 class="font-semibold">{m.issueTicks()}</h3>
           {#each Object.entries(issue.timings) as [name, ticks] (name)}
-            <p>{name.replaceAll("_", " ")} · {ticks}</p>
+            <p>{metricLabel(name)} · {m.reviewCount({ count: ticks })}</p>
           {/each}
         {/if}
         {#if issue.conflict}<Notice tone="warning">{m.issueConflict()}</Notice>{/if}
@@ -134,14 +136,19 @@
               <TextField
                 label={label()}
                 inputmode="numeric"
-                pattern="[0-9]+"
+                pattern="0*[1-9][0-9]*"
                 name={field}
                 required={field !== "reported"}
                 value={issue[field as keyof typeof fields] ?? ""}
               />
             {/each}
             <p class="col-span-2">
-              {m.issueCalculated()} · <strong>{issue.calculated ?? "—"}</strong>
+              {m.issueCalculated()} ·
+              <strong
+                >{issue.calculated === null
+                  ? "—"
+                  : m.buildBlocks({ count: issue.calculated })}</strong
+              >
             </p>
             <div class="col-span-2">
               <Button type="submit" name="action" value="measurements"
