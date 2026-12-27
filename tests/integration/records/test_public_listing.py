@@ -12,9 +12,15 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account, CreatorAlias
 from squid.core.actors import ActingContext, AnonymousActor
-from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain import (
+    AttachmentKind,
+    BuildListFilters,
+    BuildStatus,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+)
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
-from squid.core.builds.models import BuildCredit, Door
+from squid.core.builds.models import BuildCredit, BuildLink, Door
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
 from squid.core.pagination import PageSelector
@@ -36,6 +42,7 @@ from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
+from squid.core.schematics.models import BuildSchematic, SchematicFile
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagTranslation
 from squid_i18n import localization_scope
@@ -567,9 +574,37 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             "trapdoor": door(2, "Trapdoor", bob, full),
         }
         builds["trapdoor"].build_credits.append(BuildCredit(position=1, name=alice.name, alias_id=alice.id))
+        builds["full"].links.append(BuildLink(url="https://example.com/full.png", media_type="image"))
+        builds["full"].links.append(BuildLink(url="https://example.com/render.png", media_type="render"))
+        builds["trapdoor"].links.append(BuildLink(url="https://example.com/trapdoor.png", media_type="image"))
         session.add_all(builds.values())
         await session.flush()
         ids = {name: build.id for name, build in builds.items()}
+
+        session.add(SchematicFile(sha256="door", byte_size=1, source_format="schem", object_key="schematics/do/door"))
+        await session.flush()
+        now = Instant.now()
+        for name, visibility in (("full", "reviewer_only"), ("trapdoor", "public_view")):
+            session.add(
+                BuildSchematic(
+                    build_id=ids[name],
+                    file_sha256="door",
+                    width=1,
+                    height=1,
+                    length=1,
+                    allocated_width=1,
+                    allocated_height=1,
+                    allocated_length=1,
+                    block_count=1,
+                    bounding_volume=1,
+                    analyzer_version="test-1",
+                    analysis_schema_version=1,
+                    visibility=visibility,
+                    rights_attested_at=now,
+                    rights_attested_by_account_id=account.id,
+                    published_at=now if visibility == "public_view" else None,
+                )
+            )
 
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     await RecordComputationService(
@@ -612,6 +647,18 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     exact_funnel = replace(smallest, pattern_slugs=(funnel.slug,), pattern_match=SetMatchMode.EXACT)
     assert await holders(exact_funnel) == [ids["funnel"], ids["funnel"]]
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
+
+    # A schematic only reviewers can see doesn't count.
+    pictured = replace(smallest, attachments=(AttachmentKind.IMAGE,))
+    assert await holders(pictured) == sorted([ids["full"], ids["trapdoor"]])
+    both_media = (AttachmentKind.IMAGE, AttachmentKind.SCHEMATIC)
+    assert await holders(replace(smallest, attachments=both_media)) == [ids["trapdoor"]]
+    async with factory() as uow:
+        approved = frozenset({BuildStatus.APPROVED})
+        assert await uow.build_queries.count(statuses=approved, filters=BuildListFilters(attachments=both_media)) == 1
+        record_choices = await uow.record_queries.record_category_choices(filters=pictured)
+        build_choices = await uow.build_queries.tag_choices(approved, None, BuildListFilters())
+        assert record_choices.attachments == build_choices.attachments == both_media
 
     # Both listings and their opening suggestions narrow to the same 3x3 door.
     bounds = (("volume", 33, None), ("opening_time", None, 10), ("opening_reset_time", 12, 12))

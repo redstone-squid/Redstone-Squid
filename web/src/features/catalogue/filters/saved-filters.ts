@@ -9,7 +9,7 @@ import {
   readBuildsState,
   type BuildsState,
 } from "@/features/catalogue/builds/builds-route";
-import { MEASUREMENTS, type Bound, type CatalogueFilters } from "./catalogue-filters";
+import { ATTACHMENTS, MEASUREMENTS, type Bound, type CatalogueFilters } from "./catalogue-filters";
 import {
   CRITERION_COLUMNS,
   readEdition,
@@ -39,6 +39,7 @@ function sharedFilter(state: CatalogueFilters) {
     tags: state.tags,
     creators: state.creators.map(Number),
     creator_match: state.creatorMatch,
+    attachments: state.attachments,
     measurements: MEASUREMENTS.map((measurement) => ({
       measurement,
       min: state.measurements[`${measurement}_min`] ?? null,
@@ -107,6 +108,7 @@ export function listingHref(filter: ListingFilter): string {
     tag: filter.tags.toSorted(),
     creator: filter.creators.toSorted((a, b) => a - b).map(String),
     creator_match: filter.creator_match === "any" ? null : filter.creator_match,
+    has: ATTACHMENTS.filter((kind) => filter.attachments.includes(kind)),
     ...bounds,
   };
   if (filter.listing === "builds")

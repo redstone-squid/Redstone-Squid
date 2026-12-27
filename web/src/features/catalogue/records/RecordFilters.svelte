@@ -78,6 +78,7 @@
       restrictions: [],
       tags: [],
       creators: [],
+      attachments: [],
     },
   );
   const pending = $derived(loaded.data === undefined);

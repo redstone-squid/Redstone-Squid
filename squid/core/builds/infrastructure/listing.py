@@ -2,7 +2,7 @@
 
 import operator
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from functools import reduce
 from typing import Any, cast
 
@@ -12,11 +12,14 @@ from sqlalchemy import (
     Select,
     SQLColumnExpression,
     Subquery,
+    Text,
     and_,
+    column,
     func,
     literal,
     or_,
     select,
+    table,
     true,
 )
 from sqlalchemy import cast as sql_cast
@@ -26,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.builds.domain import (
     FLIPPABLE_ORIENTATIONS,
+    AttachmentKind,
     BuildCategory,
     BuildListFilters,
     BuildStatus,
@@ -33,12 +37,16 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, Door, Entrance, Extender
+from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, BuildLink, Door, Entrance, Extender
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
+from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
+from squid.core.schematics.models import BuildSchematic
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
+
+_retained_media = table("build_retained_media", column("build_id", BigInteger), column("content_type", Text))
 
 
 def filter_build_listing[S: Select[*tuple[Any, ...]]](
@@ -107,7 +115,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .correlate(Build)
             .exists()
         )
-    statement = filter_measurements(statement, filters.measurements)
+    statement = filter_measurements(statement, filters.measurements).where(*has_attachments(filters.attachments))
     if conditions := door_opening_conditions(
         filters.door_opening,
         Entrance.door_width,
@@ -205,6 +213,20 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements:
                 .exists()
             )
     return statement
+
+
+def has_attachments(kinds: Sequence[AttachmentKind]) -> list[ColumnElement[bool]]:
+    """Require every kind on the same build."""
+    uploads = {AttachmentKind.IMAGE: IMAGE_CONTENT_TYPES, AttachmentKind.VIDEO: VIDEO_CONTENT_TYPES}
+    conditions = []
+    for kind in kinds:
+        if kind is AttachmentKind.SCHEMATIC:
+            stored = select(BuildSchematic.build_id).where(BuildSchematic.public())
+        else:
+            stored = select(_retained_media.c.build_id).where(_retained_media.c.content_type.in_(uploads[kind]))
+        linked = select(BuildLink.build_id).where(BuildLink.media_type == kind.value)
+        conditions.append(or_(Build.id.in_(linked), Build.id.in_(stored)))
+    return conditions
 
 
 def _tag_set_conditions(

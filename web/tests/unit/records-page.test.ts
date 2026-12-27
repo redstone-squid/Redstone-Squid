@@ -59,6 +59,7 @@ describe("records page", () => {
       tags: ["flush"],
       creators: [],
       creatorMatch: "any",
+      attachments: [],
     });
   });
 

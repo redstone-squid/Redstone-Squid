@@ -47,6 +47,7 @@ from squid.core.builds.domain import (
     EMPTY_BUILD_FILTERS,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
+    AttachmentKind,
     BuildCategory,
     BuildListFilters,
     BuildStatus,
@@ -664,6 +665,13 @@ class PostgresBuildQueries:
                 .where(Extender.build_id.in_(candidates(replace(filters, extender_directions=()))))
             )
         )
+        attachments = [
+            kind
+            for kind in AttachmentKind
+            if await session.scalar(
+                select(candidates(replace(filters, attachments=(*filters.attachments, kind))).exists())
+            )
+        ]
         return BuildTagChoices(
             options[TagSemanticKind.PATTERN],
             options[TagSemanticKind.RESTRICTION],
@@ -671,6 +679,7 @@ class PostgresBuildQueries:
             tuple(BuildTagChoice(str(id), name, None, available=True) for id, name in creators),
             tuple(orientations),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
+            tuple(attachments),
         )
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]:

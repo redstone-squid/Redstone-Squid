@@ -6,12 +6,14 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     Index,
     Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
+    and_,
     func,
     text,
 )
@@ -132,6 +134,11 @@ class BuildSchematic(Base, kw_only=True):
             postgresql_where=text("visibility IN ('public_view', 'public_download') AND withdrawn_at IS NULL"),
         ),
     )
+
+    @classmethod
+    def public(cls) -> ColumnElement[bool]:
+        """Whether anyone may view the file. Constraints ensure public rows have complete publication facts."""
+        return and_(cls.visibility.in_(("public_view", "public_download")), cls.withdrawn_at.is_(None))
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, init=False)
     build_id: Mapped[int] = mapped_column(

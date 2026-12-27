@@ -614,7 +614,7 @@ function recordChoices(url: URL): RecordCategoryChoices {
   };
 }
 
-const noFilterOptions = { patterns: [], restrictions: [], tags: [], creators: [] };
+const noFilterOptions = { patterns: [], restrictions: [], tags: [], creators: [], attachments: [] };
 
 /** What an empty listing could be narrowed to. */
 const noChoices: RecordCategoryChoices = {
@@ -637,6 +637,7 @@ const filterOptions = {
     { value: "1", name: "Alice", restriction_type: null },
     { value: "2", name: "Bob", restriction_type: null },
   ],
+  attachments: ["image", "schematic"],
 } satisfies Pick<RecordCategoryChoices, keyof typeof noFilterOptions>;
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
@@ -1387,6 +1388,7 @@ async function routeRequest(request: Request): Promise<Response> {
       restrictions: filterOptions.restrictions.map((option) => ({ ...option, available: true })),
       tags: filterOptions.tags.map((option) => ({ ...option, available: true })),
       door_orientations: ["Door", "Trapdoor"],
+      attachments: filterOptions.attachments,
       creators: filterOptions.creators.map((option) => ({ ...option, available: true })),
     } satisfies BuildsChoicesResponse);
   }

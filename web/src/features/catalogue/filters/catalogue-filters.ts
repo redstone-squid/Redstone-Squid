@@ -1,4 +1,9 @@
-import type { BuildKind, CategorySearch, SetMatchMode } from "@/generated/types.gen";
+import type {
+  AttachmentKind,
+  BuildKind,
+  CategorySearch,
+  SetMatchMode,
+} from "@/generated/types.gen";
 import {
   type QueryState,
   fromLowercase,
@@ -28,6 +33,13 @@ export const EXTENDER_DIRECTIONS = [
   "Downward",
 ] as const satisfies readonly NonNullable<CategorySearch["extender_direction"]>[];
 type ExtenderDirection = (typeof EXTENDER_DIRECTIONS)[number];
+
+/** Media a listing can require, in choice order. */
+export const ATTACHMENTS = [
+  "image",
+  "video",
+  "schematic",
+] as const satisfies readonly AttachmentKind[];
 
 const SIZE = ["width", "height", "depth", "volume"] as const;
 const EXTENDER_SIZE = ["length", ...SIZE] as const;
@@ -86,6 +98,8 @@ export type CatalogueFilters = {
   /** Creator name IDs on the same build. */
   creators: string[];
   creatorMatch: SetMatchMode;
+  /** Media one build must have, all of it. */
+  attachments: AttachmentKind[];
   measurements: Partial<Record<Bound, number>>;
 };
 
@@ -100,7 +114,8 @@ export function hasFilters(state: CatalogueFilters): boolean {
     state.restrictionMatch === "exact" ||
     state.restrictions.length > 0 ||
     state.tags.length > 0 ||
-    state.creators.length > 0
+    state.creators.length > 0 ||
+    state.attachments.length > 0
   );
 }
 
@@ -116,6 +131,7 @@ const filters = {
   tag: repeated,
   creator: repeatedIds,
   creator_match: oneOf(["all", "exact"]),
+  has: repeatedAttachments,
 } as const;
 
 export const filterFields = { ...filters, q: trimmedText };
@@ -127,6 +143,11 @@ export const NO_FILTERS = Object.fromEntries(
 
 function repeatedIds(params: URLSearchParams, key: string): readonly string[] {
   return repeated(params, key).filter((value) => /^[1-9]\d{0,8}$/.test(value));
+}
+
+function repeatedAttachments(params: URLSearchParams, key: string): readonly AttachmentKind[] {
+  const values = repeated(params, key);
+  return ATTACHMENTS.filter((kind) => values.includes(kind));
 }
 
 export function readCatalogueFilters(
@@ -152,6 +173,7 @@ export function readCatalogueFilters(
     tags: [...new Set(query.tag)],
     creators: [...new Set(query.creator)],
     creatorMatch: query.creator_match ?? "any",
+    attachments: [...query.has],
   };
 }
 
@@ -174,5 +196,6 @@ export function catalogueFilterQuery(state: CatalogueFilters) {
     creator_name_id: state.creators.length > 0 ? state.creators.map(Number) : undefined,
     creator_match:
       state.creators.length > 0 && state.creatorMatch !== "any" ? state.creatorMatch : undefined,
+    has: state.attachments.length > 0 ? state.attachments : undefined,
   };
 }

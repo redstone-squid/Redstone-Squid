@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain.models import (
+    AttachmentKind,
     BuildCategory,
     BuildListFilters,
     DoorOrientationLiteral,
@@ -71,6 +72,8 @@ class _ListingFilter(BaseModel, ABC):
     """Creator name IDs."""
     creator_match: SetMatchMode = SetMatchMode.ANY
     measurements: Annotated[tuple[MeasurementRange, ...], Field(max_length=15)] = ()
+    attachments: Annotated[tuple[AttachmentKind, ...], Field(max_length=len(AttachmentKind))] = ()
+    """Media a build must have, all of it."""
 
     @abstractmethod
     def criteria(self) -> BuildListFilters | RecordListFilters:
@@ -111,6 +114,7 @@ class BuildsFilter(_ListingFilter):
             creator_name_ids=self.creators,
             creator_match=self.creator_match,
             measurements=self._bounds,
+            attachments=self.attachments,
         )
 
 
@@ -144,6 +148,7 @@ class RecordsFilter(_ListingFilter):
             creator_name_ids=self.creators,
             creator_match=self.creator_match,
             measurements=self._bounds,
+            attachments=self.attachments,
         )
 
 

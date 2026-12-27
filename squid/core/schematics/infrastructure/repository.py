@@ -182,17 +182,12 @@ class PostgresSchematicRepository:
         return len(attachments)
 
     async def public_overview(self, build_id: int) -> tuple[int, StoredSchematic | None]:
-        # Public rows have complete rights and publication metadata by constraint.
         overview = (
             select(
                 func.count().label("total"),
                 func.max(BuildSchematic.id).filter(BuildSchematic.is_primary).label("primary_id"),
             )
-            .where(
-                BuildSchematic.build_id == build_id,
-                BuildSchematic.visibility.in_(("public_view", "public_download")),
-                BuildSchematic.withdrawn_at.is_(None),
-            )
+            .where(BuildSchematic.build_id == build_id, BuildSchematic.public())
             .subquery()
         )
         count, primary, source_format, byte_size = (

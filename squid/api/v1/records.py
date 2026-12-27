@@ -41,7 +41,7 @@ from squid.api.v1.browser_views import BrowserViews, RecordView
 from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.api.validation import request_instant
-from squid.core.builds.domain import DoorOrientationLiteral, ExtenderDirectionLiteral
+from squid.core.builds.domain import AttachmentKind, DoorOrientationLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
@@ -125,6 +125,10 @@ def record_filters(
     pattern_slug: FromQuery[list[str] | None] = None,
     restriction_slug: FromQuery[list[str] | None] = None,
     restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
+    has: Annotated[
+        list[AttachmentKind] | None,
+        QueryParameter(description="Media a current holder build must have. Repeat the field to require several."),
+    ] = None,
     creator_name_id: FromQuery[list[Annotated[int, Meta(ge=1)]] | None] = None,
     creator_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     version: Annotated[
@@ -154,6 +158,7 @@ def record_filters(
         creator_match=creator_match,
         tag_match=tag_match,
         measurements=measurements,
+        attachments=tuple(dict.fromkeys(has or ())),
         version=version,
     )
 
@@ -314,7 +319,8 @@ async def list_records(
     creator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions
     default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
     restriction_match=exact without restriction_slug keeps categories without restrictions.
-    One current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.
+    One current holder build must satisfy all measurement bounds and have all media in `has`.
+    An opening or door orientation keeps only door records.
     Retired records are not listed; search finds them with `record_state:retired`.
     Door evidence is left out, so it is always null here; read it from the record.
 

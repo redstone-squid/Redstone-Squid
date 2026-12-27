@@ -34,6 +34,7 @@ const choices: RecordCategoryChoices = {
     { value: "1", name: "Alice", restriction_type: null },
     { value: "2", name: "Bob", restriction_type: null },
   ],
+  attachments: ["image", "schematic"],
 };
 
 const query = (search: string) =>

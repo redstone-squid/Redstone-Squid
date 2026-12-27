@@ -5,6 +5,7 @@
   import { appearanceRoute } from "@/navigation/site";
   import { defineRoute } from "@/navigation/route";
   import type {
+    AttachmentKind,
     RecordCategoryChoices,
     OpeningChoice,
     RecordFilterOption,
@@ -35,6 +36,7 @@
   import OpeningFilter from "./OpeningFilter.svelte";
   import { DEFAULT_RESTRICTIONS, popularRestrictions } from "./restriction-names";
   import {
+    ATTACHMENTS,
     DOOR_TYPES,
     EXTENDER_DIRECTIONS,
     type CatalogueFilters,
@@ -57,6 +59,7 @@
       | "restrictions"
       | "door_orientations"
       | "extender_directions"
+      | "attachments"
     > & { openings: (OpeningChoice | string)[] };
     pending?: boolean;
     failed?: boolean;
@@ -221,6 +224,12 @@
     focusOnOpen: true,
   });
 
+  const attachmentLabels: Record<AttachmentKind, () => string> = {
+    image: m.recordsFilterImage,
+    video: m.recordsFilterVideo,
+    schematic: m.recordsFilterSchematic,
+  };
+
   const door = $derived(kind === "door");
   // Whether the other filters leave nothing to choose; never while the choices load.
   const exhausted = (list: { available?: boolean }[]) =>
@@ -232,6 +241,7 @@
     restrictions: exhausted(choices.restrictions),
     creator: exhausted(choices.creators),
     tags: exhausted(choices.tags),
+    media: !pending && choices.attachments.length === 0,
   });
   // The door types as links, for a row that shows them all.
   const doorTypes = $derived([
@@ -260,6 +270,7 @@
       restricted,
       filters.creators.length > 0,
       filters.tags.length > 0,
+      filters.attachments.length > 0,
       ...measureGroups.map(({ fields }) =>
         boundsFor(fields).some((key) => filters.measurements[key] !== undefined),
       ),
@@ -427,6 +438,23 @@
   {@render note(empty.tags)}
 {/snippet}
 
+{#snippet mediaFields()}
+  <ChoiceGroup
+    type="checkbox"
+    name="has"
+    label={m.recordsFilterMedia()}
+    labelVisibility="hidden"
+    options={ATTACHMENTS.map((kind) => ({
+      value: kind,
+      label: attachmentLabels[kind](),
+      disabled:
+        !pending && !choices.attachments.includes(kind) && !filters.attachments.includes(kind),
+    }))}
+    value={filters.attachments}
+  />
+  {@render note(empty.media)}
+{/snippet}
+
 {#snippet openingFilter()}
   <OpeningFilter
     row={rows}
@@ -468,7 +496,7 @@
 {/snippet}
 
 {#snippet foldedFilters()}
-  <!-- Most visits don't need creator, tags or measurements, so they fold away unless in use. -->
+  <!-- Most visits don't need creator, tags, media or measurements, so they fold away unless in use. -->
   {#if creatorFilter}
     {@render filter(
       {
@@ -496,6 +524,21 @@
       muted: empty.tags,
     },
     tagFields,
+  )}
+  {@render filter(
+    {
+      fields: ["has"],
+      folded: true,
+      label: m.recordsFilterMedia(),
+      title: builds ? m.buildsFilterMediaTitle() : m.recordsFilterMediaTitle(),
+      value:
+        filters.attachments.length === 0
+          ? m.recordsFilterAny()
+          : formatList(filters.attachments.map((kind) => attachmentLabels[kind]())),
+      active: filters.attachments.length > 0,
+      muted: empty.media,
+    },
+    mediaFields,
   )}
   {#each measureGroups.filter((group) => group.fields.length > 0) as group (group.title)}
     {@const bounds = boundsFor(group.fields)}

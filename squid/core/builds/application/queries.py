@@ -12,6 +12,7 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.builds.domain.models import (
+    AttachmentKind,
     DoorOrientationLiteral,
     EditAccess,
     ExtenderDirectionLiteral,
@@ -107,6 +108,8 @@ class BuildTagChoices:
     creators: tuple[BuildTagChoice, ...] = ()
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
+    attachments: tuple[AttachmentKind, ...] = ()
+    """Media that some matching build has beside the media already required."""
 
 
 @dataclass(frozen=True, slots=True)

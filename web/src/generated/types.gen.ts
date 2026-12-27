@@ -166,6 +166,13 @@ export type AttachSchematicRequest = {
 };
 
 /**
+ * AttachmentKind
+ *
+ * Media a listing can require its builds to have, counting only what the public can see.
+ */
+export type AttachmentKind = 'image' | 'video' | 'schematic';
+
+/**
  * AttachmentListSort
  */
 export type AttachmentListSort = 'id';
@@ -660,6 +667,7 @@ export type BuildTagChoices = {
     creators?: Array<BuildTagChoice>;
     door_orientations?: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
     extender_directions?: Array<'Horizontal' | 'Upward' | 'Downward'>;
+    attachments?: Array<AttachmentKind>;
 };
 
 /**
@@ -742,6 +750,10 @@ export type BuildsFilter = {
      * Measurements
      */
     measurements: Array<MeasurementRange>;
+    /**
+     * Attachments
+     */
+    attachments: Array<AttachmentKind>;
     /**
      * Listing
      */
@@ -4515,6 +4527,7 @@ export type RecordCategoryChoices = {
     restrictions: Array<RecordFilterOption>;
     tags: Array<RecordFilterOption>;
     creators: Array<RecordFilterOption>;
+    attachments: Array<AttachmentKind>;
     series_criterion: RecordCriterion;
 };
 
@@ -4954,6 +4967,10 @@ export type RecordsFilter = {
      * Measurements
      */
     measurements: Array<MeasurementRange>;
+    /**
+     * Attachments
+     */
+    attachments: Array<AttachmentKind>;
     /**
      * Listing
      */
@@ -9627,6 +9644,10 @@ export type BuildsExportData = {
          */
         restriction_match?: SetMatchMode;
         /**
+         * Media the build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
+        /**
          * Inclusive bound in blocks.
          */
         width_min?: number | null;
@@ -10334,6 +10355,10 @@ export type BuildsOpeningsData = {
          */
         restriction_match?: SetMatchMode;
         /**
+         * Media the build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
+        /**
          * Inclusive bound in blocks.
          */
         width_min?: number | null;
@@ -10535,6 +10560,10 @@ export type BuildsChoicesData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media the build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         /**
          * Inclusive bound in blocks.
          */
@@ -10781,6 +10810,10 @@ export type BuildsListData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media the build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         /**
          * Inclusive bound in blocks.
          */
@@ -15144,6 +15177,10 @@ export type RecordsExportData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media a current holder build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -15548,6 +15585,10 @@ export type RecordsListData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media a current holder build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -15771,6 +15812,10 @@ export type RecordsChoicesData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media a current holder build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.
@@ -15967,6 +16012,10 @@ export type RecordsChangesData = {
          * Compare a selection with the values on one candidate.
          */
         restriction_match?: SetMatchMode;
+        /**
+         * Media a current holder build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
         creator_name_id?: Array<number> | null;
         /**
          * Compare a selection with the values on one candidate.

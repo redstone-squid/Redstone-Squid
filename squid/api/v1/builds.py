@@ -76,6 +76,7 @@ from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildTagChoices
 from squid.core.builds.domain import (
+    AttachmentKind,
     BuildCategory,
     BuildListFilters,
     BuildStatus,
@@ -265,6 +266,10 @@ def build_filters(
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     restriction_slug: FromQuery[list[str] | None] = None,
     restriction_match: FromQuery[SetMatchMode] = SetMatchMode.ALL,
+    has: Annotated[
+        list[AttachmentKind] | None,
+        QueryParameter(description="Media the build must have. Repeat the field to require several."),
+    ] = None,
     *,
     measurements: Measurements,
 ) -> BuildListFilters:
@@ -288,6 +293,7 @@ def build_filters(
         restriction_slugs=tuple(dict.fromkeys(restriction_slug or ())),
         restriction_match=restriction_match,
         measurements=measurements,
+        attachments=tuple(dict.fromkeys(has or ())),
         version_match=version_match,
         tag_match=tag_match,
     )

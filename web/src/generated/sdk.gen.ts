@@ -2733,7 +2733,8 @@ export const recordsVariants = <ThrowOnError extends boolean = false>(options: O
  * creator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions
  * default to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.
  * restriction_match=exact without restriction_slug keeps categories without restrictions.
- * One current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.
+ * One current holder build must satisfy all measurement bounds and have all media in `has`.
+ * An opening or door orientation keeps only door records.
  * Retired records are not listed; search finds them with `record_state:retired`.
  * Door evidence is left out, so it is always null here; read it from the record.
  *

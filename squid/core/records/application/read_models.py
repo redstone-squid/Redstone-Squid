@@ -9,6 +9,7 @@ from typing import Self, override
 from squid.core.builds.application.queries import PublicBuildMention, PublicBuildSummary
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
+    AttachmentKind,
     DoorOpeningFilter,
     DoorOrientationLiteral,
     ExtenderDirectionLiteral,
@@ -183,6 +184,8 @@ class RecordListFilters:
     tag_match: MatchMode = MatchMode.ALL
     measurements: MeasurementBounds = ()
     """Inclusive bounds applied together to a current holder build."""
+    attachments: tuple[AttachmentKind, ...] = ()
+    """Media the holder build within `measurements` must have, all of it."""
 
     @property
     def narrows_records(self) -> bool:
@@ -191,6 +194,7 @@ class RecordListFilters:
             self.record_ids
             or self.criteria
             or self.measurements
+            or self.attachments
             or self.statuses
             or self.tag_ids
             or self.tag_slugs
@@ -213,6 +217,7 @@ class RecordListFilters:
             or self.tag_slugs
             or self.creator_name_ids
             or self.measurements
+            or self.attachments
         )
 
 
@@ -240,7 +245,8 @@ class RecordCategoryChoices:
     restrictions list every one used in the listing's edition, release and build kinds, so a
     filter can keep its options in place and mark the unavailable ones. Tags and creator names
     list only available options: `tags` holds showcase tags on current holders' builds, and
-    `creators` the names credited on them. Options come in name order.
+    `creators` the names credited on them. `attachments` holds media that some matching holder
+    has beside the media already required. Options come in name order.
     """
 
     criteria: tuple[RecordCriterion, ...]
@@ -251,6 +257,7 @@ class RecordCategoryChoices:
     restrictions: tuple[RecordFilterOption, ...]
     tags: tuple[RecordFilterOption, ...]
     creators: tuple[RecordFilterOption, ...]
+    attachments: tuple[AttachmentKind, ...]
     series_criterion: RecordCriterion
     """Preferred criterion when the visitor opens a series without choosing one."""
 

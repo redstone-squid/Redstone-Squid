@@ -10427,6 +10427,29 @@
             "allowReserved": false
           },
           {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media the build must have. Repeat the field to require several."
+            },
+            "description": "Media the build must have. Repeat the field to require several.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "width_min",
             "in": "query",
             "schema": {
@@ -13643,6 +13666,29 @@
             "allowReserved": false
           },
           {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media the build must have. Repeat the field to require several."
+            },
+            "description": "Media the build must have. Repeat the field to require several.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "width_min",
             "in": "query",
             "schema": {
@@ -14757,6 +14803,29 @@
               "$ref": "#/components/schemas/SetMatchMode"
             },
             "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media the build must have. Repeat the field to require several."
+            },
+            "description": "Media the build must have. Repeat the field to require several.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -16111,6 +16180,29 @@
               "$ref": "#/components/schemas/SetMatchMode"
             },
             "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media the build must have. Repeat the field to require several."
+            },
+            "description": "Media the build must have. Repeat the field to require several.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -34461,6 +34553,29 @@
             "allowReserved": false
           },
           {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media a current holder build must have. Repeat the field to require several."
+            },
+            "description": "Media a current holder build must have. Repeat the field to require several.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "creator_name_id",
             "in": "query",
             "schema": {
@@ -36052,7 +36167,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds. An opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord; inside one, smaller sizes come first, then criteria in order. Grouped by series,\n`spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds and have all media in `has`.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord; inside one, smaller sizes come first, then criteria in order. Grouped by series,\n`spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -36301,6 +36416,29 @@
               "$ref": "#/components/schemas/SetMatchMode"
             },
             "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media a current holder build must have. Repeat the field to require several."
+            },
+            "description": "Media a current holder build must have. Repeat the field to require several.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -37523,6 +37661,29 @@
             "allowReserved": false
           },
           {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media a current holder build must have. Repeat the field to require several."
+            },
+            "description": "Media a current holder build must have. Repeat the field to require several.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "creator_name_id",
             "in": "query",
             "schema": {
@@ -38582,6 +38743,29 @@
               "$ref": "#/components/schemas/SetMatchMode"
             },
             "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media a current holder build must have. Repeat the field to require several."
+            },
+            "description": "Media a current holder build must have. Repeat the field to require several.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -66242,6 +66426,16 @@
         ],
         "title": "AttachSchematicRequest"
       },
+      "AttachmentKind": {
+        "type": "string",
+        "enum": [
+          "image",
+          "video",
+          "schematic"
+        ],
+        "title": "AttachmentKind",
+        "description": "Media a listing can require its builds to have, counting only what the public can see."
+      },
       "AttachmentListSort": {
         "type": "string",
         "enum": [
@@ -68667,6 +68861,13 @@
             },
             "type": "array",
             "default": []
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentKind"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",
@@ -68954,6 +69155,15 @@
             "title": "Measurements",
             "type": "array"
           },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AttachmentKind"
+            },
+            "maxItems": 3,
+            "title": "Attachments",
+            "type": "array"
+          },
           "listing": {
             "const": "builds",
             "default": "builds",
@@ -69008,6 +69218,7 @@
           "creators",
           "creator_match",
           "measurements",
+          "attachments",
           "listing",
           "edition",
           "version",
@@ -82992,12 +83203,19 @@
             },
             "type": "array"
           },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentKind"
+            },
+            "type": "array"
+          },
           "series_criterion": {
             "$ref": "#/components/schemas/RecordCriterion"
           }
         },
         "type": "object",
         "required": [
+          "attachments",
           "creators",
           "criteria",
           "door_orientations",
@@ -84467,6 +84685,15 @@
             "title": "Measurements",
             "type": "array"
           },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AttachmentKind"
+            },
+            "maxItems": 3,
+            "title": "Attachments",
+            "type": "array"
+          },
           "listing": {
             "const": "records",
             "default": "records",
@@ -84524,6 +84751,7 @@
           "creators",
           "creator_match",
           "measurements",
+          "attachments",
           "listing",
           "edition",
           "version",

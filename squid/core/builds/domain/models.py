@@ -57,6 +57,16 @@ RESTRICTIONS = cast(Sequence[RestrictionTypeLiteral], get_args(RestrictionTypeLi
 MediaTypeLiteral = Literal["image", "video", "world-download", "schematic", "render"]
 
 
+class AttachmentKind(StrEnum):
+    """Media a listing can require its builds to have, counting only what the public can see."""
+
+    IMAGE = "image"
+    """An uploaded or linked picture. Renders don't count, since every one comes from a schematic."""
+    VIDEO = "video"
+    SCHEMATIC = "schematic"
+    """A linked schematic, or one shared for viewing or download."""
+
+
 class UnknownRestrictions(TypedDict, total=False):
     wiring_placement_restrictions: list[str]
     animated_restrictions: list[str]
@@ -192,6 +202,8 @@ class BuildListFilters:
     restriction_match: SetMatchMode = SetMatchMode.ALL
     """ANY and ALL accept stronger tiers of a chosen restriction. EXACT with no slugs keeps unrestricted builds."""
     measurements: MeasurementBounds = ()
+    attachments: tuple[AttachmentKind, ...] = ()
+    """Media the build must have, all of it."""
     query: str = ""
     lenient_query: bool = False
     """Read a `query` the search grammar rejects as plain words instead of failing."""

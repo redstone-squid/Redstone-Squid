@@ -40,12 +40,13 @@ from squid.core.builds.domain import (
     DOOR_ORIENTATION_NAMES,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
+    AttachmentKind,
     BuildStatus,
     DoorOpeningFilter,
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
-from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements
+from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements, has_attachments
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
@@ -560,6 +561,13 @@ class PostgresRecordQueries:
             )
         ]
 
+        attachments = [
+            kind
+            for kind in AttachmentKind
+            if await session.scalar(
+                select(selection.current(replace(filters, attachments=(*filters.attachments, kind))).exists())
+            )
+        ]
         return RecordCategoryChoices(
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             series_criterion=RecordCriterion.default({RecordCriterion(criterion) for criterion in criteria}),
@@ -568,6 +576,7 @@ class PostgresRecordQueries:
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
             **await self._tag_options(filters, selection),
             creators=await self._creator_options(replace(filters, creator_name_ids=()), selection),
+            attachments=tuple(attachments),
         )
 
     async def _creator_options(
@@ -921,7 +930,7 @@ class _RecordSelection:
             )
             if role is TagSemanticKind.PATTERN and mode is SetMatchMode.EXACT:
                 statement = statement.where(func.cardinality(category.type_names) == 0)
-        if filters.measurements:
+        if filters.measurements or filters.attachments:
             holder = (
                 select(TimelineOutcomeBuild.build_id)
                 .join(Build, Build.id == TimelineOutcomeBuild.build_id)
@@ -929,6 +938,7 @@ class _RecordSelection:
                     TimelineOutcomeBuild.outcome_id == current.outcome_id,
                     ~TimelineOutcomeBuild.tied,
                     Build.submission_status == BuildStatus.APPROVED,
+                    *has_attachments(filters.attachments),
                 )
                 .correlate(current)
             )
