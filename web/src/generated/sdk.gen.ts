@@ -1103,7 +1103,7 @@ export const buildsOpenings = <ThrowOnError extends boolean = false>(options?: O
 /**
  * ListBuildTagChoices
  *
- * List approved tag choices, each marked available when choosing it could still match a build.
+ * List approved tag choices, each with the builds that have it among those the other filters leave.
  */
 export const buildsChoices = <ThrowOnError extends boolean = false>(options?: Options<BuildsChoicesData, ThrowOnError>): RequestResult<BuildsChoicesResponses, BuildsChoicesErrors, ThrowOnError> => (options?.client ?? client).get<BuildsChoicesResponses, BuildsChoicesErrors, ThrowOnError>({
     security: [

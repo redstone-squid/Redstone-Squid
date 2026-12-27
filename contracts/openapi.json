@@ -14426,7 +14426,7 @@
           "builds"
         ],
         "summary": "ListBuildTagChoices",
-        "description": "List approved tag choices, each marked available when choosing it could still match a build.",
+        "description": "List approved tag choices, each with the builds that have it among those the other filters leave.",
         "operationId": "builds_choices",
         "parameters": [
           {
@@ -68803,13 +68803,19 @@
               null
             ]
           },
-          "available": {
-            "type": "boolean"
+          "builds": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "available",
           "name",
           "restriction_type",
           "value"

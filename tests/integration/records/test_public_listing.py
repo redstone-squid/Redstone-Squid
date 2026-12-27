@@ -715,9 +715,9 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         build_choices = await uow.build_queries.tag_choices(
             frozenset({BuildStatus.APPROVED}), None, BuildListFilters(tag_ids=(full.id,), tag_slugs=(no_slime.slug,))
         )
-        assert {o.value for o in build_choices.patterns if o.available} == {funnel.slug}
-        assert not next(o for o in build_choices.restrictions if o.value == no_slime.slug).available
-        assert not next(o for o in build_choices.tags if o.value == silent.slug).available
+        assert {o.value: o.builds for o in build_choices.patterns if o.builds} == {funnel.slug: 1}
+        assert not next(o for o in build_choices.restrictions if o.value == no_slime.slug).builds
+        assert not next(o for o in build_choices.tags if o.value == silent.slug).builds
         alternatives = replace(smallest, tag_ids=(no_slime.id,), tag_match=MatchMode.ANY)
         choices = await uow.record_queries.record_category_choices(filters=alternatives)
         assert RecordFilterOption(silent.slug, "Silent") in choices.tags

@@ -57,8 +57,15 @@ export function fieldAttributes(
 
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 export type ComboboxOption = SelectOption & { description?: string; group?: string };
-/** `group` lists the option under that heading in a `ChoiceGroup`. */
-export type ChoiceOption = ComboboxOption & { icon?: LucideIcon; help?: FieldHelp };
+/**
+ * `group` lists the option under that heading in a `ChoiceGroup`. `count` is how many results
+ * have it, at the end of its line.
+ */
+export type ChoiceOption = ComboboxOption & {
+  icon?: LucideIcon;
+  help?: FieldHelp;
+  count?: string;
+};
 
 type Suggestion = { value: string; label: string; description?: string | null };
 export type Suggestions = {

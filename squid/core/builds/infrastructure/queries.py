@@ -631,7 +631,7 @@ class PostgresBuildQueries:
 
         patterns, pattern_match = filters.pattern_match.widened(filters.pattern_slugs)
         restrictions, restriction_match = filters.restriction_match.widened(filters.restriction_slugs)
-        available: dict[BuildListFilters, set[int]] = {}
+        counts: dict[BuildListFilters, dict[int, int]] = {}
         options = {}
         for kind in TagSemanticKind:
             others = replace(
@@ -643,22 +643,29 @@ class PostgresBuildQueries:
                 others = replace(others, pattern_slugs=patterns, pattern_match=pattern_match)
             elif kind == TagSemanticKind.RESTRICTION:
                 others = replace(others, restriction_slugs=restrictions, restriction_match=restriction_match)
-            if others not in available:
-                builds = candidates(others)
-                used = select(TagAssignment.tag_id).where(TagAssignment.build_id.in_(builds)).cte(recursive=True)
+            if others not in counts:
                 # Selecting a parent also lists builds tagged with any descendant.
-                used = used.union(
-                    select(TagRelation.target_tag_id)
-                    .join(used, TagRelation.source_tag_id == used.c.tag_id)
+                lineage = select(TagDefinition.id.label("tag_id"), TagDefinition.id.label("ancestor_id")).cte(
+                    recursive=True
+                )
+                lineage = lineage.union(
+                    select(lineage.c.tag_id, TagRelation.target_tag_id)
+                    .join(lineage, TagRelation.source_tag_id == lineage.c.ancestor_id)
                     .where(TagRelation.relation_kind == "is_a")
                 )
-                available[others] = set(await session.scalars(select(used.c.tag_id)))
+                rows = await session.execute(
+                    select(lineage.c.ancestor_id, func.count(TagAssignment.build_id.distinct()))
+                    .join(TagAssignment, TagAssignment.tag_id == lineage.c.tag_id)
+                    .where(TagAssignment.build_id.in_(candidates(others)))
+                    .group_by(lineage.c.ancestor_id)
+                )
+                counts[others] = dict(rows.all())
             options[kind] = tuple(
                 BuildTagChoice(
                     tag.slug,
                     tag.display_name,
                     cast(RestrictionTypeLiteral | None, tag.restriction_type),
-                    tag.id in available[others],
+                    counts[others].get(tag.id, 0),
                 )
                 for tag in definitions
                 if tag.semantic_kind == kind
@@ -695,7 +702,7 @@ class PostgresBuildQueries:
             options[TagSemanticKind.PATTERN],
             options[TagSemanticKind.RESTRICTION],
             options[TagSemanticKind.SHOWCASE],
-            tuple(BuildTagChoice(str(id), name, None, available=True) for id, name in creators),
+            tuple(BuildTagChoice(str(id), name, None) for id, name in creators),
             tuple(orientations),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
             tuple(attachments),

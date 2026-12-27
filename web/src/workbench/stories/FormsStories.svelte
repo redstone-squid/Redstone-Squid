@@ -337,8 +337,8 @@
         name="story-features-add"
         bind:value={features}
         options={[
-          { value: "flush", label: m.storyFlushLabel() },
-          { value: "seamless", label: m.storySeamless() },
+          { value: "flush", label: m.storyFlushLabel(), count: "128" },
+          { value: "seamless", label: m.storySeamless(), count: "9" },
         ]}
         add={{ label: m.storyNewFeature(), name: "story-new-feature", submit: m.storyAdd() }}
       />

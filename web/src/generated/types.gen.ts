@@ -656,7 +656,7 @@ export type BuildTagChoice = {
     value: string;
     name: string;
     restriction_type: 'wiring-placement' | 'animated' | 'component' | 'miscellaneous' | null;
-    available: boolean;
+    builds?: number | null;
 };
 
 /**

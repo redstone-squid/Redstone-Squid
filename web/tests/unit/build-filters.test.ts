@@ -11,7 +11,7 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
     choices: {
       patterns: [],
       restrictions: [],
-      tags: [{ value: "zero-tick", name: "Zero tick", available: true, restriction_type: null }],
+      tags: [{ value: "zero-tick", name: "Zero tick", builds: 1, restriction_type: null }],
     },
     openings: [{ expression: "3x3", builds: 4 }],
   });
@@ -43,9 +43,9 @@ it("shows every filter an extender category link sets, each removable", () => {
   render(BuildFilters, {
     url: new URL(href, "https://catalogue.test"),
     choices: {
-      patterns: [{ value: "regular", name: "Regular", available: true, restriction_type: null }],
+      patterns: [{ value: "regular", name: "Regular", builds: 1, restriction_type: null }],
       restrictions: [
-        { value: "no-slime", name: "No slime", available: true, restriction_type: "component" },
+        { value: "no-slime", name: "No slime", builds: 1, restriction_type: "component" },
       ],
       tags: [],
       extender_directions: ["Upward"],

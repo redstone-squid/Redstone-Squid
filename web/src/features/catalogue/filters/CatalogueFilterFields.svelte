@@ -11,7 +11,8 @@
     RecordFilterOption,
     SetMatchMode,
   } from "@/generated/types.gen";
-  import { formatAlternatives, formatList } from "@/locales/format";
+  import { formatAlternatives, formatList, formatNumber } from "@/locales/format";
+  import { getLocale } from "@/locales/locale";
   import * as m from "@/locales/messages.gen";
   import {
     doorOrientationLabel,
@@ -47,20 +48,19 @@
     NO_FILTERS,
   } from "./catalogue-filters";
 
+  /** `builds` counts the builds that have the option, on the builds page. */
+  type Option = RecordFilterOption & { builds?: number | null };
   type Props = {
     url: URL;
     filters: CatalogueFilters;
     kind: Parameters<typeof measurementsFor>[0];
     choices: Pick<
       RecordCategoryChoices,
-      | "patterns"
-      | "creators"
-      | "tags"
-      | "restrictions"
-      | "door_orientations"
-      | "extender_directions"
-      | "attachments"
-    > & { openings: (OpeningChoice | string)[] };
+      "door_orientations" | "extender_directions" | "attachments"
+    > &
+      Record<"patterns" | "creators" | "tags" | "restrictions", Option[]> & {
+        openings: (OpeningChoice | string)[];
+      };
     pending?: boolean;
     failed?: boolean;
     searchLabel?: string;
@@ -132,11 +132,15 @@
       : values.length > 2
         ? many(values.length)
         : (match === "any" ? formatAlternatives : formatList)(values.map(name));
+  // Choices are counted as "any" and "all" match them. "Exact" also rules out builds with any other
+  // tag of the kind, so its counts would promise too much.
+  const unavailable = ({ available, builds }: Pick<Option, "available" | "builds">) =>
+    available === false || builds === 0;
   // A chosen value missing from the list still gets a box, so applying the panel keeps it.
   const options = (
-    list: RecordFilterOption[],
+    list: Option[],
     chosen: string[],
-    unknown?: string,
+    { unknown, counted = false }: { unknown?: string; counted?: boolean } = {},
   ): ChoiceOption[] => [
     ...chosen
       .filter((value) => !list.some((option) => option.value === value))
@@ -145,7 +149,9 @@
       value: option.value,
       label: option.name,
       // A chosen option stays enabled, so it can be unchecked.
-      disabled: option.available === false && !chosen.includes(option.value),
+      disabled: unavailable(option) && !chosen.includes(option.value),
+      count:
+        counted && option.builds != null ? formatNumber(getLocale(), option.builds) : undefined,
       group:
         option.restriction_type == null ? undefined : restrictionTypeLabel(option.restriction_type),
     })),
@@ -165,6 +171,7 @@
           (b.restriction_type == null ? 4 : restrictionOrder[b.restriction_type]),
       ),
       filters.restrictions,
+      { counted: filters.restrictionMatch !== "exact" },
     ),
   );
   // Records list what they assume and what people pick most before the rest.
@@ -217,7 +224,7 @@
     options(
       partition(choices.creators, ({ value }) => filters.creators.includes(value)).flat(),
       filters.creators,
-      unknownCreator,
+      { unknown: unknownCreator },
     ),
   );
   const status = $derived(failed ? m.recordsFilterFailed() : m.recordsFilterLoading());
@@ -235,8 +242,7 @@
 
   const door = $derived(kind === "door");
   // Whether the other filters leave nothing to choose; never while the choices load.
-  const exhausted = (list: { available?: boolean }[]) =>
-    !pending && list.every((option) => option.available === false);
+  const exhausted = (list: Option[]) => !pending && list.every(unavailable);
   const empty = $derived({
     doorType: !pending && choices.door_orientations.length === 0,
     direction: !pending && choices.extender_directions.length === 0,
@@ -387,7 +393,9 @@
     name="pattern"
     label={m.recordsFilterPattern()}
     labelVisibility="hidden"
-    options={options(choices.patterns, filters.patterns)}
+    options={options(choices.patterns, filters.patterns, {
+      counted: filters.patternMatch !== "exact",
+    })}
     value={filters.patterns}
     search={search(m.recordsFilterSearch())}
   />

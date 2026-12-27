@@ -51,7 +51,7 @@
     choices={{
       ...data.choices,
       tags: data.choices.tags.filter(
-        (option) => option.available || filters.tags.includes(option.value),
+        (option) => option.builds !== 0 || filters.tags.includes(option.value),
       ),
       creators: data.choices.creators ?? [],
       door_orientations: data.choices.door_orientations ?? [],

@@ -137,6 +137,10 @@
 
 {#snippet control(option: ChoiceOption, index: number, hidden: boolean)}
   {@const optionId = `${groupId}-${index}`}
+  {@const describedBy = [
+    ...(option.description === undefined ? [] : [`${optionId}-description`]),
+    ...(option.count === undefined ? [] : [`${optionId}-count`]),
+  ]}
   <label
     for={optionId}
     {hidden}
@@ -165,7 +169,7 @@
       disabled={option.disabled === true || disabled === true}
       aria-invalid={invalid}
       aria-labelledby={`${optionId}-label`}
-      aria-describedby={option.description !== undefined ? `${optionId}-description` : undefined}
+      aria-describedby={describedBy.length > 0 ? describedBy.join(" ") : undefined}
       class={cn(checkboxClass, variant === "cards" && "focus-visible:outline-none")}
       onchange={(event) => toggle(option.value, event.currentTarget.checked)}
     />
@@ -182,6 +186,11 @@
           class="text-xs text-fg-muted">{option.description}</span
         >{/if}
     </span>
+    {#if option.count !== undefined}
+      <span id={`${optionId}-count`} class="ms-auto text-sm text-fg-muted tabular-nums"
+        >{option.count}</span
+      >
+    {/if}
   </label>
 {/snippet}
 

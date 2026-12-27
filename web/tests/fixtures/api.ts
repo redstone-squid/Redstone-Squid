@@ -1387,12 +1387,15 @@ async function routeRequest(request: Request): Promise<Response> {
     });
   if (url.pathname === "/v1/builds/choices") {
     return json({
-      patterns: filterOptions.patterns.map((option) => ({ ...option, available: true })),
-      restrictions: filterOptions.restrictions.map((option) => ({ ...option, available: true })),
-      tags: filterOptions.tags.map((option) => ({ ...option, available: true })),
+      patterns: filterOptions.patterns.map((option, index) => ({ ...option, builds: 40 - index })),
+      restrictions: filterOptions.restrictions.map((option, index) => ({
+        ...option,
+        builds: 40 - index,
+      })),
+      tags: filterOptions.tags.map((option, index) => ({ ...option, builds: 40 - index })),
       door_orientations: ["Door", "Trapdoor"],
       attachments: filterOptions.attachments,
-      creators: filterOptions.creators.map((option) => ({ ...option, available: true })),
+      creators: filterOptions.creators.map((option) => ({ ...option, builds: null })),
     } satisfies BuildsChoicesResponse);
   }
   if (url.pathname === "/v1/builds/openings")

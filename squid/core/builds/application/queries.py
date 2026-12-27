@@ -99,7 +99,8 @@ class BuildTagChoice:
     value: str
     name: str
     restriction_type: RestrictionTypeLiteral | None
-    available: bool
+    builds: int | None = None
+    """How many builds would match with this chosen beside the other filters; None when not counted."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -618,7 +618,7 @@ async def list_build_tag_choices(
     unattributed: FromQuery[bool] = False,
     submitted_by: FromQuery[Literal["me"] | None] = None,
 ) -> Response[BuildTagChoices]:
-    """List approved tag choices, each marked available when choosing it could still match a build."""
+    """List approved tag choices, each with the builds that have it among those the other filters leave."""
     statuses, submitter_id, filters = await build_listing(
         permissions, caller, door_opening, filters, status, submitted_by, unattributed=unattributed
     )
