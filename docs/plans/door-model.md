@@ -67,17 +67,29 @@ example. The cost is that SQL can't filter by an example's measurements, and no 
 
 ## Migrating existing doors
 
-| Now | Becomes |
-| --- | --- |
-| No formulas, neither tag | Fixed, unchanged |
-| Formulas, no tileable tag | Expandable, with its measurements as the example |
-| Expandable, infinite or finite tag, no formulas | Expandable without formulas, same example |
-| Tileable tag, no formulas | Tileable without a tile, same example |
-| Tileable tag and formulas | Tileable without a tile. The formulas' text goes in `description` |
-| Expandable and tileable tags | Listed for a person to decide; the migration stops until none remain |
+`scripts/audit_door_forms.sql` counts these on a database and changes nothing. Production on
+2026-12-27, including doors that are not approved:
 
-`scripts/audit_door_forms.sql` counts each row in production and changes nothing. The local
-database is empty, so the size of each group is unknown.
+| Now | Becomes | Doors |
+| --- | --- | --- |
+| No formulas, neither tag | Fixed, unchanged | 8187 |
+| Formulas, no tileable tag | Expandable, with its measurements as the example | 357 |
+| Expandable, infinite or finite tag, no formulas | Expandable without formulas, same example | 34 |
+| Tileable tag, no formulas | Tileable without a tile, same example | 2 |
+| Tileable tag and formulas | Tileable without a tile. The formulas' text goes in `description` | 0 |
+| Expandable and tileable tags | The migration stops; a person decides | 0 |
+
+What the counts say about expandable doors:
+
+- Most examples are incomplete. Only 23 of the 357 with formulas have an example opening, while 168
+  have a size or volume and 18 a timing. So a page often can't say "Shown at 5×3", and must not
+  present the size as if the opening were known.
+- 90 of the 391 have nothing to compute with: 34 have no formulas, and 56 have only descriptive
+  text. Their pages and rows need a layout for a door that is known to expand, but not how.
+- A door has up to 10 restrictions and 368 range records.
+
+328 drafts have formulas, almost as many as there are doors, so converting drafts matters as much as
+converting doors.
 
 Drafts, pending edits and saved undo documents name `parameterization` and the old measurement
 fields. The migration rewrites drafts and pending edits. History stays as it was recorded, and one
@@ -90,18 +102,17 @@ same winners. That comparison is its main check. To keep it true:
 
 - An expandable door with formulas competes only through them, as now.
 - An expandable door without formulas still competes on speed at its example's opening, but not on
-  volume.
+  volume. None of the 34 has a timing today, so only a "first" record can come from this.
 - Tileable doors keep competing as now until section 5, which gives them their own records and
   bumps `RANKING_VERSION`.
 
 ## Order
 
-1. Run [the audit](../../scripts/audit_door_forms.sql) on production and settle its last group.
-2. `DoorForm` with its converters and the migration, with the recompute comparison.
-3. Move readers to the form: record candidates, titles, listings and sorting, search, schematics,
+1. `DoorForm` with its converters and the migration, with the recompute comparison.
+2. Move readers to the form: record candidates, titles, listings and sorting, search, schematics,
    edits and recalculation, inference.
-4. The form's question in the submission editor on the web and in Discord.
-5. The API's `DoorDetails` as a union on `form`, then the build page and Discord card. They keep
+3. The form's question in the submission editor on the web and in Discord.
+4. The API's `DoorDetails` as a union on `form`, then the build page and Discord card. They keep
    today's layout; section 7 redesigns them.
 
-Steps 2 to 5 ship together, since the old columns lose their meaning at the migration.
+These ship together, since the old columns lose their meaning at the migration.
