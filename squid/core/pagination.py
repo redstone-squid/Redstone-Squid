@@ -81,6 +81,8 @@ def _tagged(value: object) -> object:
             return {"instant": value.format_iso()}
         case UUID():
             return {"uuid": str(value)}
+        case tuple():
+            return [_tagged(item) for item in value]
         case None | bool() | int() | float() | str():
             return value
         case _:
@@ -89,6 +91,8 @@ def _tagged(value: object) -> object:
 
 
 def _untagged(value: object) -> object:
+    if isinstance(value, list):
+        return tuple(_untagged(item) for item in value)
     if isinstance(value, dict) and len(value) == 1:
         match next(iter(cast(dict[str, object], value).items())):
             case ("instant", str(text)):
@@ -115,7 +119,6 @@ class ChronologicalSort(StrEnum):
         created_at: Callable[[T], Instant],
         id_type: type[int] | type[UUID] = int,
     ) -> Page[T]:
-        direction = -1 if self is ChronologicalSort.NEWEST else 1
         return collection_page(
             rows,
             selector=selector,
@@ -123,8 +126,8 @@ class ChronologicalSort(StrEnum):
             sort=self,
             identifier=identifier,
             id_type=id_type,
-            display_key=lambda row: (direction * created_at(row).timestamp(unit="nanosecond"),),
-            key_types=(int,),
+            display_key=lambda row: (created_at(row),),
+            key_types=(Instant,),
         )
 
 
@@ -202,14 +205,18 @@ def collection_page[T](
 ) -> Page[T]:
     """Seek a materialized collection by its display key and ID, or by descending ID."""
     by_id = sort.value == "id"
+    descending = by_id or sort is ChronologicalSort.NEWEST
 
     def key(row: T) -> tuple[Any, ...]:
-        return (-int(identifier(row)),) if by_id else (*display_key(row), identifier(row))
+        return (identifier(row),) if by_id else (*display_key(row), identifier(row))
 
-    ordered = sorted(rows, key=key)
     if selector.offset is not None:
+        ordered = sorted(rows, key=key, reverse=descending)
         return offset_page(ordered, offset=selector.offset, page_size=page_size)
 
+    # Bisect in ascending order, then reflect the boundary into display order. This
+    # reverses ties as well as timestamps, just like the SQL keyset order.
+    ordered = sorted(rows, key=key)
     start, end = 0, len(ordered)
     cursor = selector.cursor
     if cursor is not None:
@@ -218,21 +225,19 @@ def collection_page[T](
         if by_id:
             if type(cursor.key) is not id_type or cursor.key != cursor.id:
                 raise InvalidPageCursorError
-            boundary = (-int(cursor.id),)
+            boundary = (cursor.id,)
         else:
-            if not isinstance(cursor.key, str):
-                raise InvalidPageCursorError
-            try:
-                fields = json.loads(cursor.key)
-            except (ValueError, RecursionError) as exc:
-                raise InvalidPageCursorError from exc
-            if not isinstance(fields, list) or tuple(map(type, fields)) != key_types:
+            fields = (cursor.key,) if len(key_types) == 1 else cursor.key
+            if not isinstance(fields, tuple) or tuple(map(type, fields)) != key_types:
                 raise InvalidPageCursorError
             boundary = (*fields, cursor.id)
-        if cursor.backward:
+        if cursor.backward != descending:
             end = bisect_left(ordered, boundary, key=key)
         else:
             start = bisect_right(ordered, boundary, key=key)
+    if descending:
+        ordered.reverse()
+        start, end = len(ordered) - end, len(ordered) - start
     if cursor is not None and cursor.backward:
         start = max(0, end - page_size)
     else:
@@ -240,7 +245,11 @@ def collection_page[T](
     items = tuple(ordered[start:end])
 
     def anchor(row: T, *, backward: bool = False) -> PageAnchor:
-        value = identifier(row) if by_id else json.dumps(display_key(row), separators=(",", ":"))
+        if by_id:
+            value = identifier(row)
+        else:
+            fields = display_key(row)
+            value = fields[0] if len(fields) == 1 else fields
         return PageAnchor(cursor=PageCursor(sort, value, identifier(row), backward))
 
     return Page(
