@@ -479,7 +479,11 @@ def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
 
 
 async def build_titles(
-    session: AsyncSession, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
+    session: AsyncSession,
+    build_ids: Collection[int],
+    *,
+    headlines_only: bool = False,
+    won: Mapping[int, WonSpans] | None = None,
 ) -> dict[int, BuildRecords]:
     """Return the titles each build holds, ties or held, each once with its scopes.
 
@@ -527,9 +531,9 @@ async def build_titles(
                 return False
             title, result = titles[title_id][0], held[build_id, title_id, group == "tied"]
             return (
-                won is None
+                (ranges := (won or {}).get(build_id)) is None
                 or title.base_title != RecordCriterion.SMALLEST
-                or not won.covers(title.category.identity, all_time=result.all_time, releases=result.releases)
+                or not ranges.covers(title.category.identity, all_time=result.all_time, releases=result.releases)
             )
         title = titles[title_id][0]
         identity = title.category.identity

@@ -647,6 +647,7 @@ const buildSpans = (): BuildSpan[] => [
     catalogue_name: fixtureName(m.storySmallestThreeHigh()),
     edition: "Java",
     release: null,
+    build_id: 1,
     span: { shape: "height", size: 3 },
     regions: [
       {
@@ -698,6 +699,7 @@ export function creatorFixtures() {
         .filter((title) => title.releases !== undefined)
         .map((title) => ({ ...title, build_id: copper.id })),
     })),
+    span_records: buildSpans().map((span) => ({ ...span, build_id: copper.id })),
     record_holders: [holderOf(copper)],
     record_builds: 2,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
@@ -722,6 +724,7 @@ export function creatorFixtures() {
       builds_by_year: [],
       record_builds: 0,
       records: [],
+      span_records: [],
       record_holders: [],
       collaborators: [],
     },

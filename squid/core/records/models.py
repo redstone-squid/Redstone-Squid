@@ -521,4 +521,11 @@ class DoorSpanHolder(Base, kw_only=True):
 
     record_id: Mapped[int] = mapped_column(ForeignKey("door_span_records.id", ondelete="CASCADE"), primary_key=True)
     # No foreign key: a build can be deleted while its records are being computed.
+    # No foreign key: a build can be deleted while its records are being computed.
     build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    headline: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        comment="Whether no other record the build wins implies this one, as on its page.",
+    )

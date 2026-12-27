@@ -209,12 +209,12 @@ class RecordQueryRepository(Protocol):
         ...
 
     async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
+        self, build_ids: Collection[int], *, headlines_only: bool = False, won: Mapping[int, WonSpans] | None = None
     ) -> Mapping[int, BuildRecords]:
         """Return the titles each approved build holds, ties or held; builds with none are left out.
 
         `headlines_only` leaves out titles that a broader one the build holds or held implies, and ties.
-        With `won`, the spans of a single build, it also leaves out records at the sizes they cover.
+        With `won`, by build, it also leaves out records at the sizes those ranges cover.
         """
         ...
 

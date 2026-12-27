@@ -55,7 +55,7 @@ def _grid(width: int, *steps: OpeningStep, height: int = 3) -> OpeningGrid:
 )
 def test_implied_ranges_are_left_out(records: tuple[StoredSpanRecord, ...], shown: list[int]) -> None:
     won = WonSpans.from_records(1, records)
-    assert [span.record_id for span in won.headlines()] == shown
+    assert [span.record.id for span in won.headlines().spans] == shown
 
 
 @pytest.mark.parametrize(

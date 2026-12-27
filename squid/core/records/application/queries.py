@@ -88,9 +88,11 @@ class PublicRecordQueryService:
         Titles at sizes its ranges cover are left out. A build that is not approved has none.
         """
         async with self._uow_factory() as uow:
-            won = await uow.record_spans.won_by(build_id)
+            won = await uow.record_spans.headlines((build_id,))
             titles = await uow.record_queries.build_titles((build_id,), headlines_only=True, won=won)
-        return replace(titles.get(build_id, BuildRecords()), spans=won.headlines())
+        return replace(
+            titles.get(build_id, BuildRecords()), spans=won[build_id].for_display() if build_id in won else ()
+        )
 
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
         """The category the build competes in with all its restrictions, once per edition it has.

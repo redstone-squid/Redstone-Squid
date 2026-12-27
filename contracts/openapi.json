@@ -68429,10 +68429,14 @@
               "$ref": "#/components/schemas/DoorWinningRegion"
             },
             "type": "array"
+          },
+          "build_id": {
+            "type": "integer"
           }
         },
         "type": "object",
         "required": [
+          "build_id",
           "catalogue_name",
           "edition",
           "record_id",
@@ -71179,6 +71183,12 @@
             },
             "type": "array"
           },
+          "span_records": {
+            "items": {
+              "$ref": "#/components/schemas/BuildSpan"
+            },
+            "type": "array"
+          },
           "record_holders": {
             "items": {
               "$ref": "#/components/schemas/RecordHolderSummary"
@@ -71199,7 +71209,8 @@
           "collaborators",
           "record_builds",
           "record_holders",
-          "records"
+          "records",
+          "span_records"
         ],
         "title": "CreatorStats"
       },

@@ -106,6 +106,7 @@ class BuildSpan:
     release: RecordRelease | None
     span: OpeningSpan
     regions: tuple[DoorWinningRegion, ...]
+    build_id: int
 
 
 @dataclass(frozen=True, slots=True)

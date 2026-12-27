@@ -4410,7 +4410,8 @@ COMMENT ON TABLE public.door_region_snapshots IS 'Content-addressed arithmetic i
 
 CREATE TABLE public.door_span_holders (
     record_id bigint NOT NULL,
-    build_id bigint NOT NULL
+    build_id bigint NOT NULL,
+    headline boolean DEFAULT false NOT NULL
 );
 
 
@@ -4419,6 +4420,13 @@ CREATE TABLE public.door_span_holders (
 --
 
 COMMENT ON TABLE public.door_span_holders IS 'A build that wins at least one opening of a current span record.';
+
+
+--
+-- Name: COLUMN door_span_holders.headline; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.door_span_holders.headline IS 'Whether no other record the build wins implies this one, as on its page.';
 
 
 --

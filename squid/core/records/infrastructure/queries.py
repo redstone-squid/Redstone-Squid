@@ -223,7 +223,7 @@ class PostgresRecordQueries:
         )
 
     async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False, won: WonSpans | None = None
+        self, build_ids: Collection[int], *, headlines_only: bool = False, won: Mapping[int, WonSpans] | None = None
     ) -> dict[int, BuildRecords]:
         return await reads.build_titles(
             self._active_session(), await self._approved(build_ids), headlines_only=headlines_only, won=won

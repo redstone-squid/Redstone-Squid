@@ -1,6 +1,7 @@
 """Publish and read door records that cover many openings."""
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 from sqlalchemy import Select, Text, cast, delete, func, insert, select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -11,6 +12,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.openings import Opening
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import FormattedTitle
+from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.span_records import SpanWinner, StoredSpanRecord, WonSpans
 from squid.core.records.application.doors.spans import ComputedDoorSpan, SpanFormula
@@ -74,14 +76,23 @@ class PostgresSpanRecords:
             )
         )
 
-    async def won_by(self, build_id: int) -> WonSpans:
+    async def headlines(self, build_ids: Collection[int]) -> dict[int, WonSpans]:
         rows = await self._active_session().execute(
-            self._rows()
-            .join(DoorSpanHolder, DoorSpanHolder.record_id == DoorSpanRecord.id)
+            select(DoorSpanHolder.build_id, DoorSpanHolder.record_id)
             .join(Build, Build.id == DoorSpanHolder.build_id)
-            .where(Build.id == build_id, Build.submission_status == BuildStatus.APPROVED)
+            .where(
+                DoorSpanHolder.build_id.in_(build_ids),
+                DoorSpanHolder.headline,
+                Build.submission_status == BuildStatus.APPROVED,
+            )
         )
-        return WonSpans.from_records(build_id, (_stored(*row) for row in rows))
+        won: dict[int, list[int]] = defaultdict(list)
+        for build_id, record_id in rows:
+            won[build_id].append(record_id)
+        records = await self.get_many({record_id for ids in won.values() for record_id in ids}) if won else {}
+        return {
+            build_id: WonSpans.from_records(build_id, (records[id_] for id_ in ids)) for build_id, ids in won.items()
+        }
 
     async def publish(
         self, computed: Mapping[int, Sequence[ComputedDoorSpan]], versions: Mapping[int, int | None]
@@ -148,19 +159,39 @@ class PostgresSpanRecords:
             await session.execute(
                 select(func.upsert_search_projection_requests("span", cast(keys, ARRAY(Text)), "upsert"))
             )
-        if not changed:
+        await self._replace_holders(changed)
+
+    async def _replace_holders(self, changed: Sequence[DoorSpanRecord]) -> None:
+        """Store who wins the changed records, and which records each of those builds' pages show."""
+        session = self._active_session()
+        changed_ids = {row.id for row in changed}
+        holders = DoorSpanHolder
+        # Every winner has a headline, so a build without one was stored before they were.
+        unmarked = select(holders.build_id).group_by(holders.build_id).having(~func.bool_or(holders.headline))
+        affected = set(await session.scalars(unmarked))
+        won: dict[int, set[int]] = defaultdict(set)
+        for row in changed:
+            if not row.retired:
+                for region in DoorRegionResult.model_validate(row.result).regions:
+                    for build_id in region.holder_ids:
+                        won[build_id].add(row.id)
+        affected.update(won, await session.scalars(select(holders.build_id).where(holders.record_id.in_(changed_ids))))
+        if not affected:
             return
-        await session.execute(delete(DoorSpanHolder).where(DoorSpanHolder.record_id.in_([row.id for row in changed])))
-        holders = [
-            {"record_id": row.id, "build_id": build_id}
-            for row in changed
-            if not row.retired
-            for build_id in sorted(
-                {id_ for region in DoorRegionResult.model_validate(row.result).regions for id_ in region.holder_ids}
-            )
-        ]
-        if holders:
-            await session.execute(insert(DoorSpanHolder), holders)
+        # Which records a build's page shows depends on all it wins, so keep its unchanged ones too.
+        previous = delete(holders).where(holders.build_id.in_(affected)).returning(holders.build_id, holders.record_id)
+        for build_id, record_id in await session.execute(previous):
+            if record_id not in changed_ids:
+                won[build_id].add(record_id)
+        records = await self.get_many({record_id for ids in won.values() for record_id in ids})
+        rows: list[dict[str, object]] = []
+        for build_id, ids in sorted(won.items()):
+            record_rebuild_checkpoint("choosing the ranges on door pages")
+            headlines = WonSpans.from_records(build_id, (records[id_] for id_ in ids)).headlines()
+            shown = {span.record.id for span in headlines.spans}
+            rows.extend({"record_id": id_, "build_id": build_id, "headline": id_ in shown} for id_ in sorted(ids))
+        if rows:
+            await session.execute(insert(holders), rows)
 
     @staticmethod
     def _rows() -> Select[DoorSpanRecord, DoorRegionQuery, Version]:

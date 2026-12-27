@@ -4,21 +4,24 @@ from datetime import UTC, datetime
 from functools import partial
 
 import anyio
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, UserActor, WorkerActor
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
+from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import BuildCredit, Door
+from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.models import DoorSpanHolder
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import SpanSearchHit
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -119,9 +122,19 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     (won,) = titles.spans
     assert (won.record_id, [region.domain.origin for region in won.regions]) == (link.record_id, [(1, 3, 1)])
     assert smallest.title_id not in {title.record_id for title in titles.held}
+    stats = await CatalogueStatsService(uow_factory=factory).creator_stats(BuildListFilters())
+    assert [(span.record_id, span.build_id) for span in stats.span_records] == [(link.record_id, family_id)]
+    assert stats.record_builds == 2
     fixed_titles = await records.build_titles(fixed_id)
     assert not fixed_titles.spans
     assert first.title_id in {title.record_id for title in fixed_titles.held}
+
+    # Ranges stored before headlines were marked get theirs from the next rebuild, unchanged or not.
+    async with sessions.begin() as session:
+        await session.execute(update(DoorSpanHolder).values(headline=False))
+    assert not (await records.build_titles(family_id)).spans
+    await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
+    assert (await records.build_titles(family_id)).spans == titles.spans
 
     async def search(text: str) -> list[SpanSearchHit]:
         async with factory() as uow:

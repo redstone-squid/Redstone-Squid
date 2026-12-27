@@ -885,6 +885,7 @@ async function routeRequest(request: Request): Promise<Response> {
     build_count: 1,
     builds_by_year: [{ year: 2026, count: 1 }],
     records: [],
+    span_records: [],
     record_holders: [],
     record_builds: 0,
     collaborators: [],
@@ -1019,6 +1020,7 @@ async function routeRequest(request: Request): Promise<Response> {
           ],
         };
       }),
+      span_records: [],
       record_holders: [
         {
           build_id: builds[0].id,

@@ -591,6 +591,7 @@ export type BuildSpan = {
     release: RecordRelease | null;
     span: OpeningSpan;
     regions: Array<DoorWinningRegion>;
+    build_id: number;
 };
 
 /**
@@ -1333,6 +1334,7 @@ export type CreatorStats = {
     builds_by_year: Array<CreatorYear>;
     record_builds: number;
     records: Array<RecordFamily>;
+    span_records: Array<BuildSpan>;
     record_holders: Array<RecordHolderSummary>;
     collaborators: Array<CreatorCollaborator>;
 };
