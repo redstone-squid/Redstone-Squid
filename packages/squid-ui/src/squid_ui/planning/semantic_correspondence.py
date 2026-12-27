@@ -186,8 +186,9 @@ def check_alternative[RenderTargetT, ContextT](
         raise LayoutInvariantError(message)
     retained = frozenset(unit for covered in coverage.values() for unit in covered)
     missing = source.leaves - retained
-    if missing != frozenset(omitted | (replaced - retained)):
-        msg = f"declared omissions do not match missing semantic units: {missing ^ omitted}"
+    declared_missing = frozenset(omitted | (replaced - retained))
+    if missing != declared_missing:
+        msg = f"declared omissions do not match missing semantic units: {missing ^ declared_missing}"
         raise LayoutInvariantError(msg)
     checked = CheckedAlternative(
         choice, source, presentation, MappingProxyType(coverage), frozenset(omitted), frozenset(asserted)
