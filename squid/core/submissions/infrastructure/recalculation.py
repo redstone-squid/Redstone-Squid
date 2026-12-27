@@ -54,7 +54,7 @@ class PostgresRecalculationProposals:
         return {
             m.id: CorrectionSource(
                 None if m.is_deleted else m.content,
-                MessageRef(m.id, m.channel_id, m.guild_id).link if m.guild_id else None,
+                MessageRef(m.id, m.channel_id, m.guild_id).link,
                 tuple(builds.get(m.id, ())),
             )
             for m in messages

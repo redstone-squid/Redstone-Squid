@@ -503,7 +503,7 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
     if web_url:
         actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url, key="view-web"))
     for source in build.source_messages:
-        if source.channel_id is not None and source.guild_id is not None and (jump_url := source.link):
+        if source.channel_id is not None and (jump_url := source.link):
             if not web_url:
                 actions.append(
                     ui.action(

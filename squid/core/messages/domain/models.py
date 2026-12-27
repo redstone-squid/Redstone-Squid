@@ -29,16 +29,9 @@ class MessageRef:
 
     @property
     def link(self) -> str | None:
-        """Return the message jump link, or None if its channel is unknown.
-
-        A known channel without a guild is treated as a DM. DM links are
-        unsupported and raise NotImplementedError.
-        """
-        if self.channel_id is None:
+        """Return the server message link, or None for DMs and incomplete drafts."""
+        if self.channel_id is None or self.guild_id is None:
             return None
-        if self.guild_id is None:
-            msg = "This message is from DMs."
-            raise NotImplementedError(msg)
         return f"https://discord.com/channels/{self.guild_id}/{self.channel_id}/{self.id}"
 
 

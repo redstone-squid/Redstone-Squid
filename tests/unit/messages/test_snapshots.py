@@ -1,6 +1,5 @@
 """Shared message snapshots retain partial drafts and their stored representation."""
 
-import pytest
 from pydantic import TypeAdapter
 from whenever import Instant
 
@@ -29,5 +28,4 @@ def test_snapshot_timestamp_survives_draft_serialization() -> None:
 def test_partial_and_guild_snapshot_links() -> None:
     assert MessageSnapshot(123).link is None
     assert MessageSnapshot(123, channel_id=456, guild_id=789).link == "https://discord.com/channels/789/456/123"
-    with pytest.raises(NotImplementedError, match="DMs"):
-        _ = MessageSnapshot(123, channel_id=456).link
+    assert MessageSnapshot(123, channel_id=456).link is None

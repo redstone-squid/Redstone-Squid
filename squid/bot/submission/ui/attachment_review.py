@@ -113,12 +113,12 @@ class AttachmentReview(Screen[None]):
                 nodes.append(ui.media(self.preview, key="original"))
             links = []
             for message in build.source_messages:
-                if message.guild_id and message.link:
+                if link := message.link:
                     message_id = message.id
                     links.append(
                         ui.link(
                             tr(t"attachment-review-source = Source {message_id!s}"),
-                            message.link,
+                            link,
                             key=f"source-{message_id}",
                         )
                     )

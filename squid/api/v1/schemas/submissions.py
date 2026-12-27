@@ -474,7 +474,7 @@ class StoredDraftResponse(StrictSchema):
                 DraftSourceMessageResponse(
                     content=message.content,
                     created_at=message.created_at.to_stdlib() if message.created_at else None,
-                    url=message.link if message.guild_id is not None else None,
+                    url=message.link,
                 )
                 for message in draft.source_messages
             ],

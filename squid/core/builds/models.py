@@ -439,7 +439,7 @@ class Build(Base, kw_only=True):
         shareable link, so they are skipped.
         """
         for message in self.source_messages:
-            if message.guild_id is not None and (link := message.link) is not None:
+            if (link := message.link) is not None:
                 return link
         return None
 
