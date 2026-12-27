@@ -7,10 +7,8 @@
 import { IN_PLACE_HEADER, LANDING_HEADER } from "@/navigation/in-place";
 import { announce } from "@/ui/feedback/announcer";
 import { showToast } from "@/ui/feedback/toast";
+import { isThisPage } from "@/ui/lib/navigation";
 import { replacePage } from "@/ui/lib/page-swap";
-
-export const isThisPage = (url: URL) =>
-  url.origin === location.origin && url.pathname === location.pathname;
 
 const isHtml = (response: Response) =>
   response.headers.get("Content-Type")?.startsWith("text/html") === true;

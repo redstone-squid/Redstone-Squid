@@ -1,5 +1,6 @@
 <script lang="ts" generics="T">
   import { onMount, setContext, type Snippet } from "svelte";
+  import { isPlainClick, isThisPage } from "@/ui/lib/navigation";
   import { PAGE_SWAP, swapPage, type PageSwapDetail } from "@/ui/lib/page-swap";
   import { LIVE_FILTERS, type LiveFilters } from "./live-filters";
 
@@ -81,12 +82,11 @@
   }
 
   function onclick(event: MouseEvent): void {
-    if (event.defaultPrevented || event.button !== 0) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
-    if (link?.target !== "") return;
+    if (!isPlainClick(event)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
+    if (link === null) return;
     const url = new URL(link.href);
-    if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+    if (!isThisPage(url)) return;
     event.preventDefault();
     apply(url, link, true);
   }

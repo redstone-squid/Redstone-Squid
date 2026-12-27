@@ -1,5 +1,6 @@
 // The header search, and the on-demand parts of site navigation.
 import type { Destination } from "@/ui/lib/hotkeys";
+import { isPlainClick, isThisPage } from "@/ui/lib/navigation";
 
 const { quickSearchProps, shortcuts } = document.body.dataset;
 const mac = "appleKeys" in document.documentElement.dataset;
@@ -60,8 +61,6 @@ document.addEventListener("keydown", (event) => {
 
 /** Whether an island guards unsaved edits, so leaving must ask first. */
 const hasUnsavedEdits = () => !dispatchEvent(new Event("beforeunload", { cancelable: true }));
-const isThisPage = (url: URL) =>
-  url.origin === location.origin && url.pathname === location.pathname;
 
 // A form that posts to its own page shows the outcome in place. Islands that handle their own
 // forms have prevented the default by now.
@@ -69,6 +68,11 @@ let native = false;
 document.addEventListener("submit", (event) => {
   const { target: form, submitter } = event;
   if (event.defaultPrevented || native || !(form instanceof HTMLFormElement)) return;
+  if (
+    form.target !== "" ||
+    submitter?.matches("[formaction], [formmethod], [formtarget], [formenctype]")
+  )
+    return;
   if (form.method === "get" && form.closest("[data-in-place]") !== null) {
     const url = new URL(form.getAttribute("action") ?? "", location.href);
     if (!isThisPage(url) || hasUnsavedEdits()) return;
@@ -86,7 +90,7 @@ document.addEventListener("submit", (event) => {
     );
     return;
   }
-  if (form.method !== "post" || form.target !== "") return;
+  if (form.method !== "post") return;
   if (!isThisPage(new URL(form.getAttribute("action") ?? "", location.href))) return;
   if (hasUnsavedEdits()) return;
   event.preventDefault();
@@ -101,8 +105,7 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element)) return;
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (!isPlainClick(event)) return;
   if (event.target.closest("[data-open-search]") !== null) {
     event.preventDefault();
     openSearch();
@@ -110,7 +113,7 @@ document.addEventListener("click", (event) => {
     void import("@/features/catalogue/search/shortcut-help").then(({ showShortcutHelp }) => {
       showShortcutHelp({ destinations, mac, enabled: shortcuts !== "off" });
     }, ignore);
-  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.defaultPrevented) return;
   const link = event.target.closest<HTMLAnchorElement>("a[href]");
   if (link === null) return;
   const open = () => {

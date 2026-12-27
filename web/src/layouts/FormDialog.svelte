@@ -2,9 +2,10 @@
   import * as m from "@/locales/messages.gen";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { isPlainClick, isThisPage } from "@/ui/lib/navigation";
   import Dialog from "@/ui/overlays/Dialog.svelte";
   import { readFormPage, type FormPage } from "./form-dialog";
-  import { isThisPage, refresh, send } from "./in-place";
+  import { refresh, send } from "./in-place";
 
   /**
    * A form page shown over the page that links to it. Saving closes the dialog and refreshes
@@ -57,8 +58,8 @@
   }
 
   function onclick(event: MouseEvent): void {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
+    if (!isPlainClick(event)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
     if (link === null || !isThisPage(new URL(link.href))) return;
     event.preventDefault();
     open = false;

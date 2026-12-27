@@ -17,6 +17,7 @@
   import Skeleton from "@/ui/feedback/Skeleton.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { isPlainClick } from "@/ui/lib/navigation";
   import { pageQueryClient } from "@/ui/lib/query-client";
   import Dialog from "@/ui/overlays/Dialog.svelte";
   import { collectionVisibilityLabel } from "./visibility";
@@ -51,7 +52,7 @@
       `button[popovertarget="${CSS.escape(menu.id)}"]`,
     );
     function show(event: MouseEvent) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!isPlainClick(event)) return;
       event.preventDefault();
       menu?.hidePopover();
       open = true;

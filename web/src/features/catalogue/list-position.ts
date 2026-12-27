@@ -9,6 +9,7 @@
  */
 
 import { ITEM_LINKS } from "@/ui/lib/hotkeys";
+import { isPlainClick } from "@/ui/lib/navigation";
 
 const OPENING_KEY = "list";
 const FOCUS_KEY = "list-focus";
@@ -87,9 +88,6 @@ const leavePlace = (href: string, place: Place) => {
   store(OPENING_KEY, { path: new URL(href, location.href).pathname, place });
 };
 
-const opensHere = (event: MouseEvent) =>
-  event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-
 /** Focus the item the visitor returned from, when they came back through the controls. */
 function restoreFocus(): void {
   try {
@@ -110,7 +108,7 @@ function restoreFocus(): void {
 /** Pass the visitor's place to the pages they open, and return focus to the last item seen. */
 export function rememberList(): void {
   document.addEventListener("click", (event) => {
-    if (event.defaultPrevented || !opensHere(event) || !(event.target instanceof Element)) return;
+    if (!isPlainClick(event)) return;
     const link = event.target.closest<HTMLAnchorElement>("a[href]");
     if (link === null) return;
     if (link.closest("[data-list]") !== null) {
@@ -187,7 +185,7 @@ export function showPosition(controls: HTMLElement): void {
   if (back !== null) {
     back.href = list.href;
     back.addEventListener("click", (event) => {
-      if (!opensHere(event)) return;
+      if (!isPlainClick(event)) return;
       store(FOCUS_KEY, { href: list.href, item: place.item });
       // Going back in history keeps the listing's scroll position and open filters.
       const steps = stepsBackTo(list.href);
@@ -210,7 +208,7 @@ export function showPosition(controls: HTMLElement): void {
     link.href = href;
     for (const name of ["role", "aria-disabled", "data-disabled"]) link.removeAttribute(name);
     link.addEventListener("click", (event) => {
-      if (opens !== null && opensHere(event)) leavePlace(opens.item, opens);
+      if (opens !== null && isPlainClick(event)) leavePlace(opens.item, opens);
     });
     if (item !== undefined) continue;
     void loadList(href).then((neighbour) => {
