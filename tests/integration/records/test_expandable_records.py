@@ -12,7 +12,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
-from squid.core.builds.models import Door
+from squid.core.builds.models import BuildCredit, Door
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.queries import PublicRecordQueryService
@@ -65,6 +65,8 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             normal_opening_time=10,
             completion_at=Instant(datetime(2020, 1, 1, tzinfo=UTC)),
         )
+        family.build_credits = [BuildCredit(position=0, name="Alice")]
+        fixed.build_credits = [BuildCredit(position=0, name="Bob")]
         session.add_all([family, fixed])
         await session.flush()
         family_id, fixed_id = family.id, fixed.id
@@ -126,12 +128,18 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     (found,) = hit.ranges
     assert [holder.build_id for holder in found.holders] == [family_id]
     assert found.volumes == ("ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2",)
-    for text in ("5x3 door", "door_width:5 door_height:3 volume<=30", "door 5x3 volume:[30 TO 40]"):
+    for text in (
+        "5x3 door",
+        "creator:Alice 5x3",
+        "door_width:5 door_height:3 volume<=30",
+        "door 5x3 volume:[30 TO 40]",
+    ):
         (hit,) = await search(text)
         assert hit.opening == (5, 3, 1)
         assert [found.volumes for found in hit.ranges] == [("30",)]
-    # Another height, a volume no winner has, and a volume without a size don't match.
-    for text in ("5x4 door", "5x3 door volume<30", "door volume<=30", "criterion:fastest 5x3"):
+    # Another height, a creator who wins no size, a volume no winner has, and a volume
+    # without a size don't match.
+    for text in ("5x4 door", "creator:Bob", "5x3 door volume<30", "door volume<=30", "criterion:fastest 5x3"):
         assert not await search(text), text
 
     async with sessions() as session:
