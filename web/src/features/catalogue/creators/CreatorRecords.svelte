@@ -8,27 +8,30 @@
   import Section from "@/ui/patterns/Section.svelte";
   import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
 
-  /** The records a creator's or a name's builds hold, by family, those held now first. */
+  /** The records a creator's or a name's builds hold: those over many sizes, then by family, held now first. */
   type Props = { stats: CreatorStats };
   let { stats }: Props = $props();
 
-  // Families beyond these sit in a disclosure, so a prolific holder's list stays short.
-  const FAMILIES_SHOWN = 8;
+  // Records beyond these sit in a disclosure, so a prolific holder's list stays short.
+  const ROWS_SHOWN = 8;
+  const familiesShown = $derived(Math.max(0, ROWS_SHOWN - stats.span_records.length));
 </script>
 
 <Section id="records" title={m.creatorRecordsHeld()}>
-  {#if stats.records.length === 0}
+  {#if stats.records.length + stats.span_records.length === 0}
     <EmptyState icon={Trophy} title={m.creatorRecordsNone()} />
   {:else}
     <Layout pattern="stack" gap="sm">
       <RecordFamilies
-        families={stats.records.slice(0, FAMILIES_SHOWN)}
+        families={stats.records.slice(0, familiesShown)}
+        spans={stats.span_records.slice(0, ROWS_SHOWN)}
         holders={stats.record_holders}
       />
-      {#if stats.records.length > FAMILIES_SHOWN}
+      {#if stats.records.length > familiesShown || stats.span_records.length > ROWS_SHOWN}
         <Disclosure summary={m.creatorRecordsMore()}>
           <RecordFamilies
-            families={stats.records.slice(FAMILIES_SHOWN)}
+            families={stats.records.slice(familiesShown)}
+            spans={stats.span_records.slice(ROWS_SHOWN)}
             holders={stats.record_holders}
           />
         </Disclosure>

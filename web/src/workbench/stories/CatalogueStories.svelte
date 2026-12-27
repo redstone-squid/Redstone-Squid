@@ -382,7 +382,11 @@
     />
   </Variant>
   <Variant label={m.storyOnACreatorPage()}>
-    <RecordFamilies families={creator.stats.records} holders={creator.stats.record_holders} />
+    <RecordFamilies
+      families={creator.stats.records}
+      spans={creator.stats.span_records}
+      holders={creator.stats.record_holders}
+    />
   </Variant>
 </Story>
 

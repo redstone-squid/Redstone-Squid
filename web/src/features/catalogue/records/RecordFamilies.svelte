@@ -24,7 +24,7 @@
    * Records by family, each family's titles differing only in restrictions. A family of one
    * title is one row. A larger one lists its titles under when they were held: now, in older
    * releases, or formerly. With `holders`, as on a creator's page, each family shows the builds
-   * holding it. A door's page puts its `spans` first: the sizes it wins in records over many.
+   * holding it. `spans` come first: the sizes a door wins in records over many.
    */
   type Props = { families: RecordFamily[]; spans?: BuildSpan[]; holders?: RecordHolderSummary[] };
   let { families, spans = [], holders }: Props = $props();
@@ -50,11 +50,19 @@
 </script>
 
 <List>
-  {#each spans as record (`span:${record.record_id}`)}
+  {#each spans as record (`span:${record.record_id}:${record.build_id}`)}
+    {@const holder = holderById.get(record.build_id)}
+    {#snippet thumbnail()}
+      {#if holder}
+        <BuildPreview build={holderBuild(holder)} thumbnail="square" class="size-10 rounded-xs" />
+      {/if}
+    {/snippet}
     {#snippet release()}{#if record.release}{releaseNumber(record.release)}{/if}{/snippet}
     <ListItem
       title={record.catalogue_name.inline}
       href={spanDestination(record).href()}
+      description={holder && buildTitle(holder)}
+      leading={holder ? thumbnail : undefined}
       meta={record.release ? release : undefined}
     >
       {#each record.regions.slice(0, RANGE_LIMIT) as region, index (index)}

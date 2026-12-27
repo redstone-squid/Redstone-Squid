@@ -47,10 +47,8 @@ answers a size with the range that includes it.
 
 ## 3. Records on a door's page
 
-Done. `WonSpans` works this out when the page is read, so `record_headlines` still holds only records
-at one size. A door has one such record per combination of its restrictions, so
-[door-model.md](door-model.md) stores the result instead. A door that wins any range counts as a record holder. Creator pages still list only
-single sizes.
+Done, on creator pages too. `door_span_holders.headline` marks the records a page shows, and is set
+when ranges are published. A door that wins any range counts as a record holder.
 
 Show the ranges a door wins, against every door first:
 
