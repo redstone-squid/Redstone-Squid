@@ -2888,3 +2888,15 @@ access-log-exclude = 从 { $role } 排除了 { $pattern }
 access-log-pattern-remove = 从 { $role } 移除了 { $pattern }
 access-log-compose = 在 { $role } 中包含了 { $other }
 access-log-decompose = 不再在 { $role } 中包含 { $other }
+
+workbench-access-description = 查看示例服务器的角色，检查成员的权限并预览变更。示例使用虚构账号。
+story-access-reviewers = 审核员
+story-access-helpers = 助手
+story-access-view = 查看待审核的投稿
+story-access-approve = 批准投稿
+story-access-purge = 永久删除投稿
+story-access-check = 检查 Ana 在网站和铜庭服务器中的权限。试着在两处分别查询 build.submission.approve。
+story-access-reason = 周末审核轮班
+story-access-changes = Ana 将失去网站上的审批权限，但在铜庭服务器中仍可通过 Discord 身份组审批。
+story-access-expiry = 有效和已过期的角色分配
+story-access-server = 铜庭

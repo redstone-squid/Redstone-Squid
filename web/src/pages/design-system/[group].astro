@@ -7,6 +7,7 @@ import { GROUPS, isGroup } from "@/workbench/groups";
 import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
 import SubmissionsStories from "@/workbench/stories/SubmissionsStories.svelte";
 import CatalogueStories from "@/workbench/stories/CatalogueStories.svelte";
+import AccessStories from "@/workbench/stories/AccessStories.svelte";
 import ActionsStories from "@/workbench/stories/ActionsStories.svelte";
 import ContentStories from "@/workbench/stories/ContentStories.svelte";
 import DataStories from "@/workbench/stories/DataStories.svelte";
@@ -47,5 +48,6 @@ const description = GROUPS[group].description();
   {group === "patterns" && <PatternsStories forms={workbench.patternForms(Astro)} client:load />}
   {group === "catalogue" && <CatalogueStories client:load />}
   {group === "submissions" && <SubmissionsStories client:load />}
+  {group === "access" && <AccessStories client:load />}
   {group === "motion" && <MotionStories client:load />}
 </WorkbenchLayout>

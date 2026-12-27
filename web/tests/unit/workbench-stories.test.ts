@@ -10,6 +10,7 @@ import Foundations from "@/workbench/Foundations.svelte";
 import { GROUPS, isGroup } from "@/workbench/groups";
 import SubmissionsStories from "@/workbench/stories/SubmissionsStories.svelte";
 import CatalogueStories from "@/workbench/stories/CatalogueStories.svelte";
+import AccessStories from "@/workbench/stories/AccessStories.svelte";
 import ActionsStories from "@/workbench/stories/ActionsStories.svelte";
 import ContentStories from "@/workbench/stories/ContentStories.svelte";
 import DataStories from "@/workbench/stories/DataStories.svelte";
@@ -61,6 +62,7 @@ describe("workbench", () => {
   });
 
   it.each<[string, Component]>([
+    ["access", AccessStories],
     ["layout", LayoutStories],
     ["content", ContentStories],
     ["actions", ActionsStories],

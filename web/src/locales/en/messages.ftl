@@ -3001,3 +3001,15 @@ access-log-exclude = Excluded { $pattern } from { $role }
 access-log-pattern-remove = Removed { $pattern } from { $role }
 access-log-compose = Included { $other } in { $role }
 access-log-decompose = Stopped including { $other } in { $role }
+
+workbench-access-description = Explore a sample server’s roles, check what a member can do and preview a change. The examples use fictional accounts.
+story-access-reviewers = Reviewers
+story-access-helpers = Helpers
+story-access-view = Read pending submissions
+story-access-approve = Approve a submission
+story-access-purge = Permanently delete a submission
+story-access-check = Check Ana’s permissions on the website or in Copper Court. Try build.submission.approve in both places.
+story-access-reason = Weekend review shift
+story-access-changes = Ana loses approval on the website but keeps it through a Discord role in Copper Court.
+story-access-expiry = Current and expired assignments
+story-access-server = Copper Court
