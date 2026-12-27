@@ -41,6 +41,15 @@ def capture_label(value: TextLike) -> str | Text:
     return str.__str__(value) if isinstance(value, str) else Text(value)
 
 
+def trim(text: str, limit: int) -> str:
+    """Trim to at most ``limit`` characters, marking any cut with a trailing ellipsis."""
+    if len(text) <= limit:
+        return text
+    if limit <= 1:
+        return "\N{HORIZONTAL ELLIPSIS}" if limit == 1 else ""
+    return text[: limit - 1].rstrip() + "\N{HORIZONTAL ELLIPSIS}"
+
+
 __all__ = [
     "NEUTRAL",
     "InlineStyle",
@@ -74,5 +83,6 @@ __all__ = [
     "text_link",
     "timestamp_text",
     "tr",
+    "trim",
     "underline",
 ]

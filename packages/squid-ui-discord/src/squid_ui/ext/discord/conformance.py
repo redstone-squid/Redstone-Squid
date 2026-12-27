@@ -8,20 +8,12 @@ because it must not trim host-owned content.
 
 import discord
 from discord.ui.select import BaseSelect
+from squid_ui.content.text import trim
 from squid_ui.errors import LimitViolationError
 from squid_ui.ext.discord.inspection import Violation, ViolationCode, audit
-from squid_ui.ext.discord.limits import ELLIPSIS, LIMITS, ComponentLimits, V2Limits
+from squid_ui.ext.discord.limits import LIMITS, ComponentLimits, V2Limits
 
-__all__ = ["ELLIPSIS", "LimitViolationError", "conform", "trim"]
-
-
-def trim(text: str, limit: int) -> str:
-    """Trim to at most ``limit`` characters, marking any cut with a trailing ellipsis."""
-    if len(text) <= limit:
-        return text
-    if limit <= 1:
-        return ELLIPSIS if limit == 1 else ""
-    return text[: limit - 1].rstrip() + ELLIPSIS
+__all__ = ["LimitViolationError", "conform"]
 
 
 def conform(view: discord.ui.LayoutView, *, strict: bool = False, limits: V2Limits = LIMITS) -> list[str]:

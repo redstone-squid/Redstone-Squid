@@ -214,9 +214,9 @@ class ModalSurface(SlackSurface[scene.SlackModalView]):
         renderer = SlackFormRenderer(self.limits, context.localization, context.chrome)
         return scene.SlackModalView(
             form.key,
-            renderer.plain(form.spec.title),
+            renderer.plain(form.spec.title, limit=self.limits.title),
             renderer.plain(form.label, emoji=trigger.payload.emoji, limit=self.limits.submit),
-            renderer.plain(context.chrome.cancel),
+            renderer.plain(context.chrome.cancel, limit=self.limits.close),
             blocks,
             asset_url_limit=self.limits.components.url,
         )

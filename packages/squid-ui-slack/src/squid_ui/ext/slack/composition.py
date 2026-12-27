@@ -11,7 +11,7 @@ from squid_ui.authoring.semantic import TimeStyle
 from squid_ui.content.assets import Asset
 from squid_ui.content.emoji import emoji_label
 from squid_ui.content.entity import ConversationType, EntityType
-from squid_ui.content.text import Text
+from squid_ui.content.text import Text, trim
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack._text import mrkdwn, notification, spans, unstyled
@@ -268,9 +268,11 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 if control.disabled:
                     self.violations.append(UnsupportedCapability(identity, "disabled Slack button"))
                 caption = control.label
-                if control.current or control.selected:
-                    caption += " · " + Text(self.context.chrome.selected).document(self.context.localization).plain()
-                caption = emoji_label(caption, control.emoji, limit=self.limits.components.button_label)
+                limit = self.limits.components.button_label
+                if (control.current or control.selected) and len(caption) <= limit:
+                    marker = " · " + Text(self.context.chrome.selected).document(self.context.localization).plain()
+                    caption = trim(caption, limit - len(marker)) + marker
+                caption = emoji_label(caption, control.emoji, limit=limit)
                 style = (
                     scene.SlackButtonStyle.DANGER
                     if control.style == ActionStyle.DANGER
@@ -312,7 +314,11 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     kind=scene.SlackSelectKind.CONVERSATIONS
                     if control.entity_type == EntityType.CONVERSATION
                     else scene.SlackSelectKind.USERS,
-                    placeholder=scene.SlackText(control.placeholder, scene.SlackTextKind.PLAIN, emoji=False)
+                    placeholder=scene.SlackText(
+                        trim(control.placeholder, self.limits.components.placeholder),
+                        scene.SlackTextKind.PLAIN,
+                        emoji=False,
+                    )
                     if control.placeholder
                     else None,
                     initial_values=tuple(str(value.id) for value in control.default_values),
@@ -326,15 +332,24 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                     self._sections(identity, TextSequenceRealization(summaries))
                 if control.disabled:
                     self.violations.append(UnsupportedCapability(identity, "disabled Slack select"))
+                components = self.limits.components
                 options = tuple(
                     scene.SlackOption(
                         scene.SlackText(
-                            emoji_label(option.label, option.emoji, limit=self.limits.components.option_label),
+                            emoji_label(
+                                trim(option.label, components.option_label),
+                                option.emoji,
+                                limit=components.option_label,
+                            ),
                             scene.SlackTextKind.PLAIN,
                             emoji=False,
                         ),
                         option.value,
-                        scene.SlackText(option.description, scene.SlackTextKind.PLAIN, emoji=False)
+                        scene.SlackText(
+                            trim(option.description, components.option_description),
+                            scene.SlackTextKind.PLAIN,
+                            emoji=False,
+                        )
                         if option.description is not None
                         else None,
                     )
@@ -344,7 +359,11 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 selector = scene.SlackSelect(
                     action=action,
                     route=route,
-                    placeholder=scene.SlackText(control.placeholder, scene.SlackTextKind.PLAIN, emoji=False)
+                    placeholder=scene.SlackText(
+                        trim(control.placeholder, self.limits.components.placeholder),
+                        scene.SlackTextKind.PLAIN,
+                        emoji=False,
+                    )
                     if control.placeholder
                     else None,
                     options=options,

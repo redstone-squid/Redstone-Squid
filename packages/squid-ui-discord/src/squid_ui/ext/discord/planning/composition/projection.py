@@ -5,8 +5,8 @@ from collections.abc import Callable, Iterator, Sequence
 import discord
 from squid_i18n import TextBackground, TextColor, tree
 from squid_i18n.text import unix_seconds
+from squid_ui.content.text import trim
 from squid_ui.ext.discord import scene
-from squid_ui.ext.discord.conformance import trim
 from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.planning import controls
 from squid_ui.planning.composition import PlanningContext

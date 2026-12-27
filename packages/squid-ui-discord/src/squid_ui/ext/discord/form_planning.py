@@ -10,9 +10,8 @@ from typing import Any, Literal
 import discord
 from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.entity import EntityRef, EntityType
-from squid_ui.content.text import NEUTRAL, Localization, Text, TextLike, discord_text
+from squid_ui.content.text import NEUTRAL, Localization, Text, TextLike, discord_text, trim
 from squid_ui.errors import LayoutInvariantError, LimitViolationError
-from squid_ui.ext.discord.conformance import trim
 from squid_ui.ext.discord.form_fields import CheckboxGroupField, EntityField, FileField
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
 from squid_ui.interactions.forms import (

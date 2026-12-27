@@ -28,9 +28,6 @@ class DiscordAxis:
     EMBEDS = Axis("embeds")
 
 
-ELLIPSIS = "\N{HORIZONTAL ELLIPSIS}"
-
-
 @dataclass(frozen=True, slots=True)
 class ComponentLimits:
     """Limits for individual Discord controls and modals, shared by both message modes."""

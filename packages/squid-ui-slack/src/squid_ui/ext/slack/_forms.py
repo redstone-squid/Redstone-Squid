@@ -11,7 +11,7 @@ from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.emoji import EmojiLike, emoji_label
-from squid_ui.content.text import Localization, Text, TextLike
+from squid_ui.content.text import Localization, Text, TextLike, trim
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackModalLimits
@@ -39,7 +39,7 @@ def validate_modal_form(rendered: DocumentLike[Any]) -> None:
 
 @dataclass(frozen=True, slots=True)
 class SlackFormRenderer:
-    """Build a form's input blocks. The block audit checks their lengths."""
+    """Build a form's input blocks, trimming short text Slack limits. The block audit checks the rest."""
 
     limits: SlackModalLimits
     localization: Localization
@@ -47,6 +47,8 @@ class SlackFormRenderer:
 
     def plain(self, value: TextLike, *, emoji: EmojiLike | None = None, limit: int | None = None) -> scene.SlackText:
         content = Text(value).document(self.localization).plain()
+        if limit is not None:
+            content = trim(content, limit)
         return scene.SlackText(
             emoji_label(content, emoji, limit=limit), scene.SlackTextKind.PLAIN, emoji=True, verbatim=None
         )
@@ -92,11 +94,12 @@ class SlackFormRenderer:
         return scene.SlackInput(block_id, label, element, optional=not field.requires_input, hint=hint)
 
     def _form_element(self, field: forms.FormField[Any, Any], prefill: object, path: str) -> scene.SlackInputElement:
+        components = self.limits.components
         placeholder_value: object = getattr(field, "placeholder", None)
         if placeholder_value is not None and not isinstance(placeholder_value, str | TextExpression | Template):
             message = f"{path}: form field placeholder is not text"
             raise LayoutInvariantError(message)
-        placeholder = None if placeholder_value is None else self.plain(placeholder_value)
+        placeholder = None if placeholder_value is None else self.plain(placeholder_value, limit=components.placeholder)
         initial = None if prefill is None else str(prefill)
         if isinstance(
             field,
@@ -105,7 +108,7 @@ class SlackFormRenderer:
             minimum, maximum = (field.minimum, field.maximum) if isinstance(field, forms.TextField) else (None, None)
             if maximum is not None:
                 # Slack accepts no more than this, whatever the field allows.
-                maximum = min(maximum, self.limits.components.text_input_length)
+                maximum = min(maximum, components.text_input_length)
             return scene.SlackTextInput(
                 field.key,
                 initial,
@@ -151,7 +154,10 @@ class SlackFormRenderer:
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):
-            options = tuple(scene.SlackOption(self.plain(field.label_for(value)), str(value)) for value in field.points)
+            options = tuple(
+                scene.SlackOption(self.plain(field.label_for(value), limit=components.option_label), str(value))
+                for value in field.points
+            )
             selected = tuple(option.value for option in options if option.value == initial)
             if initial and not selected:
                 return scene.SlackTextInput(field.key, initial, placeholder)
@@ -159,9 +165,11 @@ class SlackFormRenderer:
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
             options = tuple(
                 scene.SlackOption(
-                    self.plain(option.label, emoji=option.emoji, limit=self.limits.components.option_label),
+                    self.plain(option.label, emoji=option.emoji, limit=components.option_label),
                     option.key,
-                    None if option.description is None else self.plain(option.description),
+                    None
+                    if option.description is None
+                    else self.plain(option.description, limit=components.option_description),
                 )
                 for option in field.options
             )
