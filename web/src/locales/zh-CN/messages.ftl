@@ -2009,6 +2009,14 @@ story-icon-fallback = 缩略图占位
 submission-records-ties-description = 各项指标与现有纪录相同，但完成时间较晚，因此现有纪录保持不变。
 
 records-across-openings = 不同门洞尺寸
+records-spans = 所属纪录
+records-span-wide = { $size } 格宽
+records-span-high = { $size } 格高
+records-span-square = 边长 { $size } 格
+records-span-from = { $size }及以上
+records-span-between = { $first } 至 { $last }
+records-span-volume = { $volume } 个方块
+records-span-formula = { $opening }：{ $volume }
 records-region-this-record = 本纪录
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }

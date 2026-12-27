@@ -1,4 +1,9 @@
-import type { DoorWinningRegion, OpeningCondition, OpeningGrid } from "@/generated/types.gen";
+import type {
+  DoorWinningRegion,
+  OpeningCondition,
+  OpeningGrid,
+  SpanShape,
+} from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 
@@ -71,4 +76,59 @@ export function describeRegion(region: DoorWinningRegion): { opening: string; li
       ),
     ],
   };
+}
+
+/** The most sizes of a stepped range to write out before shortening it. */
+const LISTED_SIZES = 4;
+
+/** Sizes along one axis, such as "7 wide and up", "2 to 6 wide" or "3, 5, 7, … wide". */
+function describeSizes(
+  { first, step, last }: { first: number; step: number; last: number | null },
+  unit: (size: string) => string,
+): string {
+  if (last === 0) return unit(String(first));
+  if (step === 1) {
+    return last === null
+      ? m.recordsSpanFrom({ size: unit(String(first)) })
+      : unit(m.recordsSpanBetween({ first: String(first), last: String(first + last) }));
+  }
+  const sizes = Array.from(
+    { length: last !== null && last < LISTED_SIZES ? last + 1 : LISTED_SIZES - 1 },
+    (_, index) => String(first + index * step),
+  );
+  if (last === null) sizes.push("…");
+  else if (last >= LISTED_SIZES) sizes.push("…", String(first + last * step));
+  return unit(sizes.join(", "));
+}
+
+/**
+ * A region of a span record in the sizes the span leaves open, such as "2 to 6 wide" for every
+ * 3 high door. Regions whose width and height depend on each other fall back to formulas.
+ */
+export function describeSpanRegion(
+  region: DoorWinningRegion,
+  shape: SpanShape,
+): { opening: string; limits: string[] } {
+  const described = describeRegion(region);
+  const { origin, steps = [] } = region.domain;
+  const [width, height] = origin;
+  const sizes = (axis: 0 | 1, unit: (size: string) => string) => {
+    const step = steps.find(({ delta }) => delta[axis] !== 0);
+    return describeSizes(
+      { first: origin[axis], step: step?.delta[axis] ?? 1, last: step ? step.last : 0 },
+      unit,
+    );
+  };
+  const wide = () => sizes(0, (size) => m.recordsSpanWide({ size }));
+  const high = () => sizes(1, (size) => m.recordsSpanHigh({ size }));
+  if (shape === "height") return { ...described, opening: wide() };
+  if (shape === "width") return { ...described, opening: high() };
+  if (shape === "square")
+    return { ...described, opening: sizes(0, (size) => m.recordsSpanSquare({ size })) };
+  if (steps.length === 0) return { ...described, opening: `${width} × ${height}` };
+  const independent =
+    steps.every(({ delta }) => delta.filter((change) => change !== 0).length === 1) &&
+    new Set(steps.map(({ delta }) => delta.findIndex((change) => change !== 0))).size ===
+      steps.length;
+  return independent ? { ...described, opening: `${wide()} · ${high()}` } : described;
 }

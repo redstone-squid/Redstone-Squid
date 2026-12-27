@@ -4,11 +4,10 @@
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
-  import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import BuildMention from "@/features/catalogue/builds/BuildMention.svelte";
   import { describeRegion } from "./door-regions";
   import RecordHolder from "./RecordHolder.svelte";
+  import UnsettledDoors from "./UnsettledDoors.svelte";
 
   /**
    * Who holds a smallest door record's category at each opening size, every size shown. The
@@ -17,7 +16,6 @@
    */
   let { regions, current }: { regions: OpeningRegions; current?: string | null } = $props();
   const builds = $derived(new Map(regions.builds.map((build) => [build.id, build])));
-  const unsettled = $derived(regions.unsettled ?? []);
 </script>
 
 {#snippet thisRecord()}{m.recordsRegionThisRecord()}{/snippet}
@@ -41,12 +39,5 @@
       </ListItem>
     {/each}
   </List>
-  {#if unsettled.length > 0}
-    <Layout pattern="stack" gap="xs">
-      <Text size="sm" tone="muted">{m.recordsRegionUnsettled({ count: unsettled.length })}</Text>
-      {#each unsettled as build (build.id)}
-        <BuildMention {build} />
-      {/each}
-    </Layout>
-  {/if}
+  <UnsettledDoors builds={regions.unsettled ?? []} />
 </Section>

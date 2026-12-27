@@ -2097,6 +2097,14 @@ story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
 
 records-across-openings = Across door sizes
+records-spans = Part of these records
+records-span-wide = { $size } wide
+records-span-high = { $size } high
+records-span-square = { $size } square
+records-span-from = { $size } and up
+records-span-between = { $first } to { $last }
+records-span-volume = { $volume } blocks
+records-span-formula = { $opening }: { $volume }
 records-region-this-record = This record
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }

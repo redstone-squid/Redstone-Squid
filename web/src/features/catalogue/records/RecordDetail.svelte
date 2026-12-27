@@ -20,6 +20,7 @@
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import List from "@/ui/data/List.svelte";
+  import ListItem from "@/ui/data/ListItem.svelte";
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -46,7 +47,7 @@
     holderBuild,
   } from "@/features/catalogue/builds/presentation";
   import { editionLabel, releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
-  import { recordHref, recordReportHref } from "./presentation";
+  import { recordHref, recordReportHref, spanDestination } from "./presentation";
   import { recordMeasurements, valueText } from "@/features/catalogue/measurements";
   import { tableLabels } from "@/features/catalogue/tables";
   import { tagListParts, linkPreview } from "@/features/catalogue/links";
@@ -422,6 +423,19 @@
       <List>
         {#each contenders as build (build.id)}
           <BuildRow {build} missingFacts={missing(build.id)} />
+        {/each}
+      </List>
+    </Section>
+  {/if}
+  {#if (record.spans ?? []).length > 0}
+    <Section title={m.recordsSpans()}>
+      <List>
+        {#each record.spans ?? [] as span (span.record_id)}
+          <ListItem
+            title={span.catalogue_name.inline}
+            href={spanDestination({ ...span, edition: record.edition }).href()}
+            density="compact"
+          />
         {/each}
       </List>
     </Section>

@@ -43,6 +43,7 @@ export const recordDetail = defineDynamicRoute(
       ? { version: recordScope.scope }
       : {},
 );
+const spanRecord = defineDynamicRoute("/records/:edition/spans/:id");
 const recordReport = defineDynamicRoute("/records/:edition/:id/report");
 export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
 type RecordsKind = (typeof RECORD_KINDS)[number];
@@ -58,6 +59,9 @@ export function recordDetailRoute(edition: Edition, id: number | string, slug = 
     id: slug === "" ? id : `${id}-${slug}`,
   });
 }
+
+export const spanRecordRoute = (edition: Edition, id: number, slug: string) =>
+  spanRecord({ edition: edition.toLowerCase(), id: slug === "" ? id : `${id}-${slug}` });
 
 export const recordReportRoute = (edition: Edition, id: number, slug: string) =>
   recordReport({ edition: edition.toLowerCase(), id: slug === "" ? id : `${id}-${slug}` });

@@ -36,6 +36,7 @@ import type {
   BuildSchematicsListResponse,
   SchematicSummary,
   ProblemDetail,
+  PublicSpanRecord,
   RecordView,
   PublicRecordSummary,
   RecordCategoryChoices,
@@ -368,6 +369,44 @@ const expandableRecord: RecordView = {
     ],
     builds: [builds[0]],
   },
+  spans: [
+    {
+      record_id: 5,
+      catalogue_name: fixtureName("Smallest 3 high door"),
+      span: { shape: "height", size: 3 },
+    },
+  ],
+};
+const spanRecord: PublicSpanRecord = {
+  record_id: 5,
+  catalogue_name: fixtureName("Smallest 3 high door"),
+  edition: "Java",
+  release: null,
+  span: { shape: "height", size: 3 },
+  openings: {
+    regions: [
+      {
+        domain: { origin: [7, 3, 1], steps: [{ delta: [1, 0, 0], last: null }] },
+        resolution: { holder_ids: [1] },
+        configurations: [[1, 0]],
+      },
+      {
+        domain: { origin: [2, 3, 1], steps: [{ delta: [1, 0, 0], last: 3 }] },
+        resolution: { holder_ids: [1] },
+        configurations: [[1, 0]],
+      },
+      {
+        domain: { origin: [6, 3, 1] },
+        resolution: { holder_ids: [2] },
+        configurations: [[2, null]],
+      },
+    ],
+    builds: builds.slice(0, 2),
+  },
+  formulas: [{ build_id: 1, branch_index: 0, opening: "n × 3", volume: "40 + 20n" }],
+  tag_links: [],
+  changed_at: "2026-12-01T00:00:00Z",
+  retired: false,
 };
 
 function json(body: unknown, status = 200, contentType = "application/json"): Response {
@@ -1540,7 +1579,9 @@ async function routeRequest(request: Request): Promise<Response> {
     return json(recordDetail satisfies RecordView);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);
   if (url.pathname === `/v1/records/${fastestDoorRecord.record_id}`) return json(fastestDoorRecord);
-  if (/^\/v1\/records\/\d+$/.test(url.pathname)) return problem(request, 404, "not_found");
+  if (url.pathname === `/v1/records/spans/${spanRecord.record_id}`) return json(spanRecord);
+  if (/^\/v1\/records\/(?:spans\/)?\d+$/.test(url.pathname))
+    return problem(request, 404, "not_found");
 
   if (url.pathname === "/v1/search/suggest") {
     return json({

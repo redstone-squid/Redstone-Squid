@@ -1,0 +1,31 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import SpanRecord from "@/features/catalogue/records/SpanRecord.svelte";
+import { buildShareImage } from "@/features/catalogue/builds/presentation";
+import { spanDestination } from "@/features/catalogue/records/presentation";
+import { recordsSpanGet } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { load } from "@/server/api";
+
+const id = Number(/^(\d+)(?:-|$)/.exec(Astro.params.id ?? "")?.[1]);
+if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(404);
+const record = await load(recordsSpanGet({ client: Astro.locals.api, path: { record_id: id } }));
+const destination = spanDestination(record);
+// Names change with rules revisions, so send stale slugs and wrong editions to the current path.
+if (`/records/${Astro.params.edition ?? ""}/spans/${Astro.params.id ?? ""}` !== destination.path) {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: destination.from(Astro.url), "Cache-Control": "no-store" },
+  });
+}
+const { first_line, second_line } = record.catalogue_name.formal;
+---
+
+<CatalogueLayout
+  title={record.catalogue_name.inline}
+  description={second_line ?? first_line}
+  canonicalPath={destination.path}
+  image={record.openings.builds.map(buildShareImage).find(Boolean)}
+>
+  <SpanRecord {record} />
+</CatalogueLayout>
