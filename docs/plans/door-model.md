@@ -1,6 +1,6 @@
 # Fixed, expandable and tileable doors
 
-Design for section 4 of [scaling-doors.md](scaling-doors.md). Not started.
+Design for section 4 of [scaling-doors.md](scaling-doors.md). Only the audit script exists.
 
 ## Problem
 
@@ -76,8 +76,8 @@ example. The cost is that SQL can't filter by an example's measurements, and no 
 | Tileable tag and formulas | Tileable without a tile. The formulas' text goes in `description` |
 | Expandable and tileable tags | Listed for a person to decide; the migration stops until none remain |
 
-First run a read-only audit that counts each row in production. The local database is empty, so
-the size of each group is unknown.
+`scripts/audit_door_forms.sql` counts each row in production and changes nothing. The local
+database is empty, so the size of each group is unknown.
 
 Drafts, pending edits and saved undo documents name `parameterization` and the old measurement
 fields. The migration rewrites drafts and pending edits. History stays as it was recorded, and one
@@ -94,25 +94,14 @@ same winners. That comparison is its main check. To keep it true:
 - Tileable doors keep competing as now until section 5, which gives them their own records and
   bumps `RANKING_VERSION`.
 
-## Range records on a page
-
-`WonSpans` compares all of a door's range records each time its page loads. There is one per
-combination of its restrictions, so the number doubles with each restriction. Store the answer
-instead: a `headline` flag on `door_span_holders`, set when ranges are published. The page then
-loads only the records it shows, and creator pages can list ranges with one query. This needs a
-migration, so it ships with this one.
-
-`record_headlines` isn't the place for it, because its rows point to records at one size.
-
 ## Order
 
-1. The audit script.
-2. `headline` on `door_span_holders`, and ranges on creator pages.
-3. `DoorForm` with its converters and the migration, with the recompute comparison.
-4. Move readers to the form: record candidates, titles, listings and sorting, search, schematics,
+1. Run [the audit](../../scripts/audit_door_forms.sql) on production and settle its last group.
+2. `DoorForm` with its converters and the migration, with the recompute comparison.
+3. Move readers to the form: record candidates, titles, listings and sorting, search, schematics,
    edits and recalculation, inference.
-5. The form's question in the submission editor on the web and in Discord.
-6. The API's `DoorDetails` as a union on `form`, then the build page and Discord card. They keep
+4. The form's question in the submission editor on the web and in Discord.
+5. The API's `DoorDetails` as a union on `form`, then the build page and Discord card. They keep
    today's layout; section 7 redesigns them.
 
-Steps 3 to 6 ship together, since the old columns lose their meaning at the migration.
+Steps 2 to 5 ship together, since the old columns lose their meaning at the migration.
