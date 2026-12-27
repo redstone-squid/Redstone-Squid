@@ -233,9 +233,14 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         # An edit opened from review returns there instead of advancing to the next step.
         returns_to_review = self.review is not None and state.reviewing
         if self.review is not None and (action == "review" or (returns_to_review and action in {"back", "next"})):
-            if missing := self._unanswered(live, state.answers):
-                return WizardState(missing, state.answers)
-            return replace(state, current=REVIEW_STEP, reviewing=True, complete=False)
+            missing = self._unanswered(live, state.answers)
+            if missing is None:
+                return replace(state, current=REVIEW_STEP, reviewing=True, complete=False)
+            if action != "back" or missing != state.current:
+                return WizardState(missing, state.answers, reviewing=True)
+            # Review stays closed until this form is answered. Go back to the previous
+            # step, where the reader can undo the choice that made it required.
+            state = replace(state, reviewing=False)
         if self.review is not None and action.startswith("goto:"):
             step_key = action.removeprefix("goto:")
             if step_key not in {step.key for step in live}:
@@ -269,7 +274,7 @@ class Wizard[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         if returns_to_review or next_index >= len(recomputed):
             # Editing a previous answer may have made another form required.
             if missing := self._unanswered(recomputed, answers):
-                return WizardState(missing, answers)
+                return WizardState(missing, answers, reviewing=returns_to_review)
             if self.review is not None:
                 return WizardState(REVIEW_STEP, answers, reviewing=True)
             return WizardState(recomputed[-1].key, answers, complete=True)
@@ -318,6 +323,17 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     def answered(self) -> bool:
         return self.machine._unanswered(self.steps, self.state.answers) is None
 
+    @property
+    def _editing(self) -> bool:
+        """Whether Review opened this step. A form it still needs is not an edit."""
+        current = self.current
+        return (
+            self.machine.review is not None
+            and self.state.reviewing
+            and current is not None
+            and (current.form is None or current.key in self.answers)
+        )
+
     def goto(self, key: str) -> Action[ContextT]:
         """Edit a live step and return to Review after submission."""
         step = next((step for step in self.steps if step.key == key), None)
@@ -337,7 +353,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     def back(self) -> Action[ContextT] | None:
         """Go to the previous step or leave an edit opened from Review."""
-        if self.index is None or (self.index == 0 and not self.state.reviewing):
+        if self.index is None or (self.index == 0 and not self._editing):
             return None
         return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
 
@@ -348,7 +364,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         current = self.steps[self.index]
         following = self.steps[self.index + 1] if self.index + 1 < len(self.steps) else None
         chrome = self._driver.chrome
-        editing = self.machine.review is not None and self.state.reviewing
+        editing = self._editing
         last_label = chrome.review if self.machine.review is not None else chrome.finish
         if current.form is not None:
             step = current
