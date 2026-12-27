@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,8 +52,5 @@ class PostgresFavouriteRepository:
         return tuple(sorted(rows))
 
     async def page(self, owner: int, selector: PageSelector, page_size: int) -> Page[int]:
-        session = self._active_session()
-        visible = self._visible(owner)
-        total = await session.scalar(select(func.count()).select_from(visible.subquery()))
         order = KeysetOrder("favourites_newest", BuildFavourite.created_at, BuildFavourite.build_id, descending=True)
-        return await order.page(session, visible, selector, page_size=page_size, total=total or 0)
+        return await order.page(self._active_session(), self._visible(owner), selector, page_size=page_size)

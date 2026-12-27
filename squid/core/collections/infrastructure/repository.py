@@ -31,7 +31,8 @@ from squid.core.collections.service import (
 )
 from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
-from squid.core.pagination import ChronologicalSort, Page, PageSelector
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.metrics import MetricUnit, holder_metrics
 from squid.core.records.application.results import RecordOutcome
 from squid.core.records.domain import RecordCriterion
@@ -124,15 +125,8 @@ class PostgresCollectionRepository:
             )
         else:
             statement = statement.where(Collection.owner_account_id == owner)
-        rows = (await self._active_session().scalars(statement)).all()
-        page = (selector.sort or ChronologicalSort.NEWEST).page(
-            rows,
-            selector=selector,
-            page_size=page_size,
-            identifier=lambda row: row.id,
-            created_at=lambda row: row.updated_at,
-            id_type=UUID,
-        )
+        order = KeysetOrder("newest", Collection.updated_at, Collection.id, descending=True)
+        page = await order.page(self._active_session(), statement, selector, page_size=page_size)
         summaries = await self._summaries(page.items, viewer, target)
         return page.with_items(summaries)
 

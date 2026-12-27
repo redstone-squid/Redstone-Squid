@@ -37,10 +37,8 @@ class PostgresModeration:
         self._builds = builds
 
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]:
-        session = self._session()
-        total = await session.scalar(select(func.count()).select_from(Build).where(_ISSUE)) or 0
         return await KeysetOrder("catalogue-issues", Build.id, Build.id, descending=False).page(
-            session, select(Build.id).where(_ISSUE), selector, page_size=page_size, total=total
+            self._session(), select(Build.id).where(_ISSUE), selector, page_size=page_size
         )
 
     async def issue_position(self, build_id: int) -> int | None:

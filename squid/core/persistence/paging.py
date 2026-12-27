@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any, cast
 
-from sqlalchemy import BigInteger, ColumnElement, Select, SmallInteger, SQLColumnExpression, and_, or_
+from sqlalchemy import BigInteger, ColumnElement, Select, SmallInteger, SQLColumnExpression, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.pagination import (
@@ -42,12 +42,13 @@ class KeysetOrder:
         selector: PageSelector,
         *,
         page_size: int,
-        total: int,
+        total: int | None = None,
     ) -> Page[Any]:
         """Read the page of a filtered `statement` that `selector` addresses.
 
         Items are the statement's rows, unwrapped to a single value when it selects one entity or
         column. Cursor and first pages link their neighbours by cursor; offset pages by offset.
+        When the requested page establishes the total, skip the separate count query.
 
         Raises:
             InvalidPageCursorError: The cursor belongs to another order or has a mistyped key.
@@ -56,6 +57,7 @@ class KeysetOrder:
         if selector.sort is not None:
             key = self.id if selector.sort is ChronologicalSort.ID else self.key
             order = KeysetOrder(selector.sort, key, self.id, descending=selector.sort is not ChronologicalSort.OLDEST)
+        listing = statement
         cursor = selector.cursor
         if cursor is not None:
             statement = statement.where(order._beyond(order._checked(cursor), cursor))
@@ -69,6 +71,12 @@ class KeysetOrder:
         result = await session.execute(statement.limit(page_size + 1))
         rows = list(result.unique(lambda row: row[-1]).all())
         overflow = len(rows) > page_size
+        if total is None:
+            # A nonempty last page fixes the total. An empty page past the end does not.
+            if cursor is None and not overflow and (rows or not selector.offset):
+                total = (selector.offset or 0) + len(rows)
+            else:
+                total = await session.scalar(select(func.count()).select_from(listing.subquery())) or 0
         rows = rows[:page_size]
         if backward:
             rows.reverse()
