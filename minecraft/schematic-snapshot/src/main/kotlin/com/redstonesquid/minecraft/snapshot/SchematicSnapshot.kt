@@ -30,16 +30,13 @@ public data class BlockStateSnapshot(
         }
     }
 
-    private val sortedProperties: Map<String, String> = properties.toSortedMap()
-
-    public val canonicalName: String
-        get() = if (sortedProperties.isEmpty()) {
-            id.value
-        } else {
-            sortedProperties.entries.joinToString(separator = ",", prefix = "${id.value}[", postfix = "]") {
-                "${it.key}=${it.value}"
-            }
+    public val canonicalName: String = if (properties.isEmpty()) {
+        id.value
+    } else {
+        properties.toSortedMap().entries.joinToString(separator = ",", prefix = "${id.value}[", postfix = "]") {
+            "${it.key}=${it.value}"
         }
+    }
 
     public companion object {
         public val AIR: BlockStateSnapshot = BlockStateSnapshot(ResourceId.parse("minecraft:air"))
