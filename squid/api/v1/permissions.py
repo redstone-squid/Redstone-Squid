@@ -327,20 +327,13 @@ async def create_grant(
     caller.require_account_id()
     subject = await _subject(application, caller, data.subject)
     scope = _int(data.scope_guild_id)
-    await admin.grant(
+    stored = await admin.grant(
         subject=subject,
         pattern=data.pattern,
         effect=_EFFECTS[data.effect],
         scope_guild_id=scope,
         expires_at=_instant(data.expires_at),
         reason=data.reason,
-    )
-    stored = next(
-        grant
-        for grant in await admin.rules_for(
-            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id)
-        )
-        if grant.pattern == data.pattern and grant.scope_guild_id == scope
     )
     return GrantDetail.of(stored, await _row_names(application, (stored,)))
 
@@ -587,15 +580,8 @@ async def create_assignment(
     subject = await _subject(application, caller, data.subject)
     role = await admin.role_by_id(data.role_id)
     scope = _int(data.scope_guild_id)
-    await admin.assign(
+    stored = await admin.assign(
         role, subject=subject, scope_guild_id=scope, expires_at=_instant(data.expires_at), reason=data.reason
-    )
-    stored = next(
-        row
-        for row in await admin.assignments_for(
-            filters=PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id)
-        )
-        if row.role_id == role.id and row.scope_guild_id == scope
     )
     return AssignmentDetail.of(stored, await _row_names(application, (stored,)))
 

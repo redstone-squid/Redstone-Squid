@@ -438,7 +438,7 @@ class PermissionAdministrationService:
         scope_guild_id: int | None = None,
         expires_at: Instant | None = None,
         reason: str | None = None,
-    ) -> None:
+    ) -> PermissionGrant:
         """Write one allow, deny or forbid rule."""
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
@@ -446,7 +446,7 @@ class PermissionAdministrationService:
         async with self._write() as uow:
             actor = await self._resolve_actor(uow, self._actor)
             self.check_grant(actor, pattern=pattern, effect=effect, scope_guild_id=scope_guild_id, reason=reason)
-            await uow.permission_admin.upsert_grant(
+            return await uow.permission_admin.upsert_grant(
                 pattern=pattern,
                 effect=int(effect),
                 subject_account_id=account_id,
@@ -972,7 +972,7 @@ class PermissionAdministrationService:
         scope_guild_id: int | None = None,
         expires_at: Instant | None = None,
         reason: str | None = None,
-    ) -> None:
+    ) -> PermissionRoleAssignment:
         """Give a role to an account or to everyone holding a Discord role."""
         account_id = subject.account_id
         discord_role_id = subject.discord_role_id
@@ -980,7 +980,7 @@ class PermissionAdministrationService:
         async with self._write() as uow:
             actor = await self._resolve_actor(uow, self._actor)
             await self.check_assignment(uow, actor, role, scope_guild_id=scope_guild_id)
-            await uow.permission_admin.assign_role(
+            return await uow.permission_admin.assign_role(
                 role.id,
                 subject_account_id=account_id,
                 subject_role_id=discord_role_id,

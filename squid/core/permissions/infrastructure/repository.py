@@ -189,7 +189,7 @@ class PostgresPermissionAdminRepository:
         granted_by_account_id: int | None,
         reason: str | None,
         audit: AuditEntry,
-    ) -> None:
+    ) -> PermissionGrant:
         session = self._active_session()
         existing = await session.scalar(
             select(PermissionGrant).where(
@@ -200,19 +200,18 @@ class PostgresPermissionAdminRepository:
             )
         )
         if existing is None:
-            session.add(
-                PermissionGrant(
-                    pattern=pattern,
-                    effect=effect,
-                    subject_account_id=subject_account_id,
-                    subject_role_id=subject_role_id,
-                    subject_guild_id=subject_guild_id,
-                    scope_guild_id=scope_guild_id,
-                    expires_at=expires_at,
-                    granted_by_account_id=granted_by_account_id,
-                    reason=reason,
-                )
+            existing = PermissionGrant(
+                pattern=pattern,
+                effect=effect,
+                subject_account_id=subject_account_id,
+                subject_role_id=subject_role_id,
+                subject_guild_id=subject_guild_id,
+                scope_guild_id=scope_guild_id,
+                expires_at=expires_at,
+                granted_by_account_id=granted_by_account_id,
+                reason=reason,
             )
+            session.add(existing)
         else:
             existing.effect = effect
             existing.expires_at = expires_at
@@ -220,6 +219,7 @@ class PostgresPermissionAdminRepository:
             existing.reason = reason
         session.add(self._audit(audit))
         await session.flush()
+        return existing
 
     async def delete_grant(
         self,
@@ -491,7 +491,7 @@ class PostgresPermissionAdminRepository:
         granted_by_account_id: int | None,
         reason: str | None,
         audit: AuditEntry,
-    ) -> None:
+    ) -> PermissionRoleAssignment:
         session = self._active_session()
         existing = await session.scalar(
             select(PermissionRoleAssignment).where(
@@ -502,24 +502,24 @@ class PostgresPermissionAdminRepository:
             )
         )
         if existing is None:
-            session.add(
-                PermissionRoleAssignment(
-                    role_id=role_id,
-                    subject_account_id=subject_account_id,
-                    subject_role_id=subject_role_id,
-                    subject_guild_id=subject_guild_id,
-                    scope_guild_id=scope_guild_id,
-                    expires_at=expires_at,
-                    granted_by_account_id=granted_by_account_id,
-                    reason=reason,
-                )
+            existing = PermissionRoleAssignment(
+                role_id=role_id,
+                subject_account_id=subject_account_id,
+                subject_role_id=subject_role_id,
+                subject_guild_id=subject_guild_id,
+                scope_guild_id=scope_guild_id,
+                expires_at=expires_at,
+                granted_by_account_id=granted_by_account_id,
+                reason=reason,
             )
+            session.add(existing)
         else:
             existing.expires_at = expires_at
             existing.granted_by_account_id = granted_by_account_id
             existing.reason = reason
         session.add(self._audit(audit))
         await session.flush()
+        return existing
 
     async def unassign_role(
         self,

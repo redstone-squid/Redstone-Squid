@@ -102,20 +102,12 @@ class FakeStore:
         return 1
 
     # write side --------------------------------------------------------
-    async def upsert_grant(self, *, audit: AuditEntry, **kwargs) -> None:
+    async def upsert_grant(self, *, audit: AuditEntry, **kwargs) -> PermissionGrant:
         self._next_id += 1
-        self.rules.append(
-            PermissionGrant(
-                id=self._next_id,
-                pattern=kwargs["pattern"],
-                effect=kwargs["effect"],
-                subject_account_id=kwargs["subject_account_id"],
-                subject_role_id=kwargs["subject_role_id"],
-                scope_guild_id=kwargs["scope_guild_id"],
-                reason=kwargs["reason"],
-            )
-        )
+        grant = PermissionGrant(id=self._next_id, **kwargs)
+        self.rules.append(grant)
         self.audit_entries.append(audit)
+        return grant
 
     async def delete_grant(self, *, pattern, subject_account_id, subject_role_id, scope_guild_id, audit) -> bool:
         before = len(self.rules)
@@ -224,19 +216,14 @@ class FakeStore:
         self.audit_entries.append(audit)
         return True
 
-    async def assign_role(self, role_id, *, audit, **kwargs) -> None:
+    async def assign_role(self, role_id, *, audit, **kwargs) -> PermissionRoleAssignment:
         self._next_id += 1
-        self.assignments.append(
-            PermissionRoleAssignment(
-                id=self._next_id,
-                role_id=role_id,
-                role_slug=self.roles[role_id].slug,
-                subject_account_id=kwargs["subject_account_id"],
-                subject_role_id=kwargs["subject_role_id"],
-                scope_guild_id=kwargs["scope_guild_id"],
-            )
+        assignment = PermissionRoleAssignment(
+            id=self._next_id, role_id=role_id, role_slug=self.roles[role_id].slug, **kwargs
         )
+        self.assignments.append(assignment)
         self.audit_entries.append(audit)
+        return assignment
 
     async def unassign_role(self, role_id, *, subject_account_id, subject_role_id, scope_guild_id, audit) -> bool:
         self.audit_entries.append(audit)

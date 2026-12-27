@@ -107,7 +107,7 @@ class PermissionAdminRepository(Protocol):
         granted_by_account_id: int | None,
         reason: str | None,
         audit: AuditEntry,
-    ) -> None: ...
+    ) -> PermissionGrant: ...
 
     async def delete_grant(
         self,
@@ -194,7 +194,7 @@ class PermissionAdminRepository(Protocol):
         granted_by_account_id: int | None,
         reason: str | None,
         audit: AuditEntry,
-    ) -> None: ...
+    ) -> PermissionRoleAssignment: ...
 
     async def unassign_role(
         self,

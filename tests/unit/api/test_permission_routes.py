@@ -78,7 +78,7 @@ async def test_a_grant_names_accounts_by_public_id_both_ways() -> None:
         granted_at=Instant.from_utc(2026, 11, 27),
     )
     admin = create_autospec(PermissionAdministrationService, instance=True)
-    admin.rules_for.return_value = (stored,)
+    admin.grant.return_value = stored
     accounts = SimpleNamespace(
         resolve_public_id=AsyncMock(return_value=7),
         public_ids=AsyncMock(return_value={7: public, 1: granter}),
