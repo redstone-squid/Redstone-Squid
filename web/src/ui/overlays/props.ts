@@ -18,7 +18,14 @@ export type OverlayTrigger = {
 } & (
   | { variant: "text"; iconOnly?: false; icon?: LucideIcon }
   | { variant: "segment"; current: boolean; iconOnly?: false; icon?: LucideIcon }
-  | { variant?: BoxVariant; size?: BoxSize; iconOnly?: false; icon?: LucideIcon }
+  | {
+      variant?: BoxVariant;
+      size?: BoxSize;
+      iconOnly?: false;
+      icon?: LucideIcon;
+      /** Shows a person's picture, or their initials, in place of `icon`. */
+      avatar?: { src: string | null; name: string };
+    }
   | {
       variant?: BoxVariant;
       size?: BoxSize;

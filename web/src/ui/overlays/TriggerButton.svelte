@@ -5,6 +5,7 @@
   import ButtonBase from "@/ui/actions/ButtonBase.svelte";
   import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
+  import Avatar from "@/ui/data/Avatar.svelte";
   import type { OverlayTrigger } from "./props";
 
   /** The button that opens an overlay. Other props go to it, and `iconEnd` only shows beside text. */
@@ -65,6 +66,9 @@
     icon={trigger.icon ?? icon}
     {iconEnd}
     aria-label={trigger.name}
-    {...rest}><span class="truncate">{trigger.label}</span></Button
+    {...rest}
+    >{#if trigger.avatar}<Avatar {...trigger.avatar} size="sm" />{/if}<span class="truncate"
+      >{trigger.label}</span
+    ></Button
   >
 {/if}

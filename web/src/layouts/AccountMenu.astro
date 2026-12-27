@@ -8,7 +8,6 @@ import { signInRoute, signOutRoute } from "@/navigation/site";
 import Blocks from "@lucide/svelte/icons/blocks";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import Library from "@lucide/svelte/icons/library";
-import CircleUser from "@lucide/svelte/icons/circle-user";
 import KeyRound from "@lucide/svelte/icons/key-round";
 import LogOut from "@lucide/svelte/icons/log-out";
 import Settings from "@lucide/svelte/icons/settings";
@@ -46,7 +45,7 @@ const row =
     align="end"
     trigger={{
       label: name,
-      icon: CircleUser,
+      avatar: { src: user.avatar_url, name },
       variant: "quiet",
       size: "sm",
       class: "max-w-40",
