@@ -103,7 +103,7 @@
         <ResultsView view="cards" status={results.items.length > 0 ? "ready" : "empty"}>
           {#snippet cards()}
             <List label={m.searchResults()}>
-              {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : item.metadata.id)}
+              {#each results.items as item ("build" in item ? `build:${item.build.id}` : "record" in item ? recordHref(item.record) : "span" in item ? `span:${item.span.record_id}` : item.metadata.id)}
                 <SearchResultRow hit={item} />
               {/each}
             </List>

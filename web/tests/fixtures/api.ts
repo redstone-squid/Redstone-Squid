@@ -1660,6 +1660,20 @@ async function routeRequest(request: Request): Promise<Response> {
           },
         },
         {
+          resource_kind: "span",
+          score: 0.7,
+          span: {
+            ...pick(spanRecord, ["record_id", "catalogue_name", "edition", "release", "span"]),
+            opening: null,
+            ranges: spanRecord.openings.regions.map((region) => ({
+              region,
+              holders: [],
+              volumes: region.configurations[0]?.[1] === null ? ["150"] : ["40 + 20n"],
+            })),
+            remaining_ranges: 2,
+          },
+        },
+        {
           resource_kind: "metadata",
           score: 0.5,
           metadata: {
@@ -1672,14 +1686,14 @@ async function routeRequest(request: Request): Promise<Response> {
           },
         },
       ],
-      total: 3,
+      total: 4,
       total_is_bounded: false,
       next: null,
       prev: null,
       filters: [],
       counts:
         url.searchParams.get("counts") === "true"
-          ? { all: 3, builds: 1, records: 1, metadata: 1 }
+          ? { all: 4, builds: 1, records: 2, metadata: 1 }
           : null,
     };
     if (url.searchParams.get("scope") === "builds") {

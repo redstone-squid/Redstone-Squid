@@ -195,7 +195,7 @@
   {/if}
   {#if showHits}
     <List label={m.searchTitle()} surface={false}>
-      {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : "record" in hit ? recordHref(hit.record) : hit.metadata.id)}
+      {#each hits as hit ("build" in hit ? `build:${hit.build.id}` : "record" in hit ? recordHref(hit.record) : "span" in hit ? `span:${hit.span.record_id}` : hit.metadata.id)}
         <SearchResultRow {hit} compact />
       {/each}
     </List>

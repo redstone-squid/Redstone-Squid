@@ -2111,6 +2111,13 @@ records-span-any-height = { $size }, any height
 records-span-any-square = Any square
 records-span-any = Any width and height
 records-span-deep = { $size }, { NUMBER($depth) } deep
+records-span-range = { $sizes }: { $door }
+records-span-no-door = { $size }: no known door
+records-span-more =
+    { $count ->
+        [one] { $count } more range
+       *[other] { $count } more ranges
+    }
 records-region-this-record = This record
 records-region-unbounded = { $variable } ≥ 0
 records-region-bounded = 0 ≤ { $variable } ≤ { NUMBER($maximum) }

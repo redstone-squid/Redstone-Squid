@@ -41,9 +41,9 @@ or **any width and height**. Depth is part of the group when it isn't 1.
 - These records appear in lists, search and `record_headlines`. "Held since" is left out,
   because a range can shrink or split when a door arrives.
 
-Storage, record pages and lists are done: `door_span_records` holds each group with its winners,
-`door_span_holders` finds them by build, and a listed series links to its groups. Search and
-`record_headlines` remain.
+Storage, record pages, lists and search are done: `door_span_records` holds each group with its
+winners, `door_span_holders` finds them by build, a listed series links to its groups, and search
+answers a size with the range that includes it. `record_headlines` remains.
 
 ## 3. Records on a door's page
 

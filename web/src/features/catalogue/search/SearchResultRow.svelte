@@ -6,6 +6,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
   import RecordRow from "@/features/catalogue/records/RecordRow.svelte";
+  import SpanRow from "@/features/catalogue/records/SpanRow.svelte";
   import { buildLabelParts, buildTitle } from "@/features/catalogue/builds/presentation";
   import { HOLDER_LIMIT } from "@/features/catalogue/records/presentation";
   import { metadataHref } from "@/features/catalogue/links";
@@ -15,7 +16,10 @@
     compact?: boolean;
   };
   let { hit, compact = false }: Props = $props();
-  const matches = $derived(("record" in hit ? hit.record.evidence : hit.evidence) ?? []);
+  const matches = $derived(
+    ("record" in hit ? hit.record.evidence : "span" in hit ? hit.span.evidence : hit.evidence) ??
+      [],
+  );
 
   // A translation or a stale title must be shown as its own excerpt. Offsets refer
   // to the indexed string and can only be used on an identical displayed value.
@@ -37,6 +41,8 @@
       }
       return match.field === "title" && hit.record.catalogue_name.inline === match.text;
     }
+    if ("span" in hit)
+      return match.field === "title" && hit.span.catalogue_name.inline === match.text;
     return match.field === "title" && hit.metadata.title === match.text;
   }
 
@@ -136,6 +142,10 @@
   <RecordRow record={hit.record} {highlight}>
     {@render excerpts()}
   </RecordRow>
+{:else if "span" in hit}
+  <SpanRow record={hit.span} {compact} {highlight}>
+    {@render excerpts()}
+  </SpanRow>
 {:else}
   {@const kind = hit.metadata.metadata_kind}
   {@const label = searchFieldLabel(kind === "showcase" ? "tag" : kind)}
