@@ -499,10 +499,13 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 if download.description:
                     self._prose(identity, self._spans(identity, download.description))
             case ImageRealization() as media:
-                if isinstance(media.source, Asset) or media.spoiler:
-                    self.violations.append(
-                        UnsupportedCapability(identity, "Slack images require public URLs and cannot hide spoilers")
-                    )
+                if isinstance(media.source, Asset):
+                    self.violations.append(UnsupportedCapability(identity, "Slack images require public URLs"))
+                elif media.spoiler:
+                    # Slack cannot hide an image, but a link button shows no preview.
+                    label = Text(self.context.chrome.spoiler).document(self.context.localization).plain()
+                    caption = scene.SlackText(label, scene.SlackTextKind.PLAIN, emoji=False)
+                    self._emit(identity, scene.SlackActions((scene.SlackButton(caption, url=media.source),)))
                 else:
                     self._image(identity, media.source, media.description)
             case PanelRealization() as panel:

@@ -351,9 +351,18 @@ class ClassicEvaluation[RenderTargetT]:
                     self.violations.append(ConstraintViolation(identity, "row needs a button"))
                 if controls:
                     self.rows.append(scene.ClassicRow(tuple(controls)))
+            case ImageRealization(spoiler=True, source=source):
+                # Embeds cannot hide an image, but a link in one shows no preview.
+                hosted = source.url if isinstance(source, Asset) else source
+                if hosted is None:
+                    self.violations.append(UnsupportedCapability(identity, "attached spoiler images"))
+                else:
+                    label = Text(self.context.chrome.spoiler).document(self.context.localization).nodes
+                    link = self._markdown((tree.Node("link", children=label, tag="a", attrs=(("href", hosted),)),))
+                    self._limit(identity, "embed.description", len(link), self.limits.embeds.description)
+                    self.texts.append(link)
+                    self.embeds.append(scene.Embed(description=link))
             case ImageRealization() as image:
-                if image.spoiler:
-                    self.violations.append(UnsupportedCapability(identity, "classic embed spoiler image"))
                 asset = image.source if isinstance(image.source, Asset) else None
                 if asset is not None:
                     self.uses.append(
