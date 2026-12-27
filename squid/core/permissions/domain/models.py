@@ -196,25 +196,9 @@ class GrantListSort(StrEnum):
     ID = "id"
     OLDEST = "oldest"
 
-    def page(self, rows: Sequence[PermissionGrant], *, selector: PageSelector, page_size: int) -> Page[PermissionGrant]:
-        return collection_page(
-            rows,
-            selector=selector,
-            page_size=page_size,
-            sort=self,
-            identifier=lambda row: row.id,
-            display_key=lambda row: (row.granted_at.format_iso(unit="nanosecond"),),
-            key_types=(str,),
-        )
-
-
-class AssignmentListSort(StrEnum):
-    ID = "id"
-    OLDEST = "oldest"
-
-    def page(
-        self, rows: Sequence[PermissionRoleAssignment], *, selector: PageSelector, page_size: int
-    ) -> Page[PermissionRoleAssignment]:
+    def page[T: PermissionGrant | PermissionRoleAssignment](
+        self, rows: Sequence[T], *, selector: PageSelector, page_size: int
+    ) -> Page[T]:
         return collection_page(
             rows,
             selector=selector,

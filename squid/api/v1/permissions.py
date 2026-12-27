@@ -83,7 +83,6 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.permissions.domain.models import (
     AccountGrantSubject,
-    AssignmentListSort,
     AuditFilters,
     ExternalRoleGrantSubject,
     GrantListSort,
@@ -558,7 +557,7 @@ async def list_assignments(
     discord_role_id: SnowflakeList = None,
     guild_id: SnowflakeList = None,
     page_size: PageSizeParam = 50,
-    sort: FromQuery[AssignmentListSort] = AssignmentListSort.OLDEST,
+    sort: FromQuery[GrantListSort] = GrantListSort.OLDEST,
     cursor: CursorParam = None,
     offset: OffsetParam = None,
 ) -> Page[AssignmentDetail]:

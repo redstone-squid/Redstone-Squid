@@ -31850,7 +31850,7 @@
             "name": "sort",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/AssignmentListSort"
+              "$ref": "#/components/schemas/GrantListSort"
             },
             "required": false,
             "deprecated": false,
@@ -65947,15 +65947,6 @@
           "subject"
         ],
         "title": "AssignmentDetail"
-      },
-      "AssignmentListSort": {
-        "type": "string",
-        "enum": [
-          "id",
-          "oldest"
-        ],
-        "title": "AssignmentListSort",
-        "default": "oldest"
       },
       "AssignmentRequest": {
         "properties": {

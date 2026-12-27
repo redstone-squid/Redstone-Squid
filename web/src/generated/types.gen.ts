@@ -148,11 +148,6 @@ export type AssignmentDetail = {
 };
 
 /**
- * AssignmentListSort
- */
-export type AssignmentListSort = 'id' | 'oldest';
-
-/**
  * AssignmentRequest
  */
 export type AssignmentRequest = {
@@ -14467,7 +14462,7 @@ export type PermissionsAssignmentsListData = {
          * Maximum number of items to return.
          */
         page_size?: number;
-        sort?: AssignmentListSort;
+        sort?: GrantListSort;
         /**
          * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
          */
