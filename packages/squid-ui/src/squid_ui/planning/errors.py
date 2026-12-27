@@ -7,6 +7,7 @@ from squid_ui.planning.composition import (
     CapacityExceeded,
     ConstraintViolation,
     LocalCapacityExceeded,
+    UnsupportedCapability,
 )
 
 
@@ -45,8 +46,9 @@ class CompositionInfeasibleError(UnsolvableLayoutError):
                 {"axis": limit.axis, "minimum": limit.used, "capacity": limit.capacity}
                 for limit in diagnostics.unavoidable_overflow
             ]
+        reasons = (*constraints, *(f"{limit} is {used}, limit {capacity}" for limit, used, capacity in limits))
         super().__init__(
-            ": ".join(filter(None, ("no declared composition is feasible", "; ".join(constraints)))),
+            ": ".join(filter(None, ("no declared composition is feasible", "; ".join(reasons)))),
             context=context or None,
         )
 
@@ -54,7 +56,16 @@ class CompositionInfeasibleError(UnsolvableLayoutError):
 class CompositionUnsupportedError(LayoutError):
     def __init__(self, diagnostics: SearchDiagnostics) -> None:
         self.diagnostics = diagnostics
-        super().__init__("composition search requires unsupported vocabulary or resource axes")
+        features = tuple(
+            dict.fromkeys(
+                violation.feature
+                for violation in diagnostics.violations
+                if isinstance(violation, UnsupportedCapability)
+            )
+        )[:8]
+        super().__init__(
+            ": ".join(filter(None, ("the target does not support part of this document", "; ".join(features))))
+        )
 
 
 class CompositionSearchExhaustedError(LayoutSearchExhaustedError):
