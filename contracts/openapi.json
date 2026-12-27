@@ -35750,6 +35750,147 @@
         }
       }
     },
+    "/v1/records/spans/{record_id}": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "GetSpanRecord",
+        "description": "Return a smallest-door record that covers many openings, such as every 3 high door.\n\nThese records have their own IDs, listed as `spans` on the records of single openings.",
+        "operationId": "records_span_get",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSpanRecord"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {},
+          {
+            "WebSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/{record_id}/variants": {
       "get": {
         "tags": [
@@ -78321,6 +78462,36 @@
         ],
         "title": "OpeningRegions"
       },
+      "OpeningSpan": {
+        "properties": {
+          "shape": {
+            "$ref": "#/components/schemas/SpanShape"
+          },
+          "size": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "maximum": 2147483647,
+            "minimum": 1
+          },
+          "depth": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "shape"
+        ],
+        "title": "OpeningSpan"
+      },
       "OpeningStep": {
         "properties": {
           "delta": {
@@ -81712,6 +81883,72 @@
         ],
         "title": "PublicServerSummary"
       },
+      "PublicSpanRecord": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "openings": {
+            "$ref": "#/components/schemas/OpeningRegions"
+          },
+          "formulas": {
+            "items": {
+              "$ref": "#/components/schemas/SpanFormula"
+            },
+            "type": "array"
+          },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "changed_at",
+          "edition",
+          "formulas",
+          "openings",
+          "record_id",
+          "release",
+          "retired",
+          "span",
+          "tag_links"
+        ],
+        "title": "PublicSpanRecord"
+      },
       "PublishedDoorPoint": {
         "properties": {
           "query_id": {
@@ -84016,6 +84253,13 @@
                 "type": "null"
               }
             ]
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/SpanRecordLink"
+            },
+            "type": "array",
+            "default": []
           },
           "contenders": {
             "oneOf": [
@@ -87906,6 +88150,75 @@
         ],
         "title": "SourceKind",
         "description": "How a source produces candidates."
+      },
+      "SpanFormula": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "branch_index": {
+            "type": "integer"
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "branch_index",
+          "build_id",
+          "opening",
+          "volume"
+        ],
+        "title": "SpanFormula"
+      },
+      "SpanRecordLink": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "record_id",
+          "span"
+        ],
+        "title": "SpanRecordLink"
+      },
+      "SpanShape": {
+        "type": "string",
+        "enum": [
+          "height",
+          "width",
+          "square",
+          "any"
+        ],
+        "title": "SpanShape",
+        "description": "What the openings of a span share."
       },
       "StaffSubmissionNotification": {
         "properties": {

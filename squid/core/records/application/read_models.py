@@ -17,13 +17,15 @@ from squid.core.builds.domain import (
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.pagination import Page
+from squid.core.records.application.doors.spans import SpanFormula
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.results import RecordHolderPeriod, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.frontier import FrontierResolution
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
+from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -396,6 +398,43 @@ class OpeningRegions:
     builds: tuple[PublicBuildSummary, ...]
     unsettled: tuple[PublicBuildSummary, ...] = ()
 
+    @classmethod
+    def from_result(cls, result: DoorRegionResult, builds: Mapping[int, PublicBuildSummary]) -> Self:
+        """Name the builds of an exact comparison that `builds`, the public ones, holds."""
+        holders = dict.fromkeys(build_id for region in result.regions for build_id in region.holder_ids)
+        return cls(
+            result.regions,
+            tuple(builds[build_id] for build_id in holders if build_id in builds),
+            tuple(builds[build_id] for build_id in result.unsettled_build_ids if build_id in builds),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SpanRecordLink:
+    record_id: int
+    catalogue_name: CatalogueName
+    span: OpeningSpan
+
+
+@dataclass(frozen=True, slots=True)
+class PublicSpanRecord:
+    """Who has the smallest door across a span of openings, such as every 3 high door.
+
+    `openings` says who wins where. `formulas` explain the winning variants of expandable doors.
+    `release` is None for all-time. A `retired` record keeps its last winners.
+    """
+
+    record_id: int
+    catalogue_name: CatalogueName
+    edition: Edition
+    release: RecordRelease | None
+    span: OpeningSpan
+    openings: OpeningRegions
+    formulas: tuple[SpanFormula, ...]
+    tag_links: tuple[TagLink, ...]
+    changed_at: datetime
+    retired: bool
+
 
 @dataclass(frozen=True, slots=True)
 class RecordViewer:
@@ -445,6 +484,7 @@ class PublicRecordDetail:
     viewer: RecordViewer | None = None
     range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
+    spans: tuple[SpanRecordLink, ...] = ()
     contenders: CategorySearch | None = None
 
     @property

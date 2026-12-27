@@ -15,12 +15,14 @@ from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.models import Door
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
+from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from tests.integration.records.test_live import document
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
+from tests.support.public_builds import public_builds
 
 
 async def test_ordinary_publication_uses_saved_configuration_and_survives_source_edits(
@@ -87,6 +89,18 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         }
         # The family has no completion date, so its holder periods are incomplete.
         assert not result.outcome.history_complete
+    records = PublicRecordQueryService(public_builds(factory), uow_factory=factory)
+    detail = await records.get(smallest.title_id)
+    assert detail is not None
+    (link,) = detail.spans
+    assert link.catalogue_name.inline == "Smallest 3 high Door"
+    span = await records.span(link.record_id)
+    assert span is not None
+    assert [build.id for build in span.openings.builds] == [family_id]
+    assert [region.domain.origin for region in span.openings.regions] == [(1, 3, 1)]
+    assert [(f.opening, f.volume) for f in span.formulas] == [
+        ("n \N{MULTIPLICATION SIGN} 3", "ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2")
+    ]
     async with sessions() as session:
         loader = SearchProjectionLoader(session)
         build_projection = await loader.load("build", str(family_id))
@@ -112,6 +126,15 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
+    span = await records.span(link.record_id)
+    assert span is not None
+    winners = {
+        width: region.holder_ids
+        for region in span.openings.regions
+        for width in (5, 6, 7)
+        if region.contains((width, 3, 1))
+    }
+    assert winners == {5: (family_id,), 6: (fixed_id,), 7: (family_id,)}
     # Explicitly requesting a large size creates only that category, using the new source facts.
     owner = UserActor(account_id=1, is_bot_owner=True)
     service = RecordService(
@@ -133,3 +156,14 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         detail = await uow.record_queries.get_title_result(large.title_id, "all_time")
         assert detail is not None
         assert detail.outcome.holders[0].measurement["volume"] == 999900
+
+    # Without an expandable door, nobody describes the span; its page keeps the last winners.
+    async with build_edit_session(sessions) as session:
+        family = await session.get(Door, family_id)
+        assert family is not None
+        family.parameterization = None
+    await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
+    span = await records.span(link.record_id)
+    assert span is not None
+    assert span.retired
+    assert span.openings.regions

@@ -11,7 +11,9 @@ from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.planning import category_identity
+from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import DoorRecordQuery
+from squid.core.records.application.doors.span_records import StoredSpanRecord
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -24,6 +26,7 @@ from squid.core.records.application.read_models import (
     OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
+    PublicSpanRecord,
     RecordCategoryChoices,
     RecordEditionReleases,
     RecordGrouping,
@@ -32,6 +35,7 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
     RecordVariants,
+    SpanRecordLink,
 )
 from squid.core.records.domain import (
     BuildKind,
@@ -40,7 +44,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch
-from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
@@ -243,23 +247,26 @@ class PublicRecordQueryService:
             contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
             ranges = await _RegisteredRanges.load(uow) if result.build_kind is BuildKind.DOOR else _RegisteredRanges()
-            regions: tuple[DoorWinningRegion, ...] = ()
-            unsettled_ids: tuple[int, ...] = ()
+            regions: DoorRegionResult | None = None
+            spans: tuple[StoredSpanRecord, ...] = ()
             identity = result.category
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
                 and result.criterion is RecordCriterion.SMALLEST
                 and (query := DoorRecordQuery.comparing(identity, result.version_id)) is not None
-                and (publication := await uow.record_regions.current(query)) is not None
-                and (published := publication.published) is not None
-                and published.result is not None
-                and published.version_id == result.version_id
+                and (door := door_category_lookup(identity)) is not None
             ):
-                regions = published.result.regions
-                unsettled_ids = published.result.unsettled_build_ids
+                publication = await uow.record_regions.current(query)
+                published = publication and publication.published
+                if published and published.version_id == result.version_id:
+                    regions = published.result
+                spans = tuple(
+                    record
+                    for record in await uow.record_spans.covering(query, door.opening)
+                    if (record.release and record.release.version_id) == result.version_id
+                )
         outcome = result.outcome
-        region_ids = dict.fromkeys(build_id for region in regions for build_id in region.holder_ids)
         named_ids = tuple(
             dict.fromkeys(
                 (
@@ -268,8 +275,7 @@ class PublicRecordQueryService:
                     *(gap.build_id for gap in outcome.gaps),
                     *(build_id for period in result.history for build_id in period.build_ids),
                     *(build_id for run in runs for build_id in run.holder_build_ids),
-                    *region_ids,
-                    *unsettled_ids,
+                    *(regions.build_ids if regions else ()),
                 )
             )
         )
@@ -290,7 +296,7 @@ class PublicRecordQueryService:
             )
             for run in runs
         )
-        region_builds = tuple(by_id[build_id] for build_id in region_ids if build_id in by_id)
+        opening_regions = OpeningRegions.from_result(regions, by_id) if regions else None
         return replace(
             PublicRecordDetail.from_result(result, by_id, runs),
             tag_links=tag_links,
@@ -299,11 +305,30 @@ class PublicRecordQueryService:
             changed_at=result.changed_at,
             refresh_pending=pending,
             range_query_id=ranges.covering(result.category, result.version_id),
-            opening_regions=OpeningRegions(
-                regions, region_builds, tuple(by_id[build_id] for build_id in unsettled_ids if build_id in by_id)
-            )
-            if region_builds
-            else None,
+            opening_regions=opening_regions if opening_regions and opening_regions.builds else None,
+            spans=tuple(SpanRecordLink(record.id, record.display_name(), record.span) for record in spans),
+        )
+
+    async def span(self, record_id: int) -> PublicSpanRecord | None:
+        """Return a record that covers many door openings, with the public builds that win them."""
+        async with self._uow_factory() as uow:
+            record = await uow.record_spans.get(record_id)
+            if record is None:
+                return None
+            tag_ids = (*sorted(record.query.type_ids), *sorted(record.query.restriction_ids))
+            _, tag_links = await uow.record_queries.category_tags(tag_ids)
+        builds = {build.id: build for build in await self._builds.get_public_summaries(record.result.build_ids)}
+        return PublicSpanRecord(
+            record_id=record.id,
+            catalogue_name=record.display_name(),
+            edition=record.query.edition,
+            release=record.release,
+            span=record.span,
+            openings=OpeningRegions.from_result(record.result, builds),
+            formulas=tuple(formula for formula in record.formulas if formula.build_id in builds),
+            tag_links=tag_links,
+            changed_at=record.changed_at,
+            retired=record.retired,
         )
 
 

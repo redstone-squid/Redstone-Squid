@@ -3368,6 +3368,15 @@ export type OpeningRegions = {
 };
 
 /**
+ * OpeningSpan
+ */
+export type OpeningSpan = {
+    shape: SpanShape;
+    size?: number | null;
+    depth?: number;
+};
+
+/**
  * OpeningStep
  */
 export type OpeningStep = {
@@ -4211,6 +4220,22 @@ export type PublicServerSummary = {
 };
 
 /**
+ * PublicSpanRecord
+ */
+export type PublicSpanRecord = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
+    span: OpeningSpan;
+    openings: OpeningRegions;
+    formulas: Array<SpanFormula>;
+    tag_links: Array<TagLink>;
+    changed_at: string;
+    retired: boolean;
+};
+
+/**
  * PublishedDoorPoint
  */
 export type PublishedDoorPoint = {
@@ -4859,6 +4884,7 @@ export type RecordView = {
     viewer?: RecordViewer | null;
     range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
+    spans?: Array<SpanRecordLink>;
     contenders?: CategorySearch | null;
     holder?: BuildDetail | null;
 };
@@ -5946,6 +5972,32 @@ export type SmallestRegionAnalysis = {
  * How a source produces candidates.
  */
 export type SourceKind = 'enumerable' | 'queried';
+
+/**
+ * SpanFormula
+ */
+export type SpanFormula = {
+    build_id: number;
+    branch_index: number;
+    opening: string | null;
+    volume: string | null;
+};
+
+/**
+ * SpanRecordLink
+ */
+export type SpanRecordLink = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    span: OpeningSpan;
+};
+
+/**
+ * SpanShape
+ *
+ * What the openings of a span share.
+ */
+export type SpanShape = 'height' | 'width' | 'square' | 'any';
 
 /**
  * StaffSubmissionNotification
@@ -15327,6 +15379,45 @@ export type RecordsSummaryGetResponses = {
 };
 
 export type RecordsSummaryGetResponse = RecordsSummaryGetResponses[keyof RecordsSummaryGetResponses];
+
+export type RecordsSpanGetData = {
+    body?: never;
+    path: {
+        record_id: number;
+    };
+    query?: never;
+    url: '/v1/records/spans/{record_id}';
+};
+
+export type RecordsSpanGetErrors = {
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsSpanGetError = RecordsSpanGetErrors[keyof RecordsSpanGetErrors];
+
+export type RecordsSpanGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PublicSpanRecord;
+};
+
+export type RecordsSpanGetResponse = RecordsSpanGetResponses[keyof RecordsSpanGetResponses];
 
 export type RecordsVariantsData = {
     body?: never;

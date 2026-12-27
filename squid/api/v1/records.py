@@ -60,6 +60,7 @@ from squid.core.records.application.doors.region_publications import (
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordInspection
 from squid.core.records.application.read_models import (
     PublicRecordSummary,
+    PublicSpanRecord,
     RecordCategoryChoices,
     RecordEditionReleases,
     RecordGrouping,
@@ -237,6 +238,25 @@ async def get_record_summary(
     if summary is None:
         raise RecordNotFoundError(record_id)
     return summary
+
+
+@get(
+    "/spans/{record_id:int}",
+    responses=responses(404, 422, 503),
+    operation_id="records_span_get",
+    dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_span_record(record_id: FromPath[int], records: PublicRecords) -> PublicSpanRecord:
+    """Return a smallest-door record that covers many openings, such as every 3 high door.
+
+    These records have their own IDs, listed as `spans` on the records of single openings.
+    """
+    record = await records.span(record_id)
+    if record is None:
+        raise RecordNotFoundError(record_id)
+    return record
 
 
 @get(
@@ -706,6 +726,7 @@ router = Router(
         export_records,
         get_record,
         get_record_summary,
+        get_span_record,
         get_record_variants,
         list_records,
         get_record_choices,
