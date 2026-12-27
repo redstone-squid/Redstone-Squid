@@ -81,7 +81,7 @@ class TagProposalDetail(TagEditResponse):
     status: TagModerationStatus
     created_at: datetime
     proposer: HistoryActor | None
-    """Null when the proposing account no longer exists; `display_name` is null for hidden profiles."""
+    """Moderators see the proposer's private name. Null when the proposing account is gone."""
 
     @classmethod
     def from_domain(cls, proposal: TagProposal) -> TagProposalDetail:
@@ -253,7 +253,7 @@ async def list_proposals(
     """Page showcase proposals in the selected moderation state."""
     caller.require_account_id()
     page = await application.tags.proposal_page(
-        status, sort=sort, selector=resolve_selector(cursor=cursor, offset=offset), page_size=page_size
+        status, selector=resolve_selector(cursor=cursor, offset=offset, sort=sort), page_size=page_size
     )
     return Page[TagProposalDetail].from_domain(page, TagProposalDetail.from_domain)
 

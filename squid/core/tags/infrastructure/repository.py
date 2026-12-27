@@ -19,6 +19,8 @@ from squid.core.builds.models import Build
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.errors import ConflictError, NotFoundError
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
 from squid.core.tags.application import TagDefinitionRepository, TagProposal
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.community import lock_community_names, matching_tag
@@ -68,24 +70,36 @@ class PostgresTagDefinitionRepository(TagDefinitionRepository):
         review.mapped = list(dict.fromkeys((*review.mapped, *mapped)))
         review.failed = list(failed)
 
+    @staticmethod
+    def _proposal_query(status: TagModerationStatus) -> Select[TagDefinition]:
+        return select(TagDefinition).where(
+            TagDefinition.moderation_status == status,
+            TagDefinition.withdrawn.is_(False),
+            TagDefinition.authority == TagAuthority.USER,
+            TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE,
+        )
+
+    @override
+    async def proposal_definitions(self, status: TagModerationStatus) -> Sequence[TagDefinition]:
+        query = self._proposal_query(status).order_by(TagDefinition.created_at, TagDefinition.id)
+        return tuple(await self._active_session().scalars(query))
+
     @override
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
-        session = self._active_session()
-        definitions = (
-            await session.scalars(
-                select(TagDefinition)
-                .where(
-                    TagDefinition.moderation_status == status,
-                    TagDefinition.withdrawn.is_(False),
-                    TagDefinition.authority == TagAuthority.USER,
-                    TagDefinition.semantic_kind == TagSemanticKind.SHOWCASE,
-                )
-                .order_by(TagDefinition.created_at, TagDefinition.id)
-            )
-        ).all()
+        return await self._with_proposers(await self.proposal_definitions(status))
+
+    @override
+    async def proposal_page(
+        self, status: TagModerationStatus, selector: PageSelector, page_size: int
+    ) -> Page[TagProposal]:
+        order = KeysetOrder("oldest", TagDefinition.created_at, TagDefinition.id, descending=False)
+        page = await order.page(self._active_session(), self._proposal_query(status), selector, page_size=page_size)
+        return page.with_items(await self._with_proposers(page.items))
+
+    async def _with_proposers(self, definitions: Sequence[TagDefinition]) -> tuple[TagProposal, ...]:
         # Only moderators list proposals, so hidden profiles keep their names here.
         proposers = await history_actors(
-            session,
+            self._active_session(),
             {tag.created_by_account_id for tag in definitions if tag.created_by_account_id is not None},
             private=True,
         )

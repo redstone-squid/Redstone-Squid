@@ -320,8 +320,7 @@ class TagReview:
             return []
         key = normalize_tag_name(name)
         rejected: list[int] = []
-        for proposal in await self._tags.list_proposals(TagModerationStatus.PENDING):
-            tag = proposal.definition
+        for tag in await self._tags.pending():
             if tag.value_type == TagValueType.NONE and normalize_tag_name(tag.display_name) == key:
                 values = ModerationValues(status=TagModerationStatus.REJECTED).edit_values()
                 await self._edits.execute(

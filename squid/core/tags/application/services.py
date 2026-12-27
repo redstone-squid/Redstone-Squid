@@ -8,7 +8,7 @@ from typing import Protocol
 from squid.core.builds.history import HistoryActor
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
-from squid.core.pagination import ChronologicalSort, Page, PageSelector
+from squid.core.pagination import Page, PageSelector
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind
 from squid.core.tags.models import TagDefinition
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -30,7 +30,13 @@ class TagDefinitionRepository(Protocol):
 
     async def reserve_identity(self) -> int: ...
 
+    async def proposal_definitions(self, status: TagModerationStatus) -> Sequence[TagDefinition]: ...
+
     async def proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]: ...
+
+    async def proposal_page(
+        self, status: TagModerationStatus, selector: PageSelector, page_size: int
+    ) -> Page[TagProposal]: ...
 
     async def get(self, tag_id: int | str) -> TagDefinition | None: ...
 
@@ -63,8 +69,8 @@ class TagService:
 
     async def pending(self) -> Sequence[TagDefinition]:
         """List user definitions awaiting staff review."""
-        proposals = await self.list_proposals(TagModerationStatus.PENDING)
-        return tuple(proposal.definition for proposal in proposals)
+        async with self._uow_factory() as uow:
+            return await uow.tags.proposal_definitions(TagModerationStatus.PENDING)
 
     async def list_proposals(self, status: TagModerationStatus) -> Sequence[TagProposal]:
         """List showcase proposals in one moderation state, oldest first."""
@@ -72,16 +78,10 @@ class TagService:
             return await uow.tags.proposals(status)
 
     async def proposal_page(
-        self, status: TagModerationStatus, *, sort: ChronologicalSort, selector: PageSelector, page_size: int
+        self, status: TagModerationStatus, *, selector: PageSelector, page_size: int
     ) -> Page[TagProposal]:
-        rows = await self.list_proposals(status)
-        return sort.page(
-            rows,
-            selector=selector,
-            page_size=page_size,
-            identifier=lambda row: row.definition.id,
-            created_at=lambda row: row.definition.created_at,
-        )
+        async with self._uow_factory() as uow:
+            return await uow.tags.proposal_page(status, selector, page_size)
 
     async def public_definitions(
         self,
