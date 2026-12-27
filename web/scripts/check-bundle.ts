@@ -115,13 +115,6 @@ const budgets: EntryBudget[] = [
     completeKiB: 152,
     renderer: false,
   },
-  {
-    // The home showcase hydrates when it becomes visible.
-    entries: [],
-    deferredEntries: ["src/features/catalogue/records/RecordShowcase.svelte"],
-    label: "Home record showcase",
-    ...interactiveBudget,
-  },
   ...["Build", "Record"].map((kind) => ({
     entries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}Filters.svelte`],
     deferredEntries: [`src/features/catalogue/${kind.toLowerCase()}s/${kind}ScopePicker.svelte`],

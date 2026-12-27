@@ -53,13 +53,17 @@ footer-contrast = Contrast
 footer-contrast-more = High
 footer-contrast-standard = Standard
 home-title = Minecraft redstone builds
-home-showcase-title = Smallest piston doors
-home-showcase-doors-no-slime = Full seamless doors without slime
-home-showcase-doors-no-slime-observers = Full seamless doors without slime or observers
-home-showcase-trapdoors-no-slime = Full seamless floor trapdoors without slime
-home-showcase-trapdoors-no-slime-observers = Full seamless floor trapdoors without slime or observers
-home-showcase-pause = Pause
-home-showcase-play = Play
+home-description = Browse piston doors, extenders and other redstone builds, and see which are the smallest and fastest of their kind.
+home-records-title = Latest records
+home-records-all = All record changes
+home-records-others = { $count ->
+    [one] And { NUMBER($count) } more record
+   *[other] And { NUMBER($count) } more records
+}
+home-builds-title = New builds
+home-builds-all = All builds
+home-doors-title = Smallest doors
+home-doors-all = All records
 builds-title = Build catalogue
 builds-kind = Build kind
 builds-kind-all = All
@@ -540,8 +544,6 @@ story-missing = missing
 story-failed-to-load = Failed to load
 story-missing-preview = Missing preview
 story-gallery-description = Images and videos with a full-size lightbox.
-story-marquee-description = Rows that drift sideways. Hover, focus or touch a row to stop it, or pause them all.
-story-pause = Pause
 story-play = Play
 story-avatar-description = Initials when there is no picture.
 story-disclosure-description = Extra detail that stays closed until opened.

@@ -10,11 +10,9 @@ import BuildTable from "@/features/catalogue/builds/BuildTable.svelte";
 import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
 import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/records/RecordList.svelte";
-import RecordShowcase from "@/features/catalogue/records/RecordShowcase.svelte";
 import { buildName, buildShareImage } from "@/features/catalogue/builds/presentation";
 import { recordDestination } from "@/features/catalogue/records/presentation";
 import { similarTags } from "@/ui/lib/similar-tags";
-import type { PublicRecordSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import {
   buildDetailScenarios,
@@ -657,58 +655,6 @@ describe("build records", () => {
         .getAttribute("href"),
     ).toMatch(/\?version=4$/);
     expect(within(records).getByText(m.recordFormer())).toBeInTheDocument();
-  });
-});
-
-describe("record showcase", () => {
-  const name = (inline: string) => ({ formal: { first_line: inline, second_line: null }, inline });
-  const holder = (build_id: number, title: string) => ({
-    build_id,
-    catalogue_name: name(title),
-    given_name: null,
-    creators: [],
-    preview: null,
-  });
-  const smallest = (size: number, holders: ReturnType<typeof holder>[]): PublicRecordSummary => ({
-    record_id: size,
-    catalogue_name: name(`Smallest door ${String(size)}`),
-    criterion: "smallest",
-    build_kind: "door",
-    category_id: size,
-    category_name: name(`${String(size)}×${String(size)} door`),
-    series_id: 1,
-    series_name: name("Door"),
-    edition: "Java",
-    release: null,
-    status: "resolved",
-    metrics: { volume: { value: 120, unit: "blocks", display: "120 blocks" } },
-    holder_build_ids: holders.map((build) => build.build_id),
-    holders,
-    door_opening: { width: size, height: size, depth: 1 },
-  });
-
-  it("shows the record at each opening, with every holder", () => {
-    render(RecordShowcase, {
-      rows: [
-        {
-          title: "Seamless doors",
-          records: [
-            smallest(3, [holder(1, "Copper Bolt"), holder(2, "Iris")]),
-            { ...smallest(4, [holder(1, "Copper Bolt")]), door_opening: null },
-          ],
-        },
-        { title: "Trapdoors", records: [] },
-      ],
-    });
-    const row = screen.getByRole("list", { name: "Seamless doors" });
-    expect(within(row).getByRole("link", { name: "3×3" })).toHaveAttribute(
-      "href",
-      "/records/java/3-smallest-door-3",
-    );
-    expect(within(row).getByText("Copper Bolt")).toBeVisible();
-    expect(within(row).getByText("Iris")).toBeVisible();
-    expect(within(row).queryByRole("link", { name: "Smallest door 4" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Trapdoors" })).toBeNull();
   });
 });
 

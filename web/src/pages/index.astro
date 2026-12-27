@@ -1,49 +1,69 @@
 ---
 import { homeRoute } from "@/navigation/site";
-import RecentHolderChanges from "@/features/catalogue/records/RecentHolderChanges.svelte";
-import RecordShowcase from "@/features/catalogue/records/RecordShowcase.svelte";
-import { SHOWCASE_ROWS } from "@/features/catalogue/records/showcase";
-import { recordsChanges, recordsList } from "@/generated/sdk.gen";
+import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
+import { PLAIN_DOORS, overviewQuery } from "@/features/catalogue/records/overview";
+import RecordCards from "@/features/catalogue/records/RecordCards.svelte";
+import RecordChangeCards from "@/features/catalogue/records/RecordChangeCards.svelte";
+import {
+  changesRoute,
+  readRecordsState,
+  recordsRoute,
+} from "@/features/catalogue/records/records-route";
+import { buildsList, recordsChanges, recordsList } from "@/generated/sdk.gen";
 import type { RecordHolderChange } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
-import Button from "@/ui/actions/Button.svelte";
+import Link from "@/ui/content/Link.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import Section from "@/ui/patterns/Section.svelte";
-import { recordsEntry } from "@/features/catalogue/records/records-route";
 
 const client = Astro.locals.api;
-const [rows, changes] = await Promise.all([
-  Promise.all(
-    SHOWCASE_ROWS.map(async ({ title, query }) => ({
-      title: title(),
-      records: (await load(recordsList({ client, query }))).items,
-    })),
-  ),
-  // Recent changes are a side section, so a slow or failing query hides it instead of the page.
-  load(recordsChanges({ client, query: { limit: 20 }, signal: AbortSignal.timeout(1_000) })).catch(
-    (): RecordHolderChange[] => [],
-  ),
+// The records page as it opens: smallest doors on Java, all-time.
+const records = readRecordsState("Java", new URLSearchParams());
+const [changes, builds, doors] = await Promise.all([
+  // The changes query can be slow, so it gives way to the rest of the page.
+  load(
+    recordsChanges({
+      client,
+      query: { edition: records.edition, limit: 20 },
+      signal: AbortSignal.timeout(1_000),
+    }),
+  ).catch((): RecordHolderChange[] => []),
+  load(buildsList({ client, query: { sort: "newest", page_size: 5 } })),
+  load(recordsList({ client, query: overviewQuery(PLAIN_DOORS, records) })),
 ]);
 ---
 
 <CatalogueLayout title={m.homeTitle()} canonicalPath={homeRoute.path}>
   <Layout pattern="stack" gap="xl">
-    <PageHeader title={m.homeTitle()} size="display">
-      <Fragment slot="actions">
-        <Button variant="primary" href={recordsEntry.href()}>
-          {m.navRecords()}
-        </Button>
-      </Fragment>
-    </PageHeader>
-    <Section title={m.homeShowcaseTitle()}>
-      <RecordShowcase client:visible {rows} />
-    </Section>
+    <PageHeader title={m.homeTitle()} description={m.homeDescription()} />
     {changes.length > 0 && (
-      <Section title={m.recordsRecentChanges()}>
-        <RecentHolderChanges {changes} />
+      <Section title={m.homeRecordsTitle()}>
+        <Link slot="actions" href={changesRoute(records.edition).href()} variant="standalone">
+          {m.homeRecordsAll()}
+        </Link>
+        <RecordChangeCards {changes} limit={3} priority />
+      </Section>
+    )}
+    <Section title={m.homeBuildsTitle()}>
+      <Link slot="actions" href={buildsRoute.href()} variant="standalone">
+        {m.homeBuildsAll()}
+      </Link>
+      <Layout as="ul" pattern="strip">
+        {builds.items.map((build, index) => (
+          <BuildCard as="li" {build} compact priority={changes.length === 0 && index === 0} />
+        ))}
+      </Layout>
+    </Section>
+    {doors.items.length > 0 && (
+      <Section title={m.homeDoorsTitle()}>
+        <Link slot="actions" href={recordsRoute(records.edition).href()} variant="standalone">
+          {m.homeDoorsAll()}
+        </Link>
+        <RecordCards records={doors.items} sized strip />
       </Section>
     )}
   </Layout>

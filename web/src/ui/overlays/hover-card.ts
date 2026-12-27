@@ -119,7 +119,7 @@ function open({ link, show, value }: { link: Element; show: HoverCardShow; value
   const listeners = new AbortController();
   const signal = listeners.signal;
   active = { link, listeners };
-  // Only scrolling that moves the link closes the card; a drifting marquee elsewhere must not.
+  // Only scrolling that moves the link closes the card; scrolling elsewhere must not.
   window.addEventListener(
     "scroll",
     (event) => {

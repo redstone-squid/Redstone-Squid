@@ -13,7 +13,7 @@ beforeEach(() => {
 Element.prototype.scrollIntoView = () => undefined;
 
 // jsdom has no layout or media queries. LayerChart observes its size and reads
-// prefers-reduced-motion when it loads; Marquee observes whether it is on screen.
+// prefers-reduced-motion when it loads.
 window.ResizeObserver = class {
   observe = () => undefined;
   unobserve = () => undefined;

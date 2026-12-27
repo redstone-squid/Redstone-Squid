@@ -453,8 +453,8 @@ function allowsFiveByFive(query: URLSearchParams): boolean {
 const BAD_OPENING = "3x3x3x3";
 
 /**
- * The home page's rows ask for exact tags: doors list the smallest 5×5 door, shared by two
- * builds, and trapdoors list nothing.
+ * The hand-picked rows of the home and records pages ask for exact tags: plain and slimeless
+ * full seamless doors list the smallest 5×5 door, shared by two builds, and others nothing.
  */
 function showcaseRecords(url: URL): PublicRecordSummary[] {
   const [door] = records;
@@ -466,8 +466,10 @@ function showcaseRecords(url: URL): PublicRecordSummary[] {
   );
   const matchesTags =
     url.searchParams.getAll("pattern_slug").join() === "regular" &&
-    ["full-seamless", "no-slime-blocks"].every((slug) => restrictions.has(slug)) &&
-    (restrictions.size === 2 || (restrictions.size === 3 && restrictions.has("no-observers")));
+    (restrictions.size === 0 ||
+      (["full-seamless", "no-slime-blocks"].every((slug) => restrictions.has(slug)) &&
+        (restrictions.size === 2 ||
+          (restrictions.size === 3 && restrictions.has("no-observers")))));
   if (url.searchParams.get("door_orientation") !== "Door" || !matchesTags) return [];
   return [
     {
@@ -585,7 +587,7 @@ const filterOptions = {
 
 /** Doors list one change: Copper Bolt took the 5×5 record from the extender fixture's build. */
 function holderChanges(url: URL): RecordHolderChange[] {
-  if (url.searchParams.size > 0) return [];
+  if (!["door", null].includes(url.searchParams.get("build_kind"))) return [];
   const [door] = records;
   return [
     {

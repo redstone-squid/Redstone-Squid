@@ -14,12 +14,15 @@ const row = (doorType: "Door" | "Trapdoor", ...picked: string[]): OverviewRow =>
   restrictionMatch: "exact",
 });
 
+/** Regular doors with no further restrictions, which the home page also shows. */
+export const PLAIN_DOORS = row("Door");
+
 /**
  * The kinds of door people look for, which a listing by fewest restrictions would bury. Picked
  * by hand, so each is on the page without opening a filter.
  */
 export const OVERVIEW_ROWS: readonly OverviewRow[] = [
-  row("Door"),
+  PLAIN_DOORS,
   row("Door", "full-seamless"),
   row("Door", "full-seamless", "no-slime-blocks"),
   row("Door", "full-seamless", "no-observers"),
