@@ -1,7 +1,7 @@
 import { getLocale, type Locale } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
 import { storyCredits } from "@/locales/messages-patterns.gen";
-import { buildDetailScenarios } from "./fixtures";
+import { buildDetailScenarios, buildScenarios } from "./fixtures";
 import type {
   DraftMediaListResponse,
   DraftSchematicResponse,
@@ -10,6 +10,7 @@ import type {
   FormManifestResponse,
   PreviewRecord,
   RecordPreview,
+  ReviewVoteSummary,
   StoredDraftResponse,
   SubmissionView,
   VoteSessionDetail,
@@ -77,6 +78,38 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
     viewer: { eligible: true, weight: 1, refusal: null },
     ...overrides,
   };
+}
+
+export function reviewVotes(): ReviewVoteSummary[] {
+  const { standard, noPreview } = buildScenarios();
+  const created_at = "2026-01-12T00:00:00Z";
+  return [
+    {
+      ...vote({ awaits_staff: true, staff_review_at: "2026-01-15T00:00:00Z" }),
+      build: standard,
+      created_at,
+      submitted_by: { account_id: "00000000-0000-4000-8000-000000000001", name: "CircuitSage" },
+    },
+    {
+      ...vote({
+        id: 2,
+        kind: "build_edit",
+        build_id: noPreview.id,
+        own_selection: { option_id: "up" },
+      }),
+      build: noPreview,
+      created_at,
+      submitted_by: null,
+    },
+    {
+      ...vote({ id: 3, status: "closed", result: "cancelled", build_id: null, tallies: null }),
+      submission_id: "story-submission",
+      build: null,
+      created_at,
+      closed_at: "2026-01-16T00:00:00Z",
+      submitted_by: null,
+    },
+  ];
 }
 
 /**

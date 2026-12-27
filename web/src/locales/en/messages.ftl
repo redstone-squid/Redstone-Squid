@@ -552,6 +552,7 @@ story-gallery-description = Images and videos with a full-size lightbox.
 story-play = Play
 story-avatar-description = Initials when there is no picture.
 story-disclosure-description = Extra detail that stays closed until opened.
+story-issue-evidence = Compare the reported volume with the measurements and source evidence. Editing is disabled in this example.
 story-door-evidence = Door evidence
 story-expansion-parameters = Expansion parameters
 story-notifications = Notifications

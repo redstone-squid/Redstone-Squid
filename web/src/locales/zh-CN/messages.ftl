@@ -527,6 +527,7 @@ story-gallery-description = 带全尺寸灯箱的图片和视频。
 story-play = 播放
 story-avatar-description = 没有图片时显示姓名首字母。
 story-disclosure-description = 展开后才显示的补充内容。
+story-issue-evidence = 根据尺寸和来源证据核对提交的体积。此示例无法编辑。
 story-door-evidence = 活塞门证明材料
 story-expansion-parameters = 展开参数
 story-notifications = 通知
