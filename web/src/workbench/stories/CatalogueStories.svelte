@@ -47,6 +47,7 @@
     recordScenarios,
     frontierSeriesFixtures,
     recordSeriesFixtures,
+    seriesSpanFixtures,
     recordTableFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
@@ -396,7 +397,7 @@
   description={m.storyRecordseriescardsDescription()}
 >
   <Variant label={recordCriterionLabel("smallest")}>
-    <RecordSeriesCards records={recordSeriesFixtures()} />
+    <RecordSeriesCards records={recordSeriesFixtures()} spans={seriesSpanFixtures()} />
   </Variant>
   <Variant label={recordCriterionLabel("frontier")}>
     <RecordSeriesCards records={frontierSeriesFixtures()} />

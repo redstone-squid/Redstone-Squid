@@ -22,6 +22,7 @@ import type {
   MinecraftVersion,
   ReleaseRange,
   VersionResults,
+  SpanRecordLink,
 } from "@/generated/types.gen";
 
 const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
@@ -284,6 +285,17 @@ export function recordSeriesFixtures(): PublicRecordSummary[] {
     sized(913, 911, seamless, 4, []),
     sized(921, 921, m.storyIrisDoor(), 3, [2]),
   ];
+}
+
+/** The first series' records over many sizes. */
+export function seriesSpanFixtures(): Record<string, SpanRecordLink[]> {
+  const catalogue_name = fixtureName(m.storyIrisDoor());
+  return {
+    911: [
+      { record_id: 5, catalogue_name, span: { shape: "height", size: 3 } },
+      { record_id: 6, catalogue_name, span: { shape: "square" } },
+    ],
+  };
 }
 
 /** Frontier records for the series table: a pattern at two sizes, smallest first. */

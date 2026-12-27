@@ -2,6 +2,7 @@ import type {
   DoorWinningRegion,
   OpeningCondition,
   OpeningGrid,
+  OpeningSpan,
   SpanShape,
 } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
@@ -76,6 +77,17 @@ export function describeRegion(region: DoorWinningRegion): { opening: string; li
       ),
     ],
   };
+}
+
+/** What a span record covers, such as "3 high, any width", for lists already under its category. */
+export function spanLabel({ shape, size, depth = 1 }: OpeningSpan): string {
+  const sides = {
+    height: () => m.recordsSpanAnyWidth({ size: m.recordsSpanHigh({ size: String(size) }) }),
+    width: () => m.recordsSpanAnyHeight({ size: m.recordsSpanWide({ size: String(size) }) }),
+    square: () => m.recordsSpanAnySquare(),
+    any: () => m.recordsSpanAny(),
+  }[shape]();
+  return depth === 1 ? sides : m.recordsSpanDeep({ size: sides, depth });
 }
 
 /** The most sizes of a stepped range to write out before shortening it. */

@@ -41,8 +41,9 @@ or **any width and height**. Depth is part of the group when it isn't 1.
 - These records appear in lists, search and `record_headlines`. "Held since" is left out,
   because a range can shrink or split when a door arrives.
 
-The regions are stored inside `door_region_attempts.result`, so nothing can look them up by
-build. Publish a row per group, range and holder in the same transaction.
+Storage, record pages and lists are done: `door_span_records` holds each group with its winners,
+`door_span_holders` finds them by build, and a listed series links to its groups. Search and
+`record_headlines` remain.
 
 ## 3. Records on a door's page
 

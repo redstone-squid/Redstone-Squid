@@ -170,7 +170,12 @@
               names={reworded}
             />
           {:else}
-            <RecordSeriesCards records={listing.items} recordScope={state} names={reworded} />
+            <RecordSeriesCards
+              records={listing.items}
+              spans={listing.spans}
+              recordScope={state}
+              names={reworded}
+            />
           {/if}
         </Section>
         <Pagination
