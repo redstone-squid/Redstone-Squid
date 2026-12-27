@@ -12,6 +12,17 @@ if TYPE_CHECKING:
     from squid_ui.runtime.definition import AnyComponent
 
 
+def placement_depth(path: str) -> int:
+    return 0 if path == "$" else path.count(".") + 1
+
+
+def ancestors(path: str) -> Iterator[str]:
+    """Yield the parent placement through the root, whose children have no prefix."""
+    while path != "$":
+        path = path.rpartition(".")[0] or "$"
+        yield path
+
+
 class PlacementScope:
     """Identify a component placement even when another instance later uses its path."""
 
@@ -24,9 +35,7 @@ class PlacementScope:
     def lineage(self, scopes: Mapping[str, PlacementScope]) -> Iterator[PlacementScope]:
         """Visit this placement and its ancestors in one render, nearest first."""
         yield self
-        path = self.path
-        while path != "$":
-            path = path.rpartition(".")[0] or "$"
+        for path in ancestors(self.path):
             yield scopes[path]
 
     def reveal(self, reference: ElementRef[object], sequence: int) -> None:

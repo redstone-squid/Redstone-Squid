@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
+from squid_ui._placements import ancestors
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.tree import ComponentTree, IncrementalRender, _ComponentRender, _ExpandedSubtree
@@ -166,9 +167,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
             else:
                 for path in paths:
                     self._dirty_paths.add(path)
-                    while path != "$":
-                        path = "$" if "." not in path else path.rsplit(".", 1)[0]
-                        self._dirty_paths.add(path)
+                    self._dirty_paths.update(ancestors(path))
 
     def require_full_render(self) -> None:
         """Ignore reuse when the host explicitly samples nonreactive inputs."""
@@ -217,13 +216,9 @@ class RenderCache[RenderTargetT: RenderTarget]:
 
         found: list[AsyncBinding[object]] = []
         seen: set[int] = set()
+        selected = set(dirty_paths.values())
         for component, path in dirty_paths.items():
-            if component in self._forced:
-                continue
-            if any(
-                ancestor is not component and (ancestor_path == "$" or path.startswith(f"{ancestor_path}."))
-                for ancestor, ancestor_path in dirty_paths.items()
-            ):
+            if component in self._forced or not selected.isdisjoint(ancestors(path)):
                 continue
             cached = self._renders.get((component, path))
             if cached is None or cached.revision != component._state_revision:

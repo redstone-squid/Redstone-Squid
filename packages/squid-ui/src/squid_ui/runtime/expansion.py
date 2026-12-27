@@ -22,6 +22,7 @@ from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
 from squid_ui import chrome
 from squid_ui._context import render_context
+from squid_ui._placements import ancestors, placement_depth
 from squid_ui.authoring.semantic import (
     Boundary,
     ComponentPlacement,
@@ -189,6 +190,8 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             try:
                 spliced = _splice_dirty_subtrees(self.root, self.context, incremental, self.expand, attempted_splices)
             except AtomicResourcePending:
+                # Earlier siblings may already have replaced their cached subtrees.
+                incremental.subtree_cache.pop("$", None)
                 raise
             except Exception:
                 # Only a full expansion passes through every error boundary above the failure.
@@ -582,72 +585,66 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     paths_by_component = {held: path for path, held in root_subtree.components.items()}
     if len(paths_by_component) != len(root_subtree.components):
         return None
-    selected_paths = {
-        component: paths_by_component[component] for component in dirty if component in paths_by_component
-    }
-    if len(selected_paths) != len(dirty) or "$" in selected_paths.values():
+    selected = {paths_by_component[component]: component for component in dirty if component in paths_by_component}
+    if len(selected) != len(dirty) or "$" in selected:
         return None
-    # Expand the highest dirty ancestor once; its expansion also visits dirty descendants.
-    topmost = {
-        component: path
-        for component, path in selected_paths.items()
-        if not any(
-            ancestor is not component and (ancestor_path == "$" or path.startswith(f"{ancestor_path}."))
-            for ancestor, ancestor_path in selected_paths.items()
-        )
-    }
-    for component, path in sorted(topmost.items(), key=lambda item: item[1].count("."), reverse=True):
+
+    # Expand only the highest dirty ancestor. Remember which renders a fallback can reuse.
+    groups: dict[str, list[tuple[AnyComponent, str]]] = {}
+    for path, component in selected.items():
+        highest = path
+        for ancestor in ancestors(path):
+            if ancestor in selected:
+                highest = ancestor
+        groups.setdefault(highest, []).append((component, path))
+
+    # Capture the old branches before expansion overwrites them. Each parent needs one
+    # walk of its authored nodes, even when many siblings changed together.
+    branches: dict[str, dict[str, _ExpandedSubtree[RenderTargetT, ContextT]]] = {}
+    for path in groups:
+        child_path = path
+        for parent_path in ancestors(path):
+            children = branches.setdefault(parent_path, {})
+            if child_path in children:
+                break
+            children[child_path] = subtree_cache[child_path]
+            child_path = parent_path
+
+    for path in sorted(groups, key=placement_depth, reverse=True):
         previous = subtree_cache[path]
-        candidate_nodes = tuple(expand(component, path, previous.inherited_context))
-        attempted.update(
-            candidate
-            for candidate in dirty
-            if (candidate, selected_paths.get(candidate)) in render_cache
-            and (candidate_path := selected_paths.get(candidate)) is not None
-            and (candidate_path == path or candidate_path.startswith(f"{path}."))
-        )
+        candidate_nodes = tuple(expand(selected[path], path, previous.inherited_context))
+        attempted.update(component for component, key in groups[path] if (component, key) in render_cache)
         candidate = subtree_cache.get(path)
-        if candidate is None:
+        if candidate is None or not _same_subtree_presentation_metadata(previous, candidate):
             return None
         if candidate_nodes != candidate.nodes:
             candidate.nodes = candidate_nodes
-        if not _same_subtree_presentation_metadata(previous, candidate):
+
+    # Children must be complete before their parent is copied into its own parent.
+    for path in sorted(branches, key=placement_depth, reverse=True):
+        parent = subtree_cache[path]
+        if (parent.component, path) not in render_cache:
             return None
-        # Propagate the replacement through cached ancestors without calling their render methods.
-        previous_child = previous
-        changed_child = candidate
-        child_path = path
-        while child_path != "$":
-            parent_path = "$" if "." not in child_path else child_path.rsplit(".", 1)[0]
-            parent = subtree_cache.get(parent_path)
-            if parent is None or (parent.component, parent_path) not in render_cache:
-                return None
-            spliced = _replace_placement(parent.nodes, child_path, changed_child.nodes)
-            if spliced is None:
-                return None
-            same_topology = _same_component_map(previous_child.components, changed_child.components)
-            if same_topology:
-                changed_components = parent.components
-            else:
-                changed_components = dict(parent.components)
-                for removed_path, removed in previous_child.components.items():
-                    if changed_components.get(removed_path) is removed:
-                        changed_components.pop(removed_path)
-                changed_components.update(changed_child.components)
-            changed_parent = _ExpandedSubtree[RenderTargetT, ContextT](
-                parent.component,
-                parent.inherited_context,
-                spliced,
-                changed_components,
-                parent.assets,
-                parent.async_bindings,
-                parent.observations,
-                parent.topology if same_topology else object(),
-            )
-            subtree_cache[parent_path] = changed_parent
-            previous_child = parent
-            changed_child = changed_parent
-            child_path = parent_path
+        replacements = {key: subtree_cache[key].nodes for key in branches[path]}
+        spliced = _replace_placements(parent.nodes, replacements)
+        if spliced is None:
+            return None
+        components = parent.components
+        for key, old in branches[path].items():
+            new = subtree_cache[key]
+            if old.components is new.components or _same_component_map(old.components, new.components):
+                continue
+            if components is parent.components:
+                components = dict(components)
+            for removed_path in old.components:
+                components.pop(removed_path, None)
+            components.update(new.components)
+        subtree_cache[path] = replace(
+            parent,
+            nodes=spliced,
+            components=components,
+            topology=parent.topology if components is parent.components else object(),
+        )
     return subtree_cache.get("$")
 
 
@@ -665,28 +662,20 @@ def _same_subtree_presentation_metadata[RenderTargetT: RenderTarget, ContextT = 
     )
 
 
-def _replace_placement[RenderTargetT: RenderTarget, ContextT = object](
+def _replace_placements[RenderTargetT: RenderTarget, ContextT = object](
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...],
-    placement: str,
-    children: tuple[LayoutNode[RenderTargetT, ContextT], ...],
+    replacements: dict[str, tuple[LayoutNode[RenderTargetT, ContextT], ...]],
 ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...] | None:
-    """Swap the content of one child component's placement in its parent's cached render.
-
-    Return None when the parent did not place that child, for example because it deferred it.
-    The walk stops at every other placement: a child is always placed in its parent's own
-    render, never inside a sibling's subtree.
-    """
-    found: ComponentPlacement[RenderTargetT, ContextT] | None = None
+    """Consume replacements at direct child boundaries. A missing placement requires a full render."""
 
     def visit(node: LayoutNode[RenderTargetT, ContextT], path: str) -> tuple[LayoutNode[RenderTargetT, ContextT]]:
-        nonlocal found
         if isinstance(node, ComponentPlacement):
-            if node.placement != placement:
+            children = replacements.pop(node.placement, None)
+            if children is None:
                 return (node,)
             assert node.key is not None, "expansion keys every placement with its boundary key"
-            found = replace(node, children=namespace_keys(children, node.key))
-            return (found,)
+            return (replace(node, children=namespace_keys(children, node.key)),)
         return (map_layout_children(node, path, visit),)
 
     spliced = tuple(visit(node, f"$.{index}")[0] for index, node in enumerate(nodes))
-    return spliced if found is not None else None
+    return None if replacements else spliced

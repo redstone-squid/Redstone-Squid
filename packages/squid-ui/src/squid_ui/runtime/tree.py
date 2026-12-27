@@ -12,6 +12,7 @@ from typing import Any, Generic, Self
 from squid_reactivity import Dependencies
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
+from squid_ui._placements import ancestors
 from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.assets import Asset
@@ -160,6 +161,4 @@ class IncrementalRender[RenderTargetT: RenderTarget = RenderTarget, ContextT = o
         self.dirty.add(component)
         self.forced.add(component)
         self.dirty_paths.add(path)
-        while path != "$":
-            path = "$" if "." not in path else path.rsplit(".", 1)[0]
-            self.dirty_paths.add(path)
+        self.dirty_paths.update(ancestors(path))
