@@ -1,0 +1,109 @@
+# Expandable and tileable doors
+
+An expandable door is stored as a fixed door with an optional `parameterization`. Its size,
+volume and timings describe one example build, and every reader has to remember that. Many
+don't: titles, lists, sorting and the build page often present the example as the door.
+Tileable is mostly handled as an exception to expandable.
+
+## Decisions
+
+- A door is **fixed** (one opening and its measurements), **expandable** (supported openings,
+  formulas and an example build) or **tileable** (a repeated tile and an example build).
+- Expandable doors compete with fixed doors at every opening they support, and with each other
+  in expandable records.
+- Tileable doors compete only with tileable doors, by volume per tile. Each tile has its own
+  input, so five tiles side by side are not a 5-wide door. Tile size is part of the category:
+  a 1-wide tile never competes with a 2-wide one.
+- Whether a record is saved affects listing, search and notifications. A visitor can open any
+  opening and get a normal page.
+
+## 1. Don't let one vague door block a category
+
+`analyze_door_regions` works out the smallest door across all openings of a category. One
+competing door with an unknown minimum, an unsolvable opening formula or unresolved membership
+makes the whole result unsupported, so the category keeps its last publication or has none.
+
+Set that door aside and publish the rest, as point lookups already do. Store the build IDs set
+aside, with the reason, in `DoorRegionResult`, and name them wherever the ranges are shown:
+"Door C might also compete here." Exceeding a computation limit still fails the whole category.
+
+A door set aside entirely can still have a dated completion at an exact opening. Decide from
+the point resolver whether it competes there, so ranges and point lookups never disagree.
+
+## 2. Expandable records
+
+Divide each category's winning regions by what stays fixed: **N high**, **N wide**, **square**,
+or **any width and height**. Depth is part of the group when it isn't 1.
+
+- An expandable door creates the group that describes its own opening. A door that expands both
+  ways also competes in the narrower groups that already exist, but creates none of them.
+- A formula outside these groups, such as `n × (n+1)`, keeps its ranges on the door and creates
+  no record until we see enough of them to name a group.
+- Only *smallest* has ranges. Other criteria are answered at one opening at a time.
+- Record pages list one line per winning range: the openings, the holder and its volume formula.
+- These records appear in lists, search and `record_headlines`. "Held since" is left out,
+  because a range can shrink or split when a door arrives.
+
+The regions are stored inside `door_region_attempts.result`, so nothing can look them up by
+build. Publish a row per group, range and holder in the same transaction.
+
+## 3. Records on a door's page
+
+Show the ranges a door wins, against every door first:
+
+> Smallest 3 High Door: 7 wide and up, except 9 wide
+>
+> Smallest Expandable 3 High Door: 7 wide and up
+
+Omit the expandable record when both ranges match, since the broader one implies it. Records at
+single openings inside a listed range are omitted too.
+
+## 4. Model
+
+Replace the nullable `parameterization` with the three kinds above, so code that wants an
+opening or a volume has to say what it does for each. The example's measurements move under
+the example. Expandable and tileable tags follow from the kind; the finite, infinite, full and
+semi tiers stay.
+
+A tileable door stores its tile's opening, volume and timings. Existing tileable doors have
+only an example, so they show it as an example and don't compete until someone adds the tile.
+
+## 5. Tileable records
+
+Add *smallest* records keyed by tile opening, compared by volume per tile. Remove tileable doors
+from size categories, winning regions and exact opening filters. This changes rankings, so bump
+`RANKING_VERSION`.
+
+## 6. Any opening has a page
+
+- The URL names the category and opening rather than a record ID, and stays valid if the record
+  is saved later.
+- An unsaved opening is answered by `POST /v1/records/lookup`. The page shows the holder, the
+  runner-up, the neighbouring openings and its expandable record, with the note "Calculated from
+  this door's formula" when an expandable door holds it.
+- Following an unsaved opening saves it. `lookup_or_materialize` needs staff permission today, so
+  following needs its own path and a limit per account.
+- Filtering the records list to an unsaved opening shows this answer instead of "no results".
+- Search engines don't index unsaved openings.
+- Without a holder, say why: no known door reaches this opening, a door might reach it but its
+  limits aren't known, or a door reaches it but its volume isn't known.
+
+## 7. Builds
+
+| Place | Expandable | Tileable |
+| --- | --- | --- |
+| Row and card | `Any width from 2 · 40 + 20w blocks` | `1-wide tiles · 24 blocks each` |
+| List filtered to 5×3 | `At 5×3: 140 blocks` | Not listed |
+| Build page | Supported openings, formulas and an opening picker | Tile size, volume and timing |
+| Photo caption | `Shown at 5×3` | `Shown with 5 tiles` |
+
+- The picker updates volume and timing, and keeps the opening in the URL. It starts at the opening
+  the visitor came from, otherwise at the example. When several variants fit, it uses the smallest.
+- Shape filters match any supported opening. Volume and timing filters and sorting use the chosen
+  opening; without one, expandable doors sort last instead of by their example.
+- Discord build cards follow the same order: supported openings, formulas, then the example.
+
+## Order
+
+Each section can ship on its own, except that 3 needs 2 and 5 needs 4. Sections 1 to 3 use the
+current model and give expandable doors their records first.

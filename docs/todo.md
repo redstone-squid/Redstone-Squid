@@ -8,10 +8,8 @@
   - Apply the semantic closure when qualifying builds and generating category subsets.
 - [ ] Store authoritative cumulative-volume measurements instead of deriving every volume from bounding dimensions.
   - Support hallway, frame, entity-hitbox, contained-volume, and other Door Rules exceptions.
-- [ ] Implement expandable-volume records.
-  - Store control-volume and per-layer expressions.
-  - Store valid expandable domains.
-  - Compare piecewise expressions and persist record-breaking ranges and co-holders.
+- [ ] Give expandable and tileable doors their own records and displays, as planned in
+  [Expandable and tileable doors](plans/scaling-doors.md).
 - [ ] Add calculators and typed categories for entrances and utilities.
 - [ ] Decide which general eligibility rules remain moderation responsibilities and which need structured evidence.
 - [ ] Offer a non-rectangular opening shape in the door size filter.
