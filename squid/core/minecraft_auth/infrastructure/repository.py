@@ -30,7 +30,14 @@ from squid.core.minecraft_auth.errors import (
     TooManyActiveChallengesError,
 )
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.advisory_locks import AdvisoryLockNamespace, lock_key
+from squid.core.persistence.paging import KeysetOrder
+
+_PUBLIC_SERVERS = select(PaperInstallation.id, PaperInstallation.profile, PaperInstallation.created_at).where(
+    PaperInstallation.public_profile_enabled.is_(True),
+    PaperInstallation.revoked_at.is_(None),
+)
 
 
 class PostgresMinecraftAuthorizationRepository:
@@ -69,38 +76,19 @@ class PostgresMinecraftAuthorizationRepository:
         ).all()
         return tuple(record for record in records)
 
-    async def list_public_servers(self) -> tuple[PublishedPaperServer, ...]:
-        """Return explicit, active public profiles without credential or owner internals."""
-        session = self._active_session()
-        records = (
-            await session.scalars(
-                select(PaperInstallation)
-                .where(
-                    PaperInstallation.public_profile_enabled.is_(True),
-                    PaperInstallation.revoked_at.is_(None),
-                )
-                .order_by(PaperInstallation.created_at, PaperInstallation.id)
-            )
-        ).all()
-        return tuple(
-            PublishedPaperServer(installation_id=record.id, profile=record.profile, created_at=record.created_at)
-            for record in records
-        )
+    async def list_public_servers(self, selector: PageSelector, page_size: int) -> Page[PublishedPaperServer]:
+        """Page active server profiles without reading credential or owner fields."""
+        order = KeysetOrder("oldest", PaperInstallation.created_at, PaperInstallation.id, descending=False)
+        page = await order.page(self._active_session(), _PUBLIC_SERVERS, selector, page_size=page_size)
+        return page.with_items(PublishedPaperServer(*row) for row in page.items)
 
     async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None:
-        """Return one sponsor-enabled active public profile without loading the public directory."""
-        session = self._active_session()
-        record = await session.scalar(
-            select(PaperInstallation).where(
-                PaperInstallation.id == installation_id,
-                PaperInstallation.public_profile_enabled.is_(True),
-                PaperInstallation.sponsor_opt_in.is_(True),
-                PaperInstallation.revoked_at.is_(None),
-            )
+        """Return the public profile only if the server also opted in to sponsorship."""
+        statement = _PUBLIC_SERVERS.where(
+            PaperInstallation.id == installation_id, PaperInstallation.sponsor_opt_in.is_(True)
         )
-        if record is None:
-            return None
-        return PublishedPaperServer(installation_id=record.id, profile=record.profile, created_at=record.created_at)
+        row = (await self._active_session().execute(statement)).one_or_none()
+        return PublishedPaperServer(*row) if row is not None else None
 
     async def rotate_installation(
         self,

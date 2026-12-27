@@ -5838,11 +5838,6 @@ export type ServerDetail = {
 };
 
 /**
- * ServerListSort
- */
-export type ServerListSort = 'id' | 'oldest';
-
-/**
  * ServerProfileSchema
  */
 export type ServerProfileSchema = {
@@ -13133,7 +13128,7 @@ export type MinecraftServersListData = {
          * Maximum number of items to return.
          */
         page_size?: number;
-        sort?: ServerListSort;
+        sort?: ChronologicalSort;
         /**
          * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
          */

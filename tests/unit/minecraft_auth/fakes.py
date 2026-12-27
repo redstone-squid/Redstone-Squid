@@ -22,6 +22,7 @@ from squid.core.minecraft_auth.errors import (
     TooManyActiveChallengesError,
 )
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from squid.core.pagination import ChronologicalSort, Page, PageSelector
 
 
 class FakeAccounts:
@@ -67,11 +68,19 @@ class FakeMinecraftAuthorizationRepository:
             if installation.owner_account_id == owner_account_id
         )
 
-    async def list_public_servers(self) -> tuple[PublishedPaperServer, ...]:
-        return tuple(
+    async def list_public_servers(self, selector: PageSelector, page_size: int) -> Page[PublishedPaperServer]:
+        rows = tuple(
             PublishedPaperServer(installation_id=value.id, profile=value.profile, created_at=value.created_at)
             for value in self.installations.values()
             if value.profile.enabled and value.revoked_at is None
+        )
+        return (selector.sort or ChronologicalSort.OLDEST).page(
+            rows,
+            selector=selector,
+            page_size=page_size,
+            identifier=lambda row: row.installation_id,
+            id_type=UUID,
+            created_at=lambda row: row.created_at,
         )
 
     async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None:

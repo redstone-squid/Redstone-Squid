@@ -461,8 +461,10 @@ class MockMinecraftInstallations(InstallationCredentialService):
         raise InvalidInstallationCredentialError
 
     @override
-    async def public_servers(self) -> tuple[PublishedPaperServer, ...]:
-        return ()
+    async def public_servers(
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 50
+    ) -> Page[PublishedPaperServer]:
+        return Page((), 0, None, None)
 
     @override
     async def rotate(self, *, installation_id: UUID) -> IssuedInstallationCredential:

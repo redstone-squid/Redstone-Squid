@@ -13,6 +13,7 @@ from squid.core.minecraft_auth.domain import (
     PublishedPaperServer,
 )
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from squid.core.pagination import Page, PageSelector
 from squid.core.unit_of_work import UnitOfWork
 
 
@@ -25,7 +26,7 @@ class MinecraftAuthorizationRepository(Protocol):
 
     async def list_installations(self, owner_account_id: int) -> tuple[PaperInstallation, ...]: ...
 
-    async def list_public_servers(self) -> tuple[PublishedPaperServer, ...]: ...
+    async def list_public_servers(self, selector: PageSelector, page_size: int) -> Page[PublishedPaperServer]: ...
 
     async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None: ...
 

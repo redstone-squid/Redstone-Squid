@@ -12,7 +12,8 @@ from squid.api.contract import ANONYMOUS, contract, transport_only
 from squid.api.dependencies import CurrentCaller, MinecraftInstallations, get_minecraft_installations
 from squid.api.errors import responses
 from squid.api.pagination import CursorParam, ListResponse, OffsetParam, Page, PageSizeParam, resolve_selector
-from squid.core.minecraft_auth.domain.models import PublishedPaperServer, ServerListSort
+from squid.core.minecraft_auth.domain.models import PublishedPaperServer
+from squid.core.pagination import ChronologicalSort
 
 
 class PublicServerSummary(BaseModel):
@@ -55,13 +56,14 @@ async def list_servers(
     installations: MinecraftInstallations,
     caller: CurrentCaller,
     page_size: PageSizeParam = 50,
-    sort: FromQuery[ServerListSort] = ServerListSort.OLDEST,
+    sort: FromQuery[ChronologicalSort] = ChronologicalSort.OLDEST,
     cursor: CursorParam = None,
     offset: OffsetParam = None,
 ) -> Page[PublicServerSummary]:
     """List active Paper servers whose owners turned on their public profile, oldest first."""
-    servers = await installations.public_servers()
-    page = sort.page(servers, selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size)
+    page = await installations.public_servers(
+        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort), page_size=page_size
+    )
     return Page[PublicServerSummary].from_domain(page, PublicServerSummary.from_domain)
 
 

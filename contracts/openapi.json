@@ -26308,7 +26308,7 @@
             "name": "sort",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/ServerListSort"
+              "$ref": "#/components/schemas/ChronologicalSort"
             },
             "required": false,
             "deprecated": false,
@@ -87469,15 +87469,6 @@
           "roles"
         ],
         "title": "ServerDetail"
-      },
-      "ServerListSort": {
-        "type": "string",
-        "enum": [
-          "id",
-          "oldest"
-        ],
-        "title": "ServerListSort",
-        "default": "oldest"
       },
       "ServerProfileSchema": {
         "properties": {

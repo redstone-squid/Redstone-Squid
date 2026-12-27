@@ -58,6 +58,7 @@ from squid.core.minecraft_auth.errors import (
     InvalidPlayerTokenError,
 )
 from squid.core.minecraft_auth.models import PaperInstallation, PlayerAuthorizationChallenge, PlayerGrant
+from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 CHALLENGE_LIFETIME_SECONDS = 10 * 60
@@ -215,10 +216,12 @@ class InstallationCredentialService:
             raise InvalidInstallationCredentialError from None
         return await self.authenticate(self._codec.installation_token(parsed_id, installation_secret))
 
-    async def public_servers(self) -> tuple[PublishedPaperServer, ...]:
+    async def public_servers(
+        self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 50
+    ) -> Page[PublishedPaperServer]:
         """Return only safe projections for installations that explicitly opted into listing."""
         async with self._uow_factory() as uow:
-            return await uow.minecraft_authorization.list_public_servers()
+            return await uow.minecraft_authorization.list_public_servers(selector, page_size)
 
     async def get_public_server(self, installation_id: UUID) -> PublishedPaperServer | None:
         """Return one active, public, sponsor-enabled installation without scanning unrelated profiles."""

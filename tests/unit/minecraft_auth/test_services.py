@@ -153,14 +153,14 @@ async def test_registration_requires_existing_account_and_profile_is_explicit_op
 async def test_public_listing_is_an_explicit_secret_free_projection() -> None:
     _, _, _, installations, _ = services()
     private = await installations(actor=UserActor(account_id=ACCOUNT_ID)).register(label="Private")
-    assert await installations(actor=AnonymousActor()).public_servers() == ()
+    assert (await installations(actor=AnonymousActor()).public_servers()).items == ()
 
     profile = PublicServerProfile(enabled=True, display_name="Community", sponsor_opt_in=True)
     await installations(actor=UserActor(account_id=ACCOUNT_ID)).update_profile(
         installation_id=private.installation.id, profile=profile
     )
 
-    (published,) = await installations(actor=AnonymousActor()).public_servers()
+    (published,) = (await installations(actor=AnonymousActor()).public_servers()).items
     assert published.installation_id == private.installation.id
     assert published.profile == profile
     assert await installations(actor=AnonymousActor()).get_public_server(private.installation.id) == published
@@ -170,7 +170,7 @@ async def test_public_listing_is_an_explicit_secret_free_projection() -> None:
         installation_id=private.installation.id,
         profile=PublicServerProfile(enabled=True, display_name="Listed without sponsor consent"),
     )
-    assert len(await installations(actor=AnonymousActor()).public_servers()) == 1
+    assert (await installations(actor=AnonymousActor()).public_servers()).total == 1
     assert await installations(actor=AnonymousActor()).get_public_server(private.installation.id) is None
 
 

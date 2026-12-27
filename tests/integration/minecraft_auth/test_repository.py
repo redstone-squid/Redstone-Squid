@@ -143,7 +143,7 @@ async def test_paper_rotation_atomically_fences_credential_challenge_and_grant(
         installation_id=first.installation.id,
         profile=PublicServerProfile(enabled=True, display_name="Survival", sponsor_opt_in=True),
     )
-    (published,) = await installations(actor=AnonymousActor()).public_servers()
+    (published,) = (await installations(actor=AnonymousActor()).public_servers()).items
     assert published.installation_id == first.installation.id
     authenticated = await installations(actor=TEST_WORKER.effective).authenticate(first.token)
     challenge = await players(actor=TEST_WORKER.effective).start_paper_challenge(
@@ -158,7 +158,7 @@ async def test_paper_rotation_atomically_fences_credential_challenge_and_grant(
 
     assert replacement.installation.id == authenticated.id
     assert replacement.installation.credential_version == authenticated.credential_version + 1
-    (published_after_rotation,) = await installations(actor=AnonymousActor()).public_servers()
+    (published_after_rotation,) = (await installations(actor=AnonymousActor()).public_servers()).items
     assert published_after_rotation == published
     with pytest.raises(InvalidInstallationCredentialError):
         await installations(actor=TEST_WORKER.effective).authenticate(first.token)
