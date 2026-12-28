@@ -1010,7 +1010,8 @@ def create_bot_applications(
 def _runtime_resources(
     config: RuntimeConfig, db: DatabaseEngine | None, service: str
 ) -> tuple[DatabaseEngine, AsyncExitStack]:
-    database = db or DatabaseEngine(config.database, application_name=f"squid-{service}")
+    # Pages wait for the API's queries, and compiling took 180 ms of one that every staff page runs.
+    database = db or DatabaseEngine(config.database, application_name=f"squid-{service}", jit=service != "api")
     resources_stack = AsyncExitStack()
     # Close adapters before the database so they can finish any in-flight writes.
     resources_stack.push_async_callback(database.close)
