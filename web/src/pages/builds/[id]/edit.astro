@@ -12,7 +12,7 @@ import Notice from "@/ui/feedback/Notice.svelte";
 import BuildPreview from "@/pages/drafts/_BuildPreview.astro";
 import { loadDraftEditor } from "@/pages/drafts/_editor";
 
-// The build page's Edit button leads here. A saved edit draft of the build opens at its own
+// The Edit buttons of a build and its submission lead here. A saved edit draft of the build opens at its own
 // address; otherwise the editor starts from the build and saves a draft on the first change.
 const id = pathId(Astro.params.id);
 const client = Astro.locals.api;

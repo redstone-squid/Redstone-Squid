@@ -10,6 +10,7 @@ import {
   submissionFormRevisionGet,
   submissionMediaList,
   submissionSchematicList,
+  submissionsGet,
 } from "@/generated/sdk.gen";
 import type {
   DraftMediaLimitsResponse,
@@ -23,7 +24,7 @@ import type { EditTarget, RequestedChanges } from "@/features/submissions/edit-t
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
-import { buildRoute } from "@/navigation/builds";
+import { buildRoute, submissionRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
 
 const SHARING_FIELDS = new Set(["schematic_visibility", "schematic_license", "rights_attestation"]);
@@ -63,6 +64,23 @@ async function loadRequestedChanges(
   }
 }
 
+/** The build an edit draft changes. One still in review is only on its submission. */
+async function loadSource(
+  client: Client,
+  headers: { Cookie: string },
+  { source_build_id: buildId, source_submission_id: submissionId }: StoredDraftResponse,
+) {
+  if (buildId == null) return null;
+  if (submissionId != null) {
+    const path = { submission_id: submissionId };
+    const { build } = await load(submissionsGet({ client, headers, path }));
+    if (build?.status === "pending")
+      return { build, pending: true, href: submissionRoute({ id: submissionId }).href() };
+  }
+  const build = await load(buildsGet({ client, headers, path: { build_id: buildId } }));
+  return { build, pending: false, href: buildRoute({ id: buildId }).href() };
+}
+
 /**
  * Load what the draft editor shows besides the draft: its pinned form and option sets, its
  * files, and the record preview, or for an edit draft the build it edits. The draft pages share
@@ -94,8 +112,8 @@ export async function loadDraftEditor(
   ];
   const sourceId = draft.source_build_id;
   const editing = sourceId != null;
-  const [options, build, files, records, schematics, submitManifest, requested] = await Promise.all(
-    [
+  const [options, target, files, records, schematics, submitManifest, requested] =
+    await Promise.all([
       Promise.all(
         sources.map(async (source) => {
           const set = await load(
@@ -108,7 +126,7 @@ export async function loadDraftEditor(
           return [source, set.options] as const;
         }),
       ).then((entries): OptionSets => Object.fromEntries(entries)),
-      editing ? load(buildsGet({ client, headers, path: { build_id: sourceId } })) : null,
+      loadSource(client, headers, draft),
       limits
         ? { schematics: [], media: { limits, media: [] } }
         : Promise.all([
@@ -121,22 +139,24 @@ export async function loadDraftEditor(
         : [],
       editing ? load(submissionFormCurrent({ client })) : null,
       editing ? loadRequestedChanges(client, headers, sourceId) : null,
-    ],
-  );
+    ]);
+  const build = target?.build ?? null;
   const own = manifest.categories.find((item) => item.code === build?.category.toLowerCase());
   const moved = own !== undefined && own.code !== draft.category;
-  const edit: EditTarget | undefined = build
+  const edit: EditTarget | undefined = target
     ? {
-        name: buildName(build),
-        href: buildRoute({ id: build.id }).href(),
+        name: buildName(target.build),
+        href: target.href,
+        pending: target.pending,
+        fixedCategory: target.pending && target.build.viewer?.can_change_category !== true,
         mode:
-          moved && !build.viewer?.can_change_category
+          moved && !target.build.viewer?.can_change_category
             ? "propose"
-            : (build.viewer?.edit_mode ?? "propose"),
+            : (target.build.viewer?.edit_mode ?? "propose"),
         ...(moved ? { category: { before: own.label, after: categoryLabel } } : {}),
-        media: build.media.filter((item) => item.upload_id != null),
+        media: target.build.media.filter((item) => item.upload_id != null),
         schematics,
-        testedReleases: (build.compatibility_evidence ?? []).flatMap((run) =>
+        testedReleases: (target.build.compatibility_evidence ?? []).flatMap((run) =>
           run.result === "works" && run.only_on == null
             ? run.evidence
                 .filter((part) => part.origin === "attested" && !part.server_only)

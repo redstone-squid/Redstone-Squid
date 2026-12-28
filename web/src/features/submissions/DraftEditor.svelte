@@ -345,14 +345,16 @@
     ),
   );
   const submitLabel = $derived(
-    edit !== undefined
-      ? {
-          direct: m.draftPublishChanges,
-          field_dependent: m.draftSaveChanges,
-          propose: m.draftProposeChanges,
-          unavailable: m.draftProposeChanges,
-        }[edit.mode]()
-      : m.draftSubmit(),
+    edit?.pending === true
+      ? m.draftSaveBuild()
+      : edit !== undefined
+        ? {
+            direct: m.draftPublishChanges,
+            field_dependent: m.draftSaveChanges,
+            propose: m.draftProposeChanges,
+            unavailable: m.draftProposeChanges,
+          }[edit.mode]()
+        : m.draftSubmit(),
   );
 
   /** The editor's width; wide enough, the preview sits beside the form instead of behind a toggle. */
@@ -411,7 +413,7 @@
     <PageHeader {title} {eyebrow} pinActions>
       {#snippet meta()}
         <Layout pattern="cluster">
-          {#if draft.predecessor_id == null && draft.viewer.can_edit}
+          {#if draft.predecessor_id == null && draft.viewer.can_edit && edit?.fixedCategory !== true}
             <DraftCategory
               {api}
               {draft}
@@ -711,6 +713,7 @@
         <DraftChecklist
           viewer={draft.viewer}
           mode={edit?.mode}
+          pending={edit?.pending}
           {blockers}
           attempted={draftActions.attempted}
           summaryKey={draftActions.stops}

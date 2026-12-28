@@ -12,6 +12,8 @@
   type Props = {
     viewer: DraftViewer;
     mode?: BuildEditMode;
+    /** An edit draft's build is still in review. */
+    pending?: boolean;
     blockers: ReturnType<typeof validateDraft>["blockers"];
     attempted: boolean;
     summaryKey: number;
@@ -19,7 +21,17 @@
     failure: string | null;
     rebase: () => Promise<void>;
   };
-  let { viewer, mode, blockers, attempted, summaryKey, stale, failure, rebase }: Props = $props();
+  let {
+    viewer,
+    mode,
+    pending = false,
+    blockers,
+    attempted,
+    summaryKey,
+    stale,
+    failure,
+    rebase,
+  }: Props = $props();
 </script>
 
 <div id={SUBMIT_ANCHOR} tabindex="-1">
@@ -39,7 +51,8 @@
     {/if}
     {#if failure}<Notice tone="danger" role="alert">{failure}</Notice>{/if}
     {#if viewer.role !== "editor" && viewer.can_edit}
-      {#if mode === "field_dependent"}<Text tone="muted">{m.draftEditFieldDependent()}</Text>
+      {#if pending}<Text tone="muted">{m.draftEditPending()}</Text>
+      {:else if mode === "field_dependent"}<Text tone="muted">{m.draftEditFieldDependent()}</Text>
       {:else if mode === undefined}<Text tone="muted">{m.draftSubmitNote()}</Text>{/if}
     {:else if viewer.can_edit}
       <Text tone="muted">{m.draftOwnerSubmits()}</Text>
