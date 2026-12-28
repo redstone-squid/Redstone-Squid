@@ -56,7 +56,7 @@ filesystem actually needs the space.
 
 ## Splitting search documents and unresolved tags
 
-Migrations `c41f7a9be260` and `e27d5b90c4f8` took under a minute together on a copy of production.
+Migrations `c41f7a9be260` and `e27d5b90c4f8` take about a minute together on a copy of production.
 The previous release cannot use the new schema, and `just rollback` cannot return to it. Until the
 new release takes over, search is broken, and saving a build in the old one drops its unofficial
 tag names. Stop the worker and bot before deploying, and don't edit builds on the website meanwhile.

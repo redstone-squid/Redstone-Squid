@@ -135,6 +135,8 @@ def upgrade() -> None:
     The rewrite locks search_documents and rebuilds its indexes, so stop the services first.
     """
     op.execute("SET LOCAL maintenance_work_mem = '512MB'")
+    # Parallel index builds take that memory from /dev/shm, which is only 256 MB in the database container.
+    op.execute("SET LOCAL max_parallel_maintenance_workers = 0")
     op.execute("LOCK TABLE search_documents IN ACCESS EXCLUSIVE MODE")
     op.execute("""
         CREATE TABLE search_document_contents (
