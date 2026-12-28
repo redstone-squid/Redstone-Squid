@@ -106,8 +106,9 @@ Done. A door of more than one size is never shown by its example's measurements.
   came from, then the example's, then the smallest the door supports, since most doors have no
   example opening. When several variants fit, it uses the smallest.
 - Opening filters match any supported opening. Volume and time filters, sorts and the record chart
-  use the filter's one opening; without one, expandable doors sort last. Patterns such as `wide` try
-  a door's smallest openings: 256 for one that grows one way, 40 along each side for two.
+  use the filter's one opening; without one, expandable doors sort last. A door's openings
+  and a filter's are both grids, so `wide` or `100+x90+` is answered by their overlap, not a search.
+  Only doors with an extra condition, or two parameters on one side, have their smallest openings tried.
 - Discord build cards follow the same order: supported openings, formulas, then the example.
 
 ## Order

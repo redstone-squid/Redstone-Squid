@@ -11,11 +11,11 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from fractions import Fraction
-from itertools import accumulate, combinations, pairwise, product
+from itertools import combinations, pairwise, product
 from math import gcd, lcm, prod
 from typing import Literal
 
-from squid.core.builds.domain.expansion import ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionBranch
 from squid.core.builds.domain.expansion_evaluation import NormalizedBranch, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.expansion_math import (
     Comparison,
@@ -27,7 +27,7 @@ from squid.core.builds.domain.expansion_math import (
     RoundedFormula,
     substitute_formula,
 )
-from squid.core.builds.domain.openings import Opening, OpeningCondition, OpeningGrid, OpeningStep
+from squid.core.builds.domain.openings import Opening, OpeningCondition, OpeningGrid, OpeningGridError, OpeningStep
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.lines import analyze_door_line
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
@@ -174,7 +174,11 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[D
                 if len(parameters) == 1:
                     lines.add(_opening_line(branch))
                 else:
-                    for grid in _branch_grids(parameters, branch, limits):
+                    try:
+                        grids = branch.opening_grids(parameters, most=limits.domain_pieces)
+                    except OpeningGridError as error:
+                        raise RegionArithmeticError(str(error)) from error
+                    for grid in grids:
                         charts[grid].append(_Branch(source, branch))
     if len(symbolic) > limits.candidates or len(charts) + len(lines) > limits.domain_pieces:
         msg = "Symbolic opening domains exceed the region analysis limits."
@@ -210,7 +214,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[D
         for region in (r for cell in cells for r in _rank_grid(cell, participants, budget)):
             # The line solver already ranked every construction on these lines.
             # A line can cut diagonally through an unbounded plane or box.
-            holes = tuple(line for line in line_domains if not _disjoint(region.domain, line))
+            holes = tuple(line for line in line_domains if region.domain.intersection(line) is not None)
             if any(_on_line(region.domain, line) for line in holes):
                 continue
             if holes:
@@ -385,82 +389,6 @@ def _intersection(left: OpeningLine, right: OpeningLine) -> Opening | None:
     return None
 
 
-def _parameter_spans(parameter: ExpansionParameter) -> Iterator[tuple[int, int, int | None]]:
-    start, maximum = parameter.minimum, parameter.maximum
-    if start is None or parameter.maximum_kind == "unknown":
-        msg = f"Parameter {parameter.name} has an unknown bound."
-        raise RegionArithmeticError(msg)
-    if maximum == start:
-        yield start, 1, 0
-        return
-    if parameter.initial_steps is None or parameter.repeating_steps is None:
-        msg = f"Parameter {parameter.name} has an unknown layer progression."
-        raise RegionArithmeticError(msg)
-    for step in parameter.initial_steps:
-        if maximum is not None and start > maximum:
-            return
-        yield start, 1, 0
-        start += step
-    period = sum(parameter.repeating_steps)
-    for offset in (0, *accumulate(parameter.repeating_steps[:-1])):
-        first = start + offset
-        if maximum is None or first <= maximum:
-            yield first, period, None if maximum is None else (maximum - first) // period
-
-
-def _branch_grids(
-    parameters: tuple[ExpansionParameter, ...], branch: NormalizedBranch, limits: RegionLimits
-) -> Iterator[OpeningGrid]:
-    axes: list[Polynomial] = []
-    for axis in branch.opening:
-        if not isinstance(axis, Polynomial) or axis.degree > 1:
-            msg = "A symbolic opening grid requires affine opening expressions."
-            raise RegionArithmeticError(msg)
-        axes.append(axis)
-    spans = [tuple(_parameter_spans(parameter)) for parameter in parameters]
-    if prod(map(len, spans)) > limits.domain_pieces:
-        msg = "A parameter domain exceeds the grid count limit."
-        raise RegionLimitError(msg)
-    for domain in product(*spans):
-        initial = tuple(low for low, _, _ in domain)
-        base = tuple(axis.evaluate(initial) for axis in axes)
-        if any(value.denominator != 1 or value < 1 for value in base):
-            msg = "A symbolic opening grid must start at a positive integer opening."
-            raise RegionArithmeticError(msg)
-        w, h, d = (int(value) for value in base)
-        steps: list[OpeningStep] = []
-        for i, (_, increment, last) in enumerate(domain):
-            if last == 0:
-                continue
-            next_values = (*initial[:i], initial[i] + increment, *initial[i + 1 :])
-            displacement = tuple(axis.evaluate(next_values) - v for axis, v in zip(axes, base, strict=True))
-            if any(v.denominator != 1 or v < 0 for v in displacement):
-                msg = "Symbolic opening grid steps must be nonnegative integers."
-                raise RegionArithmeticError(msg)
-            a, b, c = map(int, displacement)
-            delta = (a, b, c)
-            if not any(delta) or any(x and y for step in steps for x, y in zip(step.delta, delta, strict=True)):
-                msg = "Two independent parameters vary the same opening coordinate."
-                raise RegionArithmeticError(msg)
-            steps.append(OpeningStep(delta=delta, last=last))
-        steps.sort(key=lambda step: next(i for i, d in enumerate(step.delta) if d))
-        yield OpeningGrid(origin=(w, h, d), steps=tuple(steps))
-
-
-def _disjoint(a: OpeningGrid, b: OpeningGrid) -> bool:
-    for i in range(3):
-        low, high = sorted((a, b), key=lambda g: g.origin[i])
-        lstep = next((s for s in low.steps if s.delta[i]), None)
-        hstep = next((s for s in high.steps if s.delta[i]), None)
-        difference = high.origin[i] - low.origin[i]
-        if difference and (lstep is None or (lstep.last is not None and lstep.delta[i] * lstep.last < difference)):
-            return True
-        divisor = gcd(lstep.delta[i] if lstep else 0, hstep.delta[i] if hstep else 0)
-        if divisor and difference % divisor:
-            return True
-    return False
-
-
 def _polynomial(formula: Formula) -> Polynomial:
     if isinstance(formula, Polynomial):
         return formula
@@ -521,7 +449,7 @@ def _partition_grids(
                 origin = anchor.indices(grid.origin, bounded=False)
                 if origin is not None:
                     aligned.append((origin, grid, pending.pop(grid)))
-        if any(not _disjoint(grid, other) for _, grid, _ in aligned for other in pending):
+        if any(grid.intersection(other) is not None for _, grid, _ in aligned for other in pending):
             msg = "Overlapping opening grids have incompatible steps or axes."
             raise RegionArithmeticError(msg)
         intervals: list[list[tuple[int, int | None]]] = []

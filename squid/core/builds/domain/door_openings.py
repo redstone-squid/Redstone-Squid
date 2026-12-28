@@ -1,21 +1,23 @@
 """What an expandable or tileable door is at one opening, and which openings it can be built at."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
-from itertools import product
+from itertools import islice, product
+from math import prod
 from typing import Self
 
 from squid.core.builds.domain.door_form import DoorScaling, TileableDoor
 from squid.core.builds.domain.expandable_size import AdjustableAxis, FixedAxis, OpeningAxis, read_axis
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion, PointConfiguration, PointStatus
-from squid.core.builds.domain.opening_filter import DoorOpeningFilter
-from squid.core.builds.domain.openings import Opening
+from squid.core.builds.domain.expansion_math import ExpressionError
+from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
+from squid.core.builds.domain.openings import Opening, OpeningGrid, OpeningGridError
 
-_SAMPLES = {1: 256, 2: 40}
-"""How many values of each parameter to try, by the number of parameters. Doors with more try `_FEWEST_SAMPLES`."""
-_FEWEST_SAMPLES = 12
+_MOST_GRIDS = 128
+_MOST_TRIED = 256
+"""How many openings to try when a door's formulas or conditions don't say directly which it supports."""
 _TIMINGS = (
     "opening_time",
     "visible_opening_time",
@@ -69,26 +71,85 @@ class DoorAtOpening:
         return cls(opening, supported=True, volume=smallest.volume, variant=label, **timings)
 
 
-@lru_cache(maxsize=2048)
-def sample_openings(formulas: DoorParameterization) -> tuple[Opening, ...]:
-    """Openings the door is known to support, from the smallest parameters up.
+@dataclass(frozen=True, slots=True)
+class SupportedOpenings:
+    """The openings an expandable door is known to support."""
 
-    A door that grows without limit has endless openings, so this stops after 256 for one that
-    grows one way, and after 40 along each for one that grows two ways.
-    """
-    expansion = NormalizedExpansion.from_source(formulas)
-    count = _SAMPLES.get(len(formulas.parameters), _FEWEST_SAMPLES)
-    ranges = [
-        range(parameter.minimum, parameter.minimum + count) if parameter.minimum is not None else range(0)
-        for parameter in formulas.parameters
-    ]
-    openings = (
-        opening
-        for values in product(*ranges)
-        for branch in expansion.branches
-        if (opening := branch.opening_at(expansion.source.parameters, values)) is not None
-    )
-    return tuple(dict.fromkeys(openings))
+    expansion: NormalizedExpansion
+    grids: tuple[OpeningGrid, ...]
+    """The door supports every opening in these."""
+    restricted: tuple[OpeningGrid, ...]
+    """The door supports only some openings in these, as when its formulas need `n` to be odd or above 7."""
+    tried: tuple[Opening, ...]
+    """The smallest openings of the variants that aren't in `grids`."""
+
+    @classmethod
+    @lru_cache(maxsize=2048)
+    def of(cls, formulas: DoorParameterization) -> Self:
+        expansion = NormalizedExpansion.from_source(NormalizedExpansion.from_source(formulas).settled())
+        parameters = expansion.source.parameters
+        grids: list[OpeningGrid] = []
+        restricted: list[OpeningGrid] = []
+        tried: list[Opening] = []
+        for branch in expansion.branches:
+            if branch.inverse is None or not branch.domain_valid or any(p.minimum is None for p in parameters):
+                continue
+            try:
+                found = branch.opening_grids(parameters, most=_MOST_GRIDS)
+            except OpeningGridError, ExpressionError:
+                # Formulas that map back from an opening have at most three parameters.
+                side = {1: _MOST_TRIED, 2: 40}.get(len(parameters), 12)
+                values = product(*(range(p.minimum or 0, (p.minimum or 0) + side) for p in parameters))
+                openings = (branch.opening_at(parameters, value) for value in values)
+                tried.extend(opening for opening in openings if opening is not None)
+                continue
+            (grids if branch.domain is None else restricted).extend(found)
+        result = cls(expansion, tuple(grids), tuple(restricted), tuple(tried))
+        nearby = (opening for grid in restricted for opening in result._among(grid, ANY_DOOR_OPENING))
+        return replace(result, tried=(*tried, *nearby))
+
+    def first(self, wanted: DoorOpeningFilter = ANY_DOOR_OPENING, *, flippable: bool = False) -> Opening | None:
+        """A small opening that `wanted` keeps, or None. With `flippable`, the door may lie on its side."""
+        matches = [opening for opening in self.tried if wanted.contains(opening, flippable=flippable)][:1]
+        for turned in (False, True) if flippable else (False,):
+            for grids, limited in ((self.grids, False), (self.restricted, True)):
+                for grid in grids:
+                    overlap = wanted.overlap(grid.flipped() if turned else grid)
+                    if overlap is None:
+                        continue
+                    own = overlap.flipped() if turned else overlap
+                    if not limited:
+                        matches.append(own.origin)
+                    else:
+                        matches.extend(islice(self._among(own, wanted, flippable=flippable), 1))
+        return min(matches, key=prod, default=None)
+
+    def around(self, opening: Opening) -> tuple[Opening, ...]:
+        """The closest smaller and larger openings to one the door doesn't support."""
+        pairs = [grid.around(opening) for grid in self.grids]
+        below = [*(pair[0] for pair in pairs), *self.tried]
+        above = [*(pair[1] for pair in pairs), *self.tried]
+        if not below:
+            return ()
+
+        def distance(other: Opening) -> int:
+            return sum(abs(a - b) for a, b in zip(opening, other, strict=True))
+
+        def fits(inner: Opening, outer: Opening) -> bool:
+            return all(a <= b for a, b in zip(inner, outer, strict=True))
+
+        smaller = min(below, key=lambda other: (not fits(other, opening), distance(other)))
+        larger = min(above, key=lambda other: (not fits(opening, other), distance(other)))
+        return tuple(dict.fromkeys((smaller, larger)))
+
+    def _among(self, grid: OpeningGrid, wanted: DoorOpeningFilter, *, flippable: bool = False) -> Iterator[Opening]:
+        """The supported openings that `wanted` keeps among the first few of `grid`."""
+        for opening in islice(grid.openings(), _MOST_TRIED):
+            if wanted.contains(opening, flippable=flippable) and any(
+                configuration.status is PointStatus.SUPPORTED
+                for configuration in self.expansion.evaluate(opening).configurations
+            ):
+                yield opening
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,13 +176,7 @@ class DoorFamily:
         chosen = wanted.chosen
         if chosen is not None and (at := DoorAtOpening.from_formulas(door.formulas, chosen, flippable=flippable)):
             return cls(build_id, at)
-        one_deep = all(branch.opening_depth in (None, "1") for branch in door.formulas.branches)
-        if chosen is not None and (one_deep or wanted.exact is not None):
-            return None
-        found = next(
-            (opening for opening in sample_openings(door.formulas) if wanted.contains(opening, flippable=flippable)),
-            None,
-        )
+        found = SupportedOpenings.of(door.formulas).first(wanted, flippable=flippable)
         if found is None:
             return None
         return cls(build_id, None if chosen is None else DoorAtOpening.from_formulas(door.formulas, found))
@@ -169,22 +224,11 @@ class OpeningCheck:
     @classmethod
     def of(cls, formulas: DoorParameterization, opening: Opening | None, *, example: Opening | None) -> Self:
         """Check `opening`, or without one the door's `example`, or else its smallest supported opening."""
-        supported = sample_openings(formulas)
+        supported = SupportedOpenings.of(formulas)
         if opening is None:
             shown = DoorAtOpening.from_formulas(formulas, example) if example is not None else None
-            opening = example if shown is not None else next(iter(supported), None)
+            opening = example if shown is not None else supported.first()
         if opening is None:
             return cls(None)
         at = DoorAtOpening.from_formulas(formulas, opening)
-        return cls(opening, at, () if at is not None else tuple(cls._around(opening, supported)))
-
-    @staticmethod
-    def _around(opening: Opening, supported: tuple[Opening, ...]) -> Iterator[Opening]:
-        def distance(other: Opening) -> int:
-            return sum(abs(a - b) for a, b in zip(opening, other, strict=True))
-
-        smaller = [other for other in supported if sum(other) < sum(opening)]
-        larger = [other for other in supported if sum(other) >= sum(opening)]
-        for side in (smaller, larger):
-            if side:
-                yield min(side, key=distance)
+        return cls(opening, at, () if at is not None else supported.around(opening))

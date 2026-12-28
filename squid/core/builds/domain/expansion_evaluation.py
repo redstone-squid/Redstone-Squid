@@ -6,10 +6,13 @@ and timing separately. It neither proves validity over an entire family nor
 publishes records. Alternative branches remain separate configurations.
 """
 
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 from functools import lru_cache
+from itertools import accumulate, product
+from math import prod
 
 from squid.core.builds.domain.expandable_size import ExpandableSize
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
@@ -27,6 +30,7 @@ from squid.core.builds.domain.expansion_math import (
     scale_formula,
 )
 from squid.core.builds.domain.expansion_titles import OpeningSample, OpeningTitle
+from squid.core.builds.domain.openings import OpeningGrid, OpeningGridError, OpeningStep
 
 _TIMING_METHODS = ("opening", "opening_visible", "closing", "closing_visible", "opening_reset", "closing_reset")
 _UNIT_SCALES = {"game_tick": 1, "redstone_tick": 2, "second": 20}
@@ -96,6 +100,24 @@ class NormalizedBranch:
         if any(side.denominator != 1 or side < 1 for side in (width, height, depth)):
             return None
         return width.numerator, height.numerator, depth.numerator
+
+    def opening_grids(self, parameters: tuple[ExpansionParameter, ...], *, most: int) -> tuple[OpeningGrid, ...]:
+        """The openings `parameters` give, before `domain` narrows them.
+
+        Raise `OpeningGridError` when they don't form grids, as when two parameters change one side
+        or a limit isn't known, and `ExpressionError` when they need more than `most` grids.
+        """
+        axes: list[Polynomial] = []
+        for axis in self.opening:
+            if not isinstance(axis, Polynomial) or axis.degree > 1:
+                msg = "A symbolic opening grid requires affine opening expressions."
+                raise OpeningGridError(msg)
+            axes.append(axis)
+        spans = [tuple(_parameter_spans(parameter)) for parameter in parameters]
+        if prod(map(len, spans)) > most:
+            msg = "A parameter domain exceeds the grid count limit."
+            raise ExpressionError(msg)
+        return tuple(grid for domain in product(*spans) if (grid := _opening_grid(axes, domain)) is not None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -430,6 +452,65 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
         tuple(tuple(slots) for slots in variants.values()),
         tuple(diagnostics),
     )
+
+
+def _parameter_spans(parameter: ExpansionParameter) -> Iterator[tuple[int, int, int | None]]:
+    """A parameter's values as progressions: the first value, the increment, and how often it repeats."""
+    start, maximum = parameter.minimum, parameter.maximum
+    if start is None or parameter.maximum_kind == "unknown":
+        msg = f"Parameter {parameter.name} has an unknown bound."
+        raise OpeningGridError(msg)
+    if maximum == start:
+        yield start, 1, 0
+        return
+    if parameter.initial_steps is None or parameter.repeating_steps is None:
+        msg = f"Parameter {parameter.name} has an unknown layer progression."
+        raise OpeningGridError(msg)
+    for step in parameter.initial_steps:
+        if maximum is not None and start > maximum:
+            return
+        yield start, 1, 0
+        start += step
+    period = sum(parameter.repeating_steps)
+    for offset in (0, *accumulate(parameter.repeating_steps[:-1])):
+        first = start + offset
+        if maximum is None or first <= maximum:
+            yield first, period, None if maximum is None else (maximum - first) // period
+
+
+def _opening_grid(axes: Sequence[Polynomial], domain: Sequence[tuple[int, int, int | None]]) -> OpeningGrid | None:
+    """The openings one progression per parameter gives, or None when none has every side at least 1."""
+    initial = tuple(low for low, _, _ in domain)
+    base = tuple(axis.evaluate(initial) for axis in axes)
+    if any(value.denominator != 1 for value in base):
+        msg = "A symbolic opening grid must start at a whole opening."
+        raise OpeningGridError(msg)
+    origin = [int(value) for value in base]
+    steps: list[OpeningStep] = []
+    for i, (_, increment, last) in enumerate(domain):
+        if last == 0:
+            continue
+        next_values = (*initial[:i], initial[i] + increment, *initial[i + 1 :])
+        displacement = tuple(axis.evaluate(next_values) - v for axis, v in zip(axes, base, strict=True))
+        if any(v.denominator != 1 or v < 0 for v in displacement):
+            msg = "Symbolic opening grid steps must be nonnegative integers."
+            raise OpeningGridError(msg)
+        a, b, c = map(int, displacement)
+        delta = (a, b, c)
+        if not any(delta) or any(x and y for step in steps for x, y in zip(step.delta, delta, strict=True)):
+            msg = "Two independent parameters vary the same opening coordinate."
+            raise OpeningGridError(msg)
+        # A parameter that starts at 0 can start with a side of 0, which is no opening.
+        skipped = max(0, *(-((side - 1) // moved) for side, moved in zip(origin, delta, strict=True) if moved))
+        if last is not None and skipped > last:
+            return None
+        origin = [side + skipped * moved for side, moved in zip(origin, delta, strict=True)]
+        if last is None or skipped < last:
+            steps.append(OpeningStep(delta=delta, last=None if last is None else last - skipped))
+    if min(origin) < 1:
+        return None
+    steps.sort(key=lambda step: next(i for i, moved in enumerate(step.delta) if moved))
+    return OpeningGrid(origin=(origin[0], origin[1], origin[2]), steps=tuple(steps))
 
 
 def _contains(parameter: ExpansionParameter, value: int) -> bool | None:

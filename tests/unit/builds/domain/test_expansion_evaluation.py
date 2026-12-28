@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningCheck
+from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningCheck, SupportedOpenings
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -15,6 +15,8 @@ from squid.core.builds.domain.expansion_evaluation import (
     NormalizedExpansion,
     PointStatus,
 )
+from squid.core.builds.domain.opening_filter import DoorOpeningFilter
+from squid.core.builds.domain.openings import Opening
 from squid.core.records.domain import Candidate, TimingVariant, resolve_fastest, resolve_smallest
 
 
@@ -44,6 +46,68 @@ def test_an_opening_check_starts_at_a_supported_opening_and_names_the_nearest() 
     assert OpeningCheck.of(door, None, example=(8, 3, 1)).opening == (3, 3, 1)
     assert OpeningCheck.of(door, (6, 3, 1), example=None).nearest == ((5, 3, 1), (7, 3, 1))
     assert OpeningCheck.of(door, (20, 3, 1), example=None).nearest == ((9, 3, 1),)
+    endless = family((parameter("n", minimum=3, repeating_steps=[2]),))
+    assert OpeningCheck.of(endless, (5000, 4, 1), example=None).nearest == ((4999, 3, 1), (5001, 3, 1))
+
+
+@given(
+    axes=st.tuples(*[st.sampled_from(("a", "b", "a+1", "2*a+1", "3*b+2", "a+b", "3", "7"))] * 2),
+    minimum=st.integers(0, 4),
+    steps=st.lists(st.integers(1, 3), min_size=1, max_size=2),
+    limit=st.sampled_from((None, 9)),
+    domain=st.sampled_from((None, "a > 2")),
+    expression=st.sampled_from(
+        (
+            "wide",
+            "tall",
+            "square",
+            "nxn",
+            "nx(n+1)",
+            "(2n+1)x(3n+2)",
+            "6+x4+",
+            "5-7x3",
+            "7x3",
+            "4+x4+, square",
+            "nx(2n), tall",
+        )
+    ),
+    flippable=st.booleans(),
+)
+def test_an_opening_filter_finds_the_doors_a_search_would(
+    axes: tuple[str, str],
+    minimum: int,
+    steps: list[int],
+    limit: int | None,
+    domain: str | None,
+    expression: str,
+    flippable: bool,
+) -> None:
+    limits = {"maximum": limit, "maximum_kind": "unbounded" if limit is None else "finite", "repeating_steps": steps}
+    names = sorted({name for name in "ab" if any(name in axis for axis in (*axes, domain or ""))})
+    door = family(
+        tuple(parameter(name, minimum=minimum, **limits) for name in names),
+        opening_width=axes[0],
+        opening_height=axes[1],
+        domain=domain,
+    )
+    wanted = DoorOpeningFilter.parse(expression)
+
+    def supports(opening: Opening) -> bool:
+        at = DoorAtOpening.from_formulas(door, opening)
+        return at is not None and at.supported
+
+    sides = range(1, 25)
+    expected = any(
+        wanted.contains((width, height, 1), flippable=flippable) and supports((width, height, 1))
+        for width in sides
+        for height in sides
+    )
+    found = SupportedOpenings.of(door).first(wanted, flippable=flippable)
+    if found is None:
+        assert not expected
+    else:
+        assert supports(found)
+        assert wanted.contains(found, flippable=flippable)
 
 
 @pytest.mark.parametrize(

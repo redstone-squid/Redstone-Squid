@@ -140,6 +140,32 @@ class DoorOpeningFilter:
         width, height, depth = opening
         return self._contains(opening) or (flippable and self._contains((height, width, depth)))
 
+    def overlap(self, grid: OpeningGrid) -> OpeningGrid | None:
+        """`grid` without openings before or beside the ones that match, or None when none match.
+
+        The result starts at an opening that matches. With `wide` or `tall`, later ones may not.
+        """
+        found = grid if self.grid is None else grid.intersection(self.grid)
+        for condition in self.conditions:
+            if found is None:
+                return None
+            # Every condition is an `OpeningShape`, the sign of width minus height.
+            if condition.sign == 0:
+                found = found.intersection(_SQUARES)
+                continue
+            width, height, _ = found.origin
+            ahead = condition.sign * (width - height)
+            if ahead > 0:
+                continue
+            # Steps never share a side, so at most one of them moves towards the shape.
+            slopes = [condition.sign * (step.delta[0] - step.delta[1]) for step in found.steps]
+            index = next((i for i, slope in enumerate(slopes) if slope > 0), None)
+            if index is None:
+                return None
+            needed, last = -ahead // slopes[index] + 1, found.steps[index].last
+            found = found.slice(index, needed, last) if last is None or needed <= last else None
+        return found if found is not None and self._contains(found.origin) else None
+
     def _contains(self, opening: Opening) -> bool:
         return (self.grid is None or self.grid.contains(opening)) and all(
             condition.contains(opening) for condition in self.conditions
@@ -147,6 +173,10 @@ class DoorOpeningFilter:
 
 
 ANY_DOOR_OPENING = DoorOpeningFilter()
+
+_SQUARES = OpeningGrid(
+    origin=(1, 1, 1), steps=(OpeningStep(delta=(1, 1, 0), last=None), OpeningStep(delta=(0, 0, 1), last=None))
+)
 
 
 def _invalid(message: str) -> ValidationError:
