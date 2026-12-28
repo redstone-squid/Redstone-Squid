@@ -241,8 +241,8 @@ class OperationalInspector(ui.Component):
             status = "Mounted, hidden from the delivered message."
         elif self.control and self.control not in selected.controls:
             status = "This control is absent from the current delivery."
-        outcome = next((op for op in capture.activity if op.kind in {"delivery", "refresh", "send"}), None)
-        if outcome and outcome.outcome == "failed":
+        outcome = next((op for op in capture.activity if op.delivery in {"written", "failed"}), None)
+        if outcome and outcome.delivery == "failed":
             status = f"Delivery failed. Last successful generation · {capture.generation}."
         facts: list[ui.TextLike] = []
         if self.view == "State":
@@ -258,7 +258,7 @@ class OperationalInspector(ui.Component):
             )
         elif self.view == "Activity":
             facts.extend(selected.redraw)
-            facts.extend(f"{op.name} · {op.outcome} · {op.milliseconds:g} ms" for op in operations)
+            facts.extend(f"{op.name} · {op.delivery or op.outcome} · {op.milliseconds:g} ms" for op in operations)
             if not operations:
                 facts.append("No operations recorded for this selection.")
         elif self.view == "Performance":
@@ -286,7 +286,7 @@ class OperationalInspector(ui.Component):
         return (
             ui.heading(heading),
             ui.status(
-                status, tone=ui.Tone.WARNING if outcome and outcome.outcome == "failed" else inspection.condition.tone
+                status, tone=ui.Tone.WARNING if outcome and outcome.delivery == "failed" else inspection.condition.tone
             ),
             ui.bullets(*facts, key="facts", group_size=PAGE_SIZE),
             ui.choices(

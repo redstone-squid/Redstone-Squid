@@ -37,6 +37,7 @@ class Operation:
     milliseconds: float
     spans: list[tuple[str, float]]
     writes: int
+    delivery: str | None
 
     @classmethod
     def recent(cls, snapshot: RuntimeSnapshot, root_id: str) -> list[Self]:
@@ -51,10 +52,11 @@ class Operation:
                 str(trace.trace_id),
                 trace.name,
                 trace.operation.value,
-                trace.result.presentation or trace.result.status,
+                trace.result.dispatch.disposition if trace.result.dispatch else trace.result.status,
                 round(trace.duration * 1000, 2),
                 [(span.name, round(span.duration * 1000, 2)) for span in trace.spans[:40]],
                 sum(span.name == "discord_write" for span in trace.spans),
+                trace.result.dispatch.presentation if trace.result.dispatch else trace.result.presentation,
             )
             for trace in sorted(traces.values(), key=lambda t: t.started, reverse=True)[:30]
         ]

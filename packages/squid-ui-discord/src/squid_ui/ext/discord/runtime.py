@@ -348,6 +348,9 @@ def install[ClientT: discord.Client](
         raise ValueError(message)
     scheduler = MessageRootScheduler(bus, profiler=profiler)
     defaults = defaults.replace(scheduler=scheduler)
+    # Screens without live updates drop the scheduler but still need dispatch traces.
+    if defaults.profiler is None and profiler is not None:
+        defaults = defaults.replace(profiler=profiler)
     sessions = SessionManager(defaults=defaults)
     challenges = ChallengeRunner()
     # The knot install exists to tie: the presenter needs the registry and the runner, and
