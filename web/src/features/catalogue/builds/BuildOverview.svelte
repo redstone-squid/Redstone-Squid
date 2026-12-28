@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { BuildDetail, OpeningCheck } from "@/generated/types.gen";
+  import type { BuildDetail } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
@@ -10,7 +10,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildMedia from "./BuildMedia.svelte";
   import { exampleCaption } from "./door-sizes";
-  import DoorSizes from "./DoorSizes.svelte";
+  import SupportedSizes from "./SupportedSizes.svelte";
   import { buildSize, buildVolume, catalogueVolume, openingFormula } from "./presentation";
   import { measurement, timing, type Measurement } from "@/features/catalogue/measurements";
   import { officialTagLink } from "@/features/catalogue/links";
@@ -28,11 +28,11 @@
     media?: Snippet;
     intro?: Snippet;
     measurements?: Measurement[];
-    /** The door at the opening its page was asked for. */
-    check?: OpeningCheck;
+    /** Replaces the plain sizes of an expandable door, such as with hydrated ones. */
+    sizes?: Snippet;
     children?: Snippet;
   };
-  let { build, media, intro, measurements = [], check, children }: Props = $props();
+  let { build, media, intro, measurements = [], sizes, children }: Props = $props();
   const details = $derived(build.details);
   // Keys match record metric keys, so a record's measurement replaces the build's own.
   const timings = $derived.by(() => {
@@ -216,7 +216,7 @@
       <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
     {/if}
     {#if build.scaling != null && "variants" in build.scaling}
-      <DoorSizes {build} scaling={build.scaling} {check} />
+      {#if sizes}{@render sizes()}{:else}<SupportedSizes {build} scaling={build.scaling} />{/if}
     {/if}
     {#if tileFacts.length > 0}
       <Layout pattern="stack" gap="xs">

@@ -51,6 +51,7 @@ import type {
   SavedFilterDetail,
   HeldRegion,
   OpeningRecord,
+  OpeningCheck,
   OpeningRecordDetail,
   OpeningRecords,
 } from "@/generated/types.gen";
@@ -346,6 +347,7 @@ const fastestDoorRecord: RecordView = {
   metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
 };
 /** A 7×3 door's record, which Squid starts keeping once somebody follows it. */
+const EXPANDABLE_BUILD_ID = 40;
 const SAVED_OPENING_ID = 77;
 
 function openingRecord(width: number, volume: number, height = 3): OpeningRecord {
@@ -1620,6 +1622,22 @@ async function routeRequest(request: Request): Promise<Response> {
             },
     } satisfies BuildDetail);
   if (url.pathname === "/v1/builds/2") return json(schematicDetail);
+  // A 3 high door that grows from 2 wide.
+  if (url.pathname === `/v1/builds/${EXPANDABLE_BUILD_ID}`) {
+    const [holder] = openingRecord(5, 50).holders;
+    return json({ ...detail, ...holder, id: EXPANDABLE_BUILD_ID } satisfies BuildDetail);
+  }
+  if (url.pathname === `/v1/builds/${EXPANDABLE_BUILD_ID}/opening`) {
+    const [width = 5, height = 3, depth = 1] = (url.searchParams.get("opening") ?? "5x3x1")
+      .split("x")
+      .map(Number);
+    const opening: [number, number, number] = [width, height, depth];
+    return json(
+      (width >= 2 && height === 3 && depth === 1
+        ? { opening, at: { opening, supported: true, volume: 10 * width, opening_time: 12 } }
+        : { opening, at: null, nearest: [[Math.max(width, 2), 3, 1]] }) satisfies OpeningCheck,
+    );
+  }
   if (url.pathname === "/v1/builds/3") return json({ ...detail, ...builds[2] });
   if (url.pathname === "/v1/builds/1/schematics/sharing") return json([]);
   if (url.pathname === "/v1/builds/1/schematics") {

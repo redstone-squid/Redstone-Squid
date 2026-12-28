@@ -5,6 +5,8 @@ import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import DoorSizes from "@/features/catalogue/builds/DoorSizes.svelte";
+import SupportedSizes from "@/features/catalogue/builds/SupportedSizes.svelte";
 import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
 import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
@@ -84,7 +86,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
   image={buildShareImage(build)}
 >
   <Layout pattern="stack" gap="xl">
-    <BuildDetail {build} {check} schematicUrl={downloadUrl} {collectionHref}>
+    <BuildDetail {build} schematicUrl={downloadUrl} {collectionHref}>
       {favourite === null ? (
         <FavouriteToggle
           slot="favourite"
@@ -113,6 +115,20 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
           preview: build.preview,
         }}
       />
+      {build.scaling &&
+        "variants" in build.scaling &&
+        (check ? (
+          <DoorSizes
+            slot="sizes"
+            client:visible
+            build={{ id, catalogue_name: build.catalogue_name }}
+            scaling={build.scaling}
+            {check}
+            apiBaseUrl={api}
+          />
+        ) : (
+          <SupportedSizes slot="sizes" {build} scaling={build.scaling} />
+        ))}
       <BuildVersions
         slot="versions"
         {build}

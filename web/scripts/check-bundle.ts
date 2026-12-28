@@ -227,6 +227,13 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
+    // An expandable door's sizes on its build page, measured as they are typed.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/builds/DoorSizes.svelte"],
+    label: "Door sizes",
+    ...interactiveBudget,
+  },
+  {
     // The menus under a record's title that open it at another size, pattern or restriction.
     entries: [],
     deferredEntries: ["src/features/catalogue/records/RecordVariants.svelte"],
