@@ -350,7 +350,7 @@ class PostgresSearchBackend(SearchBackend):
             .join(SearchDocument.content)
             .where(SearchDocument.id == any_(candidates), compile_query(spans.query, expansion))
             .order_by(SearchDocument.normalized_title, SearchDocument.id)
-            .limit(_CANDIDATE_LIMIT)
+            .limit(_FAMILY_POOL if request.collapse_variants else _CANDIDATE_LIMIT)
         )
         if spans.opening is not None:
             statement = statement.where(_span_includes(spans.opening))
