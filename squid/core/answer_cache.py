@@ -22,13 +22,13 @@ class AnswerStore(Protocol):
 
     async def get(self, key: str) -> bytes | None: ...
 
-    async def set(self, key: str, value: bytes, *, ttl_seconds: int) -> None: ...
-
-    async def claim(self, key: str, *, ttl_seconds: int) -> bool:
-        """Take `key` unless another process holds it."""
+    async def set(self, key: str, value: bytes, *, ttl_seconds: int, claim: str | None = None) -> bool:
+        """Publish and consume the refresh claim, returning False if ownership was lost."""
         ...
 
-    async def release(self, key: str) -> None: ...
+    async def claim(self, key: str, *, ttl_seconds: int) -> str | None:
+        """Reserve a refresh and return its token, or None if another process owns it."""
+        ...
 
 
 class AnswerSharing:
@@ -133,11 +133,15 @@ class AnswerCache[ValueT]:
                 answer = shared
         return answer if answer is not None and answer.age < self._keep_seconds else None
 
-    async def _load(self, key: Hashable, load: Callable[[], Awaitable[ValueT]], revision: str) -> _Answer[ValueT]:
+    async def _load(
+        self, key: Hashable, load: Callable[[], Awaitable[ValueT]], revision: str, *, claim: str | None = None
+    ) -> _Answer[ValueT]:
         answer = _Answer(await load(), revision, time.time())
-        self._remember(key, answer)
-        if self._sharing.store is not None:
-            await self._sharing.store.set(self._stored_key(key), self._pack(answer), ttl_seconds=self._keep_seconds)
+        store = self._sharing.store
+        if store is None or await store.set(
+            self._stored_key(key), self._pack(answer), ttl_seconds=self._keep_seconds, claim=claim
+        ):
+            self._remember(key, answer)
         return answer
 
     def _refresh_later(self, key: Hashable, load: Callable[[], Awaitable[ValueT]], revision: str) -> None:
@@ -158,13 +162,13 @@ class AnswerCache[ValueT]:
                 if answer is not None and answer.is_current(revision, self._ttl_seconds):
                     return
                 store = self._sharing.store
-                claim = f"{self._stored_key(key)}:refresh"
-                if store is not None and not await store.claim(claim, ttl_seconds=_CLAIM_SECONDS):
-                    return
-                # A failed load keeps its claim, which spaces out the retries.
-                await self._load(key, load, revision)
+                claim = None
                 if store is not None:
-                    await store.release(claim)
+                    claim = await store.claim(self._stored_key(key), ttl_seconds=_CLAIM_SECONDS)
+                    if claim is None:
+                        return
+                # A failed load keeps its claim, which spaces out the retries.
+                await self._load(key, load, revision, claim=claim)
         finally:
             self._refreshing.discard(key)
 

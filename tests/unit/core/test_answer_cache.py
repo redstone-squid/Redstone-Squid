@@ -1,7 +1,7 @@
-import asyncio
 from collections.abc import Coroutine
 from typing import Any
 
+import anyio
 from pydantic import TypeAdapter
 
 from squid.core.answer_cache import AnswerCache, AnswerSharing
@@ -10,18 +10,22 @@ from squid.core.answer_cache import AnswerCache, AnswerSharing
 class MemoryStore:
     def __init__(self) -> None:
         self.values: dict[str, bytes] = {}
+        self.claims: set[str] = set()
 
     async def get(self, key: str) -> bytes | None:
         return self.values.get(key)
 
-    async def set(self, key: str, value: bytes, *, ttl_seconds: int) -> None:
+    async def set(self, key: str, value: bytes, *, ttl_seconds: int, claim: str | None = None) -> bool:
+        if claim is not None:
+            self.claims.remove(key)
         self.values[key] = value
+        return True
 
-    async def claim(self, key: str, *, ttl_seconds: int) -> bool:
-        return self.values.setdefault(key, b"") == b""
-
-    async def release(self, key: str) -> None:
-        self.values.pop(key, None)
+    async def claim(self, key: str, *, ttl_seconds: int) -> str | None:
+        if key in self.claims:
+            return None
+        self.claims.add(key)
+        return "token"
 
 
 async def test_processes_share_answers_and_serve_outdated_ones_while_refreshing() -> None:
@@ -37,11 +41,17 @@ async def test_processes_share_answers_and_serve_outdated_ones_while_refreshing(
 
     async def load() -> tuple[int, ...]:
         nonlocal loads
+        await anyio.sleep(0)
         loads += 1
         return (loads,)
 
     # Concurrent callers wait for one load, which the other process then reads.
-    assert await asyncio.gather(first.get("a", load), first.get("a", load)) == [(1,), (1,)]
+    async def read() -> None:
+        assert await first.get("a", load) == (1,)
+
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(read)
+        tasks.start_soon(read)
     assert await second.get("a", load) == (1,)
     assert jobs == []
 
