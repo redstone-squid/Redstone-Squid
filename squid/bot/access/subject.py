@@ -156,20 +156,21 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     async def reload(self) -> None:
         actor = await self._access.actor()
         admin = self._access.bot.application_for(actor).permission_admin
-        self._revision = await admin.revision()
-        self._inspected = (
+        revision = await admin.revision()
+        inspected = (
             self._target_chosen
             and PERM_SUBJECT_INSPECT in self.grants
             and await self.grants.allows(PERM_SUBJECT_INSPECT)
         )
-        if self._inspected:
+        if inspected:
             await self._inspect(admin, actor.linked_account_id)
+        # Set last: after a failed reload, saves must still expect the revision on screen.
+        self._revision, self._inspected = revision, inspected
 
     async def _inspect(self, admin: PermissionAdministrationService, viewer_account_id: int | None) -> None:
         """Load the subject's effective privileges, direct rules and bot roles."""
         access = self._access
         guild = access.guild
-        self._problem = None
         if guild is None and access.guild_id is not None:
             self._problem = tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")
             return
@@ -217,6 +218,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         )
         if viewer_account_id is not None:
             authors[viewer_account_id] = tr(t"access-you = you")
+        self._problem = None
         self._decisions = decisions
         self._allowed_count = len(allowed)
         self._authors = authors

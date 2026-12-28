@@ -89,9 +89,12 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def reload(self) -> None:
         admin = await self.access.admin()
-        self.revision = await admin.revision()
-        self.rank = (await admin.resolve_actor()).require_permission_rank()
-        self.roles = await self.access.roles_in_guild(admin)
+        revision = await admin.revision()
+        rank = (await admin.resolve_actor()).require_permission_rank()
+        roles = await self.access.roles_in_guild(admin)
+        # A failed reload keeps the old roles on screen. Keep their revision too, or a save
+        # would pass its conflict check and overwrite a change the viewer never saw.
+        self.revision, self.rank, self.roles = revision, rank, roles
         self._browser.session.update(ui.sources.ListSource(self.roles, fixed_groups=True))
         for workspace in self._workspaces.values():
             workspace.reload(admin)
