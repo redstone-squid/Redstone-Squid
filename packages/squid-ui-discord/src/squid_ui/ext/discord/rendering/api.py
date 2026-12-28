@@ -69,7 +69,7 @@ def render_static[ProfileT: DiscordPyAdapter = DiscordPy27Adapter](
     A Component is rendered once, without starting its reactive lifecycle. Use routed
     controls for interactions; local callbacks require a mounted frontend.
     """
-    document = render_static_document(nodes, options.get("localization", NEUTRAL))
+    document = render_static_document(nodes, options)
     return render_message(document, target=target, **options).payload
 
 

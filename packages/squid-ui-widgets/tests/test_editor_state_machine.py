@@ -207,7 +207,7 @@ def test_nested_machine_keeps_document_assets_and_key_in_both_drivers(monkeypatc
     editing = editor.transition(editor.initial_state, "edit:links")
 
     for result in (
-        render_static_document(editor.build_component(initial=editing), ui.text.NEUTRAL),
+        render_static_document(editor.build_component(initial=editing), {}),
         widgets.RouteDriver(lambda _request: RouteRef("route")).render(editor, editing),
     ):
         document = ui.Document.of(result)

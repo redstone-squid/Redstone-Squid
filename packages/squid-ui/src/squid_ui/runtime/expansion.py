@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from types import MappingProxyType
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from squid_reactivity import capture_reads
 from squid_reactivity.resources import (
@@ -20,7 +20,7 @@ from squid_reactivity.resources import (
 )
 from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
-from squid_ui import chrome
+from squid_ui import chrome, nav
 from squid_ui._context import render_context
 from squid_ui._placements import ancestors, placement_depth
 from squid_ui.authoring.semantic import (
@@ -34,7 +34,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.content.assets import Asset
-from squid_ui.content.text import Localization, current_localization, localization_scope
+from squid_ui.content.text import NEUTRAL, Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
@@ -49,6 +49,9 @@ from squid_ui.runtime.tree import (
     _ExpandedSubtree,
 )
 from squid_ui.target_types import RenderTarget
+
+if TYPE_CHECKING:
+    from squid_ui.planning.request import StaticPlanOptions
 
 
 def _document[RenderTargetT: RenderTarget, ContextT = object](
@@ -96,16 +99,23 @@ class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
 
 
 def render_static_document[RenderTargetT: RenderTarget, ContextT](
-    content: DocumentLike[RenderTargetT, ContextT], localization: Localization
+    content: DocumentLike[RenderTargetT, ContextT], options: StaticPlanOptions
 ) -> Document[RenderTargetT, ContextT]:
-    """Resolve inline components in a single render without starting a lifecycle."""
+    """Render once with the planner's labels, language and navigation, without mounting."""
+    localization = options.get("localization", NEUTRAL)
+    navigation = options.get("nav")
+    context: dict[ContextKey[Any], object] = {
+        chrome.current: options.get("chrome", chrome.default),
+        chrome.localization: localization,
+        nav.factory: nav.auto if navigation is None else navigation,
+    }
     plugins = None
     if isinstance(content, Component):
         content._seal_ownership()
         plugins = content._plugins
     with (
         localization_scope(localization),
-        render_context({chrome.localization: localization}, plugins) as frame,
+        render_context(context, plugins) as frame,
         read_only(),
     ):
         own = Document.of(content.render() if isinstance(content, Component) else content)
