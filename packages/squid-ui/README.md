@@ -194,8 +194,36 @@ Build children during setup and put slow work in loading, not in constructors.
 - `@ui.resource(pending=ui.resources.PendingMode.ATOMIC)` is for data that changes while the
   instance lives. Its loader's reactive reads are dependencies, and `invalidate()` forces a reload.
   Renders wait for the first value, then keep the last one while reloading.
-- A default `@ui.resource` exposes `Pending`, `Ready` or `Failed`. Use it for optional
-  enrichment that the render can do without.
+- A default `@ui.resource` can render one region while the rest of the screen
+  stays available. Its `.status` exposes `Pending`, `Ready` or `Failed` for custom flows.
+
+```python
+@ui.resource
+async def results(self) -> list[Build]:
+    return await self.search(self.query)
+
+def render(self):
+    return ui.stack(
+        self.search_controls(),
+        self.results.render(
+            self.result_list,
+            loading=ui.status("Searching…"),
+            error="Could not load results.",
+            keep_previous=False,
+        ),
+    )
+```
+
+Omit the callback when the loader returns a layout node. Indicators appear
+after 0.2 seconds by default. Set `delay=0` for immediate feedback. Keep a
+heading or controls outside the region to give the frontend something to
+deliver while it loads. An otherwise empty screen waits for its resources.
+
+By default, the previous result stays visible through refresh and failure.
+Pass `refreshing=` to show a delayed update notice. Set `keep_previous=False`
+when the old actions would refer to a different selection. A text error
+includes Retry. For a custom error, pass a callback accepting
+`ui.resources.Failure` and bind its `retry` handler to an action.
 
 `ui.ErrorBoundary(child, fallback)` contains failures below it. When `on_load` or `render`
 raises anywhere under the child, the boundary logs the error, keeps it in `boundary.error`,

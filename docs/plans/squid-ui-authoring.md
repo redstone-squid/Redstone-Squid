@@ -71,25 +71,20 @@ Drafts save each change immediately. Saved builds already have a review step.
 Both reuse the same modal grouping without adding another save or review
 step through [Editor or Wizard](squid-ui-composition.md).
 
-## Follow-ups in order
+## Progressive loading
 
-Use the [shared inspectors](squid-ui-devtools.md) to compare these experiments.
-The [preview walkthrough](../bot-screens.md#build-and-preview-a-screen)
-shows how to follow a control across deliveries and replay the same steps.
+The [record preview](../../squid/bot/submission/ui/impact.py) uses
+[`resource.render()`](../../packages/squid-ui/README.md#loading-failures-and-slow-loads)
+to keep the previous comparison visible during refresh.
+[Grouped search](../../squid/bot/catalogue/search/results.py) clears the
+previous card when the reader selects another holder.
 
-### Make progressive loading convenient
+Run `just dev-bot ImpactScreen` and open [DevTools](squid-ui-devtools.md).
+Under **Scenario**, set the delay to 800 ms and enable **Fail first lookup**.
+Retry should replace the error with the records. Replay with a zero delay
+to check that the loading indicator never appears.
 
-Try composing resources, Suspense and ErrorBoundary in a catalogue region.
-Show the first loading indicator only after a delay. Keep previous results
-visible during refresh, retire superseded reads and offer a local retry on
-failure. Keep unrelated controls usable when their bindings remain valid.
-
-Use the [page-loading benchmarks](../../scripts/benchmarks/page_loading.md)
-to compare time to usable results and message writes for fast and slow
-reads. A fast read should avoid a loading flash. A late result must never
-replace a newer selection.
-
-### Reconcile stateful children by key
+## Next experiment · Reconcile stateful children by key
 
 Try a parent that declares one editor per file during render. Let the
 runtime reuse a child by parent, component type and stable file ID. Define
