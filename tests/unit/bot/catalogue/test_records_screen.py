@@ -122,9 +122,6 @@ def make_screen(*, inspect: bool = True, rebuild: bool = True) -> ScreenHarness:
 async def test_records_use_tabs_and_browsers_for_diagnostics() -> None:
     screen = make_screen().screen
 
-    assert screen._gaps is not None
-    assert screen._titles is not None
-    assert screen._tabs is not None
     assert {"Missing evidence", "Unrecognised titles", "Recompute"} <= set(labels(render_tree(screen._tabs)))
 
 
@@ -132,9 +129,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
     harness = make_screen()
     screen = harness.screen
     screen._restrictions = (Suggestion("7", "Flush"),)
-    screen._build_tabs()
     responder = RecordingResponder()
-    assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
 
     root = make_layout_bot().ui.mount(screen, access=Owner(7), timeout=300)
@@ -160,7 +155,6 @@ async def test_lookup_requests_a_structured_opening() -> None:
 async def test_rebuild_includes_every_record_kind() -> None:
     harness = make_screen()
     screen = harness.screen
-    assert screen._tabs is not None
     await press(screen._tabs, "records-tabs.maintenance")
 
     context = ActingContext.direct(UserActor(discord_user_id=10))
@@ -198,7 +192,7 @@ async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working
         await ui.press("records-tabs.maintenance")
         assert ui.is_visible("rebuild")
         await ui.press("records-tabs.gaps")
-        await ui.press("diagnostics-retry")
+        await ui.press("gaps-retry")
         assert "## Records missing evidence" in ui.texts()
 
 

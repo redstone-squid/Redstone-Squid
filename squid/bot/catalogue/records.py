@@ -1,6 +1,6 @@
 """Inspect record diagnostics, queue recomputation, and request exact categories."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from functools import partial
 from typing import Any, Literal, override
 
@@ -25,6 +25,8 @@ from squid_ui.ext.discord import ActionEvent, PressEvent, ResponseSpec, ScopeKin
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 _QUEUED_NOTICE = tr(t"records-recompute-queued = Queued the record for recomputation.")
+_LOADING = ui.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
+_FAILED = tr(t"records-diagnostics-failed = Could not load these diagnostics.")
 
 
 class RecordsScreen(Screen[None, Any, RedstoneSquid]):
@@ -45,11 +47,6 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
     )
 
     _restrictions: tuple[Suggestion, ...] = ui.state(())
-    _gaps: AppNode | None = ui.state(None, opaque=True)
-    _titles: AppNode | None = ui.state(None, opaque=True)
-    _tabs: widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, AppRequest] | None = ui.state(
-        None, opaque=True
-    )
 
     def __init__(
         self,
@@ -61,36 +58,9 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         self.grants = grants
         self.open_build: BuildOpener = open_build
         """A host that already shows builds can open them in place."""
-        self._reload_diagnostics()
-
-    def _reload_diagnostics(self) -> None:
-        """Place fresh diagnostics lists, which load after the rest of the screen is shown."""
-        if RECORD_ENTRY_INSPECT in self.grants:
-            self._gaps = self._diagnostics_tab(self._gap_browser)
-            self._titles = self._diagnostics_tab(self._title_browser)
-        self._build_tabs()
-
-    @staticmethod
-    def _diagnostics_tab(load: Callable[[], Awaitable[AppNode]]) -> AppNode:
-        """A list that loads after the rest of the screen is shown and offers Retry if loading fails."""
-        loading = ui.status(tr(t"records-diagnostics-loading = Loading record diagnostics."))
-        return ui.ErrorBoundary(ui.Suspense.load(load, loading), RecordsScreen._diagnostics_failed)
-
-    @staticmethod
-    def _diagnostics_failed(boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest]) -> AppNode:
-        return ui.stack(
-            ui.status(tr(t"records-diagnostics-failed = Could not load these diagnostics."), tone=ui.Tone.DANGER),
-            ui.actions(
-                ui.action(tr(t"records-diagnostics-retry = Retry"), boundary.retry, key="diagnostics-retry"),
-                key="diagnostics-retry-actions",
-                overflow="menu",
-            ),
-        )
-
-    async def _gap_browser(self) -> widgets.Browser[RecordGap, ComponentsV2Target, AppRequest]:
-        gaps = await self._client.current_application().records.gaps()
-        return widgets.Browser(
-            ui.sources.ListSource(tuple(gaps)),
+        inspects = RECORD_ENTRY_INSPECT in grants
+        gaps = widgets.Browser[RecordGap, ComponentsV2Target, AppRequest](
+            lambda: self.gaps.latest_value,
             key="evidence-gaps",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.catalogue_name.inline, 80),
@@ -100,11 +70,8 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             title=tr(t"bot-submission-records-record-evidence-gaps = Records missing evidence"),
             empty=tr(t"records-no-evidence-gaps = Every active record has the evidence it needs."),
         )
-
-    async def _title_browser(self) -> widgets.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest]:
-        titles = await self._client.current_application().records.title_gaps()
-        return widgets.Browser(
-            ui.sources.ListSource(tuple(titles)),
+        titles = widgets.Browser[RecordNameDiagnostic, ComponentsV2Target, AppRequest](
+            lambda: self.titles.latest_value,
             key="title-issues",
             identity=lambda gap: str(gap.record_id),
             label=lambda gap: truncate_display_text(gap.title, 80),
@@ -118,6 +85,49 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             title=tr(t"bot-submission-records-record-title-diagnostics = Unrecognised record titles"),
             empty=tr(t"records-no-titles-need-review = Every active record title uses known terms."),
         )
+        self._tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
+            (
+                inspects
+                and widgets.Tab(
+                    "gaps",
+                    tr(t"bot-submission-records-evidence-gaps = Missing evidence"),
+                    lambda: (
+                        ui.note(
+                            tr(
+                                t"records-gaps-purpose = Missing values could change who holds these records. "
+                                t"Add them to the builds, then recompute."
+                            )
+                        ),
+                        self.gaps.render(lambda _: gaps, loading=_LOADING, error=_FAILED),
+                    ),
+                ),
+                inspects
+                and widgets.Tab(
+                    "titles",
+                    tr(t"bot-submission-records-title-issues = Unrecognised titles"),
+                    lambda: (
+                        ui.note(
+                            tr(
+                                t"records-titles-purpose = These record titles contain unrecognized tags. "
+                                t"Correct the build tags, then recompute the records."
+                            )
+                        ),
+                        self.titles.render(lambda _: titles, loading=_LOADING, error=_FAILED),
+                    ),
+                ),
+                widgets.Tab("maintenance", tr(t"records-maintenance-tools = Recompute"), self._maintenance_nodes),
+            ),
+            key="records-tabs",
+            title=tr(t"bot-submission-records-records = Record tools"),
+        )
+
+    @ui.resource
+    async def gaps(self) -> tuple[RecordGap, ...]:
+        return tuple(await self._client.current_application().records.gaps())
+
+    @ui.resource
+    async def titles(self) -> tuple[RecordNameDiagnostic, ...]:
+        return tuple(await self._client.current_application().records.title_gaps())
 
     def _gap_detail(self, gap: RecordGap) -> AppNode:
         needs = _needed_facts(gap)
@@ -162,56 +172,8 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         queued = await self._client.current_application().records.request_recompute(record_id)
         await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 
-    def _build_tabs(self) -> None:
-        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = []
-        if self._gaps is not None and self._titles is not None:
-            tabs.extend(
-                (
-                    widgets.Tab(
-                        "gaps",
-                        tr(t"bot-submission-records-evidence-gaps = Missing evidence"),
-                        (
-                            ui.note(
-                                tr(
-                                    t"records-gaps-purpose = Missing values could change who holds these records. "
-                                    t"Add them to the builds, then recompute."
-                                )
-                            ),
-                            self._gaps,
-                        ),
-                    ),
-                    widgets.Tab(
-                        "titles",
-                        tr(t"bot-submission-records-title-issues = Unrecognised titles"),
-                        (
-                            ui.note(
-                                tr(
-                                    t"records-titles-purpose = These record titles contain unrecognized tags. "
-                                    t"Correct the build tags, then recompute the records."
-                                )
-                            ),
-                            self._titles,
-                        ),
-                    ),
-                )
-            )
-        tabs.append(
-            widgets.Tab(
-                "maintenance",
-                tr(t"records-maintenance-tools = Recompute"),
-                self._maintenance_nodes(),
-            )
-        )
-        self._tabs = widgets.Tabs(
-            tabs,
-            key="records-tabs",
-            title=tr(t"bot-submission-records-records = Record tools"),
-            initial_state=None if self._tabs is None else self._tabs.machine_state,
-        )
-
     @override
     def render(self) -> tuple[AppNode, ...]:
-        assert self._tabs is not None
         return (self._tabs,)
 
     def _maintenance_nodes(self) -> tuple[AppNode, ...]:
@@ -294,11 +256,9 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _restriction_picked(self, _event: ActionEvent, item: Suggestion) -> None:
         self._restrictions = (*(current for current in self._restrictions if current.value != item.value), item)
-        self._build_tabs()
 
     async def _remove_restriction(self, value: str, _event: PressEvent[RedstoneSquid]) -> None:
         self._restrictions = tuple(item for item in self._restrictions if item.value != value)
-        self._build_tabs()
 
     async def _choose_record(self, event: PressEvent[RedstoneSquid]) -> None:
         async def selected(source: ActionEvent, item: Suggestion) -> None:
@@ -379,7 +339,8 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         kind = form.kind
         kinds = (kind,) if kind is not None else tuple(BuildKind)
         await self._client.current_application().record_administration.rebuild(kinds=kinds)
-        self._reload_diagnostics()
+        self.gaps.invalidate()
+        self.titles.invalidate()
         await event.notice(tr(t"records-refresh-done = Recomputed records."))
 
 

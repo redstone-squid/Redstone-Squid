@@ -4878,8 +4878,6 @@ records-diagnostics-failed = Could not load these diagnostics.
 
 records-diagnostics-loading = Loading record diagnostics.
 
-records-diagnostics-retry = Retry
-
 records-door-pattern-ids = Enter door pattern IDs as whole numbers.
 
 records-errors-record-not-found = Record not found.
