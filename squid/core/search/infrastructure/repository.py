@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from itertools import batched
 from typing import Any, override
 
-from sqlalchemy import BigInteger, Double, Select, and_, case, func, or_, select
+from sqlalchemy import BigInteger, Double, Select, and_, any_, case, func, or_, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
@@ -46,7 +46,7 @@ from squid.core.search.infrastructure.compiler import clue_lookup, compile_holde
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
-from squid.core.search.infrastructure.vocabulary import expand_words, title_matches
+from squid.core.search.infrastructure.vocabulary import common_word_counts, expand_words, title_matches
 from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 
 _CANDIDATE_LIMIT = 200
@@ -269,10 +269,14 @@ class PostgresSearchBackend(SearchBackend):
         spans = SpanQuery.from_query(query)
         if spans is None or request.scope not in (SearchScope.ALL, SearchScope.RECORDS):
             return predicate
+        # Read the few span documents before testing them. PostgreSQL misjudges the other conditions
+        # and would start from every document that meets one of them.
+        kind = aliased(SearchDocument)
+        candidates = func.array(select(kind.id).where(kind.resource_kind == "span").scalar_subquery())
         statement = (
             select(SearchDocument.id, SearchDocument.source_key)
             .join(SearchDocument.content)
-            .where(SearchDocument.resource_kind == "span", compile_query(spans.query, expansion))
+            .where(SearchDocument.id == any_(candidates), compile_query(spans.query, expansion))
             .order_by(SearchDocument.normalized_title, SearchDocument.id)
             .limit(_CANDIDATE_LIMIT)
         )
@@ -455,7 +459,7 @@ class PostgresSearchBackend(SearchBackend):
         if not sources:
             return {}, warnings, False
         evidence = await pager.explain_candidates(kinds)
-        relevance = await self._relevance(session, request, lookups)
+        relevance = await self._relevance(session, request, lookups, pager.expansion)
         ranked = {}
         for key, found in sources.items():
             score = relevance.score(evidence[key], semantic=semantic.get(key, 0.0))
@@ -468,16 +472,29 @@ class PostgresSearchBackend(SearchBackend):
 
     @staticmethod
     async def _relevance(
-        session: AsyncSession, request: SearchRequest, lookups: dict[str, ColumnElement[bool]]
+        session: AsyncSession,
+        request: SearchRequest,
+        lookups: dict[str, ColumnElement[bool]],
+        expansion: TermExpansion,
     ) -> Relevance:
         """Measure document frequency before applying this query's filters or candidate budget."""
         if len(lookups) <= 1 or len(lookups) > 16:
             return Relevance(dict.fromkeys(lookups, 1.0))
         visible = visible_documents(request.scope, statuses=request.visible_statuses)
-        # Common words match most of the catalogue, so count every clue in one scan.
-        counts = select(func.count(), *(func.count().filter(hit) for hit in lookups.values())).where(visible)
-        total, *frequencies = (await session.execute(counts)).one()
-        return Relevance.from_counts(total, dict(zip(lookups, frequencies, strict=True)))
+        total, frequencies = 0, dict[str, int]()
+        if request.scope in (SearchScope.ALL, SearchScope.RECORDS):
+            # Nearly every document is a record, so frequencies in the whole index stand for both scopes.
+            total, frequencies = await common_word_counts(session, lookups, expansion)
+        if not total:
+            total = await session.scalar(select(func.count()).where(visible)) or 0
+        rare = {word: hit for word, hit in lookups.items() if word not in frequencies}
+        if rare:
+            counts = select(*(func.count().filter(hit) for hit in rare.values())).where(visible, or_(*rare.values()))
+            frequencies |= dict(zip(rare, (await session.execute(counts)).one(), strict=True))
+        # An estimated total can trail the exact count of a word in a growing index.
+        total = max(total, *frequencies.values())
+        # Scoring compares the order of words in a value with their order here.
+        return Relevance.from_counts(total, {word: frequencies[word] for word in lookups})
 
     async def _candidate_rows(
         self,

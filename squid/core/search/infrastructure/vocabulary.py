@@ -1,18 +1,34 @@
 """Bound spelling work by looking up alternatives once per distinct query word."""
 
 from collections import defaultdict
-from collections.abc import Set
+from collections.abc import Iterable, Set
 from itertools import batched
+from math import prod
 
-from sqlalchemy import Select, case, cast, false, func, literal, select, union_all
-from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy import (
+    ARRAY,
+    REAL,
+    Select,
+    Text,
+    case,
+    cast,
+    column,
+    false,
+    func,
+    literal,
+    literal_column,
+    select,
+    table,
+    union_all,
+)
+from sqlalchemy.dialects.postgresql import REGCLASS, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import Subquery
 
 from squid.core.search.application.query_analysis import analyze
 from squid.core.search.domain.distance import spelling_quality
 from squid.core.search.domain.text import TermExpansion, WordBoundary, close_distance, grams, is_cjk
-from squid.core.search.models import SearchTerm, SearchValue
+from squid.core.search.models import SearchDocument, SearchTerm, SearchValue
 
 
 async def expand_words(session: AsyncSession, words: Set[str], texts: frozenset[str] = frozenset()) -> TermExpansion:
@@ -67,6 +83,54 @@ async def expand_words(session: AsyncSession, words: Set[str], texts: frozenset[
     keys = {term for change in changes for term in change.replacement}
     known = set(await session.scalars(select(SearchTerm.term).where(SearchTerm.term.in_(keys))))
     return TermExpansion(alternatives, scores, tuple(c for c in changes if known.issuperset(c.replacement)))
+
+
+async def common_word_counts(
+    session: AsyncSession, words: Iterable[str], expansion: TermExpansion
+) -> tuple[int, dict[str, int]]:
+    """Estimate the number of indexed documents, and how many contain each common word or a close spelling.
+
+    Counting a common word reads most of the index, but PostgreSQL's statistics already
+    hold its frequency to within a few percent. Words they do not list are left out:
+    those are rare enough to count through the index.
+    """
+    spellings: dict[str, frozenset[str]] = {}
+    for word in words:
+        changes = [change.replacement for change in expansion.boundaries if word in change.words]
+        # Statistics cover single terms, not the phrases that a CJK run or a split word looks for.
+        if not is_cjk(word) and all(len(replacement) == 1 for replacement in changes):
+            spellings[word] = frozenset(expansion.matches(word)).union(*changes)
+    stats = table("pg_stats", *map(column, ("schemaname", "tablename", "attname")), schema="pg_catalog")
+    terms_column = cast(cast(literal_column("most_common_elems"), Text), ARRAY(Text))
+    # Three summary numbers follow the frequencies, so unnesting both pads the terms with NULL.
+    common = (
+        select(
+            func.unnest(terms_column).label("term"),
+            func.unnest(literal_column("most_common_elem_freqs", ARRAY(REAL))).label("frequency"),
+        )
+        .select_from(stats)
+        .where(
+            stats.c.schemaname == func.current_schema(),
+            stats.c.tablename == SearchDocument.__tablename__,
+            stats.c.attname == SearchDocument.search_vector.key,
+        )
+        .subquery()
+    )
+    rows = await session.execute(
+        select(common.c.term, common.c.frequency).where(common.c.term.in_(set().union(*spellings.values())))
+    )
+    frequencies: dict[str, float] = {term: frequency for term, frequency in rows}
+    pages = table("pg_class", *map(column, ("oid", "reltuples")), schema="pg_catalog")
+    rows_estimated: float | None = await session.scalar(
+        select(pages.c.reltuples).where(pages.c.oid == cast(literal(SearchDocument.__tablename__), REGCLASS))
+    )
+    # A table that was never analyzed reports -1.
+    total = max(int(rows_estimated or 0), 0)
+    counts: dict[str, int] = {}
+    for word, matches in spellings.items():
+        if listed := [frequencies[match] for match in matches if match in frequencies]:
+            counts[word] = round(total * (1 - prod(1 - frequency for frequency in listed)))
+    return total, counts
 
 
 async def title_matches(session: AsyncSession, text: str) -> Subquery:
