@@ -16,6 +16,7 @@ from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import choice, heading, paragraph, stack, status
 from squid_ui.interactions.forms import Form, FormError, FormIssue, FormLike, FormSpec
+from squid_ui.pages import validate_size
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui_widgets._actions import MachineKeySegment, WindowSelection
 from squid_ui_widgets._option_window import OptionWindow
@@ -145,9 +146,7 @@ class CollectionEditor:
         if minimum < 0 or (maximum is not None and maximum < minimum):
             message = "CollectionEditor bounds must satisfy 0 <= minimum <= maximum"
             raise ValueError(message)
-        if not 1 <= window_size <= 25:
-            message = "CollectionEditor.window_size must be between 1 and 25"
-            raise ValueError(message)
+        validate_size(window_size, maximum=25, name="CollectionEditor.window_size")
         self.title = title
         self.key = key
         self.create = create.spec() if isinstance(create, Form) else create

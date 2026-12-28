@@ -16,7 +16,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
-from squid_ui.pages import FIRST_PAGE, InitialPage, PageEvent, PageOwnership, RoutedPage, page_owner
+from squid_ui.pages import FIRST_PAGE, InitialPage, PageEvent, PageOwnership, RoutedPage, page_owner, validate_size
 from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
@@ -259,9 +259,8 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
         if not self.key:
             message = "paged region key must not be empty"
             raise ValueError(message)
-        if self.page_size is not None and self.page_size < 1:
-            message = "paged region page_size must be positive"
-            raise ValueError(message)
+        if self.page_size is not None:
+            validate_size(self.page_size, name="paged region page_size")
         if self.chars is not None and self.chars < 1:
             message = "paged region chars must be positive"
             raise ValueError(message)

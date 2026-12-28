@@ -7,6 +7,7 @@ from itertools import islice
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
 from squid_ui.content.text import Text, TextLike, md
 from squid_ui.factories import heading, paragraph, stack
+from squid_ui.pages import validate_size
 from squid_ui.target_types import RenderTarget
 from squid_ui_widgets._actions import page_index
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
@@ -134,9 +135,8 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
     ) -> None:
         title = None if title is None else Text(title)
         self.key = require_key(key, name="RankedList.key")
-        if page_size is not None and (type(page_size) is not int or page_size < 1):
-            message = "RankedList.page_size must be a positive integer"
-            raise ValueError(message)
+        if page_size is not None:
+            validate_size(page_size, name="RankedList.page_size")
         if top_n is not None and (type(top_n) is not int or top_n < 1):
             message = "RankedList.top_n must be a positive integer"
             raise ValueError(message)

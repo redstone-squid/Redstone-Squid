@@ -47,9 +47,6 @@ class OptionWindow[ItemT: _Keyed = Choice]:
     @staticmethod
     def bounds(count: int, page: int, per: int) -> tuple[int, int]:
         """Clamp the page and return the page count without building a menu."""
-        if per < 1 or per > 25:
-            message = "option window size must be between 1 and 25"
-            raise ValueError(message)
         pages = max(1, (count + per - 1) // per)
         return max(0, min(page, pages - 1)), pages
 

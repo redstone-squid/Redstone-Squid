@@ -22,6 +22,7 @@ from squid_ui.interactions.commands import CommandPolicy
 from squid_ui.interactions.forms import FieldError, FormSpec, IntField
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import Controlled
+from squid_ui.pages import validate_size
 from squid_ui.routing import RouteRef
 from squid_ui.sources import CountPrecision
 from squid_ui.target_types import Renderable
@@ -294,9 +295,7 @@ class SubmitFetchSize(_HandlerComposition):
 
 def fetch_size_form(fetch_size: int, *, maximum: int | None = None, chrome: Chrome = default_chrome) -> FormSpec:
     """Ask for a positive item count, optionally bounded by the widget's capacity."""
-    if fetch_size < 1 or (maximum is not None and fetch_size > maximum):
-        message = "fetch_size must be positive and no greater than maximum"
-        raise ValueError(message)
+    validate_size(fetch_size, maximum=maximum, name="fetch_size")
     return FormSpec(
         chrome.items_per_page,
         (

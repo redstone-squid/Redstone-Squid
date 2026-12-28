@@ -14,12 +14,7 @@ from typing import Protocol, override, runtime_checkable
 
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
-
-
-def _check_fetch_size(size: int) -> None:
-    if type(size) is not int or size < 1:
-        message = "fetch_size must be a positive integer"
-        raise ValueError(message)
+from squid_ui.pages import validate_size
 
 
 class Direction(StrEnum):
@@ -97,7 +92,7 @@ class SourceCapabilities:
 
     def group_count[T](self, batch: Batch[T], fetch_size: int) -> int | None:
         """Count declared groups, independently of target fit certification."""
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         if self.fixed_groups and self.count is CountPrecision.EXACT and batch.item_count is not None:
             return (batch.item_count + fetch_size - 1) // fetch_size
         return None
@@ -115,7 +110,7 @@ class SourceCapabilities:
 
     def validate[T](self, batch: Batch[T], fetch_size: int) -> None:
         """Check the fetched window against the source's declared navigation and count guarantees."""
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         if len(batch.items) > fetch_size:
             message = f"BatchSource returned {len(batch.items)} items for fetch_size {fetch_size}"
             raise ValueError(message)
@@ -240,7 +235,7 @@ class CursorSource[ItemT](ABC):
     async def read(self, cursor: str | None, limit: int, /) -> Window[ItemT]: ...
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         window = await self.read(position.anchor, fetch_size)
         return Batch(
             Position(position.anchor),
@@ -261,7 +256,7 @@ class OffsetSource[ItemT](ABC):
     async def read(self, offset: int, limit: int, /) -> Slice[ItemT]: ...
 
     async def fetch(self, position: Position, fetch_size: int) -> Batch[ItemT]:
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         offset = max(0, position.offset) // fetch_size * fetch_size
         # A collection may shrink again between the count and the retry.
         # Fall back to the first group if its tail keeps disappearing.
@@ -303,7 +298,7 @@ class ListSource[ItemT](BatchSource[ItemT]):
         return self._capabilities
 
     async def locate(self, key: str, identity: Callable[[ItemT], str], size: int) -> Position | None:
-        _check_fetch_size(size)
+        validate_size(size, name="fetch_size")
         for index, item in enumerate(self.items):
             if identity(item) == key:
                 return Position(offset=index // size * size)
@@ -315,7 +310,7 @@ class ListSource[ItemT](BatchSource[ItemT]):
 
     def window(self, position: Position, fetch_size: int, *, numbered: bool = False) -> Batch[ItemT]:
         """Clamp to an existing item, aligning numbered pages to the group containing it."""
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         offset = min(max(0, position.offset), max(0, len(self.items) - 1))
         if numbered or self.capabilities.fixed_groups:
             offset = offset // fetch_size * fetch_size
@@ -370,7 +365,7 @@ class BatchLoader[ItemT]:
         initial: Position = ORIGIN,
         numbered: bool = False,
     ) -> None:
-        _check_fetch_size(fetch_size)
+        validate_size(fetch_size, name="fetch_size")
         if numbered and not source.capabilities.jumpable:
             message = "numbered pagination requires arbitrary offset access"
             raise ValueError(message)

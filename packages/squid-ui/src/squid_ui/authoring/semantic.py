@@ -55,7 +55,7 @@ from squid_ui.interactions.forms import FormSpec, SubmitHandler
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
-from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership
+from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership, validate_size
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
 from squid_ui.routing import RouteRef
 from squid_ui.target_types import ContextT as ActionContextT
@@ -365,18 +365,16 @@ class List(Adaptable[RenderTarget]):
         return (len(self.items) + self.group_size - 1) // self.group_size if self.group_size is not None else None
 
     def __post_init__(self) -> None:
-        if self.group_size is not None and self.group_size < 1:
-            message = "List.group_size must be positive"
-            raise ValueError(message)
+        if self.group_size is not None:
+            validate_size(self.group_size, name="List.group_size")
         if self.group_size is not None and self.page_size is not None:
             message = "choose group_size for fixed groups or page_size for a maximum"
             raise ValueError(message)
         if self.split_footer is not None and self.group_size is None:
             message = "List.split_footer needs group_size; other lists already split to fit"
             raise ValueError(message)
-        if self.page_size is not None and self.page_size < 1:
-            message = "List.page_size must be positive"
-            raise ValueError(message)
+        if self.page_size is not None:
+            validate_size(self.page_size, name="List.page_size")
         if self.flows and (self.page_size is not None or self.group_size is not None):
             message = "a flowing list has no pages of its own; drop page_size and group_size"
             raise ValueError(message)
@@ -1051,9 +1049,8 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
         if not self.key:
             msg = "region key must not be empty"
             raise ValueError(msg)
-        if self.page_size is not None and self.page_size < 1:
-            message = "region page_size must be positive"
-            raise ValueError(message)
+        if self.page_size is not None:
+            validate_size(self.page_size, name="region page_size")
 
 
 type SemanticLeaf[ContextT = object] = (

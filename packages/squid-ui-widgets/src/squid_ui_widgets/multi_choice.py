@@ -13,6 +13,7 @@ from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paginated, paragraph, stack, status
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, MultiChoiceField
+from squid_ui.pages import validate_size
 from squid_ui_widgets._actions import (
     MachineKeySegment,
     PageAction,
@@ -148,9 +149,7 @@ class MultiChoice:
         if maximum is not None and maximum < max(1, minimum):
             message = "MultiChoice.maximum must be positive and at least minimum"
             raise ValueError(message)
-        if window_size < 1 or window_size > 25:
-            message = "MultiChoice.window_size must be between 1 and 25"
-            raise ValueError(message)
+        validate_size(window_size, maximum=25, name="MultiChoice.window_size")
         self._window_size = window_size
         self.commit = commit
         self._options = {

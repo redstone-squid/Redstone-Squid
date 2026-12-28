@@ -144,6 +144,19 @@ def resolve_page(page: int, extent: int) -> int:
     return max(0, min(page, extent - 1))
 
 
+def validate_size(size: int, *, maximum: int | None = None, name: str = "page size") -> None:
+    """Check a page or window size before using it as a slice bound."""
+    if type(size) is not int or (maximum is not None and type(maximum) is not int):
+        message = f"{name} and its maximum must be integers"
+        raise ValueError(message)
+    if size < 1:
+        message = f"{name} must be positive"
+        raise ValueError(message)
+    if maximum is not None and size > maximum:
+        message = f"{name} must be at most {maximum}"
+        raise ValueError(message)
+
+
 @dataclass(frozen=True, slots=True)
 class Pagination:
     """Group source results and choose controls for a collection."""
@@ -156,16 +169,11 @@ class Pagination:
     footer: bool = False
 
     def __post_init__(self) -> None:
-        if self.maximum is not None and type(self.maximum) is not int:
-            message = "page size maximum must be an integer"
-            raise ValueError(message)
         self.check_size(self.size)
 
     def check_size(self, size: int) -> None:
         """Validate an initial or requested page size against this policy."""
-        if type(size) is not int or size < 1 or (self.maximum is not None and size > self.maximum):
-            message = "page size must be positive and within the configured maximum"
-            raise ValueError(message)
+        validate_size(size, maximum=self.maximum)
 
 
 def auto(
