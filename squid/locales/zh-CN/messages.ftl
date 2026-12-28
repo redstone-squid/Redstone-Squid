@@ -3373,6 +3373,7 @@ submissions-schematic-sharing = 他人可以如何使用原理图
 submissions-schematic-sharing-help = 3D 查看不提供下载，但有心人仍可能复制该文件。
 submissions-view-only-schematic-rights = 仅供查看的原理图需要权利证明，且不使用许可证
 build-card-field-tile = 单个单元
+build-card-field-door-sizes = 门洞尺寸范围
 build-edit-field-expansion = 其他尺寸
 build-edit-field-tile = 单个单元
 expansion-one-tile = 单个单元：{ $summary }

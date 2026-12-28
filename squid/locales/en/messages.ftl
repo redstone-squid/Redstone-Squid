@@ -1396,6 +1396,8 @@ build-card-field-creators = Creators
 
 build-card-field-dimensions = Build dimensions
 
+build-card-field-door-sizes = Door sizes
+
 build-card-field-duplicate = Possible duplicate
 
 build-card-field-images = Images
