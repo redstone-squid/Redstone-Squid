@@ -165,8 +165,16 @@ class BrowseControls[ItemT]:
 
     @property
     def current(self) -> bool:
-        """Whether the session still shows this revision and the same rows."""
-        return self.revision == self.session.revision and self.snapshot == self.session.snapshot
+        """Whether the session still shows this revision and the same rows.
+
+        Rows are compared by key, since live rows may be new objects on every read.
+        """
+        if self.revision != self.session.revision:
+            return False
+        shown, now = self.snapshot, self.session.snapshot
+        if shown is None or now is None:
+            return shown is now
+        return shown.focus == now.focus and shown.loaded.keys == now.loaded.keys
 
     @property
     def loaded(self) -> LoadedBatch[ItemT] | None:

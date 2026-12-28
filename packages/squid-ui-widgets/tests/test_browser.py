@@ -1,6 +1,7 @@
 """Resource-backed master-detail browsing."""
 
 from dataclasses import dataclass
+from typing import override
 
 import pytest
 
@@ -66,6 +67,33 @@ async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
 
     assert engine.labels(engine.find(tree, ui.semantic.Action, key="browser.item-previous")) == ["Older"]
     assert engine.labels(engine.find(tree, ui.semantic.Action, key="browser.item-next")) == ["Newer"]
+
+
+async def test_live_rows_built_on_every_read_still_open() -> None:
+    class Row:
+        def __init__(self, key: str) -> None:
+            self.key = key
+
+    class Library(ui.Component):
+        @ui.resource
+        async def keys(self) -> tuple[str, ...]:
+            return ("a", "b")
+
+        def __init__(self) -> None:
+            self.browser = widgets.Browser(
+                lambda: tuple(map(Row, self.keys.latest_value)),
+                identity=lambda row: row.key,
+                label=lambda row: row.key,
+                detail=lambda row: f"Opened {row.key}",
+            )
+
+        @override
+        def render(self) -> ui.LayoutNode:
+            return self.keys.render(lambda _: self.browser)
+
+    async with stage(Library()) as staged:
+        await staged.select("browser.open", ["b"])
+        assert staged.has_text("Opened b")
 
 
 async def test_search_picker_accumulates_selections_across_menu_windows() -> None:
