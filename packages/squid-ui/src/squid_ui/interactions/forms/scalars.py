@@ -5,9 +5,9 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from sys import float_info
-from typing import ClassVar, Literal, override
+from typing import Any, ClassVar, Literal, Self, override
 
-from squid_ui.content.text import TextLike
+from squid_ui.content.text import Text, TextLike
 from squid_ui.interactions.forms.fields import FormField, FormValueError, _check_bounds, _check_integer_bounds, _invalid
 from squid_ui.palette import Color
 
@@ -52,6 +52,69 @@ class TextField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
 @dataclass(frozen=True, slots=True)
 class TextAreaField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](TextField[RequiredT]):
     """A multi-line text value."""
+
+
+@dataclass(frozen=True, slots=True)
+class TextParts:
+    """Edit a long answer in smaller inputs, even across several forms."""
+
+    fields: tuple[TextAreaField[Any], ...]
+    separator: str
+
+    @classmethod
+    def from_field(cls, field: TextField[Any], *, limit: int, lines: bool = False) -> Self:
+        """Leave room to type and prefer breaks between words.
+
+        With lines=True, keep each line whole and restore the newline between
+        inputs. If one line cannot fit, use continuous text instead.
+        """
+        text = field.default or ""
+        if limit < 1:
+            message = "Each part must fit at least one character"
+            raise ValueError(message)
+        separate = lines and all(len(line) <= limit for line in text.split("\n"))
+        parts: list[str] = []
+        start = 0
+        while len(text) - start > limit:
+            # Balance the remaining parts rather than filling the first input
+            # to capacity and forcing the reader to move text before inserting.
+            remaining = len(text) - start
+            count = -(-remaining // limit)
+            preferred = start + remaining // count
+            end = text.rfind("\n", start, preferred + 1)
+            if separate:
+                if end < start:
+                    end = text.index("\n", start, start + limit + 1)
+            else:
+                earliest = max(start + (preferred - start) // 2, len(text) - (count - 1) * limit - 1)
+                if end < earliest:
+                    end = text.rfind(" ", earliest, preferred)
+                end = end + 1 if earliest <= end < start + limit else preferred
+            parts.append(text[start:end])
+            start = end + int(separate)
+        parts.append(text[start:])
+        label = field.label or field.key
+        total = len(parts)
+        return cls(
+            tuple(
+                TextAreaField[Any](
+                    key=f"{field.key}.{i}",
+                    label=Text(t"{i!s}/{total!s} · {label}"),
+                    default=part,
+                    strip=False,
+                    required=False,
+                    maximum=limit,
+                    placeholder=field.placeholder,
+                    description=field.description,
+                )
+                for i, part in enumerate(parts, 1)
+            ),
+            "\n" if separate else "",
+        )
+
+    def apply(self, changes: Mapping[str, object]) -> str:
+        """Join changed inputs with the original text of every other part."""
+        return self.separator.join(str(changes.get(field.key, field.default) or "") for field in self.fields)
 
 
 @dataclass(frozen=True, slots=True)

@@ -30,6 +30,7 @@ from squid_ui.interactions.forms.scalars import (
     ScaleField,
     TextAreaField,
     TextField,
+    TextParts,
 )
 from squid_ui.interactions.forms.schema import (
     FieldError,
@@ -85,6 +86,7 @@ __all__ = [
     "SubmitHandler",
     "TextAreaField",
     "TextField",
+    "TextParts",
     "TimeField",
     "UploadedFile",
     "ZonedDateTimeField",
