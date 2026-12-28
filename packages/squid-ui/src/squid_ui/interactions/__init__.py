@@ -349,6 +349,8 @@ class SubmitEvent[ContextT = object](ActionEvent[ContextT]):
     values: Mapping[str, object] = field(default_factory=dict)
     attempted: Mapping[str, object] = field(default_factory=dict)
     errors: tuple[FormIssue, ...] = ()
+    changes: Mapping[str, object] = field(default_factory=dict)
+    """Parsed answers changed since the form opened, across validation retries."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

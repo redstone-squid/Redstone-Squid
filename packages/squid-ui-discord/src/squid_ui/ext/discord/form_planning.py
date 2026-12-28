@@ -190,13 +190,14 @@ class _Planner:
             if problem := limits.text_input_problem(minimum, maximum):
                 msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
+            default = None if prefill is None else str(prefill)
+            limit = maximum if maximum is not None else limits.text_input_value
+            if default is not None and len(default) > limit:
+                msg = f"{path} default exceeds {limit} characters. Split the value before editing."
+                raise LayoutInvariantError(msg)
             return TextControl(
                 paragraph=isinstance(field, TextAreaField),
-                default=self.optional_text(
-                    None if prefill is None else str(prefill),
-                    maximum if maximum is not None else limits.text_input_value,
-                    f"{path} default",
-                ),
+                default=default,
                 placeholder=self.optional_text(field.placeholder, limits.text_input_placeholder, f"{path} placeholder"),
                 minimum=minimum,
                 maximum=maximum,

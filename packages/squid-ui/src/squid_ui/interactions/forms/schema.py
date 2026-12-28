@@ -74,6 +74,8 @@ class FormResult:
     values: Mapping[str, object]
     attempted: Mapping[str, object]
     errors: tuple[FormIssue, ...] = ()
+    changes: Mapping[str, object] = dataclass_field(default_factory=dict)
+    """Parsed answers that differ from the original controls, including explicit clears."""
 
 
 type FormValidator = Callable[
@@ -109,7 +111,7 @@ class FormSpec[ContextT = object]:
     on_submit: SubmitHandler[ContextT] | None = dataclass_field(default=None, repr=False)
     mode: ActionMode = ActionMode.EXCLUSIVE
     """How the submission's action runs alongside others on the same message."""
-    _submitted_prefill: bool = dataclass_field(default=False, kw_only=True, repr=False)
+    _retry: Mapping[str, object] | None = dataclass_field(default=None, kw_only=True, repr=False)
 
     @staticmethod
     def of[FormContextT](
@@ -207,25 +209,28 @@ class FormSpec[ContextT = object]:
                         resolved.append(matched)
                     issue = FieldError(*resolved, message=issue.message)
                 errors.append(issue)
-        return FormResult(MappingProxyType(values), raw, tuple(errors))
+        changes = {
+            field.key: values[field.key]
+            for field in self.items
+            if isinstance(field, FormField)
+            and field.key in values
+            and field.changed(raw.get(field.key), self.prefill.get(field.key, field.default))
+        }
+        return FormResult(MappingProxyType(values), raw, tuple(errors), MappingProxyType(changes))
 
     def prefill_for(self, field: FormField[Any, Any]) -> PrefillValue:
         """Return the serialized prefill for one field."""
-        if self._submitted_prefill:
-            return field.format_attempted(self.prefill.get(field.key))
+        if self._retry is not None:
+            return field.format_attempted(self._retry.get(field.key))
         return field.format(self.prefill.get(field.key, field.default))
 
     def with_prefill(self, values: Mapping[str, object]) -> FormSpec[ContextT]:
         """Seed declared fields, using their defaults for any absent keys."""
-        return replace(
-            self, prefill={key: values[key] for key in self.field_keys if key in values}, _submitted_prefill=False
-        )
+        return replace(self, prefill={key: values[key] for key in self.field_keys if key in values}, _retry=None)
 
     def for_retry(self, result: FormResult) -> FormSpec[ContextT]:
         """Restore the attempted answers. Omitted controls stay empty on retry."""
-        return replace(
-            self, prefill={key: result.attempted.get(key) for key in self.field_keys}, _submitted_prefill=True
-        )
+        return replace(self, _retry=MappingProxyType({key: result.attempted.get(key) for key in self.field_keys}))
 
     def adapt(self, capabilities: frozenset[str], *, maximum_fields: int | None = None) -> FormSpec[ContextT]:
         """Replace unsupported extension fields with one declared fallback.

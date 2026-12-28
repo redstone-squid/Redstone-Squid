@@ -223,6 +223,10 @@ class BoolField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](Form
         return _invalid(self.chrome.form_invalid_boolean)
 
     @override
+    def changed(self, raw: object, original: object) -> bool:
+        return bool(self.format(raw)) != bool(self.format(original))
+
+    @override
     def format(self, value: object) -> bool | None:
         if not isinstance(value, str | int | list | tuple):
             return None

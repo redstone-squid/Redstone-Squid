@@ -148,6 +148,19 @@ class FormField[ValueT, RequiredT: bool = bool](ABC):
         """
         return _prefill(value)
 
+    def changed(self, raw: object, original: object) -> bool:
+        """Compare control input before parsing can strip whitespace or convert units."""
+        initial = self.format(original)
+        if self._missing(raw):
+            return not self._missing(initial)
+        submitted = self.format_attempted(raw)
+        if submitted is None:
+            # Uploads, for example, can be submitted but never prefilled.
+            return True
+        if isinstance(initial, int | float):
+            return str(submitted) != str(initial)
+        return submitted != initial
+
     def format_attempted(self, raw: object) -> PrefillValue:
         """Restore a submitted control value for a retry."""
         return self.format(raw)

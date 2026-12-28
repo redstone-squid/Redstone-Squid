@@ -55,7 +55,7 @@ from squid_ui.interactions import (
     SelectionEvent,
     SubmitEvent,
 )
-from squid_ui.interactions.forms import FormResult, FormSpec, FormValidationMode
+from squid_ui.interactions.forms import FormField, FormResult, FormSpec, FormValidationMode
 from squid_ui.interactions.guards import Challenge
 from squid_ui.interactions.scope import InteractionScope
 from squid_ui.planning.interaction_handlers import RouteSelection
@@ -168,7 +168,7 @@ class _EventOrigin:
     def submit(self, evaluation: FormResult, retry: Callable[[], Awaitable[None]] | None = None) -> SubmitEvent:
         """The submission event; with `retry`, the invalid-submission event that can reopen the form."""
         metadata = {"frontend": "discord"}
-        fields = (evaluation.values, evaluation.attempted, evaluation.errors)
+        fields = (evaluation.values, evaluation.attempted, evaluation.errors, evaluation.changes)
         if retry is None:
             return SubmitEvent(self.actor, self.responder, self.locale, metadata, *fields, context=self.context)
         return InvalidSubmitEvent(
@@ -951,7 +951,14 @@ class _SubmitDispatch(_Dispatch):
             self.binding.mode,
             label=newest.label,
             record=newest.record,
-            spec=newest.spec,
+            # Parse against the new schema, but measure changes from the form the reader opened.
+            spec=newest.spec.with_prefill(
+                {
+                    field.key: self.spec.prefill.get(field.key, field.default)
+                    for field in self.spec.items
+                    if isinstance(field, FormField)
+                }
+            ),
             unavailable=newest.unavailable,
         )
 

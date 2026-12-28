@@ -105,6 +105,7 @@ async def test_validation_retry_preserves_cleared_answers(
     )
     initial = await spec.evaluate(answers(spec))
     assert not initial.errors
+    assert not initial.changes
     assert initial.values == {"name": "Original", "public": True, "group": 42, "color": 0x3498DB}
 
     # A transport can omit an unchecked box or a cleared selection entirely.
@@ -116,4 +117,5 @@ async def test_validation_retry_preserves_cleared_answers(
 
     accepted = await retry.evaluate({**restored, "name": "Available"})
     assert not accepted.errors
+    assert accepted.changes == accepted.values
     assert accepted.values == {"name": "Available", "public": False, "group": None, "color": 0xE67E22}

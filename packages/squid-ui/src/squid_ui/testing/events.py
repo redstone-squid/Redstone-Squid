@@ -169,6 +169,7 @@ def submit_event(
     responder: ActionResponder | None = None,
     locale: str | None = None,
     attempted: Mapping[str, object] | None = None,
+    changes: Mapping[str, object] | None = None,
     errors: Sequence[FormIssue] = (),
 ) -> SubmitEvent:
     """A form submission, carrying a `RecordingResponder` unless one is supplied."""
@@ -178,6 +179,7 @@ def submit_event(
         _responder(responder),
         locale,
         values=submitted,
+        changes=submitted if changes is None else changes,
         attempted=dict(attempted) if attempted is not None else submitted,
         errors=tuple(errors),
         context=None,
