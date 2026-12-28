@@ -32,24 +32,52 @@ from squid_ui.interactions.forms.fields import (
     _prefill,
 )
 
-_DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*([smhdwSMHDW])$")
-_DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+_DURATION_PART = re.compile(
+    r"\s*(\d+(?:\.\d+)?)\s*((?ai:weeks?|w|days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s))"
+)
+_DURATION_UNITS = {"w": 604800, "d": 86400, "h": 3600, "m": 60, "s": 1}
+
+
+def _duration_seconds(source: str) -> int:
+    total = Fraction()
+    end = 0
+    while match := _DURATION_PART.match(source, end):
+        try:
+            quantity = Fraction(match[1])
+        except ValueError:
+            # Do not expose Python's integer digit limit as a validation message.
+            raise ValueError from None
+        total += quantity * _DURATION_UNITS[match[2][0].lower()]
+        end = match.end()
+    if not end or end != len(source):
+        raise ValueError
+    return round(total)
+
+
+def _compact_duration(seconds: int) -> str:
+    if seconds <= 0:
+        return f"{seconds}s"
+    parts: list[str] = []
+    for suffix, unit in _DURATION_UNITS.items():
+        count, seconds = divmod(seconds, unit)
+        if count:
+            parts.append(f"{count}{suffix}")
+    return "".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
 class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](FormField[int, RequiredT]):
-    """Parse compact durations into integer seconds, with optional inclusive bounds.
+    """Read durations such as 2h15m or 1.5 days, rounding the total to whole seconds.
 
-    The default grammar accepts one nonnegative decimal quantity followed by s, m, h, d, or w,
-    ignoring unit case and surrounding whitespace. Fractional seconds use Python's
-    rounding. A custom parser replaces the grammar and reports bad input with ValueError.
+    A custom parser and formatter can use another unit, such as game ticks.
+    Bounds apply to the parsed integer. Raise FormValueError for a localized error.
     """
 
     minimum: int | None = None
     maximum: int | None = None
     placeholder: TextLike | None = None
-    parser: Callable[[str], int] | None = dataclass_field(default=None, repr=False, compare=False)
-    """Replaces the compact-duration grammar; signals bad input with `ValueError`."""
+    parser: Callable[[str], int] = dataclass_field(default=_duration_seconds, repr=False, compare=False)
+    formatter: Callable[[int], str] = dataclass_field(default=_compact_duration, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         _check_integer_bounds(self.minimum, self.maximum)
@@ -58,25 +86,12 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     def parse(self, raw: object) -> int | None:
         if self._optional(raw):
             return None
-        source = str(raw).strip()
-        if self.parser is not None:
-            # A custom parser states its complaint in the exception; `ValueError` is what a
-            # domain parser naturally raises for input the reader can fix.
-            try:
-                value = self.parser(source)
-            except FormValueError:
-                raise
-            except ValueError as error:
-                _invalid(str(error) or self.chrome.form_duration_format)
-        else:
-            match = _DURATION.fullmatch(source)
-            if match is None:
-                _invalid(self.chrome.form_duration_format)
-            try:
-                quantity = Fraction(match.group(1))
-            except ValueError:
-                _invalid(self.chrome.form_duration_format)
-            value = round(quantity * _DURATION_UNITS[match.group(2).lower()])
+        try:
+            value = self.parser(str(raw).strip())
+        except FormValueError:
+            raise
+        except ValueError as error:
+            _invalid(str(error) or self.chrome.form_duration_format)
         if self.minimum is not None and value < self.minimum:
             minimum = self.minimum
             _invalid(self.chrome.form_duration_minimum(minimum))
@@ -89,11 +104,7 @@ class DurationField[RequiredT: (Literal[True], Literal[False]) = Literal[True]](
     def format(self, value: object) -> PrefillValue:
         if isinstance(value, bool) or not isinstance(value, int):
             return _prefill(value)
-        for suffix, unit in reversed(_DURATION_UNITS.items()):
-            # Zero divides evenly by every unit, but reads best in seconds.
-            if value % unit == 0 and (value or unit == 1):
-                return f"{value // unit}{suffix}"
-        return None
+        return self.formatter(value)
 
 
 @dataclass(frozen=True, slots=True)
