@@ -1,6 +1,5 @@
 """Negotiate application locales and load immutable Fluent resource and Markdown snapshots."""
 
-from collections.abc import Sequence
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -25,18 +24,25 @@ def _resources(locale: str) -> tuple[str, ...]:
     return tuple(path.read_text() for path in sorted((locales_dir() / locale).glob("*.ftl")))
 
 
-@cache
 def localized_document(name: str, locale: str | None) -> str:
     """Return the body of `locales/<locale>/<name>.md`, in English when the locale has no copy.
 
     The website renders the same files, so their front matter is dropped here.
     """
-    directory = locales_dir() / negotiate_locale(locale)
-    path = directory / f"{name}.md"
+    return _document_body(name, negotiate_locale(locale))
+
+
+@cache
+def _document_body(name: str, locale: str) -> str:
+    path = locales_dir() / locale / f"{name}.md"
     if not path.exists():
         path = locales_dir() / DEFAULT_LOCALE / f"{name}.md"
-    _, _, body = path.read_text().removeprefix("---\n").partition("\n---\n")
-    return body.strip()
+    text = path.read_text()
+    if text.startswith("---\n"):
+        _, end, body = text.partition("\n---\n")
+        if end:
+            return body.strip()
+    return text.strip()
 
 
 def preload_localizations() -> None:
@@ -45,9 +51,9 @@ def preload_localizations() -> None:
         compile_catalog(locale, _resources(locale))
 
 
-def localization_for(locale: str | None) -> Localization:
+def localization_for(locale: str | None, *fallbacks: str | None) -> Localization:
     """Build a reader's catalog snapshot with the application's English fallback."""
-    return _snapshot(negotiate_locale(locale))
+    return _snapshot(negotiate_locale(locale, *fallbacks))
 
 
 @cache
@@ -60,35 +66,24 @@ _SUPPORTED = tuple((tag, Locale.parse(tag, sep="-")) for tag in sorted(SUPPORTED
 
 # Request headers can contain arbitrary tags. Retain only recent matches.
 @lru_cache(maxsize=256)
-def _matches(tag: str) -> tuple[str | None, str | None]:
+def _match(tag: str) -> str | None:
     try:
         candidate = Locale.parse(tag, sep="-")
     except UnknownLocaleError, ValueError:
-        return None, None
+        return None
 
     language = None
     for supported, locale in _SUPPORTED:
         if candidate == locale:
-            return supported, supported
+            return supported
         if language is None and candidate.language == locale.language:
             language = supported
-    return None, language
+    return language
 
 
-def negotiate_locale(requested: str | None) -> str:
-    """Match a supported locale, falling back by language and then to English."""
-    if requested is None:
-        return DEFAULT_LOCALE
-    exact, language = _matches(requested)
-    return exact or language or DEFAULT_LOCALE
-
-
-def negotiate_locale_candidates(requested: Sequence[str]) -> str:
-    """Prefer any exact match over the first language match, then fall back to English."""
-    fallback = None
+def negotiate_locale(*requested: str | None) -> str:
+    """Try each preference in order, matching its language before moving to the next."""
     for tag in requested:
-        exact, language = _matches(tag)
-        if exact is not None:
-            return exact
-        fallback = fallback or language
-    return fallback or DEFAULT_LOCALE
+        if tag and (supported := _match(tag)) is not None:
+            return supported
+    return DEFAULT_LOCALE

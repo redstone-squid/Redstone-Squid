@@ -6,7 +6,7 @@ from litestar import Request
 from litestar.datastructures import MutableScopeHeaders
 from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
-from squid.core.i18n import localization_for, negotiate_locale_candidates
+from squid.core.i18n import localization_for, negotiate_locale
 from squid_i18n import localization_scope
 
 _QUALITY = re.compile(r"(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
@@ -37,9 +37,14 @@ def _parse_accept_language(header: str) -> list[str]:
 
 
 def locale_for_request(request: Request) -> str:
-    """Resolve the response locale for a HTTP request from `Accept-Language`."""
+    """Negotiate once per request, including requests handled outside the middleware."""
+    cached = request.state.get("response_locale")
+    if isinstance(cached, str):
+        return cached
     languages = ",".join(request.headers.getall("accept-language", []))
-    return negotiate_locale_candidates(_parse_accept_language(languages))
+    locale = negotiate_locale(*_parse_accept_language(languages))
+    request.state.response_locale = locale
+    return locale
 
 
 class LocaleContextMiddleware:

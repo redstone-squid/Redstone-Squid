@@ -53,6 +53,7 @@ async def resolve_locale(
         else cast(Any, target if hasattr(target, "guild_locale") else getattr(target, "interaction", None))
     )
     guild = target.guild
+    override = None
     if guild is not None:
         guild_id = guild.id
 
@@ -64,23 +65,16 @@ async def resolve_locale(
                 context = ActingContext.direct(UserActor(discord_user_id=user.id, guild_id=guild_id))
             return await client.open(context).settings.get_locale(guild_id)
 
-        override = None
         try:
             with anyio.fail_after(None if interaction is None else INTERACTION_LOCALE_BUDGET_SECONDS):
                 override = await client.guild_locales.get(guild_id, load_override)
         except Exception:
             logger.warning("Could not read the language of guild %s", guild_id, exc_info=True)
-        if override is not None:
-            return negotiate_locale(override)
 
     if interaction is not None:
-        if interaction.guild_locale is not None:
-            return negotiate_locale(str(interaction.guild_locale))
-        return negotiate_locale(str(interaction.locale))
-
-    if guild is not None:
-        return negotiate_locale(str(guild.preferred_locale))
-    return DEFAULT_LOCALE
+        preferred = str(interaction.guild_locale) if interaction.guild_locale is not None else None
+        return negotiate_locale(override, preferred, str(interaction.locale))
+    return negotiate_locale(override, str(guild.preferred_locale) if guild is not None else None)
 
 
 async def personal_localization(request: Request[Any, RedstoneSquid]) -> Localization:
@@ -88,14 +82,14 @@ async def personal_localization(request: Request[Any, RedstoneSquid]) -> Localiz
     assert request.interaction is not None
     reader = UserActor(discord_user_id=request.user.id)
     preference = await request.client.open(ActingContext.direct(reader)).settings.personal_locale()
-    return localization_for(preference or str(request.interaction.locale))
+    return localization_for(preference, str(request.interaction.locale))
 
 
 def publication_localization(client: RedstoneSquid, guild_id: int, override: str | None) -> Localization:
     """Resolve the destination server's language for a public post."""
     guild = client.get_guild(guild_id)
     preferred = str(guild.preferred_locale) if guild is not None else None
-    return localization_for(override or preferred)
+    return localization_for(override, preferred)
 
 
 async def localization_resolver(source: RequestSource) -> Localization:
