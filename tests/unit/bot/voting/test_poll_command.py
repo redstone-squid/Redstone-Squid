@@ -89,22 +89,23 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
 
 
 @pytest.mark.parametrize(
-    ("arguments", "ready"),
+    "arguments",
     [
-        ({"choices": "Red, Blue"}, False),
-        ({"question": "Ready?", "choices": "Red"}, False),
-        ({"question": "Ready?", "duration": "soon"}, True),
+        {"choices": "Red, Blue"},
+        {"question": "Ready?", "choices": "Red"},
+        {"question": "Ready?", "duration": "soon"},
     ],
 )
 async def test_an_unfinished_or_invalid_poll_opens_the_composer_with_what_was_typed(
-    poll_context: tuple[Any, Any], arguments: dict[str, str], ready: bool
+    poll_context: tuple[Any, Any], arguments: dict[str, str]
 ) -> None:
     cog, request = poll_context
     screen = await invoke(cog, request, visibility="visible_live", **arguments)
     assert isinstance(screen, PollComposer)
     assert screen.draft.question == arguments.get("question", "")
     assert screen.draft.visibility is VoteVisibility.VISIBLE_LIVE
-    assert screen.ready is ready
+    assert not screen.ready
+    assert screen.draft.duration == arguments.get("duration", "24h")
     assert (screen.problem is None) == ("question" not in arguments)
     cog.publisher.create_and_publish.assert_not_awaited()
 

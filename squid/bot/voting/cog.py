@@ -42,7 +42,6 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid_i18n import Text
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
 
@@ -162,7 +161,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         async def resolve_options(lines: tuple[str, ...]) -> VoteMenu:
             return await self.publisher.resolve_options(guild.id, lines)
 
-        async def publish(draft: PollDraft, menu: VoteMenu) -> None:
+        async def publish(draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> None:
             subject = await self.bot.actors.resolve(request, refresh=True)
             if subject.account_id != account_id:
                 command = request.mention("poll")
@@ -183,7 +182,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 channel=channel,
                 question=draft.question,
                 visibility=draft.visibility,
-                duration_seconds=draft.duration_seconds,
+                duration_seconds=duration_seconds,
                 menu=menu,
                 scope=draft.scope,
                 role_weights=draft.role_weights,
@@ -199,6 +198,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         )
         draft = PollDraft(
             question=question or "",
+            duration=duration,
             choices=choices,
             visibility=VoteVisibility(visibility),
             scope=PollScope(scope),
@@ -206,15 +206,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
             ),
         )
-        problem = None
-        try:
-            draft = replace(draft, duration_seconds=parse_poll_duration(duration))
-        except InvalidVoteConfigurationError as error:
-            problem = Text(error.message)
         await composer.revise(draft)
-        if problem is not None:
-            composer.problem = problem
-        elif composer.ready and not preview:
+        if composer.ready and not preview:
             await composer.post()
             if composer.posted:
                 return Response(composer.posted_notice(), audience="personal")

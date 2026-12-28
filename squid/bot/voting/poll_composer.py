@@ -1,7 +1,6 @@
 """Compose a poll beside a preview of the card it will post."""
 
 import csv
-import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, cast, override
@@ -11,6 +10,7 @@ import regex
 from whenever import Instant
 
 import squid_ui as ui
+from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
 from squid.bot.voting.poll_display import poll_card, poll_choices, poll_deadline, poll_weights, voting_instructions
 from squid.core.voting.domain import (
@@ -30,9 +30,6 @@ from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-
-_DURATION = re.compile(r"\s*(\d+)\s*(days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)", re.IGNORECASE)
-_DURATION_UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 _LEADING_EMOJI = regex.compile(
     r"<a?:\w+:\d+>"
@@ -56,38 +53,30 @@ SCOPE_CHOICES: tuple[tuple[PollScope, Text], ...] = (
 )
 
 
+_DURATION_LIMIT = tr(t"poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.")
+_POLL_DURATION = ui.forms.DurationField(
+    key="duration",
+    label=tr(t"poll-form-duration = Voting time"),
+    description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
+    minimum=MIN_POLL_DURATION_SECONDS,
+    maximum=MAX_POLL_DURATION_SECONDS,
+    chrome=replace(
+        CHROME,
+        form_duration_format=md_tr(t"poll-duration-format = Write the voting time like `30m`, `2h15m` or `2 days`."),
+        form_duration_minimum=lambda _: _DURATION_LIMIT,
+        form_duration_maximum=lambda _: _DURATION_LIMIT,
+    ),
+)
+
+
 def parse_poll_duration(value: str) -> int:
-    """Parse durations such as `2h15m` or `2 days 3 hours`, in seconds."""
-    value = value.strip()
-    seconds = 0
-    end = 0
-    while match := _DURATION.match(value, end):
-        try:
-            count = int(match.group(1))
-        except ValueError:
-            # The number exceeds Python's integer digit limit.
-            break
-        seconds += count * _DURATION_UNITS[match.group(2)[0].casefold()]
-        end = match.end()
-    if not value or end != len(value):
-        raise InvalidVoteConfigurationError(
-            md_tr(t"poll-duration-format = Write the voting time like `30m`, `2h15m` or `2 days`.")
-        )
-    if not MIN_POLL_DURATION_SECONDS <= seconds <= MAX_POLL_DURATION_SECONDS:
-        raise InvalidVoteConfigurationError(
-            tr(t"poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.")
-        )
+    """Apply the poll form's voting time rules to a command argument."""
+    try:
+        seconds = _POLL_DURATION.parse(value)
+    except ui.forms.FormValueError as error:
+        raise InvalidVoteConfigurationError(error.message) from error
+    assert seconds is not None
     return seconds
-
-
-def _format_duration(seconds: int) -> str:
-    """Write a duration the way `parse_poll_duration` reads it, such as `2h15m`."""
-    parts = []
-    for suffix, unit in _DURATION_UNITS.items():
-        count, seconds = divmod(seconds, unit)
-        if count:
-            parts.append(f"{count}{suffix}")
-    return "".join(parts)
 
 
 def parse_poll_choices(value: str) -> tuple[str, ...]:
@@ -162,25 +151,18 @@ def parse_option_lines(
 
 @dataclass(frozen=True, slots=True)
 class PollDraft:
-    """What the author wrote. The choices are kept as typed, even when they do not parse."""
+    """What the author wrote. Keep invalid choices and voting times available for correction."""
 
     question: str = ""
     choices: str = DEFAULT_POLL_CHOICES
     visibility: VoteVisibility = VoteVisibility.ANONYMOUS_LIVE
-    duration_seconds: int = 24 * 3600
+    duration: str = "24h"
     scope: PollScope = PollScope.GUILD
     role_weights: tuple[RoleWeight, ...] = ()
     """Starts as the server's defaults. A network poll ignores it."""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "question", self.question.replace("\\n", "\n").strip())
-
-    @staticmethod
-    def _parse_duration(value: str) -> int:
-        try:
-            return parse_poll_duration(value)
-        except InvalidVoteConfigurationError as error:
-            raise ui.forms.FormValueError(error.message) from error
 
     def form(self, *, allow_network: bool) -> ui.forms.FormSpec[Request[Any, Any]]:
         """Describe the poll's one form, filled in with this draft."""
@@ -201,12 +183,7 @@ class PollDraft:
                 placeholder=tr(t"poll-form-choices-example = 🔴 Red\n    🔵 Blue"),
                 maximum=1000,
             ),
-            ui.forms.DurationField(
-                key="duration",
-                label=tr(t"poll-form-duration = Voting time"),
-                description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
-                parser=self._parse_duration,
-            ),
+            _POLL_DURATION,
             ui.forms.ChoiceField(
                 key="visibility",
                 label=tr(t"poll-form-results = Results"),
@@ -224,7 +201,7 @@ class PollDraft:
         prefill = {
             "question": self.question,
             "choices": choices,
-            "duration": _format_duration(self.duration_seconds),
+            "duration": self.duration,
             "visibility": self.visibility,
         }
         if allow_network:
@@ -245,7 +222,7 @@ class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
 
 
 type ResolveOptions = Callable[[tuple[str, ...]], Awaitable[VoteMenu]]
-type PublishPoll = Callable[[PollDraft, VoteMenu], Awaitable[None]]
+type PublishPoll = Callable[[PollDraft, VoteMenu, int], Awaitable[None]]
 
 
 class PollComposer(Screen[None]):
@@ -264,6 +241,7 @@ class PollComposer(Screen[None]):
     draft: PollDraft = ui.state(PollDraft())
     menu: VoteMenu | None = ui.state(None)
     """The draft's choices with their emojis, or None while they need fixing."""
+    duration_seconds: int | None = ui.state(None)
     problem: Text | None = ui.state(None)
     posted: bool = ui.state(False)
     discarded: bool = ui.state(False)
@@ -288,24 +266,27 @@ class PollComposer(Screen[None]):
     @property
     def ready(self) -> bool:
         """Whether the draft is complete enough to post."""
-        return bool(self.draft.question) and self.menu is not None
+        return bool(self.draft.question) and self.menu is not None and self.duration_seconds is not None
 
     async def revise(self, draft: PollDraft) -> None:
         """Replace the draft, keeping what was typed even when it has a problem."""
         self.draft = draft
         self.menu = None
+        self.duration_seconds = None
         self.problem = None
         try:
+            self.duration_seconds = parse_poll_duration(draft.duration)
             self.menu = await self._resolve_options(parse_poll_choices(draft.choices))
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
 
     async def post(self) -> None:
         """Publish the poll, or keep the draft open and say what is in the way."""
-        assert self.menu is not None
+        if not self.draft.question or self.menu is None or self.duration_seconds is None:
+            return
         self.problem = None
         try:
-            await self._publish(self.draft, self.menu)
+            await self._publish(self.draft, self.menu, self.duration_seconds)
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
         else:
@@ -362,10 +343,10 @@ class PollComposer(Screen[None]):
 
     def _preview(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         draft = self.draft
-        body: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
-            poll_deadline(Instant.now().add(seconds=draft.duration_seconds)),
-            voting_instructions(draft.visibility),
-        ]
+        body: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
+        if self.duration_seconds is not None:
+            body.append(poll_deadline(Instant.now().add(seconds=self.duration_seconds)))
+        body.append(voting_instructions(draft.visibility))
         if self.menu is not None:
             rows = self.menu.rows()
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
@@ -384,7 +365,7 @@ class PollComposer(Screen[None]):
                 question=cast(str, values["question"]),
                 choices=cast(str, values["choices"]),
                 visibility=cast(VoteVisibility, values["visibility"]),
-                duration_seconds=cast(int, values["duration"]),
+                duration=cast(str, event.attempted["duration"]),
                 scope=cast(PollScope, values.get("scope", PollScope.GUILD)),
             )
         )
