@@ -85,13 +85,16 @@ class EditController:
     - an undo or redo fails, since retrying it would fail the same way;
     - a save cannot be undone (`final`), or its commit result is unknown;
     - the owning screen calls `forget`, for example after submitting a draft.
+
+    `refresh` reloads what the screen shows after each save. Pass a resource's `reload` to
+    let the region it renders offer Retry; `refresh_controls` is for other screens.
     """
 
     def __init__(
         self,
         client: RedstoneSquid,
         actor: Callable[[], Awaitable[Actor]],
-        refresh: Callable[[], Awaitable[None]],
+        refresh: Callable[[], Awaitable[object]],
         *,
         limit: int = 20,
     ) -> None:
@@ -213,7 +216,9 @@ class EditController:
 
     async def refresh(self) -> None:
         try:
-            await self._refresh()
+            loaded = await self._refresh()
+            if isinstance(loaded, ui.resources.Failed):
+                raise loaded.error  # noqa: TRY301
         except asyncio.CancelledError:
             self._refresh_failed = True
             raise

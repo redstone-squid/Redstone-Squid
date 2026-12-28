@@ -3,7 +3,8 @@
 Tags are put on a build from the build's own editor, not here.
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, override
 
@@ -52,15 +53,24 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 type _Context = Request[Any, RedstoneSquid]
 type _Node = ui.LayoutNode[ComponentsV2Target, _Context]
 type _Browser[ItemT] = widgets.Browser[ItemT, ComponentsV2Target, _Context]
-type _Tabs = widgets.ComponentDriver[widgets.TabsState, ComponentsV2Target, _Context]
+type _Tab = widgets.Tab[ComponentsV2Target, _Context]
+
+
+@dataclass(frozen=True, slots=True)
+class TagLibrary:
+    """Everything the screen lists. The review queues are `None` for viewers who cannot review."""
+
+    published: Mapping[TagSemanticKind, Mapping[str, tuple[TagDefinition, ...]]]
+    """Tags in rules order, by kind and then by the group they are listed under."""
+    proposals: tuple[TagProposal, ...] | None
+    unofficial: tuple[UnofficialName, ...] | None
 
 
 class TagsScreen(Screen[None, Any, RedstoneSquid]):
     """The tag library, with a Review tab for staff whose grants allow it.
 
-    Published tags sit under a tab per kind and, for restrictions and patterns, a subtab per
-    rules group, so each list usually fits one page. Browsers and tab selections survive
-    reloads, so a tag stays open after it is edited.
+    Published tags sit under a tab per kind and a subtab per group, so each list usually
+    fits one page.
     """
 
     policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("tags"))
@@ -73,21 +83,46 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         actor_account_id: int | None,
         grants: Grants,
     ) -> None:
-        self.edits = EditController(client, actor, self._refresh)
+        self.edits = EditController(client, actor, self.library.reload)
         self._actor_account_id = actor_account_id
         self.grants = grants
         self.confirmation = Confirmation(grants)
         self.navigation = widgets.Navigation()
-        self._lists: dict[str, _Browser[TagDefinition]] = {}
-        self._tabs: dict[str, _Tabs] = {}
-        self._proposals: _Browser[TagProposal] | None = None
-        self._unofficial: _Browser[UnofficialName] | None = None
+        self._published = {
+            (kind, group): self._tag_list(kind, group) for kind, groups in _GROUPS.items() for group in groups
+        }
+        self._groups = {kind: widgets.Tabs(partial(self._group_tabs, kind), key=f"{kind}-tabs") for kind in _KINDS}
+        self._proposals: _Browser[TagProposal] = widgets.Browser(
+            lambda: self.library.latest_value.proposals or (),
+            key="tag-proposals",
+            identity=lambda proposal: str(proposal.definition.id),
+            label=lambda proposal: proposal.definition.display_name,
+            summary=_proposal_row,
+            detail=self._proposal_detail,
+            pagination=ui.pages.auto(size=15),
+            empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
+        )
+        self._unofficial: _Browser[UnofficialName] = widgets.Browser(
+            lambda: self.library.latest_value.unofficial or (),
+            key="unofficial-tags",
+            identity=lambda item: f"{item.kind}:{item.name}",
+            label=lambda item: item.name,
+            summary=_unofficial_summary,
+            detail=self._unofficial_detail,
+            pagination=ui.pages.auto(size=15),
+            empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
+        )
+        self._review = widgets.Tabs(
+            (
+                widgets.Tab("proposals", tr(t"bot-tags-view-proposals = Proposals"), self._proposals),
+                widgets.Tab("unofficial", tr(t"bot-tags-view-unofficial = Unmatched names"), self._unofficial),
+            ),
+            key="review-tabs",
+        )
+        self._tabs = widgets.Tabs(self._kind_tabs, key="tags-tabs")
 
-    @override
-    async def on_load(self) -> None:
-        await self._refresh()
-
-    async def _refresh(self) -> None:
+    @ui.resource
+    async def library(self) -> TagLibrary:
         application = await self.edits.application()
         reviews = TAG_PROPOSAL_LIST in self.grants
         async with task_group() as tasks:
@@ -100,39 +135,19 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 if reviews and TAG_PROPOSAL_APPROVE in self.grants
                 else None
             )
-        definitions = sorted(published.return_value, key=lambda tag: tag.rules_order)
         groups: dict[TagSemanticKind, dict[str, list[TagDefinition]]] = {kind: {} for kind in _KINDS}
-        for tag in definitions:
+        for tag in sorted(published.return_value, key=lambda tag: tag.rules_order):
             groups[tag.semantic_kind].setdefault(_group_key(tag), []).append(tag)
-        kind_tabs = [
-            widgets.Tab(
-                str(kind),
-                label,
-                self._nest(
-                    str(kind),
-                    {
-                        group: (_group_label(group), self._tag_list(f"{kind}/{group}", tags))
-                        for group, tags in (groups[kind] or {_OTHER: []}).items()
-                    },
-                ),
-            )
-            for kind, label in _KINDS.items()
-        ]
-        if proposals is not None:
-            kind_tabs.append(
-                self._review_tab(proposals.return_value, None if unofficial is None else unofficial.return_value)
-            )
-        self._tab_set("tags", kind_tabs)
+        return TagLibrary(
+            {kind: {group: tuple(tags) for group, tags in listed.items()} for kind, listed in groups.items()},
+            None if proposals is None else tuple(proposals.return_value),
+            None if unofficial is None else tuple(unofficial.return_value),
+        )
 
-    def _tag_list(self, key: str, tags: Sequence[TagDefinition]) -> _Browser[TagDefinition]:
-        """The kept Browser for one group, updated to `tags`."""
-        source = ui.sources.ListSource(tags, fixed_groups=True)
-        if (browser := self._lists.get(key)) is not None:
-            browser.session.update(source)
-            return browser
-        browser = self._lists[key] = widgets.Browser(
-            source,
-            key=f"tags-{key.replace('/', '-')}",
+    def _tag_list(self, kind: TagSemanticKind, group: str) -> _Browser[TagDefinition]:
+        return widgets.Browser(
+            lambda: self.library.latest_value.published[kind].get(group, ()),
+            key=f"tags-{kind}-{group}",
             identity=lambda tag: str(tag.id),
             label=lambda tag: tag.display_name,
             summary=_tag_row,
@@ -140,59 +155,31 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             pagination=ui.pages.auto(size=15),
             empty=tr(t"bot-tags-view-empty = No tags of this kind are published yet."),
         )
-        return browser
 
-    def _nest(self, key: str, parts: dict[str, tuple[ui.TextLike, _Node]]) -> _Node:
-        """Show one part alone, or several as tabs that keep their selection across reloads."""
-        if len(parts) == 1:
-            [(_, content)] = parts.values()
-            return content
-        return self._tab_set(key, [widgets.Tab(part, label, content) for part, (label, content) in parts.items()])
+    def _kind_tabs(self) -> list[_Tab]:
+        tabs: list[_Tab] = [
+            widgets.Tab(str(kind), label, partial(self._kind_content, kind)) for kind, label in _KINDS.items()
+        ]
+        library = self.library.latest_value
+        if library.proposals is not None:
+            review = self._proposals if library.unofficial is None else self._review
+            tabs.append(widgets.Tab("review", tr(t"bot-tags-view-review = Review"), review))
+        return tabs
 
-    def _tab_set(self, key: str, tabs: list[widgets.Tab[ComponentsV2Target, _Context]]) -> _Tabs:
-        previous = self._tabs.get(key)
-        self._tabs[key] = widgets.Tabs(
-            tabs, key=f"{key}-tabs", initial_state=None if previous is None else previous.machine_state
-        )
-        return self._tabs[key]
+    def _listed_groups(self, kind: TagSemanticKind) -> tuple[str, ...]:
+        """The groups with tags, or one empty group to say that there are none."""
+        return tuple(self.library.latest_value.published[kind]) or (next(iter(_GROUPS[kind])),)
 
-    def _review_tab(
-        self, pending: Sequence[TagProposal], unofficial: Sequence[UnofficialName] | None
-    ) -> widgets.Tab[ComponentsV2Target, _Context]:
-        proposals = ui.sources.ListSource(pending, fixed_groups=True)
-        if self._proposals is None:
-            self._proposals = widgets.Browser(
-                proposals,
-                key="tag-proposals",
-                identity=lambda proposal: str(proposal.definition.id),
-                label=lambda proposal: proposal.definition.display_name,
-                summary=_proposal_row,
-                detail=self._proposal_detail,
-                pagination=ui.pages.auto(size=15),
-                empty=tr(t"tags-no-proposals-awaiting-review = No tag proposals are awaiting review."),
-            )
-        else:
-            self._proposals.session.update(proposals)
-        queues: dict[str, tuple[ui.TextLike, _Node]] = {
-            "proposals": (tr(t"bot-tags-view-proposals = Proposals"), self._proposals)
-        }
-        if unofficial is not None:
-            names = ui.sources.ListSource(unofficial, fixed_groups=True)
-            if self._unofficial is None:
-                self._unofficial = widgets.Browser(
-                    names,
-                    key="unofficial-tags",
-                    identity=lambda item: f"{item.kind}:{item.name}",
-                    label=lambda item: item.name,
-                    summary=_unofficial_summary,
-                    detail=self._unofficial_detail,
-                    pagination=ui.pages.auto(size=15),
-                    empty=tr(t"bot-tags-view-unofficial-empty = Every build tag name matches an official tag."),
-                )
-            else:
-                self._unofficial.session.update(names)
-            queues["unofficial"] = (tr(t"bot-tags-view-unofficial = Unmatched names"), self._unofficial)
-        return widgets.Tab("review", tr(t"bot-tags-view-review = Review"), self._nest("review", queues))
+    def _group_tabs(self, kind: TagSemanticKind) -> list[_Tab]:
+        return [
+            widgets.Tab(group, _GROUPS[kind][group], self._published[kind, group])
+            for group in self._listed_groups(kind)
+        ]
+
+    def _kind_content(self, kind: TagSemanticKind) -> _Node:
+        """Show a kind's only group without a subtab."""
+        groups = self._listed_groups(kind)
+        return self._published[kind, groups[0]] if len(groups) == 1 else self._groups[kind]
 
     @override
     def render(self) -> ScreenFrame[_Context]:
@@ -203,9 +190,8 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 t"tags-workspace-help = Restrictions and patterns are official. Community tags describe a build. "
                 t"To add or create tags, open a build and choose **Edit**."
             ),
-            body=self._tabs.get("tags"),
+            body=self.library.render(lambda _: self._tabs),
             interrupt=self.confirmation.pending,
-            edits=self.edits,
             actions=(self._propose_control(),),
         )
 
@@ -382,7 +368,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             return
         result = await (await self.edits.application()).tag_review.map(item.kind, item.name, tag.value)
         name, tag_name, mapped, failed = item.name, tag.label, len(result.mapped), len(result.failed)
-        await self._refresh()
+        await self.edits.refresh()
         if failed:
             builds = ", ".join(f"#{build_id}" for build_id in result.failed[:10])
             await event.notice(
@@ -415,7 +401,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _drop_unofficial(self, item: UnofficialName, event: ActionEvent[RedstoneSquid]) -> None:
         result = await (await self.edits.application()).tag_review.drop(item.kind, item.name)
-        await self._refresh()
+        await self.edits.refresh()
         name, removed, failed = item.name, len(result.mapped), len(result.failed)
         if failed:
             builds = ", ".join(f"#{build_id}" for build_id in result.failed[:10])
@@ -445,7 +431,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             str(event.values["description"]).strip(),
         )
         await (await self.edits.application()).tag_review.revise_community(tag.id, tag.revision, change)
-        await self._refresh()
+        await self.edits.refresh()
 
     async def _propose[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         account_id = self._actor_account_id
@@ -496,7 +482,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         if status is TagModerationStatus.APPROVED:
             # Final, so it skips the undo history; approving also tags the builds naming it.
             await (await self.edits.application()).tag_review.approve_proposal(tag.id, tag.revision)
-            await self._refresh()
+            await self.edits.refresh()
         else:
             await self.edits.bind(MODERATION_EDIT, EditTarget.tag(tag.id), tag.revision).save(
                 ModerationValues(status=status).edit_values(),
@@ -521,8 +507,16 @@ _KINDS = {
     TagSemanticKind.PATTERN: tr(t"bot-tags-view-patterns = Patterns"),
     TagSemanticKind.SHOWCASE: tr(t"bot-tags-view-showcase = Community tags"),
 }
-_GROUPS: dict[str, Text] = {**RESTRICTION_TYPES, **{str(group): label for group, label in PATTERN_GROUPS.items()}}
 _OTHER = "other"
+_OTHER_LABEL = tr(t"bot-tags-view-group-other = Other")
+_GROUPS: dict[TagSemanticKind, dict[str, Text]] = {
+    TagSemanticKind.RESTRICTION: {**RESTRICTION_TYPES, _OTHER: _OTHER_LABEL},
+    TagSemanticKind.PATTERN: {**{str(group): label for group, label in PATTERN_GROUPS.items()}, _OTHER: _OTHER_LABEL},
+    TagSemanticKind.SHOWCASE: {
+        "labels": tr(t"build-community-tags = Community tags"),
+        "measurements": tr(t"build-measurements = Measurements"),
+    },
+}
 _VALUE_TYPES = {
     TagValueType.NUMERIC: tr(t"bot-tags-view-value-numeric = A number"),
     TagValueType.TEXT: tr(t"bot-tags-view-value-text = Text"),
@@ -531,19 +525,11 @@ _VALUE_TYPES = {
 
 
 def _group_key(tag: TagDefinition) -> str:
-    """The rules group a tag is listed under, or `_OTHER` for showcase tags and ungrouped ones."""
+    """The key in `_GROUPS` that a tag is listed under."""
     if tag.semantic_kind == TagSemanticKind.SHOWCASE:
         return "measurements" if tag.value_type != TagValueType.NONE else "labels"
-    group = tag.pattern_group or tag.restriction_type
-    return str(group) if group is not None and group in _GROUPS else _OTHER
-
-
-def _group_label(group: str) -> Text:
-    if group == "measurements":
-        return tr(t"build-measurements = Measurements")
-    if group == "labels":
-        return tr(t"build-community-tags = Community tags")
-    return _GROUPS.get(group) or tr(t"bot-tags-view-group-other = Other")
+    group = tag.pattern_group if tag.semantic_kind == TagSemanticKind.PATTERN else tag.restriction_type
+    return str(group) if group is not None and str(group) in _GROUPS[tag.semantic_kind] else _OTHER
 
 
 def _tag_row(tag: TagDefinition) -> Text:

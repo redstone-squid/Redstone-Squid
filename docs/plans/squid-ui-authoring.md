@@ -84,6 +84,14 @@ Under **Scenario**, set the delay to 800 ms and enable **Fail first lookup**.
 Retry should replace the error with the records. Replay with a zero delay
 to check that the loading indicator never appears.
 
+## Live rows
+
+The [tag library](../../squid/bot/tags_view.py) builds its Browsers and Tabs once and
+passes them functions that read one resource. A reload no longer copies rows into each
+widget. Starboard, access, settings and the account screen still call `session.update`
+or rebuild their tabs. Convert them the same way before trying the next experiment,
+since it targets the same syncing code.
+
 ## Next experiment · Reconcile stateful children by key
 
 Try a parent that declares one editor per file during render. Let the

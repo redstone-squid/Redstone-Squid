@@ -137,10 +137,7 @@ class DraftWorkspace(ui.Reactive):
     def _current(self) -> DraftProjection:
         if self._seed is not None:
             return self._seed
-        if (projection := self.projection.latest_ready) is not None:
-            return projection.value
-        message = "This draft has not loaded yet."
-        raise ui.resources.ResourceNotReadyError(message)
+        return self.projection.latest_value
 
     @property
     def draft(self) -> StoredDraft:

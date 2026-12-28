@@ -80,10 +80,15 @@ that stage changes.
 A screen with drill-downs keeps one `widgets.Navigation` and provides it as
 `widgets.navigation.current` in its render. Every `Browser` below then records
 its opened item there, and the frame shows one Back, last in the final row, for
-the innermost step on the selected tab. Each tab remembers its own steps. Keep
-Browsers and their detail components across reloads and call `session.update`,
-or the steps are lost. The [access screen](../squid/bot/access/screen.py) nests a
+the innermost step on the selected tab. Each tab remembers its own steps. Create
+Browsers, Tabs and detail components once, or the steps are lost. The [access screen](../squid/bot/access/screen.py) nests a
 role's subtabs inside a Browser this way.
+
+Load what a screen lists with one `@ui.resource`, and pass Browsers and Tabs a function
+that reads its `latest_value`. They follow each reload and keep the open item, page and
+tab. Return the data and its revision together, so a failed reload can't mix old rows with
+a new revision. Give `EditController` the resource's `reload`. The
+[tag library](../squid/bot/tags_view.py) shows all of this.
 
 Ask before a destructive or moderation change with `Confirmation.ask`, and pass
 its `pending` question as the frame's `interrupt`. The question replaces the

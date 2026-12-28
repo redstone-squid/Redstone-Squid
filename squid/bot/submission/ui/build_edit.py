@@ -328,10 +328,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     def build(self) -> Build:
         if self._seed is not None:
             return self._seed
-        if (projection := self.projection.latest_ready) is not None:
-            return projection.value
-        message = "this editor has not loaded a build yet"
-        raise ui.resources.ResourceNotReadyError(message)
+        return self.projection.latest_value
 
     async def may_edit(self) -> bool:
         """Recheck whether the actor may currently edit this build."""
