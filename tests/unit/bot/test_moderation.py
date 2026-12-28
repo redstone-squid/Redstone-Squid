@@ -9,6 +9,7 @@ from squid.bot.utils.permissions import Grants
 from squid.core.builds.application.moderation import BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.models import Door
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -56,7 +57,9 @@ async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> Non
     grants = Grants(
         frozenset({BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, BUILD_SUBMISSION_VIEW_PENDING, REPORT_LIST}), allow
     )
-    items = tuple(ReviewItem(_door(i), no_evidence=True, mirror_failed=True, matches=(10, 12)) for i in range(1, 8))
+    doors = [_door(i) for i in range(1, 8)]
+    doors[-1].scaling = ExpandableDoor()
+    items = tuple(ReviewItem(door, no_evidence=True, mirror_failed=True, matches=(10, 12)) for door in doors)
     moderation = AsyncMock(spec=BuildModeration)
     moderation.inbox.side_effect = lambda queue, offset: Inbox(queue, items[offset : offset + 4], 7, offset)
     inbox = ReviewInbox(moderation, Inbox(Queue.DUPLICATE, items[:4], 7, 0), grants)
@@ -66,4 +69,5 @@ async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> Non
         assert ui.has_text("Swift 4")
         await ui.press("duplicate-pages.next")
         assert ui.has_text("Swift 7")
+        assert ui.has_text("No usable opening formula · Unknown volume")
         moderation.inbox.assert_awaited_once_with(Queue.DUPLICATE, 4)

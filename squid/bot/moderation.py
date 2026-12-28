@@ -20,7 +20,8 @@ from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, enforce
 from squid.core.builds.application.moderation import PAGE_SIZE, BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
-from squid.core.builds.models import Build
+from squid.core.builds.domain.door_needs import DoorNeed
+from squid.core.builds.models import Build, Door
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
@@ -52,6 +53,13 @@ QUEUES = {
     Queue.DUPLICATE: tr(t"moderation-duplicate = Possible duplicates"),
 }
 
+NEEDS = {
+    DoorNeed.TILE: tr(t"moderation-tile = Unknown tile size"),
+    DoorNeed.OPENING: tr(t"moderation-opening = No usable opening formula"),
+    DoorNeed.VOLUME: tr(t"moderation-size = Unknown volume"),
+    DoorNeed.LIMITS: tr(t"moderation-limits = Unknown size limits"),
+}
+
 
 def issues(item: ReviewItem) -> Text:
     build = item.build
@@ -61,8 +69,10 @@ def issues(item: ReviewItem) -> Text:
         notes.append(tr(t"moderation-evidence = No source, link or schematic"))
     if not build.credits:
         notes.append(tr(t"moderation-credit = Missing credits"))
-    if build.lacks_size:
-        notes.append(tr(t"moderation-size = Unknown volume"))
+    if isinstance(build, Door) and build.scaling is not None:
+        notes.extend(NEEDS[need] for need in DoorNeed.of(build.scaling))
+    elif build.lacks_size:
+        notes.append(NEEDS[DoorNeed.VOLUME])
     if size.volume_conflict:
         reported, calculated = size.reported_volume, size.calculated_volume
         notes.append(tr(t"moderation-volume = {reported} blocks reported, {calculated} from dimensions"))

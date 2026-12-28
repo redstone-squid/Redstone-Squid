@@ -3944,6 +3944,8 @@ moderation-inspect = Open #{ $keep }
 
 moderation-keep = Keep #{ $keep }
 
+moderation-limits = Unknown size limits
+
 moderation-match = Possible match with { $ids }
 
 moderation-media = Media issues
@@ -3960,6 +3962,8 @@ moderation-notes = Inference notes
 
 moderation-open = Review
 
+moderation-opening = No usable opening formula
+
 moderation-pair = Compare builds
 
 moderation-pending = Pending builds
@@ -3973,6 +3977,8 @@ moderation-reports = Reports
 moderation-size = Unknown volume
 
 moderation-swap = Swap builds
+
+moderation-tile = Unknown tile size
 
 moderation-verify = Verify inferred details
 

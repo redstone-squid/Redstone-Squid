@@ -2954,6 +2954,8 @@ moderation-evidence = 缺少来源、链接和投影文件
 moderation-incomplete = 资料不全
 moderation-inspect = 打开 #{ $keep }
 moderation-keep = 保留 #{ $keep }
+
+moderation-limits = 尺寸限制未知
 moderation-match = 可能与 { $ids } 重复
 moderation-media = 媒体问题
 moderation-media-fix = 修复附件
@@ -2961,6 +2963,8 @@ moderation-merged = 已将 #{ $duplicate } 合并到 #{ $keep }。
 moderation-mirror = 图片备份失败
 moderation-missing = 其中一个作品已不存在。
 moderation-open = 审核
+
+moderation-opening = 没有可用的门洞公式
 moderation-pair = 对比作品
 moderation-pending = 待审核作品
 moderation-refresh = 刷新
@@ -2968,6 +2972,8 @@ moderation-remove = 下架 #{ $duplicate }
 moderation-reports = 举报
 moderation-size = 体积未知
 moderation-swap = 对调作品
+
+moderation-tile = 单个单元的尺寸未知
 moderation-verify = 核实推断信息
 moderation-view = 打开作品
 moderation-volume = 填报体积为 { $reported } 方块，按尺寸计算为 { $calculated } 方块
