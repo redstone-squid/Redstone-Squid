@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from functools import partial
 from typing import Any, Protocol, override
 
 import squid_ui as ui
@@ -188,26 +187,12 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         self._build_node = self._render_build(build)
 
 
-def _build_card_failed(
-    boundary: ui.ErrorBoundary[ComponentsV2Target, AppRequest],
-) -> AppNode:
-    return ui.stack(
-        ui.note(tr(t"search-build-load-failed = Could not load this build.")),
-        ui.actions(
-            ui.action(tr(t"bot-submission-search-view-retry = Retry"), boundary.retry, key="search-build-retry"),
-            key="search-build-retry-actions",
-            overflow="menu",
-        ),
-    )
-
-
 class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     """A build's card and its records, for hosts without a full build view to offer them."""
 
     _records: widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = ui.state(opaque=True)
     _show_records: bool = ui.state(False)
     _holder_id: int | None = ui.state(None)
-    _holder_build: AppNode | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -219,7 +204,6 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         self.hit = hit
         self._load_build = load_build
         self._render_build = render_build
-        self._build_card = self._build_view(int(hit.source_id))
         self._records_label = tr(t"search-grouped-records = Records")
         self._records = widgets.Browser(
             ui.sources.ListSource(hit.records),
@@ -232,12 +216,9 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             title=self._records_label,
         )
 
-    def _build_view(self, build_id: int) -> AppNode:
-        """A card that loads after the rest of the message."""
-        loading = ui.note(tr(t"search-grouped-loading-build = Loading build…"))
-        return ui.ErrorBoundary(ui.Suspense.load(partial(self._load_card, build_id), loading), _build_card_failed)
-
-    async def _load_card(self, build_id: int) -> AppNode:
+    @ui.resource
+    async def card(self) -> AppNode:
+        build_id = self._holder_id if self._holder_id is not None else int(self.hit.source_id)
         if self._load_build is None or self._render_build is None:
             return ui.section(ui.paragraph(_detail_text(self.hit)), title=ui.heading(build_label(self.hit)))
         build = await self._load_build(build_id)
@@ -261,7 +242,12 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                     overflow="menu",
                 ),
             )
-        node = self._holder_build if self._holder_build is not None else self._build_card
+        node = self.card.render(
+            loading=ui.note(tr(t"search-grouped-loading-build = Loading build…")),
+            error=tr(t"search-build-load-failed = Could not load this build."),
+            keep_previous=False,
+            retry_key="search-build-retry",
+        )
         if self._holder_id is not None:
             return (
                 node,
@@ -309,11 +295,9 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _open_holder(self, build_id: int, _event: ui.ActionEvent[AppRequest]) -> None:
         self._holder_id = build_id
-        self._holder_build = self._build_view(build_id)
 
     async def _back_to_records(self, _event: ui.ActionEvent[AppRequest]) -> None:
         self._holder_id = None
-        self._holder_build = None
         self._show_records = True
 
     async def _back_to_build(self, _event: ui.ActionEvent[AppRequest]) -> None:

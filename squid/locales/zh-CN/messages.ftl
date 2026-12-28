@@ -2994,10 +2994,12 @@ record-history-hidden = 这段时间没有公开作品可查看。
 record-history-since = 自 { $start } 起
 record-history-unavailable = 此纪录暂不可用。
 record-impact-action = 对纪录的影响
-record-impact-failed = 无法对比纪录，请重新打开后再试。
+record-impact-failed = 无法对比纪录。
 record-impact-heading = 审核通过后
 record-impact-loading = 正在对比纪录…
 record-impact-none = 不会获得任何纪录。
+
+record-impact-refreshing = 正在更新对比结果…
 record-impact-unavailable = 此作品已不在待审核列表中。
 record-impact-unchanged = 此编辑不会改变任何纪录。
 record-more-holders = 另有 { $remaining } 个作品共同保持此纪录

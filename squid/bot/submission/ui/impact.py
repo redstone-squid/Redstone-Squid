@@ -47,17 +47,19 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         heading = ui.heading(tr(t"record-impact-heading = If approved"), level=3)
-        match self.comparison.status:
-            case ui.resources.Ready(value=records):
-                summary = (heading, *records.summary(self.LINES))
-                if not records.records:
-                    return summary
-                details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
-                return (*summary, ui.action_row(details))
-            case ui.resources.Failed():
-                return (heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry.")))
-            case _:
-                return (heading, ui.status(tr(t"record-impact-loading = Comparing records…")))
+        return heading, self.comparison.render(
+            self._summary,
+            loading=ui.status(tr(t"record-impact-loading = Comparing records…")),
+            refreshing=ui.status(tr(t"record-impact-refreshing = Updating comparison…")),
+            error=tr(t"record-impact-failed = Could not compare records."),
+        )
+
+    def _summary(self, records: BuildRecords) -> ui.LayoutNode[ComponentsV2Target, AppRequest]:
+        summary = records.summary(self.LINES)
+        if not records.records:
+            return ui.stack(*summary)
+        details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
+        return ui.stack(*summary, ui.action_row(details))
 
     async def _details(self, event: PressEvent) -> None:
         if self.authorize is not None and not await self.authorize(event):
@@ -90,13 +92,11 @@ class ImpactScreen(Screen[None, Any, Any]):
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         heading = ui.heading(tr(t"record-impact-heading = If approved"))
-        match self.comparison.status:
-            case ui.resources.Ready(value=results):
-                return heading, results
-            case ui.resources.Failed():
-                return heading, ui.note(tr(t"record-impact-failed = Could not compare records. Reopen to retry."))
-            case _:
-                return heading, ui.status(tr(t"record-impact-loading = Comparing records…"))
+        return heading, self.comparison.render(
+            loading=ui.status(tr(t"record-impact-loading = Comparing records…")),
+            refreshing=ui.status(tr(t"record-impact-refreshing = Updating comparison…")),
+            error=tr(t"record-impact-failed = Could not compare records."),
+        )
 
 
 @router.route("/impact/{build_id}")

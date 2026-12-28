@@ -4734,13 +4734,15 @@ record-history-unavailable = This record is unavailable.
 
 record-impact-action = Check record impact
 
-record-impact-failed = Could not compare records. Reopen to retry.
+record-impact-failed = Could not compare records.
 
 record-impact-heading = If approved
 
 record-impact-loading = Comparing records…
 
 record-impact-none = It wouldn't take any record.
+
+record-impact-refreshing = Updating comparison…
 
 record-impact-unavailable = This build is no longer pending.
 
