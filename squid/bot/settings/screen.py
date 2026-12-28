@@ -8,7 +8,6 @@ import discord
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
-from squid.bot.chrome import CHROME
 from squid.bot.diagnostics.permissions import GuildPermissionDiagnostics
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
@@ -102,8 +101,6 @@ class SettingsPanel(Screen):
     """Compose server and voting editors with one guild revision and edit history."""
 
     policy = ResponseSpec(timeout=SESSION_SECONDS, session=SessionSpec("settings", scope=ScopeKind.USER_GUILD))
-    diagnostics: ui.ErrorBoundary[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
-    tabs: widgets.Tabs[ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
     def __init__(
         self,
@@ -129,42 +126,30 @@ class SettingsPanel(Screen):
             editable=SETTINGS_VOTING_EDIT in grants,
             owner_guild_id=owner_guild_id,
         )
-        self._build_tabs()
+        shows_server = SETTINGS_SERVER_VIEW in grants or SETTINGS_SERVER_EDIT in grants
+        shows_voting = SETTINGS_SERVER_VIEW in grants or SETTINGS_VOTING_EDIT in grants
+        self.tabs = widgets.Tabs[ComponentsV2Target, Request](
+            (
+                shows_server and widgets.Tab("server", tr(t"settings-tab-server = Server"), self.server),
+                shows_voting and widgets.Tab("voting", tr(t"bot-settings-view-voting = Voting"), self.voting),
+                shows_server
+                and widgets.Tab(
+                    "diagnostics", tr(t"settings-tab-diagnostics = Diagnostics"), lambda: self.diagnostics.render()
+                ),
+            ),
+            key="settings-navigation",
+            on_change=self._tab_changed,
+        )
 
     @property
     def grants(self) -> Grants:
         return self.settings.grants
 
     @override
-    async def on_load(self) -> None:
-        await self.settings.refresh()
-
-    def _build_tabs(self) -> None:
-        """Place the tabs the viewer may see, keeping the selected one."""
-        grants = self.settings.grants
-        shows_server = SETTINGS_SERVER_VIEW in grants or SETTINGS_SERVER_EDIT in grants
-        shows_voting = SETTINGS_SERVER_VIEW in grants or SETTINGS_VOTING_EDIT in grants
-        tabs: list[widgets.Tab[ComponentsV2Target, Request]] = []
-        if shows_server:
-            tabs.append(widgets.Tab("server", tr(t"settings-tab-server = Server"), self.server))
-        if shows_voting:
-            tabs.append(widgets.Tab("voting", tr(t"bot-settings-view-voting = Voting"), self.voting))
-        if shows_server:
-            diagnostics = self.diagnostics or ui.status(CHROME.loading)
-            tabs.append(widgets.Tab("diagnostics", tr(t"settings-tab-diagnostics = Diagnostics"), diagnostics))
-        self.tabs = widgets.Tabs(
-            tabs,
-            key="settings-navigation",
-            initial_state=None if self.tabs is None else self.tabs.machine_state,
-            on_change=self._tab_changed,
-        )
-
-    @override
     def render(self) -> ScreenFrame:
         return ScreenFrame(
-            body=self.tabs,
+            body=self.settings.saved.render(lambda _: self.tabs),
             interrupt=self.confirmation.pending,
-            edits=self.edits,
             actions=(
                 ui.action(
                     tr(t"personal-settings = Personal settings"),
@@ -177,24 +162,17 @@ class SettingsPanel(Screen):
 
     async def _tab_changed(self, event: widgets.TransitionEvent[widgets.TabsState, Request]) -> None:
         """Reload the settings each tab shows. Stay put if diagnostics are no longer allowed."""
-        match event.state.selected:
-            case "diagnostics":
-                if not await self.grants.confirm(event.source, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT):
-                    assert self.tabs is not None
-                    self.tabs.focus(event.previous.selected)
-                    return
-                await self.settings.refresh()
-                # A fresh Suspense on each visit, so the tab shows current diagnostics.
-                self.diagnostics = ui.ErrorBoundary(
-                    ui.Suspense.load(self._load_diagnostics, ui.status(CHROME.loading)), self._diagnostics_failed
-                )
-                self._build_tabs()
-            case _:
-                await self.settings.refresh()
+        if event.state.selected == "diagnostics":
+            if not await self.grants.confirm(event.source, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT):
+                self.tabs.focus(event.previous.selected)
+                return
+            # Permissions can change without the settings changing.
+            self.diagnostics.invalidate()
+        await self.settings.saved.reload()
 
-    async def _load_diagnostics(self) -> GuildPermissionDiagnostics:
-        snapshot = self.settings.snapshot
-        assert snapshot is not None
+    @ui.resource
+    async def diagnostics(self) -> GuildPermissionDiagnostics:
+        settings = (await self.settings.saved).settings
         application = await self.edits.application()
         boards = (
             await application.starboards.list_for_guild(self._guild.id)
@@ -204,25 +182,19 @@ class SettingsPanel(Screen):
         role_id = None
         if self._guild.id == self._owner_guild_id:
             role_id = (await application.settings.get_runtime()).redstoner_role_id
-        return GuildPermissionDiagnostics(self._guild, snapshot, boards, redstoner_role_id=role_id)
+        return GuildPermissionDiagnostics(self._guild, settings, boards, redstoner_role_id=role_id)
 
-    @staticmethod
-    def _diagnostics_failed(boundary: ui.ErrorBoundary[ComponentsV2Target, Request]) -> ui.LayoutNode:
-        return ui.stack(
-            ui.status(CHROME.load_failed, tone=ui.Tone.DANGER),
-            ui.actions(
-                ui.action(CHROME.retry, boundary.retry, key="diagnostics-retry"),
-                key="diagnostics-retry-actions",
-                overflow="menu",
-            ),
-        )
+
+@dataclass(frozen=True, slots=True)
+class SavedSettings:
+    """A server's settings and the revision an edit to them must expect."""
+
+    settings: GuildSettings
+    revision: int
 
 
 class SettingsEditor(ui.Reactive):
-    """Own the guild snapshot and revision shared by both settings pages."""
-
-    snapshot: GuildSettings | None = ui.state(None)
-    revision: int = ui.state(0)
+    """Load and save the settings shared by both settings pages."""
 
     def __init__(
         self,
@@ -235,17 +207,25 @@ class SettingsEditor(ui.Reactive):
         self._guild_id = guild_id
         self.grants = grants
         self.localization = _SettingsLocalization()
-        self.edits = EditController(client, actor, self.refresh)
+        self.edits = EditController(client, actor, self.saved.reload)
 
-    async def refresh(self) -> None:
+    @ui.resource
+    async def saved(self) -> SavedSettings:
         self._guild_locales.invalidate(self._guild_id)
-        self.snapshot, self.revision = await (await self.edits.application()).settings.guild_snapshot(self._guild_id)
+        settings, revision = await (await self.edits.application()).settings.guild_snapshot(self._guild_id)
         if self.localization.root is not None:
-            self.localization.root.localize(localization_for(self.snapshot.locale or self.localization.fallback))
+            self.localization.root.localize(localization_for(settings.locale or self.localization.fallback))
+        return SavedSettings(settings, revision)
+
+    @property
+    def snapshot(self) -> GuildSettings:
+        return self.saved.latest_value.settings
+
+    @property
+    def revision(self) -> int:
+        return self.saved.latest_value.revision
 
     async def save(self, values: EditValues, label: ui.TextLike) -> None:
-        if self.snapshot is None:
-            await self.refresh()
         await self.edits.bind(GUILD_EDIT, EditTarget.guild_settings(self._guild_id), self.revision).save(values, label)
 
 
@@ -263,11 +243,10 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
 
     @property
     def locale_override(self) -> str | None:
-        return None if self._settings.snapshot is None else self._settings.snapshot.locale
+        return self._settings.snapshot.locale
 
     def channel_id(self, setting: ScalarChannelSetting) -> int | None:
-        snapshot = self._settings.snapshot
-        return None if snapshot is None else getattr(snapshot, CHANNEL_FIELDS[setting])
+        return getattr(self._settings.snapshot, CHANNEL_FIELDS[setting])
 
     @override
     def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
@@ -405,8 +384,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     @property
     def configuration(self) -> VoteConfiguration:
-        snapshot = self._settings.snapshot
-        return VoteConfiguration(None, ()) if snapshot is None else snapshot.voting[self.kind]
+        return self._settings.snapshot.voting[self.kind]
 
     @override
     def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
@@ -483,7 +461,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
     @requires_grant(SETTINGS_VOTING_EDIT)
     async def _edit_emojis(self, event: ui.PressEvent) -> None:
         snapshot = self._settings.snapshot
-        assert snapshot is not None
         revision, kind = self._settings.revision, self.kind
         before = snapshot.voting[kind]
         menu = (
@@ -543,10 +520,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         )
 
     async def set_weight(self, role_id: int, multiplier: float | None) -> None:
-        if self._settings.snapshot is None:
-            await self._settings.refresh()
-        assert self._settings.snapshot is not None
-        before = self._settings.snapshot.voting[self.kind]
+        before = self.configuration
         weights = tuple(weight for weight in before.weights if weight.role_id != role_id)
         if multiplier is not None:
             weights += (RoleWeight(self._guild.id, self.kind, role_id, multiplier),)
@@ -555,8 +529,8 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         )
 
     async def _save_voting(self, kind: VoteKind, after: VoteConfiguration) -> None:
-        assert self._settings.snapshot is not None
-        value = self._settings.snapshot.model_copy(update={"voting": self._settings.snapshot.voting | {kind: after}})
+        snapshot = self._settings.snapshot
+        value = snapshot.model_copy(update={"voting": snapshot.voting | {kind: after}})
         await self._settings.save(EditValues.of({"voting": value.model_dump(mode="json")["voting"]}), KIND_LABELS[kind])
 
     def _voting_fields(self) -> list[ui.semantic.Field]:
@@ -615,7 +589,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     async def _kind_changed(self, event: ui.ChoiceEvent) -> None:
         self.kind = VoteKind(event.selected[0])
-        await self._settings.refresh()
+        await self._settings.saved.reload()
 
 
 class _VoteWeightForm(ui.forms.Form[Request[Any, Any]]):

@@ -212,7 +212,7 @@ async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> N
     not rollback of the settings service write.
     """
     panel, _, _ = make_component_panel(stored={"Vote": 3})
-    await panel.settings.refresh()
+    await panel.settings.saved.reload()
 
     async def save_the_channel_then_fail() -> None:
         await panel.server.set_channel("Vote", 12)
@@ -227,6 +227,7 @@ async def test_a_channel_saved_before_a_later_failure_is_not_left_applied() -> N
 
 async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.MonkeyPatch) -> None:
     panel, _, message_root = make_component_panel()
+    await panel.settings.saved.reload()
     commit_render(message_root)
     original_localization = message_root.localization
     monkeypatch.setattr(
@@ -254,7 +255,7 @@ async def test_changing_language_relocalizes_the_live_root(monkeypatch: pytest.M
 
 async def test_a_channel_change_can_be_undone() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.settings.refresh()
+    await panel.settings.saved.reload()
 
     with transaction():
         await panel.server.set_channel("Vote", 12)
@@ -270,7 +271,7 @@ async def test_a_channel_change_can_be_undone() -> None:
 
 async def test_undo_is_refused_when_the_permission_was_revoked() -> None:
     panel, settings, _ = make_component_panel(stored={"Vote": 3})
-    await panel.settings.refresh()
+    await panel.settings.saved.reload()
     with transaction():
         await panel.server.set_channel("Vote", 12)
     writes = len(settings.channel_writes)
@@ -301,10 +302,7 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
 
     settings.stored["Vote"] = 13
     await navigate("diagnostics")
-    assert panel.tabs is not None
     assert panel.tabs.machine_state.selected == "diagnostics"
-    assert panel.diagnostics is not None
-    assert panel.settings.snapshot is not None
     assert panel.settings.snapshot.voting_channel_id == 13
     items = list(commit_render(message_root).walk_children())
     assert len(items) <= 40
@@ -315,15 +313,12 @@ async def test_diagnostics_rechecks_access_and_refreshes_settings() -> None:
     ]
 
     await navigate("voting")
-    assert panel.tabs is not None
     assert panel.tabs.machine_state.selected == "voting"
     await navigate("server")
-    assert panel.tabs is not None
     assert panel.tabs.machine_state.selected == "server"
 
     allowed = False
     settings.stored["Vote"] = 14
     await navigate("diagnostics")
-    assert panel.tabs is not None
     assert panel.tabs.machine_state.selected == "server"
     assert panel.settings.snapshot.voting_channel_id == 13
