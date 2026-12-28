@@ -44,6 +44,7 @@ def test_door_records_compare_in_newest_terms(convention: TimingConvention | Non
         closing_reset_time=-1,
     )
     source = door_candidate(door, versions=frozenset())
+    assert source is not None
     assert source.candidate.timing_variants == (TimingVariant((12 + offset, None, None, 20 + offset, None, -1)),)
     assert (door.normal_opening_time, door.visible_closing_time) == (12, 20)
 

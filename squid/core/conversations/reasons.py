@@ -141,8 +141,8 @@ def suggested_reasons(build: Build, *, has_schematic: bool) -> tuple[str, ...]:
     """
     gaps = {
         "missing_evidence": not (build.links or build.source_messages or has_schematic),
-        "incomplete": not build.credits or build.catalogue_volume[0] is None,
-        "measurement": build.volume_conflict,
+        "incomplete": not build.credits or build.pictured_size.volume[0] is None,
+        "measurement": build.pictured_size.volume_conflict,
         "media": bool(build.extra_info.get("attachment_failures")),
     }
     return tuple(code for code, missing in gaps.items() if missing)

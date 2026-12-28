@@ -295,7 +295,8 @@ class PublicBuildSummary:
             msg = "persisted build is missing its identifier"
             raise DataIntegrityError(msg)
         versions = tuple(build.versions if build.effective_version_names is None else build.effective_version_names)
-        volume, approximate = build.catalogue_volume
+        size = build.pictured_size
+        volume, approximate = size.volume
         name = build.catalogue_name
         return cls(
             id=build.id,
@@ -305,13 +306,15 @@ class PublicBuildSummary:
             status=PublicBuildStatus.from_status(build.submission_status),
             details_need_verification=bool(build.ai_generated),
             category=build.category,
-            dimensions=PublicBuildDimensions(width=build.width, height=build.height, depth=build.depth),
-            dimensions_approximate=build.dimensions_approximate,
-            reported_volume=build.reported_volume,
-            reported_volume_approximate=build.reported_volume_approximate,
+            dimensions=PublicBuildDimensions(
+                width=size.dimensions[0], height=size.dimensions[1], depth=size.dimensions[2]
+            ),
+            dimensions_approximate=size.dimensions_approximate,
+            reported_volume=size.reported_volume,
+            reported_volume_approximate=size.reported_volume_approximate,
             volume=volume,
             volume_approximate=approximate,
-            volume_conflict=build.volume_conflict,
+            volume_conflict=size.volume_conflict,
             opening_time_approximate=isinstance(build, Entrance) and build.normal_opening_time_approximate,
             closing_time_approximate=isinstance(build, Entrance) and build.normal_closing_time_approximate,
             timing_convention=build.timing_convention,

@@ -289,9 +289,10 @@ def _field_section(title: Text, *fields: ui.semantic.Field) -> ui.LayoutNode[Com
 
 
 def _review_warnings(build: Build) -> Iterator[ui.semantic.Field]:
-    if build.volume_conflict:
-        calculated = build.calculated_volume
-        submitted = build.reported_volume
+    size = build.pictured_size
+    if size.volume_conflict:
+        calculated = size.calculated_volume
+        submitted = size.reported_volume
         yield ui.field(
             Text(t"{ui.Tone.WARNING.status_marker}{tr(t'build-card-field-volume-discrepancy = Volume discrepancy')}"),
             tr(
@@ -339,15 +340,16 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
             openings.append(raw)
         if openings:
             yield _evidence_field(tr(t"build-card-field-opening-formulas = Door size formula"), openings)
-    if any(axis is not None for axis in build.dimensions) or (not parameterized and build.reported_volume is None):
-        dimensions = f"{build.width or '?'} x {build.height or '?'} x {build.depth or '?'}"
+    size = build.pictured_size
+    if any(axis is not None for axis in size.dimensions) or (not parameterized and size.reported_volume is None):
+        dimensions = " x ".join(str(axis or "?") for axis in size.dimensions)
         yield ui.field(
             tr(t"build-card-field-sample-dimensions = Sample dimensions")
             if parameterized
             else tr(t"build-card-field-dimensions = Build dimensions"),
-            f"≈{dimensions}" if build.dimensions_approximate else dimensions,
+            f"≈{dimensions}" if size.dimensions_approximate else dimensions,
         )
-    volume, approximate = build.catalogue_volume
+    volume, approximate = size.volume
     if volume is not None:
         yield ui.field(
             tr(t"build-card-field-sample-volume = Sample volume")

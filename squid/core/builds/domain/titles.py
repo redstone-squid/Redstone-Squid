@@ -3,13 +3,15 @@
 import re
 from collections import defaultdict
 
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.expansion_titles import OpeningTitle
+from squid.core.builds.domain.measurements import Dimensions
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from squid.core.catalogue.domain import DoorCategory, ExtenderCategory, FormattedTitle, RulesTitleFormatter, TitleTag
 from squid.core.catalogue.domain.titles import TitleTerm
 from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.domain.official import Expansion, Trait
+from squid.core.tags.domain.official import Expansion
 from squid.core.tags.official import OFFICIAL_TAGS
 
 from .tags import RESTRICTION_FIELD_BY_TYPE
@@ -62,20 +64,16 @@ def format_build_category(build: Build) -> FormattedTitle:
             expansion = next(
                 (kind for kind in (Expansion.INFINITE, Expansion.FINITE, Expansion.EXPANDABLE) if kind in kinds), None
             )
-            tileable = any(tag.has(Trait.TILEABLE) for tag in declared)
-            if build.parameterization is not None and not tileable and expansion in (None, Expansion.EXPANDABLE):
-                expansion = (
-                    Expansion.INFINITE
-                    if NormalizedExpansion.from_source(build.parameterization).proves_unbounded_opening()
-                    else Expansion.EXPANDABLE
-                )
-            opening = (
-                OpeningTitle.from_expansion(
-                    (build.door_width, build.door_height, build.door_depth), build.parameterization
-                )
-                if expansion
-                else OpeningTitle(_opening_size(build))
-            )
+            form = build.form
+            pictured = form.pictured.door_dimensions
+            if isinstance(form, ExpandableDoor):
+                if form.formulas is not None and expansion in (None, Expansion.EXPANDABLE):
+                    unbounded = NormalizedExpansion.from_source(form.formulas).proves_unbounded_opening()
+                    expansion = Expansion.INFINITE if unbounded else Expansion.EXPANDABLE
+                opening = OpeningTitle.from_expansion(pictured, form.formulas)
+            else:
+                expansion = None
+                opening = OpeningTitle(_opening_size(pictured))
             return formatter.format_door(
                 DoorCategory(
                     wiring_restrictions=wiring,
@@ -104,7 +102,7 @@ def format_build_category(build: Build) -> FormattedTitle:
         case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
                 None if patterns and isinstance(build, Entrance | Utility) else build.category.value,
-                size=_opening_size(build)
+                size=_opening_size(build.door_dimensions)
                 if isinstance(build, Entrance) and (build.door_width or build.door_height)
                 else None,
                 wiring=wiring,
@@ -118,9 +116,7 @@ def format_build_category(build: Build) -> FormattedTitle:
             raise NotImplementedError(msg)
 
 
-def _opening_size(build: Entrance) -> str:
-    width = str(build.door_width) if build.door_width is not None else "?"
-    height = str(build.door_height) if build.door_height is not None else "?"
-    if build.door_depth and build.door_depth > 1:
-        return f"{width}x{height}x{build.door_depth}"
-    return f"{width}x{height}"
+def _opening_size(opening: Dimensions) -> str:
+    width, height, depth = opening
+    sides = (width, height, depth) if depth and depth > 1 else (width, height)
+    return "x".join("?" if side is None else str(side) for side in sides)

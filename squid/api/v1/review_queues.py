@@ -381,6 +381,7 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
     build = await issue_build(application.builds, build_id)
     position, sources = await application.build_moderation.issue_evidence(build)
     gallery = await application.published_build_media.gallery(build) if application.published_build_media else []
+    size = build.pictured_size
     return CatalogueIssue(
         id=build_id,
         revision=build.revision,
@@ -389,12 +390,12 @@ async def catalogue_issue(application: Application, caller: CurrentCaller, build
         credits=list(build.creators_ign),
         timings={field: ticks for field, ticks, _ in build.timings()},
         position=position,
-        width=build.width,
-        height=build.height,
-        depth=build.depth,
-        reported=build.reported_volume,
-        calculated=build.calculated_volume,
-        conflict=build.volume_conflict,
+        width=size.dimensions[0],
+        height=size.dimensions[1],
+        depth=size.dimensions[2],
+        reported=size.reported_volume,
+        calculated=size.calculated_volume,
+        conflict=size.volume_conflict,
         notes=build.extra_info.get("inference_review_notes", []),
         sources=sources,
         attachments=[

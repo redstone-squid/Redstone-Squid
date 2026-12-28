@@ -9,7 +9,7 @@ from whenever import Instant
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildSpec, Dimensions, UnresolvedTags
-from squid.core.builds.domain.spec import UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_TIMINGS, TimingConvention
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError

@@ -55,15 +55,16 @@ QUEUES = {
 
 def issues(item: ReviewItem) -> Text:
     build = item.build
+    size = build.pictured_size
     notes: list[Text] = []
     if item.no_evidence:
         notes.append(tr(t"moderation-evidence = No source, link or schematic"))
     if not build.credits:
         notes.append(tr(t"moderation-credit = Missing credits"))
-    if build.catalogue_volume[0] is None:
+    if size.volume[0] is None:
         notes.append(tr(t"moderation-size = Unknown volume"))
-    if build.volume_conflict:
-        reported, calculated = build.reported_volume, build.calculated_volume
+    if size.volume_conflict:
+        reported, calculated = size.reported_volume, size.calculated_volume
         notes.append(tr(t"moderation-volume = {reported} blocks reported, {calculated} from dimensions"))
     if item.mirror_failed:
         notes.append(tr(t"moderation-mirror = Image mirror failed"))

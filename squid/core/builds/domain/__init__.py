@@ -8,6 +8,7 @@ from squid.core.builds.domain.credits import (
     creator_names,
     name_credits,
 )
+from squid.core.builds.domain.measurements import Dimensions, EntranceSpec
 from squid.core.builds.domain.models import (
     BUILD_TYPES,
     DOOR_ORIENTATION_NAMES,
@@ -35,7 +36,7 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter, OpeningChoice, OpeningShape
 from squid.core.builds.domain.showcase import ShowcaseTag, read_showcase_tags
-from squid.core.builds.domain.spec import BuildSpec, Dimensions, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELDS,
     RestrictionField,

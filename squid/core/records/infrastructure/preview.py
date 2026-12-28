@@ -15,6 +15,7 @@ from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.tags import (
     REGULAR_CATEGORIES,
@@ -289,11 +290,13 @@ def _candidate(
     if isinstance(build, Door):
         if build.orientation is None:
             missing.append("door_orientation")
-        # An expandable door's opening varies, so its parameters stand in for one size.
-        if build.parameterization is None:
-            if build.door_width is None:
+        form = build.form
+        # Formulas stand in for one size.
+        if not (isinstance(form, ExpandableDoor) and form.formulas is not None):
+            width, height, _ = form.pictured.door_dimensions
+            if width is None:
                 missing.append("opening_width")
-            if build.door_height is None:
+            if height is None:
                 missing.append("opening_height")
         if not missing:
             candidate = door_candidate(

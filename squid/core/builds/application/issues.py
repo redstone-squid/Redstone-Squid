@@ -26,7 +26,7 @@ async def issue_build(builds: BuildService, key: int) -> Build:
         build is None
         or build.submission_status != BuildStatus.APPROVED
         or not (
-            build.volume_conflict
+            build.pictured_size.volume_conflict
             or build.extra_info.get("attachment_failures")
             or build.extra_info.get("inference_review_notes")
         )

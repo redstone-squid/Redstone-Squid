@@ -345,8 +345,9 @@ class PostgresBuildQueries:
                 reported_volume_approximate=row["reported_volume_approximate"],
                 dimensions_approximate=row["dimensions_approximate"],
             )
-            volume, approximate = build.catalogue_volume
-            if volume is not None and not approximate and not build.volume_conflict:
+            size = build.pictured_size
+            volume, approximate = size.volume
+            if volume is not None and not approximate and not size.volume_conflict:
                 named = CatalogueBuildRow.from_build(build)
                 builds.append(
                     MeasuredBuild(build.id, named.given_name or named.catalogue_name.inline, volume, row["time"])

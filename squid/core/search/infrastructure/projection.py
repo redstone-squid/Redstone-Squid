@@ -27,6 +27,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_form import FixedDoor
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
@@ -493,9 +494,12 @@ class SearchProjectionLoader:
                 )
             ).all()
         )
+        size = build.pictured_size
+        # An example says nothing about how an expandable or tileable door compares.
+        comparable = not isinstance(build, Door) or isinstance(build.form, FixedDoor)
         dimensions = {
             name: value
-            for name, value in (("width", build.width), ("height", build.height), ("depth", build.depth))
+            for name, value in zip(("width", "height", "depth"), size.dimensions, strict=True)
             if value is not None
         }
         assert build.submission_status is not None
@@ -512,24 +516,20 @@ class SearchProjectionLoader:
             *(FieldValue("version", name) for name in version_names),
             FieldValue("status", build.submission_status.name.lower()),
             FieldValue("kind", build.category or "unknown"),
-            *(FieldValue(name, Decimal(value)) for name, value in dimensions.items()),
+            *(FieldValue(name, Decimal(value)) for name, value in dimensions.items() if comparable),
             *(
                 FieldValue(f"tag:{assignment.tag_id}", value)
                 for assignment in approved_assignments
                 if (value := assignment.value) is not None
             ),
         ]
-        volume, _ = build.catalogue_volume
-        if volume is not None:
+        volume, _ = size.volume
+        if volume is not None and comparable:
             values.append(FieldValue("volume", Decimal(volume)))
-        if isinstance(build, Entrance):
+        if isinstance(build, Entrance) and comparable:
             values.extend(
                 FieldValue(name, Decimal(value))
-                for name, value in (
-                    ("door_width", build.door_width),
-                    ("door_height", build.door_height),
-                    ("door_depth", build.door_depth),
-                )
+                for name, value in zip(("door_width", "door_height", "door_depth"), build.door_dimensions, strict=True)
                 if value is not None
             )
         if isinstance(build, Door | Extender) and build.orientation:
@@ -541,7 +541,8 @@ class SearchProjectionLoader:
                 values.append(FieldValue("extender_length", Decimal(build.extension_length)))
             if build.extender_type:
                 values.append(FieldValue("type", build.extender_type))
-        values.extend(FieldValue(name, Decimal(ticks)) for name, ticks, _ in build.timings(newest=True))
+        if comparable:
+            values.extend(FieldValue(name, Decimal(ticks)) for name, ticks, _ in build.timings(newest=True))
         if build.completion_at is not None:
             values.append(FieldValue("completion_at", build.completion_at))
         values.append(FieldValue("created_at", build.submission_time))

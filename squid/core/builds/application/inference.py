@@ -29,9 +29,10 @@ from squid.core.builds.domain.credits import (
     CreditRole,
     read_creditee,
 )
+from squid.core.builds.domain.measurements import EntranceSpec
 from squid.core.builds.domain.models import MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
-from squid.core.builds.domain.spec import CategorySpec, DoorSpec, EntranceSpec, ExtenderSpec
+from squid.core.builds.domain.spec import CategorySpec, DoorSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.concurrency import run_all
 from squid.core.errors import ValidationError

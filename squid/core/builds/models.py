@@ -56,10 +56,12 @@ from squid.core.builds.domain.credits import (
     name_credits,
     read_creditee,
 )
+from squid.core.builds.domain.door_form import DoorForm, DoorKind, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
-from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELD_BY_TYPE,
     RESTRICTION_FIELDS,
@@ -481,31 +483,17 @@ class Build(Base, kw_only=True):
         self.width, self.height, self.depth = dimensions
 
     @property
-    def calculated_volume(self) -> int | None:
-        if self.width is None or self.height is None or self.depth is None:
-            return None
-        return self.width * self.height * self.depth
+    def pictured_size(self) -> BuildSize:
+        """The size of the build in the photo and schematic.
 
-    @property
-    def volume_conflict(self) -> bool:
-        calculated = self.calculated_volume
-        return (
-            self.reported_volume is not None
-            and calculated is not None
-            and self.reported_volume != calculated
-            and not self.reported_volume_approximate
-            and not self.dimensions_approximate
+        For an expandable or tileable door this is only an example. Match on `Door.form` to compare doors.
+        """
+        return BuildSize(
+            dimensions=self.dimensions,
+            dimensions_approximate=self.dimensions_approximate,
+            reported_volume=self.reported_volume,
+            reported_volume_approximate=self.reported_volume_approximate,
         )
-
-    @property
-    def catalogue_volume(self) -> tuple[int | None, bool]:
-        """Prefer exact measurements, then dimensions when both have the same precision."""
-        calculated = self.calculated_volume
-        if self.reported_volume is not None and (
-            calculated is None or (self.dimensions_approximate and not self.reported_volume_approximate)
-        ):
-            return self.reported_volume, self.reported_volume_approximate
-        return calculated, calculated is not None and self.dimensions_approximate
 
     @classmethod
     def catalogue_volume_order(cls) -> ColumnElement[int]:
@@ -844,6 +832,11 @@ class Entrance(Build, kw_only=True):
     closing_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     @property
+    def measured(self) -> DoorMeasurements:
+        """The opening, size and timings of the entrance in the photo and schematic."""
+        return DoorMeasurements(**asdict(Entrance._details_spec(self)), size=self.pictured_size)
+
+    @property
     def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
         """Width, height, and depth in blocks; None means that part is unknown."""
         return self.door_width, self.door_height, self.door_depth
@@ -910,6 +903,17 @@ class Door(Entrance, kw_only=True):
 
     parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
+
+    @property
+    def form(self) -> DoorForm:
+        keys = [tag.definition.stable_key for tag in self.tags]
+        match DoorKind.from_tags(keys, has_formulas=self.parameterization is not None):
+            case DoorKind.FIXED:
+                return FixedDoor(self.measured)
+            case DoorKind.EXPANDABLE:
+                return ExpandableDoor(self.parameterization, self.measured)
+            case DoorKind.TILEABLE:
+                return TileableDoor(None, self.measured)
 
     @override
     def _details_spec(self) -> DoorSpec:

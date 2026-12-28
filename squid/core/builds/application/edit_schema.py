@@ -12,8 +12,9 @@ from squid.core.builds.domain import Dimensions, DoorTypeLiteral, MediaLink, Sho
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS
 from squid.core.builds.domain.release_claims import BuildCompatibility
-from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME, UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.errors import JSONValue, ValidationError
 

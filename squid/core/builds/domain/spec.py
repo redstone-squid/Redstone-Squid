@@ -16,19 +16,16 @@ from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS, Dimensions, EntranceSpec
 from squid.core.builds.domain.models import BuildCategory, DoorTypeLiteral, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
-from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
+from squid.core.builds.domain.timing import EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain.official import Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
-type Dimensions = tuple[int | None, int | None, int | None]
-"""Width, height, and depth in blocks; None leaves an individual dimension unknown."""
-
-UNKNOWN_DIMENSIONS: Dimensions = (None, None, None)
 MAX_REPORTED_VOLUME = (1 << 53) - 1
 """Largest whole volume all form clients can represent exactly."""
 
@@ -94,30 +91,6 @@ _VIDEO_HOSTS = frozenset({"youtube.com", "youtu.be", "vimeo.com", "bilibili.com"
 _IMAGE_HOSTS = frozenset({"imgur.com", "i.imgur.com", "gyazo.com", "i.gyazo.com"})
 _VIDEO_EXTENSIONS = (".mp4", ".webm", ".mov", ".mkv")
 _IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EntranceSpec:
-    """An entrance's opening and its timings in game ticks."""
-
-    door_dimensions: Dimensions = UNKNOWN_DIMENSIONS
-    normal_opening_time: int | None = None
-    normal_closing_time: int | None = None
-    visible_opening_time: int | None = None
-    visible_closing_time: int | None = None
-    opening_reset_time: int | None = None
-    closing_reset_time: int | None = None
-    normal_opening_time_approximate: bool = False
-    normal_closing_time_approximate: bool = False
-    visible_opening_time_approximate: bool = False
-    visible_closing_time_approximate: bool = False
-    opening_reset_time_approximate: bool = False
-    closing_reset_time_approximate: bool = False
-
-    def __post_init__(self) -> None:
-        for name in ENTRANCE_TIMINGS:
-            if getattr(self, name) is None:
-                object.__setattr__(self, f"{name}_approximate", False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

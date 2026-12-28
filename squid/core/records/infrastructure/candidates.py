@@ -18,7 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import (
     Build,
@@ -39,7 +42,7 @@ from squid.core.records.domain import (
     TimingVariant,
 )
 from squid.core.records.models import RecordTagRole
-from squid.core.tags.domain.official import Expansion, Trait
+from squid.core.tags.domain.official import Expansion
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -98,8 +101,6 @@ class PostgresRecordCandidateRepository:
         )
         versions = (await self._version_ids((build_id,))).get(build_id, frozenset())
         if door is not None:
-            if door.parameterization is None and (door.door_width is None or door.door_height is None):
-                return None
             return door_candidate(
                 door,
                 versions=versions,
@@ -174,16 +175,16 @@ class PostgresRecordCandidateRepository:
             defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options())
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
+        return await self._door_candidates(session, doors)
+
+    async def _door_candidates(self, session: AsyncSession, doors: Sequence[Door]) -> tuple[CandidateBuild, ...]:
         expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
-        return tuple(
-            door_candidate(
-                door,
-                versions=versions.get(door.id, frozenset()),
-                expansion_tags=expansion_tags,
-            )
+        candidates = (
+            door_candidate(door, versions=versions.get(door.id, frozenset()), expansion_tags=expansion_tags)
             for door in doors
         )
+        return tuple(candidate for candidate in candidates if candidate is not None)
 
     async def _restriction_definitions(self, session: AsyncSession) -> dict[str, TagDefinition]:
         statement = (
@@ -238,14 +239,14 @@ def _editions(build: Build) -> frozenset[Edition]:
     return frozenset(entry.edition for entry in build.compatibility.editions)
 
 
-def _with_build_volume(candidate: Candidate, build: Build) -> Candidate:
-    volume, approximate = build.catalogue_volume
-    if build.volume_conflict:
+def _with_volume(candidate: Candidate, size: BuildSize) -> Candidate:
+    volume, approximate = size.volume
+    if size.volume_conflict:
         return candidate
     if volume is not None and not approximate:
         return replace(candidate, fixed_volume=volume)
-    if not build.dimensions_approximate:
-        return candidate.with_dimensions(*build.dimensions)
+    if not size.dimensions_approximate:
+        return candidate.with_dimensions(*size.dimensions)
     return candidate
 
 
@@ -258,7 +259,7 @@ def _competes(model: type[Build]) -> ColumnElement[bool]:
     )
 
 
-def _entrance_timing(door: Entrance) -> TimingVariant:
+def _entrance_timing(door: EntranceSpec, convention: TimingConvention | None) -> TimingVariant:
     return TimingVariant(
         TimingConvention.newest_door_timings(
             (
@@ -269,7 +270,7 @@ def _entrance_timing(door: Entrance) -> TimingVariant:
                 None if door.opening_reset_time_approximate else door.opening_reset_time,
                 None if door.closing_reset_time_approximate else door.closing_reset_time,
             ),
-            door.timing_convention,
+            convention,
         )
     )
 
@@ -294,10 +295,10 @@ def pattern_candidate(
     opening = None
     timings = ()
     if isinstance(build, Entrance):
-        if not build.door_width or not build.door_height:
+        opening = build.measured.opening
+        if opening is None or 0 in opening:
             return None
-        opening = (build.door_width, build.door_height, build.door_depth or 1)
-        timings = (_entrance_timing(build),)
+        timings = (_entrance_timing(build.measured, build.timing_convention),)
     restrictions = _eligible_restrictions(build, definitions)
     facts = Candidate(
         build.id,
@@ -305,7 +306,7 @@ def pattern_candidate(
         timing_variants=timings,
     )
     if not any(tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions):
-        facts = _with_build_volume(facts, build)
+        facts = _with_volume(facts, build.pictured_size)
     return CandidateBuild(
         kind=BuildKind.ENTRANCE if opening else BuildKind.UTILITY,
         candidate=facts,
@@ -322,35 +323,38 @@ def door_candidate(
     *,
     versions: frozenset[int],
     expansion_tags: Mapping[str, TagDefinition] | None = None,
-) -> CandidateBuild:
+) -> CandidateBuild | None:
+    """Compare a fixed door by its measurements and an expandable one only by its formulas.
+
+    An expandable door nobody has written formulas for still competes on speed at its example's
+    opening. Returns None when the door has neither formulas nor an opening.
+    """
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
-    assert door.parameterization is not None or (door.door_width is not None and door.door_height is not None)
-    timing = _entrance_timing(door)
+    form = door.form
+    formulas = form.formulas if isinstance(form, ExpandableDoor) else None
+    opening = form.pictured.opening if formulas is None else None
+    if formulas is None and opening is None:
+        return None
     restrictions = _eligible_restrictions(door, expansion_tags)
     patterns = _assigned_tags(door.tags, RecordTagRole.PATTERN)
-    has_expansion_tag = any(
-        tag.stable_key in OFFICIAL_TAGS.expansion_keys and tag.edition is None for tag in restrictions
-    )
     if expansion_tags:
-        restrictions = _with_expansion_restrictions(door, restrictions, expansion_tags)
-    candidate = Candidate(
-        build_id=door.id,
-        completion_at=door.completion_at.to_stdlib()
-        if door.completion_at is not None and door.parameterization is None
-        else None,
-        timing_variants=(timing,) if door.parameterization is None else (),
-    )
-    if not has_expansion_tag and door.parameterization is None:
-        candidate = _with_build_volume(candidate, door)
+        restrictions = _with_expansion_restrictions(formulas, restrictions, expansion_tags)
+    candidate = Candidate(build_id=door.id)
+    if formulas is None:
+        candidate = replace(
+            candidate,
+            completion_at=door.completion_at.to_stdlib() if door.completion_at is not None else None,
+            timing_variants=(_entrance_timing(form.pictured, door.timing_convention),),
+        )
+    if not isinstance(form, ExpandableDoor):
+        candidate = _with_volume(candidate, form.pictured.size)
     return CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=candidate,
-        parameterization=door.parameterization,
+        parameterization=formulas,
         timing_convention=door.timing_convention,
-        door_opening=(door.door_width, door.door_height, door.door_depth or 1)
-        if door.parameterization is None and door.door_width is not None and door.door_height is not None
-        else None,
+        door_opening=opening,
         editions=_editions(door),
         version_ids=versions,
         restrictions=restrictions,
@@ -358,7 +362,7 @@ def door_candidate(
         door=DoorCategory(
             wiring_restrictions=(),
             animated_restrictions=(),
-            size=_door_size(door),
+            size=_door_size(opening) if opening is not None else "variable",
             types=tuple(pattern.title_tag() for pattern in patterns),
             orientation=door.orientation,
         ),
@@ -366,7 +370,9 @@ def door_candidate(
 
 
 def _with_expansion_restrictions(
-    door: Door, restrictions: tuple[CandidateTag, ...], definitions: Mapping[str, TagDefinition]
+    formulas: DoorParameterization | None,
+    restrictions: tuple[CandidateTag, ...],
+    definitions: Mapping[str, TagDefinition],
 ) -> tuple[CandidateTag, ...]:
     assigned = {tag.stable_key: tag for tag in restrictions if tag.stable_key in OFFICIAL_TAGS.expansion_keys}
     expandable = OFFICIAL_TAGS.expansion(Expansion.EXPANDABLE).key
@@ -376,11 +382,9 @@ def _with_expansion_restrictions(
     )
     if specific is not None:
         implied.append((expandable, specific.edition))
-    elif door.parameterization is not None and not any(
-        OFFICIAL_TAGS.has(tag.stable_key, Trait.TILEABLE) for tag in restrictions
-    ):
+    elif formulas is not None:
         implied.append((expandable, None))
-        if NormalizedExpansion.from_source(door.parameterization).proves_unbounded_opening():
+        if NormalizedExpansion.from_source(formulas).proves_unbounded_opening():
             implied.append((OFFICIAL_TAGS.expansion(Expansion.INFINITE).key, None))
     for key, edition in implied:
         definition = definitions.get(key)
@@ -425,7 +429,7 @@ def extender_candidate(
         timing_variants=(timing,),
     )
     if not is_expandable:
-        candidate = _with_build_volume(candidate, extender)
+        candidate = _with_volume(candidate, extender.pictured_size)
     return CandidateBuild(
         kind=BuildKind.EXTENDER,
         candidate=candidate,
@@ -528,9 +532,5 @@ def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
     )
 
 
-def _door_size(door: Door) -> str:
-    if door.parameterization is not None:
-        return "variable"
-    if door.door_depth is not None and door.door_depth > 1:
-        return f"{door.door_width}x{door.door_height}x{door.door_depth}"
-    return f"{door.door_width}x{door.door_height}"
+def _door_size(opening: tuple[int, int, int]) -> str:
+    return "x".join(map(str, opening if opening[2] > 1 else opening[:2]))
