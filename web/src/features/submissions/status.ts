@@ -2,7 +2,7 @@ import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { recordFactLabel } from "@/locales/vocabulary.gen";
-import type { SubmissionChange } from "@/generated/types.gen";
+import type { SubmissionChange, SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
 
 const FIELD_LABELS: Record<string, () => string> = {
   category: m.draftCategory,
@@ -136,6 +136,20 @@ export function nominatedCredits(changes: SubmissionChange[]) {
       ? [{ name: credit.name, accountId: credit.proposed_account_id }]
       : [],
   );
+}
+
+/** Which parts of a submission's review the viewer sees. */
+export function reviewParts(detail: SubmissionView, vote: VoteSessionDetail | null) {
+  const banned = vote?.viewer?.refusal === "banned";
+  return {
+    deciding: detail.can_approve === true || detail.can_reject === true,
+    voting:
+      vote?.tallies != null ||
+      vote?.viewer?.eligible === true ||
+      vote?.awaits_staff === true ||
+      banned,
+    banned,
+  };
 }
 
 /** Why a decision or a message on the submission page was refused, with what was entered. */

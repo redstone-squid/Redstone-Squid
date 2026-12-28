@@ -79,7 +79,7 @@ test.describe("with JavaScript disabled", () => {
     page,
   }) => {
     await page.goto("/zh-cn/design-system/submissions?theme=dark&contrast=more");
-    await expect(page.locator("#submissionreview, #drafteditor")).toHaveCount(0);
+    await expect(page.locator("#submissionlayout, #drafteditor")).toHaveCount(0);
 
     const sections = page.getByRole("navigation", {
       name: m.storySubmissions("zh-CN"),
@@ -102,7 +102,7 @@ test.describe("with JavaScript disabled", () => {
     await sections.getByRole("link", { name: m.storySubmissionReviewTitle("zh-CN") }).click();
     await scenarios.getByRole("link", { name: m.storyRejectedWithFeedback("zh-CN") }).click();
     await page.reload();
-    await expect(page.locator("#submissionreview")).toBeVisible();
+    await expect(page.locator("#submissionlayout")).toBeVisible();
     await expect(page.locator("#drafteditor")).toHaveCount(0);
     await expect(scenarios.locator('a[aria-current="true"]')).toHaveText(
       m.storyRejectedWithFeedback("zh-CN"),

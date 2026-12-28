@@ -11,9 +11,10 @@
    * A sidebar beside the main content, such as filters or section navigation. It sits on
    * `side` once the layout is wide enough, measured on the layout itself, not the window.
    * `even` makes the two columns equal, for a sidebar as important as the content, such as a
-   * live preview beside a form; the columns then wait for more room.
+   * live preview beside a form; `wide` gives it room for forms of its own. Either way the columns
+   * wait for more room.
    *
-   * When narrow, `collapse="stack"` puts the sidebar above the content, `"swap"` shows only the
+   * When narrow, `collapse="stack"` puts the sidebar above the content, `"follow"` below it, `"swap"` shows only the
    * content or only the sidebar, as `shown` says, such as a form and its preview behind a
    * toggle, and `"sheet"` hides it behind a `trigger` button, named `sidebarLabel` by default,
    * that opens it as a panel from the screen edge. The panel is a native popover, so it works
@@ -27,9 +28,10 @@
     sidebarLabel: string;
     side?: "start" | "end";
     even?: boolean;
+    wide?: boolean;
     /** Keeps the wide sidebar in view while the content scrolls; `"under-bar"` clears a StickyBar. */
     sticky?: boolean | "under-bar";
-    collapse?: "stack" | "swap" | "sheet";
+    collapse?: "stack" | "follow" | "swap" | "sheet";
     /** Which part a narrow `"swap"` layout shows. */
     shown?: "content" | "sidebar";
     trigger?: OverlayTrigger;
@@ -42,6 +44,7 @@
     sidebarLabel,
     side = "start",
     even = false,
+    wide = false,
     sticky = false,
     collapse = "stack",
     shown = "content",
@@ -54,19 +57,26 @@
   const columns = $derived(
     even
       ? "@5xl:grid-cols-2 @5xl:gap-8"
-      : side === "start"
-        ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
-        : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",
+      : wide
+        ? side === "start"
+          ? "@5xl:grid-cols-[var(--container-sidebar-wide)_minmax(0,1fr)] @5xl:gap-8"
+          : "@5xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar-wide)] @5xl:gap-8"
+        : side === "start"
+          ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
+          : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",
   );
+  /** Two columns wait for the wider breakpoint. */
+  const late = $derived(even || wide);
+  const last = $derived(collapse === "swap" || collapse === "follow");
   const swapped = (part: "content" | "sidebar") =>
-    collapse === "swap" && shown !== part && (even ? "@max-5xl:hidden" : "@max-3xl:hidden");
+    collapse === "swap" && shown !== part && (late ? "@max-5xl:hidden" : "@max-3xl:hidden");
 </script>
 
 <div class={cn("@container min-w-0", className)}>
   <div class={cn("grid min-w-0 grid-cols-1 gap-6", columns)}>
-    {#if collapse !== "swap"}{@render panel()}{/if}
+    {#if !last}{@render panel()}{/if}
     <div class={cn("min-w-0", swapped("content"))}>{@render children()}</div>
-    {#if collapse === "swap"}{@render panel()}{/if}
+    {#if last}{@render panel()}{/if}
   </div>
 </div>
 
@@ -75,21 +85,26 @@
     aria-label={sidebarLabel}
     class={cn(
       "min-w-0",
-      even ? "@5xl:row-start-1" : "@3xl:row-start-1",
+      late ? "@5xl:row-start-1" : "@3xl:row-start-1",
       side === "end"
-        ? even
+        ? late
           ? "@5xl:col-start-2"
           : "@3xl:col-start-2"
-        : even
+        : late
           ? "@5xl:col-start-1"
           : "@3xl:col-start-1",
       sticky !== false &&
-        (even
+        (late
           ? "@5xl:sticky @5xl:self-start @5xl:overflow-y-auto @5xl:overscroll-contain"
           : "@3xl:sticky @3xl:self-start @3xl:overflow-y-auto @3xl:overscroll-contain"),
       sticky === "under-bar"
-        ? "@3xl:top-16 @3xl:max-h-[calc(100dvh-5rem)]"
-        : sticky && "@3xl:top-4 @3xl:max-h-[calc(100dvh-2rem)]",
+        ? late
+          ? "@5xl:top-16 @5xl:max-h-[calc(100dvh-5rem)]"
+          : "@3xl:top-16 @3xl:max-h-[calc(100dvh-5rem)]"
+        : sticky &&
+            (late
+              ? "@5xl:top-4 @5xl:max-h-[calc(100dvh-2rem)]"
+              : "@3xl:top-4 @3xl:max-h-[calc(100dvh-2rem)]"),
       swapped("sidebar"),
     )}
   >

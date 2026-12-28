@@ -103,6 +103,7 @@
   --container-card-wide: 22rem;
   /* A SplitLayout sidebar, such as filters or section navigation. */
   --container-sidebar: 17rem;
+  --container-sidebar-wide: 22rem;
   /* Widths for fields whose values are short, such as numbers and codes. */
   --container-field-xs: 8ch;
   --container-field-sm: 16ch;
@@ -221,6 +222,8 @@
 @custom-variant readonly (&[readonly]);
 
 /* The current page, tab, or option: any `aria-current` but "false" (page, true, step...). */
+/* The form writes a staff note, not a reply. */
+@custom-variant writing-note (form:has([name="kind"][value="note"]:checked) &);
 @custom-variant current (&[aria-current]:not([aria-current="false"]));
 
 /* Columns at least one container width wide, as many as fit: `grid-cols-fill-card`. */

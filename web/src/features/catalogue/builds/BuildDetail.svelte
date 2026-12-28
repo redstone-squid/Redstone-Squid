@@ -36,9 +36,8 @@
    * sponsors it. The page supplies the favourite star, media gallery, version forms and
    * collection picker.
    *
-   * A submission page shows the build under review with a status `notice` above the title,
-   * `records` in place of the records it holds, and its review as `children` right after them,
-   * ahead of the reference sections reviewers rarely need first.
+   * A submission page shows the build under review with a status `notice` above the title
+   * and `records` in place of the records it holds.
    */
   type Props = {
     build: BuildDetail;
@@ -53,7 +52,6 @@
     versions?: Snippet;
     notice?: Snippet;
     records?: Snippet;
-    children?: Snippet;
     /** The page above this one, when that isn't the build's category. */
     parent?: { label: string; href: string };
     /** The page of a build being written: no breadcrumbs, actions or link to its source post. */
@@ -70,7 +68,6 @@
     versions,
     notice,
     records: recordsSection,
-    children,
     parent,
     preview = false,
   }: Props = $props();
@@ -200,7 +197,6 @@
       </Section>
     {/if}
   {/if}
-  {@render children?.()}
   {#if versions}
     {@render versions()}
   {:else}

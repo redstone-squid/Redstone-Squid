@@ -910,6 +910,19 @@
       </SplitLayout>
     </div>
   </Variant>
+  <Variant label={m.storyFollowWide()}>
+    <div class={resizableFrame}>
+      <SplitLayout
+        sidebarLabel={m.submissionReviewTitle()}
+        side="end"
+        wide
+        collapse="follow"
+        sidebar={submitPanel}
+      >
+        <p class="text-sm">{m.storyAFastFlush55Door()}</p>
+      </SplitLayout>
+    </div>
+  </Variant>
   <Variant label={m.storySheetEndSticky()}>
     <div class={resizableFrame}>
       <SplitLayout

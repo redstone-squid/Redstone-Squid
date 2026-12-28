@@ -9,11 +9,10 @@ import SubmissionNominations from "@/features/catalogue/creators/SubmissionNomin
 import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
-import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
+import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
 import { statusLabel, voteResultLabel } from "@/locales/review";
 import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
-import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
 import {
   accountPublicGet,
   submissionRecordPreview,
@@ -162,7 +161,7 @@ const schematic = primary
 const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
 ---
 
-<CatalogueLayout {title} noindex>
+<CatalogueLayout wide {title} noindex>
   {historical && vote && (
     <Notice title={m.reviewRound({ id: vote.id, result: voteResultLabel(vote.result) })}>
       <Link href={submissionRoute({ id: row.id }).href()}>
@@ -170,42 +169,40 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
       </Link>
     </Notice>
   )}
-  {row.kind === "edit" ? (
-    <SubmissionEdit
-      {historical}
-      {title}
-      {parent}
-      {detail}
-      {vote}
-      {failure}
-      buildHref={buildRoute({ id: row.build_id }).href()}
-    >
-      <ListPosition slot="position" />
-      <SubmissionNominations {nominations} />
-      <SubmissionRecords preview={records} />
-    </SubmissionEdit>
-  ) : build ? (
-    <BuildDetail {build} {parent} schematicUrl={downloadUrl}>
-      <SubmissionStatus slot="notice" {detail} />
-      <BuildMedia
-        slot="media"
-        client:visible
-        {schematic}
-        build={{
-          media: build.media,
-          catalogue_name: build.catalogue_name,
-          given_name: build.given_name,
-          preview: build.preview,
-        }}
-      />
-      <SubmissionRecords slot="records" preview={records} />
-      <SubmissionVote {detail} {vote} failure={failure.decision} />
-      <SubmissionConversation {detail} failure={failure.conversation} />
-    </BuildDetail>
-  ) : (
-    <SubmissionReview {historical} {title} {parent} {detail} {vote} {failure}>
-      <ListPosition slot="position" />
-      <SubmissionRecords preview={records} />
-    </SubmissionReview>
-  )}
+  <SubmissionLayout {detail} {vote} {historical} {failure}>
+    {row.kind === "edit" ? (
+      <SubmissionEdit
+        {historical}
+        {title}
+        {parent}
+        {detail}
+        buildHref={buildRoute({ id: row.build_id }).href()}
+      >
+        <ListPosition slot="position" />
+        <SubmissionNominations {nominations} />
+        <SubmissionRecords preview={records} />
+      </SubmissionEdit>
+    ) : build ? (
+      <BuildDetail {build} {parent} schematicUrl={downloadUrl}>
+        <SubmissionStatus slot="notice" {detail} />
+        <BuildMedia
+          slot="media"
+          client:visible
+          {schematic}
+          build={{
+            media: build.media,
+            catalogue_name: build.catalogue_name,
+            given_name: build.given_name,
+            preview: build.preview,
+          }}
+        />
+        <SubmissionRecords slot="records" preview={records} />
+      </BuildDetail>
+    ) : (
+      <SubmissionReview {historical} {title} {parent} {detail}>
+        <ListPosition slot="position" />
+        <SubmissionRecords preview={records} />
+      </SubmissionReview>
+    )}
+  </SubmissionLayout>
 </CatalogueLayout>

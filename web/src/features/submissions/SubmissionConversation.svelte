@@ -171,13 +171,16 @@
               value={failure?.text ?? ""}
             />
             {#if conversation.as_staff}
-              <CheckField
-                name="signed"
-                value="true"
-                checked={failure?.signed}
-                label={m.conversationSign()}
-                hint={m.conversationSignHint()}
-              />
+              <!-- Notes are never sent, so there is nothing to sign. -->
+              <div class="writing-note:hidden">
+                <CheckField
+                  name="signed"
+                  value="true"
+                  checked={failure?.signed}
+                  label={m.conversationSign()}
+                  hint={m.conversationSignHint()}
+                />
+              </div>
             {/if}
             <Layout pattern="cluster" gap="xs">
               <Button type="submit" variant="primary">{m.conversationSend()}</Button>
