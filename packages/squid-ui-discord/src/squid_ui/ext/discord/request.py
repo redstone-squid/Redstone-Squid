@@ -23,7 +23,6 @@ from discord.ext import commands
 from squid_i18n import Text
 from squid_reactivity.transactions import Transaction
 from squid_ui import paragraph
-from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Localization, localization_scope
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.acknowledgement import defer_once, watch_acknowledgement
@@ -712,9 +711,7 @@ class Request(Generic[OwnerT, ClientT]):
                                 if isinstance(form, FormSpec):
                                     await on_submit(current, values)
                                     return
-                                result = await spec.evaluate(
-                                    values, chrome=None if chrome is default_chrome else chrome
-                                )
+                                result = await spec.evaluate(values, chrome=chrome)
                                 if result.errors:
                                     assert on_invalid is not None
                                     await on_invalid(current, result)

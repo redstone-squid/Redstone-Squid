@@ -9,7 +9,6 @@ from typing import Any
 from squid_i18n import Text as TextExpression
 from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.chrome import Chrome
-from squid_ui.chrome import default as default_chrome
 from squid_ui.content.emoji import EmojiLike, emoji_label, normalize_emoji
 from squid_ui.content.text import Localization, Text, TextLike, trim
 from squid_ui.errors import LayoutInvariantError
@@ -55,9 +54,6 @@ class SlackFormRenderer:
             emoji_label(content, emoji, limit=limit), scene.SlackTextKind.PLAIN, emoji=False, verbatim=None
         )
 
-    def _chrome(self, field: forms.FormField[Any, Any]) -> Chrome:
-        return self.chrome if field.chrome is default_chrome else field.chrome
-
     def _stable_id(self, value: str, path: str) -> None:
         if not value or len(value) > self.limits.components.action_id:
             message = f"{path}: Slack action ids must contain 1-{self.limits.components.action_id} characters"
@@ -74,7 +70,9 @@ class SlackFormRenderer:
             if isinstance(item, forms.ChoiceField | forms.MultiChoiceField) and not item.options:
                 # Only an optional field can have no options. Slack has no empty menu.
                 label = "" if item.label is None else item.label
-                blocks.append(scene.SlackSection(self.plain(Text(t"{label}: {self._chrome(item).multi_choice_empty}"))))
+                blocks.append(
+                    scene.SlackSection(self.plain(Text(t"{label}: {item.chrome_for(self.chrome).multi_choice_empty}")))
+                )
                 continue
             blocks.append(self._form_field(trigger.key, spec, item, item_path))
         return tuple(blocks)
@@ -159,7 +157,7 @@ class SlackFormRenderer:
                 return scene.SlackTextInput(field.key, initial, placeholder)
             return scene.SlackTimePicker(field.key, clock.isoformat(timespec="minutes"), placeholder)
         if isinstance(field, forms.BoolField):
-            option = scene.SlackOption(self.plain(self._chrome(field).on), "true")
+            option = scene.SlackOption(self.plain(field.chrome_for(self.chrome).on), "true")
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):

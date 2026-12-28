@@ -8,7 +8,6 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from squid_ui.chrome import Chrome
-from squid_ui.chrome import default as default_chrome
 from squid_ui.content.emoji import emoji_label
 from squid_ui.content.temporal import NonexistentTimeMode, resolve_local_datetime, timezone_from_name
 from squid_ui.content.text import Localization, Text, TextLike
@@ -302,7 +301,7 @@ class HtmlFormRenderer:
             )
         if not multiple:
             # A native single select otherwise picks its first real answer on its own.
-            chrome = self.chrome if field.chrome is default_chrome else field.chrome
+            chrome = field.chrome_for(self.chrome)
             options.append(_option("", self._resolved(chrome.unanswered), selected=not selected or "" in selected))
         if isinstance(field, form_types.ScaleField):
             options.extend(

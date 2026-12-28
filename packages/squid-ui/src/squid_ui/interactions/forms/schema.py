@@ -175,7 +175,7 @@ class FormSpec[ContextT = object]:
         Only FormValueError becomes a field issue; unexpected parser exceptions propagate.
         Cross-field validation runs only if every field parsed. Missing keys are passed as
         None, while unknown keys remain in attempted but do not enter parsed values.
-        Supply chrome to override built-in parse messages for this submission.
+        Supply chrome for fields that use the built-in parse messages.
         """
         raw = MappingProxyType(dict(attempted))
         values: dict[str, object] = {}
@@ -184,7 +184,8 @@ class FormSpec[ContextT = object]:
             if not isinstance(field, FormField):
                 continue
             try:
-                parser = field if chrome is None or chrome is field.chrome else replace(field, chrome=chrome)
+                labels = field.chrome_for(chrome)
+                parser = field if labels is field.chrome else replace(field, chrome=labels)
                 values[field.key] = parser.parse(raw.get(field.key))
             except FormValueError as error:
                 errors.append(FieldError(field, message=error.message))
@@ -254,6 +255,7 @@ class FormSpec[ContextT = object]:
                 adapted = list(self.items)
             adapted[index] = replace(
                 fallback,
+                chrome=fallback.chrome_for(field.chrome),
                 key=field.key,
                 label=fallback.label if fallback.label is not None else field.label,
                 description=fallback.description if fallback.description is not None else field.description,

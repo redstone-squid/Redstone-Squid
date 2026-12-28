@@ -126,6 +126,10 @@ class FormField[ValueT, RequiredT: bool = bool](ABC):
             raise ValueError(message)
         instance._values[self._name] = value
 
+    def chrome_for(self, host: Chrome | None) -> Chrome:
+        """Use host labels unless the field declares its own."""
+        return host if host is not None and self.chrome is default_chrome else self.chrome
+
     def bind(self, name: str) -> Self:
         """Fill descriptor-derived schema metadata without mutating the declaration."""
         label = self.label if self.label is not None else name.replace("_", " ").capitalize()
