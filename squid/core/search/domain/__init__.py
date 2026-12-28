@@ -10,6 +10,7 @@ from squid.core.search.domain.fields import (
     TextMatch,
 )
 from squid.core.search.domain.models import (
+    RecordReference,
     SearchMatch,
     SearchMode,
     SearchRequest,
@@ -55,6 +56,7 @@ __all__ = [
     "QueryExpression",
     "RangeValue",
     "RecordQuery",
+    "RecordReference",
     "SearchEvidence",
     "SearchMatch",
     "SearchMode",

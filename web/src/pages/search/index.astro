@@ -9,11 +9,11 @@ import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
 import { pageHref, readPageAddress } from "@/server/pagination";
 
-const { q, scope } = readSearchState(Astro.url);
+const { q, scope, variants } = readSearchState(Astro.url);
 const address = readPageAddress(Astro.url.searchParams);
 // People come above the first page of everything. The results still show if finding them fails.
 const findPeople: Promise<SuggestionPage | null> =
-  q === "" || scope !== "all" || address.offset !== 0
+  q === "" || variants !== "" || scope !== "all" || address.offset !== 0
     ? Promise.resolve(null)
     : load(
         suggestionsGet({
@@ -32,8 +32,10 @@ const results: SearchResultPage | null =
           query: {
             q,
             scope,
-            counts: true,
             lenient: true,
+            ...(variants === ""
+              ? { counts: true, collapse_variants: true }
+              : { variants_of: variants }),
             ...address,
           },
         }),
@@ -65,6 +67,7 @@ const baseline =
     url={Astro.url}
     query={q}
     {scope}
+    {variants}
     {results}
     {people}
     {queryError}

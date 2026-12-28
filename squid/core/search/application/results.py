@@ -10,6 +10,7 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.pagination import PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
@@ -46,6 +47,15 @@ class RecordDocumentKey:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordVariant:
+    """Another record in a result's family, with other restrictions or at another release."""
+
+    record_id: int
+    catalogue_name: CatalogueName
+    release: RecordRelease | None
+
+
+@dataclass(frozen=True, slots=True)
 class RecordSearchHit:
     """A record search result in one scope. `source_id` is a `RecordDocumentKey`."""
 
@@ -69,6 +79,9 @@ class RecordSearchHit:
     """The release the hit is read at, or None for all-time. A hit with the same holders in both
     is read at the release only when the query names it."""
     edition: Edition = "Java"
+    variants: tuple[RecordVariant, ...] = ()
+    """The plainest other matches of its family, when the request collapses them."""
+    more_variants: bool = False
     resource_kind: Literal["record"] = field(default="record", init=False)
 
     @property
@@ -126,11 +139,11 @@ class MetadataSearchHit:
 
 @dataclass(frozen=True, slots=True)
 class SpanRange:
-    """Sizes a door wins. `volumes` are block counts, or formulas when the door grows with its opening."""
+    """Sizes a door wins. `volume` is the door's there, or at the searched size alone."""
 
     region: DoorWinningRegion
     holders: tuple[RecordHolderSummary, ...] = ()
-    volumes: tuple[str, ...] = ()
+    volume: VolumeRange | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +165,9 @@ class SpanSearchHit:
     score: float | None = None
     evidence: SearchEvidence = field(default_factory=SearchEvidence)
     """The values that made this hit match."""
+    variants: tuple[RecordVariant, ...] = ()
+    """The plainest other matches of its family, when the request collapses them."""
+    more_variants: bool = False
     resource_kind: Literal["span"] = field(default="span", init=False)
 
     @property

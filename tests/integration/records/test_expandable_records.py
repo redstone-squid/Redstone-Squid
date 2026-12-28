@@ -153,7 +153,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     (hit,) = await search("smallest 3 high door")
     (found,) = hit.ranges
     assert [holder.build_id for holder in found.holders] == [family_id]
-    assert found.volumes == ("ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2",)
+    assert found.volume == VolumeRange(minimum=10, maximum=None)
     for text in (
         "5x3 door",
         "creator:Alice 5x3",
@@ -162,7 +162,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     ):
         (hit,) = await search(text)
         assert hit.opening == (5, 3, 1)
-        assert [found.volumes for found in hit.ranges] == [("30",)]
+        assert [found.volume for found in hit.ranges] == [VolumeRange(30, 30)]
     # Another height, a creator who wins no size, a volume no winner has, and a volume
     # without a size don't match.
     for text in ("5x4 door", "creator:Bob", "5x3 door volume<30", "door volume<=30", "criterion:fastest 5x3"):

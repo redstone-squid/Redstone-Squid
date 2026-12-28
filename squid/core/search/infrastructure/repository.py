@@ -1,12 +1,12 @@
 """PostgreSQL search backend."""
 
 import logging
-from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass, replace
-from itertools import batched
+from collections.abc import Callable, Collection, Hashable, Sequence
+from dataclasses import dataclass, field, replace
+from itertools import batched, islice
 from typing import Any, override
 
-from sqlalchemy import BigInteger, Double, Select, and_, any_, case, func, or_, select
+from sqlalchemy import BigInteger, Double, Select, and_, any_, case, func, literal, or_, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
@@ -16,6 +16,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.errors import ValidationError
+from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain.regions.spans import SpanShape
 from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
 from squid.core.search.application import (
@@ -30,7 +31,7 @@ from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
 from squid.core.search.application.ranking import Relevance
-from squid.core.search.application.results import SearchHit, SpanRange, SpanSearchHit
+from squid.core.search.application.results import RecordSearchHit, RecordVariant, SearchHit, SpanRange, SpanSearchHit
 from squid.core.search.application.spans import SpanQuery
 from squid.core.search.domain import (
     FieldDefinition,
@@ -44,12 +45,17 @@ from squid.core.search.domain.query import expression_applies_to
 from squid.core.search.domain.text import TermExpansion, clues, normalize_text, terms
 from squid.core.search.infrastructure.compiler import clue_lookup, compile_holder_query, compile_query, rank_query
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
+from squid.core.search.infrastructure.families import FamilyMember, count_families, family_members, in_family_of
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
-from squid.core.search.infrastructure.results import ResultOrder, ResultPager
+from squid.core.search.infrastructure.hits import document_hit
+from squid.core.search.infrastructure.results import HIT_COLUMNS, ResultOrder, ResultPager
 from squid.core.search.infrastructure.vocabulary import common_word_counts, expand_words, title_matches
 from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 
 _CANDIDATE_LIMIT = 200
+_FAMILY_POOL = 2_000
+"""How many documents to read to find `_CANDIDATE_LIMIT` results whose record variants are collapsed."""
+_SHOWN_VARIANTS = 3
 _KIND_SCOPES = {"record": SearchScope.RECORDS, "span": SearchScope.RECORDS, "build": SearchScope.BUILDS}
 _PUBLIC_BUILD_STATUSES = frozenset({"approved"})
 _SEMANTIC_WARNING = "Semantic search is temporarily unavailable; showing lexical results."
@@ -62,6 +68,60 @@ class _Candidate:
     kind: str
     heading: bool = False
     similarity: float = 0.0
+    matched: int = 0
+    """Grows with the words of the query it matches."""
+
+
+@dataclass(slots=True)
+class _Families:
+    """The record variants that one result stands for, by document ID."""
+
+    members: dict[int, FamilyMember] = field(default_factory=dict)
+    variants: dict[int, list[int]] = field(default_factory=dict)
+    """Each lead's other matches, plainest first."""
+
+    def collapse(
+        self, branches: dict[RankingBranch, Sequence[_Candidate]]
+    ) -> dict[RankingBranch, Sequence[_Candidate]]:
+        """Leave each family only its lead: the plainest of the records that match the most words.
+
+        A branch that found any of a family counts as finding its lead.
+        """
+        families: dict[Hashable, dict[int, _Candidate]] = {}
+        for candidate in (each for found in branches.values() for each in found):
+            known = families.setdefault(self._family(candidate), {}).get(candidate.id)
+            if known is None or known.matched < candidate.matched:
+                families[self._family(candidate)][candidate.id] = candidate
+        leads: dict[Hashable, _Candidate] = {}
+        for family, found in families.items():
+            lead, *others = sorted(found.values(), key=self._plainness)
+            leads[family] = lead
+            if others:
+                self.variants[lead.id] = [other.id for other in others]
+        return {
+            branch: tuple(
+                replace(leads[family], similarity=similarity)
+                for family, similarity in islice(self._first(found).items(), _CANDIDATE_LIMIT)
+            )
+            for branch, found in branches.items()
+        }
+
+    def _family(self, candidate: _Candidate) -> Hashable:
+        member = self.members.get(candidate.id)
+        return candidate.id if member is None else (candidate.kind, member.family)
+
+    def _first(self, candidates: Sequence[_Candidate]) -> dict[Hashable, float]:
+        """Each family in the order a branch found it, with its best similarity."""
+        found: dict[Hashable, float] = {}
+        for candidate in candidates:
+            found.setdefault(self._family(candidate), candidate.similarity)
+        return found
+
+    def _plainness(self, candidate: _Candidate) -> tuple[bool, int, bool, int, int]:
+        member = self.members.get(candidate.id)
+        if member is None:
+            return not candidate.heading, -candidate.matched, False, 0, candidate.id
+        return not candidate.heading, -candidate.matched, not member.all_time, member.restrictions, candidate.id
 
 
 class PostgresSearchBackend(SearchBackend):
@@ -100,14 +160,22 @@ class PostgresSearchBackend(SearchBackend):
         expansion = await self._expansion(session, query)
         spans = SpanQuery.from_query(query)
         predicate = await self._with_spans(session, request, query, expansion)
+        if request.variants_of is not None:
+            predicate &= await in_family_of(session, request.variants_of)
+        families = _Families()
         order: ResultOrder = sort_field
         warnings: tuple[str, ...] = ()
         bounded = False
         pager = ResultPager(session, request, query, expansion)
         if sort_field is None and not is_filter_only(query):
-            order, warnings, bounded = await self._ranked(session, request, query, predicate, query_embedding, pager)
+            order, warnings, bounded = await self._ranked(
+                session, request, query, predicate, query_embedding, pager, families
+            )
         page = await pager.page(predicate, order, warnings=warnings)
-        page = replace(page, hits=await self._fill_spans(page.hits, spans))
+        hits = await self._fill_spans(page.hits, spans)
+        if families.variants:
+            hits = await self._with_variants(session, hits, families, pager)
+        page = replace(page, hits=hits)
         indexing = False
         if (
             request.include_record_index_health
@@ -241,6 +309,10 @@ class PostgresSearchBackend(SearchBackend):
         for found, count in await session.execute(select(kind, func.count()).where(predicate).group_by(kind)):
             counts[SearchScope.ALL] += count
             counts[_KIND_SCOPES.get(found, SearchScope.METADATA)] += count
+        if request.collapse_variants and request.sort is None and not is_filter_only(query):
+            records = await count_families(session, predicate)
+            counts[SearchScope.ALL] += records - counts[SearchScope.RECORDS]
+            counts[SearchScope.RECORDS] = records
         return {scope: counts[scope] for scope in scopes}
 
     def compile_predicate(
@@ -294,7 +366,10 @@ class PostgresSearchBackend(SearchBackend):
         return or_(predicate, SearchDocument.id.in_(documents.values())) if documents else predicate
 
     async def _fill_spans(self, hits: tuple[SearchHit, ...], spans: SpanQuery | None) -> tuple[SearchHit, ...]:
-        """Read the ranges of the page's span records as last published, holders by ID only."""
+        """Read the ranges of the page's span records as last published, holders by ID only.
+
+        Only a searched size has its volume here; `SearchService` measures the rest.
+        """
         ids = [hit.record_id for hit in hits if isinstance(hit, SpanSearchHit)]
         if not ids:
             return hits
@@ -308,26 +383,47 @@ class PostgresSearchBackend(SearchBackend):
             regions = record.result.regions
             if opening is not None:
                 region, winner = record.result.at(opening), winners.get(record.id)
-                volumes = (str(winner.volume),) if winner is not None and winner.volume is not None else ()
-                ranges = () if region is None else (SpanRange(region, volumes=volumes),)
+                size = winner.volume if winner is not None else None
+                volume = None if size is None else VolumeRange(size, size)
+                ranges = () if region is None else (SpanRange(region, volume=volume),)
             else:
-                formulas: dict[tuple[int, int | None], str | None] = {
-                    (f.build_id, f.branch_index): f.volume for f in record.formulas
-                }
-                ranges = tuple(
-                    SpanRange(
-                        region,
-                        volumes=tuple(
-                            dict.fromkeys(
-                                volume for key in region.configurations if (volume := formulas.get(key)) is not None
-                            )
-                        ),
-                    )
-                    for region in sorted(regions, key=lambda region: region.domain.origin)
-                )
+                ranges = tuple(SpanRange(region) for region in sorted(regions, key=lambda region: region.domain.origin))
             return replace(hit, edition=record.query.edition, release=record.release, opening=opening, ranges=ranges)
 
         return tuple(fill(hit) if isinstance(hit, SpanSearchHit) else hit for hit in hits)
+
+    @staticmethod
+    async def _with_variants(
+        session: AsyncSession, hits: tuple[SearchHit, ...], families: _Families, pager: ResultPager
+    ) -> tuple[SearchHit, ...]:
+        """Name the plainest variants of the page's records."""
+        records = [hit for hit in hits if isinstance(hit, RecordSearchHit | SpanSearchHit)]
+        documents = select(SearchDocument.id, SearchDocument.resource_kind, SearchDocument.source_key).where(
+            SearchDocument.id.in_(families.variants),
+            SearchDocument.source_key.in_([hit.source_id for hit in records]),
+        )
+        others = {(kind, key): families.variants[id_] for id_, kind, key in await session.execute(documents)}
+        shown = [id_ for ids in others.values() for id_ in ids[:_SHOWN_VARIANTS]]
+        variants: dict[int, RecordVariant] = {}
+        releases = await pager.named_releases(shown)
+        loaded = select(SearchDocument).options(*HIT_COLUMNS).where(SearchDocument.id.in_(shown))
+        for document in await session.scalars(loaded):
+            hit = document_hit(document, None, release=releases.get(document.id))
+            assert isinstance(hit, RecordSearchHit | SpanSearchHit), "Only records have families."
+            release = families.members[document.id].release if isinstance(hit, SpanSearchHit) else hit.release
+            variants[document.id] = RecordVariant(hit.record_id, hit.catalogue_name, release)
+
+        def fill(hit: SearchHit) -> SearchHit:
+            if not isinstance(hit, RecordSearchHit | SpanSearchHit):
+                return hit
+            ids = others.get((hit.resource_kind, hit.source_id), [])
+            return replace(
+                hit,
+                variants=tuple(variants[id_] for id_ in ids[:_SHOWN_VARIANTS]),
+                more_variants=len(ids) > _SHOWN_VARIANTS,
+            )
+
+        return tuple(fill(hit) for hit in hits)
 
     @override
     async def suggest(self, query: SearchQuery, *, limit: int) -> tuple[str, ...]:
@@ -394,12 +490,14 @@ class PostgresSearchBackend(SearchBackend):
         predicate: ColumnElement[bool],
         query_embedding: QueryEmbedding | None,
         pager: ResultPager,
+        families: _Families,
     ) -> tuple[dict[int, RankedCandidate], tuple[str, ...], bool]:
         """Collect candidates and score the evidence for each distinct document.
 
         Each branch contributes at most `_CANDIDATE_LIMIT` documents. Only these
         candidates are paged, so pagination ends at the documents we actually
-        ranked even when more match the filters.
+        ranked even when more match the filters. Collapsing variants reads more
+        documents and fills `families`.
         """
         text = _ranking_text(query)
         # Record shorthand parses the leading base title as a filter. Keep it in
@@ -412,10 +510,11 @@ class PostgresSearchBackend(SearchBackend):
         )
         heading_terms = sorted(set(terms(request.query if record_query else text)))
         branches: dict[RankingBranch, Sequence[_Candidate]] = {}
+        limit = _FAMILY_POOL if request.collapse_variants else _CANDIDATE_LIMIT
         lookups = _clue_lookups(text, pager.expansion)
         if (score := _full_text_score(text, lookups, pager.expansion)) is not None:
             branches[RankingBranch.FULL_TEXT] = await self._candidate_rows(
-                session, predicate, score.desc(), heading_terms
+                session, predicate, score.desc(), heading_terms, limit=limit, score=score
             )
         if record_query and heading_terms:
             # A holder can match the same words as a category. Prefer records whose own
@@ -429,6 +528,7 @@ class PostgresSearchBackend(SearchBackend):
                 heading_terms,
                 # Select candidates in browse order before the branch limit cuts off equally relevant headings.
                 by_category=request.scope is SearchScope.RECORDS and not request.group_by_build,
+                limit=limit,
             )
         warnings: tuple[str, ...] = ()
         if request.mode is SearchMode.SEMANTIC:
@@ -444,6 +544,15 @@ class PostgresSearchBackend(SearchBackend):
                 except Exception:
                     logger.exception("Semantic search candidate lookup failed")
                     warnings = (_SEMANTIC_WARNING,)
+        bounded = any(
+            len(found) == (_CANDIDATE_LIMIT if branch is RankingBranch.SEMANTIC else limit)
+            for branch, found in branches.items()
+        )
+        if request.collapse_variants:
+            ids = {candidate.id for found in branches.values() for candidate in found if candidate.kind != "build"}
+            families.members = await family_members(session, ids)
+            branches = families.collapse(branches)
+            bounded |= any(len(found) == _CANDIDATE_LIMIT for found in branches.values())
         sources: dict[int, list[RankingBranch]] = {}
         semantic: dict[int, float] = {}
         kinds: dict[int, str] = {}
@@ -468,7 +577,7 @@ class PostgresSearchBackend(SearchBackend):
             if RankingBranch.RECORD_TITLE in found:
                 score *= 1.12
             ranked[key] = RankedCandidate(key, score, tuple(found))
-        return ranked, warnings, any(len(branch) == _CANDIDATE_LIMIT for branch in branches.values())
+        return ranked, warnings, bounded
 
     @staticmethod
     async def _relevance(
@@ -504,14 +613,21 @@ class PostgresSearchBackend(SearchBackend):
         heading_terms: list[str],
         *,
         by_category: bool = False,
+        limit: int = _CANDIDATE_LIMIT,
+        score: ColumnElement[Any] | None = None,
     ) -> tuple[_Candidate, ...]:
         exact = SearchDocument.heading_terms == heading_terms
-        statement = select(SearchDocument.id, SearchDocument.resource_kind, exact).where(predicate)
+        # Each matched word adds whole points to a score, and where it matched a fraction.
+        matched = literal(0) if score is None else func.floor(score)
+        statement = select(SearchDocument.id, SearchDocument.resource_kind, exact, matched).where(predicate)
         ordering = [exact.desc(), order, SearchDocument.resource_kind, SearchDocument.source_key]
         if by_category:
             ordering.insert(1, SearchDocument.catalogue_order.asc())
-        statement = statement.order_by(*ordering).limit(_CANDIDATE_LIMIT)
-        return tuple(_Candidate(key, kind, heading=heading) for key, kind, heading in await session.execute(statement))
+        statement = statement.order_by(*ordering).limit(limit)
+        return tuple(
+            _Candidate(key, kind, heading=heading, matched=words)
+            for key, kind, heading, words in await session.execute(statement)
+        )
 
     async def _semantic_candidates(
         self,

@@ -195,7 +195,7 @@ class CatalogueExports:
                                     {
                                         "sizes": found.region.model_dump(mode="json"),
                                         "holder_build_ids": [str(holder.build_id) for holder in found.holders],
-                                        "volumes": found.volumes,
+                                        "volume": None if found.volume is None else asdict(found.volume),
                                     }
                                     for found in hit.ranges
                                 ],

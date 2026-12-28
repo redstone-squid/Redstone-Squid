@@ -91,7 +91,7 @@
         unwrap(
           await searchExecute({
             client: api.client,
-            query: { q: query.current, page_size: 8, lenient: true },
+            query: { q: query.current, page_size: 8, lenient: true, collapse_variants: true },
             signal,
           }),
         ),

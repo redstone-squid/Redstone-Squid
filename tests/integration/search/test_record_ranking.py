@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.timeline_models import TimelineTitle
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
-from squid.core.search.domain import FieldValue, SearchRequest, SearchScope
+from squid.core.search.domain import FieldValue, RecordReference, SearchRequest, SearchScope
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import (
     RecordHolderProjectionSource,
@@ -211,11 +212,17 @@ async def test_record_category_order_across_openings(
         for index, (size, extra) in enumerate((("10x10", False), ("3x3", True), ("3x4", False), ("3x3", False)), 1):
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
             category = CategoryIdentity(DoorShape(size, "Door"), (1, 2) if extra else (1,))
+            category_id = await stored_category(session, category)
+            record = TimelineTitle(
+                build_kind="door", edition="Java", category_id=category_id, base_title="smallest", fingerprint=b""
+            )
+            record.id = index
+            session.add(record)
             source = RecordProjectionSource(
                 record_id=index,
                 criterion="smallest",
                 build_kind="door",
-                category_id=await stored_category(session, category),
+                category_id=category_id,
                 category=category,
                 catalogue_name=catalogue_name(title),
                 category_values=(
@@ -237,3 +244,21 @@ async def test_record_category_order_across_openings(
     ):
         result = await service.search(SearchRequest(query, scope=SearchScope.RECORDS))
         assert [hit.source_id for hit in result.hits] == [f"record:{n}" for n in expected]
+
+    # The 3x3 record that allows more leads, unless the search asks for the other's restriction.
+    for query, lead, other in (("3x3 No Clocks", 4, 2), ("3x3 No Clocks Contained", 2, 4)):
+        request = SearchRequest(query, scope=SearchScope.RECORDS, collapse_variants=True, include_counts=True)
+        page = await service.search(request)
+        hits = {hit.source_id: hit for hit in page.hits if isinstance(hit, RecordSearchHit)}
+        first = hits[f"record:{lead}"]
+        assert page.hits[0] is first
+        if query == "3x3 No Clocks":
+            assert [variant.record_id for variant in first.variants] == [other]
+            assert not first.more_variants
+            assert page.total == 3
+            assert page.counts is not None
+            assert page.counts[SearchScope.RECORDS] == 3
+    page = await service.search(
+        SearchRequest("No Clocks", scope=SearchScope.RECORDS, variants_of=RecordReference("record", 2))
+    )
+    assert {hit.source_id for hit in page.hits} == {"record:2", "record:4"}

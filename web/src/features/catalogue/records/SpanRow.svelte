@@ -8,22 +8,21 @@
   import { buildName } from "@/features/catalogue/builds/presentation";
   import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
   import { describeRegion } from "./door-regions";
-  import { HOLDER_LIMIT, spanDestination } from "./presentation";
+  import { HOLDER_LIMIT, spanDestination, volumeText } from "./presentation";
 
   /**
-   * A record over many sizes as one row of a `List`, as in search results: each range of sizes,
-   * the door that wins it and its volume. A search for one size shows only the winner there.
+   * A record over many sizes as one row of a `List`, as in search results: the searched size, or
+   * the first range of sizes, with the door that wins it and its volume.
    */
   type Props = {
     record: SpanSearchEntry;
-    compact?: boolean;
     highlight?: Snippet<[string, string, number?]>;
     children?: Snippet;
   };
-  let { record, compact = false, highlight, children }: Props = $props();
+  let { record, highlight, children }: Props = $props();
   const at = $derived(record.opening && doorOpeningName(...record.opening));
-  const ranges = $derived(compact ? record.ranges.slice(0, 1) : record.ranges);
-  const remaining = $derived(record.remaining_ranges + record.ranges.length - ranges.length);
+  const best = $derived(record.ranges[0]);
+  const remaining = $derived(record.remaining_ranges + record.ranges.length - 1);
 </script>
 
 <ListItem href={spanDestination(record).href()}>
@@ -31,20 +30,19 @@
     {#if highlight}{@render highlight(record.catalogue_name.inline, "title")}{:else}{record
         .catalogue_name.inline}{/if}
   {/snippet}
-  {#each ranges as { region, holders, volumes }, index (index)}
-    {@const sizes = at ?? describeRegion(region, record.span.shape).opening}
-    {@const names = formatList(holders.slice(0, HOLDER_LIMIT).map(buildName))}
+  {#if best !== undefined}
+    {@const sizes = at ?? describeRegion(best.region, record.span.shape).opening}
+    {@const names = formatList(best.holders.slice(0, HOLDER_LIMIT).map(buildName))}
     <Text size="sm" tone="muted">
-      {m.recordsSpanRange({ sizes, door: names === "" ? m.recordsRegionNoHolder() : names })}
-      {#each volumes as volume (volume)}
-        · {m.recordsSpanVolume({ volume })}{/each}
+      {m.recordsSpanRange({
+        sizes,
+        door: names === "" ? m.recordsRegionNoHolder() : names,
+      })}{#if best.volume}&nbsp;· {volumeText(best.volume)}{/if}{#if remaining > 0}&nbsp;· {m.recordsSpanMore(
+          { count: remaining },
+        )}{/if}
     </Text>
-  {/each}
-  {#if at !== null && ranges.length === 0}
+  {:else if at !== null}
     <Text size="sm" tone="muted">{m.recordsSpanNoDoor({ size: at })}</Text>
-  {/if}
-  {#if remaining > 0}
-    <Text size="sm" tone="muted">{m.recordsSpanMore({ count: remaining })}</Text>
   {/if}
   {@render children?.()}
 </ListItem>

@@ -61,7 +61,7 @@ from squid.core.search.models import SearchDocument, SearchDocumentContent, Sear
 from squid.core.versions.models import Version
 
 # Ranking is complete when these documents are read. Hydrate only what document_hit consumes.
-_HIT_COLUMNS = (
+HIT_COLUMNS = (
     load_only(
         SearchDocument.id,
         SearchDocument.resource_kind,
@@ -234,7 +234,7 @@ class ResultPager:
             document.id: document
             for document in (
                 await self.session.scalars(
-                    select(SearchDocument).options(*_HIT_COLUMNS).where(SearchDocument.id.in_(unit_ids))
+                    select(SearchDocument).options(*HIT_COLUMNS).where(SearchDocument.id.in_(unit_ids))
                 )
             ).all()
         }
@@ -249,7 +249,7 @@ class ResultPager:
                 )
                 preferred_holders = {document_id: holder_id for document_id, holder_id in rows}
             evidence = await self._evidence(documents.values())
-            releases = await self._named_releases(unit_ids)
+            releases = await self.named_releases(unit_ids)
             hits = tuple(
                 replace(
                     document_hit(
@@ -267,7 +267,7 @@ class ResultPager:
         grouped_hits = await self._grouped_hits(matches, unit_ids, documents, scores, ranked or {})
         return SearchSlice(grouped_hits, total, warnings, page_offset, bounded)
 
-    async def _named_releases(self, document_ids: Sequence[int]) -> dict[int, RecordRelease]:
+    async def named_releases(self, document_ids: Sequence[int]) -> dict[int, RecordRelease]:
         """Find the release the query names among those each all-time document covers."""
         if self.query.expression is None:
             return {}
@@ -586,7 +586,7 @@ class ResultPager:
             if self.holder_filters
             else compile_query(self.query, self.expansion)
         )
-        evaluated = statement.options(*_HIT_COLUMNS).add_columns(predicate.label("matched"))
+        evaluated = statement.options(*HIT_COLUMNS).add_columns(predicate.label("matched"))
         if self.request.scope is SearchScope.RECORDS:
             evaluated = evaluated.where(predicate)
         rows = (await self.session.execute(evaluated)).all()

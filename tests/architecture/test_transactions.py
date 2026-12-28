@@ -141,6 +141,10 @@ CROSS_PACKAGE_TRANSACTIONS = {
         ("builds", "schematics"),
     ): "Attaching a schematic is an attributed build edit.",
     (
+        "search.application.services.SearchUnitOfWork",
+        ("records", "search"),
+    ): "Reads the formulas of expandable doors to measure the sizes they win.",
+    (
         "settings.application.ports.GuildSettingsUnitOfWork",
         ("settings", "voting"),
     ): "Guild settings include vote emoji and role weights.",

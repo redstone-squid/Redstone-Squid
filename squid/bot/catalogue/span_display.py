@@ -23,8 +23,15 @@ def span_lines(hit: SpanSearchHit) -> tuple[Text, ...]:
         names = [build_reference(holder) for holder in found.holders[:HOLDER_LIMIT]]
         winner = Text.join(", ", names) if names else tr(t"record-span-no-holder = No public record-holding build")
         line = tr(t"record-span-range = {sizes}: {winner}")
-        for volume in found.volumes:
-            line += tr(t"record-span-volume = , {volume} blocks")
+        if found.volume is not None:
+            minimum, maximum = found.volume.minimum, found.volume.maximum
+            if maximum is None:
+                line += tr(t"record-span-volume-from = , {minimum} blocks and up")
+            elif maximum == minimum:
+                volume = minimum
+                line += tr(t"record-span-volume = , {volume} blocks")
+            else:
+                line += tr(t"record-span-volume-between = , {minimum} to {maximum} blocks")
         lines.append(line)
     if hit.opening and not hit.ranges:
         sizes = _opening_text(hit.opening)

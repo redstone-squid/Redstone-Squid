@@ -4,6 +4,7 @@ import pytest
 
 from squid.bot.catalogue.span_display import span_lines
 from squid.core.builds.domain.openings import OpeningGrid, OpeningStep
+from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
 from squid.core.records.domain.resolution import RecordResolution
@@ -33,6 +34,8 @@ def test_ranges_are_written_in_the_sizes_the_record_leaves_open(
         resolution=RecordResolution(holder_ids=(1,)),
         configurations=(),
     )
-    hit = SpanSearchHit("1", catalogue_name("Smallest", None), span, ranges=(SpanRange(region, volumes=("20n",)),))
+    hit = SpanSearchHit(
+        "1", catalogue_name("Smallest", None), span, ranges=(SpanRange(region, volume=VolumeRange(20, None)),)
+    )
     (line,) = span_lines(hit)
-    assert line.resolve() == f"{sizes}: No public record-holding build, 20n blocks"
+    assert line.resolve() == f"{sizes}: No public record-holding build, 20 blocks and up"

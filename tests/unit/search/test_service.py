@@ -4,11 +4,13 @@ from collections.abc import Collection
 from functools import partial
 from types import TracebackType
 from typing import Self, override
+from unittest.mock import create_autospec
 
 import pytest
 
 from squid.core.errors import ValidationError
 from squid.core.pagination import PageAnchor
+from squid.core.records.application.ports import RecordCandidateRepository
 from squid.core.search.application import SearchQueryParser, SearchService, SearchSlice
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.ports import QueryEmbedding
@@ -123,6 +125,10 @@ class SearchUnitOfWork(FakeUnitOfWork[FakeSearchBackend]):
     @property
     def search(self) -> FakeSearchBackend:
         return self.state
+
+    @property
+    def record_candidates(self) -> RecordCandidateRepository:
+        return create_autospec(RecordCandidateRepository)
 
     @property
     def search_fields(self) -> StaticFields:

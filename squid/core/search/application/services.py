@@ -1,14 +1,17 @@
 """Search orchestration shared by the bot and API."""
 
 import logging
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Protocol
 
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.observability import add_counter
 from squid.core.pagination import MAX_PAGE_OFFSET, PageAnchor
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.application.ports import PublicBuildSummaryReader
+from squid.core.records.application.ports import PublicBuildSummaryReader, RecordCandidateRepository
+from squid.core.records.application.read_models import HeldRegion
 from squid.core.search.application.embeddings import SearchEmbeddingModel
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import SearchQueryParser
@@ -148,10 +151,20 @@ class SearchService:
             except Exception:
                 logger.exception("Search query embedding generation failed")
         counts = None
+        formulas: Mapping[int, DoorParameterization] = {}
         bins: dict[str, list[tuple[int, int, int]]] | None = None
         async with self._uow_factory() as uow:
             backend = uow.search
             result = await backend.search(request, query, sort_field=sort_field, query_embedding=query_embedding)
+            growing = {
+                build_id
+                for hit in result.hits
+                if isinstance(hit, SpanSearchHit) and hit.opening is None
+                for found in hit.ranges
+                for build_id in found.region.holder_ids
+            }
+            if growing:
+                formulas = await uow.record_candidates.door_formulas(growing)
             if request.distributions:
                 assert registry is not None
                 parser = SearchQueryParser(registry, scope=request.scope)
@@ -167,7 +180,7 @@ class SearchService:
         offset = request.offset if result.offset is None else result.offset
         following = offset + request.page_size
         return SearchPage(
-            hits=await self._with_holders(result.hits, query),
+            hits=await self._with_holders(result.hits, query, formulas),
             total=result.total,
             total_is_bounded=result.total_is_bounded,
             records_indexing=result.records_indexing,
@@ -181,7 +194,10 @@ class SearchService:
             distributions=bins,
         )
 
-    async def _with_holders(self, hits: tuple[SearchHit, ...], query: SearchQuery) -> tuple[SearchHit, ...]:
+    async def _with_holders(
+        self, hits: tuple[SearchHit, ...], query: SearchQuery, formulas: Mapping[int, DoorParameterization]
+    ) -> tuple[SearchHit, ...]:
+        """Name the public holders, and measure ranges of sizes with the `formulas` of doors that expand."""
         records = [
             record
             for hit in hits
@@ -230,20 +246,17 @@ class SearchService:
                     holders=tuple(
                         RecordHolderSummary.from_build(builds[id]) for id in found.region.holder_ids if id in builds
                     ),
-                    volumes=found.volumes
-                    or tuple(
-                        dict.fromkeys(
-                            str(volume)
-                            for id, branch in found.region.configurations
-                            if branch is None and id in builds and (volume := builds[id].volume) is not None
-                        )
-                    ),
                 )
                 for found in hit.ranges
             ]
             # Show what the named creator wins, unless the name only matched some other way.
             named = [found for found in named if credits_creator(found)] or named
-            return replace(hit, ranges=tuple(named[:_SHOWN_RANGES]), remaining_ranges=len(named[_SHOWN_RANGES:]))
+            shown = named[:_SHOWN_RANGES]
+            if hit.opening is None:
+                shown = [
+                    replace(found, volume=HeldRegion.measure(found.region, builds, formulas).volume) for found in shown
+                ]
+            return replace(hit, ranges=tuple(shown), remaining_ranges=len(named) - len(shown))
 
         return tuple(
             replace(hit, records=tuple(summarize(record) for record in hit.records))
@@ -277,7 +290,11 @@ class SearchService:
             if scope is request.scope:
                 # Ranked pages can omit candidates and grouping can merge documents.
                 one_per_document = not request.group_by_build or scope is SearchScope.BUILDS
-                if one_per_document and (request.sort is not None or is_filter_only(current)):
+                if (
+                    one_per_document
+                    and request.variants_of is None
+                    and (request.sort is not None or is_filter_only(current))
+                ):
                     counts[scope] = total
                     continue
             else:
@@ -325,3 +342,6 @@ class SearchUnitOfWork(UnitOfWork, Protocol):
 
     @property
     def search_fields(self) -> SearchFieldRegistryProvider: ...
+
+    @property
+    def record_candidates(self) -> RecordCandidateRepository: ...

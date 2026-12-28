@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, Self
 
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.pagination import MAX_PAGE_OFFSET
@@ -68,6 +68,22 @@ class SearchResultAnchor:
     source_id: str
 
 
+@dataclass(frozen=True, slots=True)
+class RecordReference:
+    """A record, written `record:12`, or one that covers many sizes, `span:12`."""
+
+    kind: Literal["record", "span"]
+    id: int
+
+    @classmethod
+    def parse(cls, text: str) -> Self:
+        kind, _, number = text.partition(":")
+        if kind not in ("record", "span") or not number.isdecimal() or len(number) > 18:
+            msg = "Name a record as record:12 or span:12."
+            raise ValidationError(msg)
+        return cls(kind, int(number))
+
+
 type HistogramField = Literal["width", "opening_time"]
 
 
@@ -97,6 +113,11 @@ class SearchRequest:
     group_by_build: bool = False
     lenient: bool = False
     """Read a query the grammar rejects as plain words instead of failing."""
+    collapse_variants: bool = False
+    """Show records that differ only in restrictions or release as one result, with the others in its
+    `variants`. Only relevance order does this."""
+    variants_of: RecordReference | None = None
+    """Keep only this record and its variants."""
     parsed_query: BuildQuery | RecordQuery | None = None
     anchor: SearchResultAnchor | None = None
     ranges: tuple[SearchRange, ...] = ()
@@ -111,6 +132,9 @@ class SearchRequest:
             self.related_record_limit < 1 or self.scope is not SearchScope.BUILDS or not self.group_by_build
         ):
             msg = "A related record limit requires grouped build search and must be positive."
+            raise ValidationError(msg)
+        if self.collapse_variants and self.group_by_build:
+            msg = "Results grouped by build can't also collapse record variants."
             raise ValidationError(msg)
         if self.parsed_query is not None and self.parsed_query.scope is not self.scope:
             msg = "parsed query scope must match the search request"

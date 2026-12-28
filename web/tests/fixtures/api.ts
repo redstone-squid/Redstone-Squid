@@ -1759,12 +1759,26 @@ async function routeRequest(request: Request): Promise<Response> {
           span: {
             ...pick(spanRecord, ["record_id", "catalogue_name", "edition", "release", "span"]),
             opening: null,
-            ranges: spanRecord.openings.regions.map(({ region }) => ({
+            ranges: spanRecord.openings.regions.map(({ region, volume }) => ({
               region,
               holders: [],
-              volumes: region.configurations[0]?.[1] === null ? ["150"] : ["40 + 20n"],
+              volume,
             })),
             remaining_ranges: 2,
+            variants: ["Not Locational", "Not Directional", "Observerless"].map(
+              (restriction, index) => ({
+                record_id: spanRecord.record_id + index + 1,
+                catalogue_name: {
+                  formal: {
+                    first_line: spanRecord.catalogue_name.formal.first_line,
+                    second_line: restriction,
+                  },
+                  inline: `${spanRecord.catalogue_name.inline} (${restriction})`,
+                },
+                release: null,
+              }),
+            ),
+            more_variants: true,
           },
         },
         {

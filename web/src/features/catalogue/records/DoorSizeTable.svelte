@@ -24,26 +24,19 @@
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import { tableLabels } from "@/features/catalogue/tables";
+  import { volumeText } from "./presentation";
   import RecordHolder from "./RecordHolder.svelte";
 
   /** Smallest doors by size: how big each one is and who holds it. `caption` is for screen readers. */
   type Props = { rows: DoorSizeRow[]; caption: string };
   let { rows, caption }: Props = $props();
 
-  function volumeText(volume: VolumeRange | null): string | null {
-    if (volume === null) return null;
-    const { minimum, maximum } = volume;
-    if (maximum === null) return m.recordsSpanFrom({ size: m.buildBlocks({ count: minimum }) });
-    return minimum === maximum
-      ? m.buildBlocks({ count: minimum })
-      : m.recordsVolumeBetween({ minimum, maximum });
-  }
   const columns: DataTableColumn<DoorSizeRow>[] = $derived([
     { id: "sizes", header: m.doorOpeningLabel(), value: (row: DoorSizeRow) => row.sizes },
     {
       id: "volume",
       header: m.catalogueVolume(),
-      value: (row: DoorSizeRow) => volumeText(row.volume),
+      value: (row: DoorSizeRow) => (row.volume === null ? null : volumeText(row.volume)),
     },
     { id: "record", header: m.recordHolders(), value: () => null },
   ]);

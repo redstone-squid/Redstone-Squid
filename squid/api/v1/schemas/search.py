@@ -11,11 +11,12 @@ from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.catalogue.domain.baseline import BaselineRestriction
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
+from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan
-from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit, SpanSearchHit
+from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit, RecordVariant, SpanSearchHit
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -106,6 +107,20 @@ class SearchSuggestions(BaseModel):
     suggestions: list[str]
 
 
+class RecordVariantEntry(BaseModel):
+    """Another matching record that differs from its result only in restrictions or release."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_id: int
+    catalogue_name: CatalogueName
+    release: RecordRelease | None
+
+    @classmethod
+    def from_domain(cls, variant: RecordVariant) -> RecordVariantEntry:
+        return cls(record_id=variant.record_id, catalogue_name=variant.catalogue_name, release=variant.release)
+
+
 class RecordSearchEntry(BaseModel):
     """Record facts copied from the search index, with current holder summaries.
 
@@ -130,6 +145,10 @@ class RecordSearchEntry(BaseModel):
     retired: bool = False
     evidence: list[FieldMatch] = Field(default_factory=list)
     """Values that made the record match, with character ranges to highlight."""
+    variants: list[RecordVariantEntry] = Field(default_factory=list)
+    """The first few other matches of its family. Set only with `collapse_variants`."""
+    more_variants: bool = False
+    """Whether `variants_of` would list more."""
 
     @classmethod
     def from_domain(cls, hit: RecordSearchHit) -> RecordSearchEntry:
@@ -146,17 +165,19 @@ class RecordSearchEntry(BaseModel):
             matched=hit.matched,
             retired=hit.retired,
             evidence=list(hit.evidence.matches),
+            variants=[RecordVariantEntry.from_domain(variant) for variant in hit.variants],
+            more_variants=hit.more_variants,
         )
 
 
 class SpanSearchRange(BaseModel):
-    """Sizes a door wins, and its volume there as block counts or formulas."""
+    """Sizes a door wins, and its volume there, or at the searched size alone."""
 
     model_config = ConfigDict(extra="forbid")
 
     region: DoorWinningRegion
     holders: list[RecordHolderSummary]
-    volumes: list[str]
+    volume: VolumeRange | None
 
 
 class SpanSearchEntry(BaseModel):
@@ -178,6 +199,10 @@ class SpanSearchEntry(BaseModel):
     remaining_ranges: int
     evidence: list[FieldMatch] = Field(default_factory=list)
     """Values that made the record match, with character ranges to highlight."""
+    variants: list[RecordVariantEntry] = Field(default_factory=list)
+    """The first few other matches of its family. Set only with `collapse_variants`."""
+    more_variants: bool = False
+    """Whether `variants_of` would list more."""
 
     @classmethod
     def from_domain(cls, hit: SpanSearchHit) -> SpanSearchEntry:
@@ -189,11 +214,13 @@ class SpanSearchEntry(BaseModel):
             span=hit.span,
             opening=hit.opening,
             ranges=[
-                SpanSearchRange(region=found.region, holders=list(found.holders), volumes=list(found.volumes))
+                SpanSearchRange(region=found.region, holders=list(found.holders), volume=found.volume)
                 for found in hit.ranges
             ],
             remaining_ranges=hit.remaining_ranges,
             evidence=list(hit.evidence.matches),
+            variants=[RecordVariantEntry.from_domain(variant) for variant in hit.variants],
+            more_variants=hit.more_variants,
         )
 
 

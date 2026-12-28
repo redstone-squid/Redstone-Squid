@@ -4852,6 +4852,10 @@ record-span-square = { $size } square
 
 record-span-volume = , { $volume } blocks
 
+record-span-volume-between = , { $minimum } to { $maximum } blocks
+
+record-span-volume-from = , { $minimum } blocks and up
+
 record-span-wide = { $size } wide
 
 records-apply-restrictions = Apply to existing category

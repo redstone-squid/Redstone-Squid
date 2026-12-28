@@ -5086,6 +5086,8 @@ export type RecordSearchEntry = {
     matched?: boolean;
     retired?: boolean;
     evidence?: Array<FieldMatch>;
+    variants?: Array<RecordVariantEntry>;
+    more_variants?: boolean;
 };
 
 /**
@@ -5113,6 +5115,15 @@ export type RecordVariant = {
     record: RecordCriterionTab | null;
     selected?: boolean;
     replaces?: Array<string>;
+};
+
+/**
+ * RecordVariantEntry
+ */
+export type RecordVariantEntry = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    release: RecordRelease | null;
 };
 
 /**
@@ -6300,6 +6311,8 @@ export type SpanSearchEntry = {
     ranges: Array<SpanSearchRange>;
     remaining_ranges: number;
     evidence?: Array<FieldMatch>;
+    variants?: Array<RecordVariantEntry>;
+    more_variants?: boolean;
 };
 
 /**
@@ -6308,7 +6321,7 @@ export type SpanSearchEntry = {
 export type SpanSearchRange = {
     region: DoorWinningRegion;
     holders: Array<RecordHolderSummary>;
-    volumes: Array<string>;
+    volume: VolumeRange | null;
 };
 
 /**
@@ -19223,6 +19236,14 @@ export type SearchExecuteData = {
          * Read a q the grammar rejects as plain words instead of failing.
          */
         lenient?: boolean;
+        /**
+         * In relevance order, show records that differ only in restrictions or release as one result.
+         */
+        collapse_variants?: boolean;
+        /**
+         * Keep only a record, such as record:12 or span:12, and those differing from it in restrictions or release.
+         */
+        variants_of?: string | null;
     };
     url: '/v1/search';
 };

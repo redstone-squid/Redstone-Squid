@@ -18,6 +18,8 @@ import type {
   PublicRecordSummary,
   RecordCriterion,
   RecordRelease,
+  RecordVariantEntry,
+  VolumeRange,
 } from "@/generated/types.gen";
 import { lowercase } from "@/navigation/query";
 import { durationText } from "@/locales/durations";
@@ -103,6 +105,31 @@ export const noHolderText = (reason: NoHolderReason): string =>
     unknown_limits: m.recordOpeningUnknownLimits,
     unknown_measurement: m.recordOpeningUnknownMeasurement,
   })[reason]();
+
+/** A door's volume over a range of sizes. */
+export function volumeText({ minimum, maximum }: VolumeRange): string {
+  if (maximum === null) return m.recordsSpanFrom({ size: m.buildBlocks({ count: minimum }) });
+  return minimum === maximum
+    ? m.buildBlocks({ count: minimum })
+    : m.recordsVolumeBetween({ minimum, maximum });
+}
+
+/** What sets a variant apart from the `lead` it is listed under: its restrictions, its release, or both. */
+export function variantLabel(variant: RecordVariantEntry, lead: ScopedRecordLink): string {
+  const { formal, inline } = variant.catalogue_name;
+  const own = lead.catalogue_name.formal;
+  const name =
+    formal.first_line !== own.first_line
+      ? inline
+      : formal.second_line === own.second_line
+        ? null
+        : (formal.second_line ?? inline);
+  const release = variant.release && releaseNumber(variant.release);
+  const leadRelease = lead.release ? releaseNumber(lead.release) : null;
+  const scope = release === leadRelease ? null : (release ?? m.buildsScopeAnyVersion());
+  const parts = [name, scope].filter((part) => part !== null);
+  return parts.length === 0 ? inline : parts.join(" · ");
+}
 
 /**
  * How many holders a screen lists, one per line, before summarising the rest as "N more".

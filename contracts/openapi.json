@@ -51142,6 +51142,41 @@
             "allowReserved": false
           },
           {
+            "name": "collapse_variants",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "description": "In relevance order, show records that differ only in restrictions or release as one result.",
+              "default": false
+            },
+            "description": "In relevance order, show records that differ only in restrictions or release as one result.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "variants_of",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxLength": 30,
+              "description": "Keep only a record, such as record:12 or span:12, and those differing from it in restrictions or release."
+            },
+            "description": "Keep only a record, such as record:12 or span:12, and those differing from it in restrictions or release.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
             "name": "If-None-Match",
             "in": "header",
             "required": false,
@@ -88572,6 +88607,16 @@
               "$ref": "#/components/schemas/FieldMatch"
             },
             "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/RecordVariantEntry"
+            },
+            "type": "array"
+          },
+          "more_variants": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -88659,6 +88704,33 @@
           "value"
         ],
         "title": "RecordVariant"
+      },
+      "RecordVariantEntry": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "record_id",
+          "release"
+        ],
+        "title": "RecordVariantEntry"
       },
       "RecordVariants": {
         "properties": {
@@ -92938,6 +93010,16 @@
               "$ref": "#/components/schemas/FieldMatch"
             },
             "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/RecordVariantEntry"
+            },
+            "type": "array"
+          },
+          "more_variants": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -92964,18 +93046,22 @@
             },
             "type": "array"
           },
-          "volumes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "volume": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VolumeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "holders",
           "region",
-          "volumes"
+          "volume"
         ],
         "title": "SpanSearchRange"
       },

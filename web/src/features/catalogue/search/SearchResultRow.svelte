@@ -9,13 +9,16 @@
   import SpanRow from "@/features/catalogue/records/SpanRow.svelte";
   import { buildLabelParts, buildTitle } from "@/features/catalogue/builds/presentation";
   import { HOLDER_LIMIT } from "@/features/catalogue/records/presentation";
+  import RecordVariants from "./RecordVariants.svelte";
   import { metadataHref } from "@/features/catalogue/links";
 
   type Props = {
     hit: SearchResultPage["items"][number];
     compact?: boolean;
+    /** The search, for a record's link to all its variants. Without it variants aren't listed. */
+    query?: string;
   };
-  let { hit, compact = false }: Props = $props();
+  let { hit, compact = false, query }: Props = $props();
   const matches = $derived(
     ("record" in hit ? hit.record.evidence : "span" in hit ? hit.span.evidence : hit.evidence) ??
       [],
@@ -125,9 +128,9 @@
 {#snippet excerpts()}
   {#each notes as match, index (index)}
     {@const label = fieldLabel(match)}
-    {@const query = correction(match)}
+    {@const typed = correction(match)}
     <Text size="xs" tone="muted">
-      {#if label}{label} ·&nbsp;{/if}{#if query}<bdi>{query}</bdi> →&nbsp;{/if}<bdi
+      {#if label}{label} ·&nbsp;{/if}{#if typed}<bdi>{typed}</bdi> →&nbsp;{/if}<bdi
         lang={match.locale ?? undefined}>{@render marked(match.text, [match], true)}</bdi
       >
     </Text>
@@ -140,10 +143,12 @@
   </BuildRow>
 {:else if "record" in hit}
   <RecordRow record={hit.record} {highlight}>
+    {#if query !== undefined}<RecordVariants record={hit.record} {query} />{/if}
     {@render excerpts()}
   </RecordRow>
 {:else if "span" in hit}
-  <SpanRow record={hit.span} {compact} {highlight}>
+  <SpanRow record={hit.span} {highlight}>
+    {#if query !== undefined}<RecordVariants record={hit.span} {query} />{/if}
     {@render excerpts()}
   </SpanRow>
 {:else}

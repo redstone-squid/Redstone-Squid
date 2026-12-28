@@ -38,7 +38,7 @@ from squid.core.errors import DataIntegrityError, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.pagination import InvalidPageCursorError
 from squid.core.search.application.results import SearchHit
-from squid.core.search.domain import SearchMode, SearchRequest, SearchScope, SearchSort
+from squid.core.search.domain import RecordReference, SearchMode, SearchRequest, SearchScope, SearchSort
 from squid.core.search.domain.models import HistogramField, SearchRange
 
 logger = logging.getLogger(__name__)
@@ -73,6 +73,8 @@ def search_request(
     lenient: bool = False,
     counts: bool = False,
     distributions: tuple[HistogramField, ...] = (),
+    collapse_variants: bool = False,
+    variants_of: str | None = None,
 ) -> SearchRequest:
     return SearchRequest(
         query=q,
@@ -94,6 +96,8 @@ def search_request(
         visible_statuses=PUBLIC_SEARCH_STATUSES,
         group_by_build=group_by_build,
         lenient=lenient,
+        collapse_variants=collapse_variants,
+        variants_of=None if variants_of is None else RecordReference.parse(variants_of),
     )
 
 
@@ -200,6 +204,19 @@ async def search(
         bool, QueryParameter(description="Also count the matches in every scope, for scope tabs.")
     ] = False,
     lenient: LenientParam = False,
+    collapse_variants: Annotated[
+        bool,
+        QueryParameter(
+            description="In relevance order, show records that differ only in restrictions or release as one result."
+        ),
+    ] = False,
+    variants_of: Annotated[
+        str | None,
+        QueryParameter(
+            max_length=30,
+            description="Keep only a record, such as record:12 or span:12, and those differing from it in restrictions or release.",
+        ),
+    ] = None,
 ) -> SearchResultPage:
     """Match builds, computed records, and tag entries in one ranked page. Follow pages with the returned offset. Search rejects cursors."""
     fields: list[HistogramField] = []
@@ -224,6 +241,8 @@ async def search(
         lenient=lenient,
         counts=counts,
         distributions=tuple(fields),
+        collapse_variants=collapse_variants,
+        variants_of=variants_of,
     )
     result = await search_service.search(request)
     builds = await hydrate_builds(build_queries, result.hits)
