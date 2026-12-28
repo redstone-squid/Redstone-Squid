@@ -1,7 +1,8 @@
 """Create, edit, compose and assign bot roles."""
 
 import re
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, override
 
@@ -14,7 +15,6 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, requires_grant
-from squid.core.permissions.application.administration import PermissionAdministrationService
 from squid.core.permissions.application.edits import (
     BULK_ASSIGNMENT_EDIT,
     INCLUDE_EDIT,
@@ -57,17 +57,28 @@ _ROLE_ACTIONS = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class RoleList:
+    """The bot roles a viewer sees, at one revision of the permission rules."""
+
+    revision: int
+    rank: int
+    """The viewer's own management rank."""
+    roles: tuple[PermissionRole, ...]
+    granted: Mapping[int, tuple[PermissionNode, ...]]
+    """The actions each role grants by ID, including through other roles."""
+
+    def role(self, role_id: int) -> PermissionRole | None:
+        return next((role for role in self.roles if role.id == role_id), None)
+
+
 class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
     """List the guild's bot roles. A role opens to subtabs for its settings, actions and recipients."""
-
-    rank: int = ui.state(0)
-    revision: int = ui.state(0)
-    roles: tuple[PermissionRole, ...] = ui.state((), opaque=True)
 
     def __init__(self, access: AccessScreen) -> None:
         self.access = access
         self._browser = widgets.Browser[PermissionRole, ComponentsV2Target, AppRequest](
-            (),
+            lambda: self.data.latest_value.roles,
             key="roles",
             identity=lambda role: str(role.id),
             label=lambda role: role.name,
@@ -84,34 +95,31 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
     def grants(self) -> Grants:
         return self.access.grants
 
-    def role(self, role_id: int) -> PermissionRole | None:
-        return next((role for role in self.roles if role.id == role_id), None)
-
-    async def reload(self) -> None:
+    @ui.resource
+    async def data(self) -> RoleList:
         admin = await self.access.admin()
         revision = await admin.revision()
         rank = (await admin.resolve_actor()).require_permission_rank()
         roles = await self.access.roles_in_guild(admin)
-        # A failed reload keeps the old roles on screen. Keep their revision too, or a save
-        # would pass its conflict check and overwrite a change the viewer never saw.
-        self.revision, self.rank, self.roles = revision, rank, roles
-        self._browser.session.update(ui.sources.ListSource(self.roles, fixed_groups=True))
-        for workspace in self._workspaces.values():
-            workspace.reload(admin)
+        granted = {role.id: tuple(CATALOGUE[name] for name in admin.resolved_leaves(role, roles)) for role in roles}
+        return RoleList(revision, rank, roles, granted)
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
+    def render(self) -> AppNode:
+        return self.data.render(self._list)
+
+    def _list(self, data: RoleList) -> AppNode:
         if self._browser.opened is not None:
-            return (self._browser,)
-        rank = self.rank
-        return (
+            return self._browser
+        rank = data.rank
+        return ui.stack(
             ui.note(tr(t"access-rank-status = Your management rank: {rank}")),
             ui.actions(
                 ui.form_trigger(
                     tr(t"access-view-create-internal-role = Create a bot role"),
-                    self._create_role_form(),
+                    self._create_role_form(rank),
                     key="create-role",
-                    on_submit=partial(self._create_role, revision=self.revision),
+                    on_submit=partial(self._create_role, revision=data.revision),
                 ),
                 key="role-forms",
                 overflow="menu",
@@ -124,9 +132,8 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
             workspace = self._workspaces[role.id] = _RoleWorkspace(self, role.id)
         return workspace
 
-    def _create_role_form(self) -> ui.forms.FormSpec[Request[Any, Any]]:
+    def _create_role_form(self, rank: int) -> ui.forms.FormSpec[Request[Any, Any]]:
         form = _CreateRoleForm().spec()
-        rank = self.rank
         form = replace(
             form,
             items=tuple(
@@ -190,7 +197,7 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
         self._roles = roles
         self._role_id = role_id
         self._actions = widgets.Browser[PermissionNode, ComponentsV2Target, AppRequest](
-            (),
+            lambda: roles.data.latest_value.granted.get(role_id, ()),
             key="permission-catalogue",
             identity=lambda node: node.name,
             label=lambda node: node.description,
@@ -221,30 +228,20 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
     def _access(self) -> AccessScreen:
         return self._roles.access
 
-    def reload(self, admin: PermissionAdministrationService) -> None:
-        if (role := self._roles.role(self._role_id)) is not None:
-            leaves = admin.resolved_leaves(role, self._roles.roles)
-            self._actions.session.update(ui.sources.ListSource(tuple(CATALOGUE[name] for name in leaves)))
-
-    @override
-    async def on_load(self) -> None:
-        self.reload(await self._access.admin())
-
     @override
     def render(self) -> tuple[AppNode, ...]:
-        role = self._roles.role(self._role_id)
-        if role is None:
-            return (ui.note(tr(t"access-ui-this-role-has-been-deleted = This role has been deleted.")),)
+        role = self._roles.data.latest_value.role(self._role_id)
+        assert role is not None, "the list closes a deleted role"
         return (ui.heading(role.name).keep_with_next(), ui.note(_role_summary(role)), self._tabs)
 
     def _settings(self) -> tuple[AppNode, ...]:
-        role = self._roles.role(self._role_id)
+        data = self._roles.data.latest_value
+        role = data.role(self._role_id)
         if role is None:
             return ()
-        revision = self._roles.revision
-        rank = self._roles.rank
+        revision, rank = data.revision, data.rank
         return (
-            _role_detail(role, self._roles.roles),
+            _role_detail(role, data.roles),
             ui.actions(
                 ui.form_trigger(
                     tr(t"access-view-set-rank = Set rank"),
@@ -383,7 +380,8 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
 
     @override
     def render(self) -> tuple[AppNode, ...]:
-        role = self._roles.role(self._role_id)
+        data = self._roles.data.latest_value
+        role = data.role(self._role_id)
         if role is None:
             return ()
         nodes: list[AppNode] = [
@@ -406,7 +404,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                     tr(t"access-apply-role = Apply role assignment"),
                     self._form(role, names),
                     key="apply-role",
-                    on_submit=partial(self._apply, role, self._roles.revision, self._recipients),
+                    on_submit=partial(self._apply, role, data.revision, self._recipients),
                 )
             )
         return tuple(nodes)

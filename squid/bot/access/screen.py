@@ -10,7 +10,7 @@ import squid_ui_widgets as widgets
 from squid.bot.access.audit import AuditTab
 from squid.bot.access.reference import ReferenceTab
 from squid.bot.access.roles import RolesTab
-from squid.bot.access.subject import SubjectTab
+from squid.bot.access.subject import Subject, SubjectTab
 from squid.bot.app import RedstoneSquid
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
@@ -69,33 +69,27 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         self.guild_id = guild_id
         self.guild_name = guild_name
         self.grants = grants
-        self.edits = EditController(bot, actor, self._refresh)
+        self.edits = EditController(bot, actor, self._reload)
         self.confirmation = Confirmation(grants)
         self.navigation = widgets.Navigation()
         self.subject = SubjectTab(
             self,
-            account_id=account_id,
-            discord_role_id=discord_role_id,
-            subject_label=subject_label,
-            member_id=member_id,
-            target_chosen=target_chosen,
+            Subject(account_id=account_id, discord_role_id=discord_role_id, label=subject_label, member_id=member_id)
+            if target_chosen
+            else None,
         )
         self.roles = RolesTab(self)
         self.audit = AuditTab(self)
-        self.reference = ReferenceTab(self)
-        tabs: list[tuple[widgets.Tab[ComponentsV2Target, AppRequest], Callable[[], Awaitable[None]]]] = []
+        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = []
         if PERM_SUBJECT_INSPECT in grants or self.may_grant or self.may_manage_roles:
-            subject = widgets.Tab("subject", tr(t"access-subject = Member or role access"), self.subject)
-            tabs.append((subject, self.subject.reload))
+            tabs.append(widgets.Tab("subject", tr(t"access-subject = Member or role access"), self.subject))
         if self.may_manage_roles:
-            tabs.append((widgets.Tab("roles", tr(t"access-roles-tab = Bot roles"), self.roles), self.roles.reload))
+            tabs.append(widgets.Tab("roles", tr(t"access-roles-tab = Bot roles"), self.roles))
         if PERM_AUDIT_VIEW in grants:
-            tabs.append((widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit), self.audit.reload))
+            tabs.append(widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit))
         if PERM_NODE_VIEW in grants and PERM_SUBJECT_INSPECT not in grants:
-            reference = widgets.Tab("reference", tr(t"access-permission-list = Find a bot action"), self.reference)
-            tabs.append((reference, self.reference.reload))
-        self._reloads = {tab.key: reload for tab, reload in tabs}
-        self.tabs = widgets.Tabs([tab for tab, _ in tabs], key="access-tabs", on_change=self._tab_changed)
+            tabs.append(widgets.Tab("reference", tr(t"access-permission-list = Find a bot action"), ReferenceTab(self)))
+        self.tabs = widgets.Tabs(tabs, key="access-tabs", on_change=self._tab_changed)
 
     @property
     def may_grant(self) -> bool:
@@ -123,17 +117,21 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         so open it once per action."""
         return (await self.edits.application()).permission_admin
 
-    @override
-    async def on_load(self) -> None:
-        await self._refresh()
-
-    async def _refresh(self) -> None:
+    async def _reload(self) -> object:
         """Reload the selected tab; the others reload when selected."""
-        await self._reloads[self.tabs.machine_state.selected]()
+        match self.tabs.selected:
+            case "subject":
+                return await self.subject.reload()
+            case "roles":
+                return await self.roles.data.reload()
+            case "audit":
+                return await self.audit.log.reload()
+            case _:
+                return None
 
     async def _tab_changed(self, event: widgets.TransitionEvent[widgets.TabsState, AppRequest]) -> None:
         self.confirmation.pending = None
-        await self._refresh()
+        await self._reload()
 
     @override
     def render(self) -> ScreenFrame[AppRequest]:

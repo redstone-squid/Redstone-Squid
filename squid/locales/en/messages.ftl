@@ -212,8 +212,6 @@ access-ui-this-change-applies-in-the-selected-server = This change applies in th
 
 access-ui-this-member-has-left-the-server = This member has left the server.
 
-access-ui-this-role-has-been-deleted = This role has been deleted.
-
 access-ui-this-server-is-unavailable = This server is unavailable.
 
 access-ui-where = Where

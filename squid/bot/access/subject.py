@@ -1,7 +1,7 @@
 """Inspect one member or Discord role, and change its rules and bot roles."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, override
 
@@ -83,59 +83,52 @@ class AccessChange:
     operation: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Subject:
+    """The member or Discord role whose access is shown."""
+
+    account_id: int | None
+    discord_role_id: int | None
+    label: ui.TextLike
+    member_id: int | None
+
+
 type _DirectRow = PermissionGrant | PermissionRoleAssignment
 
 
-class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
-    """Inspect one member or Discord role, and change its rules and bot roles."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AccessReport:
+    """What a subject may do and why, at one revision of the permission rules."""
 
-    _account_id: int | None = ui.state(None)
-    _discord_role_id: int | None = ui.state(None)
-    _subject_label: ui.TextLike = ui.state("", opaque=True)
-    _member_id: int | None = ui.state(None)
-    _target_chosen: bool = ui.state(True)
-    _scope_key: str = ui.state("guild")
-    _selected_pattern: tuple[str, int] | None = ui.state(None)
-    _selected_role: tuple[PermissionRole, int] | None = ui.state(None)
-    _action: str | None = ui.state(None)
-    _revision: int = ui.state(0)
-    _inspected: bool = ui.state(False)
-    _problem: ui.TextLike | None = ui.state(None, opaque=True)
-    _decisions: tuple[Decision, ...] = ui.state((), opaque=True)
-    _allowed_count: int = ui.state(0)
-    _has_direct: bool = ui.state(False)
-    _authors: Mapping[int, ui.TextLike] = ui.state({}, opaque=True)
+    revision: int
+    inspected: bool = True
+    """False when the viewer may change this subject's access but not inspect it."""
+    problem: ui.TextLike | None = None
+    """Why the subject could not be inspected, such as having left the server."""
+    decisions: tuple[Decision, ...] = ()
+    allowed: tuple[Decision, ...] = ()
+    direct: tuple[_DirectRow, ...] = ()
+    authors: Mapping[int, ui.TextLike] = field(default_factory=dict)
 
-    def __init__(
-        self,
-        access: AccessScreen,
-        *,
-        account_id: int | None,
-        discord_role_id: int | None,
-        subject_label: ui.TextLike,
-        member_id: int | None,
-        target_chosen: bool,
-    ) -> None:
+
+class SubjectAccess(ui.Reactive):
+    """Load and list one subject's access. Choosing another subject makes a new one."""
+
+    def __init__(self, access: AccessScreen, subject: Subject) -> None:
         self._access = access
-        # Where this tab sits, recorded at render for the Back steps its handlers open.
-        self._scope: widgets.navigation.Scope = ()
-        self._account_id = account_id
-        self._discord_role_id = discord_role_id
-        self._subject_label = subject_label
-        self._member_id = member_id
-        self._target_chosen = target_chosen
-        self._privileges = widgets.Browser[Decision, ComponentsV2Target, AppRequest](
-            (),
+        self.subject = subject
+        self.privileges = widgets.Browser[Decision, ComponentsV2Target, AppRequest](
+            lambda: self.report.latest_value.allowed,
             key="privileges",
             identity=lambda d: d.node,
             label=lambda d: CATALOGUE[d.node].description,
             summary=lambda d: _privilege_summary(d, access.guild),
-            detail=lambda d: ui.paragraph(_explanation(d, self._role_only)),
+            detail=lambda d: ui.paragraph(_explanation(d, self.role_only)),
             pagination=ui.pages.auto(size=5),
             empty=tr(t"access-effective-empty = No allowed actions in your inspection scope."),
         )
-        self._direct = widgets.Browser[_DirectRow, ComponentsV2Target, AppRequest](
-            (),
+        self.direct = widgets.Browser[_DirectRow, ComponentsV2Target, AppRequest](
+            lambda: self.report.latest_value.direct,
             key="subject-access",
             identity=lambda row: f"{type(row).__name__}:{row.id}",
             label=_subject_item_label,
@@ -146,59 +139,64 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     @property
-    def grants(self) -> Grants:
-        return self._access.grants
+    def role_only(self) -> bool:
+        return self.subject.discord_role_id is not None
 
-    @property
-    def _role_only(self) -> bool:
-        return self._discord_role_id is not None
-
-    async def reload(self) -> None:
-        actor = await self._access.actor()
-        admin = self._access.bot.application_for(actor).permission_admin
-        revision = await admin.revision()
-        inspected = (
-            self._target_chosen
-            and PERM_SUBJECT_INSPECT in self.grants
-            and await self.grants.allows(PERM_SUBJECT_INSPECT)
+    def _direct_summary(self, row: _DirectRow) -> Text:
+        name = _subject_item_label(row)
+        effect = (
+            effect_text(row.effect)
+            if isinstance(row, PermissionGrant)
+            else tr(t"access-assigned-role = Assigned bot role")
         )
-        if inspected:
-            await self._inspect(admin, actor.linked_account_id)
-        # Set last: after a failed reload, saves must still expect the revision on screen.
-        self._revision, self._inspected = revision, inspected
+        where = self._access.scope_name(row.scope_guild_id)
+        author = self.report.latest_value.authors.get(
+            row.granted_by_account_id or 0, unknown_author(row.granted_by_account_id)
+        )
+        return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
-    async def _inspect(self, admin: PermissionAdministrationService, viewer_account_id: int | None) -> None:
-        """Load the subject's effective privileges, direct rules and bot roles."""
+    @ui.resource
+    async def report(self) -> AccessReport:
         access = self._access
+        viewer = await access.actor()
+        admin = access.bot.application_for(viewer).permission_admin
+        revision = await admin.revision()
+        if PERM_SUBJECT_INSPECT not in access.grants or not await access.grants.allows(PERM_SUBJECT_INSPECT):
+            return AccessReport(revision=revision, inspected=False)
+        return await self._inspect(admin, viewer.linked_account_id, revision)
+
+    async def _inspect(
+        self, admin: PermissionAdministrationService, viewer_account_id: int | None, revision: int
+    ) -> AccessReport:
+        """Load the subject's effective privileges, direct rules and bot roles."""
+        access, subject = self._access, self.subject
         guild = access.guild
         if guild is None and access.guild_id is not None:
-            self._problem = tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")
-            return
+            problem = tr(t"access-ui-this-server-is-unavailable = This server is unavailable.")
+            return AccessReport(revision=revision, problem=problem)
         actor: UserActor | RolePermissionSubject
         if guild is None:
-            assert self._member_id is not None
-            user = await access.bot.fetch_user(self._member_id)
-            actor = await access.bot.actors.resolve(user, account_id=self._account_id)
-        elif self._discord_role_id is not None:
-            if guild.get_role(self._discord_role_id) is None:
-                self._problem = tr(
-                    t"access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted."
-                )
-                return
-            actor = RolePermissionSubject(guild_id=guild.id, discord_role_ids=frozenset({self._discord_role_id}))
+            assert subject.member_id is not None
+            user = await access.bot.fetch_user(subject.member_id)
+            actor = await access.bot.actors.resolve(user, account_id=subject.account_id)
+        elif subject.discord_role_id is not None:
+            if guild.get_role(subject.discord_role_id) is None:
+                problem = tr(t"access-ui-that-discord-role-has-been-deleted = That Discord role has been deleted.")
+                return AccessReport(revision=revision, problem=problem)
+            actor = RolePermissionSubject(guild_id=guild.id, discord_role_ids=frozenset({subject.discord_role_id}))
         else:
-            assert self._member_id is not None
+            assert subject.member_id is not None
             try:
-                member = await guild.fetch_member(self._member_id)
+                member = await guild.fetch_member(subject.member_id)
             except discord.NotFound:
-                self._problem = tr(t"access-ui-this-member-has-left-the-server = This member has left the server.")
-                return
-            actor = await access.bot.actors.resolve(member, account_id=self._account_id)
-        global_admin = await self.grants.allows(PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE)
+                problem = tr(t"access-ui-this-member-has-left-the-server = This member has left the server.")
+                return AccessReport(revision=revision, problem=problem)
+            actor = await access.bot.actors.resolve(member, account_id=subject.account_id)
+        global_admin = await access.grants.allows(PERM_GRANT_GLOBAL, ROLE_DEFINITION_MANAGE)
         visible = tuple(n.name for n in CATALOGUE.values() if global_admin or n.scope is NodeScope.GUILD)
         decisions = (await access.bot.current_application().permissions.check(actor, *visible)).decisions
-        allowed = tuple(d for d in decisions if d.allowed and (not self._role_only or d.decisive_rule))
-        target = PermissionSubjectFilters.for_subject(self._account_id, self._discord_role_id)
+        allowed = tuple(d for d in decisions if d.allowed and (not self.role_only or d.decisive_rule))
+        target = PermissionSubjectFilters.for_subject(subject.account_id, subject.discord_role_id)
         rules = tuple(
             r
             for r in await admin.rules_for(filters=target)
@@ -218,89 +216,104 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         )
         if viewer_account_id is not None:
             authors[viewer_account_id] = tr(t"access-you = you")
-        self._problem = None
-        self._decisions = decisions
-        self._allowed_count = len(allowed)
-        self._authors = authors
-        self._has_direct = bool(rules or assignments)
-        self._privileges.session.update(ui.sources.ListSource(allowed, fixed_groups=True))
-        self._direct.session.update(ui.sources.ListSource((*rules, *assignments), fixed_groups=True))
+        return AccessReport(
+            revision=revision,
+            decisions=decisions,
+            allowed=allowed,
+            direct=(*rules, *assignments),
+            authors=authors,
+        )
+
+
+class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
+    """Inspect one member or Discord role, and change its rules and bot roles."""
+
+    _shown: SubjectAccess | None = ui.state(None, opaque=True)
+    """The chosen subject, or `None` until the viewer picks one."""
+    _scope_key: str = ui.state("guild")
+    _selected_pattern: tuple[str, int] | None = ui.state(None)
+    _selected_role: tuple[PermissionRole, int] | None = ui.state(None)
+    _action: str | None = ui.state(None)
+
+    def __init__(self, access: AccessScreen, subject: Subject | None) -> None:
+        self._access = access
+        # Where this tab sits, recorded at render for the Back steps its handlers open.
+        self._scope: widgets.navigation.Scope = ()
+        self._shown = None if subject is None else SubjectAccess(access, subject)
+
+    @property
+    def grants(self) -> Grants:
+        return self._access.grants
+
+    @property
+    def _chosen(self) -> SubjectAccess:
+        assert self._shown is not None, "these controls appear once a subject is chosen"
+        return self._shown
+
+    async def reload(self) -> object:
+        return None if self._shown is None else await self._shown.report.reload()
 
     @override
     def render(self) -> AppContent:
         self._scope = ui.use(widgets.navigation.scope, default=())
-        nodes: list[ui.Conditional[AppNode]] = list(self._target_controls())
-        if not self._target_chosen:
-            nodes.append(
-                ui.note(
-                    tr(
-                        t"access-ui-select-the-member-or-discord-role-whose-access-you-want-to-manage = Select the member or Discord role whose access you want to manage."
-                    )
-                )
+        if self._shown is None:
+            prompt = tr(
+                t"access-ui-select-the-member-or-discord-role-whose-access-you-want-to-manage = Select the member or Discord role whose access you want to manage."
             )
-            return tuple(nodes)
-        if self._inspected:
-            nodes.extend(self._inspection())
-        nodes.extend(self._subject_forms())
-        if not self._access.may_grant and PERM_SUBJECT_INSPECT in self.grants:
-            nodes.append(
-                ui.actions(
-                    ui.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
-                    key="find-action",
-                    overflow="menu",
-                )
-            )
-        return tuple(nodes)
+            return (*self._target_controls(), ui.note(prompt))
+        return (*self._target_controls(), self._shown.report.render(self._report))
 
-    def _inspection(self) -> AppContent:
-        if self._problem is not None:
-            return (ui.note(self._problem),)
+    def _report(self, report: AccessReport) -> AppNode:
+        return ui.stack(
+            *(self._inspection(report) if report.inspected else ()),
+            *self._subject_forms(report.revision),
+            not self._access.may_grant
+            and PERM_SUBJECT_INSPECT in self.grants
+            and ui.actions(
+                ui.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
+                key="find-action",
+                overflow="menu",
+            ),
+        )
+
+    def _inspection(self, report: AccessReport) -> AppContent:
+        if report.problem is not None:
+            return (ui.note(report.problem),)
+        shown = self._chosen
         server = self._access.guild_name
-        count = self._allowed_count
-        selected = next((d for d in self._decisions if d.node == self._action), None)
+        count = len(report.allowed)
+        selected = next((d for d in report.decisions if d.node == self._action), None)
         return (
             ui.heading(tr(t"access-effective-title = Effective privileges in {server} ({count})")).keep_with_next(),
-            self._privileges,
-            self._direct
-            if self._has_direct
+            shown.privileges,
+            shown.direct
+            if report.direct
             else ui.note(tr(t"access-direct-empty = No directly assigned permissions or bot roles.")),
-            bool(selected) and ui.paragraph(_explanation(selected, self._role_only)),
+            selected is not None and ui.paragraph(_explanation(selected, shown.role_only)),
         )
-
-    def _direct_summary(self, row: _DirectRow) -> Text:
-        name = _subject_item_label(row)
-        effect = (
-            effect_text(row.effect)
-            if isinstance(row, PermissionGrant)
-            else tr(t"access-assigned-role = Assigned bot role")
-        )
-        where = self._access.scope_name(row.scope_guild_id)
-        author = self._authors.get(row.granted_by_account_id or 0, unknown_author(row.granted_by_account_id))
-        return tr(t"access-subject-rule-summary = {name} · {effect} · {where} · by {author}")
 
     @property
     def _scope_id(self) -> int | None:
         return scope_guild(self._scope_key, self._access.guild_id)
 
     def _target_controls(self) -> AppContent:
-        subject = self._subject_label
+        chosen = self._shown is not None
+        subject = self._shown.subject.label if self._shown is not None else ""
         server = self._access.guild_name if self._scope_id is not None else ALL_SERVERS
         in_guild = self._access.guild_id is not None
         return (
             ui.heading(
-                md_tr(t"access-target = {subject} in {server}")
-                if self._target_chosen
-                else tr(t"access-who = Whose access?")
+                md_tr(t"access-target = {subject} in {server}") if chosen else tr(t"access-who = Whose access?")
             ),
             ui.entity_picker(
                 key="access-target",
                 entity_type=ui.entity.EntityType.MENTIONABLE if in_guild else ui.entity.EntityType.USER,
                 on_change=self._change_subject,
                 placeholder=tr(t"access-change-subject = Change member or Discord role")
-                if self._target_chosen
+                if chosen
                 else tr(t"access-target-picker = Choose a member or Discord role"),
             ),
-            self._target_chosen
+            chosen
             and in_guild
             and PERM_GRANT_GLOBAL in self.grants
             and ui.choices(
@@ -324,24 +337,23 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             if role is None:
                 await event.notice(tr(t"access-role-unavailable = That role is no longer available."))
                 return
-            self._account_id, self._discord_role_id = None, role.id
-            self._member_id = None
-            self._subject_label = role.name
+            subject = Subject(account_id=None, discord_role_id=role.id, label=role.name, member_id=None)
         else:
             account = await get_or_create_discord_account_id(
                 event.context.client.current_application().accounts, target.id
             )
-            self._account_id, self._discord_role_id = account, None
-            self._member_id = target.id
-            self._subject_label = mention(target.id)
-        self._target_chosen = True
-        await self._reset_selection(new_subject=True)
+            subject = Subject(account_id=account, discord_role_id=None, label=mention(target.id), member_id=target.id)
+        if (previous := self._shown) is not None:
+            for browser in (previous.privileges, previous.direct):
+                self._access.navigation.leave(browser)
+        self._shown = SubjectAccess(self._access, subject)
+        await self._reset_selection()
 
     async def _change_scope(self, event: ui.ChoiceEvent) -> None:
         self._scope_key = event.selected[0]
         await self._reset_selection()
 
-    async def _reset_selection(self, *, new_subject: bool = False) -> None:
+    async def _reset_selection(self) -> None:
         access = self._access
         access.confirmation.pending = None
         self._action = None
@@ -349,11 +361,6 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         self._selected_pattern = None
         access.navigation.leave(self)
         access.edits.forget((PERMISSION_GRAPH.identity,))
-        if new_subject:
-            # Another subject's lists start closed, at the first page.
-            for browser in (self._privileges, self._direct):
-                browser.session.reset(ui.sources.ListSource((), fixed_groups=True))
-                access.navigation.leave(browser)
         await self.reload()
 
     def _entered(self) -> None:
@@ -370,16 +377,17 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     def _access_target(self, revision: int) -> AccessTarget:
+        subject = self._chosen.subject
         return AccessTarget(
-            account_id=self._account_id,
-            discord_role_id=self._discord_role_id,
+            account_id=subject.account_id,
+            discord_role_id=subject.discord_role_id,
             scope_guild_id=self._scope_id,
-            subject=self._subject_label,
-            member_id=self._member_id,
+            subject=subject.label,
+            member_id=subject.member_id,
             revision=revision,
         )
 
-    def _subject_forms(self) -> tuple[AppNode, ...]:
+    def _subject_forms(self, current: int) -> tuple[AppNode, ...]:
         may_grant, may_manage_roles = self._access.may_grant, self._access.may_manage_roles
         if not (may_grant or may_manage_roles):
             return ()
@@ -400,7 +408,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                     tr(t"access-custom-pattern = Advanced permission pattern"),
                     _RuleForm().spec(),
                     key="custom-pattern",
-                    on_submit=partial(self._change_rule, target=self._access_target(self._revision)),
+                    on_submit=partial(self._change_rule, target=self._access_target(current)),
                 ),
                 key="subject-forms",
                 overflow="menu",
@@ -435,7 +443,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         return tuple(nodes)
 
     async def _choose_permission(self, event: PressEvent[RedstoneSquid]) -> None:
-        revision = self._revision
+        revision = self._chosen.report.latest_value.revision
 
         async def selected(_event: ActionEvent, item: Suggestion) -> None:
             self._action = item.value
@@ -447,7 +455,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         await pick(event, "permission_nodes", tr(t"access-find = Find a bot action"), selected)
 
     async def _choose_role(self, event: PressEvent[RedstoneSquid]) -> None:
-        revision = self._revision
+        revision = self._chosen.report.latest_value.revision
 
         async def selected(source: ActionEvent, item: Suggestion) -> None:
             roles = await self._access.roles_in_guild(await self._access.admin())

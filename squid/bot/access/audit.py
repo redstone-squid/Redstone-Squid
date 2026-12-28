@@ -1,6 +1,7 @@
 """Browse recent permission changes."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, override
 
 import squid_ui as ui
@@ -17,17 +18,22 @@ if TYPE_CHECKING:
     from squid.bot.access.screen import AccessScreen
 
 
+@dataclass(frozen=True, slots=True)
+class AuditLog:
+    """Recent permission changes and the names they mention."""
+
+    rows: tuple[PermissionAuditEntry, ...] = ()
+    accounts: Mapping[int, ui.TextLike] = field(default_factory=dict)
+    roles: Mapping[int, str] = field(default_factory=dict)
+
+
 class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
     """The guild's recent permission changes."""
-
-    _allowed: bool = ui.state(True)
-    _accounts: Mapping[int, ui.TextLike] = ui.state({}, opaque=True)
-    _roles: Mapping[int, str] = ui.state({}, opaque=True)
 
     def __init__(self, access: AccessScreen) -> None:
         self._access = access
         self._browser = widgets.Browser[PermissionAuditEntry, ComponentsV2Target, AppRequest](
-            (),
+            lambda: self._shown.rows,
             key="permission-audit",
             identity=lambda row: str(row.id),
             label=self._action,
@@ -40,14 +46,15 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             empty=tr(t"access-audit-empty = No permission changes are recorded."),
         )
 
-    async def reload(self) -> None:
+    @ui.resource
+    async def log(self) -> AuditLog | None:
+        """The recent changes, or `None` when the viewer may no longer see them."""
         access = self._access
-        self._allowed = await access.grants.allows(PERM_AUDIT_VIEW)
-        if not self._allowed:
-            return
+        if not await access.grants.allows(PERM_AUDIT_VIEW):
+            return None
         admin = await access.admin()
         rows = await admin.audit(guild_id=access.guild_id, limit=50)
-        self._accounts = await access.account_names(
+        accounts = await access.account_names(
             {
                 identity
                 for row in rows
@@ -56,24 +63,27 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             }
         )
         # Rows can name another server's roles, so look names up across every server.
-        self._roles = {role.id: role.name for role in await admin.roles()}
-        self._browser.session.update(ui.sources.ListSource(rows, fixed_groups=True))
+        return AuditLog(tuple(rows), accounts, {role.id: role.name for role in await admin.roles()})
+
+    @property
+    def _shown(self) -> AuditLog:
+        return self.log.latest_value or AuditLog()
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
-        return (self._browser,) if self._allowed else (ui.note(DENIED),)
+    def render(self) -> AppNode:
+        return self.log.render(lambda log: ui.note(DENIED) if log is None else self._browser)
 
     def _subject(self, row: PermissionAuditEntry) -> ui.TextLike:
         if row.subject_kind == "discord_role" and row.subject_id is not None:
             guild = self._access.bot.get_guild(row.subject_guild_id) if row.subject_guild_id else None
             role = guild.get_role(row.subject_id) if guild else None
             return role.name if role else tr(t"access-audit-deleted-discord-role = Deleted Discord role")
-        return self._accounts.get(row.subject_id or 0) or tr(t"access-audit-unknown-member = Unknown member")
+        return self._shown.accounts.get(row.subject_id or 0) or tr(t"access-audit-unknown-member = Unknown member")
 
     def _action(self, row: PermissionAuditEntry) -> Text:
         details = row.details or {}
         role = (
-            self._roles.get(row.role_id or 0)
+            self._shown.roles.get(row.role_id or 0)
             or details.get("slug")
             or tr(t"access-audit-deleted-bot-role = Deleted bot role")
         )
@@ -103,7 +113,7 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             """)
 
     def _actor(self, row: PermissionAuditEntry) -> ui.TextLike:
-        return self._accounts.get(row.actor_account_id or 0) or unknown_author(row.actor_account_id)
+        return self._shown.accounts.get(row.actor_account_id or 0) or unknown_author(row.actor_account_id)
 
     def _detail(self, row: PermissionAuditEntry) -> ui.semantic.Fields:
         return ui.fields(

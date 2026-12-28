@@ -24,9 +24,6 @@ class ReferenceTab(ui.Component[ComponentsV2Target, AppRequest]):
     def __init__(self, access: AccessScreen) -> None:
         self._access = access
 
-    async def reload(self) -> None:
-        """Nothing to load: the catalogue is static."""
-
     @override
     def render(self) -> AppContent:
         return (
