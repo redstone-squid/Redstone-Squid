@@ -10,6 +10,7 @@ from typing import Self
 from squid_reactivity.diagnostics import inspect_model
 from squid_ui.ext.discord.devtools.presentation import RootInspection
 from squid_ui.ext.discord.limits import LIMITS
+from squid_ui.interactions.scope import ScopedHandler
 from squid_ui.profiling import RuntimeSnapshot
 
 
@@ -75,6 +76,8 @@ class Inspection:
 
     @staticmethod
     def _source(value: object) -> str | None:
+        if isinstance(value, ScopedHandler):
+            value = value.callback
         if isinstance(value, partial):
             value = value.func
         try:

@@ -21,7 +21,12 @@ function send(data) {
   pending = true;
   feedback.textContent = "";
   socket.send(
-    JSON.stringify({ id: frame.id, generation: frame.generation, ...data }),
+    JSON.stringify({
+      id: frame.id,
+      generation: frame.generation,
+      scope: frame.name,
+      ...data,
+    }),
   );
 }
 
@@ -96,7 +101,12 @@ function showModal(modal) {
   }
   dialog.showModal();
 }
-dialog.querySelector("button").onclick = () => dialog.close();
+function cancel() {
+  send({ cancel: true });
+  dialog.close();
+}
+dialog.querySelector("button").onclick = cancel;
+dialog.oncancel = cancel;
 dialog.querySelector("form").onsubmit = (event) => {
   event.preventDefault();
   const values = {};
@@ -173,8 +183,8 @@ function render() {
   report.textContent = [
     ...events,
     "Actions\n" + actions.join("\n"),
-    "Reactivity\n" + frame.reactivity,
-    "Component state\n" + frame.state,
+
+    "Component state\n" + JSON.stringify(frame.inspection.components, null, 2),
     "Discord payload\n" + JSON.stringify(payload, null, 2),
   ].join("\n\n");
   inspect.open = Boolean(inspecting);
@@ -201,7 +211,7 @@ socket.onmessage = ({ data }) => {
     return;
   }
   frame = incoming;
-  feedback.textContent = frame.notice;
+  feedback.textContent = frame.reason || frame.notice;
   render();
   if (frame.modal && !dialog.open) showModal(frame.modal);
 };

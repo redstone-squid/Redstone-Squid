@@ -23,7 +23,7 @@ from squid.core.submissions.domain.schematics import DraftSchematic, DraftSchema
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import stage
 from squid_ui.testing import labels, render_tree, texts
-from tests.unit.bot.submission.test_draft_editor import Intake, open_editor, setup
+from tests.support.draft_editor import Intake, open_editor, setup
 from tests.unit.schematics.fakes import make_analysis
 
 

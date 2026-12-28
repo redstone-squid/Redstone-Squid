@@ -1,10 +1,15 @@
 """Fresh, disposable Discord screens for each preview tab."""
 
-from collections.abc import Callable
+import inspect
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal, override
+from uuid import UUID
 
 import anyio
+from fluent.syntax import FluentParser, FluentSerializer, ast
+from fluent.syntax.visitor import Transformer
 
 import squid_ui as ui
 from squid.bot.showcase.catalogue import CataloguePreview
@@ -13,18 +18,24 @@ from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
 from squid.core.builds.domain import BuildStatus
+from squid.core.i18n import localization_for
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
+from squid.core.submissions.application.intake import SuppliedAttachment
+from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.voting.domain import DEFAULT_GENERIC_EMOJIS, VoteMenu
+from squid_i18n import Localization
 from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
+from tests.support.draft_editor import Intake, open_editor, setup
 from tests.support.tag_library import tag_library
 
 
 class SampleRecords(RecordPreviews):
     def __init__(self, mode: Literal["ready", "empty", "delayed", "failed"] = "ready") -> None:
         self.mode = mode
+        self.delay = 0.0
         self.records = (
             PreviewRecord(
                 None, "Java", catalogue_name("Smallest 2x2 door"), RecordCriterion.SMALLEST, None, "holds", (), ()
@@ -36,6 +47,8 @@ class SampleRecords(RecordPreviews):
 
     @override
     async def proposal(self, proposal: BuildProposal | None = None) -> RecordPreview:
+        if self.delay:
+            await anyio.sleep(self.delay)
         if self.mode == "delayed":
             await anyio.sleep(3)
         if self.mode == "failed":
@@ -93,7 +106,44 @@ def poll_composer(*, allow_network: bool = False) -> PollComposer:
 
 type PreviewScreen = Screen[Any, Any, Any]
 
-SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
+
+async def draft(files: int = 7) -> PreviewScreen:
+    application, drafts = setup("door")
+    intake = application.submission_intake
+    assert isinstance(intake, Intake)
+    intake.files = tuple(
+        SuppliedAttachment(UUID(int=i), f"door-{i}.png", "image", IntakeStatus.READY) for i in range(1, files + 1)
+    )
+    return await open_editor(application, drafts)
+
+
+class _Expand(Transformer):
+    """Lengthen translated prose before planning, preserving Fluent expressions."""
+
+    def visit_TextElement(self, node: ast.TextElement) -> ast.TextElement:
+        node.value = "".join(c * 2 if c in "aeiou" else c for c in node.value)
+        return node
+
+
+@lru_cache(maxsize=8)
+def preview_locale(locale: str, *, expand: bool) -> Localization:
+    value = localization_for(locale)
+    if not expand:
+        return value
+
+    def expanded(resources: tuple[str, ...]) -> tuple[str, ...]:
+        result = []
+        for source in resources:
+            resource = FluentParser().parse(source)
+            _Expand().visit(resource)
+            result.append(FluentSerializer().serialize(resource))
+        return tuple(result)
+
+    return Localization(locale, expanded(value.resources), expanded(value.source_resources))
+
+
+SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScreen]]]] = {
+    "DraftEditorScreen": {"Attachments": draft},
     "BuildEditScreen": {
         "Moderator": editor,
         "Unsaved changes": lambda: editor(staged=True),
@@ -112,3 +162,14 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen]]] = {
     "review": {"Alice": reviewer_panel},
     "counter": {"Zero": Counter},
 }
+
+
+async def scenario_screen(screen: str, scenario: str, options: Mapping[str, str]) -> PreviewScreen:
+    if screen == "DraftEditorScreen":
+        return await draft(max(0, min(25, int(options.get("files", "7")))))
+    if screen == "ImpactScreen" and scenario == "Two records":
+        records = SampleRecords("failed" if options.get("fail") == "on" else "ready")
+        records.delay = max(0, min(5000, int(options.get("delay", "0")))) / 1000
+        return ImpactScreen(records.proposal)
+    created = SCREENS[screen][scenario]()
+    return await created if inspect.isawaitable(created) else created

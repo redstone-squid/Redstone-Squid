@@ -5,24 +5,28 @@ import logging
 import os
 import sys
 from contextlib import suppress
+from dataclasses import asdict
 from pathlib import Path
+from time import perf_counter
 from typing import Any, cast
 from weakref import WeakSet
 
 import anyio
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from scripts.ui_scenarios import SCREENS, PreviewScreen
+from scripts.ui_scenarios import SCREENS, PreviewScreen, preview_locale, scenario_screen
 from squid import PROJECT_ROOT
-from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES, localization_for
+from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES
 from squid_i18n import Localization, localization_scope
 from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, Presented, scene
 from squid_ui.ext.discord.delivery import DeliveryResult
-from squid_ui.ext.discord.devtools.presentation import component_state, dump, dump_lines, reactivity
+from squid_ui.ext.discord.devtools.capture import Inspection
+from squid_ui.ext.discord.devtools.presentation import RootInspection
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
 from squid_ui.ext.discord.testing import InteractionHarness, StagedForm, StagedUI, payload_texts, stage
 from squid_ui.planning.result import PlanResult
+from squid_ui.profiling import MemoryProfiler
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,8 +92,7 @@ class PreviewSession:
             "child": child,
             "html": DiscordPreviewRenderer().draw(plan.scene, plan=plan),
             "actions": sorted(actions),
-            "reactivity": dump_lines(reactivity(root)),
-            "state": dump(component_state(root)),
+            "inspection": asdict(Inspection.capture(RootInspection(root), local=True)),
             "budget": {axis: [plan.cost.get(axis), limit] for axis, limit in LIMITS.capacities.items()},
             "events": [f"{event.path} · {event.message}" for event in plan.report.events],
             "payload": [view.to_components() for view in root.delivered_views],
@@ -98,23 +101,37 @@ class PreviewSession:
     async def dispatch(self, data: dict[str, Any]) -> None:
         ui = self.current()
         if data.get("id") != ui.root.id or data.get("generation") != ui.root.generation:
-            self.feedback.append("The message changed. Try again.")
-            return
-        if data.get("dismiss") and ui is not self.ui:
+            msg = "The message changed. Try again."
+            raise ValueError(msg)
+        if data.get("scope") != type(ui.root.component).__name__:
+            msg = "A different screen is open."
+            raise ValueError(msg)
+        if self.form is not None:
+            if data.get("cancel"):
+                self.form = None
+                return
+            if data.get("submit") != self.form.modal.custom_id:
+                msg = "A different form is open."
+                raise ValueError(msg)
+            form = self.form
+            interaction = await form.submit(data["fields"])
+            self.form = None
+        elif data.get("dismiss") and ui is not self.ui:
             await ui.root.finish()
             return
-        form, self.form = self.form, None
-        if form and data.get("submit") == form.modal.custom_id:
-            interaction = await form.submit(data["fields"])
         else:
-            action = data["action"]
-            if action == "search-patterns" or not ui.is_enabled(action):
-                self.feedback.append("This action is unavailable in the preview.")
-                return
+            action = data.get("action")
+            if not action or action not in ui.root.snapshot().handler_keys or action == "search-patterns":
+                msg = f"{action or 'Form'} is unavailable on this screen."
+                raise ValueError(msg)
+            control = ui.control(action)
+            if control.payload.get("disabled"):
+                msg = f"{action} is disabled."
+                raise ValueError(msg)
             if "values" in data:
-                interaction = await ui.select(action, data["values"])
+                interaction = await ui.select(control, data["values"])
             else:
-                interaction = await ui.press(action)
+                interaction = await ui.press(control)
         self.capture(interaction, ui)
 
     def capture(self, interaction: InteractionHarness, ui: StagedUI[Any]) -> None:
@@ -138,34 +155,44 @@ class PreviewSession:
 
     async def serve(self, socket: web.WebSocketResponse) -> None:
         previous = None
+        outcome: dict[str, Any] = {}
         while not socket.closed:
             ui = self.current()
             version = (ui.root.id, ui.root.generation, ui.root.finished)
-            if version != previous:
+            if outcome or version != previous:
                 await socket.send_json(
                     {
                         **self.frame(ui.root, child=ui.root is not self.ui.root),
+                        **outcome,
                         "notice": "\n".join(self.feedback),
                         "modal": self.form.modal.to_dict() if self.form else None,
                     }
                 )
                 previous = version
                 self.feedback.clear()
+                outcome = {}
                 if ui.root.finished:
                     return
             try:
                 message = await socket.receive(timeout=0.5)
             except TimeoutError:
-                # A resource may have loaded and redrawn the screen without a click.
                 continue
             if message.type != WSMsgType.TEXT:
                 break
-            previous = None
+            started = perf_counter()
             try:
-                await self.dispatch(message.json())
+                data = message.json()
+                if "explain" in data:
+                    if data.get("id") != ui.root.id or data.get("generation") != ui.root.generation:
+                        await socket.send_json({"explanation": "The message changed. Try again."})
+                        continue
+                    await socket.send_json({"explanation": str(ui.explain(data["explain"] or None))})
+                    continue
+                await self.dispatch(data)
+                outcome = {"accepted": True, "elapsed": round((perf_counter() - started) * 1000, 1)}
             except Exception as error:
                 logging.exception("Discord preview interaction failed")
-                self.feedback.append(f"{type(error).__name__} · {error}")
+                outcome = {"accepted": False, "reason": f"{type(error).__name__} · {error}"}
 
 
 def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) -> web.Application:
@@ -189,19 +216,21 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
                 "selected": {"screen": screen, "scenario": scenario, "locale": locale},
             }
         )
-        localization = localization_for(locale)
+        localization = preview_locale(locale, expand=request.query.get("expand") == "on")
         feedback: list[str] = []
 
         async def resolve(_source: object) -> Localization:
             return localization
 
-        async def observe(_request: object, error: Exception, _result: object) -> None:
+        async def observe(_request: object, error: Exception, _result: object, _source: str) -> None:
             feedback.append(f"{type(error).__name__} · {error}")
 
-        config = Config(localization=resolve, errors=ErrorPolicy(observe=observe))
+        config = Config(
+            localization=resolve, errors=ErrorPolicy(observe=observe), profiler=MemoryProfiler(sample_rate=1)
+        )
         try:
             with localization_scope(localization):
-                component = scenarios[scenario]()
+                component = await scenario_screen(screen, scenario, request.query)
 
                 async def show_loading() -> None:
                     # stage() returns after visible resources settle. Discord has already
@@ -210,7 +239,7 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
                     flow = component._screen_flow
                     if not flow.opened and flow.root is not None and flow.root.plan is not None:
                         with suppress(ConnectionResetError):
-                            await socket.send_json(PreviewSession.frame(flow.root))
+                            await socket.send_json({"loading": True, **PreviewSession.frame(flow.root)})
 
                 async with anyio.create_task_group() as tasks:
                     tasks.start_soon(show_loading)
