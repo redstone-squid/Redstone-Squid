@@ -14,6 +14,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import ClaimStatus, ProfileUpdate
 from squid.core.accounts.models import Account
+from squid.core.builds.application.queries import BuildListSort, ExpandableSummary
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import (
@@ -27,6 +28,13 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.expansion import (
+    DoorParameterization,
+    ExpansionBranch,
+    ExpansionParameter,
+    ExpansionTiming,
+)
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
@@ -38,7 +46,7 @@ from squid.core.builds.models import (
     Extender,
     OtherBuild,
 )
-from squid.core.filters import MatchMode, SetMatchMode
+from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.messages.domain import MessageRef, MessageSnapshot
 from squid.core.settings.models import ServerSetting
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -398,7 +406,8 @@ async def test_listing_filters_doors_and_entrances_by_opening(
 ) -> None:
     """An opening expression keeps doors and entrances whose opening matches; skydoors also match flipped.
 
-    An unknown opening or another kind never matches.
+    An unknown opening or another kind never matches. An expandable door matches any opening it
+    supports, and one chosen opening measures, filters and sorts it there.
     """
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
@@ -418,6 +427,21 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         builds[name] = door
     builds["entrance"] = Entrance(submitter_account_id=account_id, door_width=3, door_height=3)
     builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
+    formulas = DoorParameterization(
+        parameters=(
+            ExpansionParameter(name="n", minimum=5, maximum_kind="unbounded", initial_steps=(), repeating_steps=(2,)),
+        ),
+        branches=(
+            ExpansionBranch(
+                opening_width="n",
+                opening_height="3",
+                volume="40+20n",
+                timings=(ExpansionTiming(method="opening", expression="n", unit="game_tick"),),
+            ),
+        ),
+    )
+    expandable = Door(submitter_account_id=account_id, orientation="Door", scaling=ExpandableDoor(formulas))
+    builds["expandable"] = expandable
     for build in builds.values():
         build.submission_status = BuildStatus.APPROVED
         await _resolve_and_save(migrated_session_factory, repository, build)
@@ -436,13 +460,38 @@ async def test_listing_filters_doors_and_entrances_by_opening(
     assert await listed("3x3", (BuildCategory.DOOR,)) == {"square", "deep"}
     assert await listed("3x3x1") == {"square", "entrance"}
     assert await listed("any x any x 2+") == {"deep"}
-    assert await listed("wide") == {"wide", "skydoor"}
+    assert await listed("wide") == {"wide", "skydoor", "expandable"}
     assert await listed("tall") == {"skydoor"}
     assert await listed("4x3") == {"skydoor"}
     assert await listed("nx(n-1)") == {"skydoor"}
     assert await listed("2n x n") == {"wide"}
     assert await listed("nxn, n>=4") == set()
-    assert await listed("3+x3+") == {"square", "deep", "skydoor", "entrance"}
+    assert await listed("3+x3+") == {"square", "deep", "skydoor", "entrance", "expandable"}
+    assert await listed("5x3") == await listed("5x3x1") == {"expandable"}
+    assert await listed("6x3") == set()
+
+    async def smallest(opening: str, measurements: MeasurementBounds = ()) -> list[tuple[str, int | None]]:
+        filters = BuildListFilters(
+            categories=(BuildCategory.DOOR,),
+            door_opening=DoorOpeningFilter.parse(opening),
+            measurements=measurements,
+        )
+        async with repository() as uow:
+            page = await uow.build_queries.list_summaries(
+                statuses=frozenset({BuildStatus.APPROVED}),
+                filters=filters,
+                sort=BuildListSort.SMALLEST_VOLUME,
+                page_size=10,
+            )
+        shown = [(item, item.scaling) for item in page.items]
+        return [
+            (names[item.id], scaling.at.volume if isinstance(scaling, ExpandableSummary) and scaling.at else None)
+            for item, scaling in shown
+        ]
+
+    assert await smallest("5x3", (("volume", 140, 140), ("opening_time", 5, 5))) == [("expandable", 140)]
+    assert await smallest("5x3", (("volume", 141, None),)) == []
+    assert (await smallest("3+x3+"))[-1] == ("expandable", None)
 
     async with repository() as uow:
         choices = await uow.build_queries.opening_choices(BuildListFilters())
@@ -451,7 +500,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         OpeningChoice("3x3", 3),
         OpeningChoice("nxn", 3),
         OpeningChoice("nx(n+1)", 1),
-        OpeningChoice("wide", 2),
+        OpeningChoice("wide", 3),
         OpeningChoice("tall", 1),
     )
 

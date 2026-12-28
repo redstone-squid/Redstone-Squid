@@ -5,16 +5,20 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Protocol
+from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID
 
-from pydantic import TypeAdapter
+from pydantic import Field, TypeAdapter
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
-from squid.core.builds.domain.measurements import EntranceSpec
+from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
+from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningAxisRange, OpeningCheck
+from squid.core.builds.domain.expandable_size import OPENING_AXES
+from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import (
     AttachmentKind,
     DoorTypeLiteral,
@@ -25,11 +29,12 @@ from squid.core.builds.domain.models import (
 )
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
+from squid.core.builds.domain.openings import Opening
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
-from squid.core.builds.models import Build, Entrance
+from squid.core.builds.models import Build, Door, Entrance
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -243,11 +248,57 @@ class PublicBuildMention:
 
 
 @dataclass(frozen=True, slots=True)
+class ExpandableSummary:
+    """How a listing shows a door that can be built at many openings."""
+
+    width: OpeningAxisRange | None
+    height: OpeningAxisRange | None
+    depth: OpeningAxisRange | None
+    """Each side is null when nobody says how it grows, or when the door's variants differ."""
+    variants: int
+    volume: str | None
+    """The volume formula in blocks, when every variant has the same one."""
+    at: DoorAtOpening | None = None
+    """The door at the listing's one opening. Set only where a listing asks for one."""
+    kind: Literal["expandable"] = "expandable"
+
+    @classmethod
+    def from_formulas(cls, formulas: DoorParameterization | None) -> Self:
+        if formulas is None:
+            return cls(None, None, None, 0, None)
+        volumes = {branch.volume_formula() for branch in formulas.branches}
+        return cls(
+            *(OpeningAxisRange.read(formulas, axis) for axis in OPENING_AXES),
+            variants=len(formulas.branches),
+            volume=volumes.pop() if len(volumes) == 1 else None,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TileableSummary:
+    """How a listing shows a door made of copies of one tile. Everything unknown about the tile is null."""
+
+    width: int | None
+    """The part of the doorway one tile covers."""
+    height: int | None
+    volume: int | None
+    """One tile's volume in blocks."""
+    volume_approximate: bool
+    kind: Literal["tileable"] = "tileable"
+
+    @classmethod
+    def from_tile(cls, tile: DoorMeasurements | None) -> Self:
+        measured = tile or DoorMeasurements()
+        return cls(*measured.door_dimensions[:2], *measured.size.tile_volume)
+
+
+@dataclass(frozen=True, slots=True)
 class PublicBuildSummary:
     """Build fields exposed by public catalogue queries.
 
     The REST API serializes this type as it is, so every field here is public
-    and a new field changes the published contract.
+    and a new field changes the published contract. When `scaling` is set, the
+    dimensions, volume and timings are those of one example of the door.
     """
 
     id: int
@@ -283,6 +334,14 @@ class PublicBuildSummary:
     opening_time_approximate: bool = False
     closing_time_approximate: bool = False
     timing_convention: TimingConvention | None = None
+    scaling: Annotated[ExpandableSummary | TileableSummary, Field(discriminator="kind")] | None = None
+    """What a door of more than one size supports. Null for every other build."""
+
+    def at_opening(self, at: DoorAtOpening | None) -> Self:
+        """This summary with an expandable door also measured at a listing's one opening."""
+        if at is None or not isinstance(self.scaling, ExpandableSummary):
+            return self
+        return replace(self, scaling=replace(self.scaling, at=at))
 
     @classmethod
     def from_build(cls, build: Build, *, include_broader_tags: bool = False) -> PublicBuildSummary:
@@ -300,6 +359,13 @@ class PublicBuildSummary:
         entrance = build.pictured if isinstance(build, Entrance) else EntranceSpec()
         volume, approximate = size.volume
         name = build.catalogue_name
+        match build.scaling if isinstance(build, Door) else None:
+            case ExpandableDoor(formulas=formulas):
+                scaling = ExpandableSummary.from_formulas(formulas)
+            case TileableDoor(tile=tile):
+                scaling = TileableSummary.from_tile(tile)
+            case None:
+                scaling = None
         return cls(
             id=build.id,
             revision=build.revision,
@@ -320,6 +386,7 @@ class PublicBuildSummary:
             opening_time_approximate=entrance.normal_opening_time_approximate,
             closing_time_approximate=entrance.normal_closing_time_approximate,
             timing_convention=build.timing_convention,
+            scaling=scaling,
             creators=tuple(
                 dict.fromkeys(
                     PublicBuildCreator(credit.name, credit.account_id, no_one=isinstance(credit.who, NoOne))
@@ -605,6 +672,18 @@ class BuildQueryService:
             if build is None:
                 raise BuildNotFoundError(build_id)
             return build
+
+    async def check_opening(self, build_id: int, opening: Opening | None) -> OpeningCheck:
+        """Measure an approved expandable door at `opening`, or without one, at the opening its page starts from.
+
+        A door without formulas, or of another kind, supports no opening Squid can calculate.
+        """
+        build = await self.get_public(build_id)
+        formulas = build.formulas if isinstance(build, Door) else None
+        if formulas is None:
+            return OpeningCheck(opening)
+        assert isinstance(build, Door)
+        return OpeningCheck.of(formulas, opening, example=build.pictured.opening)
 
     async def iterations(self, build: Build) -> tuple[tuple[int, ...], tuple[MeasurementChange, ...]]:
         async with self._uow_factory() as uow:

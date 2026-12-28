@@ -4,6 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningCheck
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -35,6 +36,14 @@ def family(parameters: tuple[ExpansionParameter, ...] | None = None, /, **change
         {"opening_width": "n", "opening_height": "3", "opening_depth": "1", "volume": "40+20n", **changes}
     )
     return DoorParameterization(parameters=parameters if parameters is not None else (parameter(),), branches=(branch,))
+
+
+def test_an_opening_check_starts_at_a_supported_opening_and_names_the_nearest() -> None:
+    door = family((parameter("n", minimum=3, maximum_kind="finite", maximum=9, repeating_steps=[2]),))
+    assert OpeningCheck.of(door, None, example=(7, 3, 1)).at == DoorAtOpening((7, 3, 1), supported=True, volume=180)
+    assert OpeningCheck.of(door, None, example=(8, 3, 1)).opening == (3, 3, 1)
+    assert OpeningCheck.of(door, (6, 3, 1), example=None).nearest == ((5, 3, 1), (7, 3, 1))
+    assert OpeningCheck.of(door, (20, 3, 1), example=None).nearest == ((9, 3, 1),)
 
 
 @pytest.mark.parametrize(

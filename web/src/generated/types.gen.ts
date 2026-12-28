@@ -389,6 +389,7 @@ export type BuildDetail = {
     opening_time_approximate?: boolean;
     closing_time_approximate?: boolean;
     timing_convention?: TimingConvention | null;
+    scaling?: ExpandableSummary | TileableSummary | null;
     details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
@@ -461,6 +462,7 @@ export type BuildEditReview = {
     opening_time_approximate?: boolean;
     closing_time_approximate?: boolean;
     timing_convention?: TimingConvention | null;
+    scaling?: ExpandableSummary | TileableSummary | null;
     details: DoorDetails | EntranceDetails | ExtenderDetails | GeneralDetails;
     restrictions: {
         [key: string]: Array<string>;
@@ -1585,6 +1587,26 @@ export type DiscordRoleSubjectRequest = {
 };
 
 /**
+ * DoorAtOpening
+ */
+export type DoorAtOpening = {
+    opening: [
+        number,
+        number,
+        number
+    ];
+    supported: boolean;
+    volume?: number | null;
+    opening_time?: number | null;
+    visible_opening_time?: number | null;
+    closing_time?: number | null;
+    visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
+    variant?: string | null;
+};
+
+/**
  * DoorCandidate
  */
 export type DoorCandidate = {
@@ -2415,6 +2437,19 @@ export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmi
 export type ExpandableForm = {
     kind?: 'expandable';
     formulas: DoorParameterization | null;
+};
+
+/**
+ * ExpandableSummary
+ */
+export type ExpandableSummary = {
+    width: OpeningAxisRange | null;
+    height: OpeningAxisRange | null;
+    depth: OpeningAxisRange | null;
+    variants: number;
+    volume: string | null;
+    at?: DoorAtOpening | null;
+    kind?: 'expandable';
 };
 
 /**
@@ -3452,6 +3487,34 @@ export type ObservedBlock = {
 };
 
 /**
+ * OpeningAxisRange
+ */
+export type OpeningAxisRange = {
+    formula: string;
+    minimum?: number | null;
+    maximum?: number | null;
+    unbounded?: boolean;
+    step?: number | null;
+};
+
+/**
+ * OpeningCheck
+ */
+export type OpeningCheck = {
+    opening: [
+        number,
+        number,
+        number
+    ] | null;
+    at?: DoorAtOpening | null;
+    nearest?: Array<[
+        number,
+        number,
+        number
+    ]>;
+};
+
+/**
  * OpeningChoice
  */
 export type OpeningChoice = {
@@ -4301,6 +4364,7 @@ export type PublicBuildSummary = {
     opening_time_approximate?: boolean;
     closing_time_approximate?: boolean;
     timing_convention?: TimingConvention | null;
+    scaling?: ExpandableSummary | TileableSummary | null;
 };
 
 /**
@@ -6671,6 +6735,17 @@ export type TakeDown = {
 export type TileableForm = {
     kind?: 'tileable';
     tile: DoorTile | null;
+};
+
+/**
+ * TileableSummary
+ */
+export type TileableSummary = {
+    width: number | null;
+    height: number | null;
+    volume: number | null;
+    volume_approximate: boolean;
+    kind?: 'tileable';
 };
 
 /**
@@ -10186,6 +10261,54 @@ export type BuildsSummaryGetResponses = {
 };
 
 export type BuildsSummaryGetResponse = BuildsSummaryGetResponses[keyof BuildsSummaryGetResponses];
+
+export type BuildsOpeningData = {
+    body?: never;
+    path: {
+        build_id: number;
+    };
+    query?: {
+        /**
+         * One opening, such as 5x3 or 5x3x2. Without it, the opening the door's page starts from.
+         */
+        opening?: string | null;
+    };
+    url: '/v1/builds/{build_id}/opening';
+};
+
+export type BuildsOpeningErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsOpeningError = BuildsOpeningErrors[keyof BuildsOpeningErrors];
+
+export type BuildsOpeningResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: OpeningCheck;
+};
+
+export type BuildsOpeningResponse = BuildsOpeningResponses[keyof BuildsOpeningResponses];
 
 export type BuildsSimilarData = {
     body?: never;

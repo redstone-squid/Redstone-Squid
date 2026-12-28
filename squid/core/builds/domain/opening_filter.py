@@ -109,6 +109,15 @@ class DoorOpeningFilter:
             raise _invalid(str(error)) from error
         return cls(text, grid, conditions)
 
+    @classmethod
+    def parse_one(cls, expression: str) -> Opening:
+        """Read an expression that names one opening, such as `5x3` or `5x3x2`, raising the errors `parse` does."""
+        opening = cls.parse(expression).chosen
+        if opening is None:
+            msg = "Name one opening, such as 5x3."
+            raise _invalid(msg)
+        return opening
+
     @property
     def is_any(self) -> bool:
         return self.grid is None and not self.conditions
@@ -117,6 +126,14 @@ class DoorOpeningFilter:
     def exact(self) -> Opening | None:
         """The one opening kept, when the expression names every side including depth, such as `3x3x1`."""
         return self.grid.origin if self.grid is not None and not self.grid.steps and not self.conditions else None
+
+    @property
+    def chosen(self) -> Opening | None:
+        """The one opening to measure doors at. A size without a depth, such as `5x3`, means one block deep."""
+        if self.grid is None or self.conditions:
+            return None
+        deeper = self.grid.steps == (OpeningStep(delta=(0, 0, 1), last=None),) and self.grid.origin[2] == 1
+        return self.grid.origin if deeper or not self.grid.steps else None
 
     def contains(self, opening: Opening, *, flippable: bool = False) -> bool:
         """Whether `opening` matches, or with `flippable`, matches with width and height swapped."""

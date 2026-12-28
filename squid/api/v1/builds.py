@@ -10,6 +10,7 @@ from litestar.datastructures import ResponseHeader
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ValidationException
 from litestar.openapi.datastructures import ResponseSpec
+from litestar.openapi.spec import Example
 from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter
 from litestar.response import File, Stream
 from msgspec import Meta
@@ -85,6 +86,7 @@ from squid.core.builds.domain import (
     ExtenderDirectionLiteral,
     OpeningChoice,
 )
+from squid.core.builds.domain.door_openings import OpeningCheck
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.errors import (
     BuildNotFoundError,
@@ -403,6 +405,30 @@ async def get_build(
 async def get_build_summary(build_id: FromPath[int], build_queries: BuildQueries) -> PublicBuildSummary:
     """Return one approved build as listings show it, such as for a link preview. Other builds answer 404."""
     return await build_queries.get_public_summary(build_id)
+
+
+@get(
+    "/{build_id:int}/opening",
+    responses=responses(400, 404, 422, 503),
+    operation_id="builds_opening",
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def check_build_opening(
+    build_id: FromPath[int],
+    build_queries: BuildQueries,
+    opening: Annotated[
+        str | None,
+        QueryParameter(
+            description="One opening, such as 5x3 or 5x3x2. Without it, the opening the door's page starts from.",
+            examples=[Example(value="5x3")],
+        ),
+    ] = None,
+) -> OpeningCheck:
+    """Measure an expandable door at one opening, calculated from its formulas."""
+    return await build_queries.check_opening(
+        build_id, None if opening is None else DoorOpeningFilter.parse_one(opening)
+    )
 
 
 @get(
@@ -854,6 +880,7 @@ router = Router(
         change_build_category,
         get_build,
         get_build_summary,
+        check_build_opening,
         list_similar_builds,
         get_build_form,
         get_build_history,

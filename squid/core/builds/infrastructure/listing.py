@@ -1,8 +1,9 @@
 """Predicates shared by authoritative catalogue listings and indexed build search."""
 
+import asyncio
 import operator
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import reduce
 from typing import Any, cast
 
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Subquery,
     Text,
     and_,
+    case,
     column,
     func,
     literal,
@@ -35,6 +37,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
     DoorTypeLiteral,
 )
+from squid.core.builds.domain.door_openings import DoorFamily
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
 from squid.core.builds.domain.tags import UnofficialKind
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
@@ -57,6 +60,7 @@ from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
+_LARGEST = 2**63 - 1
 _retained_media = table("build_retained_media", column("build_id", BigInteger), column("content_type", Text))
 
 
@@ -126,7 +130,10 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .correlate(Build)
             .exists()
         )
-    statement = filter_measurements(statement, filters.measurements).where(*has_attachments(filters.attachments))
+    families = filters.door_families or ()
+    statement = filter_measurements(statement, filters.measurements, families).where(
+        *has_attachments(filters.attachments)
+    )
     if conditions := door_opening_conditions(
         filters.door_opening,
         Entrance.door_width,
@@ -140,10 +147,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .outerjoin(Door.__table__, Door.build_id == Entrance.build_id)
             .where(Entrance.build_id == Build.id, *conditions)
         )
-        if filters.door_opening.exact is None:
-            matches = fixed.exists()
-        else:
-            matches = or_(fixed.exists(), Build.id.in_(filters.door_families))
+        matches = or_(fixed.exists(), Build.id.in_([family.build_id for family in families]))
         statement = statement.where(Build.category.in_((BuildCategory.DOOR, BuildCategory.ENTRANCE)), matches)
     assigned = (
         select(TagAssignment.tag_id)
@@ -196,7 +200,21 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
     return statement
 
 
-def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements: MeasurementBounds) -> S:
+def at_chosen_opening(
+    column: ColumnElement[int | None] | SQLColumnExpression[int | None], name: str, families: Iterable[DoorFamily]
+) -> ColumnElement[int | None]:
+    """`column`, or the `DoorAtOpening` field `name` for the families measured at a filter's one opening."""
+    known = {
+        family.build_id: literal(min(value, _LARGEST), BigInteger)
+        for family in families
+        if family.chosen is not None and (value := getattr(family.chosen, name)) is not None
+    }
+    return case(known, value=Build.id, else_=column) if known else sql_cast(column, BigInteger)
+
+
+def filter_measurements[S: Select[*tuple[Any, ...]]](
+    statement: S, measurements: MeasurementBounds, families: Sequence[DoorFamily] = ()
+) -> S:
     """Apply all bounds to one build, including when it holds a record."""
     if not measurements:
         return statement
@@ -204,13 +222,21 @@ def filter_measurements[S: Select[*tuple[Any, ...]]](statement: S, measurements:
         "width": (Build.width, None),
         "height": (Build.height, None),
         "depth": (Build.depth, None),
-        "volume": (Build.catalogue_volume_order(), None),
+        "volume": (at_chosen_opening(Build.catalogue_volume_order(), "volume", families), None),
         "length": (Extender.extension_length, Extender),
         **{
-            TIMING_FIELDS[name]: (Build.newest_timing_expression(getattr(Entrance, name)), Entrance)
+            TIMING_FIELDS[name]: (
+                Build.newest_timing_expression(
+                    at_chosen_opening(getattr(Entrance, name), TIMING_FIELDS[name], families)
+                ),
+                Entrance,
+            )
             for name in ENTRANCE_MOVEMENTS
         },
-        **{TIMING_FIELDS[name]: (getattr(Entrance, name), Entrance) for name in ENTRANCE_RESETS},
+        **{
+            TIMING_FIELDS[name]: (at_chosen_opening(getattr(Entrance, name), TIMING_FIELDS[name], families), Entrance)
+            for name in ENTRANCE_RESETS
+        },
         **{TIMING_FIELDS[name]: (getattr(Extender, name), Extender) for name in EXTENDER_TIMINGS},
     }
     for name, low, high in measurements:
@@ -304,12 +330,16 @@ def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unat
     return credit.exists()
 
 
-async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[OpeningChoice, ...]:
+async def count_opening_choices(
+    session: AsyncSession, rows: Subquery, families: Callable[[Sequence[DoorOpeningFilter]], list[int]]
+) -> tuple[OpeningChoice, ...]:
     """The suggested openings for a listing's `rows`, keeping those with builds.
 
     `rows` has `width`, `height`, `depth`, `flippable` and `build_id` columns, with every
-    filter applied except the opening.
+    filter applied except the opening. `families` counts the listed doors of more than one size
+    that each opening keeps.
     """
+    openings = [DoorOpeningFilter.parse(expression) for expression in SUGGESTED_OPENINGS]
     builds = func.count(rows.c.build_id.distinct())
     counts = (
         await session.execute(
@@ -319,7 +349,7 @@ async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[
                         and_(
                             true(),
                             *door_opening_conditions(
-                                DoorOpeningFilter.parse(expression),
+                                opening,
                                 rows.c.width,
                                 rows.c.height,
                                 rows.c.depth,
@@ -327,13 +357,15 @@ async def count_opening_choices(session: AsyncSession, rows: Subquery) -> tuple[
                             ),
                         )
                     )
-                    for expression in SUGGESTED_OPENINGS
+                    for opening in openings
                 )
             )
         )
     ).one()
+    expandable = await asyncio.to_thread(families, openings)
+    totals = [sum(both) for both in zip(counts, expandable, strict=True)]
     return tuple(
-        OpeningChoice(expression, count) for expression, count in zip(SUGGESTED_OPENINGS, counts, strict=True) if count
+        OpeningChoice(opening.expression, total) for opening, total in zip(openings, totals, strict=True) if total
     )
 
 

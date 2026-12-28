@@ -1,5 +1,6 @@
 """Read build catalogue projections and filtered listings."""
 
+import asyncio
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -63,11 +64,17 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.credits import NO_ONE_KINDS
-from squid.core.builds.domain.door_form import DoorKind, TileableDoor
-from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_openings import DoorFamily
+from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing, is_trapdoor
+from squid.core.builds.infrastructure.listing import (
+    at_chosen_opening,
+    count_opening_choices,
+    filter_build_listing,
+    is_trapdoor,
+)
 from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
@@ -243,10 +250,10 @@ class PostgresBuildQueries:
     ) -> KeysetOrder:
         """Return the keyset order a build listing displays in."""
         if sort is not BuildListSort.RELEVANCE:
-            return _build_order(sort)
+            return _build_order(sort, filters.door_families or ())
         score = await self._search.match_score(_search_request(filters, statuses)) if filters.query else None
         if score is None:
-            return _build_order(sort)
+            return _build_order(sort, filters.door_families or ())
         matched = (
             select(score)
             .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == Build.id.cast(String))
@@ -311,10 +318,15 @@ class PostgresBuildQueries:
         return await self.get_public_summaries(tuple(ids))
 
     async def measured(self, filters: BuildListFilters) -> MeasuredBuilds:
+        filters = await self._with_door_families(filters)
+        families = filters.door_families or ()
+        chosen = {family.build_id: family.chosen for family in families}
         time = case(
             (
                 Entrance.build_id.is_not(None) & ~Entrance.normal_opening_time_approximate,
-                Build.newest_timing_expression(Entrance.normal_opening_time),
+                Build.newest_timing_expression(
+                    at_chosen_opening(Entrance.normal_opening_time, "opening_time", families)
+                ),
             ),
             (Extender.build_id.is_not(None) & ~Extender.retraction_time_approximate, Extender.retraction_time),
         )
@@ -347,7 +359,10 @@ class PostgresBuildQueries:
             )
             size = build.pictured_size
             volume, approximate = size.volume
-            if volume is not None and not approximate and not size.volume_conflict:
+            exact = not approximate and not size.volume_conflict
+            if (at := chosen.get(build.id)) is not None:
+                volume, exact = at.volume, True
+            if volume is not None and exact:
                 named = CatalogueBuildRow.from_build(build)
                 builds.append(
                     MeasuredBuild(build.id, named.given_name or named.catalogue_name.inline, volume, row["time"])
@@ -355,34 +370,38 @@ class PostgresBuildQueries:
         return MeasuredBuilds(tuple(builds), len(competing) - len(builds))
 
     async def _with_door_families(self, filters: BuildListFilters) -> BuildListFilters:
-        """`filters` with the families that compete at its exact opening, if it names one."""
-        opening = filters.door_opening.exact
-        if opening is None:
+        """`filters` with the expandable and tileable doors its opening keeps."""
+        if filters.door_opening.is_any or filters.door_families is not None:
             return filters
-        width, height, depth = opening
-        rows = await self._active_session().execute(
-            select(Door.id, Door.orientation, Door.scaling).where(Door.scaling.is_not(None))
+        result = await self._active_session().execute(
+            select(Door.id, Door.orientation, NotNullable(Door.scaling)).where(Door.scaling.is_not(None))
         )
-        families = []
-        # A tile's opening isn't the door's, so it counts only for someone asking for tileable doors.
+        rows = result.all()
+        tiles = await self._asks_for_tiles(filters)
+
+        def matching() -> tuple[DoorFamily, ...]:
+            families = (
+                DoorFamily.match(
+                    build_id,
+                    scaling,
+                    filters.door_opening,
+                    flippable=orientation in FLIPPABLE_ORIENTATIONS,
+                    tiles=tiles,
+                )
+                for build_id, orientation, scaling in rows
+            )
+            return tuple(family for family in families if family is not None)
+
+        # The first look at every door's formulas can take a second.
+        return replace(filters, door_families=await asyncio.to_thread(matching))
+
+    async def _asks_for_tiles(self, filters: BuildListFilters) -> bool:
         keys = await self._active_session().scalars(
             select(TagDefinition.stable_key)
             .join(TagSlug, TagSlug.tag_id == TagDefinition.id)
             .where(TagSlug.slug.in_(filters.restriction_slugs))
         )
-        tiles = any(DoorKind.from_tag(key) is DoorKind.TILEABLE for key in keys)
-        for build_id, orientation, scaling in rows:
-            if isinstance(scaling, TileableDoor):
-                if tiles and scaling.tile is not None and scaling.tile.opening == opening:
-                    families.append(build_id)
-                continue
-            if scaling is None or scaling.formulas is None:
-                continue
-            expansion = NormalizedExpansion.from_source(scaling.formulas)
-            flipped = orientation in FLIPPABLE_ORIENTATIONS and expansion.evaluate((height, width, depth)).competes
-            if flipped or expansion.evaluate(opening).competes:
-                families.append(build_id)
-        return replace(filters, door_families=tuple(families))
+        return any(DoorKind.from_tag(key) is DoorKind.TILEABLE for key in keys)
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
         """Summarize builds of any status in requested order, repeating duplicate IDs and omitting missing rows."""
@@ -566,6 +585,7 @@ class PostgresBuildQueries:
         Ties in the sort value fall back to the ID and unknown values sort last, so every sort is total.
         """
         session = self._active_session()
+        filters = await self._with_door_families(filters)
         listing = await self._listing(
             select(Build), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
@@ -589,6 +609,7 @@ class PostgresBuildQueries:
     ) -> Page[CatalogueBuildRow]:
         """Load the fields used by the title formatter without hydrating a full summary."""
         session = self._active_session()
+        filters = await self._with_door_families(filters)
         listing = await self._listing(select(Build.id), statuses=statuses, submitter_account_id=None, filters=filters)
         order = await self._order(sort, statuses=statuses, filters=filters)
         page = await order.page(
@@ -616,7 +637,8 @@ class PostgresBuildQueries:
         selector: PageSelector = FIRST_PAGE,
         page_size: int,
     ) -> Page[PublicBuildSummary]:
-        """Summarize the page `list_page` would load."""
+        """Summarize the page `list_page` would load, with expandable doors also measured at the filter's one opening."""
+        filters = await self._with_door_families(filters)
         listing = await self._listing(
             select(Build.id), statuses=statuses, submitter_account_id=submitter_account_id, filters=filters
         )
@@ -629,7 +651,8 @@ class PostgresBuildQueries:
         )
         by_id = await self._summaries(page.items, approved_only=False)
         # A build deleted since the page query is left out.
-        return page.with_items(by_id[id].summary for id in page.items if id in by_id)
+        chosen = {family.build_id: family.chosen for family in filters.door_families or ()}
+        return page.with_items(by_id[id].summary.at_opening(chosen.get(id)) for id in page.items if id in by_id)
 
     async def count(
         self,
@@ -788,7 +811,26 @@ class PostgresBuildQueries:
             submitter_account_id=None,
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),
         )
-        return await count_opening_choices(self._active_session(), rows.subquery())
+        listed = rows.subquery()
+        doors = (
+            await self._active_session().execute(
+                select(Door.id, NotNullable(Door.scaling), listed.c.flippable)
+                .join(listed, listed.c.build_id == Door.id)
+                .where(Door.scaling.is_not(None))
+            )
+        ).all()
+        tiles = await self._asks_for_tiles(filters)
+
+        def families(openings: Sequence[DoorOpeningFilter]) -> list[int]:
+            return [
+                sum(
+                    DoorFamily.match(build_id, scaling, opening, flippable=flippable, tiles=tiles) is not None
+                    for build_id, scaling, flippable in doors
+                )
+                for opening in openings
+            ]
+
+        return await count_opening_choices(self._active_session(), listed, families)
 
     async def creator_choices(self, filters: BuildListFilters) -> tuple[CreatorChoice, ...]:
         """The creators credited on the approved builds `filters` lists, by name."""
@@ -953,8 +995,12 @@ def _search_request(filters: BuildListFilters, statuses: frozenset[BuildStatus])
     )
 
 
-def _build_order(sort: BuildListSort) -> KeysetOrder:
-    """Return the order of a sort, which for relevance is the one used without search text."""
+def _build_order(sort: BuildListSort, families: Sequence[DoorFamily]) -> KeysetOrder:
+    """Return the order of a sort, which for relevance is the one used without search text.
+
+    Volume and time compare `families` at the listing's one opening. Other doors of more than one
+    size have neither, so they come last.
+    """
     match sort:
         case BuildListSort.ID:
             return KeysetOrder(sort, Build.id, Build.id, descending=True)
@@ -966,7 +1012,11 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             return KeysetOrder(sort, Build.edited_time, Build.id, descending=True)
         case BuildListSort.FASTEST_OPEN:
             opening = (
-                select(Build.newest_timing_expression(Entrance.normal_opening_time))
+                select(
+                    Build.newest_timing_expression(
+                        at_chosen_opening(Entrance.normal_opening_time, "opening_time", families)
+                    )
+                )
                 .select_from(Entrance.__table__)
                 .where(Entrance.build_id == Build.id)
                 .correlate(Build)
@@ -974,7 +1024,8 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             )
             return KeysetOrder(sort, opening, Build.id, descending=False)
         case BuildListSort.SMALLEST_VOLUME:
-            return KeysetOrder(sort, Build.catalogue_volume_order(), Build.id, descending=False)
+            volume = at_chosen_opening(Build.catalogue_volume_order(), "volume", families)
+            return KeysetOrder(sort, volume, Build.id, descending=False)
         case BuildListSort.TITLE:
             indexed = (
                 select(SearchDocumentContent.title)

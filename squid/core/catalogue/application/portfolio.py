@@ -52,6 +52,9 @@ class Portfolio:
                 BuildCategory.UTILITY,
             ):
                 continue
+            if build.scaling is not None:
+                # Its measurements are one example's, so they aren't a best at anything.
+                continue
             if build.category is BuildCategory.UTILITY and not any(
                 (definition := OFFICIAL_TAGS.get(tag.key))
                 and definition.kind == TagSemanticKind.PATTERN

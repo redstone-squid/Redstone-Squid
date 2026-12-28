@@ -79,6 +79,24 @@ class NormalizedBranch:
     timings: tuple[tuple[TimingFormula | None, ...], ...]
     diagnostics: tuple[ExpansionDiagnostic, ...]
 
+    def opening_at(
+        self, parameters: tuple[ExpansionParameter, ...], values: tuple[int, ...]
+    ) -> tuple[int, int, int] | None:
+        """The opening these parameter values give, or None when they aren't known to be supported."""
+        if self.inverse is None or not self.domain_valid:
+            return None
+        if not all(_contains(parameter, value) for parameter, value in zip(parameters, values, strict=True)):
+            return None
+        try:
+            if self.domain is not None and not self.domain.evaluate(values):
+                return None
+            width, height, depth = (axis.evaluate(values) for axis in self.opening)
+        except ExpressionError:
+            return None
+        if any(side.denominator != 1 or side < 1 for side in (width, height, depth)):
+            return None
+        return width.numerator, height.numerator, depth.numerator
+
 
 @dataclass(frozen=True, slots=True)
 class NormalizedExpansion:
