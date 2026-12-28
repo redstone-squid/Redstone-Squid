@@ -864,6 +864,7 @@ function connect() {
   );
   socket = channel;
   old?.close();
+  let failed = false;
   channel.onmessage = ({ data }) => {
     if (socket !== channel) return;
     const incoming = JSON.parse(data);
@@ -883,6 +884,7 @@ function connect() {
       return;
     }
     if (incoming.error) {
+      failed = true;
       feedback.textContent = incoming.error;
       live.inert = true;
       pending = null;
@@ -968,7 +970,7 @@ function connect() {
         } catch {}
       }
     }
-    if (!latest()?.closed)
+    if (!failed && !latest()?.closed)
       feedback.textContent = "Preview disconnected. Restart to reconnect.";
   };
 }

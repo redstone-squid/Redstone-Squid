@@ -31,6 +31,7 @@ from squid.core.submissions.application import (
     SubmissionFinalizationService,
     SubmissionFormService,
 )
+from squid.core.submissions.application.attachment_edits import AttachmentValues, FileMembership
 from squid.core.submissions.application.drafts import DraftAccess
 from squid.core.submissions.application.finalization import SubmissionRequestResult
 from squid.core.submissions.application.intake import SubmissionAttachmentIntake, SuppliedAttachment
@@ -122,12 +123,32 @@ class Forms(SubmissionFormService):
 
 
 class Intake(SubmissionAttachmentIntake):
-    def __init__(self) -> None:
+    def __init__(self, drafts: Drafts) -> None:
+        self.drafts = drafts
         self.files: tuple[SuppliedAttachment, ...] = ()
+        self.removed: set[UUID] = set()
+
+    def _apply_membership(self, values: AttachmentValues) -> tuple[AttachmentValues, int]:
+        """Keep the original file order when a removal is undone."""
+        before = AttachmentValues(
+            files=tuple(
+                FileMembership(source_id=item.source_id, present=item.source_id not in self.removed)
+                for item in values.files
+            )
+        )
+        for item in values.files:
+            if item.present:
+                self.removed.discard(item.source_id)
+            else:
+                self.removed.add(item.source_id)
+        draft = self.drafts.current
+        snapshot = replace(draft.snapshot, revision=draft.snapshot.revision + 1)
+        self.drafts.current = replace(draft, snapshot=snapshot)
+        return before, snapshot.revision
 
     @override
     async def list(self, draft_id: UUID) -> tuple[SuppliedAttachment, ...]:
-        return self.files
+        return tuple(file for file in self.files if file.id not in self.removed)
 
     @override
     async def get(self, draft_id: UUID, source_id: UUID) -> SuppliedAttachment:
@@ -181,12 +202,13 @@ def setup(
         expires_at=now.add(days=7, days_assumed_24h_ok=True),
     )
     drafts = Drafts(draft)
+    intake = Intake(drafts)
     application = bot_application(
         submission_drafts=drafts,
-        edits=DraftEditRecorder(drafts),
+        edits=DraftEditRecorder(drafts, files=intake._apply_membership),
         submission_forms=Forms(),
         submission_finalization=Finalization(),
-        submission_intake=Intake(),
+        submission_intake=intake,
         tags=Tags(),
     )
     return application, drafts
