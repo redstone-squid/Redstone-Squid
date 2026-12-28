@@ -13,12 +13,14 @@ from typing import Literal
 from typing import cast as type_cast
 
 from sqlalchemy import (
+    ColumnElement,
     DateTime,
     Integer,
     Nullable,
     Select,
     and_,
     cast,
+    exists,
     false,
     func,
     literal,
@@ -29,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, joinedload
+from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
 from squid.core.builds.domain import BuildStatus
@@ -426,8 +429,13 @@ class _Result:
         return min(start for start, _, _ in periods), max(ends) if ends else None
 
 
-async def _results(session: AsyncSession, build_ids: Collection[int]) -> dict[tuple[int, int, bool], _Result]:
-    """Map (build, title, tied) to where and when the build stands on the title."""
+async def _results(
+    session: AsyncSession, build_ids: Collection[int], *, headlines_only: bool = False
+) -> dict[tuple[int, int, bool], _Result]:
+    """Map (build, title, tied) to where and when the build stands on the title.
+
+    `headlines_only` leaves out ties and the titles held now that aren't headlines, which are most.
+    """
     held: dict[tuple[int, int, bool], _Result] = defaultdict(_Result)
     builds = TimelineOutcomeBuild
     no_period = null().cast(TimelinePeriod.held_during.type)
@@ -443,6 +451,17 @@ async def _results(session: AsyncSession, build_ids: Collection[int]) -> dict[tu
         .join(TimelinePeriod, TimelinePeriod.outcome_id == builds.outcome_id)
         .where(builds.build_id.in_(build_ids), ~builds.tied)
     )
+    if headlines_only:
+
+        def is_headline(build_id: SQLColumnExpression[int], title_id: SQLColumnExpression[int]) -> ColumnElement[bool]:
+            return exists().where(TimelineHeadline.build_id == build_id, TimelineHeadline.title_id == title_id)
+
+        held_now = current.where(~builds.tied).cte("held_now")
+        # Materialized, or PostgreSQL applies the filter below to every period of every build.
+        history = past.cte("history").prefix_with("MATERIALIZED")
+        former = ~exists().where(held_now.c.build_id == history.c.build_id, held_now.c.title_id == history.c.title_id)
+        current = current.where(~builds.tied, is_headline(builds.build_id, TimelineCurrent.title_id))
+        past = select(history).where(former | is_headline(history.c.build_id, history.c.title_id))
     for build_id, tied, title_id, releases, during in await session.execute(current.union_all(past)):
         result = held[build_id, title_id, tied]
         if during is not None:
@@ -495,19 +514,11 @@ async def build_titles(
     """
     if not build_ids:
         return {}
-    held = await _results(session, build_ids)
+    held = await _results(session, build_ids, headlines_only=headlines_only)
     headlines = select(TimelineHeadline.build_id, TimelineHeadline.title_id).where(
         TimelineHeadline.build_id.in_(build_ids)
     )
     headline_keys = {(build_id, title_id) for build_id, title_id in await session.execute(headlines)}
-    if headlines_only:
-        # Telling a former headline apart takes every category the build holds or held.
-        compared = {build_id for (build_id, _, tied), r in held.items() if not (tied or r.all_time or r.releases)}
-        held = {
-            key: result
-            for key, result in held.items()
-            if not key[2] and (key[0] in compared or key[:2] in headline_keys)
-        }
     if not held:
         return {}
     titles = await title_definitions(session, {title_id for _, title_id, _ in held})
@@ -524,8 +535,9 @@ async def build_titles(
             standings[build_id].append((title.base_title, title.category.identity))
 
     def is_headline(build_id: int, title_id: int, group: str) -> bool:
-        # Only held titles have stored headlines. A former title is one unless a broader
-        # title the build holds or held implies it.
+        # Only held titles have stored headlines. A former title is one unless a broader title
+        # the build holds or held implies it. Comparing it with held headlines is enough, as one
+        # of them is broader than any other title held.
         if group != "former":
             if (build_id, title_id) not in headline_keys:
                 return False
