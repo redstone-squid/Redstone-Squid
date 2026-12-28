@@ -221,7 +221,7 @@
       {#if calculated.length > 0}
         <Section
           title={listing.items.length > 0 ? m.recordsOpeningsMore() : heading}
-          description={m.recordsOpeningsCalculated()}
+          description={m.recordCalculated()}
         >
           <List>
             {#each calculated as record (record.catalogue_name.inline)}

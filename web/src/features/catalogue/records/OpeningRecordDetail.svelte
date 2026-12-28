@@ -38,7 +38,7 @@
   let { record, recordScope, follow }: Props = $props();
   const { edition } = $derived(record.category);
   const shared = $derived(record.holders.length > 1);
-  const calculated = $derived(record.holders.some(({ scaling }) => scaling?.kind === "expandable"));
+  const expandable = $derived(record.holders.some(({ scaling }) => scaling?.kind === "expandable"));
   /** This size among the ones beside it, or nothing when nobody holds those. */
   const sizes = $derived.by((): DoorSizeRow[] => {
     const around = record.neighbours ?? [];
@@ -102,13 +102,13 @@
             : recordScope.scope}</Text
         >
       {/if}
-      <Text as="span" tone="muted"
-        >{record.record_id === null
-          ? follow === undefined
-            ? m.recordOpeningUnsaved()
-            : m.recordOpeningFollow()
-          : m.recordOpeningPending()}</Text
-      >
+      {#if record.record_id !== null}
+        <Text as="span" tone="muted">{m.recordOpeningPending()}</Text>
+      {:else if record.no_holder === null}
+        <Text as="span" tone="muted"
+          >{expandable ? m.recordOpeningCalculated() : m.recordCalculated()}</Text
+        >
+      {/if}
     {/snippet}
     {#snippet actions()}
       <!-- Squid can only keep a record some door might hold. -->
@@ -116,10 +116,7 @@
     {/snippet}
   </PageHeader>
   {#if record.no_holder === null}
-    <Section
-      title={shared ? m.recordCoHolders() : m.recordHolders()}
-      description={calculated ? m.recordOpeningCalculated() : undefined}
-    >
+    <Section title={shared ? m.recordCoHolders() : m.recordHolders()}>
       <Layout as="ul" pattern="grid">
         {#each record.holders as build, index (build.id)}
           <BuildCard {build} as="li" priority={index === 0} />
