@@ -119,7 +119,7 @@
               <Text>{m.reviewSplitHint()}</Text>
               {#each management.uses as use (use.build_id)}
                 <input type="hidden" name="build_id" value={use.build_id} />
-                <Layout pattern="cluster" align="start">
+                <Layout pattern="cluster">
                   <Link href={buildHref(use.build_id)}>#{use.build_id}</Link>
                   {#if use.definition_revision}<Text tone="muted"
                       >{m.reviewTagRevision({ revision: use.definition_revision })}</Text
@@ -127,6 +127,8 @@
                   {#if use.inherited_from}<Text tone="muted"
                       >{m.reviewInherited({ id: use.inherited_from })}</Text
                     >{/if}
+                </Layout>
+                <Layout pattern="cluster" align="end">
                   <SelectField
                     name={`targets-${use.build_id}`}
                     multiple

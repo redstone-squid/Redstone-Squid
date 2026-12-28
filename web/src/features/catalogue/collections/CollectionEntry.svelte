@@ -103,17 +103,22 @@
         draggable="true"
         data-drag-handle
         aria-hidden="true"
-        class="relative z-sticky flex size-8 cursor-grab items-center justify-center text-fg-muted active:cursor-grabbing"
+        class="relative z-sticky hidden size-8 cursor-grab items-center justify-center text-fg-muted active:cursor-grabbing @sm:flex"
         ><GripVertical class="size-4" /></span
       >
     {/if}
     {#if build}
-      <BuildPreview href={buildHref(build.id)} {build} thumbnail="wide" class="w-24 rounded-xs" />
+      <BuildPreview
+        href={buildHref(build.id)}
+        {build}
+        thumbnail="wide"
+        class="w-14 rounded-xs @sm:w-24"
+      />
     {:else if record?.holders[0]}
       <BuildPreview
         build={holderBuild(record.holders[0])}
         thumbnail="wide"
-        class="w-24 rounded-xs"
+        class="w-14 rounded-xs @sm:w-24"
       />
     {:else if person}
       <Avatar src={person.avatar_url} name={title} />

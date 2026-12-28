@@ -95,14 +95,16 @@
           {/snippet}
           {#snippet leading()}
             {#if pictured}
-              <BuildPreview build={pictured} thumbnail="wide" class="w-24 rounded-xs" />
+              <BuildPreview build={pictured} thumbnail="wide" class="w-14 rounded-xs @sm:w-24" />
             {/if}
           {/snippet}
           {#snippet meta()}
             {#if step.end}<span>{step.end}</span>{/if}
           {/snippet}
           {#snippet trailing()}
-            <div class="grid justify-items-end text-end tabular-nums">
+            <div
+              class="grid max-w-20 justify-items-end text-end wrap-anywhere tabular-nums @sm:max-w-none"
+            >
               <span class="font-semibold">{step.volume}</span>
               <span class="font-semibold">{step.speed}</span>
               {#if step.tiebreak}<span class="text-xs text-fg-muted">{step.tiebreak}</span>{/if}
