@@ -94,24 +94,38 @@ class AnswerCache[ValueT]:
 
     async def get(self, key: Hashable, load: Callable[[], Awaitable[ValueT]], *, revision: str = "") -> ValueT:
         """Return the answer for `key`. `load` may run after the caller has finished."""
-        answer = await self._find(key, revision)
-        if answer is None or (self._sharing.start is None and not answer.is_current(revision, self._ttl_seconds)):
-            lock = self._locks.setdefault(key, asyncio.Lock())
-            async with lock:
-                # Another caller may have loaded it while this one waited.
-                answer = self._entries.get(key)
-                if answer is None or not answer.is_current(revision, self._ttl_seconds):
-                    answer = await self._load(key, load, revision)
-        elif not answer.is_current(revision, self._ttl_seconds):
-            self._refresh_later(key, load, revision)
-        return answer.value
+        answer = self._available(key, revision)
+        if answer is not None:
+            return answer.value
+        # Coalesce the shared lookup as well as the database load. A delayed
+        # store read must not overwrite an answer another caller just loaded.
+        async with self._locks.setdefault(key, asyncio.Lock()):
+            answer = self._available(key, revision)
+            if answer is not None:
+                return answer.value
+            answer = await self._find(key)
+            if answer is not None:
+                if answer.is_current(revision, self._ttl_seconds):
+                    return answer.value
+                if self._sharing.start is not None:
+                    self._refresh_later(key, load, revision)
+                    return answer.value
+            return (await self._load(key, load, revision)).value
 
-    async def _find(self, key: Hashable, revision: str) -> _Answer[ValueT] | None:
-        """The newest answer this process or the store has, even if outdated."""
+    def _available(self, key: Hashable, revision: str) -> _Answer[ValueT] | None:
+        """Serve a local hit or a retained answer while its refresh runs."""
         answer = self._entries.get(key)
-        if answer is not None and answer.is_current(revision, self._ttl_seconds):
+        if answer is not None and (
+            answer.is_current(revision, self._ttl_seconds)
+            or (key in self._refreshing and answer.age < self._keep_seconds)
+        ):
             self._entries.move_to_end(key)
             return answer
+        return None
+
+    async def _find(self, key: Hashable) -> _Answer[ValueT] | None:
+        """The newest answer this process or the store has, even if outdated."""
+        answer = self._entries.get(key)
         if self._sharing.store is not None and (packed := await self._sharing.store.get(self._stored_key(key))):
             shared = self._unpack(packed)
             if shared is not None and (answer is None or shared.loaded_at > answer.loaded_at):
@@ -137,15 +151,20 @@ class AnswerCache[ValueT]:
             self._refreshing.discard(key)
 
     async def _refresh(self, key: Hashable, load: Callable[[], Awaitable[ValueT]], revision: str) -> None:
-        store = self._sharing.store
-        claim = f"{self._stored_key(key)}:refresh"
         try:
-            if store is not None and not await store.claim(claim, ttl_seconds=_CLAIM_SECONDS):
-                return
-            # A failed load keeps its claim, which spaces out the retries.
-            await self._load(key, load, revision)
-            if store is not None:
-                await store.release(claim)
+            async with self._locks.setdefault(key, asyncio.Lock()):
+                # A reader past the retention limit may have reloaded while this job waited.
+                answer = self._entries.get(key)
+                if answer is not None and answer.is_current(revision, self._ttl_seconds):
+                    return
+                store = self._sharing.store
+                claim = f"{self._stored_key(key)}:refresh"
+                if store is not None and not await store.claim(claim, ttl_seconds=_CLAIM_SECONDS):
+                    return
+                # A failed load keeps its claim, which spaces out the retries.
+                await self._load(key, load, revision)
+                if store is not None:
+                    await store.release(claim)
         finally:
             self._refreshing.discard(key)
 
