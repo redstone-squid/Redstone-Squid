@@ -1,89 +1,75 @@
 # Make Squid UI screens easier to author
 
-Proposed work. Start with the draft file picker. A screen author should be
-able to describe the files, how to identify each one and what the user can do
-with it. Squid UI should keep each page's text, picker and actions together as
-the available space changes.
-
 ## First milestone
 
-Migrate one screen at a time. Compare each change with the current
-[screen gallery](../bot-screens.md#build-and-preview-a-screen). Record how
-much layout and bookkeeping code disappears, how many interactions the
-common task takes and what happens with long translated labels. Keep the
-simpler design if both versions serve the same screens equally well.
+Implemented in the draft and saved-build editors and the record preview.
+Use the [screen gallery and staging harness](../bot-screens.md#build-and-preview-a-screen)
+to check the reading order and exercise the controls.
 
-### 1. Plan collection rows and their controls together
+### 1. Keep each row with its commands
 
-[Draft files](../../squid/bot/submission/ui/drafts/files.py) groups files by
-five, builds a picker for each group and paginates the resulting stacks.
-[Record holders](../../squid/bot/catalogue/build_records.py) also assembles
-pages by hand, switching between buttons and a menu.
-
-Prototype a collection widget using the existing selection, layout offers
-and pagination machinery. Try this shape in the file editor before settling
-on a public API.
+[Draft files](../../squid/bot/submission/ui/drafts/files.py) shows Replace
+and Remove directly for one file. This saves one selection. For several
+files, supply one row per file and the actions for the current selection.
 
 ```python
-ui.collection(
-    files,
-    key="files",
-    identity=lambda file: file.id,
-    render=self.file_summary,
-    label=lambda file: file.filename,
-    selection=self.selected_file,
-    on_select=self.select_file,
-    actions=self.file_actions,
+rows = [
+    widgets.CollectionRow.from_choice(
+        ui.choice(file.filename, key=str(file.id)),
+        summary=self.file_summary(file),
+    )
+    for file in files
+]
+return widgets.collection_view(
+    *rows,
+    key="file",
+    page_size=5,
+    selected=self.selected_file,
+    detail=self.file_actions(selected) if selected else None,
+    on_change=self.select_file,
+    placeholder="Choose a file to manage…",
 )
 ```
 
-The widget supplies alternatives with the same actions. The planner chooses
-which rows fit and includes only their controls. Try inline actions first,
-then a shared picker with actions for the selected item. Let authors offer
-a compact row or a detail view. Extend the planner only if existing offers
-cannot express the relationship between a page and its controls.
+The planner fits the list and picker together. In staging, reordering seven
+files and reducing the menu capacity to two both kept the selected file in
+view. Paging away or removing that file hid its actions.
 
-Select a file, reorder the list and shrink the available space. Selection
-must follow the file by ID. Removing it must leave no active file actions.
-Try record holders next. Keep direct actions for a single holder and show
-each tied holder on a separate line up to the catalogue's holder limit.
+[Record holders](../../squid/bot/catalogue/build_records.py) keeps direct
+buttons for a single holder. For ties, each `CollectionRow` pairs a bullet
+with its Compare and Open choices. The current build gets an empty tuple.
+Up to six holders appear per page, one per line.
 
-### 2. Keep choices distinguishable after shortening
+Both screens dropped their page-building loops. Together the files grew by
+one line. The gain is that authors no longer match controls to page offsets.
+Each screen still decides when direct buttons make sense.
 
-Pass full labels from the file editor. Today both the editor and the
-[Discord planner](../../packages/squid-ui-discord/src/squid_ui/ext/discord/planning/composition/projection.py)
-can shorten them before anyone compares the visible options.
+### 2. Keep choices distinguishable
 
-Fit each menu's labels together after localization. When two shortened
-labels collide, preserve the distinguishing text, such as `v1.litematic`
-and `v2.litematic` at the ends of two long filenames. Use descriptions
-where available. Report remaining ambiguity in the plan. Never change
-option values or routing keys.
+Pass full labels and descriptions. Discord and Slack fit each menu after
+localization. When prefixes collide, keep both ends, then try the first
+difference if necessary. Long filenames ending in `v1.litematic` and
+`v2.litematic` stay distinct without changing their keys. Check the plan for
+`composition.warning` or the Discord form's `warnings` when choices still
+look identical. Supply a meaningful description to resolve the ambiguity.
 
-Share the fitting logic across message and form choices. Each target
-supplies its limits. Check that short labels stay unchanged and that users
-can pick the intended file from a menu of near-identical names.
+### 3. Edit existing answers safely
 
-### 3. Edit existing values without losing data
+`event.changes` contains parsed edits, including clears, compared with the
+original answers even after validation retries. The workspace still owns
+revision checks. Discord rejects oversized editable defaults. Use
+`ui.forms.TextParts.from_field` to split one into numbered inputs and
+`parts.apply(event.changes)` to restore untouched text.
 
-The [submission editor](../../squid/bot/submission/ui/sections.py) splits
-fields across modals and compares submitted input with displayed defaults
-to preserve unchanged answers. Move that comparison into the form layer,
-which knows what the frontend actually displayed.
+[SectionModals](../../squid/bot/submission/ui/sections.py) keeps dimensions
+together and balances timing groups. Long answers get named buttons beside
+“Other fields” so editing a name never requires paging through links. In
+staging, editing the middle of a 9,804-character description preserved both
+ends. Changing a link on the second form preserved the other 89 links.
 
-Start with a change set on submission. Keep the original values and revision
-through validation retries. Distinguish an explicit clear from an unchanged
-field. The application still parses domain-specific answers, checks the
-revision and decides how to handle a conflict.
-
-For an answer too long to edit in one input, offer a complete editing path
-such as editing links individually. Until one exists, explain the limit and
-prevent replacing the answer with a partial value. Verify that changing a
-neighboring field preserves the entire answer, including after a retry.
-
-Then try grouping related fields across modals with the existing
-[Editor and Wizard](squid-ui-composition.md). Keep dimensions together.
-Use a second form to decide which grouping rules belong in the framework.
+Drafts save each change immediately. Saved builds already have a review step.
+Both reuse the same modal grouping without adding another save or review
+step through [Editor or Wizard](squid-ui-composition.md).
 
 ## Follow-up experiments
 
