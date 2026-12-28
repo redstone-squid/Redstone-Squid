@@ -27,19 +27,31 @@ Sketch what the reader sees from top to bottom. In a draft, show the missing
 answer and the control that fixes it together. Check the rows with a full page,
 the longest labels and the actions each person can use.
 
-1. Run `just dev-bot` and open [the preview](http://127.0.0.1:8003).
-   Try **Concurrent save** or switch to **ImpactScreen** for a slow, empty or
-   failed record lookup. Expand **Inspect render** to see component state,
-   reactive dependencies and the Discord payload. Editing a screen restarts
-   it with fresh data. **Pin for comparison** keeps the old render in this tab.
-2. To add a screen, register a factory in [SCREENS](../scripts/ui_scenarios.py).
-   Give each session fresh data. The [build editor fixture](../tests/support/build_editor.py)
-   also drives the tests. The preview supports buttons, menus and ordinary form
-   inputs. Live pattern search and Discord entity pickers need the Discord client.
-3. For static snapshots, run the command below and open `ui-gallery/index.html`.
-   Choose **Follow a test in render order** to see actions and redraws.
-   The recorder observes staged messages. Calling `screen.render()` directly
-   bypasses it. A run with no captures keeps the last gallery.
+Run `just dev-bot DraftEditorScreen` and open [the preview](http://127.0.0.1:8003).
+Try following a control across a page turn.
+
+1. Open **Files and sharing** and select **door-2.png**. Click **Pick** and
+   then **Remove** to inspect the button without removing the file.
+2. Click **Next**. The inspector remembers the selection. Follow **Inspect step**
+   to see the last delivery with that button. Compare **Before** and **After**,
+   then **Return to live** or **Resume here** to try a different action.
+3. Use **State** for changed fields, **Layout** for limits and **Details** for
+   selectors and the Discord payload. **Compare** pins the current run. Try
+   another language or expand translated text under **Scenario**.
+
+Reloading replays the steps against fresh fixtures and restores unfinished
+form inputs in this tab. **Restart** clears the run. **Save recording** includes
+submitted values, so use sample data. **Open file** can replay a recording or
+inspect a redacted, read-only snapshot exported from Discord.
+
+Register new fixtures in [SCREENS](../scripts/ui_scenarios.py). Give each
+session fresh data. Live pattern search, file uploads and Discord entity
+pickers need the Discord client.
+
+For static snapshots, run the command below and open `ui-gallery/index.html`.
+Choose **Follow a test in render order** to see actions and redraws.
+The recorder observes staged messages. Calling `screen.render()` directly
+bypasses it. A run with no captures keeps the last gallery.
 
 ```sh
 just ui-gallery tests/unit/bot/test_components_v2_ui.py -k build_editor

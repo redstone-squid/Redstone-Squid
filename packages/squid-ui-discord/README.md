@@ -155,12 +155,16 @@ Migration: replace preset screen bases and class policy fields with `Screen` and
 `screen.session`, and the declaration through `Screen.policy.session`. Inherited policy is an
 ordinary immutable value; use `Base.policy.overlay(...)` to extend it explicitly.
 
-Install `sd.devtools.DevTools` as a Cog for the hybrid `/dev ui` command (prefix: `dev ui`) and the
-**Inspect UI** message menu, or call `await sd.devtools.open_devtools(ctx, runtime=devtools_runtime)`
-from an authorized host command. Under Messages, open a message to browse its component tree:
-each component's state, the controls it drew and why it last redrew.
-`sd.devtools.runtime.DevToolsPolicy()` is read-only; mutations require `full_access()` or an
-explicit `allow(...)` list. Persistence records load only when the dashboard visits that section.
+Install `sd.devtools.DevTools` as a Cog. **Inspect UI** opens a message directly.
+`/dev ui` lists live messages in a private response. In guilds the prefix command directs
+you to the slash command. An authorized host command can also call
+`await sd.devtools.open_devtools(ctx, runtime=devtools_runtime)`.
+
+Select a component or control to inspect its state, layout, activity and performance.
+**Refresh** rereads the inspector. **Export** saves a redacted snapshot for the browser.
+Keep raw downloads under **Details** private. **Runtime** groups operational tools.
+`sd.devtools.runtime.DevToolsPolicy()` is read-only by default. Mutations require
+`full_access()` or an explicit `allow(...)` list.
 
 Storage stays optional. Importing `squid_ui.ext.discord` without a durability extra does not import or
 require `squid-storage`.

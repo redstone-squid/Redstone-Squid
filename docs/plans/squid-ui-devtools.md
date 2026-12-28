@@ -1,16 +1,17 @@
 # Squid UI DevTools
 
-Design for the browser preview and the replacement Discord `/dev ui`.
-Start with one question. **I selected a file. Why did Remove disappear?**
-The same investigation should make sense from a live message, a local
-scenario, or a diagnostic export.
+**I selected a file. Why did Remove disappear?** Use this question to
+check the design of both inspectors. The sketches show the intended
+reading order. The [preview walkthrough](../bot-screens.md#build-and-preview-a-screen)
+uses a working fixture.
 
 ## One selection, two ways in
 
 In Discord, **Inspect UI** on a message opens that message directly.
 `/dev ui` opens a list of live messages. In the browser, open a scenario or
-drop in an export. Keep the current message, component or control, and step
-selected while switching views. Show the path above the details.
+use **Open file** for a recording or export. Keep the message, component
+or control, and step selected while switching views. Show the path above
+the details.
 
 | View | Question it answers | Show first |
 | --- | --- | --- |
@@ -76,7 +77,7 @@ Squid UI · 2 live messages
 BuildEditScreen · Failed to edit · 8 s ago
 FilesEditorScreen · Delivered · 3 s ago
 [Inspect a message                         ▾]
-[Activity] [Runtime] [Refresh] [Export]
+[Activity] [Runtime] [Refresh]
 ```
 
 The context menu skips that list. Put the result above the controls.
@@ -96,19 +97,21 @@ Last action · Save changes
 Choosing a component narrows the same views. Show direct children on
 demand and page them with their picker. Use one Back button, last in the
 final row. Restore the previous selection and page. Refresh rereads the
-inspector. A permitted redraw of the inspected message is a separate
-action under Runtime.
+inspector. When permitted, **Redraw message** is a separate action.
 
 ```text
-FilesEditorScreen › Remove
-Hidden on page 2 · The selected file is on page 1.
+FilesEditorScreen / file-detail.remove_file
+This control is absent from the current delivery.
 
-Last visible · Step 2 · Select door-2.png
 [Layout                                    ▾]
-[Inspect step 2] [Refresh] [Back]
+[Refresh] [Export] [Back]
 ```
 
-## History and recovery
+## Browser history and recovery
+
+Only the local preview records interactive steps. Discord shows the
+current delivery and recent operations while the message is live.
+An export retains structure, budgets and timing without message content.
 
 | Action | Result |
 | --- | --- |

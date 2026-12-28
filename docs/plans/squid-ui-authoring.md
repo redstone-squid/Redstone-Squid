@@ -73,11 +73,9 @@ step through [Editor or Wizard](squid-ui-composition.md).
 
 ## Follow-ups in order
 
-### Build shared DevTools
-
-Start with the [browser and Discord design](squid-ui-devtools.md).
-Use recordings to inspect a nested draft form after reload, trace a
-failed delivery and compare the next two experiments.
+Use the [shared inspectors](squid-ui-devtools.md) to compare these experiments.
+The [preview walkthrough](../bot-screens.md#build-and-preview-a-screen)
+shows how to follow a control across deliveries and replay the same steps.
 
 ### Make progressive loading convenient
 
