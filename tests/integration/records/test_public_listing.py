@@ -883,7 +883,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
             )
 
         first = await series()
-        # The series with the smallest size leads, and a page never splits one.
+        # The series with the most sizes leads, and a page never splits one.
         assert (first.total, first.pages, first.start) == (3, 2, 0)
         assert first.next is not None
         plain = first.items

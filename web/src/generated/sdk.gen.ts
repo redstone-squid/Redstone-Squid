@@ -2795,7 +2795,8 @@ export const recordsVariants = <ThrowOnError extends boolean = false>(options: O
  *
  * With group_by, a group goes on the page its first record falls in, so a page holds about
  * page_size records and `start` says where it begins. Groups follow the sort by their first
- * record; inside one, smaller sizes come first, then criteria in order. Grouped by series,
+ * record, but in catalogue order, series with equally many restrictions go by how many records
+ * they have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,
  * `spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,
  * unless a filter depends on the holders.
  */

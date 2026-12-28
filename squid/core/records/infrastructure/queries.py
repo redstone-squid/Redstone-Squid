@@ -389,6 +389,7 @@ class PostgresRecordQueries:
             group.label("group_id"),
             order.key.label("key"),
             RecordCategory.catalogue_order.label("size"),
+            func.cardinality(RecordCategory.restriction_ids).label("restrictions"),
             criteria.label("criterion"),
         ).cte("members")
         first = func.max if order.descending else func.min
@@ -397,15 +398,19 @@ class PostgresRecordQueries:
                 members.c.group_id,
                 first(members.c.key).label("key"),
                 func.min(members.c.category_id).label("category_id"),
+                func.min(members.c.restrictions).label("restrictions"),
                 func.count().label("records"),
             )
             .group_by(members.c.group_id)
             .subquery()
         )
         group_key = groups.c.key.desc() if order.descending else groups.c.key.asc()
-        through = func.sum(groups.c.records).over(
-            order_by=(group_key.nulls_last(), groups.c.category_id), rows=(None, 0)
-        )
+        ordering: list[ColumnElement[Any]] = [group_key.nulls_last(), groups.c.category_id]
+        if group_by is RecordGrouping.SERIES and order.name is RecordListSort.CATALOGUE:
+            # A series' smallest size says little about it, and names would put the 1x1 Carpet
+            # Door before the plain one. Common patterns have records at the most sizes.
+            ordering = [groups.c.restrictions, groups.c.records.desc(), *ordering]
+        through = func.sum(groups.c.records).over(order_by=ordering, rows=(None, 0))
         starts = select(
             groups.c.group_id,
             sql_cast(through - groups.c.records, BigInteger).label("start"),

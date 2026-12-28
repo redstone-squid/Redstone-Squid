@@ -48,8 +48,9 @@ class RecordListSort(StrEnum):
 class RecordGrouping(StrEnum):
     """Records a listing keeps together: one category's criteria, or one series' sizes.
 
-    Groups follow the sort by their first record. Inside a group, smaller sizes come first, then
-    criteria in their usual order. A group never spans two pages.
+    Groups follow the sort by their first record. In catalogue order, though, series with equally
+    many restrictions go by how many records they have, most first. Inside a group, smaller sizes
+    come first, then criteria in their usual order. A group never spans two pages.
     """
 
     CATEGORY = "category"
