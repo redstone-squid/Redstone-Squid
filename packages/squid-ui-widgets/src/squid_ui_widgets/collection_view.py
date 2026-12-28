@@ -1,6 +1,7 @@
 """Page a small in-memory collection and its commands together."""
 
 from dataclasses import dataclass
+from typing import Self
 
 import squid_ui as ui
 from squid_ui.target_types import RenderTarget
@@ -12,6 +13,11 @@ class CollectionRow:
 
     item: ui.semantic.ListItem
     choices: tuple[ui.semantic.Choice, ...]
+
+    @classmethod
+    def from_choice(cls, choice: ui.semantic.Choice, *, summary: ui.TextLike | None = None) -> Self:
+        """Use the same identity for the visible row and its picker option."""
+        return cls(ui.bullet(choice.label if summary is None else summary, key=choice.key), (choice,))
 
 
 def collection_view[R: RenderTarget, C](

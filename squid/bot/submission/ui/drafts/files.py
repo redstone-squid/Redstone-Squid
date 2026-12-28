@@ -73,9 +73,9 @@ class FilesEditorScreen(Screen[None]):
             children.append(
                 widgets.collection_view(
                     *(
-                        widgets.CollectionRow(
-                            ui.bullet(_file_line(item, editable=editable), key=str(item.id)),
-                            (ui.choice(item.filename, key=str(item.id)),),
+                        widgets.CollectionRow.from_choice(
+                            ui.choice(item.filename, key=str(item.id)),
+                            summary=_file_line(item, editable=editable),
                         )
                         for item in files
                     ),
@@ -146,7 +146,7 @@ class FilesEditorScreen(Screen[None]):
             overflow="menu",
         )
 
-    async def _select_file(self, event: ui.ChoiceEvent) -> None:
+    async def _select_file(self, event: ui.ChoiceEvent[Request]) -> None:
         self.selected_file = event.selected[0] if event.selected else None
 
     async def _add_files(self, event: PressEvent) -> None:

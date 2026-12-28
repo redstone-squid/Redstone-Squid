@@ -748,7 +748,7 @@ class SectionModals:
         index = event.selected[0]
         await event.present_form(self.pages[int(index)], key=f"draft-{self.chunk.id}-{index}")
 
-    async def submit(self, event: ui.SubmitEvent) -> None:
+    async def submit(self, event: SubmitEvent) -> None:
         changes = dict(event.changes)
         for key, split in self.parts.items():
             if any(part.key in changes for part in split.fields):
