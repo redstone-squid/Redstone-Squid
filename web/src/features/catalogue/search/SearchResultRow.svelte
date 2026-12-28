@@ -9,7 +9,7 @@
   import SpanRow from "@/features/catalogue/records/SpanRow.svelte";
   import { buildLabelParts, buildTitle } from "@/features/catalogue/builds/presentation";
   import { HOLDER_LIMIT } from "@/features/catalogue/records/presentation";
-  import RecordVariants from "./RecordVariants.svelte";
+  import ResultVariants from "./ResultVariants.svelte";
   import { metadataHref } from "@/features/catalogue/links";
 
   type Props = {
@@ -143,12 +143,12 @@
   </BuildRow>
 {:else if "record" in hit}
   <RecordRow record={hit.record} {highlight}>
-    {#if query !== undefined}<RecordVariants record={hit.record} {query} />{/if}
+    {#if query !== undefined}<ResultVariants record={hit.record} {query} />{/if}
     {@render excerpts()}
   </RecordRow>
 {:else if "span" in hit}
   <SpanRow record={hit.span} {highlight}>
-    {#if query !== undefined}<RecordVariants record={hit.span} {query} />{/if}
+    {#if query !== undefined}<ResultVariants record={hit.span} {query} />{/if}
     {@render excerpts()}
   </SpanRow>
 {:else}
