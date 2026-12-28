@@ -1,10 +1,18 @@
-import { partition } from "es-toolkit";
+import { difference, partition } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import { timingTable, type DraftField, type DraftForm } from "./draft-form";
 
 const OPENING = ["opening_width", "opening_height", "opening_depth"];
 const CAPTURE = ["capture_width", "capture_height", "capture_depth"];
-const SIZES = new Set([...OPENING, ...CAPTURE, "dimensions_approximate", "reported_volume"]);
+const TILE_OPENING = ["tile_opening_width", "tile_opening_height", "tile_opening_depth"];
+const TILE_SIZE = ["tile_width", "tile_height", "tile_depth", "tile_volume"];
+/** Fields laid out together as one size. */
+const SIZES = [
+  OPENING,
+  [...CAPTURE, "dimensions_approximate", "reported_volume"],
+  TILE_OPENING,
+  TILE_SIZE,
+];
 const TIMINGS = new Set([
   "opening_time",
   "closing_time",
@@ -31,10 +39,16 @@ export function formCards(form: DraftForm, categoryLabel: string, shown: DraftFi
         "movement_orientation",
         "extension_length",
         ...OPENING,
+        "door_form",
         "door_expansion",
         "patterns",
         "restrictions",
       ],
+    },
+    {
+      id: "tile",
+      title: m.buildTile(),
+      ids: [...TILE_OPENING, ...TILE_SIZE, "tile_opening_time", "tile_closing_time"],
     },
     {
       id: "build",
@@ -68,11 +82,14 @@ export function formCards(form: DraftForm, categoryLabel: string, shown: DraftFi
     .filter((card) => card.fields.length > 0)
     .map(({ id, title, fields: all }) => {
       const { rows, rest } = timingTable(all);
-      const [size, normal] = partition(rest, (field) => SIZES.has(field.id));
+      const sizes = SIZES.map((ids) => rest.filter((field) => ids.includes(field.id))).filter(
+        (size) => size.length > 0,
+      );
+      const normal = difference(rest, sizes.flat());
       const [more, fields] = partition(normal, (field) => field.detail && id !== "versions");
       const [first, after] = partition(fields, (field) =>
         ["door_orientation", "movement_orientation"].includes(field.id),
       );
-      return { id, title, first, after, size, timings: rows, more };
+      return { id, title, first, after, sizes, timings: rows, more };
     });
 }

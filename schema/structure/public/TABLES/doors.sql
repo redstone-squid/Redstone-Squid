@@ -1,11 +1,13 @@
 CREATE TABLE public.doors (
     build_id bigint NOT NULL,
     orientation text,
-    parameterization jsonb,
-    CONSTRAINT doors_parameterization_version_check CHECK (((parameterization IS NULL) OR (((jsonb_typeof(parameterization) = 'object'::text) AND ((parameterization -> 'schema_version'::text) = '1'::jsonb)) IS TRUE)))
+    scaling jsonb,
+    CONSTRAINT doors_scaling_check CHECK (((scaling IS NULL) OR ((((scaling -> 'schema_version'::text) = '1'::jsonb) AND ((scaling ->> 'kind'::text) = ANY (ARRAY['expandable'::text, 'tileable'::text]))) IS TRUE)))
 );
 
 COMMENT ON TABLE public.doors IS 'A door build with specific dimensions and timing information.';
+
+COMMENT ON COLUMN public.doors.scaling IS 'How an expandable or tileable door grows, with its example. Its own measurement columns are null.';
 
 ALTER TABLE ONLY public.doors
     ADD CONSTRAINT doors_pkey PRIMARY KEY (build_id);

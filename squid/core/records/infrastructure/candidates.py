@@ -63,7 +63,7 @@ class PostgresRecordCandidateRepository:
         if kind is BuildKind.DOOR:
             statement = select(Door).where(
                 or_(
-                    Door.parameterization.is_not(None),
+                    Door.scaling.is_not(None),
                     and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
                 ),
                 Door.orientation.is_not(None),
@@ -156,7 +156,7 @@ class PostgresRecordCandidateRepository:
             select(Door)
             .where(
                 Door.orientation == orientation,
-                or_(Door.parameterization.is_not(None), fixed_domain),
+                or_(Door.scaling.is_not(None), fixed_domain),
             )
             .order_by(Door.id)
         )
@@ -165,7 +165,13 @@ class PostgresRecordCandidateRepository:
                 Door.compatible_versions.any(version_id=version_id),
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
-        return await self._list_doors(session, statement)
+        # The columns of an expandable door without formulas can't place its example's opening.
+        return tuple(
+            candidate
+            for candidate in await self._list_doors(session, statement)
+            if (opening := candidate.door_opening) is None
+            or (opening[1:] == (height, depth) and minimum <= opening[0] <= (maximum or opening[0]))
+        )
 
     async def bedrock_version_ids(self) -> frozenset[int]:
         return frozenset(await self._active_session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
@@ -175,9 +181,6 @@ class PostgresRecordCandidateRepository:
             defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options())
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
-        return await self._door_candidates(session, doors)
-
-    async def _door_candidates(self, session: AsyncSession, doors: Sequence[Door]) -> tuple[CandidateBuild, ...]:
         expansion_tags = await self._restriction_definitions(session)
         versions = await self._version_ids(tuple(door.id for door in doors))
         candidates = (
@@ -295,10 +298,10 @@ def pattern_candidate(
     opening = None
     timings = ()
     if isinstance(build, Entrance):
-        opening = build.measured.opening
+        opening = build.pictured.opening
         if opening is None or 0 in opening:
             return None
-        timings = (_entrance_timing(build.measured, build.timing_convention),)
+        timings = (_entrance_timing(build.pictured, build.timing_convention),)
     restrictions = _eligible_restrictions(build, definitions)
     facts = Candidate(
         build.id,
@@ -332,7 +335,7 @@ def door_candidate(
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
     form = door.form
-    formulas = form.formulas if isinstance(form, ExpandableDoor) else None
+    formulas = door.formulas
     opening = form.pictured.opening if formulas is None else None
     if formulas is None and opening is None:
         return None

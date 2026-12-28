@@ -12,7 +12,7 @@ from squid.core.builds.domain import Dimensions, DoorTypeLiteral, MediaLink, Sho
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS
+from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS, DoorMeasurements
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
@@ -50,6 +50,9 @@ class DoorChanges(EntranceChanges):
 
     orientation: DoorTypeLiteral | None = None
     parameterization: DoorParameterization | None = None
+    """How the door expands. A tileable door has none."""
+    tile: DoorMeasurements | None = None
+    """One tile's opening, size and timings. Only a tileable door has one."""
 
 
 class ExtenderChanges(_Changes):

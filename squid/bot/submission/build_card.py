@@ -19,6 +19,7 @@ from squid.bot.catalogue.schematics.presentation import schematic_caption
 from squid.bot.submission.attachment_display import attachment_issue_line
 from squid.bot.submission.ui.attachment_review import review_attachments
 from squid.bot.submission.ui.compatibility import summary as compatibility_summary
+from squid.bot.submission.ui.expandable_size import tile_summary
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.ui import (
     truncate_display_text,
@@ -30,6 +31,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.ports import BuildSchematicSummary, BuildSchematicSummaryProvider
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditRole
+from squid.core.builds.domain.door_form import TileableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
 from squid.core.builds.models import Build, Door
@@ -329,23 +331,25 @@ def _evidence_field(title: Text, lines: Sequence[str]) -> ui.semantic.Field:
 
 
 def _performance(build: Build) -> Iterator[ui.semantic.Field]:
-    parameterized = isinstance(build, Door) and build.parameterization is not None
-    if isinstance(build, Door) and build.parameterization is not None:
+    sample = isinstance(build, Door) and build.scaling is not None
+    if isinstance(build, Door) and isinstance(build.scaling, TileableDoor) and build.scaling.tile is not None:
+        yield ui.field(tr(t"build-card-field-tile = One tile"), tile_summary(build.scaling.tile))
+    if isinstance(build, Door) and build.formulas is not None:
         openings = [
-            _branch_context(build.parameterization, index) + formula
-            for index, branch in enumerate(build.parameterization.branches, start=1)
+            _branch_context(build.formulas, index) + formula
+            for index, branch in enumerate(build.formulas.branches, start=1)
             if (formula := branch.opening_formula()) is not None
         ]
-        if raw := build.parameterization.raw_description:
+        if raw := build.formulas.raw_description:
             openings.append(raw)
         if openings:
             yield _evidence_field(tr(t"build-card-field-opening-formulas = Door size formula"), openings)
     size = build.pictured_size
-    if any(axis is not None for axis in size.dimensions) or (not parameterized and size.reported_volume is None):
+    if any(axis is not None for axis in size.dimensions) or (not sample and size.reported_volume is None):
         dimensions = " x ".join(str(axis or "?") for axis in size.dimensions)
         yield ui.field(
             tr(t"build-card-field-sample-dimensions = Sample dimensions")
-            if parameterized
+            if sample
             else tr(t"build-card-field-dimensions = Build dimensions"),
             f"≈{dimensions}" if size.dimensions_approximate else dimensions,
         )
@@ -353,15 +357,15 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
     if volume is not None:
         yield ui.field(
             tr(t"build-card-field-sample-volume = Sample volume")
-            if parameterized
+            if sample
             else tr(t"build-card-field-volume = Volume"),
             f"{'≈' if approximate else ''}{volume}",
         )
-    if isinstance(build, Door) and build.parameterization is not None:
+    if isinstance(build, Door) and build.formulas is not None:
         reported: list[str] = []
         volumes: list[str] = []
-        for index, branch in enumerate(build.parameterization.branches, start=1):
-            prefix = _branch_context(build.parameterization, index)
+        for index, branch in enumerate(build.formulas.branches, start=1):
+            prefix = _branch_context(build.formulas, index)
             axes = branch.reported_build_dimensions()
             if axes is not None:
                 reported.append(

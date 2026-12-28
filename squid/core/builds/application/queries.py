@@ -14,6 +14,7 @@ from squid.core.actors import Actor, WorkerActor
 from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
+from squid.core.builds.domain.measurements import EntranceSpec
 from squid.core.builds.domain.models import (
     AttachmentKind,
     DoorTypeLiteral,
@@ -296,6 +297,7 @@ class PublicBuildSummary:
             raise DataIntegrityError(msg)
         versions = tuple(build.versions if build.effective_version_names is None else build.effective_version_names)
         size = build.pictured_size
+        entrance = build.pictured if isinstance(build, Entrance) else EntranceSpec()
         volume, approximate = size.volume
         name = build.catalogue_name
         return cls(
@@ -315,8 +317,8 @@ class PublicBuildSummary:
             volume=volume,
             volume_approximate=approximate,
             volume_conflict=size.volume_conflict,
-            opening_time_approximate=isinstance(build, Entrance) and build.normal_opening_time_approximate,
-            closing_time_approximate=isinstance(build, Entrance) and build.normal_closing_time_approximate,
+            opening_time_approximate=entrance.normal_opening_time_approximate,
+            closing_time_approximate=entrance.normal_closing_time_approximate,
             timing_convention=build.timing_convention,
             creators=tuple(
                 dict.fromkeys(
@@ -354,8 +356,8 @@ class PublicBuildSummary:
             version_spec=build.version_spec,
             versions=versions,
             version_ranges=build.version_ranges,
-            opening_time=build.normal_opening_time if isinstance(build, Entrance) else None,
-            closing_time=build.normal_closing_time if isinstance(build, Entrance) else None,
+            opening_time=entrance.normal_opening_time,
+            closing_time=entrance.normal_closing_time,
             created_at=build.submission_time.to_stdlib() if build.submission_time is not None else None,
             updated_at=build.edited_time.to_stdlib() if build.edited_time is not None else None,
         )

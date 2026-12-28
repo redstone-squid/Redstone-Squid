@@ -33,6 +33,7 @@ from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.domain.door_form import DoorKind
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
 from squid.core.builds.form.fields import is_empty
@@ -459,12 +460,14 @@ class SectionEditorScreen(Screen[None]):
     def _matching_options(self, field: FormField, selected: Sequence[str] = ()) -> tuple[ChoiceOption, ...]:
         query = self.picker_queries.get(field.id, "").casefold().strip()
         editions = self.workspace.editions
+        form = self.workspace.answers.get("door_form")
         return tuple(
             option
             for option in self.workspace.option_sets.get(field.option_source or "", ())
             if option.value in selected
             or (
                 editions.allows(option.edition)
+                and (form is None or option.door_form in (None, form))
                 and (not option.applies_to or self.workspace.category in option.applies_to)
             )
             if not query or query in option.label.casefold() or query in option.value.casefold()
@@ -532,7 +535,7 @@ def measures_volume(ws: AnswerWorkspace, section: EditorSection) -> bool:
     """
     return (
         ws.category == "door"
-        and not ws.answers.get("door_expansion")
+        and ws.answers.get("door_form") in (None, DoorKind.FIXED)
         and any(field.id == "reported_volume" for field in section.fields)
     )
 

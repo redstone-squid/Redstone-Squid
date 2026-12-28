@@ -391,11 +391,14 @@ it("shows each family's physical dimensions independently of the sample and door
       details: {
         ...door.details,
         door_dimensions: { width: 8, height: 3, depth: 1 },
-        parameterization: {
-          branches: [
-            { domain: "6≤n≤13", build_dimensions: { width: "(n+1)", height: 5, depth: 10 } },
-            { label: "Alternate", build_dimensions: { width: "n" }, volume: "24+24n" },
-          ],
+        form: {
+          kind: "expandable",
+          formulas: {
+            branches: [
+              { domain: "6≤n≤13", build_dimensions: { width: "(n+1)", height: 5, depth: 10 } },
+              { label: "Alternate", build_dimensions: { width: "n" }, volume: "24+24n" },
+            ],
+          },
         },
       },
     },
@@ -422,12 +425,15 @@ it("brackets compound opening formulas and drops a depth of one", () => {
       dimensions: { width: null, height: null, depth: null },
       details: {
         ...door.details,
-        parameterization: {
-          parameters: [{ name: "n", meaning: "Number of segments" }],
-          branches: [
-            { opening_width: "2n+1", opening_height: "3", opening_depth: "1" },
-            { opening_width: "n", opening_depth: "2" },
-          ],
+        form: {
+          kind: "expandable",
+          formulas: {
+            parameters: [{ name: "n", meaning: "Number of segments" }],
+            branches: [
+              { opening_width: "2n+1", opening_height: "3", opening_depth: "1" },
+              { opening_width: "n", opening_depth: "2" },
+            ],
+          },
         },
       },
     },

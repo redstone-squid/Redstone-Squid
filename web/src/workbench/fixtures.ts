@@ -851,6 +851,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       unofficial_tags: [m.storyUnofficialTag()],
       details: {
         category: "Door",
+        form: { kind: "fixed" },
         door_dimensions: { width: 5, height: 5, depth: 1 },
         orientation: m.storyOrientationFlush(),
         patterns: [m.storyFullSeamless()],

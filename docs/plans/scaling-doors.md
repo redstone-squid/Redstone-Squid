@@ -61,7 +61,7 @@ single openings inside a listed range are omitted too.
 
 ## 4. Model
 
-Designed in [door-model.md](door-model.md).
+Built; see [door-model.md](door-model.md).
 
 Replace the nullable `parameterization` with the three kinds above, so code that wants an
 opening or a volume has to say what it does for each. The example's measurements move under

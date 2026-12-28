@@ -5,10 +5,13 @@ import json
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
+from pydantic import TypeAdapter
+
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_reference
 from squid.bot.submission.parse import format_dimensions
+from squid.bot.submission.ui.expandable_size import expansion_summary, tile_summary
 from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import (
@@ -20,6 +23,8 @@ from squid.bot.voting.poll_display import (
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
+from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.models import Build
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
@@ -34,6 +39,8 @@ from squid.core.voting.domain import (
 from squid_i18n import NUMBER, Text, discord_markup, md_tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+
+_TILE = TypeAdapter(DoorMeasurements)
 
 
 def primary_emoji(snapshot: VoteSessionSnapshot, choice: VoteChoice, guild_id: int | None = None) -> str:
@@ -147,6 +154,8 @@ def _edit_field_label(field: str) -> Text:
         "credits": tr(t"build-edit-field-credits = Credits"),
         "dimensions": tr(t"build-edit-field-dimensions = Build dimensions"),
         "door_dimensions": tr(t"build-edit-field-door-dimensions = Door size"),
+        "parameterization": tr(t"build-edit-field-expansion = Other sizes"),
+        "tile": tr(t"build-edit-field-tile = One tile"),
         "reported_volume": tr(t"build-edit-field-reported-volume = Volume"),
         "normal_opening_time": tr(t"build-edit-field-opening = Opening time"),
         "normal_closing_time": tr(t"build-edit-field-closing = Closing time"),
@@ -178,6 +187,10 @@ def _edit_value(field: str, value: object) -> Text:
         return tr(t"vote-card-yes = Yes") if value else tr(t"vote-card-no = No")
     if field.endswith("dimensions") and isinstance(value, list) and len(value) == 3:
         return Text(format_dimensions(tuple(side if isinstance(side, int) else None for side in value)))
+    if field == "parameterization":
+        return expansion_summary(DoorParameterization.model_validate(value))
+    if field == "tile":
+        return tile_summary(_TILE.validate_python(value))
     if field == "reported_volume" and isinstance(value, int):
         return tr(t"build-edit-volume = {value} blocks")
     if isinstance(value, list) and all(isinstance(item, dict) for item in value):

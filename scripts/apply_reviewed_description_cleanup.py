@@ -140,10 +140,15 @@ async def apply_cleanup(path: Path, execute: bool) -> None:
                         raise SystemExit(msg)
                 if edit.parameterization != edit.old_parameterization:
                     door = await connection.fetchrow(
-                        "SELECT parameterization FROM public.doors WHERE build_id = $1", edit.id
+                        "SELECT scaling -> 'formulas' AS formulas, scaling ->> 'kind' AS kind FROM public.doors WHERE build_id = $1",
+                        edit.id,
                     )
-                    if door is None or json.loads(door["parameterization"] or "null") != edit.old_parameterization:
-                        msg = f"Build {edit.id} has a different stored expansion."
+                    if (
+                        door is None
+                        or door["kind"] != "expandable"
+                        or json.loads(door["formulas"] or "null") != edit.old_parameterization
+                    ):
+                        msg = f"Build {edit.id} isn't expandable or has a different stored expansion."
                         raise SystemExit(msg)
                 if edit.credits:
                     credits = await connection.fetch(
@@ -190,9 +195,9 @@ async def apply_cleanup(path: Path, execute: bool) -> None:
                     )
                 if edit.parameterization != edit.old_parameterization:
                     await connection.execute(
-                        "UPDATE public.doors SET parameterization = $2::jsonb WHERE build_id = $1",
+                        "UPDATE public.doors SET scaling = jsonb_set(scaling, '{formulas}', $2::jsonb) WHERE build_id = $1",
                         edit.id,
-                        json.dumps(edit.parameterization) if edit.parameterization is not None else None,
+                        json.dumps(edit.parameterization),
                     )
                 for credit in edit.credits:
                     await connection.execute(

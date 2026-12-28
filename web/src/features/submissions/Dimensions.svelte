@@ -14,12 +14,15 @@
   };
   let { fields, values, category, cell }: Props = $props();
 
-  const volume = $derived(fields.find((field) => field.id === "reported_volume"));
+  const volume = $derived(
+    fields.find((field) => ["reported_volume", "tile_volume"].includes(field.id)),
+  );
   const approximate = $derived(fields.find((field) => field.id === "dimensions_approximate"));
   const axes = $derived(fields.filter((field) => field !== volume && field !== approximate));
-  const capture = $derived(axes[0]?.id.startsWith("capture_"));
+  const capture = $derived(axes[0]?.id.startsWith("capture_") === true);
+  const outer = $derived(capture || axes[0]?.id === "tile_width");
   const label = $derived(
-    capture
+    outer
       ? m.draftBuildSize()
       : category === "entrance"
         ? m.draftEntranceDimensions()
@@ -38,6 +41,7 @@
   });
   const conflict = $derived(
     calculated !== undefined &&
+      volume?.id === "reported_volume" &&
       typeof values.reported_volume === "number" &&
       values.reported_volume !== calculated &&
       values.reported_volume_approximate !== true &&
@@ -50,10 +54,12 @@
     <FieldGroup
       {label}
       compound
-      help={{
-        label: m.draftHelpAbout({ label }),
-        text: capture ? m.draftBuildSizeHelp() : m.draftDoorDimensionsHelp(),
-      }}
+      help={outer && !capture
+        ? undefined
+        : {
+            label: m.draftHelpAbout({ label }),
+            text: capture ? m.draftBuildSizeHelp() : m.draftDoorDimensionsHelp(),
+          }}
     >
       <Layout pattern="cluster" gap="sm" align="start">
         <Layout class="flex-1 basis-64" gap="xs">

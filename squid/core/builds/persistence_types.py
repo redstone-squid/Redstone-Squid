@@ -1,29 +1,27 @@
-"""Persistence conversion for versioned expandable-door source documents."""
+"""Persistence conversion for doors that come in more than one size."""
 
-from typing import override
+from typing import Annotated, override
 
+from pydantic import Field, TypeAdapter
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Dialect
 from sqlalchemy.types import TypeDecorator
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.door_form import DoorScaling, ExpandableDoor, TileableDoor
+
+_SCALING = TypeAdapter[DoorScaling](Annotated[ExpandableDoor | TileableDoor, Field(discriminator="kind")])
 
 
-class DoorParameterizationJSON(TypeDecorator[DoorParameterization]):
-    """Validate expansion documents on writes and reads; None stores SQL NULL."""
+class DoorScalingJSON(TypeDecorator[DoorScaling]):
+    """Validate scaling documents on reads. None, a fixed door, stores SQL NULL."""
 
     impl = JSONB(none_as_null=True)
     cache_ok = True
 
-    @property
     @override
-    def python_type(self) -> type[DoorParameterization]:
-        return DoorParameterization
+    def process_bind_param(self, value: DoorScaling | None, dialect: Dialect) -> dict[str, object] | None:
+        return _SCALING.dump_python(value, mode="json") if value is not None else None
 
     @override
-    def process_bind_param(self, value: DoorParameterization | None, dialect: Dialect) -> dict[str, object] | None:
-        return DoorParameterization.model_validate(value).model_dump(mode="json") if value is not None else None
-
-    @override
-    def process_result_value(self, value: object, dialect: Dialect) -> DoorParameterization | None:
-        return DoorParameterization.model_validate(value) if value is not None else None
+    def process_result_value(self, value: object, dialect: Dialect) -> DoorScaling | None:
+        return _SCALING.validate_python(value) if value is not None else None

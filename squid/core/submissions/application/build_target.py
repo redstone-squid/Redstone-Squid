@@ -17,7 +17,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
 from squid.core.builds.domain.tags import IMPLICIT_RESTRICTION_KEYS, RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.form.binding import restriction_answers, spec_from_answers
+from squid.core.builds.form.binding import restriction_keys, spec_from_answers
 from squid.core.builds.models import Build
 from squid.core.errors import InvalidStateError, JSONValue, ValidationError
 from squid.core.submissions.domain.finalization import (
@@ -244,7 +244,7 @@ class ResolvedTags:
     def of_answers(cls, answers: Mapping[str, JSONValue], definitions: Mapping[str, TagDefinition]) -> Self:
         """The tags behind form answers, for a preview; answers may be incomplete."""
         return cls.resolve(
-            restriction_answers(answers),
+            restriction_keys(answers),
             _strings(answers.get("patterns")),
             definitions,
             [

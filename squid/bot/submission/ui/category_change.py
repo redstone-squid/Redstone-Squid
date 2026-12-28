@@ -8,11 +8,12 @@ import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import BUILD_CATEGORY_EMOJI
 from squid.bot.edit_controller import EditController
 from squid.bot.routes import AppRequest, AppRoutes
-from squid.bot.submission.ui.expandable_size import expansion_summary
+from squid.bot.submission.ui.expandable_size import expansion_summary, tile_summary
 from squid.core.actors import Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
 from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.door_form import TileableDoor
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
@@ -158,7 +159,7 @@ class BuildCategoryEditor(Screen[int]):
             door = base.door or DoorChanges()
             staged = Build.from_spec(base.spec(self.build))
             assert isinstance(staged, Door)
-            width, height, depth = staged.door_dimensions
+            width, height, depth = staged.pictured.door_dimensions
             fields = (
                 ui.forms.ChoiceField(
                     key="orientation",
@@ -286,15 +287,17 @@ def _tick_field(key: str, label: Text, value: int | None) -> ui.forms.IntField[L
 def _facts(build: Build) -> tuple[Text, ...]:
     details: Mapping[str, object]
     if isinstance(build, Entrance):
+        pictured = build.pictured
+        width, height, depth = pictured.door_dimensions
         details = {
             "Door type": build.spec().door_type if isinstance(build, Door) else None,
-            "Opening width": build.door_width,
-            "Opening height": build.door_height,
-            "Opening depth": build.door_depth,
-            "Opening time (gt)": build.normal_opening_time,
-            "Visible opening time (gt)": build.visible_opening_time,
-            "Closing time (gt)": build.normal_closing_time,
-            "Visible closing time (gt)": build.visible_closing_time,
+            "Opening width": width,
+            "Opening height": height,
+            "Opening depth": depth,
+            "Opening time (gt)": pictured.normal_opening_time,
+            "Visible opening time (gt)": pictured.visible_opening_time,
+            "Closing time (gt)": pictured.normal_closing_time,
+            "Visible closing time (gt)": pictured.visible_closing_time,
         }
     elif isinstance(build, Extender):
         details = {
@@ -306,7 +309,10 @@ def _facts(build: Build) -> tuple[Text, ...]:
     else:
         return ()
     lines = tuple(Text(t"{label}: {value}") for label, value in details.items() if value is not None)
-    if isinstance(build, Door) and build.parameterization is not None:
-        summary = expansion_summary(build.parameterization)
+    if isinstance(build, Door) and isinstance(build.scaling, TileableDoor) and build.scaling.tile is not None:
+        summary = tile_summary(build.scaling.tile)
+        return (*lines, tr(t"expansion-one-tile = One tile: {summary}"))
+    if isinstance(build, Door) and build.formulas is not None:
+        summary = expansion_summary(build.formulas)
         return (*lines, tr(t"expansion-other-sizes = Other sizes: {summary}"))
     return lines

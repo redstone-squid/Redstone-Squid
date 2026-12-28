@@ -95,7 +95,9 @@ async def test_contender_search_lists_each_category_membership(
             )
 
         family = door(4, None, no_slime)
-        family.parameterization = expansion_document()
+        spec = family.spec()
+        assert spec.door is not None
+        family.apply_spec(replace(spec, details=replace(spec.door, parameterization=expansion_document())))
         builds = {
             "slime": door(3, None, no_slime),
             "both": door(3, 1, no_slime, no_observers),

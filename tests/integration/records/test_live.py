@@ -12,6 +12,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -84,7 +85,7 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            parameterization=document(),
+            scaling=ExpandableDoor(document()),
             unresolved_tags=BuildUnresolvedTag.from_names(UnresolvedTags(patterns=("Spiral",))),
         )
         extender = Extender(
@@ -181,7 +182,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            parameterization=document(),
+            scaling=ExpandableDoor(document()),
             build_versions=[BuildVersion(version_id=version.id)],
             release_declaration=declared("Java 1.21.0"),
         )
@@ -211,7 +212,7 @@ async def test_width_lookup_reads_stored_families_and_fixed_exceptions_without_w
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
             orientation="Door",
-            parameterization=DoorParameterization(raw_description="not reviewed"),
+            scaling=ExpandableDoor(DoorParameterization(raw_description="not reviewed")),
             build_versions=[BuildVersion(version_id=version.id)],
             release_declaration=declared("Java 1.21.0"),
         )

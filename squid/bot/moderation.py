@@ -61,7 +61,7 @@ def issues(item: ReviewItem) -> Text:
         notes.append(tr(t"moderation-evidence = No source, link or schematic"))
     if not build.credits:
         notes.append(tr(t"moderation-credit = Missing credits"))
-    if size.volume[0] is None:
+    if build.lacks_size:
         notes.append(tr(t"moderation-size = Unknown volume"))
     if size.volume_conflict:
         reported, calculated = size.reported_volume, size.calculated_volume

@@ -16,6 +16,8 @@ from pydantic import ValidationError
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid.bot.submission.parse import format_dimensions
+from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.domain.expandable_size import (
     OPENING_AXES,
     AdjustableAxis,
@@ -35,6 +37,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
 )
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, NormalizedExpansion, PointStatus
+from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.errors import JSONValue
 from squid.core.i18n import tr
 from squid_i18n import Text, md_tr
@@ -74,12 +77,38 @@ def read_expansion(value: JSONValue) -> DoorParameterization | None:
 def expansion_summary(expansion: DoorParameterization | None) -> Text:
     """The sizes on one line, such as "Width 3 and up · Height 4"."""
     if expansion is None:
-        return tr(t"expansion-none = Built at one size")
+        return tr(t"expansion-none = No sizes given yet")
     parts = [Text(t"{_AXIS_LABELS[axis]} {_axis_text(read_axis(expansion, axis))}") for axis in _stated_axes(expansion)]
     if len(expansion.branches) > 1:
         count = len(expansion.branches)
         parts.append(tr(t"expansion-variant-count = {count} variants"))
     return Text.join(" · ", parts) if parts else tr(t"expansion-no-sizes = Source notes only")
+
+
+def tile_summary(tile: DoorMeasurements) -> Text:
+    """One tile on one line, such as "Door size 1 x 3 x 1 · Build size 3 x 5 x 2 · 24 blocks"."""
+    parts: list[Text] = []
+    for label, dimensions in (
+        (tr(t"tile-door-size = Door size"), tile.door_dimensions),
+        (tr(t"tile-build-size = Build size"), tile.size.dimensions),
+    ):
+        if any(side is not None for side in dimensions):
+            size = format_dimensions(dimensions)
+            parts.append(Text(t"{label} {size}"))
+    volume, approximate = tile.size.tile_volume
+    if volume is not None:
+        blocks = f"{'≈' if approximate else ''}{volume}"
+        parts.append(tr(t"tile-volume = {blocks} blocks"))
+    unit = TimeUnit.for_timings((tile.normal_opening_time, tile.normal_closing_time))
+    for label, ticks, approximate in (
+        (tr(t"tile-opening = Opens in"), tile.normal_opening_time, tile.normal_opening_time_approximate),
+        (tr(t"tile-closing = Closes in"), tile.normal_closing_time, tile.normal_closing_time_approximate),
+    ):
+        if ticks is not None:
+            prefix = "≈" if approximate else ""
+            time = unit.text(ticks)
+            parts.append(Text(t"{label} {prefix}{time}"))
+    return Text.join(" · ", parts)
 
 
 def review_lines(ws: AnswerWorkspace, expansion: DoorParameterization) -> list[Text]:

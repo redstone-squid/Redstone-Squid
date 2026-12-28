@@ -22,9 +22,11 @@ from squid.core.builds.application.queries import (
 )
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun
+from squid.core.builds.domain.door_form import DoorForm, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, PointStatus
+from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -156,18 +158,21 @@ class _EntranceMeasurements(BaseModel):
 
     @classmethod
     def from_build(cls, build: Entrance) -> _EntranceMeasurements:
+        return cls.from_measurements(build.pictured)
+
+    @classmethod
+    def from_measurements(cls, entrance: EntranceSpec) -> Self:
+        width, height, depth = entrance.door_dimensions
         return cls(
-            door_dimensions=PublicBuildDimensions(
-                width=build.door_width, height=build.door_height, depth=build.door_depth
-            ),
-            visible_opening_time=build.visible_opening_time,
-            visible_closing_time=build.visible_closing_time,
-            opening_reset_time=build.opening_reset_time,
-            closing_reset_time=build.closing_reset_time,
-            visible_opening_time_approximate=build.visible_opening_time_approximate,
-            visible_closing_time_approximate=build.visible_closing_time_approximate,
-            opening_reset_time_approximate=build.opening_reset_time_approximate,
-            closing_reset_time_approximate=build.closing_reset_time_approximate,
+            door_dimensions=PublicBuildDimensions(width=width, height=height, depth=depth),
+            visible_opening_time=entrance.visible_opening_time,
+            visible_closing_time=entrance.visible_closing_time,
+            opening_reset_time=entrance.opening_reset_time,
+            closing_reset_time=entrance.closing_reset_time,
+            visible_opening_time_approximate=entrance.visible_opening_time_approximate,
+            visible_closing_time_approximate=entrance.visible_closing_time_approximate,
+            opening_reset_time_approximate=entrance.opening_reset_time_approximate,
+            closing_reset_time_approximate=entrance.closing_reset_time_approximate,
         )
 
 
@@ -175,11 +180,63 @@ class EntranceDetails(_EntranceMeasurements):
     category: Literal["Entrance"] = "Entrance"
 
 
+class FixedForm(BaseModel):
+    """The door is one size, and the build's measurements are its own."""
+
+    kind: Literal["fixed"] = "fixed"
+
+
+class ExpandableForm(BaseModel):
+    """The door can be built at many sizes, and the build's measurements are those of one example."""
+
+    kind: Literal["expandable"] = "expandable"
+    formulas: DoorParameterization | None
+    """Null when nobody has said how the door expands."""
+
+
+class DoorTile(_EntranceMeasurements):
+    """One tile's opening, outer size and timings."""
+
+    opening_time: int | None
+    closing_time: int | None
+    opening_time_approximate: bool
+    closing_time_approximate: bool
+    dimensions: PublicBuildDimensions
+    volume: int | None
+    volume_approximate: bool
+
+    @classmethod
+    def from_tile(cls, tile: DoorMeasurements) -> Self:
+        width, height, depth = tile.size.dimensions
+        volume, approximate = tile.size.tile_volume
+        return cls(
+            **_EntranceMeasurements.from_measurements(tile).model_dump(),
+            opening_time=tile.normal_opening_time,
+            closing_time=tile.normal_closing_time,
+            opening_time_approximate=tile.normal_opening_time_approximate,
+            closing_time_approximate=tile.normal_closing_time_approximate,
+            dimensions=PublicBuildDimensions(width=width, height=height, depth=depth),
+            volume=volume,
+            volume_approximate=approximate,
+        )
+
+
+class TileableForm(BaseModel):
+    """The door is copies of one tile, and the build's measurements are those of one example."""
+
+    kind: Literal["tileable"] = "tileable"
+    tile: DoorTile | None
+    """Null until someone measures one tile."""
+
+
+type DoorFormDetails = Annotated[FixedForm | ExpandableForm | TileableForm, Field(discriminator="kind")]
+
+
 class DoorDetails(_EntranceMeasurements):
-    """Patterns and expansion data specific to doors."""
+    """Facts owned by doors. `form` says whether the measurements are the door's own or an example's."""
 
     category: Literal["Door"] = "Door"
-    parameterization: DoorParameterization | None = None
+    form: DoorFormDetails
     orientation: str | None
     patterns: list[str]
 
@@ -270,19 +327,28 @@ type BuildDetails = Annotated[
 ]
 
 
+def _door_form(form: DoorForm) -> DoorFormDetails:
+    match form:
+        case FixedDoor():
+            return FixedForm()
+        case TileableDoor(tile=tile):
+            return TileableForm(tile=DoorTile.from_tile(tile) if tile is not None else None)
+        case ExpandableDoor(formulas=formulas):
+            if formulas is not None:
+                branches = tuple(
+                    branch.model_copy(update={"build_dimensions": branch.reported_build_dimensions()})
+                    for branch in formulas.branches
+                )
+                formulas = formulas.model_copy(update={"branches": branches})
+            return ExpandableForm(formulas=formulas)
+
+
 def _details(build: Build) -> BuildDetails:
     """Project the category-specific facts, keyed by the build's own category."""
     match build:
         case Door():
-            parameterization = build.parameterization
-            if parameterization is not None:
-                branches = tuple(
-                    branch.model_copy(update={"build_dimensions": branch.reported_build_dimensions()})
-                    for branch in parameterization.branches
-                )
-                parameterization = parameterization.model_copy(update={"branches": branches})
             return DoorDetails(
-                parameterization=parameterization,
+                form=_door_form(build.form),
                 orientation=build.orientation,
                 patterns=list(build.patterns),
                 **_EntranceMeasurements.from_build(build).model_dump(),

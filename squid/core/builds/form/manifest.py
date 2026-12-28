@@ -18,6 +18,7 @@ from dataclasses import replace
 from functools import lru_cache
 from typing import Final
 
+from squid.core.builds.domain.door_form import DoorKind
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.fields import (
@@ -51,7 +52,7 @@ LOCATION_FIELDS = frozenset({"server_ip", "coordinates", "command_to_get_to_buil
 
 CURRENT_SUBMISSION_PROTOCOL = 1
 CURRENT_SUBMISSION_SCHEMA = "build_submission.v1"
-CURRENT_SUBMISSION_SCHEMA_REVISION = 29
+CURRENT_SUBMISSION_SCHEMA_REVISION = 30
 EDIT_SCHEMA = f"{CURRENT_SUBMISSION_SCHEMA}.edit"
 
 
@@ -556,6 +557,24 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
             ChoiceOption("trapdoor", localize(tr(t"submissions-application-forms-trapdoor = Trapdoor"))),
         ),
     )
+    form = FormField(
+        id="door_form",
+        label=localize(tr(t"submissions-door-form = Sizes")),
+        help_text=localize(
+            tr(
+                t"submissions-door-form-help = "
+                t"An expandable door gets bigger by adding layers. "
+                t"A tileable door is separate copies side by side, each with its own input."
+            )
+        ),
+        control=ControlKind.CHOICE,
+        value_kind=ValueKind.STRING,
+        options=(
+            ChoiceOption(DoorKind.FIXED, localize(tr(t"submissions-door-form-fixed = One size"))),
+            ChoiceOption(DoorKind.EXPANDABLE, localize(tr(t"submissions-door-form-expandable = Expandable"))),
+            ChoiceOption(DoorKind.TILEABLE, localize(tr(t"submissions-door-form-tileable = Tileable"))),
+        ),
+    )
     expansion = FormField(
         id="door_expansion",
         label=localize(tr(t"submissions-door-expansion = Other sizes")),
@@ -568,6 +587,7 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
         control=ControlKind.DOOR_EXPANSION,
         value_kind=ValueKind.DOOR_EXPANSION,
         required_capability="door_expansion",
+        visible_when=VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorKind.EXPANDABLE.value),
     )
     return CategoryForm(
         code="door",
@@ -576,13 +596,47 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
             FormSection(
                 id=DOOR_GEOMETRY_SECTION_ID,
                 title=localize(tr(t"submissions-door-type-opening = Door type and size")),
-                fields=(door_type, *_opening_fields(localize, door=True), expansion),
+                fields=(door_type, *_opening_fields(localize, door=True), form, expansion),
+            ),
+            FormSection(
+                id="door_tile",
+                title=localize(tr(t"submissions-door-tile = One tile")),
+                fields=_tile_fields(localize),
             ),
             _pattern_section(localize),
             _entrance_timing_section(localize),
         ),
-        section_order=(DOOR_GEOMETRY_SECTION_ID, "build_size", "door_timing", *_SECTIONS_AFTER_BUILD),
+        section_order=(DOOR_GEOMETRY_SECTION_ID, "door_tile", "build_size", "door_timing", *_SECTIONS_AFTER_BUILD),
     )
+
+
+def _tile_fields(localize: Callable[[Text], str]) -> tuple[FormField, ...]:
+    """One tile's opening, outer size and speed. The other door fields describe the door in the schematic."""
+    fields = (
+        *(
+            _integer_field(field_id, label, localize, required=False, maximum=512)
+            for field_id, label in (
+                ("tile_opening_width", tr(t"submissions-tile-opening-width = Door width of one tile")),
+                ("tile_opening_height", tr(t"submissions-tile-opening-height = Door height of one tile")),
+                ("tile_opening_depth", tr(t"submissions-tile-opening-depth = Door depth of one tile")),
+                ("tile_width", tr(t"submissions-tile-width = Build width of one tile")),
+                ("tile_height", tr(t"submissions-tile-height = Build height of one tile")),
+                ("tile_depth", tr(t"submissions-tile-depth = Build depth of one tile")),
+            )
+        ),
+        FormField(
+            id="tile_volume",
+            label=localize(tr(t"submissions-tile-volume = Volume of one tile")),
+            help_text=localize(tr(t"submissions-tile-volume-help = Only if it isn't width times height times depth.")),
+            control=ControlKind.NUMBER,
+            value_kind=ValueKind.INTEGER,
+            constraints=FieldConstraints(minimum=1, maximum=MAX_REPORTED_VOLUME),
+        ),
+        _duration_field("tile_opening_time", tr(t"submissions-tile-opening-time = Opening time of one tile"), localize),
+        _duration_field("tile_closing_time", tr(t"submissions-tile-closing-time = Closing time of one tile"), localize),
+    )
+    tileable = VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorKind.TILEABLE.value)
+    return tuple(replace(field, visible_when=tileable) for field in fields)
 
 
 def _entrance_timing_section(localize: Callable[[Text], str]) -> FormSection:

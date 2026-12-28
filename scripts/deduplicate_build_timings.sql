@@ -49,7 +49,7 @@ WITH lines AS (
     LEFT JOIN public.doors AS d ON d.build_id = b.id
     CROSS JOIN LATERAL string_to_table(b.description, E'\n') WITH ORDINALITY AS lines(line, position)
     CROSS JOIN LATERAL (SELECT regexp_match(line, '^[[:blank:]]*(opening|closing):', 'i') AS label) AS labels
-    WHERE b.submission_status = 1 AND d.parameterization IS NULL
+    WHERE b.submission_status = 1 AND d.scaling IS NULL
       AND b.description ~* '(^|\n)(opening|closing):'
       AND b.description !~ '(^|\n)[[:blank:]]*(```|~~~)'
       AND (nullif(:'only_id', '') IS NULL OR b.id = nullif(:'only_id', '')::bigint)

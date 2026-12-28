@@ -107,7 +107,7 @@ class PostgresModeration:
             Queue.INCOMPLETE: published
             & or_(
                 no_evidence,
-                Build.catalogue_volume_order().is_(None),
+                Build.lacks_size_expression(),
                 Build.ai_generated.is_(True),
                 ~select(BuildCredit.id).where(BuildCredit.build_id == Build.id).exists(),
             ),

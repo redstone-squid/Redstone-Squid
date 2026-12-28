@@ -347,4 +347,4 @@ async def test_expansion_survives_finalization_payload_and_build_preparation() -
     assert decoded == submission
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)
     assert isinstance(build, Door)
-    assert build.parameterization == document
+    assert build.formulas == document

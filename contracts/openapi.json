@@ -69956,6 +69956,80 @@
         ],
         "title": "BuildSearchResult"
       },
+      "BuildSize": {
+        "properties": {
+          "dimensions": {
+            "prefixItems": [
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array",
+            "default": [
+              null,
+              null,
+              null
+            ]
+          },
+          "dimensions_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "reported_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reported_volume_approximate": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "BuildSize",
+        "default": {
+          "dimensions": [
+            null,
+            null,
+            null
+          ],
+          "dimensions_approximate": false,
+          "reported_volume_approximate": false
+        }
+      },
       "BuildSpan": {
         "properties": {
           "record_id": {
@@ -71524,6 +71598,16 @@
             "oneOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "door_form": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorKind"
               },
               {
                 "type": "null"
@@ -73651,6 +73735,16 @@
                 "type": "null"
               }
             ]
+          },
+          "tile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorMeasurements"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -73723,13 +73817,16 @@
             "const": "Door",
             "default": "Door"
           },
-          "parameterization": {
+          "form": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorParameterization"
+                "$ref": "#/components/schemas/FixedForm"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ExpandableForm"
+              },
+              {
+                "$ref": "#/components/schemas/TileableForm"
               }
             ]
           },
@@ -73753,6 +73850,7 @@
         "type": "object",
         "required": [
           "door_dimensions",
+          "form",
           "orientation",
           "patterns",
           "visible_closing_time",
@@ -73925,6 +74023,15 @@
         ],
         "title": "DoorHolderPeriod"
       },
+      "DoorKind": {
+        "type": "string",
+        "enum": [
+          "fixed",
+          "expandable",
+          "tileable"
+        ],
+        "title": "DoorKind"
+      },
       "DoorLineAnalysis": {
         "properties": {
           "analysis": {
@@ -73943,6 +74050,140 @@
           "configurations"
         ],
         "title": "DoorLineAnalysis"
+      },
+      "DoorMeasurements": {
+        "properties": {
+          "door_dimensions": {
+            "prefixItems": [
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array",
+            "default": [
+              null,
+              null,
+              null
+            ]
+          },
+          "normal_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normal_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normal_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "normal_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "size": {
+            "$ref": "#/components/schemas/BuildSize"
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "DoorMeasurements"
       },
       "DoorOpeningSize": {
         "properties": {
@@ -74726,11 +74967,140 @@
                 "type": "null"
               }
             ]
+          },
+          "tile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorMeasurements"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [],
         "title": "DoorSpec"
+      },
+      "DoorTile": {
+        "properties": {
+          "door_dimensions": {
+            "$ref": "#/components/schemas/PublicBuildDimensions"
+          },
+          "visible_opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_reset_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visible_opening_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "visible_closing_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "closing_reset_time_approximate": {
+            "type": "boolean",
+            "default": false
+          },
+          "opening_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closing_time": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_time_approximate": {
+            "type": "boolean"
+          },
+          "closing_time_approximate": {
+            "type": "boolean"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/PublicBuildDimensions"
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume_approximate": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "closing_time",
+          "closing_time_approximate",
+          "dimensions",
+          "door_dimensions",
+          "opening_time",
+          "opening_time_approximate",
+          "visible_closing_time",
+          "visible_opening_time",
+          "volume",
+          "volume_approximate"
+        ],
+        "title": "DoorTile"
       },
       "DoorWinningRegion": {
         "properties": {
@@ -76362,6 +76732,30 @@
         ],
         "title": "EventKind"
       },
+      "ExpandableForm": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "expandable",
+            "default": "expandable"
+          },
+          "formulas": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorParameterization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "formulas"
+        ],
+        "title": "ExpandableForm"
+      },
       "ExpansionBranch": {
         "properties": {
           "label": {
@@ -77420,6 +77814,18 @@
         ],
         "title": "FinalizationJobStatus",
         "description": "Durable state of one source-draft finalization job."
+      },
+      "FixedForm": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "fixed",
+            "default": "fixed"
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "FixedForm"
       },
       "FormFieldResponse": {
         "properties": {
@@ -92156,6 +92562,30 @@
         "type": "object",
         "required": [],
         "title": "TakeDown"
+      },
+      "TileableForm": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "tileable",
+            "default": "tileable"
+          },
+          "tile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DoorTile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "tile"
+        ],
+        "title": "TileableForm"
       },
       "TimelineEntry": {
         "properties": {

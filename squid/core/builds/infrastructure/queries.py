@@ -63,6 +63,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.credits import NO_ONE_KINDS
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
@@ -126,7 +127,7 @@ def _catalogue_listing() -> Select[*tuple[Any, ...]]:
             .scalar_subquery()
             .label("unresolved"),
             Door.orientation.label("door_orientation"),
-            Door.parameterization.label("door_expansion"),
+            Door.scaling.label("door_scaling"),
             Entrance.door_width,
             Entrance.door_height,
             Entrance.door_depth,
@@ -163,7 +164,7 @@ def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment
     if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
         fields.update(door_width=row["door_width"], door_height=row["door_height"], door_depth=row["door_depth"])
     if category is BuildCategory.DOOR:
-        return Door(**fields, orientation=row["door_orientation"], parameterization=row["door_expansion"])
+        return Door(**fields, orientation=row["door_orientation"], scaling=row["door_scaling"])
     if category is BuildCategory.EXTENDER:
         return Extender(**fields, orientation=row["extender_orientation"], extension_length=row["extension_length"])
     return BUILD_CLASS_BY_CATEGORY[category](**fields)
@@ -333,8 +334,7 @@ class PostgresBuildQueries:
             )
         )
         competing = rows.mappings().all()
-        # An expandable door's own measurements are those of one example size.
-        timed = [row for row in competing if row["time"] is not None and row["door_expansion"] is None]
+        timed = [row for row in competing if row["time"] is not None]
         assignments = await self._catalogue_tags([row["id"] for row in timed], titles_only=True)
         builds = []
         for row in timed:
@@ -361,12 +361,13 @@ class PostgresBuildQueries:
             return filters
         width, height, depth = opening
         rows = await self._active_session().execute(
-            select(Door.id, Door.orientation, Door.parameterization).where(Door.parameterization.is_not(None))
+            select(Door.id, Door.orientation, Door.scaling).where(Door.scaling.is_not(None))
         )
         families = []
-        for build_id, orientation, parameterization in rows:
-            assert parameterization is not None
-            expansion = NormalizedExpansion.from_source(parameterization)
+        for build_id, orientation, scaling in rows:
+            if not isinstance(scaling, ExpandableDoor) or scaling.formulas is None:
+                continue
+            expansion = NormalizedExpansion.from_source(scaling.formulas)
             flipped = orientation in FLIPPABLE_ORIENTATIONS and expansion.evaluate((height, width, depth)).competes
             if flipped or expansion.evaluate(opening).competes:
                 families.append(build_id)

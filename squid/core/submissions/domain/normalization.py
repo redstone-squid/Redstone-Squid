@@ -7,7 +7,7 @@ from uuid import UUID
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.form import SubmissionOrigin
-from squid.core.builds.form.binding import restriction_answers, spec_from_answers
+from squid.core.builds.form.binding import restriction_keys, spec_from_answers
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.sponsors import PublicSponsor
 from squid.core.submissions.domain import DraftSnapshot
@@ -61,7 +61,7 @@ def normalize_submission(
         schema_revision=draft.schema_revision,
         spec=spec,
         tags=SubmissionTags(
-            restriction_keys=restriction_answers(answers),
+            restriction_keys=restriction_keys(answers),
             restriction_proposals=_string_tuple(answers, "restriction_proposals"),
             showcase_tags=_showcase_tags(answers),
             new_community_tags=CommunityTag.read(answers.get("new_community_tags", [])),

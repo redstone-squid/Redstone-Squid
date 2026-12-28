@@ -110,17 +110,48 @@
         value: timing(item.value, unit, item.approximate),
       }));
   });
-  const parameterization = $derived(
-    "parameterization" in details ? details.parameterization : null,
-  );
-  const branches = $derived(parameterization?.branches ?? []);
+  const form = $derived("form" in details ? details.form : null);
+  // Any other door's own numbers are those of one example.
+  const sample = $derived(form !== null && form.kind !== "fixed");
+  const formulas = $derived(form?.kind === "expandable" ? form.formulas : null);
+  const branches = $derived(formulas?.branches ?? []);
+  const tile = $derived(form?.kind === "tileable" ? form.tile : null);
+  const tileFacts = $derived.by(() => {
+    if (tile === null) return [];
+    const unit = timeUnit([tile.opening_time, tile.closing_time]);
+    const sized = (size: typeof tile.dimensions) =>
+      Object.values(size).some((axis) => axis !== null) ? buildSize(size) : null;
+    return [
+      { label: m.buildDoorSize(), value: sized(tile.door_dimensions) },
+      { label: m.buildDimensions(), value: sized(tile.dimensions) },
+      {
+        label: m.catalogueVolume(),
+        value:
+          tile.volume === null ? null : measurement(String(tile.volume), tile.volume_approximate),
+      },
+      {
+        label: m.buildOpening(),
+        value:
+          tile.opening_time === null
+            ? null
+            : timing(tile.opening_time, unit, tile.opening_time_approximate),
+      },
+      {
+        label: m.buildClosing(),
+        value:
+          tile.closing_time === null
+            ? null
+            : timing(tile.closing_time, unit, tile.closing_time_approximate),
+      },
+    ].flatMap(({ label, value }) => (value === null ? [] : [{ label, value }]));
+  });
   const volume = $derived(catalogueVolume(build));
   const calculatedVolume = $derived(buildVolume(build.dimensions));
   const dimensions = $derived(
     Object.values(build.dimensions).some((axis) => axis !== null)
       ? {
           key: "dimensions",
-          label: parameterization ? m.buildSampleDimensions() : m.buildDimensions(),
+          label: sample ? m.buildSampleDimensions() : m.buildDimensions(),
           value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
         }
       : null,
@@ -139,7 +170,7 @@
         : [
             {
               key: "volume",
-              label: parameterization ? m.buildSampleVolume() : m.catalogueVolume(),
+              label: sample ? m.buildSampleVolume() : m.catalogueVolume(),
               value: volume,
             },
           ]),
@@ -179,6 +210,12 @@
     {#if headline.length > 0}
       <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
     {/if}
+    {#if tileFacts.length > 0}
+      <Layout pattern="stack" gap="xs">
+        <Text weight="semibold">{m.buildTile()}</Text>
+        <StatGroup layout="inline" items={tileFacts} />
+      </Layout>
+    {/if}
     {#each branches as branch, index (index)}
       {@const opening = openingFormula(branch)}
       {#if opening !== null || branch.build_dimensions != null || branch.volume != null}
@@ -204,10 +241,10 @@
         </Layout>
       {/if}
     {/each}
-    {#if parameterization?.raw_description}
-      <Text size="sm" class="whitespace-pre-line">{parameterization.raw_description}</Text>
+    {#if formulas?.raw_description}
+      <Text size="sm" class="whitespace-pre-line">{formulas.raw_description}</Text>
     {/if}
-    {#each parameterization?.parameters ?? [] as parameter (parameter.name)}
+    {#each formulas?.parameters ?? [] as parameter (parameter.name)}
       {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
     {/each}
     {#if build.description}

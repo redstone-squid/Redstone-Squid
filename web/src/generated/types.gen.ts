@@ -583,6 +583,20 @@ export type BuildSearchResult = {
 };
 
 /**
+ * BuildSize
+ */
+export type BuildSize = {
+    dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    dimensions_approximate?: boolean;
+    reported_volume?: number | null;
+    reported_volume_approximate?: boolean;
+};
+
+/**
  * BuildSpan
  */
 export type BuildSpan = {
@@ -953,6 +967,7 @@ export type ChoiceOptionResponse = {
     description?: string | null;
     build_count?: number | null;
     restriction_type?: string | null;
+    door_form?: DoorKind | null;
     applies_to?: Array<string>;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
@@ -1618,6 +1633,7 @@ export type DoorChanges = {
     closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
+    tile?: DoorMeasurements | null;
 };
 
 /**
@@ -1634,7 +1650,7 @@ export type DoorDetails = {
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
     category?: 'Door';
-    parameterization?: DoorParameterization | null;
+    form: FixedForm | ExpandableForm | TileableForm;
     orientation: string | null;
     patterns: Array<string>;
 };
@@ -1688,11 +1704,40 @@ export type DoorHolderPeriod = {
 };
 
 /**
+ * DoorKind
+ */
+export type DoorKind = 'fixed' | 'expandable' | 'tileable';
+
+/**
  * DoorLineAnalysis
  */
 export type DoorLineAnalysis = {
     analysis: SmallestRegionAnalysis;
     configurations: Array<DoorRegionConfiguration>;
+};
+
+/**
+ * DoorMeasurements
+ */
+export type DoorMeasurements = {
+    door_dimensions?: [
+        number | null,
+        number | null,
+        number | null
+    ];
+    normal_opening_time?: number | null;
+    normal_closing_time?: number | null;
+    visible_opening_time?: number | null;
+    visible_closing_time?: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
+    normal_opening_time_approximate?: boolean;
+    normal_closing_time_approximate?: boolean;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
+    size?: BuildSize;
 };
 
 /**
@@ -1878,6 +1923,29 @@ export type DoorSpec = {
     closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
     parameterization?: DoorParameterization | null;
+    tile?: DoorMeasurements | null;
+};
+
+/**
+ * DoorTile
+ */
+export type DoorTile = {
+    door_dimensions: PublicBuildDimensions;
+    visible_opening_time: number | null;
+    visible_closing_time: number | null;
+    opening_reset_time?: number | null;
+    closing_reset_time?: number | null;
+    visible_opening_time_approximate?: boolean;
+    visible_closing_time_approximate?: boolean;
+    opening_reset_time_approximate?: boolean;
+    closing_reset_time_approximate?: boolean;
+    opening_time: number | null;
+    closing_time: number | null;
+    opening_time_approximate: boolean;
+    closing_time_approximate: boolean;
+    dimensions: PublicBuildDimensions;
+    volume: number | null;
+    volume_approximate: boolean;
 };
 
 /**
@@ -2342,6 +2410,14 @@ export type ErrorReportSummary = {
 export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'reopened';
 
 /**
+ * ExpandableForm
+ */
+export type ExpandableForm = {
+    kind?: 'expandable';
+    formulas: DoorParameterization | null;
+};
+
+/**
  * ExpansionBranch
  */
 export type ExpansionBranch = {
@@ -2593,6 +2669,13 @@ export type FieldUnit = 'blocks' | 'game_ticks';
  * Durable state of one source-draft finalization job.
  */
 export type FinalizationJobStatus = 'pending' | 'claimed' | 'needs_attention' | 'completed' | 'dead';
+
+/**
+ * FixedForm
+ */
+export type FixedForm = {
+    kind?: 'fixed';
+};
 
 /**
  * FormFieldResponse
@@ -6580,6 +6663,14 @@ export type TagViewer = {
 export type TakeDown = {
     reasons?: Array<ReasonChoice>;
     message?: string | null;
+};
+
+/**
+ * TileableForm
+ */
+export type TileableForm = {
+    kind?: 'tileable';
+    tile: DoorTile | null;
 };
 
 /**

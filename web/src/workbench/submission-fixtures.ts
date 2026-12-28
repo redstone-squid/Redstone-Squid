@@ -619,6 +619,7 @@ export function doorManifest(locale: Locale): FormManifestResponse {
         label: m.storyDoorCategory(locale),
         section_order: [
           "door_geometry",
+          "door_tile",
           "build_size",
           "door_timing",
           "versions",
@@ -645,10 +646,38 @@ export function doorManifest(locale: Locale): FormManifestResponse {
               field("patterns", m.tagsPatterns(locale), "multi_choice", {
                 option_source: "approved_patterns",
               }),
+              field("door_form", m.storyDraftDoorForm(locale), "choice", {
+                options: [
+                  { value: "fixed", label: m.storyDraftOneSize(locale), value_type: null },
+                  { value: "expandable", label: m.storyDraftExpandable(locale), value_type: null },
+                  { value: "tileable", label: m.storyDraftTileable(locale), value_type: null },
+                ],
+              }),
               field("door_expansion", m.storyDraftExpansion(locale), "door_expansion", {
+                visible_when: { field_id: "door_form", operator: "equals", value: "expandable" },
                 help_text: m.storyDraftExpansionHelp(locale),
               }),
             ],
+          },
+          {
+            id: "door_tile",
+            title: m.buildTile(locale),
+            fields: [
+              blocks("tile_opening_width", m.storyDraftOpeningWidth(locale), false),
+              blocks("tile_opening_height", m.storyDraftOpeningHeight(locale), false),
+              blocks("tile_width", m.storyDraftBuildWidth(locale), false),
+              blocks("tile_height", m.storyDraftBuildHeight(locale), false),
+              blocks("tile_depth", m.storyDraftBuildDepth(locale), false),
+              blocks("tile_volume", m.catalogueVolume(locale), false),
+              timing("tile_opening_time", m.storyOpeningTime(locale), false),
+            ].map((item) => ({
+              ...item,
+              visible_when: {
+                field_id: "door_form",
+                operator: "equals" as const,
+                value: "tileable",
+              },
+            })),
           },
           {
             id: "door_timing",
@@ -676,7 +705,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
     viewer: { role: "owner", can_edit: true, can_discard: true },
     id: "story-draft",
     schema_id: "squid.build-submission",
-    schema_revision: 29,
+    schema_revision: 30,
     category: "door",
     revision: 3,
     status: "editing",
@@ -684,6 +713,7 @@ function storedDraft(overrides: Partial<StoredDraftResponse> = {}): StoredDraftR
       credits: [{ name: "CircuitSage", role: "creator" }],
       opening_width: 2,
       opening_height: 2,
+      door_form: "expandable",
       door_expansion: {
         parameters: [
           {
@@ -766,15 +796,16 @@ export function doorOptions(locale: Locale) {
         value_type: null,
       },
       ...[
-        ["expandable", m.draftScalingExpandable(locale)],
+        ["expandable", m.storyDraftExpandable(locale)],
         ["infinitely_expandable", m.storyDraftInfinite(locale)],
         ["finitely_expandable", m.storyDraftFinite(locale)],
-        ["tileable", m.draftScalingTileable(locale)],
+        ["tileable", m.storyDraftTileable(locale)],
         ["full_tileable", m.storyDraftFullTileable(locale)],
         ["semi_tileable", m.storyDraftSemiTileable(locale)],
       ].map(([value = "", label = ""]) => ({
         value,
         label,
+        door_form: value.endsWith("expandable") ? ("expandable" as const) : ("tileable" as const),
         restriction_type: "wiring-placement",
         applies_to: ["door"],
         value_type: null,

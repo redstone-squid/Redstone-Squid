@@ -9,6 +9,7 @@
   import DraftSharing from "./DraftSharing.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import { partition } from "es-toolkit";
   import Dimensions from "./Dimensions.svelte";
   import { onMount, tick, untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -66,10 +67,9 @@
   import { compatibilityConflicts, validateDraft } from "./draft-validation";
   import { EditChanges } from "./edit-changes.svelte";
   import type { EditTarget } from "./edit-target";
-  import type { Opening } from "./expansion";
+  import { OPENING_AXES, readAxis, readExpansion, type Opening } from "./expansion";
   import { publicLookups } from "./public-lookups";
   import { SchematicSuggestions } from "./schematic-suggestions.svelte";
-  import { RestrictionTags } from "./scaling";
   import { DraftSync, draftTransport, type DraftSnapshot, type SyncStatus } from "./draft-sync";
 
   /**
@@ -255,23 +255,31 @@
     }) as Opening,
   );
   const restrictions = form.field("restrictions");
-  const tags = $derived(
-    new RestrictionTags(
-      readStrings(values.restrictions),
-      form.field("door_expansion") !== undefined,
-    ),
-  );
+  /** The restrictions the question about a door's sizes sets, which the picker leaves out. */
+  const tiers =
+    restrictions && form.field("door_form")
+      ? form.options(restrictions).filter((option) => option.door_form != null)
+      : [];
+  const isTier = (tag: string) => tiers.some((option) => option.value === tag);
+  const [tierTags, pickedTags] = $derived(partition(readStrings(values.restrictions), isTier));
   const lookups = publicLookups(api, opened.draft.source_build_id);
   const expansion = {
     get measured() {
       return measured;
     },
-    get tags() {
-      return tags.all;
+    get unbounded() {
+      const document = readExpansion(values.door_expansion);
+      return OPENING_AXES.some((axis) => {
+        const size = readAxis(document, axis);
+        return size.kind === "adjustable" && size.maximum_kind === "unbounded";
+      });
     },
-    options: restrictions ? form.options(restrictions) : [],
-    onscaling: (next: string[]) => {
-      if (restrictions) answers.edit(restrictions, tags.withScaling(next), "now");
+    tiers,
+    get tags() {
+      return tierTags;
+    },
+    ontags: (next: string[]) => {
+      if (restrictions) answers.edit(restrictions, [...pickedTags, ...next], "now");
     },
     review: lookups.reviewExpansion,
   };
@@ -673,14 +681,9 @@
           <Section id={cardAnchor(card.id)} title={card.title} panel>
             <Layout pattern="stack">
               {@render fieldRows(card.first)}
-              {#if card.size.length}
-                <Dimensions
-                  fields={card.size}
-                  category={draft.category}
-                  {values}
-                  cell={fieldCell}
-                />
-              {/if}
+              {#each card.sizes as fields (fields[0]?.id)}
+                <Dimensions {fields} category={draft.category} {values} cell={fieldCell} />
+              {/each}
               {@render fieldRows(card.after)}
               <DraftTimings
                 rows={card.timings}
@@ -750,14 +753,12 @@
           {axis}
           {calculated}
           measured={suggestions.filled(field)}
-          value={restricts ? tags.picked : answers.value(field)}
-          choices={answers
-            .available(field)
-            .filter((option) => !restricts || tags.offers(option.value))}
+          value={restricts ? pickedTags : answers.value(field)}
+          choices={answers.available(field).filter((option) => !restricts || !isTier(option.value))}
           error={fieldError(field)}
           disabled={readonly}
           onedit={(value, when) =>
-            answers.edit(field, restricts ? tags.withPicked(readStrings(value)) : value, when)}
+            answers.edit(field, restricts ? [...tierTags, ...readStrings(value)] : value, when)}
           onerror={(message) => answers.reject(field, message)}
           approximate={approximate(field)}
           proposals={proposals(field)}

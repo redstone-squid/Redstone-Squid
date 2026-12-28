@@ -15,6 +15,7 @@ from mcstatus import JavaServer
 
 from squid.config import CompatibilityServerPreset
 from squid.core.builds.domain.compatibility import CompatibilityChoice
+from squid.core.builds.domain.door_form import DoorKind
 from squid.core.builds.form import ChoiceOption
 from squid.core.cache import TtlCache
 from squid.core.option_revision import content_revision
@@ -80,6 +81,7 @@ class SuggestionFormOptionCatalog(FormOptionCatalog):
                 build_count=item.build_count,
                 restriction_type=item.restriction_type,
                 applies_to=item.applies_to,
+                door_form=DoorKind.from_tag(item.value),
             )
             for rank, item in enumerate(result.items)
         )

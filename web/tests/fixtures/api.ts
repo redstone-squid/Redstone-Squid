@@ -195,6 +195,7 @@ const detail: BuildDetail = {
   ],
   details: {
     category: "Door",
+    form: { kind: "fixed" },
     door_dimensions: { width: 5, height: 5, depth: 1 },
     orientation: "Door",
     patterns: ["Flush", "Full seamless"],

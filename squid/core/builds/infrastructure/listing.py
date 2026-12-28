@@ -143,8 +143,6 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         if filters.door_opening.exact is None:
             matches = fixed.exists()
         else:
-            # As in record categories, a family's stored size is only a sample of the sizes it builds.
-            fixed = fixed.where(Door.parameterization.is_(None))
             matches = or_(fixed.exists(), Build.id.in_(filters.door_families))
         statement = statement.where(Build.category.in_((BuildCategory.DOOR, BuildCategory.ENTRANCE)), matches)
     assigned = (

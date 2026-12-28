@@ -38,7 +38,7 @@ async def queue_reviews(path: Path, execute: bool) -> None:
             rows = await connection.fetch(
                 """
                 SELECT b.id, b.revision, b.width, b.height, b.depth, b.reported_volume,
-                       b.reported_volume_approximate, b.description, d.parameterization IS NOT NULL AS has_expansion
+                       b.reported_volume_approximate, b.description, jsonb_typeof(d.scaling -> 'formulas') = 'object' AS has_expansion
                 FROM public.builds AS b LEFT JOIN public.doors AS d ON d.build_id = b.id
                 WHERE b.id = ANY($1::bigint[]) AND b.submission_status = 1
                 ORDER BY b.id

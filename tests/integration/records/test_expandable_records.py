@@ -12,7 +12,9 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, UserActor, WorkerActor
 from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningFilter
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
+from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application.services import PermissionService
@@ -48,13 +50,12 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            parameterization=expansion.model_copy(update={"branches": (branch,)}),
-            door_width=99,
-            door_height=3,
-            width=1,
-            height=1,
-            depth=1,
-            normal_opening_time=0,
+            scaling=ExpandableDoor(
+                expansion.model_copy(update={"branches": (branch,)}),
+                DoorMeasurements(
+                    door_dimensions=(99, 3, None), size=BuildSize(dimensions=(1, 1, 1)), normal_opening_time=0
+                ),
+            ),
             completion_at=Instant(datetime(2000, 1, 1, tzinfo=UTC)),
         )
         fixed = Door(
@@ -180,10 +181,12 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     async with build_edit_session(sessions) as session:
         family = await session.get(Door, family_id)
         assert family is not None
-        family.parameterization = document().model_copy(
-            update={
-                "branches": (document().branches[0].model_copy(update={"volume": "100n"}),),
-            }
+        family.scaling = ExpandableDoor(
+            document().model_copy(
+                update={
+                    "branches": (document().branches[0].model_copy(update={"volume": "100n"}),),
+                }
+            )
         )
     async with factory() as uow:
         assert await uow.record_queries.get_title_result(smallest.title_id, "all_time") == result
@@ -228,7 +231,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     async with build_edit_session(sessions) as session:
         family = await session.get(Door, family_id)
         assert family is not None
-        family.parameterization = None
+        family.scaling = None
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     span = await records.span(link.record_id)
     assert span is not None

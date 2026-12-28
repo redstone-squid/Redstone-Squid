@@ -4,6 +4,7 @@ from pydantic import ValidationError
 from squid.core.builds.application.edit_schema import BuildChanges
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
@@ -46,21 +47,20 @@ def test_stored_spec_and_built_door_keep_expansion() -> None:
     spec = BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document))
     build = Build.from_spec(BuildSpec.from_json(spec.to_json()))
     assert isinstance(build, Door)
-    assert build.parameterization == document
-    assert build.door_dimensions == (None, None, None)
+    assert build.form == ExpandableDoor(document)
 
 
 def test_expansion_edits_support_omission_replacement_and_clear() -> None:
     document = expansion_document()
-    build = Door(parameterization=document)
+    build = Door(scaling=ExpandableDoor(document))
     build.apply_spec(BuildState.of(build).edited({}).spec)
-    assert build.parameterization == document
+    assert build.formulas == document
     changes = BuildChanges.model_validate({"details": {"parameterization": document.model_dump(mode="json")}})
     build.apply_spec(BuildState.of(Door()).edited(changes.document()).spec)
-    assert build.parameterization == document
+    assert build.formulas == document
     cleared = BuildChanges.model_validate({"details": {"parameterization": None}})
     build.apply_spec(BuildState.of(build).edited(cleared.document()).spec)
-    assert build.parameterization is None
+    assert build.formulas is None
     with pytest.raises(SquidValidationError):
         BuildState.of(OtherBuild()).edited(changes.document())
 

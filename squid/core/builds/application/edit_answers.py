@@ -28,7 +28,13 @@ from squid.core.builds.domain.credits import restore_credits
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, normalize_tag_name
 from squid.core.builds.form import ChoiceOption, match_choice
-from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_from_spec, spec_from_answers
+from squid.core.builds.form.binding import (
+    DETAIL_FIELDS,
+    SPEC_FIELDS,
+    answers_from_spec,
+    restriction_keys,
+    spec_from_answers,
+)
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind
@@ -133,10 +139,12 @@ class BuildAnswers:
                 *edited.links,
                 *(link for link in spec.links if link.media_type not in LINK_KINDS),
             )
-        if changed(("restrictions",)) or unresolved.restrictions != self.unresolved.restrictions:
+        if changed(("restrictions", "door_form")) or unresolved.restrictions != self.unresolved.restrictions:
             # Saving files resolved names under their tag's restriction type itself.
             fields |= {name: () for name in RESTRICTION_FIELDS}
-            fields["miscellaneous_restrictions"] = _names(after.get("restrictions"), options, "approved_restrictions")
+            fields["miscellaneous_restrictions"] = _names(
+                list(restriction_keys(after)), options, "approved_restrictions"
+            )
             fields["unresolved"] = replace(spec.unresolved, restrictions=unresolved.restrictions)
         if changed(("patterns",)) or unresolved.patterns != self.unresolved.patterns:
             fields["patterns"] = _names(after.get("patterns"), options, "approved_patterns")

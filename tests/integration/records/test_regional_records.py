@@ -9,6 +9,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
@@ -46,13 +47,20 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
             submitter_account_id=submitter_id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            parameterization=DoorParameterization(
-                parameters=(
-                    ExpansionParameter(
-                        name="n", minimum=3, maximum=20, maximum_kind="finite", initial_steps=(), repeating_steps=(1,)
+            scaling=ExpandableDoor(
+                DoorParameterization(
+                    parameters=(
+                        ExpansionParameter(
+                            name="n",
+                            minimum=3,
+                            maximum=20,
+                            maximum_kind="finite",
+                            initial_steps=(),
+                            repeating_steps=(1,),
+                        ),
                     ),
-                ),
-                branches=(ExpansionBranch(opening_width="n", opening_height="n", opening_depth="2", volume="10n"),),
+                    branches=(ExpansionBranch(opening_width="n", opening_height="n", opening_depth="2", volume="10n"),),
+                )
             ),
         )
         session.add(family)
@@ -164,17 +172,19 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
             submitter_account_id=submitter_id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            parameterization=DoorParameterization(
-                parameters=(
-                    ExpansionParameter(
-                        name="n",
-                        minimum=1,
-                        maximum_kind="unbounded",
-                        initial_steps=(),
-                        repeating_steps=(1,),
+            scaling=ExpandableDoor(
+                DoorParameterization(
+                    parameters=(
+                        ExpansionParameter(
+                            name="n",
+                            minimum=1,
+                            maximum_kind="unbounded",
+                            initial_steps=(),
+                            repeating_steps=(1,),
+                        ),
                     ),
-                ),
-                branches=(ExpansionBranch(opening_width="n", opening_height="4", volume="10n"),),
+                    branches=(ExpansionBranch(opening_width="n", opening_height="4", volume="10n"),),
+                )
             ),
         )
         session.add_all([fixed, family])

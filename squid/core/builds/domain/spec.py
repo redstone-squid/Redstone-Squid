@@ -15,8 +15,15 @@ from urllib.parse import urlsplit
 from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
+from squid.core.builds.domain.door_form import DoorKind
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS, Dimensions, EntranceSpec
+from squid.core.builds.domain.measurements import (
+    UNKNOWN_DIMENSIONS,
+    BuildSize,
+    Dimensions,
+    DoorMeasurements,
+    EntranceSpec,
+)
 from squid.core.builds.domain.models import BuildCategory, DoorTypeLiteral, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
@@ -95,13 +102,19 @@ _IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DoorSpec(EntranceSpec):
-    """An entrance that is a door, with its orientation and expansion document.
+    """A door as its submitter describes it.
+
+    The opening and timings are those of the door they built, which is only an example when the
+    door is expandable or tileable. `BuildSpec.door_kind` says which it is.
 
     `Trapdoor` is accepted as an orientation; `BuildSpec` turns it into a skydoor with the restriction.
     """
 
     orientation: DoorTypeLiteral | None = None
     parameterization: DoorParameterization | None = None
+    """How an expandable door expands."""
+    tile: DoorMeasurements | None = None
+    """One tile of a tileable door."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -210,6 +223,35 @@ class BuildSpec:
         elif type(self.details) is not (expected or NoneType):
             msg = "The build spec does not match the selected category."
             raise InvalidBuildError(msg, context={"category": self.category})
+        # The tags name the kind, and only that kind's facts apply.
+        match self.door_kind:
+            case DoorKind.TILEABLE if self.door and self.door.parameterization is not None:
+                object.__setattr__(self, "details", replace(self.door, parameterization=None))
+            case DoorKind.FIXED | DoorKind.EXPANDABLE if self.door and self.door.tile is not None:
+                object.__setattr__(self, "details", replace(self.door, tile=None))
+            case _:
+                pass
+
+    @property
+    def door_kind(self) -> DoorKind | None:
+        """Whether the door is one size, expandable or tileable; None for other builds."""
+        if self.door is None:
+            return None
+        tags = (OFFICIAL_TAGS.named(name) for names in self.restrictions.values() for name in names)
+        return DoorKind.of(
+            (tag.key for tag in tags if tag is not None),
+            has_formulas=self.door.parameterization is not None,
+            has_tile=self.door.tile is not None,
+        )
+
+    @property
+    def pictured_size(self) -> BuildSize:
+        return BuildSize(
+            dimensions=self.dimensions,
+            dimensions_approximate=self.dimensions_approximate,
+            reported_volume=self.reported_volume,
+            reported_volume_approximate=self.reported_volume_approximate,
+        )
 
     def with_category(self, category: BuildCategory | None) -> Self:
         """Choose a category, keeping common fields and the details both categories share.

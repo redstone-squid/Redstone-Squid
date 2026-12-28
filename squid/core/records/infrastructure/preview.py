@@ -1,11 +1,13 @@
 """Read revision-pinned candidate facts without saving or publishing a build."""
 
 from collections.abc import Callable, Collection, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
 from typing import Any
 
+from pydantic import TypeAdapter
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -17,6 +19,7 @@ from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.tags import (
     REGULAR_CATEGORIES,
     REGULAR_PATTERN,
@@ -324,15 +327,18 @@ def _candidate(
     return candidate if candidate is not None else tuple(missing)
 
 
+_TILE = TypeAdapter(DoorMeasurements)
+
+
 def _historical_build(
     history: dict[str, Any], definitions: dict[int, TagDefinition], declaration: dict[str, JSONValue]
 ) -> Build | None:
     """Rebuild a snapshot. `declaration` stands in for one the snapshot is too old to hold."""
     common = history["build"]
+    document = tile = None
     if details := history.get("doors"):
         attributes = dict(details)
-        if (document := attributes.pop("expansion", None)) is not None:
-            attributes["parameterization"] = DoorParameterization.model_validate(document)
+        document, tile = attributes.pop("expansion", None), attributes.pop("tile", None)
         build: Build = Door(**attributes)
     elif details := history.get("extenders"):
         build = Extender(**details)
@@ -383,4 +389,13 @@ def _historical_build(
         elif definition.semantic_kind == "restriction":
             field_name = RESTRICTION_FIELD_BY_TYPE.get(definition.restriction_type or "", "miscellaneous_restrictions")
             getattr(build, field_name).append(definition.display_name)
+    spec = build.spec()
+    if spec.door is not None:
+        # The tags just read say whether these measurements are the door's own.
+        details = replace(
+            spec.door,
+            parameterization=DoorParameterization.model_validate(document) if document is not None else None,
+            tile=_TILE.validate_python(tile) if tile is not None else None,
+        )
+        build.apply_spec(replace(spec, details=details))
     return build

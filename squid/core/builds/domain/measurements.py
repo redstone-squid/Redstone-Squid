@@ -47,6 +47,13 @@ class BuildSize:
             return self.reported_volume, self.reported_volume_approximate
         return calculated, calculated is not None and self.dimensions_approximate
 
+    @property
+    def tile_volume(self) -> tuple[int | None, bool]:
+        """`volume` for one tile. A given volume always wins, because tiles can overlap their neighbours."""
+        if self.reported_volume is not None:
+            return self.reported_volume, self.reported_volume_approximate
+        return self.volume
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EntranceSpec:

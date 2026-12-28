@@ -2,7 +2,7 @@
 
 Build holds common fields, moderation status, and relationships such as creators,
 media, and tags. Entrance stores opening dimensions and timings for both entrances
-and doors. Door adds orientation and parameterization.
+and doors. Door adds orientation, and what makes it expandable or tileable.
 """
 
 import uuid
@@ -29,7 +29,9 @@ from sqlalchemy import (
     case,
     desc,
     func,
+    select,
     text,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -56,7 +58,14 @@ from squid.core.builds.domain.credits import (
     name_credits,
     read_creditee,
 )
-from squid.core.builds.domain.door_form import DoorForm, DoorKind, ExpandableDoor, FixedDoor, TileableDoor
+from squid.core.builds.domain.door_form import (
+    DoorForm,
+    DoorKind,
+    DoorScaling,
+    ExpandableDoor,
+    FixedDoor,
+    TileableDoor,
+)
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
@@ -77,7 +86,7 @@ from squid.core.builds.domain.timing import (
     TimingConvention,
 )
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.persistence_types import DoorParameterizationJSON
+from squid.core.builds.persistence_types import DoorScalingJSON
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import InvalidStateError, JSONValue
@@ -94,7 +103,8 @@ from squid.core.versions.domain import ReleaseCatalogue, ReleaseRange
 from squid.core.versions.errors import InvalidVersionError
 
 _SEQUENCE_SPEC_FIELDS = ("patterns", "credits", *RESTRICTION_FIELDS)
-_SPECIAL_SPEC_FIELDS = {"category", "compatibility", "unresolved", "links", "details"}
+_SIZE_FIELDS = tuple(item.name for item in fields(BuildSize))
+_SPECIAL_SPEC_FIELDS = {"category", "compatibility", "unresolved", "links", "details", *_SIZE_FIELDS}
 _DIRECT_SPEC_FIELDS = tuple(
     item.name
     for item in fields(BuildSpec)
@@ -488,11 +498,29 @@ class Build(Base, kw_only=True):
 
         For an expandable or tileable door this is only an example. Match on `Door.form` to compare doors.
         """
-        return BuildSize(
-            dimensions=self.dimensions,
-            dimensions_approximate=self.dimensions_approximate,
-            reported_volume=self.reported_volume,
-            reported_volume_approximate=self.reported_volume_approximate,
+        return BuildSize(**{name: getattr(self, name) for name in _SIZE_FIELDS})
+
+    @property
+    def lacks_size(self) -> bool:
+        """Whether nobody has said how large the build is."""
+        return self.pictured_size.volume[0] is None
+
+    @classmethod
+    def lacks_size_expression(cls) -> ColumnElement[bool]:
+        scaling = (
+            select(Door.scaling)
+            .select_from(Door.__table__)
+            .where(Door.build_id == cls.id)
+            .correlate(cls)
+            .scalar_subquery()
+        )
+        return cls.catalogue_volume_order().is_(None) & case(
+            (
+                scaling["kind"].astext == DoorKind.EXPANDABLE,
+                func.coalesce(func.jsonb_array_length(scaling["formulas"]["branches"]), 0) == 0,
+            ),
+            (scaling["kind"].astext == DoorKind.TILEABLE, scaling["tile"].astext.is_(None)),
+            else_=true(),
         )
 
     @classmethod
@@ -515,18 +543,19 @@ class Build(Base, kw_only=True):
         )
 
     def timings(self, *, newest: bool = False) -> Iterator[tuple[str, int, bool]]:
-        """Yield each known timing's public field, game ticks and approximation flag.
+        """Yield each timing of the pictured build: its public field, game ticks and approximation flag.
 
         Only entrance movement changes with the timing convention. Reset times
         and extender timings always use the reported value.
         """
         if isinstance(self, Entrance):
+            pictured = self.pictured
             for name in ENTRANCE_TIMINGS:
-                ticks = getattr(self, name)
+                ticks = getattr(pictured, name)
                 if newest and name in ENTRANCE_MOVEMENTS:
                     ticks = TimingConvention.convert_ticks(ticks, self.timing_convention)
                 if ticks is not None:
-                    yield TIMING_FIELDS[name], ticks, getattr(self, f"{name}_approximate")
+                    yield TIMING_FIELDS[name], ticks, getattr(pictured, f"{name}_approximate")
         elif isinstance(self, Extender):
             for name in EXTENDER_TIMINGS:
                 if (ticks := getattr(self, name)) is not None:
@@ -603,7 +632,9 @@ class Build(Base, kw_only=True):
 
     def spec(self) -> BuildSpec:
         """The build's editable fields. Links are grouped by media type."""
-        values = {name: getattr(self, name) for name in _DIRECT_SPEC_FIELDS}
+        values: dict[str, Any] = {name: getattr(self, name) for name in _DIRECT_SPEC_FIELDS}
+        size = self.pictured_size
+        values.update((name, getattr(size, name)) for name in _SIZE_FIELDS)
         values.update((name, tuple(getattr(self, name) or ())) for name in _SEQUENCE_SPEC_FIELDS)
         return BuildSpec(
             category=self.category,
@@ -649,14 +680,15 @@ class Build(Base, kw_only=True):
             urls = [link.url for link in spec.links if link.media_type == media_type]
             if urls != [link.url for link in current.links if link.media_type == media_type]:
                 self.replace_links(media_type, urls)
-        if spec.details != current.details:
-            self._apply_details(spec.details)
+        self._apply_measurements(spec)
 
     def _details_spec(self) -> EntranceSpec | ExtenderSpec | None:
         return None
 
-    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
-        pass
+    def _apply_measurements(self, spec: BuildSpec) -> None:
+        """Write the size and the category's own details."""
+        for name in _SIZE_FIELDS:
+            setattr(self, name, getattr(spec, name))
 
     def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
         """Create an unsaved copy for previewing edits, without ORM history.
@@ -832,9 +864,11 @@ class Entrance(Build, kw_only=True):
     closing_reset_time_approximate: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     @property
-    def measured(self) -> DoorMeasurements:
+    def pictured(self) -> DoorMeasurements:
         """The opening, size and timings of the entrance in the photo and schematic."""
-        return DoorMeasurements(**asdict(Entrance._details_spec(self)), size=self.pictured_size)
+        return DoorMeasurements(
+            **{item.name: getattr(self, item.name) for item in fields(EntranceSpec)}, size=super().pictured_size
+        )
 
     @property
     def door_dimensions(self) -> tuple[int | None, int | None, int | None]:
@@ -860,8 +894,10 @@ class Entrance(Build, kw_only=True):
         )
 
     @override
-    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
-        assert isinstance(details, EntranceSpec)
+    def _apply_measurements(self, spec: BuildSpec) -> None:
+        super()._apply_measurements(spec)
+        details = spec.entrance
+        assert details is not None
         self.door_width, self.door_height, self.door_depth = details.door_dimensions
         self.normal_opening_time = details.normal_opening_time
         self.normal_closing_time = details.normal_closing_time
@@ -895,39 +931,80 @@ class Door(Entrance, kw_only=True):
     )
     __table_args__ = (
         CheckConstraint(
-            "parameterization IS NULL OR (jsonb_typeof(parameterization) = 'object' "
-            "AND parameterization->'schema_version' = '1'::jsonb) IS TRUE",
-            name="doors_parameterization_version_check",
+            "scaling IS NULL OR (scaling->'schema_version' = '1'::jsonb "
+            "AND scaling->>'kind' IN ('expandable', 'tileable')) IS TRUE",
+            name="doors_scaling_check",
         ),
     )
 
-    parameterization: Mapped[DoorParameterization | None] = mapped_column(DoorParameterizationJSON(), default=None)
+    scaling: Mapped[DoorScaling | None] = mapped_column(
+        DoorScalingJSON(),
+        default=None,
+        comment="How an expandable or tileable door grows, with its example. Its own measurement columns are null.",
+    )
+    """Set for an expandable or tileable door, whose measurement columns are then empty."""
     orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
 
     @property
     def form(self) -> DoorForm:
-        keys = [tag.definition.stable_key for tag in self.tags]
-        match DoorKind.from_tags(keys, has_formulas=self.parameterization is not None):
-            case DoorKind.FIXED:
-                return FixedDoor(self.measured)
-            case DoorKind.EXPANDABLE:
-                return ExpandableDoor(self.parameterization, self.measured)
-            case DoorKind.TILEABLE:
-                return TileableDoor(None, self.measured)
+        return self.scaling or FixedDoor(super().pictured)
+
+    @property
+    def formulas(self) -> DoorParameterization | None:
+        return self.scaling.formulas if isinstance(self.scaling, ExpandableDoor) else None
+
+    @property
+    @override
+    def pictured(self) -> DoorMeasurements:
+        return self.form.pictured
+
+    @property
+    @override
+    def pictured_size(self) -> BuildSize:
+        return self.pictured.size
+
+    @property
+    @override
+    def lacks_size(self) -> bool:
+        match self.scaling:
+            case ExpandableDoor(formulas=formulas):
+                return formulas is None or not formulas.branches
+            case TileableDoor(tile=tile):
+                return tile is None
+            case None:
+                return super().lacks_size
 
     @override
     def _details_spec(self) -> DoorSpec:
+        pictured = self.pictured
         return DoorSpec(
-            **asdict(super()._details_spec()), orientation=self.orientation, parameterization=self.parameterization
+            **{item.name: getattr(pictured, item.name) for item in fields(EntranceSpec)},
+            orientation=self.orientation,
+            parameterization=self.formulas,
+            tile=self.scaling.tile if isinstance(self.scaling, TileableDoor) else None,
         )
 
     @override
-    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
-        assert isinstance(details, DoorSpec)
-        super()._apply_details(details)
+    def _apply_measurements(self, spec: BuildSpec) -> None:
+        details = spec.door
+        assert details is not None
         # A spec turns the trapdoor type into a restriction before it gets here.
         self.orientation = cast(DoorOrientationLiteral | None, details.orientation)
-        self.parameterization = details.parameterization
+        kind = spec.door_kind
+        if kind is DoorKind.FIXED:
+            self.scaling = None
+            super()._apply_measurements(spec)
+            return
+        example = DoorMeasurements(
+            **{item.name: getattr(details, item.name) for item in fields(EntranceSpec)}, size=spec.pictured_size
+        )
+        self.scaling = (
+            TileableDoor(details.tile, example)
+            if kind is DoorKind.TILEABLE
+            else ExpandableDoor(details.parameterization, example)
+        )
+        # Nothing may compare the door by its example.
+        super()._apply_measurements(BuildSpec(category=BuildCategory.DOOR))
 
 
 class Extender(Build, kw_only=True):
@@ -978,8 +1055,10 @@ class Extender(Build, kw_only=True):
         )
 
     @override
-    def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
-        assert isinstance(details, ExtenderSpec)
+    def _apply_measurements(self, spec: BuildSpec) -> None:
+        super()._apply_measurements(spec)
+        details = spec.extender
+        assert details is not None
         self.orientation = details.orientation
         self.extension_length = details.extension_length
         self.extender_type = details.extender_type

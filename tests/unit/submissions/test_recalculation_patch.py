@@ -74,10 +74,10 @@ def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> 
     build = Door(id=12)
     found = proposal(BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)))
     build.apply_spec(found.applied_to(build).spec)
-    assert build.parameterization == document
+    assert build.formulas == document
     noted = proposal(BuildSpec(description="note").with_category(BuildCategory.DOOR))
     build.apply_spec(noted.applied_to(build).spec)
-    assert build.parameterization == document
+    assert build.formulas == document
 
 
 def test_found_restrictions_replace_unresolved_names_of_their_kind() -> None:

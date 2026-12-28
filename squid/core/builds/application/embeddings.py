@@ -81,7 +81,7 @@ def _embedding_text(build: Build) -> str:
         "name": build.display_name,
         "description": build.description,
         "creators": build.creators_ign,
-        "dimensions": build.dimensions,
+        "dimensions": build.pictured_size.dimensions,
         "versions": build.versions,
         "version_compatibility": build.release_declaration,
         "patterns": [*build.patterns, *unresolved.patterns],
@@ -91,10 +91,10 @@ def _embedding_text(build: Build) -> str:
     }
     if isinstance(build, Door):
         values.update(
-            opening_dimensions=build.door_dimensions,
+            opening_dimensions=build.pictured.door_dimensions,
             orientation=build.orientation,
-            opening_time=build.normal_opening_time,
-            closing_time=build.normal_closing_time,
+            opening_time=build.pictured.normal_opening_time,
+            closing_time=build.pictured.normal_closing_time,
         )
     elif isinstance(build, Extender):
         values.update(orientation=build.orientation, extension_length=build.extension_length)

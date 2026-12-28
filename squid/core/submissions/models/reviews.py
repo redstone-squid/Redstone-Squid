@@ -68,7 +68,7 @@ class BuildSubmission(Base, kw_only=True):
                 "completion_time",
             )
         }
-        facts |= {key: value for key, value in details.items() if key != "parameterization"}
+        facts |= {key: value for key, value in details.items() if key not in ("parameterization", "tile")}
         facts["tags"] = self.content.get("tags")
         # Sizes read better as named sides than as a bare list.
         for key in ("dimensions", "door_dimensions"):

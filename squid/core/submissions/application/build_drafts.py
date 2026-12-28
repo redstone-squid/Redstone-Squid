@@ -270,11 +270,11 @@ class BuildDraftEditor:
         # Editing an unofficial name also rebuilds the corresponding list of approved names.
         options = {
             catalogue: (await self.forms.options(catalogue, draft.snapshot.category, locale=locale)).options
-            for field, proposals, catalogue in (
-                ("restrictions", "restriction_proposals", "approved_restrictions"),
-                ("patterns", "pattern_proposals", "approved_patterns"),
+            for fields, catalogue in (
+                (("restrictions", "restriction_proposals", "door_form"), "approved_restrictions"),
+                (("patterns", "pattern_proposals"), "approved_patterns"),
             )
-            if any(answers.get(key) != source.answers.get(key) for key in (field, proposals))
+            if any(answers.get(key) != source.answers.get(key) for key in fields)
         }
         # Compare against the answers the editor actually saw. A reload can reorder tags.
         return BuildAnswers(source.answers, unresolved).edited(state, answers, options)

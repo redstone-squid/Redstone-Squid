@@ -1418,6 +1418,8 @@ build-card-field-sponsor-site = Sponsor Website
 
 build-card-field-submitted-schematics = Submitted schematic links
 
+build-card-field-tile = One tile
+
 build-card-field-versions = Versions
 
 build-card-field-videos = Videos
@@ -1566,6 +1568,8 @@ build-edit-field-display-name = Name
 
 build-edit-field-door-dimensions = Door size
 
+build-edit-field-expansion = Other sizes
+
 build-edit-field-files = Files
 
 build-edit-field-links = Links
@@ -1573,6 +1577,8 @@ build-edit-field-links = Links
 build-edit-field-opening = Opening time
 
 build-edit-field-reported-volume = Volume
+
+build-edit-field-tile = One tile
 
 build-edit-field-verified = Details checked
 
@@ -3218,7 +3224,9 @@ expansion-no-formulas = No formulas yet.
 
 expansion-no-sizes = Source notes only
 
-expansion-none = Built at one size
+expansion-none = No sizes given yet
+
+expansion-one-tile = One tile: { $summary }
 
 expansion-opening-depth = Opening depth formula
 
@@ -5607,7 +5615,19 @@ submissions-door-expansion = Other sizes
 
 submissions-door-expansion-help = For a design that can be built wider, taller or deeper than your schematic.
 
+submissions-door-form = Sizes
+
+submissions-door-form-expandable = Expandable
+
+submissions-door-form-fixed = One size
+
+submissions-door-form-help = An expandable door gets bigger by adding layers. A tileable door is separate copies side by side, each with its own input.
+
+submissions-door-form-tileable = Tileable
+
 submissions-door-height = Door height
+
+submissions-door-tile = One tile
 
 submissions-door-type-opening = Door type and size
 
@@ -5817,6 +5837,26 @@ submissions-suggestions-unofficial = Not in the list? Add them here, one per lin
 
 submissions-tested-server = Tested on server
 
+submissions-tile-closing-time = Closing time of one tile
+
+submissions-tile-depth = Build depth of one tile
+
+submissions-tile-height = Build height of one tile
+
+submissions-tile-opening-depth = Door depth of one tile
+
+submissions-tile-opening-height = Door height of one tile
+
+submissions-tile-opening-time = Opening time of one tile
+
+submissions-tile-opening-width = Door width of one tile
+
+submissions-tile-volume = Volume of one tile
+
+submissions-tile-volume-help = Only if it isn't width times height times depth.
+
+submissions-tile-width = Build width of one tile
+
 submissions-timing-convention = Timing convention
 
 submissions-timing-mid = New or mid terms
@@ -5944,6 +5984,16 @@ tags-tag-not-found-title = Tag not found
 tags-workspace-heading = Tags
 
 tags-workspace-help = Restrictions and patterns are official. Community tags describe a build. To add or create tags, open a build and choose **Edit**.
+
+tile-build-size = Build size
+
+tile-closing = Closes in
+
+tile-door-size = Door size
+
+tile-opening = Opens in
+
+tile-volume = { $blocks } blocks
 
 ui-chrome-approve = Approve
 

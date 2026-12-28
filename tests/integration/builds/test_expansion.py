@@ -1,5 +1,7 @@
 """Expandable facts survive PostgreSQL storage, history, and retained drafts."""
 
+from dataclasses import replace
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
@@ -7,6 +9,8 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Door
 from squid.core.records.domain import BuildKind
@@ -30,13 +34,10 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         build = Door(
             submitter_account_id=account_id,
             submission_status=BuildStatus.APPROVED,
-            parameterization=document,
+            scaling=ExpandableDoor(
+                document, DoorMeasurements(door_dimensions=(6, 3, None), size=BuildSize(dimensions=(9, 6, 2)))
+            ),
             orientation="Door",
-            door_width=6,
-            door_height=3,
-            width=9,
-            height=6,
-            depth=2,
         )
         await uow.builds.save(build)
         await uow.commit()
@@ -44,12 +45,16 @@ async def test_expansion_round_trip_history_and_record_exclusion(
     async with sessions() as session:
         loaded = await session.get(Door, build_id)
         assert loaded is not None
-        assert loaded.parameterization == document
+        assert loaded.scaling == build.scaling
         snapshot = await session.scalar(select(BuildHistorySnapshot).where(BuildHistorySnapshot.build_id == build_id))
         assert snapshot is not None
         door = snapshot.snapshot["doors"]
         assert isinstance(door, dict)
-        assert door["expansion"] == document.model_dump(mode="json")
+        # History describes the pictured door the same way for every form.
+        assert (door["expansion"], door["door_width"]) == (document.model_dump(mode="json"), 6)
+        common = snapshot.snapshot["build"]
+        assert isinstance(common, dict)
+        assert common["width"] == 9
         # The loader keeps the family but none of its sample measurements.
         [candidate] = await PostgresRecordCandidateRepository(lambda: session).list_confirmed(BuildKind.DOOR)
         assert candidate.parameterization == document
@@ -59,7 +64,9 @@ async def test_expansion_round_trip_history_and_record_exclusion(
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow, uow.builds.editing(actor="test", source="test"):
         loaded = await uow.builds.get_for_update(build_id)
         assert isinstance(loaded, Door)
-        loaded.parameterization = None
+        spec = loaded.spec()
+        assert spec.door is not None
+        loaded.apply_spec(replace(spec, details=replace(spec.door, parameterization=None)))
         await uow.commit()
     async with sessions() as session:
         snapshots = list(await session.scalars(select(BuildHistorySnapshot).order_by(BuildHistorySnapshot.id)))
@@ -83,11 +90,8 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
-            parameterization=expansion_document(),
+            scaling=ExpandableDoor(expansion_document(), DoorMeasurements(normal_opening_time=1)),
             orientation="Door",
-            width=1,
-            height=1,
-            normal_opening_time=1,
             completion_at=Instant.now(),
         )
         fixed = Door(
@@ -103,7 +107,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         pending = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.PENDING,
-            parameterization=expansion_document(),
+            scaling=ExpandableDoor(expansion_document()),
             orientation="Door",
         )
         session.add_all([family, fixed, pending])

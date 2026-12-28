@@ -24,7 +24,9 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.domain.door_form import DoorKind
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
@@ -52,12 +54,16 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
 }
 """The answers behind each spec field, other than `details`."""
 
+_TILE_OPENING = ("tile_opening_width", "tile_opening_height", "tile_opening_depth")
+_TILE_SIZE = ("tile_width", "tile_height", "tile_depth")
+_TILE_FACTS = ("tile_volume", "tile_opening_time", "tile_closing_time")
 _NUMBERS = {**TIMING_FIELDS, "extension_length": "extension_length"}
 _APPROXIMATION_FIELDS = {f"{name}_approximate": f"{_NUMBERS[name]}_approximate" for name in TIMING_FIELDS}
 DETAIL_FIELDS: Mapping[str, tuple[str, ...]] = {
     "door_dimensions": ("opening_width", "opening_height", "opening_depth"),
     "orientation": ("door_orientation", "movement_orientation"),
-    "parameterization": ("door_expansion",),
+    "parameterization": ("door_expansion", "door_form"),
+    "tile": (*_TILE_OPENING, *_TILE_SIZE, *_TILE_FACTS, "door_form"),
     **{name: (field_id,) for name, field_id in _NUMBERS.items()},
     **{f"{name}_approximate": (f"{_NUMBERS[name]}_approximate", _NUMBERS[name]) for name in TIMING_FIELDS},
 }
@@ -103,11 +109,17 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
             "opening_width": door.door_dimensions[0],
             "opening_height": door.door_dimensions[1],
             "opening_depth": door.door_dimensions[2],
+            "door_form": spec.door_kind.value if spec.door_kind is not None else None,
             "door_orientation": spec.door_type.lower() if spec.door_type is not None else None,
             "door_expansion": door.parameterization.model_dump(mode="json")
             if door.parameterization is not None
             else None,
         }
+        tile = door.tile or DoorMeasurements()
+        answers |= dict(zip(_TILE_OPENING, tile.door_dimensions, strict=True))
+        answers |= dict(zip(_TILE_SIZE, tile.size.dimensions, strict=True))
+        facts = (tile.size.reported_volume, tile.normal_opening_time, tile.normal_closing_time)
+        answers |= dict(zip(_TILE_FACTS, facts, strict=True))
     elif (entrance := spec.entrance) is not None:
         answers |= dict(zip(DETAIL_FIELDS["door_dimensions"], entrance.door_dimensions, strict=True))
     elif (extender := spec.extender) is not None:
@@ -126,12 +138,15 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
     return answers | {field_id: getattr(details, name) for name, field_id in _NUMBERS.items() if hasattr(details, name)}
 
 
-def restriction_answers(answers: Mapping[str, JSONValue]) -> tuple[str, ...]:
-    """The restriction keys answered, with the one a trapdoor's door type stands for."""
-    value = answers.get("restrictions")
-    keys = [key for key in value if isinstance(key, str)] if isinstance(value, list) else []
+def restriction_keys(answers: Mapping[str, JSONValue]) -> tuple[str, ...]:
+    """The restrictions chosen in `answers`, with those its door type and "Sizes" answers stand for."""
+    chosen = answers.get("restrictions")
+    keys = [key for key in chosen if isinstance(key, str)] if isinstance(chosen, list) else []
     if answers.get("door_orientation") == "trapdoor":
         keys.append(OFFICIAL_TAGS.trapdoor.key)
+    form = answers.get("door_form")
+    if isinstance(form, str) and form in DoorKind:
+        keys = DoorKind(form).with_tag(keys)
     return tuple(dict.fromkeys(keys))
 
 
@@ -161,6 +176,18 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
                 continue
         return tuple(readable)
 
+    def tile() -> DoorMeasurements | None:
+        width, height, depth = map(integer, _TILE_OPENING)
+        size = (integer("tile_width"), integer("tile_height"), integer("tile_depth"))
+        volume, opening_time, closing_time = map(integer, _TILE_FACTS)
+        measured = DoorMeasurements(
+            door_dimensions=(width, height, depth),
+            normal_opening_time=opening_time,
+            normal_closing_time=closing_time,
+            size=BuildSize(dimensions=size, reported_volume=volume),
+        )
+        return measured if measured != DoorMeasurements() else None
+
     convention = text("timing_convention")
     spec = BuildSpec(
         category=category,
@@ -188,6 +215,8 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     )
     if isinstance(spec.details, DoorSpec):
         orientation = text("door_orientation")
+        # Without an answer, the restrictions decide which of the two applies.
+        form = text("door_form")
         try:
             expansion = DoorParameterization.model_validate(answers["door_expansion"])
         except KeyError, PydanticValidationError:
@@ -195,7 +224,8 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         details = DoorSpec(
             orientation=cast(DoorTypeLiteral, orientation.title()) if orientation is not None else None,
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
-            parameterization=expansion,
+            parameterization=expansion if form in (None, DoorKind.EXPANDABLE) else None,
+            tile=tile() if form in (None, DoorKind.TILEABLE) else None,
         )
     elif isinstance(spec.details, EntranceSpec):
         details = EntranceSpec(
@@ -213,4 +243,4 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     return replace(spec, details=replace(details, **values))
 
 
-__all__ = ["DETAIL_FIELDS", "SPEC_FIELDS", "answers_from_spec", "restriction_answers", "spec_from_answers"]
+__all__ = ["DETAIL_FIELDS", "SPEC_FIELDS", "answers_from_spec", "restriction_keys", "spec_from_answers"]
