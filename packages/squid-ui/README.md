@@ -202,6 +202,7 @@ Build children during setup and put slow work in loading, not in constructors.
 async def results(self) -> list[Build]:
     return await self.search(self.query)
 
+
 def render(self):
     return ui.stack(
         self.search_controls(),
