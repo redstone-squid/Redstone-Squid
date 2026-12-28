@@ -80,6 +80,8 @@ class Inspection:
             value = value.callback
         if isinstance(value, partial):
             value = value.func
+        if not callable(value):
+            return None
         try:
             file = inspect.getsourcefile(value)
             if file:

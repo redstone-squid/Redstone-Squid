@@ -252,23 +252,12 @@ class RootInspection:
         self.components = dict(root.runtime.components)
         self.visible = root.runtime.visible_components
         self._paths = {id(component): path for path, component in self.components.items()}
-        self.redrawn = {
-            path
-            for change in root.runtime.changes
-            for component in change.components
-            if (path := self._paths.get(id(component))) is not None
-        }
-        """Paths whose own state caused the last redraw."""
 
     @staticmethod
     def parent(path: str) -> str | None:
         if path == "$":
             return None
         return path.rsplit(".", 1)[0] if "." in path else "$"
-
-    @staticmethod
-    def depth(path: str) -> int:
-        return 0 if path == "$" else path.count(".") + 1
 
     def name(self, path: str) -> str:
         return type(self.components[path]).__name__
@@ -290,39 +279,6 @@ class RootInspection:
             return None
         owners = [path for path in self.components if path != "$" and handler_key.startswith(f"{path}.")]
         return max(owners, key=len, default="$")
-
-    def controls(self) -> dict[str | None, list[str]]:
-        """Delivered controls by owning path, described as ``"Label" button``."""
-        found: dict[str | None, list[str]] = {}
-        if self.snapshot.scene is None:
-            return found
-        pending = [json.loads(ui.scene.Codec.dumps(self.snapshot.scene))]
-        while pending:
-            value = pending.pop()
-            if isinstance(value, list):
-                pending.extend(reversed(value))
-            elif isinstance(value, dict):
-                action = value.get("action")
-                if isinstance(action, str):
-                    label = value.get("label") or value.get("placeholder") or action
-                    found.setdefault(self.owner(action), []).append(f"“{label}” {value.get('kind', 'control')}")
-                pending.extend(reversed(list(value.values())))
-        return found
-
-    def tree_row(self, path: str, controls: Mapping[str | None, list[str]]) -> ui.TextLike:
-        marks: list[str] = []
-        if path not in self.visible:
-            marks.append("hidden")
-        if count := len(controls.get(path, ())):
-            marks.append(f"{count} control{'s' if count != 1 else ''}")
-        if path in self.redrawn:
-            marks.append("redrawn last")
-        depth = self.depth(path)
-        indent = "\u2003" * (depth - 1) + "└ " if depth else ""
-        suffix = f" · {', '.join(marks)}" if marks else ""
-        if path == "$":
-            return ui.md(t"**{self.name(path)}**{suffix}")
-        return ui.md(t"{indent}**{self.name(path)}** `{path}`{suffix}")
 
     @staticmethod
     def label(path: str) -> str:

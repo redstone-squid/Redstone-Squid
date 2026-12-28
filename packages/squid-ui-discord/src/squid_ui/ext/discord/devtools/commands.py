@@ -148,6 +148,9 @@ class DevTools[BotT: commands.Bot](Cog[BotT]):
     )
     async def ui_command(self, ctx: Context[BotT]) -> None:
         """Open the operational dashboard."""
+        if ctx.interaction is None and ctx.guild is not None:
+            await ctx.send("Use `/dev ui` for a private inspection.")
+            return
         await open_devtools(ctx, runtime=self._runtime, action_ledger=self._action_ledger)
 
     @context_menu(
