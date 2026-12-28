@@ -23,7 +23,6 @@ services:
   migrate:
     image: ${SQUID_APP_IMAGE:?SQUID_APP_IMAGE must be an immutable image digest}
     pull_policy: always
-    command: ["alembic", "upgrade", "head"]
     restart: "no"
     profiles:
       - migration

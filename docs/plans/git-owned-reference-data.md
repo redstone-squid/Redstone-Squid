@@ -7,25 +7,17 @@ describe something.
 
 `squid/core/tags/official.py` declares every official tag, with the traits code reads
 (`squid.core.tags.domain.official`). `python -m squid.core.tags.infrastructure.official sync`
-writes the declarations into the database after migrations, and `export` prints a database's
-official tags as declarations. Title and record rules ask the declarations for traits and
-expansion kinds instead of hard-coded keys. Staff can add aliases but cannot archive official
-tags.
+writes the declarations into the database after migrations on every deploy, and `export` prints
+a database's official tags as declarations. Title and record rules ask the declarations for
+traits and expansion kinds instead of hard-coded keys. Staff can add aliases but cannot archive
+official tags.
 
 Record eligibility belongs to the build. Descriptive tags never exclude it from records.
 
-## Remaining: production's tags
+## Remaining: leftover title terms
 
-Production has official tags the seed data never had (animated restrictions such as Full Sync,
-patterns such as Glass and Vertical Bar). Until they are declared, the sync refuses to run
-there, so `deploy/compose.production.yml` still runs migrations alone. To finish:
-
-1. Run `python -m squid.core.tags.infrastructure.official export` against production.
-2. Merge its output into `official.py`, keeping the declared traits, expansion kinds and
-   orientations.
-3. Remove the tag names left in `squid/core/catalogue/domain/title_terms.py`, which then
-   translate through the declarations.
-4. Run the sync after migrations in the production migrate service.
+Remove the tag names left in `squid/core/catalogue/domain/title_terms.py`, which then translate
+through the declarations.
 
 ## Later: title grammar per edition
 

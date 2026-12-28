@@ -25,7 +25,7 @@ when deployment code, Compose files or host mounts change.
 and website with Docker’s cache. It skips CI and publishes nothing. The timer
 keeps the local build until the published image digests change.
 
-Both paths migrate the shared database, start a second API and website,
+Both paths migrate the shared database, sync the official tags, start a second API and website,
 and check API readiness and homepage rendering. Caddy switches both routes together.
 Public `/readyz` and `/` must return 200 from the new pair before the bot and
 worker restart. The bot reconnects. After 30 seconds the old pair stops.
@@ -34,6 +34,10 @@ Keep enough memory and database connections for both pairs during cutover.
 Set `compatible_with_parent = True` in a new migration only after checking that
 the previous release can still read and write the upgraded schema. Rollback
 readiness requires every intervening upgrade to declare compatibility.
+
+The tag sync does nothing unless `squid/core/tags/official.py` changed. Then it queues a full record
+rebuild and indexes every build again, which takes hours, so group tag edits into one release.
+It stops the deploy before cutover if the database has an official tag that git doesn't declare.
 
 ## Search storage rollout
 
