@@ -1736,31 +1736,10 @@ notifications-domain-invalid-tag-predicate = 无效的标签筛选条件
 notifications-domain-unsupported = 不支持 { $name }：{ $value }
 notifications-draft-shared = 有人邀请你编辑作品草稿。
 notifications-draft-shared-titled = 有人邀请你编辑作品草稿 **{ $title }**。
-notifications-exact-predicate-value-required = 准确的上游需要一个值
-notifications-filter-build-kind =
-    { $kind ->
-        [door] 门
-        [entrance] 入口
-        [extender] 扩展符
-       *[utility] 水电费
-    }
-notifications-filter-criterion =
-    { $criterion ->
-        [first] 首个
-        [fastest] 最快
-        [smallest] 最小
-        [fastest_smallest] 最快的最小数
-        [frontier] 速度大小边框
-       *[smallest_fastest] 最快的车程
-    }
+notifications-exact-predicate-value-required = 精确匹配需要指定一个值
 notifications-filter-tag-value = { $name }: { $value }
-notifications-filter-tagged = 标记{ $name }
-notifications-filter-unknown-tag = 标记#{ $tag_id }
-notifications-filter-version-scope =
-    { $scope ->
-        [all_time] 所有版本
-       *[up_to_date] 最新数据
-    }
+notifications-filter-tagged = 带有标签“{ $name }”
+notifications-filter-unknown-tag = 标签 #{ $tag_id }
 notifications-following-empty = 尚未关注任何内容。可在下方开始关注。
 notifications-following-heading = 我的关注
 notifications-following-help = 关注作者或纪录，获取新作品和新纪录的通知。

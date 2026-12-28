@@ -4072,35 +4072,11 @@ notifications-draft-shared-titled = You were invited to edit the build draft **{
 
 notifications-exact-predicate-value-required = exact predicates require a value
 
-notifications-filter-build-kind =
-    { $kind ->
-        [door] Doors
-        [entrance] Entrances
-        [extender] Extenders
-       *[utility] Utilities
-    }
-
-notifications-filter-criterion =
-    { $criterion ->
-        [first] First
-        [fastest] Fastest
-        [smallest] Smallest
-        [fastest_smallest] Fastest smallest
-        [frontier] Speed-size frontier
-       *[smallest_fastest] Smallest fastest
-    }
-
 notifications-filter-tag-value = { $name }: { $value }
 
 notifications-filter-tagged = Tagged { $name }
 
 notifications-filter-unknown-tag = Tag #{ $tag_id }
-
-notifications-filter-version-scope =
-    { $scope ->
-        [all_time] All time
-       *[up_to_date] Up to date
-    }
 
 notifications-following-empty = Nothing followed yet. Add your first follow below.
 

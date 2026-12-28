@@ -35,14 +35,18 @@ from squid.core.filters import MatchMode
 from squid.core.i18n import tr
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.events import FrontierGain
-from squid.core.records.domain.models import DOOR_SIZE_PATTERN, RELEASE_KEY, RecordCriterion
+from squid.core.records.domain.models import (
+    DOOR_SIZE_PATTERN,
+    RELEASE_KEY,
+    BuildKind,
+    RecordCriterion,
+    RecordVersionShortcut,
+)
 from squid.core.validation import BelowMinimum, BelowMinimumParams, FieldErrorCode, SimpleIssue
 from squid.core.versions.domain import Edition
+from squid.core.vocabulary import BUILD_KINDS, RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, md_tr
 
-_BUILD_KINDS = frozenset({"door", "entrance", "extender", "utility"})
-_RECORD_CRITERIA = frozenset(criterion.value for criterion in RecordCriterion)
-_VERSION_SCOPES = frozenset({"all_time", "up_to_date"})
 # `all_time`, an alias name or a release ID; alias names follow record_version_aliases_name_check.
 RECORD_SCOPE_PATTERN = re.compile(rf"[a-z][a-z0-9_-]{{0,63}}|{RELEASE_KEY.pattern}")
 
@@ -463,8 +467,8 @@ class RecordSubscriptionFilter:
             raise ValidationError(
                 tr(t"notifications-record-filter-predicate-limit = a record filter must contain at least one predicate")
             )
-        _validate_values(self.build_kinds, _BUILD_KINDS, "build kind")
-        _validate_values(self.criteria, _RECORD_CRITERIA, "record criterion")
+        _validate_values(self.build_kinds, BuildKind, "build kind")
+        _validate_values(self.criteria, RecordCriterion, "record criterion")
         invalid_versions = sorted(key for key in self.version_scopes if RECORD_SCOPE_PATTERN.fullmatch(key) is None)
         if invalid_versions:
             name, value = "record version", invalid_versions[0]
@@ -519,16 +523,18 @@ class RecordSubscriptionFilter:
         return all(any(predicate.matches(tags) for predicate in group) for group in self.tag_match.groups(self.tags))
 
     def summary(self, tag_names: Mapping[int, str]) -> Text:
-        """Describe the filter for readers, such as "Doors, Extenders · Fastest · Tagged Slim"."""
-        groups = [
-            Text.join(", ", [label(value) for value in sorted(values)])
-            for values, label in (
-                (self.build_kinds, _build_kind_label),
-                (self.criteria, _criterion_label),
-                (self.version_scopes, _version_scope_label),
+        """Describe the filter with the same labels as the record catalogue."""
+        groups: list[Text] = []
+        if self.build_kinds:
+            groups.append(Text.join(", ", (BUILD_KINDS[BuildKind(kind)] for kind in sorted(self.build_kinds))))
+        if self.criteria:
+            groups.append(Text.join(", ", (RECORD_CRITERIA[RecordCriterion(key)] for key in sorted(self.criteria))))
+        if self.version_scopes:
+            scopes = (
+                VERSION_SCOPES[RecordVersionShortcut(key)] if key in RecordVersionShortcut else key
+                for key in sorted(self.version_scopes)
             )
-            if values
-        ]
+            groups.append(Text.join(", ", scopes))
         if self.door_sizes:
             groups.append(Text.join(", ", sorted(self.door_sizes)))
         if not self.opening.is_any:
@@ -681,41 +687,6 @@ class PendingNotificationDelivery:
         return NotificationMessage.from_payload(self.kind, self.payload)
 
 
-def _build_kind_label(kind: str) -> Text:
-    return tr(t"""
-        notifications-filter-build-kind = {{ {kind} ->
-            [door] Doors
-            [entrance] Entrances
-            [extender] Extenders
-           *[utility] Utilities
-        }}
-    """)
-
-
-def _criterion_label(criterion: str) -> Text:
-    return tr(t"""
-        notifications-filter-criterion = {{ {criterion} ->
-            [first] First
-            [fastest] Fastest
-            [smallest] Smallest
-            [fastest_smallest] Fastest smallest
-            [frontier] Speed-size frontier
-           *[smallest_fastest] Smallest fastest
-        }}
-    """)
-
-
-def _version_scope_label(scope: str) -> Text:
-    if scope not in _VERSION_SCOPES:
-        return Text(scope)
-    return tr(t"""
-        notifications-filter-version-scope = {{ {scope} ->
-            [all_time] All time
-           *[up_to_date] Up to date
-        }}
-    """)
-
-
 def _string_set(value: object, name: str) -> frozenset[str]:
     if not isinstance(value, list):
         raise DataIntegrityError(
@@ -729,10 +700,9 @@ def _string_set(value: object, name: str) -> frozenset[str]:
     return frozenset(cast(str, item) for item in items)
 
 
-def _validate_values(values: frozenset[str], allowed: frozenset[str], name: str) -> None:
-    invalid = values - allowed
-    if invalid:
-        value = sorted(invalid)[0]
+def _validate_values(values: frozenset[str], allowed: type[StrEnum], name: str) -> None:
+    value = min((key for key in values if key not in allowed), default=None)
+    if value is not None:
         raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))
 
 
