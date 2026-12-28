@@ -16,6 +16,7 @@ from aiohttp import WSCloseCode, WSMsgType, web
 
 from scripts.ui_scenarios import SCREENS, PreviewScreen, preview_locale, scenario_screen
 from squid import PROJECT_ROOT
+from squid.bot.ui import HOST_DEFAULTS
 from squid.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES
 from squid_i18n import Localization, localization_scope
 from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, Presented, scene
@@ -226,7 +227,10 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
             errors.append(f"{type(error).__name__} · {error}")
 
         config = Config(
-            localization=resolve, errors=ErrorPolicy(observe=observe), profiler=MemoryProfiler(sample_rate=1)
+            defaults=HOST_DEFAULTS,
+            localization=resolve,
+            errors=ErrorPolicy(observe=observe),
+            profiler=MemoryProfiler(sample_rate=1),
         )
         try:
             with localization_scope(localization):
@@ -234,13 +238,19 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
                 component = await scenario_screen(screen, scenario, request.query)
 
                 async def show_loading() -> None:
-                    # stage() returns after visible resources settle. Discord has already
-                    # delivered the loading message by then, so show it on slow opens.
-                    await anyio.sleep(0.2)
+                    # A slow screen can deliver several regions before stage() returns.
                     flow = component._screen_flow
-                    if not flow.opened and flow.root is not None and flow.root.plan is not None:
-                        with suppress(ConnectionResetError):
-                            await socket.send_json({"loading": True, **PreviewSession.frame(flow.root)})
+                    sent = None
+                    while not flow.opened:
+                        await anyio.sleep(0.2 if sent is None else 0.05)
+                        root = flow.root
+                        if flow.opened or root is None or root.plan is None or root.generation == sent:
+                            continue
+                        sent = root.generation
+                        try:
+                            await socket.send_json({"loading": True, **PreviewSession.frame(root)})
+                        except ConnectionResetError:
+                            return
 
                 async with anyio.create_task_group() as tasks:
                     tasks.start_soon(show_loading)

@@ -36,6 +36,7 @@ class SampleRecords(RecordPreviews):
     def __init__(self, mode: Literal["ready", "empty", "delayed", "failed"] = "ready") -> None:
         self.mode = mode
         self.delay = 0.0
+        self.fail_once = False
         self.records = (
             PreviewRecord(
                 None, "Java", catalogue_name("Smallest 2x2 door"), RecordCriterion.SMALLEST, None, "holds", (), ()
@@ -51,7 +52,8 @@ class SampleRecords(RecordPreviews):
             await anyio.sleep(self.delay)
         if self.mode == "delayed":
             await anyio.sleep(3)
-        if self.mode == "failed":
+        if self.mode == "failed" or self.fail_once:
+            self.fail_once = False
             message = "Record comparison timed out."
             raise TimeoutError(message)
         records = () if self.mode == "empty" else self.records
@@ -168,7 +170,8 @@ async def scenario_screen(screen: str, scenario: str, options: Mapping[str, str]
     if screen == "DraftEditorScreen":
         return await draft(max(0, min(25, int(options.get("files", "7")))))
     if screen == "ImpactScreen" and scenario == "Two records":
-        records = SampleRecords("failed" if options.get("fail") == "on" else "ready")
+        records = SampleRecords()
+        records.fail_once = options.get("fail") == "on"
         records.delay = max(0, min(5000, int(options.get("delay", "0")))) / 1000
         return ImpactScreen(records.proposal)
     created = SCREENS[screen][scenario]()
