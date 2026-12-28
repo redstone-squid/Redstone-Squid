@@ -4,6 +4,7 @@ import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
 import {
   type Edition,
   type RecordScope,
+  openingRecordRoute,
   recordDetailRoute,
   recordReportRoute,
   spanRecordRoute,
@@ -11,10 +12,13 @@ import {
 import type {
   BuildKind,
   CatalogueName,
+  NoHolderReason,
+  OpeningRecord,
   PublicRecordSummary,
   RecordCriterion,
   RecordRelease,
 } from "@/generated/types.gen";
+import { lowercase } from "@/navigation/query";
 import { durationText } from "@/locales/durations";
 import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
 
@@ -57,6 +61,39 @@ export const scopeOf = (record: ScopedRecordLink, recordScope?: RecordScope): Re
 /** Open the record at the listing's scope, or at the release the result names. */
 export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope): string =>
   recordDestination(record).href({}, { recordScope: scopeOf(record, recordScope) });
+
+/** A door record's page when Squid publishes it, and otherwise the page of its opening. */
+export function openingRecordHref(record: OpeningRecord, recordScope: RecordScope): string {
+  const { category, criterion, catalogue_name, record_id } = record;
+  const context = { recordScope };
+  if (record.published && record_id !== null)
+    return recordDestination({ record_id, catalogue_name, edition: category.edition }).href(
+      {},
+      context,
+    );
+  // Doors are one block deep unless an address says otherwise.
+  const opening = (category.opening ?? "").replace(/^(\d+x\d+)x1$/, "$1");
+  const orientation = category.door_orientation ?? "Door";
+  return openingRecordRoute(category.edition, opening).href(
+    {
+      query: {
+        door_type: orientation === "Door" ? undefined : lowercase(orientation),
+        pattern: category.pattern_slug,
+        restriction: category.restriction_slug,
+        criterion: criterion === "smallest" || criterion === "frontier" ? undefined : criterion,
+      },
+    },
+    context,
+  );
+}
+
+/** Why nobody holds a record at an opening. */
+export const noHolderText = (reason: NoHolderReason): string =>
+  ({
+    no_door: m.recordOpeningNoDoor,
+    unknown_limits: m.recordOpeningUnknownLimits,
+    unknown_measurement: m.recordOpeningUnknownMeasurement,
+  })[reason]();
 
 /**
  * How many holders a screen lists, one per line, before summarising the rest as "N more".

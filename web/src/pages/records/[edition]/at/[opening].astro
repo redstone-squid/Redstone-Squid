@@ -1,0 +1,86 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import OpeningRecordDetail from "@/features/catalogue/records/OpeningRecordDetail.svelte";
+import { recordDestination } from "@/features/catalogue/records/presentation";
+import {
+  openingRecordRoute,
+  readEdition,
+  readRecordScope,
+} from "@/features/catalogue/records/records-route";
+import { DOOR_TYPES } from "@/features/catalogue/filters/catalogue-filters";
+import { recordsOpeningGet, recordsOpeningSave } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { fromLowercase } from "@/navigation/query";
+import { load } from "@/server/api";
+import { PostedForm } from "@/server/posted-form";
+import { canFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
+import { requireWriteSession } from "@/server/session";
+
+// The address names the category instead of a record, so it works before Squid keeps the record.
+// Once the record is published, the address leads to its page.
+const edition = readEdition(Astro.params.edition);
+const { opening } = Astro.params;
+if (edition === undefined || opening === undefined) throw new ApiError(404);
+const query = openingRecordRoute(edition, opening).read(Astro.url);
+if (query.pattern.length === 0) throw new ApiError(404);
+const scope = readRecordScope(query.version);
+const criterion = query.criterion ?? "smallest";
+const category = {
+  edition,
+  opening,
+  door_orientation: fromLowercase(DOOR_TYPES, query.door_type) ?? "Door",
+  pattern_slug: [...query.pattern],
+  restriction_slug: [...query.restriction],
+  criterion,
+  version: scope,
+};
+const client = Astro.locals.api;
+const record = await load(
+  recordsOpeningGet({
+    client,
+    query: category,
+  }),
+);
+const recordId = record.record_id;
+if (Astro.request.method === "POST") {
+  await writeRecordFollow(Astro, await PostedForm.read(Astro.request), {
+    scope,
+    recordId: async () =>
+      recordId ??
+      (
+        await load(
+          recordsOpeningSave({ client, body: category, headers: requireWriteSession(Astro) }),
+        )
+      ).record_id,
+  });
+  return Astro.redirect(openingRecordRoute(edition, opening).from(Astro.url), 303);
+}
+if (record.published && recordId !== null) {
+  const target = recordDestination({
+    record_id: recordId,
+    catalogue_name: record.catalogue_name,
+    edition,
+  });
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: target.href({}, { recordScope: { edition, scope } }),
+      "Cache-Control": "no-store",
+    },
+  });
+}
+const { first_line, second_line } = record.catalogue_name.formal;
+---
+
+<CatalogueLayout
+  title={record.catalogue_name.inline}
+  description={second_line ?? first_line}
+  canonicalPath={openingRecordRoute(edition, opening).path}
+  noindex
+>
+  <OpeningRecordDetail
+    {record}
+    recordScope={{ edition, scope }}
+    follow={canFollowScope(scope) ? recordFollow(Astro, record.viewer) : undefined}
+  />
+</CatalogueLayout>

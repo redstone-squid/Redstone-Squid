@@ -36,6 +36,7 @@
   import BuildReference from "@/features/catalogue/builds/BuildReference.svelte";
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
+  import FollowRecord, { type RecordFollow } from "./FollowRecord.svelte";
   import HolderTimeline from "./HolderTimeline.svelte";
   import RecordHistoryChart from "./RecordHistoryChart.svelte";
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
@@ -84,6 +85,8 @@
   type Props = {
     record: RecordView;
     requestedScope?: string;
+    /** Omitted when the scope can't be followed. */
+    follow?: RecordFollow;
     /** The absolute address of the sole holder's published schematic, offered under Downloads. */
     schematicUrl?: string;
     media?: Snippet;
@@ -104,6 +107,7 @@
   let {
     record,
     requestedScope,
+    follow,
     schematicUrl,
     media,
     frontierChart,
@@ -321,6 +325,7 @@
       {#if criterionTabs.length <= 1}{@render scopePicker()}{/if}
     {/snippet}
     {#snippet actions()}
+      {#if follow !== undefined}<FollowRecord {follow} />{/if}
       <Menu
         nojs
         label={m.catalogueMore()}

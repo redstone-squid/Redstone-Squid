@@ -5,6 +5,7 @@
   import type { ComponentProps, Snippet } from "svelte";
   import type {
     CatalogueName,
+    OpeningRecords,
     RecordCriterion,
     RecordListPage,
     SavedFilterDetail,
@@ -13,6 +14,7 @@
   import { buildKindLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Link from "@/ui/content/Link.svelte";
+  import List from "@/ui/data/List.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
@@ -20,7 +22,8 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import type { OverviewSection } from "./overview";
-  import { criterionName } from "./presentation";
+  import OpeningRecordRow from "./OpeningRecordRow.svelte";
+  import { criterionName, noHolderText } from "./presentation";
   import RecordCategoryTable from "./RecordCategoryTable.svelte";
   import RecordOverview from "./RecordOverview.svelte";
   import RecordSeriesCards from "./RecordSeriesCards.svelte";
@@ -48,12 +51,14 @@
    *
    * `listing` holds each series' or category's records together, as `state.view` groups them.
    * `criteria` are those the listing could show, whatever criteria `state` picks. `names` maps
-   * restriction slugs to their names, for the heading.
+   * restriction slugs to their names, for the heading. When nothing matches at one opening,
+   * `openings` holds who would hold the records there.
    */
   type Props = {
     url: URL;
     state: RecordsState;
     listing: RecordListPage;
+    openings?: OpeningRecords | null;
     criteria: RecordCriterion[];
     names?: ReadonlyMap<string, string>;
     /** The opening view's rows, shown in place of `listing`. */
@@ -73,6 +78,7 @@
     url,
     state,
     listing,
+    openings = null,
     criteria,
     names,
     overview = null,
@@ -118,6 +124,7 @@
     return m.recordsHeading({ criterion: criterionName(shown), what });
   });
   const reworded = (name: CatalogueName) => pageName(name, state);
+  const calculated = $derived(openings?.items ?? []);
   const cleared = $derived(go({ ...NO_FILTERS, q: null, view: null }));
 </script>
 
@@ -194,8 +201,21 @@
             >
           {/snippet}
         </EmptyState>
+      {:else if calculated.length > 0}
+        <Section title={heading} description={m.recordsOpeningsCalculated()}>
+          <List>
+            {#each calculated as record (record.catalogue_name.inline)}
+              <OpeningRecordRow {record} title={record.catalogue_name.inline} recordScope={state} />
+            {/each}
+          </List>
+        </Section>
       {:else}
-        <EmptyState icon={Trophy} title={m.recordsNoMatch()}>
+        <EmptyState
+          icon={Trophy}
+          title={openings?.no_holder == null
+            ? m.recordsNoMatch()
+            : noHolderText(openings.no_holder)}
+        >
           {#snippet actions()}
             {#if state.q !== ""}
               <Button href={go({ q: null })}>{m.navClearSearch()}</Button>

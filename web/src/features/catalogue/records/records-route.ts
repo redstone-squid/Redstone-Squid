@@ -43,6 +43,20 @@ export const recordDetail = defineDynamicRoute(
       ? { version: recordScope.scope }
       : {},
 );
+const openingRecord = defineDynamicRoute(
+  "/records/:edition/at/:opening",
+  {
+    door_type: filterFields.door_type,
+    pattern: repeated,
+    restriction: repeated,
+    criterion: oneOf(["smallest", "fastest", "first", "fastest_smallest", "smallest_fastest"]),
+    version: text,
+  },
+  ({ recordScope }, { edition }) =>
+    recordScope?.edition.toLowerCase() === edition && recordScope.scope !== "all_time"
+      ? { version: recordScope.scope }
+      : {},
+);
 const spanRecord = defineDynamicRoute("/records/:edition/spans/:id");
 const recordReport = defineDynamicRoute("/records/:edition/:id/report");
 export const RECORD_KINDS = ["all", ...BUILD_KINDS] as const;
@@ -59,6 +73,10 @@ export function recordDetailRoute(edition: Edition, id: number | string, slug = 
     id: slug === "" ? id : `${id}-${slug}`,
   });
 }
+
+/** The page of a door record at any opening, such as `5x3`, whether or not Squid keeps it. */
+export const openingRecordRoute = (edition: Edition, opening: string) =>
+  openingRecord({ edition: edition.toLowerCase(), opening });
 
 export const spanRecordRoute = (edition: Edition, id: number, slug: string) =>
   spanRecord({ edition: edition.toLowerCase(), id: slug === "" ? id : `${id}-${slug}` });

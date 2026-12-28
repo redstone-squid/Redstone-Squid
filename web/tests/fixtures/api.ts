@@ -5,7 +5,7 @@ import { pick } from "es-toolkit";
 import { ACCESS_PERMISSIONS, routeAccess } from "./access";
 import { routeCollections } from "./collections";
 import { routeDrafts } from "./drafts";
-import { creatorFollow, routeSettings } from "./settings";
+import { creatorFollow, recordFollow, routeSettings } from "./settings";
 import { routeTags } from "./tags";
 
 import type {
@@ -49,6 +49,9 @@ import type {
   SearchSuggestions,
   SuggestionPage,
   SavedFilterDetail,
+  OpeningRecord,
+  OpeningRecordDetail,
+  OpeningRecords,
 } from "@/generated/types.gen";
 
 // Deterministic public catalogue data for browser checks; this is not a full API emulator.
@@ -341,6 +344,41 @@ const fastestDoorRecord: RecordView = {
   criterion: "fastest",
   metrics: { opening_time: { value: 8, unit: "game_ticks", display: "8 gt" } },
 };
+/** A 7×3 door's record, which Squid starts keeping once somebody follows it. */
+const SAVED_OPENING_ID = 77;
+
+function openingRecord(width: number, volume: number): OpeningRecord {
+  return {
+    category: {
+      category: "Door",
+      edition: "Java",
+      opening: `${width}x3x1`,
+      door_orientation: "Door",
+      pattern_slug: ["regular"],
+      restriction_slug: [],
+    },
+    criterion: "smallest",
+    catalogue_name: fixtureName(`Smallest ${width}×3 door`),
+    record_id: null,
+    published: false,
+    holders: [
+      {
+        ...builds[0],
+        scaling: {
+          kind: "expandable",
+          width: { formula: "w", minimum: 2, maximum: null, unbounded: true, step: 1 },
+          height: { formula: "3", minimum: 3, maximum: 3, unbounded: false, step: null },
+          depth: null,
+          variants: 1,
+          volume: "10w",
+          at: { opening: [width, 3, 1], supported: true, volume, opening_time: 12 },
+        },
+      },
+    ],
+    no_holder: null,
+  };
+}
+
 const expandableRecord: RecordView = {
   ...recordDetail,
   record_id: 33,
@@ -1585,6 +1623,27 @@ async function routeRequest(request: Request): Promise<Response> {
         ? groupedRecordPage(url)
         : recordPage(url),
     );
+  if (url.pathname === "/v1/records/openings") {
+    if (request.method === "POST") return json({ record_id: SAVED_OPENING_ID });
+    return json(
+      (url.searchParams.get("opening") === "7x3"
+        ? { items: [openingRecord(7, 70)] }
+        : { no_holder: "unknown_limits" }) satisfies OpeningRecords,
+    );
+  }
+  if (url.pathname === "/v1/records/openings/record") {
+    const user = cookie(request, "__Host-squid_session");
+    const follow = user === undefined ? undefined : recordFollow(user, SAVED_OPENING_ID);
+    return json({
+      ...openingRecord(7, 70),
+      record_id: follow === undefined ? null : SAVED_OPENING_ID,
+      runners_up: [builds[1]],
+      neighbours: [openingRecord(6, 60), openingRecord(8, 80)],
+      spans: [{ record_id: 5, catalogue_name: spanRecord.catalogue_name, span: spanRecord.span }],
+      tag_links: recordDetail.tag_links,
+      viewer: user === undefined ? null : { subscription_id: follow ?? null },
+    } satisfies OpeningRecordDetail);
+  }
   if (url.pathname === "/v1/records/choices") return json(recordChoices(url));
   if (url.pathname === "/v1/records/versions") {
     const java1216 = { version_id: 6, major: 1, minor: 21, patch: 6 };

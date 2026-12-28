@@ -7,6 +7,7 @@ import RecordVariants from "@/features/catalogue/records/RecordVariants.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
 import { addToCollectionRoute } from "@/navigation/accounts";
 import { isFavourite, writeFavourite } from "@/server/favourites";
+import { canFollowScope, recordFollow, writeRecordFollow } from "@/server/record-follows";
 import { signInHref } from "@/server/session";
 import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
 import { buildShareImage } from "@/features/catalogue/builds/presentation";
@@ -22,17 +23,25 @@ import { majorReleases } from "@/server/releases";
 import { PostedForm } from "@/server/posted-form";
 import { uniq } from "es-toolkit";
 
-// The sole holder's favourite toggle posts here. The parameter is the record ID, optionally followed by a slug of its name.
+// The follow button and the sole holder's favourite toggle post here. The parameter is the record ID, optionally followed by a slug of its name.
 const id = pathId(Astro.params.id, { slug: true });
 // The scope is all-time unless `version` names a release or an alias such as up_to_date.
 // Notifications link with a release's ID, which the address then replaces by its number.
 const { version } = recordDetail.read(Astro.url);
 const record = await load(
-  recordsGet({ client: Astro.locals.api, path: { record_id: id }, query: { version } }),
+  recordsGet({
+    client: Astro.locals.api,
+    path: { record_id: id },
+    query: { version },
+  }),
 );
+const scope = version ?? "all_time";
 const destination = recordDestination(record);
 if (Astro.request.method === "POST") {
-  await writeFavourite(Astro, await PostedForm.read(Astro.request));
+  const form = await PostedForm.read(Astro.request);
+  if (form.data.has("follow"))
+    await writeRecordFollow(Astro, form, { scope, recordId: () => Promise.resolve(id) });
+  else await writeFavourite(Astro, form);
   return Astro.redirect(destination.from(Astro.url), 303);
 }
 const collectionHref = addToCollectionRoute.href({
@@ -95,6 +104,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
   <RecordDetail
     {record}
     requestedScope={version}
+    follow={canFollowScope(scope) ? recordFollow(Astro, record.viewer) : undefined}
     schematicUrl={downloadUrl}
     {collectionHref}
     {holderCollectionHref}
@@ -109,7 +119,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
         build_kind: record.build_kind,
         contenders: record.contenders,
       }}
-      scope={version ?? "all_time"}
+      {scope}
       apiBaseUrl={api}
     />
     {record.frontier && (
@@ -119,7 +129,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
           build_kind: record.build_kind,
           frontier: record.frontier,
         }}
-        source={{ apiBaseUrl: api, scope: version ?? "all_time" }}
+        source={{ apiBaseUrl: api, scope }}
         client:visible
         slot="frontierChart"
       />

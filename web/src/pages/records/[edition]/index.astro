@@ -12,7 +12,12 @@ import {
   recordsRoute,
 } from "@/features/catalogue/records/records-route";
 import RecordsPage from "@/features/catalogue/records/RecordsPage.svelte";
-import { recordsChoices, recordsList, recordsVersions } from "@/generated/sdk.gen";
+import {
+  recordsChoices,
+  recordsList,
+  recordsOpeningsList,
+  recordsVersions,
+} from "@/generated/sdk.gen";
 import type { RecordListPage } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -119,6 +124,13 @@ const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = overview === null && listing.items.length === 0 && last !== null;
 if (pastEnd) Astro.response.status = 404;
+// Squid keeps records for some openings only. For any other single opening, say who would hold them.
+const openings =
+  overview === null && listing.total === 0 && state.kind === "door" && state.opening !== "" && !q
+    ? await load(recordsOpeningsList({ client, query: recordsFilterQuery(state) })).catch(
+        () => null,
+      )
+    : null;
 const remembered = `${edition.toLowerCase()}:${state.scope}`;
 if (
   !pastEnd &&
@@ -134,6 +146,7 @@ if (
     url={Astro.url}
     {state}
     {listing}
+    {openings}
     {overview}
     {criteria}
     names={new Map(choices?.restrictions.map(({ value, name }) => [value, name]))}

@@ -43,6 +43,11 @@ function accountFor(session: string): Account {
   return account;
 }
 
+/** The subscription ID with which `session` follows a record, for its page. */
+export function recordFollow(session: string, recordId: number): number | undefined {
+  return accounts.get(session)?.follows.find((follow) => follow.record_id === recordId)?.id;
+}
+
 /** The subscription ID with which `session` follows a creator, for the creator page. */
 export function creatorFollow(session: string, creatorId: string): number | undefined {
   return accounts.get(session)?.follows.find((follow) => follow.creator_id === creatorId)?.id;

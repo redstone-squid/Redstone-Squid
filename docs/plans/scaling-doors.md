@@ -79,17 +79,16 @@ tileable restriction. A tileable door doesn't compete until someone measures its
 
 ## 6. Any opening has a page
 
-- The URL names the category and opening rather than a record ID, and stays valid if the record
-  is saved later.
-- An unsaved opening is answered by `POST /v1/records/lookup`. The page shows the holder, the
-  runner-up, the neighbouring openings and its expandable record, with the note "Calculated from
-  this door's formula" when an expandable door holds it.
-- Following an unsaved opening saves it. `lookup_or_materialize` needs staff permission today, so
-  following needs its own path and a limit per account.
-- Filtering the records list to an unsaved opening shows this answer instead of "no results".
-- Search engines don't index unsaved openings.
-- Without a holder, say why: no known door reaches this opening, a door might reach it but its
-  limits aren't known, or a door reaches it but its volume isn't known.
+Done. `/records/java/at/7x3?pattern=regular` names the category and opening, and redirects to the
+record's page once Squid publishes it.
+
+- `OpeningRecordService` works the answer out on request: the holder, the runner-up, the openings one
+  block away and the records over many sizes that include it.
+- Without a holder it says why: no known door reaches the opening, one might but its limits aren't
+  known, or one does but its volume or timings aren't known.
+- Following saves the record, up to 20 a day for each account, since every rebuild computes it again.
+- The records list filtered to one opening without saved records shows who would hold them.
+- Search engines don't index these pages.
 
 ## 7. Builds
 

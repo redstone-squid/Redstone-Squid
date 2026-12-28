@@ -32,3 +32,23 @@ test("answers 404 past the last page and links back to it", async ({ request }) 
     ),
   );
 });
+
+test("answers for an opening without a record and keeps the record once followed", async ({
+  request,
+}) => {
+  // The fixture catalogue lists no Bedrock records.
+  const listing = await (await request.get("/records/bedrock?opening=7x3")).text();
+  expect(listing).toContain(m.recordsOpeningsCalculated("en"));
+  const path = "/records/java/at/7x3?pattern=regular";
+  const anonymous = await (await request.get(path)).text();
+  expect(anonymous).toContain('content="noindex');
+  expect(anonymous).toContain(m.recordOpeningCalculated("en"));
+  expect(anonymous).toContain(m.recordRunnerUp("en"));
+
+  const headers = { Cookie: "__Host-squid_session=member:opening; squid_csrf=fixture-csrf" };
+  const followed = await request.post(path, { headers, form: { follow: "add" }, maxRedirects: 0 });
+  expect(followed.status()).toBe(303);
+  const html = await (await request.get(path, { headers })).text();
+  expect(html).toContain(m.creatorFollowing("en"));
+  expect(html).toContain(m.recordOpeningPending("en"));
+});
