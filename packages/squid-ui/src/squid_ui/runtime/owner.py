@@ -435,13 +435,16 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self, bindings: tuple[AsyncBinding[object], ...], redraw: Callable[[], Awaitable[bool]] | None
     ) -> bool:
         wake = asyncio.Event()
+        # A completed region can repaint even when the remaining siblings
+        # only expose a final result. Capture the policy before resolution.
+        progress = any(async_render_policy(binding).reconcile_while_pending for binding in bindings)
         done = False
 
         async def resolve() -> None:
             nonlocal done
             try:
                 with _SETTLING.set(self):
-                    await settle_bindings(bindings)
+                    await settle_bindings(bindings, visible=True)
             finally:
                 done = True
                 wake.set()
@@ -453,9 +456,6 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
                 while redraw is not None:
                     await wake.wait()
                     wake.clear()
-                    progress = any(
-                        async_render_policy(binding).reconcile_while_pending and binding.pending for binding in bindings
-                    )
                     while self.dirty and (done or progress):
                         if not await redraw():
                             # Stop painting, but let already requested work finish.

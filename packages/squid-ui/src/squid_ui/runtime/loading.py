@@ -13,8 +13,10 @@ from typing import Any
 
 from squid_reactivity.operations import OperationExecution
 from squid_reactivity.resources import AsyncBinding, PendingMode, abandon_superseded_loads
+from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode, Stack
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.profiling import NOOP_OPERATION, AttributeValue, OperationRecorder
+from squid_ui.resources import UIResource
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
 from squid_ui.runtime.tasks import anyio, unwrap_single_error
@@ -51,19 +53,43 @@ async def prepare_delivery_reads(bindings: Sequence[AsyncBinding[object]]) -> As
                     tasks.cancel_scope.cancel()
 
 
-async def settle_bindings(bindings: Sequence[AsyncBinding[object]]) -> None:
+async def settle_bindings(bindings: Sequence[AsyncBinding[object]], *, visible: bool = False) -> None:
     """Settle one tier of async bindings concurrently.
 
     A resource load superseded while it runs is cancelled rather than left to finish.
     Operation executions share the AsyncBinding interface but never restart implicitly.
     """
+
+    async def resolve(binding: AsyncBinding[object]) -> None:
+        progress = binding.progress if visible and isinstance(binding, UIResource) else None
+        if progress is None or not progress.delays:
+            await binding.resolve()
+            return
+
+        async def indicate() -> None:
+            start = anyio.current_time()
+            for delay in sorted(progress.delays):
+                await anyio.sleep_until(start + delay)
+                if binding.pending and progress.elapsed < delay:
+                    progress.elapsed = delay
+
+        # A fast read cancels the timer before any indicator can be drawn.
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(indicate)
+            await binding.resolve()
+            tasks.cancel_scope.cancel()
+
     with abandon_superseded_loads(anyio.CancelScope):
         if len(bindings) == 1:
-            await bindings[0].resolve()
+            await resolve(bindings[0])
             return
         async with anyio.create_task_group() as tasks:
             for binding in bindings:
-                tasks.start_soon(binding.resolve)
+                tasks.start_soon(resolve, binding)
+
+
+def _empty_region(node: LayoutNode[Any, Any]) -> bool:
+    return isinstance(node, Stack | ComponentPlacement) and all(_empty_region(child) for child in node.children)
 
 
 async def load_until_renderable(
@@ -99,6 +125,15 @@ async def load_until_renderable(
                 placements = tree.deferred_paths
                 if not placements:
                     atomic, source = tree.pending_bindings(PendingMode.ATOMIC), "discovered"
+                    # With no surrounding content, a delayed indicator would
+                    # send an empty message. Use the frontend's normal deferral.
+                    if not atomic and not tree.assets and all(_empty_region(node) for node in tree.nodes):
+                        atomic = tuple(
+                            binding
+                            for binding in tree.async_bindings
+                            if isinstance(binding, UIResource) and binding.progress is not None
+                        )
+                        source = "empty"
                     if not atomic:
                         return tree
         if pass_index == 0 and before_load is not None:

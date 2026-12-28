@@ -22,7 +22,6 @@ __path__ = extend_path(__path__, __name__)
 
 from squid_reactivity import Reactive, computed, state
 from squid_reactivity.operations import operation
-from squid_reactivity.resources import resource
 from squid_ui import (
     chrome,
     errors,
@@ -184,6 +183,7 @@ from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, Role
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
+from squid_ui.resources import resource
 from squid_ui.rules import Offered, Rule, defaults, offer, offered, show, show_text, styled
 from squid_ui.runtime.definition import Component, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary

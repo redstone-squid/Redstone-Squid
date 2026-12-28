@@ -18,7 +18,6 @@ from squid_reactivity.resources import (
     Pending,
     PendingMode,
     Ready,
-    Resource,
     ResourceStatus,
 )
 from squid_reactivity.topics import DependencyAddress, LocalTopicBus
@@ -91,7 +90,7 @@ assert_type(ResourceTypes().derived, int)
 assert_type(ResourceTypes().formatted, str)
 assert_type(ResourceTypes().atomic, AtomicResource[int])
 assert_type(ResourceTypes().atomic.status, AtomicResourceStatus[int])
-assert_type(ResourceTypes().visible, Resource[int])
+assert_type(ResourceTypes().visible, ui.resources.UIResource[int])
 assert_type(ResourceTypes().visible.status, ResourceStatus[int])
 assert_type(Ready[int](1), Ready[int])
 assert_type(Failed[int](ValueError()), Failed[int])

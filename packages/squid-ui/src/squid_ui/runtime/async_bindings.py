@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from squid_reactivity.operations import OperationExecution
 from squid_reactivity.resources import AsyncBinding, AtomicResource, PendingMode
+from squid_ui.resources import UIResource
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +23,7 @@ class AsyncRenderPolicy:
 
 
 _RESOURCE = AsyncRenderPolicy()
+_PROGRESSIVE = AsyncRenderPolicy(reconcile_while_pending=True)
 _ATOMIC_RESOURCE = AsyncRenderPolicy(pending_mode=PendingMode.ATOMIC)
 _OPERATION = AsyncRenderPolicy(reconcile_while_pending=True, settle_without_delivery=True)
 
@@ -36,4 +38,6 @@ def async_render_policy(binding: AsyncBinding[object]) -> AsyncRenderPolicy:
         return _OPERATION
     if isinstance(binding, AtomicResource):
         return _ATOMIC_RESOURCE
+    if isinstance(binding, UIResource) and binding.progress is not None:
+        return _PROGRESSIVE
     return _RESOURCE

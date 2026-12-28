@@ -7,7 +7,6 @@ import pytest
 
 import squid_reactivity
 import squid_ui as ui
-from squid_reactivity.resources import resource
 from squid_ui import testing
 
 # Public namespace policy: docs/plans/completed/squid-layouts-redesign/58-public-api-narrowing.md.
@@ -59,7 +58,7 @@ def test_namespaces_are_modules_not_shadowed_callables() -> None:
 def test_reactivity_shortcuts_are_for_component_authoring() -> None:
     assert ui.state is squid_reactivity.state
     assert ui.computed is squid_reactivity.computed
-    assert ui.resource is resource
+    assert ui.resource is ui.resources.resource
     assert not hasattr(ui.runtime, "transaction")
     assert not hasattr(ui.runtime, "Topic")
     assert not hasattr(ui.runtime, "ReactiveWriteError")
