@@ -1,0 +1,20 @@
+---
+import Link from "@/ui/content/Link.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import { storiesOf } from "./contents";
+import type { Group } from "./groups";
+
+/** Links to each story of a group; `page` is the group's address, or empty on the page itself. */
+type Props = { group: Group; label: string; page?: string };
+const { group, label, page = "" } = Astro.props;
+---
+
+<nav aria-label={label}>
+  <Layout pattern="cluster" gap="sm">
+    {storiesOf(group).map(({ name, id }) => (
+      <Link href={`${page}#${id}`} variant="standalone">
+        {name}
+      </Link>
+    ))}
+  </Layout>
+</nav>

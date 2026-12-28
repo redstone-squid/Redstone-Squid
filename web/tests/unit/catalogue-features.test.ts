@@ -15,6 +15,7 @@ import { buildName, buildShareImage } from "@/features/catalogue/builds/presenta
 import { recordDestination } from "@/features/catalogue/records/presentation";
 import { similarTags } from "@/ui/lib/similar-tags";
 import * as m from "@/locales/messages.gen";
+import * as workbenchMessages from "@/locales/messages-workbench.gen";
 import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import {
   buildDetailScenarios,
@@ -23,7 +24,8 @@ import {
   buildFixtures,
   buildVersionScenarios,
   recordDetail,
-  recordDetailScenarios,
+  frontierRecord,
+  recordHistory,
   recordFixtures,
   irisName,
 } from "@/workbench/fixtures";
@@ -103,7 +105,10 @@ describe("catalogue", () => {
   it("lists records as linked cards under the page title", () => {
     const records = recordFixtures();
     render(RecordList, { records, prevHref: null, nextHref: null });
-    const heading = screen.getByRole("heading", { level: 2, name: m.storySmallestIris() });
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: workbenchMessages.storySmallestIris(),
+    });
     expect(within(heading).getByRole("link")).toHaveAttribute(
       "href",
       "/records/java/902-smallest-iris-door?version=1.21.7",
@@ -228,7 +233,12 @@ describe("catalogue", () => {
   });
 
   it("identifies a retired record without holder history", () => {
-    const { retired } = recordDetailScenarios();
+    const [record] = recordFixtures();
+    if (!record) throw new Error("The workbench needs a record fixture.");
+    const retired = recordDetail(record, [], {
+      retired_at: "2026-02-03T00:00:00Z",
+      history: recordHistory(),
+    });
     render(RecordDetail, { record: { ...retired, history: [] } });
     expect(screen.getByText(m.recordRetired())).toBeVisible();
   });
@@ -297,7 +307,7 @@ describe("catalogue", () => {
   });
 
   it("charts the frontier, naming steps that only improve a later timing", () => {
-    render(RecordDetail, { record: recordDetailScenarios().frontier });
+    render(RecordDetail, { record: frontierRecord() });
     const chart = screen.getByRole("figure", { name: /Opening time/ });
     // 150 blocks ties 120 blocks on opening and wins on closing, 30 to 26 ticks.
     expect(
@@ -671,14 +681,16 @@ describe("build records", () => {
     const { door } = buildDetailScenarios();
     render(BuildDetailPage, { build: door });
     const now = within(screen.getByRole("region", { name: m.buildRecords() }));
-    expect(now.getByText(m.storyFlushDoor())).toBeInTheDocument();
+    expect(now.getByText(workbenchMessages.storyFlushDoor())).toBeInTheDocument();
     expect(
       now.getByRole("link", { name: recordCriterionLabel("fastest") }).getAttribute("href"),
     ).toContain("/901");
     const others = within(screen.getByRole("region", { name: m.buildMoreRecords() }));
     // A record held only in older releases links to the newest of them.
     expect(
-      others.getByRole("link", { name: irisName([m.storyNoSlime()]) }).getAttribute("href"),
+      others
+        .getByRole("link", { name: irisName([workbenchMessages.storyNoSlime()]) })
+        .getAttribute("href"),
     ).toMatch(/\?version=1\.20\.4$/);
     expect(others.getByText(m.recordFormer())).toBeInTheDocument();
   });

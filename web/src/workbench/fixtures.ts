@@ -1,6 +1,6 @@
 import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import { omit, pick } from "es-toolkit";
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 import type {
   ExpandableSummary,
   OpeningCheck,
@@ -8,11 +8,9 @@ import type {
   BuildDetail,
   BuildSpan,
   BuildTitle,
-  CandidateGap,
   CollectionSummary,
   CompatibilityRun,
   CreatorStats,
-  CreditedNameSummary,
   PublicBuildCredit,
   PublicBuildMention,
   PublicBuildSummary,
@@ -27,7 +25,12 @@ import type {
   ReleaseRange,
   VersionResults,
   SpanRecordLink,
+  OpeningRecord,
+  RecordEditionReleases,
+  RecordHolderChange,
+  SearchResultPage,
 } from "@/generated/types.gen";
+import type { DoorSizeRow } from "@/features/catalogue/records/DoorSizeTable.svelte";
 
 const EXPANDABLE_SCALING = {
   kind: "expandable",
@@ -467,12 +470,8 @@ export function recordDetail(
   };
 }
 
-const gap = (build_id: number, field: CandidateGap["field"]): CandidateGap => ({
-  build_id,
-  field,
-});
-
-function history(): RecordHolderPeriod[] {
+/** Three periods: one holder, two sharing, then the current one. */
+export function recordHistory(): RecordHolderPeriod[] {
   const [copper, iris, slim] = buildFixtures() as [
     PublicBuildSummary,
     PublicBuildSummary,
@@ -507,7 +506,7 @@ function history(): RecordHolderPeriod[] {
 export const longHistory = (): RecordHolderPeriod[] =>
   ([null, 40, 31, 22, 12] as const).map((ticks, index, all): RecordHolderPeriod => {
     const start = (year: number) => `${String(year)}-04-10T00:00:00Z`;
-    const [period] = history();
+    const [period] = recordHistory();
     return {
       ...(period ?? { build_ids: [] }),
       held_from: start(2021 + index),
@@ -518,7 +517,7 @@ export const longHistory = (): RecordHolderPeriod[] =>
 
 /** Holder history whose periods name only build numbers, as older records do. */
 export const unnamedHistory = (): RecordHolderPeriod[] =>
-  history().map((period) => omit(period, ["holders", "metrics"]));
+  recordHistory().map((period) => omit(period, ["holders", "metrics"]));
 
 /** Builds behind the frontier scenario's points, three of them too big or slow for its chart. */
 export const frontierCompetitors = (): MeasuredBuilds => ({
@@ -545,92 +544,12 @@ const frontierHolders = () => {
   }));
 };
 
-/** Whole record pages, one per layout the page can take. */
-export function recordDetailScenarios() {
-  const { standard, noPreview, unknownMeasurements, crowded } = buildScenarios();
-  // The standard build's own page, as the API sends a sole holder's.
-  const holder = buildDetailScenarios().door;
-  const title = m.storyFastestFlushDoor();
-  const base = (id: number, overrides: Partial<PublicRecordSummary> = {}) =>
-    record(id, title, {
-      catalogue_name: fixtureName(title, m.storyFullFlushSeamless()),
-      ...overrides,
-    });
-  return {
-    single: recordDetail(base(30), [standard], {
-      holder,
-      tag_links: [
-        {
-          key: "full_seamless",
-          name: m.storyFullSeamless(),
-          kind: "pattern",
-          slug: "full-seamless",
-        },
-      ],
-      history: history(),
-      criteria: [
-        { record_id: 30, catalogue_name: fixtureName(title), criterion: "fastest" },
-        {
-          record_id: 905,
-          catalogue_name: fixtureName(m.storySmallestFlushDoor()),
-          criterion: "smallest",
-        },
-      ],
-      releases: [
-        {
-          releases: [
-            { version_id: 8, major: 1, minor: 21, patch: 8 },
-            { version_id: 7, major: 1, minor: 21, patch: 7 },
-          ],
-          span: {
-            first: { edition: "Java", major: 1, minor: 21, patch: 7 },
-            last: { edition: "Java", major: 1, minor: 21, patch: 8 },
-            through_newest: true,
-          },
-          holder_build_ids: [standard.id],
-          holders: [holderOf(standard)],
-          metrics: { opening_time: ticksMetric(8) },
-        },
-        {
-          releases: [{ version_id: 6, major: 1, minor: 21, patch: 6 }],
-          span: {
-            first: { edition: "Java", major: 1, minor: 21, patch: 6 },
-            last: { edition: "Java", major: 1, minor: 21, patch: 6 },
-          },
-          holder_build_ids: [standard.id, crowded.id],
-          holders: [holderOf(standard), holderOf(crowded)],
-          metrics: { opening_time: ticksMetric(12) },
-        },
-      ],
-    }),
-    shared: recordDetail(base(31), [standard, crowded]),
-    sharedUndated: recordDetail(base(32), [standard, unknownMeasurements], {
-      gaps: [gap(unknownMeasurements.id, "completion_at")],
-    }),
-    changeable: recordDetail(base(33, { refresh_pending: true }), [standard], {
-      holder,
-      tied_builds: [noPreview],
-      contender_builds: [unknownMeasurements],
-      gaps: [gap(unknownMeasurements.id, "opening"), gap(unknownMeasurements.id, "closing")],
-    }),
-    retired: recordDetail(base(34), [], { retired_at: "2026-02-03T00:00:00Z", history: history() }),
-    noHolders: recordDetail(base(35), []),
-    // A history and one run of releases, both of which the page leaves out for "first".
-    first: recordDetail(
-      base(37, {
-        criterion: "first",
-        metrics: { completion_at: { value: "2025-03-01", unit: "date", display: "Mar 1, 2025" } },
-      }),
-      [standard],
-      { holder, history: history() },
-    ),
-    smallest: recordDetail(
-      base(38, { criterion: "smallest", metrics: { volume: blocksMetric(252) } }),
-      [standard],
-      { holder },
-    ),
-    // Both boundary points, steps that only improve a later timing, and a hidden holder.
-    frontier: recordDetail(base(36, { criterion: "frontier" }), frontierHolders(), {
+/** Both boundary points, steps that only improve a later timing, and a holder that is hidden. */
+export const frontierRecord = (): RecordView =>
+  recordDetail(
+    record(36, m.storyFastestFlushDoor(), { criterion: "frontier" }),
+    frontierHolders(),
+    {
       tied_builds: [{ ...buildScenarios().noPreview, id: 110 }],
       frontier: {
         points: [
@@ -645,9 +564,147 @@ export function recordDetailScenarios() {
           { volume: null, timings: [6, 6, 14, 14], holder_ids: [111], tied_ids: [] },
         ],
       },
+    },
+  );
+
+/** One change of each kind: a record beaten twice over, tied, and taken by the next best build. */
+export function holderChanges(): RecordHolderChange[] {
+  const [copper, iris, slim] = buildFixtures().map(holderOf);
+  if (!copper || !iris || !slim) throw new Error("The workbench needs three build fixtures.");
+  const change = (
+    record_id: number,
+    title: string,
+    overrides: Partial<RecordHolderChange>,
+  ): RecordHolderChange => ({
+    record_id,
+    catalogue_name: fixtureName(title),
+    criterion: "fastest",
+    build_kind: "door",
+    edition: "Java",
+    published_at: "2026-01-12T00:00:00Z",
+    holder_build_ids: [copper.build_id],
+    previous_holder_build_ids: [iris.build_id],
+    holders: [copper],
+    previous_holders: [iris],
+    metrics: { opening_time: ticksMetric(8) },
+    previous_metrics: { opening_time: ticksMetric(12) },
+    kind: "broken",
+    ...overrides,
+  });
+  return [
+    change(901, m.storyFastestFlushDoor(), {}),
+    change(906, `${m.storyFastestFlushDoor()} (${m.storyNoSlime()})`, {}),
+    change(907, m.storyFastest33PistonDoor(), {
+      kind: "tied",
+      holder_build_ids: [iris.build_id, slim.build_id],
+      holders: [iris, slim],
+      previous_metrics: { opening_time: ticksMetric(8) },
     }),
-  };
+    change(908, m.storyFirstIris(), {
+      holder_build_ids: [slim.build_id],
+      holders: [slim],
+      metrics: { opening_time: ticksMetric(14) },
+    }),
+  ];
 }
+
+/** A door record at one opening, held by an expandable door, and one nobody holds. */
+export function openingRecords(): OpeningRecord[] {
+  const base: OpeningRecord = {
+    category: { category: "Door", edition: "Java", opening: "5x3x1", door_orientation: "Door" },
+    criterion: "smallest",
+    catalogue_name: fixtureName(m.storySmallestFlushDoor()),
+    record_id: null,
+    published: false,
+    holders: [buildScenarios().listedAtOpening],
+    no_holder: null,
+  };
+  return [base, { ...base, holders: [] }];
+}
+
+/** Neighbouring sizes of a record, its own one marked. */
+export const doorSizeRows = (): DoorSizeRow[] =>
+  buildFixtures().map((holder, index) => ({
+    id: String(index),
+    sizes: `${String(index + 4)}×${String(index + 4)}`,
+    href: "#othersizes",
+    volume: { minimum: 120 + index * 60, maximum: index === 2 ? null : 120 + index * 60 },
+    holders: [holder],
+    current: index === 1,
+  }));
+
+/** A search hit of each kind, with the words that matched. */
+export function searchHits(): SearchResultPage["items"] {
+  const { standard } = buildScenarios();
+  const [span] = buildSpans();
+  const [region] = span?.regions ?? [];
+  if (!span || !region) throw new Error("The workbench needs a span fixture.");
+  const title = m.storyFastestFlushDoor();
+  return [
+    {
+      resource_kind: "build",
+      score: 1,
+      build: standard,
+      evidence: [{ field: "creator", text: "CircuitSage", spans: [[0, 7]] }],
+    },
+    {
+      resource_kind: "record",
+      score: 0.8,
+      record: {
+        record_id: 901,
+        catalogue_name: fixtureName(title),
+        build_id: 1,
+        criterion: "fastest",
+        edition: "Java",
+        release: { version_id: 7, major: 1, minor: 21, patch: 7 },
+        metrics: { opening_time: ticksMetric(8) },
+        holders: [holderOf(standard)],
+        variants: [
+          {
+            record_id: 906,
+            catalogue_name: fixtureName(title, m.storyNoSlime()),
+            release: null,
+          },
+        ],
+        more_variants: true,
+      },
+    },
+    {
+      resource_kind: "span",
+      score: 0.7,
+      span: {
+        ...pick(span, ["record_id", "catalogue_name", "edition", "release", "span"]),
+        opening: null,
+        ranges: [{ region, holders: [holderOf(standard)], volume: { minimum: 80, maximum: 140 } }],
+        remaining_ranges: 2,
+      },
+    },
+    {
+      resource_kind: "metadata",
+      score: 0.5,
+      metadata: {
+        id: "tag:1",
+        title: m.storyFullSeamless(),
+        metadata_kind: "restriction",
+        slug: "full-seamless",
+        description: null,
+        aliases: [],
+      },
+    },
+  ];
+}
+
+/** Two editions' releases, for pickers of a record scope. */
+export const recordEditions = (): RecordEditionReleases[] =>
+  (["Java", "Bedrock"] as const).map((edition, index) => {
+    const release = { version_id: 7 + index, major: 1, minor: 21, patch: 7 };
+    return {
+      edition,
+      aliases: [{ key: "up_to_date", release }],
+      releases: [release, { version_id: 3 + index, major: 1, minor: 20, patch: 4 }],
+      searchable_scopes: ["all_time", "up_to_date"],
+    };
+  });
 
 const nineteenOnward = {
   first: { edition: "Java" as const, major: 1, minor: 19, patch: 0 },
@@ -767,20 +824,12 @@ const credit = (name: string, creditId: string, nameId: number): PublicBuildCred
   name_id: nameId,
 });
 
-/** A credited name's page: builds with credits, a yearly count, records, and unclaimed credits. */
-export function creatorFixtures() {
-  const [copper, iris, slim] = buildFixtures() as [
-    PublicBuildSummary,
-    PublicBuildSummary,
-    PublicBuildSummary,
-  ];
-  const builds = [
-    { ...copper, credits: [credit("CircuitSage", "c1", 7), credit("红石猫", "c2", 8)] },
-    { ...iris, credits: [credit("CircuitSage", "c3", 7)] },
-    { ...slim, credits: [credit("CircuitSage", "c4", 7)] },
-  ];
-  const stats: CreatorStats = {
-    build_count: builds.length,
+/** What a creator's page counts: builds by year, and records with their holders. */
+export function creatorStats(): CreatorStats {
+  const [copper] = buildFixtures();
+  if (!copper) throw new Error("The workbench needs a build fixture.");
+  return {
+    build_count: 3,
     builds_by_year: [
       { year: 2026, count: 2 },
       { year: 2024, count: 1 },
@@ -795,78 +844,6 @@ export function creatorFixtures() {
     record_holders: [holderOf(copper)],
     record_builds: 2,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
-  };
-  const name: CreditedNameSummary = {
-    id: 7,
-    name: "CircuitSage",
-    stats,
-    owners: [],
-    unlinked_credits: builds.map((build) => ({
-      credit_id: build.credits[0]?.credit_id ?? "",
-      role: "creator",
-      build: { id: build.id, catalogue_name: build.catalogue_name },
-    })),
-    unattributed_builds: builds.length,
-    viewer: null,
-  };
-  const newcomer: CreditedNameSummary = {
-    ...name,
-    stats: {
-      build_count: 0,
-      builds_by_year: [],
-      record_builds: 0,
-      records: [],
-      span_records: [],
-      record_holders: [],
-      collaborators: [],
-    },
-    unlinked_credits: [],
-    unattributed_builds: 0,
-  };
-  return {
-    builds,
-    stats,
-    name,
-    signedIn: { ...name, viewer: { pending_credit_ids: [] } },
-    pending: {
-      ...name,
-      viewer: { pending_credit_ids: name.unlinked_credits.map((c) => c.credit_id) },
-    },
-    // Two people credited as CircuitSage, and one build no public profile owns.
-    shared: {
-      ...name,
-      owners: [
-        {
-          account_id: "00000000-0000-4000-8000-000000000001",
-          name: "Sage",
-          avatar_url: null,
-          build_count: 1,
-        },
-        {
-          account_id: "00000000-0000-4000-8000-000000000002",
-          name: "Circuit",
-          avatar_url: null,
-          build_count: 1,
-        },
-      ],
-      unlinked_credits: name.unlinked_credits.slice(1, 2),
-      unattributed_builds: 1,
-    },
-    // One person owns every build credited as CircuitSage.
-    soleOwner: {
-      ...name,
-      owners: [
-        {
-          account_id: "00000000-0000-4000-8000-000000000001",
-          name: "Sage",
-          avatar_url: null,
-          build_count: builds.length,
-        },
-      ],
-      unlinked_credits: [],
-      unattributed_builds: 0,
-    },
-    newcomer,
   };
 }
 

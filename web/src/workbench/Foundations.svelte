@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as m from "@/locales/messages.gen";
+  import * as m from "@/locales/messages-workbench.gen";
   import Section from "@/ui/patterns/Section.svelte";
 
   // Static class names so Tailwind detects them; each swatch shows one theme color.

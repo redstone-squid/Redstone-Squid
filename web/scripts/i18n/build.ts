@@ -27,22 +27,27 @@ for (const locale of catalogLocales.slice(1)) {
 
 // Catalog imports use the namespace m, so each call names its message statically.
 // The bundler shares modules between hydrated islands. Emit story-only functions in
-// their own modules so a page does not download the entire workbench catalog.
-const usedByStory = new Map<string, Set<string>>();
+// their own modules, and those several workbench files use in one more, so a page does not
+// download the entire workbench catalog.
+const WORKBENCH = "workbench";
+const usedByWorkbench = new Map<string, Set<string>>();
 const owners = new Map<string, string>();
 for (const file of globSync("src/**/*.{ts,svelte,astro}")) {
   if (file.endsWith(".gen.ts")) continue;
   const story = /\/workbench\/stories\/(\w+)Stories\.svelte$/.exec(file)?.[1]?.toLowerCase() ?? "";
+  const user =
+    story !== "" ? story : /\/(?:workbench|design-system)[/.]/.test(file) ? WORKBENCH : "";
   for (const match of readFileSync(file, "utf8").matchAll(/\bm\.([A-Za-z0-9]+)/g)) {
     const name = match[1];
     if (name === undefined) continue;
-    if (story !== "") {
-      const uses = usedByStory.get(story) ?? new Set<string>();
+    if (user !== "") {
+      const uses = usedByWorkbench.get(user) ?? new Set<string>();
       uses.add(name);
-      usedByStory.set(story, uses);
+      usedByWorkbench.set(user, uses);
     }
     const owner = owners.get(name);
-    owners.set(name, owner === undefined || owner === story ? story : "");
+    const inWorkbench = owner !== "" && user !== "";
+    owners.set(name, owner === undefined || owner === user ? user : inWorkbench ? WORKBENCH : "");
   }
 }
 const unused = Object.keys(english).filter((id) => !owners.has(functionName(id)));
@@ -53,23 +58,23 @@ function messageModule(name: string): string {
   const owner = owners.get(name);
   return owner !== undefined && owner !== "" ? `messages-${owner}.gen` : "messages.gen";
 }
-emit(
-  "src/locales/messages.gen.ts",
-  compileCatalogs(catalogs, pseudoLocales, (name) => owners.get(name) === "", messageModule),
-);
-for (const [story, uses] of usedByStory) {
-  const shared = [...uses].filter((name) => owners.get(name) === "").toSorted();
-  const source = compileCatalogs(
-    catalogs,
-    pseudoLocales,
-    (name) => owners.get(name) === story,
-    messageModule,
-  );
+/** Re-exports `names`, for a module whose importers expect them alongside its own messages. */
+function reexport(names: string[], owner: string): string[] {
+  const module = owner === "" ? "messages.gen" : `messages-${owner}.gen`;
+  return names.length > 0 ? [`export { ${names.toSorted().join(", ")} } from "./${module}";`] : [];
+}
+const ownedBy = (owner: string) => (name: string) => owners.get(name) === owner;
+const compile = (owner: string) =>
+  compileCatalogs(catalogs, pseudoLocales, ownedBy(owner), messageModule);
+
+emit("src/locales/messages.gen.ts", compile(""));
+for (const [owner, uses] of usedByWorkbench) {
+  const others = ["", WORKBENCH].filter((other) => other !== owner);
   emit(
-    `src/locales/messages-${story}.gen.ts`,
+    `src/locales/messages-${owner}.gen.ts`,
     [
-      source,
-      ...(shared.length > 0 ? [`export { ${shared.join(", ")} } from "./messages.gen";`] : []),
+      compile(owner),
+      ...others.flatMap((other) => reexport([...uses].filter(ownedBy(other)), other)),
     ].join("\n"),
   );
 }

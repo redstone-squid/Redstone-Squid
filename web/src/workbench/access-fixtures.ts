@@ -8,7 +8,7 @@ import type {
   RoleDetail,
 } from "@/generated/types.gen";
 
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 
 /** Ana's weekend role expired, but she can still review through the server's Builders role. */
 export function accessScenario() {

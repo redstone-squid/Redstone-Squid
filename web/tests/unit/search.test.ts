@@ -5,6 +5,7 @@ import SearchPage from "@/features/catalogue/search/SearchPage.svelte";
 import { readSearchState } from "@/features/catalogue/search/search-route";
 import type { SearchResultPage } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import * as workbenchMessages from "@/locales/messages-workbench.gen";
 import { buildFixtures, recordFixtures } from "@/workbench/fixtures";
 
 function searchResults(): SearchResultPage {
@@ -96,10 +97,9 @@ it("changes search scope, keeps the query and drops the old page", () => {
     "href",
     "/tags/seamless",
   );
-  expect(within(list).getByRole("link", { name: m.storySmallestIris() })).toHaveAttribute(
-    "href",
-    "/records/java/902-smallest-iris-door?version=1.21.7",
-  );
+  expect(
+    within(list).getByRole("link", { name: workbenchMessages.storySmallestIris() }),
+  ).toHaveAttribute("href", "/records/java/902-smallest-iris-door?version=1.21.7");
   const tabs = screen.getByRole("navigation", { name: m.searchScopes() });
   expect(within(tabs).getByRole("link", { name: new RegExp(m.navRecords()) })).toHaveAttribute(
     "href",

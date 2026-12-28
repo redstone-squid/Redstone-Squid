@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import * as m from "@/locales/messages.gen";
+  import * as m from "@/locales/messages-workbench.gen";
   import Button from "@/ui/actions/Button.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import FileDrop from "@/ui/forms/FileDrop.svelte";

@@ -1,13 +1,14 @@
 ---
 import { workbench } from "@/workbench/appearance";
-import * as m from "@/locales/messages.gen";
-import Card from "@/ui/data/Card.svelte";
-import Text from "@/ui/content/Text.svelte";
+import * as m from "@/locales/messages-workbench.gen";
+import Heading from "@/ui/content/Heading.svelte";
+import Link from "@/ui/content/Link.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Section from "@/ui/patterns/Section.svelte";
 import Cover from "@/workbench/Cover.astro";
 import Foundations from "@/workbench/Foundations.svelte";
-import { GROUPS, groupNames } from "@/workbench/groups";
+import StoryLinks from "@/workbench/StoryLinks.astro";
+import { AREAS, GROUPS, isGroup } from "@/workbench/groups";
 import WorkbenchLayout from "@/workbench/WorkbenchLayout.astro";
 
 const preview = workbench.at(Astro);
@@ -16,15 +17,27 @@ const preview = workbench.at(Astro);
 <WorkbenchLayout title={m.workbenchPageTitle()}>
   <Cover />
   <Foundations />
-  <Section title={m.workbenchComponents()} description={m.workbenchComponentsDescription()}>
-    <Layout as="ul" pattern="grid" min="tile">
-      {groupNames.map((slug) => (
-        <Card as="li" title={GROUPS[slug].title()} href={preview.nav.link(workbench.group(slug))}>
-          <Text size="sm" tone="muted">
-            {GROUPS[slug].description()}
-          </Text>
-        </Card>
-      ))}
-    </Layout>
-  </Section>
+  {AREAS.map((area) => (
+    <Section title={area.title()}>
+      <Layout as="ul" pattern="grid" min="card">
+        {Object.keys(area.groups)
+          .filter(isGroup)
+          .map((slug) => {
+            const href = preview.nav.link(workbench.group(slug));
+            return (
+              <li>
+                <Layout pattern="stack" gap="xs">
+                  <Heading level={3} size="md">
+                    <Link {href} variant="standalone">
+                      {GROUPS[slug]()}
+                    </Link>
+                  </Heading>
+                  <StoryLinks group={slug} label={GROUPS[slug]()} page={href} />
+                </Layout>
+              </li>
+            );
+          })}
+      </Layout>
+    </Section>
+  ))}
 </WorkbenchLayout>

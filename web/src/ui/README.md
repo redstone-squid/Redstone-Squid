@@ -1,8 +1,8 @@
 # Catalogue design system
 
 Every component is Svelte, one file each, grouped by folder. Astro pages render them
-statically or hydrate them as islands. Open `/design-system` for the tokens and one page of
-stories per folder; `/zh-cn/design-system` shows them in Simplified Chinese.
+statically or hydrate them as islands. Open `/design-system` for the tokens and an index
+of every component's story; `/zh-cn/design-system` shows them in Simplified Chinese.
 
 ## Composing a screen
 
@@ -140,10 +140,12 @@ so components that render list items or rows take data, not slotted rows.
 
 ## Stories and review
 
-Each folder has a stories page, `src/workbench/stories/<Folder>Stories.svelte`, that shows
-every variant and state through `Story` (`source` is the component's path, such as
-`feedback/Badge`); the `motion` page gathers motion across folders. `tests/unit/workbench-stories.test.ts` fails when a component has no story.
-To see a change, run `bun run dev` and open its folder's page under `/design-system`.
+`src/workbench/groups.ts` lists the workbench pages. Each has a component,
+`src/workbench/stories/<Page>Stories.svelte`, that shows variants and states through `Story`
+(`source` is the component's path, such as `feedback/Badge`). Keep a page to one subject and a
+story to the states that look different, and split a page that grows past a few screens. Whole
+site pages have no story: `bun run dev:fixtures` serves them with sample data.
+`tests/unit/workbench-stories.test.ts` fails when a component has no story.
 `tests/review/workbench.spec.ts` checks every page in both themes on desktop and mobile with
 axe and an overflow check; `/design-system-trial` exercises a complete draft. Screenshots are
 not committed: CI compares each pull request's with master's and lists the differences in the

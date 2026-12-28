@@ -40,7 +40,7 @@ const previewRoute = defineDynamicRoute(
   appearanceQuery,
 );
 const submissionPreview = (preview: SubmissionPreview) => previewRoute({ preview });
-const patterns = group("patterns");
+const filtering = group("filtering");
 
 export const workbench = {
   index,
@@ -59,12 +59,11 @@ export const workbench = {
   trialAt(request: Request) {
     return trial.at(request.url, { appearance: appearance(request) });
   },
-  patternForms(request: Request) {
-    const nav = patterns.at(request.url, { appearance: appearance(request) });
+  filterForms(request: Request) {
+    const nav = filtering.at(request.url, { appearance: appearance(request) });
     return {
       search: nav.form(["q"]),
       scopedSearch: nav.form(["q"], { scope: "builds" }),
-      filter: nav.form(["category", "holders"]),
       scopedFilter: nav.form(["category", "holders"], { q: "door" }),
     };
   },

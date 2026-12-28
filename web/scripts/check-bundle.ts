@@ -13,10 +13,16 @@ const workbenchBudget = { initialKiB: 180, completeKiB: 215 };
 // These groups include the full form controls, charts or both, plus localized fixtures.
 const workbenchBudgets: Record<string, typeof workbenchBudget> = {
   content: { initialKiB: 190, completeKiB: 215 },
-  forms: { initialKiB: 240, completeKiB: 240 },
-  patterns: { initialKiB: 260, completeKiB: 260 },
+  pickers: { initialKiB: 215, completeKiB: 215 },
   chart: { initialKiB: 220, completeKiB: 270 },
-  catalogue: { initialKiB: 410, completeKiB: 475 },
+  filtering: { initialKiB: 215, completeKiB: 215 },
+  builds: { initialKiB: 210, completeKiB: 215 },
+  buildpage: { initialKiB: 220, completeKiB: 250 },
+  records: { initialKiB: 215, completeKiB: 215 },
+  // Draws both record charts.
+  history: { initialKiB: 360, completeKiB: 400 },
+  search: { initialKiB: 255, completeKiB: 255 },
+  review: { initialKiB: 220, completeKiB: 220 },
 };
 
 // Each workflow includes all of its independently hydrated islands. Keep this
@@ -62,7 +68,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
     initialKiB: 230,
-    completeKiB: 248,
+    completeKiB: 255,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB

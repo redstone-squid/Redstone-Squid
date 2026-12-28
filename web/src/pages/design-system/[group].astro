@@ -1,12 +1,22 @@
 ---
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 import Notice from "@/ui/feedback/Notice.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import { workbench } from "@/workbench/appearance";
 import { GROUPS, isGroup } from "@/workbench/groups";
 import SubmissionPreviewNav from "@/workbench/SubmissionPreviewNav.astro";
 import SubmissionsStories from "@/workbench/stories/SubmissionsStories.svelte";
-import CatalogueStories from "@/workbench/stories/CatalogueStories.svelte";
+import AccountStories from "@/workbench/stories/AccountStories.svelte";
+import BuildpageStories from "@/workbench/stories/BuildpageStories.svelte";
+import BuildsStories from "@/workbench/stories/BuildsStories.svelte";
+import FilteringStories from "@/workbench/stories/FilteringStories.svelte";
+import HistoryStories from "@/workbench/stories/HistoryStories.svelte";
+import PickersStories from "@/workbench/stories/PickersStories.svelte";
+import RecordsStories from "@/workbench/stories/RecordsStories.svelte";
+import ReviewStories from "@/workbench/stories/ReviewStories.svelte";
+import SearchStories from "@/workbench/stories/SearchStories.svelte";
+import TagsStories from "@/workbench/stories/TagsStories.svelte";
+import TasksStories from "@/workbench/stories/TasksStories.svelte";
 import AccessStories from "@/workbench/stories/AccessStories.svelte";
 import ActionsStories from "@/workbench/stories/ActionsStories.svelte";
 import ContentStories from "@/workbench/stories/ContentStories.svelte";
@@ -20,16 +30,17 @@ import PatternsStories from "@/workbench/stories/PatternsStories.svelte";
 import TableStories from "@/workbench/stories/TableStories.svelte";
 import ChartStories from "@/workbench/stories/ChartStories.svelte";
 import MotionStories from "@/workbench/stories/MotionStories.svelte";
+import StoryLinks from "@/workbench/StoryLinks.astro";
 import WorkbenchLayout from "@/workbench/WorkbenchLayout.astro";
 
 const group = Astro.params.group;
 if (!isGroup(group)) return Astro.rewrite("/404");
-const title = GROUPS[group].title();
-const description = GROUPS[group].description();
+const title = GROUPS[group]();
 ---
 
 <WorkbenchLayout {title}>
-  <PageHeader {title} {description} />
+  <PageHeader {title} />
+  <StoryLinks {group} label={m.workbenchOnThisPage()} />
   {group === "submissions" && <SubmissionPreviewNav />}
   <noscript>
     <Notice>{m.workbenchNeedsJavascript()}</Notice>
@@ -45,8 +56,18 @@ const description = GROUPS[group].description();
   {group === "table" && <TableStories client:load />}
   {group === "chart" && <ChartStories client:load />}
   {group === "overlays" && <OverlaysStories client:load />}
-  {group === "patterns" && <PatternsStories forms={workbench.patternForms(Astro)} client:load />}
-  {group === "catalogue" && <CatalogueStories client:load />}
+  {group === "patterns" && <PatternsStories client:load />}
+  {group === "filtering" && <FilteringStories forms={workbench.filterForms(Astro)} client:load />}
+  {group === "pickers" && <PickersStories client:load />}
+  {group === "tasks" && <TasksStories client:load />}
+  {group === "builds" && <BuildsStories client:load />}
+  {group === "buildpage" && <BuildpageStories client:load />}
+  {group === "records" && <RecordsStories client:load />}
+  {group === "history" && <HistoryStories client:load />}
+  {group === "search" && <SearchStories client:load />}
+  {group === "tags" && <TagsStories client:load />}
+  {group === "review" && <ReviewStories client:load />}
+  {group === "account" && <AccountStories client:load />}
   {group === "submissions" && <SubmissionsStories client:load />}
   {group === "access" && (
     <AccessStories query={workbench.group(group).read(Astro.url)} client:load />

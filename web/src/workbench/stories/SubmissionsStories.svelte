@@ -1,11 +1,13 @@
 <script lang="ts">
   import * as m from "@/locales/messages-submissions.gen";
-  import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
-  import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
   import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import DraftList from "@/features/submissions/DraftList.svelte";
   import FinalizationProgress from "@/features/submissions/FinalizationProgress.svelte";
-  import { draftSummaries, previewScenarios, reviewVotes } from "@/workbench/submission-fixtures";
+  import { draftSummaries, previewScenarios } from "@/workbench/submission-fixtures";
+  import PortfolioList from "@/features/account/PortfolioList.svelte";
+  import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
+  import SubmissionList from "@/features/submissions/SubmissionList.svelte";
+  import { nominationFixtures, submissionSummaries } from "@/workbench/account-fixtures";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
@@ -49,38 +51,23 @@
   </Variant>
 </Story>
 
-<Story name="BuildVoteList" source="features/catalogue/review/BuildVoteList.svelte">
-  <BuildVoteList label={m.reviewTabBuilds()} votes={reviewVotes()} />
+<Story name="SubmissionList" source="features/submissions/SubmissionList.svelte">
+  <SubmissionList submissions={submissionSummaries()} label={m.storySubmissions()} showStatus />
+</Story>
+
+<Story name="PortfolioList" source="features/account/PortfolioList.svelte">
+  <PortfolioList
+    label={m.accountBuildsPublished()}
+    builds={[
+      { id: 1, name: m.storyCopperBolt55(), href: "#portfoliolist", roles: ["creator", "layout"] },
+      { id: 2, name: m.storyObserverlessIris(), href: "#portfoliolist", roles: [] },
+    ]}
+  />
 </Story>
 
 <Story
-  name="CatalogueIssues"
-  source="features/catalogue/review/CatalogueIssues.svelte"
-  description={m.storyIssueEvidence()}
+  name="SubmissionNominations"
+  source="features/catalogue/creators/SubmissionNominations.svelte"
 >
-  <fieldset disabled class={pageFrame}>
-    <CatalogueIssues
-      skip="#buildvotelist"
-      issue={{
-        id: 1,
-        revision: 3,
-        title: m.storyCopperBolt55(),
-        description: m.storyAFastFlush55Door(),
-        credits: ["CircuitSage", "红石猫"],
-        timings: { opening_time: 12, closing_time: 9, visible_opening_time: 8 },
-        position: 1,
-        width: 9,
-        height: 7,
-        depth: 4,
-        reported: 256,
-        calculated: 252,
-        conflict: true,
-        notes: [m.storyEvidenceVideoMissing()],
-        sources: [{ link: "#catalogueissues", content: m.storyMotionMeasured() }],
-        attachments: [{ filename: "copper-bolt.zip", detail: m.storyUploadFailed(), mime: null }],
-        images: ["/fixtures/copper-door.svg"],
-        videos: [],
-      }}
-    />
-  </fieldset>
+  <SubmissionNominations nominations={nominationFixtures()} />
 </Story>

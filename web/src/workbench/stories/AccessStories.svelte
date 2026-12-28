@@ -10,6 +10,8 @@
   import { accessScenario } from "@/workbench/access-fixtures";
   import * as m from "@/locales/messages-access.gen";
   import { workbench } from "@/workbench/appearance";
+  import DoneNotice from "@/features/access/DoneNotice.svelte";
+  import SearchResults from "@/features/access/SearchResults.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
 
@@ -129,4 +131,16 @@
 
 <Story name="AccessHistory" source="features/access/AccessHistory.svelte">
   <AccessHistory {directory} label={m.accessHistory()} entries={history} />
+</Story>
+
+<Story name="SearchResults" source="features/access/SearchResults.svelte">
+  <SearchResults
+    query="a"
+    subjects={[{ key: ana.account_id, name: ana.name, description: null }]}
+    {directory}
+  />
+</Story>
+
+<Story name="DoneNotice" source="features/access/DoneNotice.svelte">
+  <DoneNotice done="assign" />
 </Story>

@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
-import * as patterns from "@/locales/messages-patterns.gen";
+import * as workbenchMessages from "@/locales/messages-workbench.gen";
+import * as filtering from "@/locales/messages-filtering.gen";
 import * as data from "@/locales/messages-data.gen";
 import * as overlays from "@/locales/messages-overlays.gen";
 import { GROUPS } from "@/workbench/groups";
@@ -42,14 +43,15 @@ for (const theme of ["light", "dark"] as const) {
     test(`${theme} / ${group}`, async ({ page }, testInfo) => {
       await page.goto(`/design-system/${group}?theme=${theme}`);
       await settle(page);
-      const title = GROUPS[group as keyof typeof GROUPS].title("en");
+      const title = GROUPS[group as keyof typeof GROUPS]("en");
       await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
       expect(await fitsViewport(page)).toBe(true);
       await expect(page).toHaveAlignedControls();
-      // The catalogue and submissions groups show one page in several states, so their regions
-      // share names.
+      // These pages repeat a part in several states, so its landmarks share names.
       await expect(page).toPassAxe({
-        disableRules: ["catalogue", "submissions"].includes(group) ? ["landmark-unique"] : [],
+        disableRules: ["patterns", "buildpage", "records", "history"].includes(group)
+          ? ["landmark-unique"]
+          : [],
       });
       const name = `${group}-${theme}`;
       await captureForReview(page, testInfo, name, "disabled");
@@ -61,7 +63,7 @@ test.describe("with high contrast", () => {
   test.use({ contrast: "more" });
 
   for (const theme of ["light", "dark"] as const) {
-    for (const group of ["data", "feedback", "forms"] as const) {
+    for (const group of ["data", "feedback", "forms", "pickers"] as const) {
       test(`${theme} / ${group}`, async ({ page }, testInfo) => {
         await page.goto(`/design-system/${group}?theme=${theme}`);
         await settle(page);
@@ -82,42 +84,50 @@ test.describe("with JavaScript disabled", () => {
     await expect(page.locator("#submissionlayout, #drafteditor")).toHaveCount(0);
 
     const sections = page.getByRole("navigation", {
-      name: m.storySubmissions("zh-CN"),
+      name: workbenchMessages.storySubmissions("zh-CN"),
       exact: true,
     });
     const scenarios = page.getByRole("navigation", {
-      name: m.storySubmissionScenario("zh-CN"),
+      name: workbenchMessages.storySubmissionScenario("zh-CN"),
       exact: true,
     });
-    await sections.getByRole("link", { name: m.storyDraftEditorTitle("zh-CN") }).click();
+    await sections
+      .getByRole("link", { name: workbenchMessages.storyDraftEditorTitle("zh-CN") })
+      .click();
     await expect(page.locator("#drafteditor")).toBeVisible();
     await expect(scenarios.locator('a[aria-current="true"]')).toHaveText(
-      m.storyNewSubmission("zh-CN"),
+      workbenchMessages.storyNewSubmission("zh-CN"),
     );
-    await scenarios.getByRole("link", { name: m.storySharedReadOnly("zh-CN") }).click();
+    await scenarios
+      .getByRole("link", { name: workbenchMessages.storySharedReadOnly("zh-CN") })
+      .click();
     await expect(page).toHaveURL(
       /\/zh-cn\/design-system\/submissions\/draft-editor\?theme=dark&contrast=more&scenario=shared$/,
     );
 
-    await sections.getByRole("link", { name: m.storySubmissionReviewTitle("zh-CN") }).click();
-    await scenarios.getByRole("link", { name: m.storyRejectedWithFeedback("zh-CN") }).click();
+    await sections
+      .getByRole("link", { name: workbenchMessages.storySubmissionReviewTitle("zh-CN") })
+      .click();
+    await scenarios
+      .getByRole("link", { name: workbenchMessages.storyRejectedWithFeedback("zh-CN") })
+      .click();
     await page.reload();
     await expect(page.locator("#submissionlayout")).toBeVisible();
     await expect(page.locator("#drafteditor")).toHaveCount(0);
     await expect(scenarios.locator('a[aria-current="true"]')).toHaveText(
-      m.storyRejectedWithFeedback("zh-CN"),
+      workbenchMessages.storyRejectedWithFeedback("zh-CN"),
     );
     await expect(page.locator("html")).toHaveAttribute("data-contrast", "more");
   });
 
   test("renders stories on the server and switches theme with a link", async ({ page }) => {
-    await page.goto("/design-system/patterns?theme=dark");
+    await page.goto("/design-system/builds?theme=dark");
     await expect(
       page.getByRole("heading", { name: "Copper Bolt 5×5", level: 3 }).first(),
     ).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.goto("/design-system?theme=dark");
-    await page.getByRole("link", { name: m.workbenchLightTheme("en") }).click();
+    await page.getByRole("link", { name: workbenchMessages.workbenchLightTheme("en") }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page).toHaveURL(/\?theme=light$/);
     const contrast = page.getByRole("navigation", { name: m.footerContrast("en"), exact: true });
@@ -128,7 +138,9 @@ test.describe("with JavaScript disabled", () => {
       .getByRole("link", { name: m.trialTitle("en") })
       .click();
     await expect(page).toHaveURL(/design-system-trial\?theme=light&contrast=more$/);
-    await contrast.getByRole("link", { name: m.workbenchDefaultContrast("en") }).click();
+    await contrast
+      .getByRole("link", { name: workbenchMessages.workbenchDefaultContrast("en") })
+      .click();
     await expect(page).toHaveURL(/design-system-trial\?theme=light$/);
     expect(
       (await page.context().cookies()).filter(({ name }) => /theme|contrast/.test(name)),
@@ -142,16 +154,16 @@ test.describe("native workbench forms", () => {
   test("preserves locale, appearance and repeated fields through filter and reset", async ({
     page,
   }) => {
-    await page.goto("/zh-cn/design-system/patterns?theme=dark&contrast=more&tag=a&tag=b");
-    const form = page.getByRole("form", { name: patterns.storyFilters("zh-CN"), exact: true });
+    await page.goto("/zh-cn/design-system/filtering?theme=dark&contrast=more&tag=a&tag=b");
+    const form = page.getByRole("form", { name: filtering.storyFilters("zh-CN"), exact: true });
     await form.getByRole("combobox").selectOption("extender");
     await form.getByRole("checkbox").uncheck();
-    await form.getByRole("button", { name: patterns.storyApplyFilters("zh-CN") }).click();
-    const retained = "/zh-cn/design-system/patterns?theme=dark&contrast=more&tag=a&tag=b&q=door";
+    await form.getByRole("button", { name: filtering.storyApplyFilters("zh-CN") }).click();
+    const retained = "/zh-cn/design-system/filtering?theme=dark&contrast=more&tag=a&tag=b&q=door";
     await expect(page).toHaveURL(
       (url) => url.pathname + url.search === `${retained}&category=extender`,
     );
-    await form.getByRole("link", { name: patterns.storyReset("zh-CN") }).click();
+    await form.getByRole("link", { name: filtering.storyReset("zh-CN") }).click();
     await expect(page).toHaveURL((url) => url.pathname + url.search === retained);
   });
 });
@@ -163,9 +175,7 @@ test("keeps the theme and query when changing language", async ({ page }) => {
     .click();
   await page.getByRole("link", { name: LOCALES["zh-CN"].label }).click();
   await expect(page).toHaveURL(/\/zh-cn\/design-system\/data\?theme=dark$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: GROUPS.data.title("zh-CN") }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: GROUPS.data("zh-CN") })).toBeVisible();
   await page.getByText(data.storyDoorEvidence("zh-CN"), { exact: true }).click();
   await expect(page.getByText(data.storyMeasuredWithATickCounterOnJava1("zh-CN"))).toBeVisible();
 });
@@ -175,20 +185,22 @@ test("reflows at 320px and retains controls in forced colours", async ({ page })
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/zh-cn/design-system/overlays");
   await page.keyboard.press("Tab");
-  const skipLink = page.getByRole("link", { name: m.workbenchSkipToContent("zh-CN") });
+  const skipLink = page.getByRole("link", {
+    name: workbenchMessages.workbenchSkipToContent("zh-CN"),
+  });
   await expect(skipLink).toBeFocused();
   await expect(skipLink).toBeInViewport();
   expect(await fitsViewport(page)).toBe(true);
-  const newDraft = page.getByRole("button", { name: m.workbenchNewDraft("zh-CN") });
+  const newDraft = page.getByRole("button", { name: workbenchMessages.workbenchNewDraft("zh-CN") });
   await expect(newDraft).toBeEnabled();
   await newDraft.click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
 test("chooses a fixture suggestion using the keyboard", async ({ page }) => {
-  await page.goto("/design-system/forms");
+  await page.goto("/design-system/pickers");
   const input = page.getByRole("combobox", {
-    name: m.workbenchMinecraftVersion("en"),
+    name: workbenchMessages.workbenchMinecraftVersion("en"),
     exact: true,
   });
   await input.fill("Java");

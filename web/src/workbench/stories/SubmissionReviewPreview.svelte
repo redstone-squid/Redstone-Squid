@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as m from "@/locales/messages.gen";
+  import * as m from "@/locales/messages-workbench.gen";
   import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
   import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
   import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";

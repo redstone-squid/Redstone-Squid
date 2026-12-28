@@ -1,0 +1,98 @@
+<script lang="ts">
+  import * as m from "@/locales/messages-review.gen";
+  import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
+  import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
+  import { reviewVotes } from "@/workbench/submission-fixtures";
+  import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
+  import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
+  import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
+  import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
+  import ReportList from "@/features/catalogue/review/ReportList.svelte";
+  import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
+  import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
+  import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
+  import CaseList from "@/features/submissions/CaseList.svelte";
+  import { reviewFixtures } from "@/workbench/review-fixtures";
+  import Story from "./Story.svelte";
+
+  const pageFrame = "min-w-0 rounded-md border border-dashed border-line-strong p-4";
+  const queues = reviewFixtures();
+</script>
+
+<Story name="BuildVoteList" source="features/catalogue/review/BuildVoteList.svelte">
+  <BuildVoteList label={m.reviewTabBuilds()} votes={reviewVotes()} />
+</Story>
+
+<Story
+  name="CatalogueIssues"
+  source="features/catalogue/review/CatalogueIssues.svelte"
+  description={m.storyIssueEvidence()}
+>
+  <fieldset disabled class={pageFrame}>
+    <CatalogueIssues
+      skip="#buildvotelist"
+      issue={{
+        id: 1,
+        revision: 3,
+        title: m.storyCopperBolt55(),
+        description: m.storyAFastFlush55Door(),
+        credits: ["CircuitSage", "红石猫"],
+        timings: { opening_time: 12, closing_time: 9, visible_opening_time: 8 },
+        position: 1,
+        width: 9,
+        height: 7,
+        depth: 4,
+        reported: 256,
+        calculated: 252,
+        conflict: true,
+        notes: [m.storyEvidenceVideoMissing()],
+        sources: [{ link: "#catalogueissues", content: m.storyMotionMeasured() }],
+        attachments: [{ filename: "copper-bolt.zip", detail: m.storyUploadFailed(), mime: null }],
+        images: ["/fixtures/copper-door.svg"],
+        videos: [],
+      }}
+    />
+  </fieldset>
+</Story>
+
+<Story name="CaseList" source="features/submissions/CaseList.svelte">
+  <CaseList items={queues.cases} label={m.reviewTabCases()} />
+</Story>
+
+<Story name="ReportList" source="features/catalogue/review/ReportList.svelte" inert>
+  <ReportList groups={queues.reports} />
+</Story>
+
+<Story name="CorrectionList" source="features/catalogue/review/CorrectionList.svelte">
+  <CorrectionList proposals={queues.corrections} label={m.reviewTabCorrections()} />
+</Story>
+
+<Story name="VersionResultList" source="features/catalogue/review/VersionResultList.svelte">
+  <VersionResultList items={queues.versions} label={m.reviewTabVersions()} />
+</Story>
+
+<Story name="DoorNeedList" source="features/catalogue/review/DoorNeedList.svelte">
+  <DoorNeedList items={queues.sizes} label={m.reviewTabSizes()} />
+</Story>
+
+<Story name="TagNameList" source="features/catalogue/review/TagNameList.svelte" inert>
+  <TagNameList
+    names={queues.names}
+    choices={queues.choices}
+    label={m.reviewTabTags()}
+    canApprove
+    canReject
+  />
+</Story>
+
+<Story name="CommunityTagReview" source="features/catalogue/review/CommunityTagReview.svelte" inert>
+  <CommunityTagReview management={queues.management} canRevise canReassign />
+</Story>
+
+<Story name="ClaimList" source="features/catalogue/review/ClaimList.svelte" inert>
+  <ClaimList claims={queues.claims} label={m.reviewTabClaims()} canApprove canReject />
+</Story>
+
+<Story name="ReviewHistory" source="features/catalogue/review/ReviewHistory.svelte">
+  <ReviewHistory items={queues.history} tab="claims" label={m.reviewHistory()} />
+</Story>

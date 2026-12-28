@@ -1,44 +1,51 @@
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 
 /**
- * The workbench pages, one per folder of `src/ui`, and `motion` across them. Each has a stories component in
- * `stories/`, imported by `src/pages/design-system/[group].astro`.
+ * The workbench pages. The first area covers `src/ui`, a page per folder with the larger folders
+ * split by use, and the second covers `src/features` by subject. Each page has a stories
+ * component in `stories/`, imported by `src/pages/design-system/[group].astro`.
  */
-export const GROUPS = {
-  layout: { title: m.storyLayout, description: m.workbenchLayoutDescription },
-  content: { title: m.storyContent, description: m.workbenchContentDescription },
-  actions: { title: m.storyActions, description: m.workbenchActionsDescription },
-  feedback: {
-    title: m.storyFeedback,
-    description: m.workbenchFeedbackDescription,
+export const AREAS = [
+  {
+    title: m.workbenchComponents,
+    groups: {
+      layout: m.storyLayout,
+      content: m.storyContent,
+      actions: m.storyActions,
+      feedback: m.storyFeedback,
+      data: m.storyData,
+      navigation: m.storyNavigation,
+      forms: m.storyForms,
+      pickers: m.workbenchPickers,
+      table: m.storyTable,
+      chart: m.storyChart,
+      overlays: m.storyOverlays,
+      patterns: m.workbenchPageStructure,
+      filtering: m.workbenchFiltering,
+      tasks: m.workbenchTasks,
+      motion: m.storyMotion,
+    },
   },
-  data: { title: m.storyData, description: m.workbenchDataDescription },
-  navigation: {
-    title: m.storyNavigation,
-    description: m.workbenchNavigationDescription,
+  {
+    title: m.workbenchFeatures,
+    groups: {
+      builds: m.navBuilds,
+      buildpage: m.workbenchBuildPage,
+      records: m.navRecords,
+      history: m.workbenchRecordHistory,
+      search: m.navSearch,
+      tags: m.workbenchTagsAndCollections,
+      submissions: m.storySubmissions,
+      review: m.submissionReviewQueue,
+      account: m.workbenchAccount,
+      access: m.accessTitle,
+    },
   },
-  forms: { title: m.storyForms, description: m.workbenchFormsDescription },
-  table: { title: m.storyTable, description: m.workbenchTableDescription },
-  chart: {
-    title: m.storyChart,
-    description: m.workbenchChartDescription,
-  },
-  overlays: {
-    title: m.storyOverlays,
-    description: m.workbenchOverlaysDescription,
-  },
-  patterns: { title: m.storyPatterns, description: m.workbenchPatternsDescription },
-  catalogue: {
-    title: m.storyCatalogue,
-    description: m.workbenchCatalogueDescription,
-  },
-  submissions: { title: m.storySubmissions, description: m.workbenchSubmissionsDescription },
-  access: { title: m.accessTitle, description: m.workbenchAccessDescription },
-  motion: { title: m.storyMotion, description: m.workbenchMotionDescription },
-} as const;
-export type Group = keyof typeof GROUPS;
+] as const;
 
-export const groupNames = Object.keys(GROUPS) as Group[];
+/** Every page's title by its slug. */
+export const GROUPS = { ...AREAS[0].groups, ...AREAS[1].groups };
+export type Group = keyof typeof GROUPS;
 
 export function isGroup(value: string | undefined): value is Group {
   return value !== undefined && Object.hasOwn(GROUPS, value);

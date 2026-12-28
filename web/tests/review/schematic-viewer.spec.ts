@@ -12,8 +12,8 @@ test("a schematic opens in 3D and runs under the production policy", async ({ pa
       contentType: "application/zip",
     }),
   );
-  await page.goto("/design-system/catalogue#schematic-viewer");
-  const story = page.locator("#schematic-viewer");
+  await page.goto("/design-system/buildpage#schematicviewer");
+  const story = page.locator("#schematicviewer");
   await story.getByRole("button", { name: m.schematicViewerOpen("en") }).click();
   await expect(story.getByText(m.schematicViewerHelp("en"))).toBeVisible({ timeout: 60_000 });
   const view = story.getByRole("application", {

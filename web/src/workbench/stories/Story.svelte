@@ -1,21 +1,28 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { storyId } from "@/workbench/story-id";
 
   /**
    * One component's story: an anchored heading, the `src/ui` path it shows (`source`, such as
    * "feedback/Badge", or a stylesheet such as "app.css"), and a preview of its variants and states. The workbench coverage test
-   * reads `source` to check that every component has a story.
+   * reads `source` to check that every component has a story. `inert` swallows form submissions,
+   * for components that would post to an API the workbench doesn't have.
    */
   type Props = {
     name: string;
     source: string;
     heading?: string;
     description?: string;
+    inert?: boolean;
     children: Snippet;
   };
-  let { name, source, heading = name, description, children }: Props = $props();
+  let { name, source, heading = name, description, inert = false, children }: Props = $props();
   const outsideUi = $derived(source.startsWith("features/") || source.startsWith("layouts/"));
-  const id = $derived(name.toLowerCase().replaceAll(" ", "-"));
+  function swallow(event: SubmitEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const id = $derived(storyId(name));
 </script>
 
 <section
@@ -34,5 +41,7 @@
         {description}
       </p>{/if}
   </header>
-  <div class="grid min-w-0 gap-6">{@render children()}</div>
+  <div class="grid min-w-0 gap-6" role="presentation" onsubmitcapture={inert ? swallow : undefined}>
+    {@render children()}
+  </div>
 </section>

@@ -2,14 +2,14 @@
 import faviconUrl from "@/ui/favicon.svg?url&no-inline";
 import LanguageSelector from "@/layouts/LanguageSelector.astro";
 import { unprefixedPath } from "@/locales/locale";
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 import "@/ui/app.css";
 import SkipLink from "@/ui/content/SkipLink.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 import NavList from "@/ui/navigation/NavList.svelte";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import { workbench } from "./appearance";
-import { GROUPS, groupNames } from "./groups";
+import { AREAS, GROUPS, isGroup } from "./groups";
 type Props = { title: string };
 const { title } = Astro.props;
 const preview = workbench.at(Astro);
@@ -44,13 +44,15 @@ const groups = [
   {
     items: [
       { label: m.workbenchFoundations(), ...link(workbench.index) },
-      ...groupNames.map((slug) => ({
-        label: GROUPS[slug].title(),
-        ...link(workbench.group(slug)),
-      })),
       { label: m.trialTitle(), ...link(workbench.trial) },
     ],
   },
+  ...AREAS.map((area) => ({
+    heading: area.title(),
+    items: Object.keys(area.groups)
+      .filter(isGroup)
+      .map((slug) => ({ label: GROUPS[slug](), ...link(workbench.group(slug)) })),
+  })),
 ];
 ---
 

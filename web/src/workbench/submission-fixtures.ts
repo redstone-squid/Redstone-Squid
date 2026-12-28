@@ -1,5 +1,5 @@
 import { getLocale, type Locale } from "@/locales/locale";
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 import { storyCredits } from "@/locales/messages-patterns.gen";
 import { buildDetailScenarios, buildScenarios } from "./fixtures";
 import type {

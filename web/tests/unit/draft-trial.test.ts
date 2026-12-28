@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import DraftTrial from "@/workbench/DraftTrial.svelte";
-import * as m from "@/locales/messages.gen";
+import * as m from "@/locales/messages-workbench.gen";
 
 describe("Draft trial", () => {
   it("requires a title and a positive whole opening width for a door", async () => {

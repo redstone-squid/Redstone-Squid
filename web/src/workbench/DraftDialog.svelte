@@ -1,7 +1,7 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Plus from "@lucide/svelte/icons/plus";
-  import * as m from "@/locales/messages.gen";
+  import * as m from "@/locales/messages-workbench.gen";
   import Button from "@/ui/actions/Button.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
