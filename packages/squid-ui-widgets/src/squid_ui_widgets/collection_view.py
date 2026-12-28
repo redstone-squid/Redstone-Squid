@@ -1,0 +1,49 @@
+"""Page a small in-memory collection and its commands together."""
+
+from dataclasses import dataclass
+
+import squid_ui as ui
+from squid_ui.target_types import RenderTarget
+
+
+@dataclass(frozen=True, slots=True)
+class CollectionRow:
+    """One visible item and the commands that belong to it."""
+
+    item: ui.semantic.ListItem
+    choices: tuple[ui.semantic.Choice, ...]
+
+
+def collection_view[R: RenderTarget, C](
+    *rows: CollectionRow,
+    key: str,
+    on_change: ui.CommandLike[ui.ChoiceEvent[C]],
+    placeholder: ui.TextLike,
+    page_size: int | None = None,
+    selected: str | None = None,
+    detail: ui.LayoutNode[R, C] | None = None,
+) -> ui.LayoutNode[R, C]:
+    """Show commands for the visible rows, with optional detail for a selected item.
+
+    For selection, give each row a choice keyed by its item ID. For commands,
+    leave selected unset and give each command its own key.
+    """
+    listing = ui.bullets(*(row.item for row in rows), key=f"{key}-items", page_size=page_size)
+    if not any(row.choices for row in rows):
+        return listing
+    active = next((row.item.key for row in rows if row.item.key == selected), None)
+    menu = ui.choices(
+        *(ui.choice_row(*row.choices) for row in rows),
+        key=key,
+        placeholder=placeholder,
+        selection=(active,) if active is not None else None,
+        on_change=on_change,
+    ).windowed(listing, initial=active)
+    if active is None or detail is None:
+        return menu
+    target = ui.element_ref(ui.semantic.ListItem, listing.key, active)
+
+    def visible(ctx: ui.LayoutContext) -> tuple[ui.LayoutNode[R, C], ...]:
+        return (detail,) if any(loc.visible for loc in ctx.locate(target).fragments) else ()
+
+    return ui.stack(menu, ui.context(visible, key=f"{key}-detail"))

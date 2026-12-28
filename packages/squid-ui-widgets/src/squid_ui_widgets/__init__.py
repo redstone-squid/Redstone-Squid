@@ -29,6 +29,7 @@ from squid_ui_widgets.collection import (
     CollectionEntry,
     CollectionState,
 )
+from squid_ui_widgets.collection_view import CollectionRow, collection_view
 from squid_ui_widgets.commit import CommitMode
 from squid_ui_widgets.decision import (
     Decision,
@@ -121,6 +122,7 @@ __all__ = [
     "CollectionChangeHandler",
     "CollectionEditor",
     "CollectionEntry",
+    "CollectionRow",
     "CollectionState",
     "CommitMode",
     "ComponentDriver",
@@ -197,6 +199,7 @@ __all__ = [
     "WizardReview",
     "WizardState",
     "WizardStep",
+    "collection_view",
     "confirm",
     "guards",
     "machines",

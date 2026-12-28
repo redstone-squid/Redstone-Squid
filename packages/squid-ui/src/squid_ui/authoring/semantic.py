@@ -13,7 +13,7 @@ application objects need not be.
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import IntEnum, StrEnum
 from math import inf
@@ -864,10 +864,20 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
         preserving selections on other pages or hidden by a filter. Without a
         selection each submission is an independent command.
 
-        Use initial to open at an option key and footer to explain a multi-page menu.
+        Normally each list item has one option with the same key. For several
+        commands per item, supply one unlabeled choice_row per list item in order.
+        An empty row keeps the item visible without offering a command for it.
+        Use initial to open at an item key and footer to explain a multi-page menu.
         """
+        if self.rows and (listing is None or any(row.label is not None for row in self.rows)):
+            message = "windowed choice rows need a matching list and no row labels"
+            raise ValueError(message)
+        # A window always draws a menu. Keep the grouping without also
+        # indexing the individual buttons of a spatial choice grid.
+        menu = replace(self, rows=()) if self.rows else self
         return ChoiceWindow(
-            (listing, self) if listing is not None else (self,),
+            (listing, menu) if listing is not None else (menu,),
+            option_counts=tuple(len(row.choices) for row in self.rows),
             continuation=continuation,
             initial=initial,
             footer=footer,
@@ -879,6 +889,7 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
     """A menu and its optional list of results, prepared together for a target."""
 
     children: tuple[Choices[ContextT]] | tuple[List | Truncated, Choices[ContextT]]
+    option_counts: tuple[int, ...] = field(default=(), kw_only=True)
     continuation: Continuation | None = field(default=None, kw_only=True)
     initial: str | None = field(default=None, kw_only=True)
     footer: TextLike | None = field(default=None, kw_only=True)
@@ -899,6 +910,11 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
         if not menu.retained and menu.minimum > 1:
             message = "windowed commands must allow a single pick on the last page"
             raise ValueError(message)
+        if self.option_counts and (
+            len(self.children) != 2 or min(self.option_counts) < 0 or sum(self.option_counts) != len(menu.choices)
+        ):
+            message = "windowed choice rows must account for every option"
+            raise ValueError(message)
         if len(self.children) == 2:
             listing = self.children[0]
             rows = listing.node if isinstance(listing, Truncated) else listing
@@ -906,7 +922,11 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
                 not isinstance(rows, List)
                 or rows.ordered
                 or rows.flows
-                or tuple(item.key for item in rows.items) != tuple(option.key for option in menu.choices)
+                or (
+                    len(self.option_counts) != len(rows.items)
+                    if self.option_counts
+                    else tuple(item.key for item in rows.items) != tuple(option.key for option in menu.choices)
+                )
             ):
                 message = "windowed choices need a paginatable bullet list with matching option keys"
                 raise ValueError(message)

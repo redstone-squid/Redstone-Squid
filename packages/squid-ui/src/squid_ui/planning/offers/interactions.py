@@ -415,12 +415,15 @@ class _MenuRows:
     """Draw the options belonging to a fitted slice of a list, including continued rows."""
 
     menu: _ChoiceMenu
-    by_key: dict[str, controls.Option]
+    options: tuple[tuple[controls.Option, ...], ...]
     sequence: TextSequenceRealization
 
     def fragment(self, start: int, end: int) -> BoundFragment[Realization]:
         rows = replace(self.sequence, items=self.sequence.items[start:end]).display_items
-        return self.menu.fit(tuple(self.by_key[row.reference.keys[-1]] for row in rows), rows)
+        options = tuple(option for row in rows for option in self.options[row.ordinal - 1])
+        if not options:
+            return BoundFragment(TextSequenceRealization(rows), None)
+        return self.menu.fit(options, rows)
 
 
 def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]) -> Offers[R]:
@@ -509,15 +512,26 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     # The existing list offers already describe the allowed fallbacks, long-row continuations,
     # and required group boundaries. Give each fitted slice precisely its rows' options.
     row_scope = replace(scope, occurrence=replace(occurrence, reference=listing_ref))
+    options = payload.node.options
+    if window.option_counts:
+        offset = 0
+        groups = []
+        for size in window.option_counts:
+            groups.append(options[offset : offset + size])
+            offset += size
+        # Keep each item's commands on the same page, including after a
+        # long text row splits across pages.
+        capacity = max(1, capacity // max(window.option_counts))
+    else:
+        groups = [(option,) for option in options]
     group_size = min(listing.group_size or listing.page_size or capacity, capacity)
     split = listing.split_footer if listing.group_size is not None else context.chrome.split_page_footer
     offers = _list_offers(row_scope, replace(listing, group_size=group_size, page_size=None, split_footer=split))
-    by_key = {option.value: option for option in payload.node.options}
     windows: list[RealizationOffer[R, Realization]] = []
     for offer in offers:
         assert isinstance(offer.payload, TextSequenceRealization)
         assert offer.fragments is not None and offer.region is not None
-        rows = _MenuRows(fitted, by_key, offer.payload)
+        rows = _MenuRows(fitted, tuple(groups), offer.payload)
         windows.append(
             replace(
                 complete,
@@ -528,7 +542,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                     region,
                     required_ends=offer.region.required_ends,
                     owner=offer.region.owner,
-                    max_units=capacity if len(offer.payload.items) == count else None,
+                    max_units=capacity if len(offer.payload.items) == len(listing.items) else None,
                 ),
                 preference=offer.preference,
                 effects=offer.effects,

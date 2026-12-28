@@ -69,13 +69,16 @@ class SemanticCapture:
                 continue
             if within is not None and reference.keys[: len(within.keys)] != within.keys:
                 continue
+            # Placements qualify a list or menu key, leaving the item key alone.
+            qualified = (f"{owner}.{target.keys[0]}", *target.keys[1:])
+            suffixes = (target.keys, qualified) if owner and owner != "$" else (target.keys,)
             if target.kind is Choice and isinstance(match.node, Choices):
                 for choice in match.node.choices:
                     keys = (*reference.keys, choice.key)
-                    if keys[-len(target.keys) :] == target.keys:
+                    if keys[-len(target.keys) :] in suffixes:
                         found.append(SemanticRef(keys))
                 continue
-            if reference.keys[-len(target.keys) :] == target.keys or (
+            if reference.keys[-len(target.keys) :] in suffixes or (
                 len(target.keys) == 1 and match.key == target.keys[0]
             ):
                 found.append(reference)
