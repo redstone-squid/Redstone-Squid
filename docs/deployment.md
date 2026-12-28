@@ -56,13 +56,21 @@ filesystem actually needs the space.
 
 ## Splitting and merging search documents
 
-Migrations `c41f7a9be260`, `e27d5b90c4f8` and `d94e0b7c3a15` take one to two minutes each on a copy of production.
+Migrations `c41f7a9be260`, `e27d5b90c4f8`, `d94e0b7c3a15` and `b52c8e4f1d07` take one to three minutes each on a
+copy of production.
 The previous release cannot use the new schema, and `just rollback` cannot return to it. Until the
 new release takes over, search is broken, and saving a build in the old one drops its unofficial
 tag names. Stop the worker and bot before deploying, and don't edit builds on the website meanwhile.
 
 ```sh
 docker stop redstone-squid-worker redstone-squid-bot
+```
+
+They rewrite or empty much of the search tables, and searches stay several times slower until those are
+vacuumed. Do it right after deploying instead of waiting for autovacuum:
+
+```sh
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "VACUUM ANALYZE search_values, search_documents, search_document_contents"'
 ```
 
 ## Schematic analyses

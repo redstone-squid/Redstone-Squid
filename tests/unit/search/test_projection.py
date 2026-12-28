@@ -50,7 +50,7 @@ def _record_source(**changes: object) -> RecordProjectionSource:
     return replace(source, **changes)  # type: ignore[arg-type]
 
 
-def test_search_indexes_the_chinese_title_and_its_individual_terms() -> None:
+def test_search_indexes_the_chinese_title_without_repeating_its_labels() -> None:
     parts: list[StoredTitleTerm] = [
         {"section": "criterion", "value": "Fastest"},
         {"section": "size", "value": "2x2"},
@@ -59,7 +59,7 @@ def test_search_indexes_the_chinese_title_and_its_individual_terms() -> None:
     projection = build_record_projection(_record_source(title_parts=parts))
     assert projection.title == "Fastest 2x2 Door"
     assert FieldValue("title", "最快2x2门", locale="zh-CN") in projection.values
-    assert FieldValue("title", "最快", locale="zh-CN") in projection.values
+    assert FieldValue("title", "最快", locale="zh-CN") not in projection.values
     assert projection.document_data["title_parts"] == parts
 
 

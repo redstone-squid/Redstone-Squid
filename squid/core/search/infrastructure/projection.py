@@ -62,7 +62,7 @@ from squid.core.records.models import DoorSpanHolder
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
 from squid.core.search.domain.fields import tag_name_fields
-from squid.core.search.domain.text import grams
+from squid.core.search.domain.text import grams, unit_sequence
 from squid.core.search.infrastructure.coverage import shared_releases
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
@@ -933,9 +933,11 @@ def _translated_title_values(parts: list[StoredTitleTerm] | None) -> tuple[Field
             name = title.render()
             values.setdefault(name.inline, locale)
             values.setdefault(name.formal.first_line, locale)
-            # Keep standalone labels when the complete heading reorders or omits them.
+            # A complete heading can reorder or omit a label, which then needs its own value.
+            headings = [unit_sequence(name.inline), unit_sequence(name.formal.first_line)]
             for token in (*title.title_tokens, *title.subtitle_tokens):
-                if (label := token.label()) != token.value:
+                label = token.label()
+                if label != token.value and not any(unit_sequence(label) in heading for heading in headings):
                     values.setdefault(label, locale)
     return tuple(FieldValue("title", value, locale=locale) for value, locale in values.items())
 
