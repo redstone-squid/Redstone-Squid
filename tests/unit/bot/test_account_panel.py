@@ -11,7 +11,7 @@ from whenever import Instant
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.accounts.creator_page import CreatorPage
-from squid.bot.accounts.panels import AccountSnapshot, LinkConfirmationAnswer, LinkedAccounts, ProfilePanel
+from squid.bot.accounts.panels import AccountEditor, LinkConfirmationAnswer, LinkedAccounts, ProfilePanel
 from squid.bot.accounts.profile_editor import ProfileEditor
 from squid.bot.accounts.workspace import AccountWorkspace
 from squid.bot.utils.permissions import Grants
@@ -64,8 +64,8 @@ def _seeded(*identities: AccountIdentity, consent: PrivacyNoticeReceipt | None =
     return accounts
 
 
-def stored(snapshot: AccountSnapshot) -> FakeAccountRepository:
-    return cast(InMemoryAccountService, snapshot.edits._client.current_application().accounts).repository
+def stored(editor: AccountEditor) -> FakeAccountRepository:
+    return cast(InMemoryAccountService, editor.edits._client.current_application().accounts).repository
 
 
 def _workspace(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountWorkspace:
@@ -80,12 +80,12 @@ def _workspace(*, accounts: InMemoryAccountService, **kwargs: Any) -> AccountWor
     )
 
 
-def _snapshot(*identities: AccountIdentity) -> AccountSnapshot:
+async def _editor(*identities: AccountIdentity) -> AccountEditor:
     accounts = _seeded(*identities)
     application = bot_application(accounts=accounts, edits=AccountEditRecorder(accounts.repository))
-    snapshot = AccountSnapshot(FakeClient.serving(application), edit_actor, ACCOUNT_ID)
-    snapshot.identities = identities
-    return snapshot
+    editor = AccountEditor(FakeClient.serving(application), edit_actor, ACCOUNT_ID)
+    await editor.saved.reload()
+    return editor
 
 
 async def no_consent_request(
@@ -265,7 +265,7 @@ async def test_linking_runs_inside_the_workspace_and_refreshes_it() -> None:
         request_link_confirmation=consent,
         grants=Grants(frozenset(), authorize),
     )
-    workspace._rebuild = no_refresh  # type: ignore[method-assign]
+    workspace._reload = no_refresh  # type: ignore[method-assign]
     event = notice_source(code="abcd")
 
     await workspace._link(event)
@@ -301,7 +301,7 @@ async def test_link_reservation_is_released_once_when_consent_is_abandoned() -> 
         request_link_confirmation=consent,
         grants=Grants(frozenset(), authorize),
     )
-    workspace._rebuild = no_refresh  # type: ignore[method-assign]
+    workspace._reload = no_refresh  # type: ignore[method-assign]
 
     await workspace._link(notice_source(code="abcd"))
     assert consent.on_abandon is not None
@@ -329,7 +329,7 @@ async def test_existing_account_links_without_a_separate_receipt_write() -> None
         request_link_confirmation=consent,
         grants=Grants(frozenset(), authorize),
     )
-    workspace._rebuild = no_refresh  # type: ignore[method-assign]
+    workspace._reload = no_refresh  # type: ignore[method-assign]
 
     await workspace._link(notice_source(code="abcd"))
     assert accounts.granted == []
@@ -386,15 +386,15 @@ async def test_merge_requires_the_workspace_decision() -> None:
 
     assert accounts.completed == []
     assert workspace.confirmation.pending is not None
-    workspace._rebuild = no_refresh  # type: ignore[method-assign]
+    workspace._reload = no_refresh  # type: ignore[method-assign]
     await workspace._merge("merge-me", notice_source())
     assert accounts.completed == [(ACCOUNT_ID, "merge-me")]
 
 
 async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> None:
-    snapshot = _snapshot(DISCORD)
-    panel = ProfilePanel(snapshot)
-    draft = ProfileEditor(snapshot.profile, save=snapshot.save_profile, close=panel._close_editor)
+    account = await _editor(DISCORD)
+    panel = ProfilePanel(account)
+    draft = ProfileEditor(account.profile, save=account.save_profile, close=panel._close_editor)
     component = draft.editor
     panel._profile_editor = draft
     editor = cast(widgets.Editor, component.machine)
@@ -410,7 +410,7 @@ async def test_profile_editor_commit_persists_and_returns_to_account_panel() -> 
     with transaction():
         await component.on_change(widgets.TransitionEvent(cast(Any, source), "save", staged, committed))
 
-    assert stored(snapshot).profiles[ACCOUNT_ID].display_name == "Builder"
+    assert stored(account).profiles[ACCOUNT_ID].display_name == "Builder"
     assert panel._profile_editor is None
     assert not notices(source)
 
@@ -425,18 +425,18 @@ class _Recorder:
         self.requests.append(request)
 
 
-def _linked_panel() -> tuple[LinkedAccounts, _Recorder, FakeAccountRepository, MessageRoot]:
-    snapshot = _snapshot(DISCORD, JAVA)
-    panel = LinkedAccounts(snapshot, actor_id=AUTHOR_ID)
+async def _linked_panel() -> tuple[LinkedAccounts, _Recorder, FakeAccountRepository, MessageRoot]:
+    editor = await _editor(DISCORD, JAVA)
+    panel = LinkedAccounts(editor, actor_id=AUTHOR_ID)
     panel.selected_id = JAVA.id
     presenter = _Recorder()
     message_root = MessageRoot(panel, access=Everyone(), timeout=None, challenge=presenter)
     commit_render(message_root)
-    return panel, presenter, stored(snapshot), message_root
+    return panel, presenter, stored(editor), message_root
 
 
 async def test_agreeing_to_the_question_removes_the_identity() -> None:
-    panel, presenter, accounts, message_root = _linked_panel()
+    panel, presenter, accounts, message_root = await _linked_panel()
     await message_root.dispatch("unlink", interaction_harness(user_id=AUTHOR_ID))
 
     await presenter.requests[0].approve()
@@ -445,7 +445,7 @@ async def test_agreeing_to_the_question_removes_the_identity() -> None:
 
 
 async def test_declining_the_question_removes_nothing() -> None:
-    panel, presenter, accounts, message_root = _linked_panel()
+    panel, presenter, accounts, message_root = await _linked_panel()
     await message_root.dispatch("unlink", interaction_harness(user_id=AUTHOR_ID))
 
     await presenter.requests[0].decline()

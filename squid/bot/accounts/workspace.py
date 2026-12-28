@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal, Self, override
 
@@ -15,7 +15,7 @@ from squid.bot.accounts.builds import BuildsPanel
 from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.link_confirmation import LINK_CONFIRMATION_TIMEOUT_SECONDS, request_link_confirmation
 from squid.bot.accounts.panels import (
-    AccountSnapshot,
+    AccountEditor,
     LinkConfirmationAnswer,
     LinkConfirmationRequest,
     LinkedAccounts,
@@ -51,15 +51,21 @@ router = AppRoutes()
 type AccountTab = Literal["profile", "accounts", "builds", "review"]
 
 
+@dataclass(frozen=True, slots=True)
+class _AccountPanels:
+    editor: AccountEditor
+    profile: ProfilePanel
+    linked: LinkedAccounts
+    builds: BuildsPanel
+
+
 class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     """Manage the user's profile, linked accounts, builds and credits."""
 
     policy = ResponseSpec(timeout=300, session=SessionSpec("account"))
 
-    _account: Account | None = ui.state(None, opaque=True)
-    _pending_focus: AccountTab | None = ui.state(None)
-    _panels: tuple[ProfilePanel, LinkedAccounts, BuildsPanel] | None = ui.state(None, opaque=True)
-    _tabs: widgets.Tabs[ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
+    _panels: _AccountPanels | None = ui.state(None, opaque=True)
+    """The tabs of the user's account, or `None` until they create one."""
 
     def __init__(
         self,
@@ -76,10 +82,24 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         self._edit_actor = actor
         self._actor_id = actor_id
         self._discord_username = discord_username
-        self._account = account
         self._request_link_confirmation = request_link_confirmation
         self.grants = grants
         self.confirmation = Confirmation(grants)
+        self._panels = None if account is None else self._open_account(account)
+        self._tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
+            (
+                widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), self._profile),
+                widgets.Tab("accounts", tr(t"account-workspace-accounts = Accounts"), self._identities),
+                widgets.Tab("builds", tr(t"account-workspace-builds = Builds"), lambda: self._opened_account.builds),
+                ACCOUNT_CLAIM_LIST in grants
+                and widgets.Tab(
+                    "review",
+                    tr(t"account-workspace-review-claims = Review claims"),
+                    ClaimReviewComponent(client, actor=actor, grants=grants, confirmation=self.confirmation),
+                ),
+            ),
+            key="account-tabs",
+        )
 
     @classmethod
     async def create(cls, request: AppRequest) -> Self:
@@ -158,71 +178,51 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
     def focus(self, target: AccountTab) -> None:
         """Reveal an account tab, leaving any merge preview.
 
-        Before loading, keep the latest request. If a reload removes the requested
-        or selected tab, fall back to the first available tab. Without an account
-        there are no tabs, so the request waits until one is created.
+        Without an account there are no tabs, so the request waits until one is created.
         """
         if target not in self.focus_targets():
             message = f"Unavailable account tab: {target!r}"
             raise ValueError(message)
-        if self._tabs is None:
-            self._pending_focus = target
-        else:
-            self._tabs.focus(target)
+        self._tabs.focus(target)
         self.confirmation.pending = None
 
-    @override
-    async def on_load(self) -> None:
-        await self._rebuild()
+    def _open_account(self, account: Account) -> _AccountPanels:
+        editor = AccountEditor(self._client, self._edit_actor, account.id)
+        linked = LinkedAccounts(
+            editor,
+            actor_id=self._actor_id,
+            discord_username=self._discord_username,
+            on_access_changed=self._reload,
+        )
+        builds = BuildsPanel(self._client, self._edit_actor, account.public_account_id)
+        return _AccountPanels(editor, ProfilePanel(editor), linked, builds)
 
-    async def _rebuild(self, *, changed_account_id: int | None = None) -> None:
-        """Reload the account and rebuild tabs from its current identity and consent state."""
-        self._account = await self._client.current_application().accounts.get_account_by_identity(
+    @property
+    def _opened_account(self) -> _AccountPanels:
+        assert self._panels is not None, "the tabs appear once the user has an account"
+        return self._panels
+
+    async def _reload(self, *, changed_account_id: int | None = None) -> None:
+        """Show the user's current account, which linking, merging or unlinking can change."""
+        account = await self._client.current_application().accounts.get_account_by_identity(
             IdentityProvider.DISCORD, str(self._actor_id)
         )
-        # ORM identity columns may still be None before flush.
-        account_id = None if self._account is None else self._account.id
-        if self._panels is not None and changed_account_id is not None:
-            self._panels[0].account.edits.forget({EditTarget.account(changed_account_id).identity})
-        if self._account is None or account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
-            self._panels = self._tabs = None
-            return
-        if self._panels is None or self._panels[0].account.account_id != account_id:
-            snapshot = AccountSnapshot(self._client, self._edit_actor, account_id)
-            linked = LinkedAccounts(
-                snapshot,
-                actor_id=self._actor_id,
-                discord_username=self._discord_username,
-                on_access_changed=self._rebuild,
-            )
-            builds = BuildsPanel(self._client, self._edit_actor, self._account.public_account_id)
-            self._panels = (ProfilePanel(snapshot), linked, builds)
-        profile, linked, builds = self._panels
-        # A link or merge can change the builds and credits too.
-        await profile.account.refresh()
-        await builds.refresh()
-        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = [
-            widgets.Tab("profile", tr(t"account-workspace-profile = Profile"), profile),
-            widgets.Tab(
-                "accounts", tr(t"account-workspace-accounts = Accounts"), partial(self._identity_nodes, linked)
-            ),
-            widgets.Tab("builds", tr(t"account-workspace-builds = Builds"), builds),
-        ]
-        if ACCOUNT_CLAIM_LIST in self.grants:
-            review = ClaimReviewComponent(
-                self._client, actor=self._edit_actor, grants=self.grants, confirmation=self.confirmation
-            )
-            tabs.append(widgets.Tab("review", tr(t"account-workspace-review-claims = Review claims"), review))
-        previous = self._tabs.machine_state if self._tabs is not None else None
-        if self._pending_focus is not None:
-            previous = widgets.TabsState(self._pending_focus)
-            self._pending_focus = None
-        self._tabs = widgets.Tabs(tabs, initial_state=previous, key="account-tabs")
+        panels = self._panels
+        if panels is not None and changed_account_id is not None:
+            panels.editor.edits.forget({EditTarget.account(changed_account_id).identity})
+        if account is None:
+            self._panels = None
+        elif panels is None or panels.editor.account_id != account.id:
+            self._panels = self._open_account(account)
+        else:
+            # A link or merge can change the builds and credits too.
+            panels.builds.builds.invalidate()
+            await panels.editor.saved.reload()
 
     @override
     def render(self) -> ScreenFrame[AppRequest]:
-        welcome = self._account is None
-        editing_profile = self._panels is not None and self._panels[0].editing
+        welcome = self._panels is None
+        editing_profile = self._panels is not None and self._panels.profile.editing
         return ScreenFrame(
             title=tr(t"account-workspace-account = Account"),
             intro=tr(
@@ -283,9 +283,17 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             emphasis=emphasis,
         )
 
+    def _profile(self) -> ui.LayoutNode[ComponentsV2Target, AppRequest]:
+        panels = self._opened_account
+        return panels.editor.saved.render(lambda _: panels.profile)
+
+    def _identities(self) -> ui.LayoutNode[ComponentsV2Target, AppRequest]:
+        panels = self._opened_account
+        return panels.editor.saved.render(lambda _: ui.stack(*self._identity_nodes(panels.linked)))
+
     def _identity_nodes(self, linked: LinkedAccounts) -> list[ui.LayoutNode[ComponentsV2Target, AppRequest]]:
         can_refresh = ACCOUNT_IDENTITY_REFRESH in self.grants and any(
-            identity.provider is IdentityProvider.JAVA for identity in linked.account.identities
+            identity.provider is IdentityProvider.JAVA for identity in linked.editor.account.identities
         )
         controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = [self._link_control()]
         if can_refresh:
@@ -356,7 +364,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         await self._client.current_application().accounts.get_or_create_identity(
             IdentityProvider.DISCORD, str(self._actor_id)
         )
-        await self._rebuild()
+        await self._reload()
 
     async def _link(self, event: SubmitEvent) -> None:
         """Reserve the link code while the user reviews its identity and credit effects.
@@ -364,7 +372,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         The continuation consumes the reservation on acceptance. Cancellation,
         abandonment, or a failed link releases it; `settled` prevents duplicate cleanup.
         """
-        account = self._account
+        panels = self._panels
         form = _LinkForm.from_submission(event)
         code = form.code
         actor = await self._edit_actor()
@@ -387,17 +395,12 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                     settled = True
 
         async def consented_account_id(consent: PrivacyNoticeReceipt) -> int:
-            linked_account = account
-            if linked_account is None or linked_account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-                linked_account = await self._client.current_application().accounts.get_or_create_identity(
-                    IdentityProvider.DISCORD,
-                    str(self._actor_id),
-                    consent=consent,
-                )
-            account_id = linked_account.id
-            if account_id is None:  # pyright: ignore[reportUnnecessaryComparison]
-                raise AccountNotFoundError(provider=IdentityProvider.DISCORD, subject=str(self._actor_id))
-            return account_id
+            if panels is not None:
+                return panels.editor.account_id
+            account = await self._client.current_application().accounts.get_or_create_identity(
+                IdentityProvider.DISCORD, str(self._actor_id), consent=consent
+            )
+            return account.id
 
         async def answered(prompt: ActionEvent, consent: PrivacyNoticeReceipt | None) -> None:
             nonlocal settled
@@ -419,7 +422,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             except BaseException:
                 await release()
                 raise
-            await self._rebuild(changed_account_id=linked_account_id)
+            await self._reload(changed_account_id=linked_account_id)
             await prompt.notice(link_message(refresh))
 
         try:
@@ -443,11 +446,11 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         denied=tr(t"account-refresh-forbidden = You are no longer allowed to refresh your Minecraft identity."),
     )
     async def _refresh_identity(self, event: PressEvent) -> None:
-        account_id = self._account_id()
+        account_id = self._opened_account.editor.account_id
         refresh = await self._client.application_for(await self._edit_actor()).accounts.refresh_java_identity(
             account_id
         )
-        await self._rebuild(changed_account_id=account_id)
+        await self._reload(changed_account_id=account_id)
         await event.notice(refresh_message(refresh))
 
     @requires_grant(
@@ -468,7 +471,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         refresh = await self._client.application_for(await self._edit_actor()).accounts.refresh_java_identity(
             account.id
         )
-        await self._rebuild(changed_account_id=account.id)
+        await self._reload(changed_account_id=account.id)
         await event.notice(refresh_message(refresh))
 
     async def _create_merge_code(self, event: PressEvent) -> None:
@@ -503,15 +506,8 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
 
     async def _merge(self, code: str, event: ActionEvent) -> None:
         result = await self._client.application_for(await self._edit_actor()).accounts.complete_merge(code)
-        await self._rebuild(changed_account_id=result.surviving_account_id)
+        await self._reload(changed_account_id=result.surviving_account_id)
         await event.notice(tr(t"account-merge-complete = The other account's creator page now redirects to yours."))
-
-    def _account_id(self) -> int:
-        account = self._account
-        if account is None or account.id is None:  # pyright: ignore[reportUnnecessaryComparison]
-            message = "account workflow requires a persisted account"
-            raise RuntimeError(message)
-        return account.id
 
 
 class _LinkForm(ui.forms.Form[Request[Any, Any]]):

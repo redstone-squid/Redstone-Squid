@@ -54,14 +54,13 @@ class _Builds:
 class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
     """Show drafts, submissions in review, published builds, credited names and claims."""
 
-    _builds: _Builds | None = ui.state(None, opaque=True)
-
     def __init__(self, client: RedstoneSquid, actor: Callable[[], Awaitable[Actor]], public_id: UUID) -> None:
         self._client = client
         self._actor = actor
         self._public_id = public_id
 
-    async def refresh(self) -> None:
+    @ui.resource
+    async def builds(self) -> _Builds:
         app = self._client.application_for(await self._actor())
         viewer = app.viewer_queries
         async with task_group() as tasks:
@@ -70,7 +69,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             published = tasks.start_soon(viewer.portfolio, _NEWEST, _SHOWN)
             names = tasks.start_soon(app.accounts.credited_names)
             claims = tasks.start_soon(partial(app.accounts.credit_claim_page, selector=_NEWEST, page_size=_SHOWN))
-        self._builds = _Builds(
+        return _Builds(
             session.return_value[1],
             in_review.return_value,
             published.return_value,
@@ -79,11 +78,12 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     @override
-    def render(self) -> tuple[Node, ...]:
-        builds = self._builds
-        if builds is None:
-            return ()
-        return (*self._in_progress(builds), *self._published(builds.published), *self._credits(builds))
+    def render(self) -> Node:
+        return self.builds.render(
+            lambda builds: ui.stack(
+                *self._in_progress(builds), *self._published(builds.published), *self._credits(builds)
+            )
+        )
 
     def _in_progress(self, builds: _Builds) -> tuple[Node, ...]:
         drafts = builds.counts.drafts
@@ -197,7 +197,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _submit_claim(self, event: ActionEvent, name: str) -> None:
         claim = await self._client.application_for(await self._actor()).accounts.request_alias_claim(name)
-        await self.refresh()
+        await self.builds.reload()
         claim_id = claim.id
         alias_name = claim.alias_name
         await event.notice(

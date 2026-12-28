@@ -1,6 +1,6 @@
 """Edit an account's creator profile and its linked identities.
 
-Both panels read one `AccountSnapshot`, so a save from either expects the revision
+Both panels read one `AccountEditor`, so a save from either expects the revision
 the other last saw. Changes that need current consent continue from a separate
 prompt so a panel does not hold its UI action transaction open while the user
 reads the notice.
@@ -9,9 +9,6 @@ reads the notice.
 from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import TYPE_CHECKING, Protocol, override
-from uuid import UUID
-
-from whenever import Instant
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -21,14 +18,20 @@ from squid.bot.accounts.profile_render import identity_label as _identity_label
 from squid.bot.accounts.profile_render import own_profile_avatar, own_profile_fields, provider_label
 from squid.bot.edit_controller import BoundEdit, EditController
 from squid.bot.ui import tr
-from squid.core.accounts.application.edits import PROFILE_EDIT, UNLINK_EDIT, VISIBILITY_EDIT, ProfileValues
+from squid.core.accounts.application.edits import (
+    PROFILE_EDIT,
+    UNLINK_EDIT,
+    VISIBILITY_EDIT,
+    AccountEditorSnapshot,
+    ProfileValues,
+)
 from squid.core.accounts.domain import (
     IdentityProvider,
     LinkPreview,
     PrivacyNoticeReceipt,
     ProfileUpdate,
 )
-from squid.core.accounts.models import AccountIdentity, AccountProfile
+from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
 from squid.core.actors import Actor
 from squid.core.edits.domain import EditTarget, EditValues
 from squid_i18n import md_tr, timestamp_text
@@ -56,32 +59,28 @@ class LinkConfirmationRequest(Protocol):
     ) -> Awaitable[bool]: ...
 
 
-class AccountSnapshot(ui.Reactive):
-    """One account's profile and identities, which share a revision."""
-
-    revision: int = ui.state(1)
-    identities: tuple[AccountIdentity, ...] = ui.state(())
-    # No default: the empty profile needs this instance's account id.
-    profile: AccountProfile = ui.state()
-    public_id: UUID | None = ui.state(None)
-    joined: Instant | None = ui.state(None)
+class AccountEditor(ui.Reactive):
+    """Load and edit one account's profile and identities, which share a revision."""
 
     def __init__(self, client: RedstoneSquid, actor: Callable[[], Awaitable[Actor]], account_id: int) -> None:
         self.account_id = account_id
-        self.profile = AccountProfile.empty(account_id)
-        self.edits = EditController(client, actor, self.refresh)
+        self.edits = EditController(client, actor, self.saved.reload)
 
-    async def refresh(self) -> None:
-        snapshot = await (await self.edits.application()).accounts.editor_snapshot(self.account_id)
-        self.revision = snapshot.account.revision
-        self.identities = snapshot.account.identities
-        self.profile = snapshot.profile
-        self.public_id = snapshot.account.public_account_id
-        self.joined = snapshot.account.created_at
+    @ui.resource
+    async def saved(self) -> AccountEditorSnapshot:
+        return await (await self.edits.application()).accounts.editor_snapshot(self.account_id)
+
+    @property
+    def account(self) -> Account:
+        return self.saved.latest_value.account
+
+    @property
+    def profile(self) -> AccountProfile:
+        return self.saved.latest_value.profile
 
     def bind(self, kind: str) -> BoundEdit:
         """Prepare an edit that expects the revision on screen."""
-        return self.edits.bind(kind, EditTarget.account(self.account_id), self.revision)
+        return self.edits.bind(kind, EditTarget.account(self.account_id), self.account.revision)
 
     async def save_profile(self, update: ProfileUpdate) -> None:
         await self.bind(PROFILE_EDIT).save(ProfileValues.patch(update), tr(t"account-history-profile = Edit profile"))
@@ -92,15 +91,15 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
 
     _profile_editor: ProfileEditor | None = ui.state(None, opaque=True)
 
-    def __init__(self, account: AccountSnapshot) -> None:
-        self.account = account
+    def __init__(self, editor: AccountEditor) -> None:
+        self.editor = editor
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self._profile_editor is not None:
             return (self._profile_editor,)
-        profile = self.account.profile
-        media = own_profile_avatar(profile, self.account.identities)
+        profile = self.editor.profile
+        media = own_profile_avatar(profile, self.editor.account.identities)
         fields = own_profile_fields(profile)
         empty = not (profile.display_name or profile.bio or fields)
         return (
@@ -140,22 +139,21 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                     off_label=tr(t"account-view-hidden-2 = Hidden"),
                 ),
                 # Strangers see a filtered projection, so check visibility changes on the real page.
-                self.account.public_id is not None
+                self.editor.account.public_account_id is not None
                 and ui.action(
                     tr(t"account-view-public-page = View public page"),
-                    CreatorPage.open.bind(public_id=self.account.public_id),
+                    CreatorPage.open.bind(public_id=self.editor.account.public_account_id),
                     key="public_page",
                 ),
                 key="profile-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
-            *self.account.edits.refresh_controls(),
         )
 
     def _joined(self) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
-        if self.account.joined is None:
+        if self.editor.account.created_at is None:
             return None
-        joined = timestamp_text(self.account.joined.to_stdlib(), style="D")
+        joined = timestamp_text(self.editor.account.created_at.to_stdlib(), style="D")
         return ui.note(md_tr(t"account-joined = Joined {joined}"))
 
     @property
@@ -163,12 +161,12 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
         return self._profile_editor is not None
 
     async def _toggle_hidden(self, event: ToggleEvent) -> None:
-        await self.account.save_profile(ProfileUpdate(hidden=not event.value))
+        await self.editor.save_profile(ProfileUpdate(hidden=not event.value))
 
     async def _edit(self, event: PressEvent) -> None:
         self._profile_editor = ProfileEditor(
-            self.account.profile,
-            save=self.account.bind(PROFILE_EDIT).writer(
+            self.editor.profile,
+            save=self.editor.bind(PROFILE_EDIT).writer(
                 ProfileValues.patch, tr(t"account-history-profile = Edit profile")
             ),
             close=self._close_editor,
@@ -185,24 +183,24 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
 
     def __init__(
         self,
-        account: AccountSnapshot,
+        editor: AccountEditor,
         *,
         actor_id: int,
         discord_username: str | None = None,
         on_access_changed: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
-        self.account = account
+        self.editor = editor
         self._actor_id = actor_id
         self._discord_username = discord_username
         self._on_access_changed = on_access_changed
 
     @property
     def selected(self) -> AccountIdentity | None:
-        return next((identity for identity in self.account.identities if identity.id == self.selected_id), None)
+        return next((identity for identity in self.editor.account.identities if identity.id == self.selected_id), None)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
-        identities = self.account.identities
+        identities = self.editor.account.identities
         identity = self.selected
         heading = ui.heading(tr(t"account-view-linked-accounts = Linked accounts"))
         if not identities:
@@ -247,7 +245,7 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             ui.action(
                 tr(t"account-view-unlink = Unlink account"),
                 ui.command(
-                    partial(self._unlink, identity, self.account.revision),
+                    partial(self._unlink, identity, self.editor.account.revision),
                     guard=widgets.guards.confirm(self._unlink_warning(identity)),
                 ),
                 key="unlink",
@@ -259,14 +257,14 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
         self.selected_id = int(event.selected[0])
 
     async def _toggle_public(self, identity: AccountIdentity, event: ToggleEvent) -> None:
-        await self.account.bind(VISIBILITY_EDIT).save(
+        await self.editor.bind(VISIBILITY_EDIT).save(
             EditValues.of({"identity_id": identity.id, "is_public": event.value}),
             tr(t"account-history-visibility = Change identity visibility"),
         )
 
     async def _unlink(self, identity: AccountIdentity, revision: int, event: PressEvent) -> None:
         """Only unlink the identity shown in the approved prompt."""
-        if identity.id != self.selected_id or revision != self.account.revision:
+        if identity.id != self.selected_id or revision != self.editor.account.revision:
             await event.notice(
                 tr(
                     t"account-unlink-stale = Nothing was unlinked, because your account or selection changed "
@@ -275,7 +273,7 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             )
             return
         await event.acknowledge()
-        await self.account.bind(UNLINK_EDIT).save(
+        await self.editor.bind(UNLINK_EDIT).save(
             EditValues.of({"identity_id": identity.id}), tr(t"account-history-unlink = Unlink identity")
         )
         self.selected_id = None
