@@ -6,8 +6,11 @@ import hashlib
 import os
 import stat
 import tempfile
+from collections.abc import Generator
+from contextlib import closing, contextmanager
+from io import BytesIO, Reader, Writer
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, BinaryIO
 
 lazy import boto3.session
 lazy from botocore.config import Config
@@ -40,10 +43,7 @@ class LocalArtifactStore:
 
     async def put(self, key: str, data: bytes, *, content_type: str) -> ArtifactMetadata:
         del content_type
-        digest = hashlib.sha256(data).hexdigest()
-        path = self._path(key)
-        await asyncio.to_thread(self._write_atomic, path, data)
-        return ArtifactMetadata(byte_size=len(data), sha256=digest)
+        return await asyncio.to_thread(self._write_atomic, self._path(key), data)
 
     async def put_path(
         self,
@@ -97,30 +97,13 @@ class LocalArtifactStore:
         """Do nothing; this adapter keeps no files or connections open between calls."""
 
     def _path(self, key: str) -> Path:
-        normalized = PurePosixPath(key)
-        if (
-            normalized.is_absolute()
-            or not normalized.parts
-            or any(part in {"", ".", ".."} for part in normalized.parts)
-        ):
-            raise ValidationError(
-                tr(t"artifacts-artifact-keys-non = Artifact keys must be non-empty relative paths without traversal.")
-            )
+        normalized = _relative_key(key)
         return self._directory.joinpath(self._prefix, *normalized.parts)
 
     @staticmethod
-    def _write_atomic(path: Path, data: bytes) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-        temporary_path = Path(temporary_name)
-        try:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(data)
-                stream.flush()
-                os.fsync(stream.fileno())
-            temporary_path.replace(path)
-        finally:
-            temporary_path.unlink(missing_ok=True)
+    def _write_atomic(path: Path, data: bytes) -> ArtifactMetadata:
+        with _stage_copy(BytesIO(data), path, len(data)) as metadata:
+            return metadata
 
     @staticmethod
     def _read_bounded(path: Path, max_bytes: int) -> bytes:
@@ -196,28 +179,15 @@ class S3ArtifactStore:
         return await asyncio.to_thread(self._get, self._key(key), max_bytes)
 
     def _get(self, key: str, max_bytes: int) -> bytes | None:
-        # Keep acquisition, reading, and closing in one thread even if the caller is cancelled.
-        try:
-            response = self._client.get_object(Bucket=self._bucket, Key=key)
-        except ClientError as error:
-            if _is_not_found(error):
+        with self._download(key, max_bytes) as download:
+            if download is None:
                 return None
-            raise
-        body: Any = response["Body"]
-        try:
-            byte_size = int(response.get("ContentLength", 0))
-            if byte_size > max_bytes:
-                msg = f"Artifact exceeds the {max_bytes}-byte download budget."
-                raise ArtifactTooLargeError(msg)
+            body, byte_size = download
             data = body.read(max_bytes + 1)
-        finally:
-            body.close()
         if len(data) > max_bytes:
             msg = f"Artifact exceeds the {max_bytes}-byte download budget."
             raise ArtifactTooLargeError(msg)
-        if len(data) != byte_size:
-            msg = "Artifact download did not match its declared byte size."
-            raise ArtifactSourceChangedError(msg)
+        _require_download_size(len(data), byte_size)
         return bytes(data)
 
     async def get_path(
@@ -248,21 +218,13 @@ class S3ArtifactStore:
         await asyncio.to_thread(self._client.close)
 
     def _key(self, key: str) -> str:
-        normalized = PurePosixPath(key)
-        if (
-            normalized.is_absolute()
-            or not normalized.parts
-            or any(part in {"", ".", ".."} for part in normalized.parts)
-        ):
-            raise ValidationError(
-                tr(t"artifacts-artifact-keys-non = Artifact keys must be non-empty relative paths without traversal.")
-            )
+        normalized = _relative_key(key)
         relative = normalized.as_posix()
         return f"{self._prefix}/{relative}" if self._prefix else relative
 
     def _put_path(self, key: str, source: Path, content_type: str, max_bytes: int) -> ArtifactMetadata:
-        with _RegularSource(source, max_bytes) as (stream, initial):
-            digest = _hash_stream(stream, max_bytes)
+        with _regular_source(source, max_bytes) as (stream, initial):
+            _, digest = _hash_stream(stream, max_bytes)
             stream.seek(0)
             self._client.put_object(
                 Bucket=self._bucket,
@@ -283,21 +245,39 @@ class S3ArtifactStore:
 
     def _get_path(self, key: str, destination: Path, max_bytes: int) -> ArtifactMetadata | None:
         _require_positive_budget(max_bytes)
+        with self._download(key, max_bytes) as download:
+            if download is None:
+                return None
+            body, byte_size = download
+            with _stage_copy(body, destination, max_bytes) as metadata:
+                _require_download_size(metadata.byte_size, byte_size)
+                return metadata
+
+    @contextmanager
+    def _download(self, key: str, max_bytes: int) -> Generator[tuple[Reader[bytes], int] | None]:
+        # Keep acquisition, reading, and closing in one thread even if the caller is cancelled.
         try:
             response = self._client.get_object(Bucket=self._bucket, Key=key)
         except ClientError as error:
             if _is_not_found(error):
-                return None
+                yield None
+                return
             raise
-        body: Any = response["Body"]
-        try:
+        with closing(response["Body"]) as body:
             byte_size = int(response.get("ContentLength", 0))
             if byte_size > max_bytes:
                 msg = f"Artifact exceeds the {max_bytes}-byte download budget."
                 raise ArtifactTooLargeError(msg)
-            return _write_body_atomic(body, destination, max_bytes, expected_size=byte_size)
-        finally:
-            body.close()
+            yield body, byte_size
+
+
+def _relative_key(key: str) -> PurePosixPath:
+    normalized = PurePosixPath(key)
+    if normalized.is_absolute() or not normalized.parts or any(part in {"", ".", ".."} for part in normalized.parts):
+        raise ValidationError(
+            tr(t"artifacts-artifact-keys-non = Artifact keys must be non-empty relative paths without traversal.")
+        )
+    return normalized
 
 
 def create_artifact_store(config: ObjectStorageConfig) -> LocalArtifactStore | S3ArtifactStore:
@@ -314,78 +294,41 @@ def _is_not_found(error: ClientError) -> bool:
 
 def _copy_regular_atomic(source: Path, destination: Path, max_bytes: int) -> ArtifactMetadata:
     """Copy and hash a file, replacing the destination only after validation succeeds."""
+    with (
+        _regular_source(source, max_bytes) as (stream, initial),
+        _stage_copy(stream, destination, max_bytes) as metadata,
+    ):
+        _require_unchanged(stream.fileno(), initial)
+        return metadata
+
+
+@contextmanager
+def _regular_source(path: Path, max_bytes: int) -> Generator[tuple[BinaryIO, os.stat_result]]:
+    """Reject symlinks at the final path component where O_NOFOLLOW is available."""
     _require_positive_budget(max_bytes)
-    with _RegularSource(source, max_bytes) as (stream, initial):
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
-        temporary_path = Path(temporary_name)
-        digest = hashlib.sha256()
-        copied = 0
-        try:
-            with os.fdopen(descriptor, "wb") as output:
-                while chunk := stream.read(min(1024 * 1024, max_bytes - copied + 1)):
-                    copied += len(chunk)
-                    if copied > max_bytes:
-                        msg = f"Artifact exceeds the {max_bytes}-byte transfer budget."
-                        raise ArtifactTooLargeError(msg)
-                    digest.update(chunk)
-                    output.write(chunk)
-                output.flush()
-                os.fsync(output.fileno())
-            _require_unchanged(stream.fileno(), initial)
-            temporary_path.replace(destination)
-        finally:
-            temporary_path.unlink(missing_ok=True)
-    return ArtifactMetadata(byte_size=copied, sha256=digest.hexdigest())
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        if error.errno != errno.ELOOP:
+            raise
+        raise ValidationError(
+            tr(t"artifacts-artifact-sources-regular = Artifact sources must be regular files.")
+        ) from error
+    try:
+        initial = os.fstat(descriptor)
+        if not stat.S_ISREG(initial.st_mode):
+            raise ValidationError(tr(t"artifacts-artifact-sources-regular = Artifact sources must be regular files."))
+        if initial.st_size > max_bytes:
+            msg = f"Artifact exceeds the {max_bytes}-byte transfer budget."
+            raise ArtifactTooLargeError(msg)
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            yield stream, initial
+    finally:
+        os.close(descriptor)
 
 
-class _RegularSource:
-    """Open a regular file and retain its initial stat result for change detection.
-
-    Reject a symlink at the final path component on systems with O_NOFOLLOW.
-    Parent path components are still followed.
-    """
-
-    def __init__(self, path: Path, max_bytes: int) -> None:
-        self._path = path
-        self._max_bytes = max_bytes
-        self._stream: Any = None
-        self._initial: os.stat_result | None = None
-
-    def __enter__(self) -> tuple[Any, os.stat_result]:
-        _require_positive_budget(self._max_bytes)
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        try:
-            descriptor = os.open(self._path, flags)
-        except OSError as error:
-            if error.errno != errno.ELOOP:
-                raise
-            raise ValidationError(
-                tr(t"artifacts-artifact-sources-regular = Artifact sources must be regular files.")
-            ) from error
-        try:
-            initial = os.fstat(descriptor)
-            if not stat.S_ISREG(initial.st_mode):
-                raise ValidationError(
-                    tr(t"artifacts-artifact-sources-regular = Artifact sources must be regular files.")
-                )
-            if initial.st_size > self._max_bytes:
-                msg = f"Artifact exceeds the {self._max_bytes}-byte transfer budget."
-                raise ArtifactTooLargeError(msg)
-            self._stream = os.fdopen(descriptor, "rb")
-            descriptor = -1
-            self._initial = initial
-            return self._stream, initial
-        finally:
-            if descriptor >= 0:
-                os.close(descriptor)
-
-    def __exit__(self, exc_type: object, exc_value: object, traceback: object) -> None:
-        if self._stream is not None:
-            self._stream.close()
-
-
-def _hash_stream(stream: Any, max_bytes: int) -> str:
+def _hash_stream(stream: Reader[bytes], max_bytes: int, output: Writer[bytes] | None = None) -> tuple[int, str]:
     digest = hashlib.sha256()
     consumed = 0
     while chunk := stream.read(min(1024 * 1024, max_bytes - consumed + 1)):
@@ -394,7 +337,9 @@ def _hash_stream(stream: Any, max_bytes: int) -> str:
             msg = f"Artifact exceeds the {max_bytes}-byte transfer budget."
             raise ArtifactTooLargeError(msg)
         digest.update(chunk)
-    return digest.hexdigest()
+        if output is not None:
+            output.write(chunk)
+    return consumed, digest.hexdigest()
 
 
 def _require_unchanged(descriptor: int, initial: os.stat_result) -> None:
@@ -419,30 +364,27 @@ def _require_unchanged(descriptor: int, initial: os.stat_result) -> None:
         raise ArtifactSourceChangedError(msg)
 
 
-def _write_body_atomic(body: Any, destination: Path, max_bytes: int, *, expected_size: int) -> ArtifactMetadata:
+@contextmanager
+def _stage_copy(source: Reader[bytes], destination: Path, max_bytes: int) -> Generator[ArtifactMetadata]:
+    """Replace the destination only after the caller validates the completed copy."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
     temporary_path = Path(temporary_name)
-    digest = hashlib.sha256()
-    copied = 0
     try:
         with os.fdopen(descriptor, "wb") as output:
-            while chunk := body.read(min(1024 * 1024, max_bytes - copied + 1)):
-                copied += len(chunk)
-                if copied > max_bytes:
-                    msg = f"Artifact exceeds the {max_bytes}-byte transfer budget."
-                    raise ArtifactTooLargeError(msg)
-                digest.update(chunk)
-                output.write(chunk)
+            size, digest = _hash_stream(source, max_bytes, output)
             output.flush()
             os.fsync(output.fileno())
-        if copied != expected_size:
-            msg = "Artifact download did not match its declared byte size."
-            raise ArtifactSourceChangedError(msg)
+        yield ArtifactMetadata(byte_size=size, sha256=digest)
         temporary_path.replace(destination)
     finally:
         temporary_path.unlink(missing_ok=True)
-    return ArtifactMetadata(byte_size=copied, sha256=digest.hexdigest())
+
+
+def _require_download_size(actual: int, expected: int) -> None:
+    if actual != expected:
+        msg = "Artifact download did not match its declared byte size."
+        raise ArtifactSourceChangedError(msg)
 
 
 def _require_positive_budget(max_bytes: int) -> None:
