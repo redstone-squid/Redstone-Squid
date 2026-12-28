@@ -275,26 +275,14 @@ class PostgresBuildRepository:
             build.submission_time = build.submission_time or build.edited_time
         if build.completion_at is None and not (build.completion_time or "").strip():
             build.completion_at = build.submission_time
-        for name, value in zip(
-            (
-                "sponsor_installation_id",
-                "sponsor_display_name",
-                "sponsor_address",
-                "sponsor_description",
-                "sponsor_website_url",
-            ),
-            _sponsor_values(build),
-            strict=True,
-        ):
-            setattr(build, name, value)
-        sql_build = build
+        _set_sponsor_columns(build)
         build.links = list(build.links)
-        session.add(sql_build)
+        session.add(build)
         # Relationship lookups issue SELECTs. Delay autoflush until the build and
         # all its assignments are ready to be written together.
         with session.no_autoflush:
             await self._store_source_snapshots(build, session)
-            await self._setup_relationships(build, session, sql_build)
+            await self._setup_relationships(build, session, build)
         await session.flush()
         await self._sync_source_messages(build, session, store_snapshots=False)
         if (attestation := build.compatibility_attestation) is not None:
@@ -346,9 +334,7 @@ class PostgresBuildRepository:
         ):
             msg = "A build's source submission draft cannot be changed."
             raise InvalidStateError(msg, context={"build_id": build.id})
-        if _sponsor_columns(sql_build) != _sponsor_values(build):
-            msg = "A build's sponsor attribution cannot be changed."
-            raise InvalidStateError(msg, context={"build_id": build.id})
+        _set_sponsor_columns(build, current=sql_build)
         build.submitter_account_id = submitter_account_id
         build.display_name = _normalize_display_name(build.display_name)
         build.ai_generated = build.ai_generated or False
@@ -356,18 +342,6 @@ class PostgresBuildRepository:
         # A detached edit cannot change the repository lease or the creation timestamp.
         for name in ("locked_at", "lock_token", "lock_expires_at", "submission_time"):
             setattr(build, name, getattr(sql_build, name))
-        for name, value in zip(
-            (
-                "sponsor_installation_id",
-                "sponsor_display_name",
-                "sponsor_address",
-                "sponsor_description",
-                "sponsor_website_url",
-            ),
-            _sponsor_values(build),
-            strict=True,
-        ):
-            setattr(build, name, value)
         try:
             with session.no_autoflush:
                 previous_credits = tuple(sql_build.build_credits)
@@ -738,23 +712,32 @@ def _normalize_display_name(value: str | None) -> str | None:
     return normalized
 
 
-def _sponsor_columns(build: Build) -> tuple[uuid.UUID | None, str | None, str | None, str | None, str | None]:
-    return (
+def _set_sponsor_columns(build: Build, *, current: Build | None = None) -> None:
+    sponsor = build.sponsor
+    values = (
+        (None, None, None, None, None)
+        if sponsor is None
+        else (
+            sponsor.installation_id,
+            sponsor.display_name,
+            sponsor.address,
+            sponsor.description,
+            sponsor.website_url,
+        )
+    )
+    if current is not None and values != (
+        current.sponsor_installation_id,
+        current.sponsor_display_name,
+        current.sponsor_address,
+        current.sponsor_description,
+        current.sponsor_website_url,
+    ):
+        msg = "A build's sponsor attribution cannot be changed."
+        raise InvalidStateError(msg, context={"build_id": build.id})
+    (
         build.sponsor_installation_id,
         build.sponsor_display_name,
         build.sponsor_address,
         build.sponsor_description,
         build.sponsor_website_url,
-    )
-
-
-def _sponsor_values(build: Build) -> tuple[uuid.UUID | None, str | None, str | None, str | None, str | None]:
-    if build.sponsor is None:
-        return (None, None, None, None, None)
-    return (
-        build.sponsor.installation_id,
-        build.sponsor.display_name,
-        build.sponsor.address,
-        build.sponsor.description,
-        build.sponsor.website_url,
-    )
+    ) = values
