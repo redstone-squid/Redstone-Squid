@@ -71,23 +71,13 @@ Drafts save each change immediately. Saved builds already have a review step.
 Both reuse the same modal grouping without adding another save or review
 step through [Editor or Wizard](squid-ui-composition.md).
 
-## Follow-up experiments
+## Follow-ups in order
 
-These can proceed independently. Each should demonstrate a benefit in an
-existing screen before adding a public API.
+### Build shared DevTools
 
-### Replay interactions in the preview
-
-Record a path through the [preview](../../scripts/ui_preview.py) using
-scenario, locale, control keys, selected values and fixture form inputs.
-After a code change, replay it from fresh fixtures through the staging
-harness. Stop at the first missing or ambiguous control and show the last
-successful step. Never reuse live interaction IDs.
-
-Start with reopening a nested draft form after a reload. Then let authors
-inspect the state changes and render causes at each step, select an element
-to see its component and rejected layouts, and replay with long translations,
-large lists, missing data or slow requests.
+Start with the [browser and Discord design](squid-ui-devtools.md).
+Use recordings to inspect a nested draft form after reload, trace a
+failed delivery and compare the next two experiments.
 
 ### Make progressive loading convenient
 
