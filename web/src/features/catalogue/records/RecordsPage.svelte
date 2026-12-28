@@ -51,8 +51,8 @@
    *
    * `listing` holds each series' or category's records together, as `state.view` groups them.
    * `criteria` are those the listing could show, whatever criteria `state` picks. `names` maps
-   * restriction slugs to their names, for the heading. When nothing matches at one opening,
-   * `openings` holds who would hold the records there.
+   * restriction slugs to their names, for the heading. `openings` holds the records nobody has
+   * saved at the one opening listed, shown after the saved ones.
    */
   type Props = {
     url: URL;
@@ -201,15 +201,7 @@
             >
           {/snippet}
         </EmptyState>
-      {:else if calculated.length > 0}
-        <Section title={heading} description={m.recordsOpeningsCalculated()}>
-          <List>
-            {#each calculated as record (record.catalogue_name.inline)}
-              <OpeningRecordRow {record} title={record.catalogue_name.inline} recordScope={state} />
-            {/each}
-          </List>
-        </Section>
-      {:else}
+      {:else if calculated.length === 0}
         <EmptyState
           icon={Trophy}
           title={openings?.no_holder == null
@@ -225,6 +217,18 @@
             {/if}
           {/snippet}
         </EmptyState>
+      {/if}
+      {#if calculated.length > 0}
+        <Section
+          title={listing.items.length > 0 ? m.recordsOpeningsMore() : heading}
+          description={m.recordsOpeningsCalculated()}
+        >
+          <List>
+            {#each calculated as record (record.catalogue_name.inline)}
+              <OpeningRecordRow {record} title={record.catalogue_name.inline} recordScope={state} />
+            {/each}
+          </List>
+        </Section>
       {/if}
     </div>
   </Layout>

@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Mapping, Sequence
 
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.openings import Opening
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
@@ -35,6 +36,9 @@ class FakeCandidates:
     async def list_for_door_openings(
         self, openings: Collection[Opening], orientations: Collection[str], *, edition: str
     ) -> Sequence[CandidateBuild]:
+        raise NotImplementedError
+
+    async def door_formulas(self, build_ids: Collection[int]) -> Mapping[int, DoorParameterization]:
         raise NotImplementedError
 
     async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:

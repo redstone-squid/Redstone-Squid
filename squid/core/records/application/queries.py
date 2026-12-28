@@ -10,6 +10,7 @@ from pydantic import TypeAdapter
 
 from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.application.queries import MeasuredBuilds, PublicBuildMention
+from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -256,7 +257,8 @@ class PublicRecordQueryService:
     ) -> PublicRecordDetail | None:
         """Return a record's result in a scope, with the builds it names.
 
-        `version` is `all_time`, a version ID or an alias name. Read as current, the
+        Expandable doors it compares are measured at its opening. `version` is `all_time`, a
+        version ID or an alias name. Read as current, the
         detail also has the title's release runs and, for a smallest door, its opening
         regions. A current holder that left the public catalogue is left out while a
         recompute is pending, as after a take-down. Raise `DataIntegrityError` when one is
@@ -277,12 +279,16 @@ class PublicRecordQueryService:
             regions: DoorRegionResult | None = None
             spans: tuple[StoredSpanRecord, ...] = ()
             identity = result.category
+            door = door_category_lookup(identity)
+            outcome = result.outcome
+            compared = {*outcome.holder_build_ids, *outcome.ties, *(gap.build_id for gap in outcome.gaps)}
+            formulas = await uow.record_candidates.door_formulas(compared) if door is not None else {}
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
                 and result.criterion is RecordCriterion.SMALLEST
                 and (query := DoorRecordQuery.comparing(identity, result.version_id)) is not None
-                and (door := door_category_lookup(identity)) is not None
+                and door is not None
             ):
                 publication = await uow.record_regions.current(query)
                 published = publication and publication.published
@@ -294,7 +300,6 @@ class PublicRecordQueryService:
                     if record.span.contains(door.opening)
                     and (record.release and record.release.version_id) == result.version_id
                 )
-        outcome = result.outcome
         named_ids = tuple(
             dict.fromkeys(
                 (
@@ -308,6 +313,10 @@ class PublicRecordQueryService:
             )
         )
         by_id = {build.id: build for build in await self._builds.get_public_summaries(named_ids)}
+        if door is not None:
+            for build_id in formulas.keys() & by_id.keys():
+                measured = DoorAtOpening.from_formulas(formulas[build_id], door.opening)
+                by_id[build_id] = by_id[build_id].at_opening(measured)
         unavailable_ids = [build_id for build_id in outcome.holder_build_ids if build_id not in by_id]
         if unavailable_ids and current and not pending:
             msg = "A published record references holder builds that are unavailable to the public catalogue."

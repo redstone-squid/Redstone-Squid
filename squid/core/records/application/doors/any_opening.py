@@ -1,8 +1,8 @@
 """Work out who holds a door record at any opening, whether or not Squid keeps a record for it."""
 
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Hashable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from itertools import product
@@ -15,6 +15,7 @@ from squid.core.builds.domain import DOOR_TYPE_NAMES, DoorOrientationLiteral, Do
 from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.builds.domain.openings import Opening
+from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import ValidationError
 from squid.core.filters import SetMatchMode
@@ -89,10 +90,10 @@ class OpeningRecordDetail(OpeningRecord):
 
 @dataclass(frozen=True, slots=True)
 class OpeningRecords:
-    """What a listing narrowed to one opening would show if every record were saved.
+    """The records a listing narrowed to one opening leaves out because they aren't saved.
 
-    `no_holder` explains an empty list. It is null when the filters ask for something only
-    saved records can answer.
+    `no_holder` says why nobody holds any record there. It is null when somebody does, or when
+    the filters ask for something only saved records can answer.
     """
 
     items: tuple[OpeningRecord, ...] = ()
@@ -222,10 +223,24 @@ class _Standing:
         return self.tags.at(self.opening)
 
 
+@dataclass(frozen=True, slots=True)
+class OpeningComparison:
+    """The unsaved records at a listing's opening, before their names and builds are loaded."""
+
+    held: tuple[_Standing, ...] = ()
+    no_holder: NoHolderReason | None = None
+    saved: Mapping[CategoryIdentity, SavedRecord] = field(default_factory=dict)
+    slugs: Mapping[int, str] = field(default_factory=dict)
+    trapdoor_id: int | None = None
+    sources: tuple[CandidateBuild, ...] = ()
+    """The holders."""
+
+
 class OpeningRecordService:
     """Answer for door records at openings nobody has saved.
 
-    The comparison reads every expandable door, so `lookups` bounds how many run at once.
+    The comparison reads every expandable door, so `lookups` bounds how many run at once and
+    `comparisons` keeps the ones for listings until records are next published.
     """
 
     def __init__(
@@ -234,10 +249,12 @@ class OpeningRecordService:
         *,
         uow_factory: UnitOfWorkFactory[PublicRecordUnitOfWork],
         lookups: anyio.CapacityLimiter,
+        comparisons: TtlCache[Hashable, OpeningComparison],
     ) -> None:
         self._builds = builds
         self._uow_factory = uow_factory
         self._limiter = lookups
+        self._comparisons = comparisons
 
     async def get(self, query: OpeningRecordQuery) -> OpeningRecordDetail:
         """Return one record with what surrounds it."""
@@ -290,7 +307,7 @@ class OpeningRecordService:
         )
 
     async def listing(self, filters: RecordListFilters) -> OpeningRecords:
-        """Return the records a listing's filters name at its one opening, one per door type and pattern."""
+        """Return the unsaved records a listing's filters name at its one opening, one per door type and pattern."""
         opening = filters.door_opening.chosen
         criterion = next(iter(filters.criteria), RecordCriterion.SMALLEST)
         if (
@@ -305,39 +322,56 @@ class OpeningRecordService:
         ):
             return OpeningRecords()
         door_types = filters.door_orientations or tuple(DOOR_TYPE_NAMES)
+        edition = filters.edition
+
+        async def compare() -> OpeningComparison:
+            async with self._uow_factory() as uow:
+                sources = await uow.record_candidates.list_for_door_openings(
+                    (opening,), _orientations(door_types), edition=edition
+                )
+                trapdoor = await uow.record_candidates.trapdoor()
+                tags = await uow.record_candidates.tags((*filters.pattern_slugs, *filters.restriction_slugs))
+                if not tags.keys() >= {*filters.pattern_slugs, *filters.restriction_slugs}:
+                    return OpeningComparison()
+                scope = await uow.record_queries.scope(filters)
+                standings = await anyio.to_thread.run_sync(
+                    _by_category,
+                    filters,
+                    door_types,
+                    edition,
+                    opening,
+                    criterion,
+                    tags,
+                    trapdoor,
+                    _in_scope(sources, scope),
+                    limiter=self._limiter,
+                )
+                held = [standing for standing in standings if standing.no_holder is None]
+                if not held:
+                    reasons = {standing.no_holder for standing in standings}
+                    # The most hopeful reason comes last.
+                    reason = next((reason for reason in reversed(NoHolderReason) if reason in reasons), None)
+                    return OpeningComparison(no_holder=reason or NoHolderReason.NO_DOOR)
+                saved = await uow.record_queries.saved_records([each.identity for each in held], criterion, scope)
+                held = [each for each in held if (record := saved.get(each.identity)) is None or not record.published]
+                ids = {id_ for each in held for id_ in (*each.identity.shape.type_ids, *each.identity.restriction_ids)}
+                slugs, _ = await uow.record_queries.category_tags(ids)
+            holders = {id_ for each in held for id_ in each.holder_ids}
+            return OpeningComparison(
+                held=tuple(held),
+                saved=saved,
+                slugs=slugs,
+                trapdoor_id=trapdoor.id if trapdoor is not None else None,
+                sources=tuple(source for source in sources if source.candidate.build_id in holders),
+            )
+
         async with self._uow_factory() as uow:
-            sources = await uow.record_candidates.list_for_door_openings(
-                (opening,), _orientations(door_types), edition=filters.edition
-            )
-            trapdoor = await uow.record_candidates.trapdoor()
-            tags = await uow.record_candidates.tags((*filters.pattern_slugs, *filters.restriction_slugs))
-            if not tags.keys() >= {*filters.pattern_slugs, *filters.restriction_slugs}:
-                return OpeningRecords()
-            scope = await uow.record_queries.scope(filters)
-            standings = await anyio.to_thread.run_sync(
-                _by_category,
-                filters,
-                door_types,
-                filters.edition,
-                opening,
-                criterion,
-                tags,
-                trapdoor,
-                _in_scope(sources, scope),
-                limiter=self._limiter,
-            )
-            held = [standing for standing in standings if standing.no_holder is None]
-            if not held:
-                reasons = {standing.no_holder for standing in standings}
-                # The most hopeful reason comes last.
-                reason = next((reason for reason in reversed(NoHolderReason) if reason in reasons), None)
-                return OpeningRecords(no_holder=reason or NoHolderReason.NO_DOOR)
-            saved = await uow.record_queries.saved_records([each.identity for each in held], criterion, scope)
-            ids = {id_ for each in held for id_ in (*each.identity.shape.type_ids, *each.identity.restriction_ids)}
-            slugs, _ = await uow.record_queries.category_tags(ids)
-        named = await self._summaries(held, sources)
-        trapdoor_id = trapdoor.id if trapdoor is not None else None
-        records = [_record(standing, criterion, slugs, trapdoor_id, saved, named) for standing in held]
+            marker = await uow.record_queries.publication_marker()
+        found = await self._comparisons.get((filters, marker), compare)
+        named = await self._summaries(found.held, found.sources)
+        records = [
+            _record(standing, criterion, found.slugs, found.trapdoor_id, found.saved, named) for standing in found.held
+        ]
         return OpeningRecords(
             tuple(
                 sorted(
@@ -348,7 +382,8 @@ class OpeningRecordService:
                         record.catalogue_name.inline,
                     ),
                 )
-            )
+            ),
+            found.no_holder,
         )
 
     async def _summaries(

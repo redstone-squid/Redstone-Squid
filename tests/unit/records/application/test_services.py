@@ -44,6 +44,7 @@ from squid.core.records.application.ports import (
     DoorRangeRegistry,
     PublicRecordUnitOfWork,
     RecomputeLease,
+    RecordCandidateRepository,
     RecordQueryRepository,
 )
 from squid.core.records.application.read_models import (
@@ -281,6 +282,8 @@ def public_records() -> MagicMock:
     scope = create_autospec(PublicRecordUnitOfWork, instance=True)
     scope.__aenter__.return_value = scope
     scope.record_queries = create_autospec(RecordQueryRepository, instance=True)
+    scope.record_candidates = create_autospec(RecordCandidateRepository, instance=True)
+    scope.record_candidates.door_formulas.return_value = {}
     return scope
 
 

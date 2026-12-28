@@ -347,18 +347,18 @@ const fastestDoorRecord: RecordView = {
 /** A 7×3 door's record, which Squid starts keeping once somebody follows it. */
 const SAVED_OPENING_ID = 77;
 
-function openingRecord(width: number, volume: number): OpeningRecord {
+function openingRecord(width: number, volume: number, height = 3): OpeningRecord {
   return {
     category: {
       category: "Door",
       edition: "Java",
-      opening: `${width}x3x1`,
+      opening: `${width}x${height}x1`,
       door_orientation: "Door",
       pattern_slug: ["regular"],
       restriction_slug: [],
     },
     criterion: "smallest",
-    catalogue_name: fixtureName(`Smallest ${width}×3 door`),
+    catalogue_name: fixtureName(`Smallest ${width}×${height} door`),
     record_id: null,
     published: false,
     holders: [
@@ -367,11 +367,17 @@ function openingRecord(width: number, volume: number): OpeningRecord {
         scaling: {
           kind: "expandable",
           width: { formula: "w", minimum: 2, maximum: null, unbounded: true, step: 1 },
-          height: { formula: "3", minimum: 3, maximum: 3, unbounded: false, step: null },
+          height: {
+            formula: `${height}`,
+            minimum: height,
+            maximum: height,
+            unbounded: false,
+            step: null,
+          },
           depth: null,
           variants: 1,
           volume: "10w",
-          at: { opening: [width, 3, 1], supported: true, volume, opening_time: 12 },
+          at: { opening: [width, height, 1], supported: true, volume, opening_time: 12 },
         },
       },
     ],
@@ -1626,9 +1632,12 @@ async function routeRequest(request: Request): Promise<Response> {
   if (url.pathname === "/v1/records/openings") {
     if (request.method === "POST") return json({ record_id: SAVED_OPENING_ID });
     return json(
-      (url.searchParams.get("opening") === "7x3"
-        ? { items: [openingRecord(7, 70)] }
-        : { no_holder: "unknown_limits" }) satisfies OpeningRecords,
+      ({
+        "7x3": { items: [openingRecord(7, 70)] },
+        "5x5": { items: [openingRecord(5, 50, 5)] },
+      }[url.searchParams.get("opening") ?? ""] ?? {
+        no_holder: "unknown_limits",
+      }) satisfies OpeningRecords,
     );
   }
   if (url.pathname === "/v1/records/openings/record") {

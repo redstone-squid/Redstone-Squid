@@ -39,6 +39,8 @@ test("answers for an opening without a record and keeps the record once followed
   // The fixture catalogue lists no Bedrock records.
   const listing = await (await request.get("/records/bedrock?opening=7x3")).text();
   expect(listing).toContain(m.recordsOpeningsCalculated("en"));
+  const saved = await (await request.get("/records/java?opening=5x5")).text();
+  expect(saved).toContain(m.recordsOpeningsMore("en"));
   const path = "/records/java/at/7x3?pattern=regular";
   const anonymous = await (await request.get(path)).text();
   expect(anonymous).toContain('content="noindex');

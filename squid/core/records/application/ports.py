@@ -12,6 +12,7 @@ from squid.core.builds.application.queries import (
     PublicBuildMention,
     PublicBuildSummary,
 )
+from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
@@ -120,6 +121,10 @@ class RecordCandidateRepository(DoorCandidateReader, Protocol):
 
     async def trapdoor(self) -> CandidateTag | None:
         """The restriction that makes a door a trapdoor."""
+        ...
+
+    async def door_formulas(self, build_ids: Collection[int]) -> Mapping[int, DoorParameterization]:
+        """The formulas of the expandable doors among `build_ids` that have any."""
         ...
 
     async def bedrock_version_ids(self) -> frozenset[int]: ...

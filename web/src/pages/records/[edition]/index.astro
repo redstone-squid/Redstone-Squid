@@ -124,9 +124,14 @@ const { last, ...pagination } = pageLinks(Astro.url, address, listing);
 // An old link, or a listing that shrank, can ask for a page past the end.
 const pastEnd = overview === null && listing.items.length === 0 && last !== null;
 if (pastEnd) Astro.response.status = 404;
-// Squid keeps records for some openings only. For any other single opening, say who would hold them.
+// Squid keeps only some of the records at an opening. The last page adds who would hold the others.
 const openings =
-  overview === null && listing.total === 0 && state.kind === "door" && state.opening !== "" && !q
+  overview === null &&
+  !pastEnd &&
+  listing.next == null &&
+  state.kind === "door" &&
+  state.opening !== "" &&
+  !q
     ? await load(recordsOpeningsList({ client, query: recordsFilterQuery(state) })).catch(
         () => null,
       )

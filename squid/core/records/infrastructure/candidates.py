@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from sqlalchemy import (
     ColumnElement,
+    NotNullable,
     Select,
     and_,
     exists,
@@ -174,6 +175,16 @@ class PostgresRecordCandidateRepository:
             for candidate in await self._families_and(fixed_domain, Door.orientation.in_(orientations))
             if edition in candidate.editions and (candidate.door_opening is None or candidate.door_opening in openings)
         )
+
+    async def door_formulas(self, build_ids: Collection[int]) -> dict[int, DoorParameterization]:
+        rows = await self._active_session().execute(
+            select(Door.id, NotNullable(Door.scaling)).where(Door.id.in_(build_ids), Door.scaling.is_not(None))
+        )
+        return {
+            build_id: scaling.formulas
+            for build_id, scaling in rows
+            if isinstance(scaling, ExpandableDoor) and scaling.formulas is not None
+        }
 
     async def tags(self, slugs: Collection[str]) -> dict[str, CandidateTag]:
         rows = await self._active_session().execute(

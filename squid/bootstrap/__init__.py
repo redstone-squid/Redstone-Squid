@@ -11,7 +11,7 @@ before the database so their shutdown work can still use a database connection.
 
 import logging
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from contextlib import AsyncExitStack
 from functools import cached_property, partial
 from importlib import resources
@@ -141,7 +141,7 @@ from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuild
 from squid.core.persistence.wake_listener import WORKER_JOBS_CHANNEL, PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import PublicRecordQueryService
-from squid.core.records.application.doors.any_opening import OpeningRecordService
+from squid.core.records.application.doors.any_opening import OpeningComparison, OpeningRecordService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
@@ -273,6 +273,10 @@ class Infrastructure:
     @cached_property
     def record_listings(self) -> RecordListingCache:
         return RecordListingCache(self.answer_sharing)
+
+    @cached_property
+    def opening_comparisons(self) -> TtlCache[Hashable, OpeningComparison]:
+        return TtlCache(max_entries=256)
 
     @cached_property
     def build_choices(self) -> BuildChoiceCache:
@@ -620,7 +624,10 @@ class Services:
     @cached_property
     def opening_records(self) -> OpeningRecordService:
         return OpeningRecordService(
-            self.build_queries, uow_factory=self.read_uow_factory, lookups=self.infra.door_point_lookups
+            self.build_queries,
+            uow_factory=self.read_uow_factory,
+            lookups=self.infra.door_point_lookups,
+            comparisons=self.infra.opening_comparisons,
         )
 
     @cached_property

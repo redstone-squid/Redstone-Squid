@@ -87,7 +87,8 @@ record's page once Squid publishes it.
 - Without a holder it says why: no known door reaches the opening, one might but its limits aren't
   known, or one does but its volume or timings aren't known.
 - Following saves the record, up to 20 a day for each account, since every rebuild computes it again.
-- The records list filtered to one opening without saved records shows who would hold them.
+- The records list filtered to one opening ends with the records nobody has saved there.
+- A saved record measures the expandable doors it compares at its own opening.
 - Search engines don't index these pages.
 
 ## 7. Builds

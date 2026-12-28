@@ -14,9 +14,11 @@ from squid.core.builds.application.queries import ExpandableSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.models import Door
+from squid.core.cache import TtlCache
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.doors.any_opening import NoHolderReason, OpeningRecordQuery, OpeningRecordService
+from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.errors import NoMatchingRecordCategoryError
@@ -55,9 +57,11 @@ async def test_an_unsaved_opening_is_answered_then_saved(
         session.add_all([account, woven, full_trapdoor])
         await session.flush()
 
-        def expandable(volume: str) -> Door:
+        def expandable(volume: str, height: str = "3") -> Door:
             source = document()
-            branch = source.branches[0].model_copy(update={"volume": volume, "build_dimensions": None})
+            branch = source.branches[0].model_copy(
+                update={"volume": volume, "opening_height": height, "build_dimensions": None}
+            )
             return Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
@@ -78,19 +82,11 @@ async def test_an_unsaved_opening_is_answered_then_saved(
                 height=5,
                 depth=1,
             ),
-            Door(
-                submitter_account_id=account.id,
-                submission_status=BuildStatus.APPROVED,
-                orientation="Skydoor",
-                door_width=2,
-                door_height=2,
-                width=5,
-                height=5,
-                depth=1,
-            ),
+            expandable("10n", height="5"),
         ]
         for door in doors:
             door.tags.append(TagAssignment(woven))
+        doors[-1].orientation = "Skydoor"
         doors[-1].tags.append(TagAssignment(full_trapdoor))
         session.add_all(doors)
         await session.flush()
@@ -100,7 +96,9 @@ async def test_an_unsaved_opening_is_answered_then_saved(
     computation = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     worker = computation(actor=WorkerActor(worker_name="test-worker"))
     await worker.rebuild(kinds=(BuildKind.DOOR,))
-    openings = OpeningRecordService(public_builds(factory), uow_factory=factory, lookups=anyio.CapacityLimiter(1))
+    openings = OpeningRecordService(
+        public_builds(factory), uow_factory=factory, lookups=anyio.CapacityLimiter(1), comparisons=TtlCache()
+    )
 
     query = OpeningRecordQuery((7, 3, 1), ("woven",))
     detail = await openings.get(query)
@@ -122,15 +120,15 @@ async def test_an_unsaved_opening_is_answered_then_saved(
     (listed,) = (await openings.listing(filters)).items
     assert (listed.category, listed.holders) == (detail.category, detail.holders)
     # A trapdoor competes with skydoors too, but its restriction shows only as the door type.
-    two_wide = replace(filters, door_opening=DoorOpeningFilter.parse("2x2"))
-    trapdoors = (await openings.listing(two_wide)).items
+    five_high = replace(filters, door_opening=DoorOpeningFilter.parse("7x5"))
+    trapdoors = (await openings.listing(five_high)).items
     assert [
         (each.category.door_orientation, each.category.restriction_slug, each.holders[0].id) for each in trapdoors
     ] == [
         ("Skydoor", (), trapdoor),
         ("Trapdoor", (), trapdoor),
     ]
-    named = await openings.get(OpeningRecordQuery((2, 2, 1), ("woven",), door_type="Trapdoor"))
+    named = await openings.get(OpeningRecordQuery((7, 5, 1), ("woven",), door_type="Trapdoor"))
     assert (named.category, named.catalogue_name) == (trapdoors[1].category, trapdoors[1].catalogue_name)
     unreachable = OpeningRecordQuery((7, 4, 1), ("woven",))
     assert (await openings.get(unreachable)).no_holder is NoHolderReason.NO_DOOR
@@ -149,8 +147,9 @@ async def test_an_unsaved_opening_is_answered_then_saved(
     await worker.process_queue()
     published = await openings.get(query)
     assert (published.record_id, published.published) == (record_id, True)
-    async with factory() as uow:
-        result = await uow.record_queries.get_title_result(record_id, "all_time")
-    assert result is not None
-    assert result.name == detail.catalogue_name
-    assert result.holder_build_ids == (small,)
+    assert (await openings.listing(filters)).items == ()
+    record = await PublicRecordQueryService(public_builds(factory), uow_factory=factory).get(record_id)
+    assert record is not None
+    assert record.catalogue_name == detail.catalogue_name
+    (holder,) = record.holder_builds
+    assert (holder.id, holder.scaling) == (small, scaling)
