@@ -116,7 +116,12 @@ function dispatch(step, replaying = false) {
         fields: step.fields,
       });
   } else if (step.dismiss) wire.dismiss = true;
-  else {
+  else if (!replaying) {
+    // The click identifies one exact control even if multiple children
+    // would match its recorded path on a fresh mount.
+    wire.action = step.action;
+    step.action = target(step.action, frame);
+  } else {
     const matches = frame.actions.filter(
       (k) => target(k, frame) === step.action,
     );
@@ -129,8 +134,8 @@ function dispatch(step, replaying = false) {
           frame.actions.join(", "),
       );
     wire.action = matches[0];
-    if (step.values) wire.values = step.values;
   }
+  if (wire.action && step.values) wire.values = step.values;
   pending = { step, replaying };
   live.inert = true;
   feedback.textContent = replaying
@@ -143,6 +148,11 @@ function modalKeys(frame) {
 }
 function send(data) {
   const frame = latest();
+  if (frames.length > 500) {
+    feedback.textContent =
+      "500 steps recorded. Save this recording and restart to continue.";
+    return;
+  }
   const step = { scope: frame.name, child: frame.child, ...data };
   if (step.action) {
     const control = actionNodes().find(
@@ -153,7 +163,6 @@ function send(data) {
         ? "Select " +
           Array.from(control.selectedOptions, (o) => o.label).join(", ")
         : control?.textContent.trim();
-    step.action = target(data.action, frame);
   }
   if (step.fields || step.cancel) step.inputs = modalKeys(frame);
   dispatch(step);
@@ -187,7 +196,13 @@ function progress() {
       "Paused before step " +
       (next + 1) +
       ". Step forward or replay to continue.";
-  if (latest().modal && !dialog.open && !imported && cursor === null)
+  if (
+    !stopped &&
+    latest().modal &&
+    !dialog.open &&
+    !imported &&
+    cursor === null
+  )
     showModal(latest().modal);
 }
 function navigate(i, which = "after") {
@@ -241,6 +256,7 @@ function validate(list) {
     throw Error("Expected up to 500 recorded fixture actions.");
 }
 function showModal(modal) {
+  dialog.querySelector("button[type=submit]").disabled = false;
   document.querySelector("#title").textContent = modal.title;
   fields.replaceChildren();
   for (const { label, description, component } of modal.components) {
@@ -279,7 +295,11 @@ function showModal(modal) {
       if (component.min_length) input.minLength = component.min_length;
       if (component.max_length) input.maxLength = component.max_length;
     } else {
-      feedback.textContent = `${label} needs a Discord client.`;
+      fields.append(
+        element("p", label + " needs a Discord client. Cancel to continue."),
+      );
+      dialog.querySelector("button[type=submit]").disabled = true;
+      dialog.showModal();
       return;
     }
     input.name = component.custom_id;
@@ -355,7 +375,14 @@ function choose(select) {
   send({ action, values });
 }
 function focusNode(node, key = null) {
-  active = { path: node.path, key };
+  const control = actionNodes().find((el) => el.dataset.squidAction === key);
+  active = {
+    path: node.path,
+    key,
+    label: control?.tagName === "BUTTON" ? control.textContent.trim() : null,
+    scope: current().name,
+    semantic: key ? target(key, current()) : null,
+  };
   highlight();
   inspectFrame();
 }
@@ -435,7 +462,37 @@ function showTree() {
     tree.querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
   tree.scrollTop = prev;
 }
+// Compare delivered defaults, ignoring any unsubmitted changes in the picker.
+function missingSelections(previous) {
+  const prior = document.createElement("template");
+  prior.innerHTML = previous.html;
+  const menus = new Map(
+    Array.from(live.querySelectorAll("select[data-squid-action]"), (menu) => [
+      menu.dataset.squidAction,
+      new Set(Array.from(menu.options, (o) => o.value)),
+    ]),
+  );
+  const missing = [];
+  for (const option of prior.content.querySelectorAll(
+    "option[selected]:not([data-squid-prompt])",
+  )) {
+    const values = menus.get(option.closest("select").dataset.squidAction);
+    if (values && !values.has(option.value)) missing.push(option.label);
+  }
+  return missing;
+}
 function inspectFrame() {
+  if (active?.semantic && !imported && active.scope === current()?.name) {
+    const matches = current().actions.filter(
+      (k) => target(k, current()) === active.semantic,
+    );
+    if (matches.length === 1) {
+      active.key = matches[0];
+      active.path = current().inspection.components.find((c) =>
+        Object.hasOwn(c.controls, active.key),
+      )?.path;
+    }
+  }
   if (!imported) {
     sessionStorage.setItem(session + ":active", JSON.stringify(active));
     sessionStorage.setItem("panel", panel);
@@ -450,7 +507,8 @@ function inspectFrame() {
   const key = active?.key;
   const hidden = key && !Object.hasOwn(node?.controls || {}, key);
   $("#path").textContent =
-    [node?.name, key].filter(Boolean).join(" › ") || "Inspector";
+    [node?.name, active?.label || key].filter(Boolean).join(" › ") ||
+    "Inspector";
   $("#inspector nav").replaceChildren(
     ...["Summary", "State", "Layout", "Activity", "Performance", "Details"].map(
       (name) =>
@@ -487,12 +545,24 @@ function inspectFrame() {
     report.append(section);
   };
   if (hidden) {
-    line("This control is absent from the selected delivery.");
+    line((active.label || key) + " is hidden in this delivery.");
     const last = frames.findLastIndex(
-      (item, i) => i < index() && item.actions?.includes(key),
+      (item, i) =>
+        i < index() &&
+        item.name === active.scope &&
+        item.actions?.includes(key),
     );
-    if (last >= 0 && !imported)
+    if (last >= 0 && !imported) {
+      if (frames[last].id === frame.id)
+        for (const label of missingSelections(frames[last]))
+          line(
+            label +
+              " was selected at step " +
+              last +
+              " and is missing from the current options.",
+          );
       report.append(button("Inspect step " + last, () => navigate(last)));
+    }
   }
   const previous = frames[index() - 1]?.inspection;
   const traces = model.activity.filter(
@@ -505,7 +575,7 @@ function inspectFrame() {
         "Read-only capture. Private values and rendered content are withheld.",
       );
     if (frame.elapsed !== undefined)
-      line("Interaction · " + frame.elapsed + " ms");
+      line((index() ? "Interaction" : "Ready") + " · " + frame.elapsed + " ms");
     if (node) {
       title("Last redraw");
       for (const text of node.redraw) line(text);
@@ -600,24 +670,62 @@ function inspectFrame() {
     if (!traces.length) line("No operations recorded for this selection.");
     for (const t of traces) {
       more(
-        t.name + " · " + t.milliseconds + " ms · " + t.outcome,
+        t.name +
+          " · " +
+          t.milliseconds +
+          " ms · " +
+          t.outcome +
+          (t.delivery ? " · " + t.delivery : ""),
         t.spans.map(([name, time]) => name + " · " + time + " ms").join("\n") ||
           "No spans included.",
       );
     }
   } else {
-    more("Inspection data", model);
+    if (!imported && cursor === null && !frame.closed) {
+      title("Find delivered controls");
+      const form = document.createElement("form");
+      const search = document.createElement("input");
+      const control = actionNodes().find((c) => c.dataset.squidAction === key);
+      search.value =
+        control?.tagName === "BUTTON"
+          ? "Button[label=" + JSON.stringify(control.textContent.trim()) + "]"
+          : "Button";
+      search.setAttribute("aria-label", "Staged selector");
+      const result = element("p", "");
+      result.id = "match-result";
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        socket.send(
+          JSON.stringify({
+            id: frame.id,
+            generation: frame.generation,
+            selector: search.value,
+          }),
+        );
+      };
+      form.append(search, element("button", "Find"), result);
+      report.append(form);
+    }
     if (!imported) {
+      more(
+        "Authored elements",
+        frame.authored
+          .map(
+            ([owner, kind, k]) => (owner || "root") + " · " + kind + " · " + k,
+          )
+          .join("\n"),
+      );
       more("Delivered controls", frame.actions);
       more("Discord payload", frame.payload);
     }
+    more("Inspection data", model);
   }
 }
 function render() {
   const frame = current();
   if (!frame) return;
   const historical = cursor !== null || !!imported;
-  feedback.textContent = frame.notice || "";
+  feedback.textContent = frame.fault || frame.notice || "";
   $("#caption").textContent =
     frame.name +
     " · " +
@@ -780,6 +888,22 @@ function connect() {
       pending = null;
       return;
     }
+    if (incoming.matches) {
+      if (cursor !== null || imported) return;
+      const result = $("#match-result");
+      if (result) {
+        result.textContent =
+          incoming.problem ||
+          [
+            incoming.matchCount === 1
+              ? "1 match"
+              : incoming.matchCount + " matches",
+            ...incoming.matches,
+          ].join(" · ");
+        highlight(incoming.matches);
+      }
+      return;
+    }
     if (incoming.explanation !== undefined) {
       latest().explanation = incoming.explanation;
       inspectFrame();
@@ -798,6 +922,7 @@ function connect() {
     if (incoming.closed)
       Object.assign(incoming, {
         ...latest(),
+        ...incoming,
         closed: true,
         notice: "Screen closed. Inspect its last delivery or restart.",
       });
@@ -815,6 +940,12 @@ function connect() {
     else {
       frames[frames.length - 1] = incoming;
       if (pending || cursor !== null || imported) return;
+    }
+    if (incoming.fault) {
+      stopped = true;
+      goal = frames.length - 1;
+      render();
+      return;
     }
     if (incoming.closed && frames.length <= goal) {
       stop("The screen closed before the next action.");

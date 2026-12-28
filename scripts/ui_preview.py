@@ -26,6 +26,7 @@ from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
 from squid_ui.ext.discord.testing import InteractionHarness, StagedForm, StagedUI, payload_texts, stage
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import MemoryProfiler
+from squid_ui.selectors import index_tree
 
 
 class PreviewSession:
@@ -65,6 +66,11 @@ class PreviewSession:
             "child": child,
             "html": DiscordPreviewRenderer().draw(plan.scene, plan=plan),
             "actions": sorted(actions),
+            "authored": [
+                (match.owner, type(match.node).__name__, match.qualified_key)
+                for match in index_tree(root._presenter._document).matches
+                if match.key
+            ],
             "inspection": asdict(Inspection.capture(RootInspection(root), local=True)),
             "payload": [view.to_components() for view in root.delivered_views],
         }
@@ -124,13 +130,35 @@ class PreviewSession:
             if view := call.kwargs.get("view"):
                 self.feedback.extend(payload_texts(view))
 
-    async def serve(self, socket: web.WebSocketResponse) -> None:
+    @staticmethod
+    def inspect(ui: StagedUI[Any], data: dict[str, Any]) -> dict[str, Any]:
+        """Resolve queries against the same generation the browser is showing."""
+        if data.get("id") != ui.root.id or data.get("generation") != ui.root.generation:
+            return {"explanation": "The message changed. Try again."}
+        if "selector" in data:
+            try:
+                matches = ui.query(data["selector"]).all()
+            except (KeyError, TypeError, ValueError) as error:
+                return {"matchCount": 0, "matches": [], "problem": str(error)}
+            ids = {getattr(match.node, "custom_id", None) for match in matches}
+            matched = []
+            for key in ui.root.snapshot().handler_keys:
+                with suppress(KeyError):
+                    if ui.control(key).custom_id in ids:
+                        matched.append(key)
+            return {"matchCount": len(matches), "matches": matched}
+        return {"explanation": str(ui.explain(data["explain"] or None))}
+
+    async def serve(self, socket: web.WebSocketResponse, errors: list[str], opening: float) -> None:
         previous = None
-        outcome: dict[str, Any] = {}
+        outcome: dict[str, Any] = {"elapsed": round((perf_counter() - opening) * 1000, 1)}
         while not socket.closed:
             ui = self.current()
             version = (ui.root.id, ui.root.generation, ui.root.finished)
-            if outcome or version != previous:
+            if outcome or version != previous or errors:
+                if errors:
+                    outcome["fault"] = "\n".join(errors)
+                    errors.clear()
                 await socket.send_json(
                     {
                         **self.frame(ui.root, child=ui.root is not self.ui.root),
@@ -153,11 +181,11 @@ class PreviewSession:
             started = perf_counter()
             try:
                 data = message.json()
-                if "explain" in data:
-                    if data.get("id") != ui.root.id or data.get("generation") != ui.root.generation:
-                        await socket.send_json({"explanation": "The message changed. Try again."})
-                        continue
-                    await socket.send_json({"explanation": str(ui.explain(data["explain"] or None))})
+                if "explain" in data or "selector" in data:
+                    try:
+                        await socket.send_json(self.inspect(ui, data))
+                    except Exception as error:
+                        await socket.send_json({"explanation": str(error)})
                     continue
                 await self.dispatch(data)
                 outcome = {"accepted": True, "elapsed": round((perf_counter() - started) * 1000, 1)}
@@ -189,18 +217,20 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
         )
         localization = preview_locale(locale, expand=request.query.get("expand") == "on")
         feedback: list[str] = []
+        errors: list[str] = []
 
         async def resolve(_source: object) -> Localization:
             return localization
 
         async def observe(_request: object, error: Exception, _result: object, _source: str) -> None:
-            feedback.append(f"{type(error).__name__} · {error}")
+            errors.append(f"{type(error).__name__} · {error}")
 
         config = Config(
             localization=resolve, errors=ErrorPolicy(observe=observe), profiler=MemoryProfiler(sample_rate=1)
         )
         try:
             with localization_scope(localization):
+                opening = perf_counter()
                 component = await scenario_screen(screen, scenario, request.query)
 
                 async def show_loading() -> None:
@@ -216,7 +246,7 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
                     tasks.start_soon(show_loading)
                     async with stage(component, config=config) as ui:
                         with suppress(ConnectionResetError):
-                            await PreviewSession(ui, feedback).serve(socket)
+                            await PreviewSession(ui, feedback).serve(socket, errors, opening)
         except Exception as error:
             logging.exception("Discord preview failed")
             while isinstance(error, ExceptionGroup) and len(error.exceptions) == 1:
