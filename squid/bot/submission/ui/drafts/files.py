@@ -13,12 +13,11 @@ from squid.bot.submission.ui.drafts.workspace import EDITABLE_PHASES, DraftWorks
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     FILES_SECTION,
-    EditorSection,
     SectionAnswers,
+    SectionModals,
     closed_detail,
     done_row,
     modal_chunks,
-    present_chunk_form,
 )
 from squid.core.i18n import tr
 from squid.core.schematics.domain.formats import format_from_filename
@@ -101,12 +100,8 @@ class FilesEditorScreen(Screen[None]):
             children.append(
                 ui.cluster(
                     ui.paragraph(Text.join("\n", lines)),
-                    ui.action_row(
-                        ui.action(
-                            tr(t"draft-editor-edit-sharing = Edit sharing"),
-                            partial(self._edit_sharing, sharing),
-                            key="edit_sharing",
-                        )
+                    SectionModals(ws, modal_chunks(sharing)[0]).controls(
+                        label=tr(t"draft-editor-edit-sharing = Edit sharing"), key="edit_sharing"
                     ),
                     key="sharing",
                 ).unbreakable()
@@ -150,9 +145,6 @@ class FilesEditorScreen(Screen[None]):
             key="file-actions",
             overflow="menu",
         )
-
-    async def _edit_sharing(self, sharing: EditorSection, event: PressEvent) -> None:
-        await present_chunk_form(self.workspace, modal_chunks(sharing)[0], event)
 
     async def _select_file(self, event: ui.ChoiceEvent) -> None:
         self.selected_file = event.selected[0] if event.selected else None

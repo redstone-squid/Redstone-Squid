@@ -14,9 +14,9 @@ from squid.bot.submission.ui.additions import Addition, EditorAdditions
 from squid.bot.submission.ui.sections import (
     AnswerWorkspace,
     SectionEditorScreen,
+    SectionModals,
     measures_volume,
     modal_chunks,
-    present_chunk_form,
 )
 from squid.core.i18n import tr
 from squid_i18n import Text, md_tr
@@ -79,8 +79,10 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
             and len(chunks[0].fields) == len(section.fields)
             and not measures_volume(self.workspace, section)
         ):
-            await present_chunk_form(self.workspace, chunks[0], event)
-            return
+            forms = SectionModals(self.workspace, chunks[0])
+            if len(forms.pages) == 1:
+                await event.present_form(forms.pages[0], key=f"draft-{chunks[0].id}")
+                return
         await self.workspace.load_options(section.fields)
         await self.open_tool(event, SectionEditorScreen(self.workspace, section_id))
 

@@ -2792,6 +2792,8 @@ draft-editor-choose-field = Choose { $label }…
 
 draft-editor-choose-file = Choose a file to manage…
 
+draft-editor-choose-part = Choose what to edit…
+
 draft-editor-collaborator = You can edit this draft. The owner submits it.
 
 draft-editor-done = Done
@@ -2875,6 +2877,8 @@ draft-editor-not-set = *Not set*
 draft-editor-one-per-line = One per line
 
 draft-editor-opening-size = Opening size
+
+draft-editor-other-fields = Other fields
 
 draft-editor-owner-submits = Ready. Only the draft's owner can submit it.
 

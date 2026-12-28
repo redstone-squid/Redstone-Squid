@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import cached_property, partial
+from itertools import batched
 from typing import Any, Protocol, cast, override
 
 import squid_ui as ui
@@ -54,12 +55,13 @@ from squid_ui.ext.discord import (
     SessionSpec,
     SubmitEvent,
 )
+from squid_ui.ext.discord.limits import COMPONENT_LIMITS
 from squid_ui.interactions import PressHandler
 
 _parse_edit_ticks = partial(parse_build_ticks, allow_negative=True)
 
-MAX_MODAL_FIELDS = 5
-"""Discord modals hold at most five inputs."""
+MAX_MODAL_FIELDS = COMPONENT_LIMITS.modal_components
+MAX_INPUT = COMPONENT_LIMITS.text_input_value
 
 
 _REQUIRED = md_tr(t"draft-editor-required = *Required*")
@@ -70,8 +72,8 @@ _MENU_OPTIONS = 25
 _VALUE_PREVIEW_LENGTH = 100
 """Longer answers, such as descriptions, are shortened in the summary rows."""
 
-_LINKS_PREVIEW_LENGTH = 800
-"""A longer list of links shows only its first one, since Discord's own image links take 250 characters each."""
+_LIST_PREVIEW_LENGTH = 800
+"""Leave room for other fields beside long lists of links or tags."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,14 +342,8 @@ class SectionEditorScreen(Screen[None]):
             elif (chunk := chunks.get(field.id)) is not None:
                 groups.append(
                     ui.cluster(
-                        ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))),
-                        ui.action_row(
-                            ui.action(
-                                tr(t"draft-editor-edit = Edit"),
-                                partial(self._edit_form, chunk.id),
-                                key=f"form_{chunk.id}",
-                            )
-                        ),
+                        ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))).truncate(),
+                        SectionModals(ws, chunk).controls(),
                         key=f"chunk_{chunk.id}",
                     ).unbreakable()
                 )
@@ -501,12 +497,6 @@ class SectionEditorScreen(Screen[None]):
     async def _clear_search(self, field_id: str, event: ui.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
         event.reveal(ui.element_ref(object, f"pick_{field_id}"))
-
-    async def _edit_form(self, chunk_id: str, event: PressEvent) -> None:
-        section = self.workspace.section(self.section_id)
-        chunk = next((chunk for chunk in modal_chunks(section) if chunk.id == chunk_id), None) if section else None
-        if chunk is not None:
-            await present_chunk_form(self.workspace, chunk, event)
 
     async def _select_value(self, field_id: str, event: ui.ChoiceEvent) -> None:
         ws = self.workspace
@@ -680,13 +670,16 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     if field.value_kind is ValueKind.LINK_LIST:
         urls = [link.url for link in _links(value)]
         joined = ", ".join(urls)
-        if (count := len(urls)) > 1 and len(joined) > _LINKS_PREVIEW_LENGTH:
-            first = urls[0]
+        if len(joined) > _LIST_PREVIEW_LENGTH:
+            count = len(urls)
+            first = ui.text.trim(urls[0], _LIST_PREVIEW_LENGTH)
+            if count == 1:
+                return md(t"{first}")
             return tr(t"build-card-links-first = {count} links — first: {first}")
         return md(t"{joined}")
     if isinstance(value, list):
         joined = ", ".join(labels.get(str(item), str(item)) for item in value)
-        return md(t"{joined}")
+        return md(t"{(ui.text.trim(joined, _LIST_PREVIEW_LENGTH))}")
     if field.value_kind is ValueKind.GAME_TICKS and isinstance(value, int):
         return Text(t"{_seconds(value)}")
     text = labels.get(str(value), str(value)).replace("\n", " ")
@@ -695,49 +688,88 @@ def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> Text
     return md(t"{text}")
 
 
-async def present_chunk_form(ws: AnswerWorkspace, chunk: FormSection, event: PressEvent) -> None:
-    """Show a modal for up to five typed fields and save them together."""
-    # Save against the revision the modal showed, so a stale modal cannot overwrite a newer edit.
-    base_revision = ws.revision
-    answers = ws.answers
-    groups = dimension_groups(chunk.fields)
-    grouped = {field_id for group in groups for field_id in group.field_ids}
+class SectionModals:
+    """Edit a group of answers against the revision used to prefill the controls."""
 
-    async def submitted(event: ui.SubmitEvent) -> None:
-        # A Discord prefill can be shorter than the saved text. Keep the original
-        # whenever Discord returns the displayed input verbatim.
-        unchanged = {entry.key for entry in entries if event.attempted.get(entry.key) == entry.format(entry.default)}
-        values: dict[str, JSONValue] = {}
-        for group in groups:
-            if group.key in unchanged:
-                continue
-            raw = event.values.get(group.key)
-            parts = parse_dimensions(str(raw)) if raw else (None, None, None)
-            values.update(zip(group.field_ids, parts, strict=True))
+    def __init__(self, workspace: AnswerWorkspace, chunk: FormSection) -> None:
+        self.workspace = workspace
+        self.chunk = chunk
+        self.revision = workspace.revision
+        self.answers = workspace.answers
+        self.groups = dimension_groups(chunk.fields)
+        self.parts: dict[str, ui.forms.TextParts] = {}
+        grouped = {field_id: group for group in self.groups for field_id in group.field_ids}
+        editing = workspace.editing_saved_build
+        entries: list[ui.forms.FormField[Any, Any]] = []
+        self.pages: list[ui.forms.FormSpec[Request]] = []
         for field in chunk.fields:
-            if field.id in grouped or field.id in unchanged:
+            if group := grouped.get(field.id):
+                if group.field_ids[0] == field.id:
+                    entries.append(_dimensions_entry(group, chunk.fields, self.answers, editing=editing))
                 continue
-            raw = event.values.get(field.id)
+            entry = _form_entry(field, self.answers.get(field.id), editing=editing)
+            if not isinstance(entry, ui.forms.TextField) or len(entry.default or "") <= MAX_INPUT:
+                entries.append(entry)
+                continue
+            parts = ui.forms.TextParts.from_field(
+                entry, limit=MAX_INPUT, lines=field.repeatable or field.value_kind is ValueKind.LINK_LIST
+            )
+            self.parts[field.id] = parts
+            batches = tuple(batched(parts.fields, MAX_MODAL_FIELDS, strict=False))
+            for index, batch in enumerate(batches, 1):
+                title = field.label if len(batches) == 1 else f"{field.label} ({index}/{len(batches)})"
+                self.pages.append(ui.forms.FormSpec[Request](title, batch, on_submit=self.submit))
+        if entries:
+            ordinary_title = (
+                chunk.title[: COMPONENT_LIMITS.modal_title]
+                if not self.pages
+                else tr(t"draft-editor-other-fields = Other fields")
+            )
+            self.pages.append(ui.forms.FormSpec[Request](ordinary_title, tuple(entries), on_submit=self.submit))
+
+    def controls(self, *, label: TextLike | None = None, key: str | None = None) -> ScreenNode:
+        key = key or f"form_{self.chunk.id}"
+        if len(self.pages) == 1:
+            return ui.action_row(
+                ui.form_trigger(label if label is not None else tr(t"draft-editor-edit = Edit"), self.pages[0], key=key)
+            )
+        if len(self.pages) > COMPONENT_LIMITS.row_buttons:
+            return ui.choices(
+                *(ui.choice(page.title, key=str(i)) for i, page in enumerate(self.pages)),
+                on_change=self._choose,
+                key=key,
+                placeholder=tr(t"draft-editor-choose-part = Choose what to edit…"),
+            ).windowed()
+        return ui.action_row(
+            *(ui.form_trigger(page.title, page, key=f"{key}_{i}") for i, page in enumerate(self.pages))
+        )
+
+    async def _choose(self, event: ui.ChoiceEvent[Request]) -> None:
+        index = event.selected[0]
+        await event.present_form(self.pages[int(index)], key=f"draft-{self.chunk.id}-{index}")
+
+    async def submit(self, event: ui.SubmitEvent) -> None:
+        changes = dict(event.changes)
+        for key, split in self.parts.items():
+            if any(part.key in changes for part in split.fields):
+                changes[key] = split.apply(changes) or None
+        values: dict[str, JSONValue] = {}
+        for group in self.groups:
+            if group.key in changes:
+                raw = changes[group.key]
+                dimensions = parse_dimensions(str(raw)) if raw else (None, None, None)
+                values.update(zip(group.field_ids, dimensions, strict=True))
+        for field in self.chunk.fields:
+            if field.id not in changes:
+                continue
+            raw = changes[field.id]
             if field.value_kind is ValueKind.STRING_LIST:
                 values[field.id] = [line.strip() for line in str(raw or "").splitlines() if line.strip()]
             elif field.value_kind is ValueKind.LINK_LIST:
-                values[field.id] = _link_lines(str(raw or ""), answers.get(field.id))
+                values[field.id] = _link_lines(str(raw or ""), self.answers.get(field.id))
             else:
                 values[field.id] = cast(JSONValue, raw)
-        await ws.save_values(event.transaction, values, base_revision=base_revision)
-
-    entries: list[ui.forms.FormField[Any, Any]] = []
-    for field in chunk.fields:
-        group = next((group for group in groups if group.field_ids[0] == field.id), None)
-        if group is not None:
-            entries.append(_dimensions_entry(group, chunk.fields, answers, editing=ws.editing_saved_build))
-        elif field.id not in grouped:
-            entries.append(_form_entry(field, answers.get(field.id), editing=ws.editing_saved_build))
-    await event.present_form(
-        ui.forms.FormSpec[Request[Any, Any]](chunk.title[:45], tuple(entries)),
-        key=f"draft-{chunk.id}",
-        on_submit=submitted,
-    )
+        await self.workspace.save_values(event.transaction, values, base_revision=self.revision)
 
 
 @dataclass(frozen=True, slots=True)
@@ -746,7 +778,7 @@ class _TicksField(ui.forms.DurationField[Any]):
 
     @override
     def format(self, value: object) -> ui.forms.PrefillValue:
-        return _seconds(value) if isinstance(value, int) and not isinstance(value, bool) else None
+        return _seconds(value) if isinstance(value, int) and not isinstance(value, bool) else super().format(value)
 
 
 def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) -> ui.forms.FormField[Any, Any]:
@@ -755,9 +787,9 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
     Discord marks required inputs itself, so labels carry no "(required)" suffix.
     """
     required = field.required and not editing
-    label = field.label[:45]
-    help_text = field.help_text or (field.label if len(field.label) > 45 else None)
-    description = help_text[:100] if help_text else None
+    label = field.label[: COMPONENT_LIMITS.label_text]
+    help_text = field.help_text or (field.label if label != field.label else None)
+    description = help_text[: COMPONENT_LIMITS.label_description] if help_text else None
     if field.options or field.value_kind is ValueKind.BOOLEAN:
         options: tuple[ui.forms.ChoiceOption[JSONValue], ...] = (
             tuple(ui.forms.ChoiceOption(option.value, option.label, option.value) for option in field.options)
@@ -779,8 +811,8 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             label=label,
             description=description,
             required=required,
-            maximum=4000,
-            default=urls[:4000],
+            maximum=MAX_INPUT,
+            default=urls,
             placeholder=tr(t"draft-editor-one-per-line = One per line"),
         )
     if field.value_kind is ValueKind.GAME_TICKS:
@@ -819,14 +851,17 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             label=label,
             description=description,
             required=required,
-            maximum=4000,
-            default="\n".join(_as_list(value))[:4000],
+            maximum=MAX_INPUT,
+            default="\n".join(_as_list(value)),
             placeholder=tr(t"draft-editor-one-per-line = One per line"),
         )
-    maximum = 4000 if editing else min(4000, field.constraints.max_length or 4000)
+    maximum = MAX_INPUT if editing else min(MAX_INPUT, field.constraints.max_length or MAX_INPUT)
+    if isinstance(value, str):
+        # Older answers can exceed a current limit. Let the reader correct the whole value.
+        maximum = max(maximum, min(len(value), MAX_INPUT))
     # Short answers such as a name fit on one line; longer ones get a multi-line box.
     text_field = (
-        ui.forms.TextField[Any] if (field.constraints.max_length or 4000) <= 200 else ui.forms.TextAreaField[Any]
+        ui.forms.TextField[Any] if (field.constraints.max_length or MAX_INPUT) <= 200 else ui.forms.TextAreaField[Any]
     )
     return text_field(
         key=field.id,
@@ -834,7 +869,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
         description=description,
         required=required,
         maximum=maximum,
-        default=value[:maximum] if isinstance(value, str) else None,
+        default=value if isinstance(value, str) else None,
     )
 
 
@@ -909,17 +944,23 @@ def _split_section(section: FormSection) -> tuple[FormSection, ...]:
     # Even groups keep related fields together, such as three opening and three closing timings.
     if not typed:
         return ()
-    input_count = len(typed) - 2 * len(dimension_groups(typed))
-    if input_count <= MAX_MODAL_FIELDS:
-        return (FormSection(f"{section.id}_0", section.title, typed),)
-    size = -(-len(typed) // -(-len(typed) // MAX_MODAL_FIELDS))
+    grouped = {field_id: group for group in dimension_groups(typed) for field_id in group.field_ids}
+    units: list[tuple[FormField, ...]] = []
+    for field in typed:
+        if group := grouped.get(field.id):
+            if group.field_ids[0] == field.id:
+                units.append(tuple(item for item in typed if item.id in group.field_ids))
+        else:
+            units.append((field,))
+    count = -(-len(units) // MAX_MODAL_FIELDS)
+    size = -(-len(units) // count)
     return tuple(
         FormSection(
-            f"{section.id}_{offset // size}",
-            f"{section.title} ({offset // size + 1})",
-            typed[offset : offset + size],
+            f"{section.id}_{index}",
+            section.title if count == 1 else f"{section.title} ({index + 1})",
+            tuple(field for unit in batch for field in unit),
         )
-        for offset in range(0, len(typed), size)
+        for index, batch in enumerate(batched(units, size, strict=False))
     )
 
 
