@@ -19,16 +19,17 @@ export const PLAIN_DOORS = row("Door");
 
 /**
  * The kinds of door people look for, which a listing by fewest restrictions would bury. Picked
- * by hand, so each is on the page without opening a filter.
+ * by hand, so each is on the page without opening a filter. Trapdoors are a main kind of door, not
+ * a restriction, so they follow the doors with the same restrictions.
  */
 export const OVERVIEW_ROWS: readonly OverviewRow[] = [
   PLAIN_DOORS,
+  row("Trapdoor"),
   row("Door", "full-seamless"),
+  row("Trapdoor", "full-seamless"),
   row("Door", "full-seamless", "no-slime-blocks"),
   row("Door", "full-seamless", "no-observers"),
   row("Door", "full-seamless", "no-slime-blocks", "no-observers"),
-  row("Trapdoor", "full-seamless"),
-  row("Trapdoor"),
   row("Door", "full-floor-hipster"),
 ];
 
