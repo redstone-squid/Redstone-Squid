@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeSpanRegion } from "@/features/catalogue/records/door-regions";
+import { describeRegion } from "@/features/catalogue/records/door-regions";
 import type { OpeningGrid, SpanShape } from "@/generated/types.gen";
 
 it.each<[SpanShape, OpeningGrid, string]>([
@@ -14,7 +14,9 @@ it.each<[SpanShape, OpeningGrid, string]>([
     { origin: [2, 3, 1], steps: [{ delta: [1, 0, 0], last: null }] },
     "2 wide and up · 3 high",
   ],
+  ["any", { origin: [3, 3, 1], steps: [{ delta: [1, 1, 0], last: null }] }, "3 square and up"],
+  ["any", { origin: [2, 3, 1], steps: [{ delta: [1, 1, 0], last: 8 }] }, "2×3, 3×4, 4×5, …, 10×11"],
 ])("describes %s openings %j as %s", (shape, domain, expected) => {
   const region = { domain, resolution: { holder_ids: [1] }, configurations: [] };
-  expect(describeSpanRegion(region, shape).opening).toBe(expected);
+  expect(describeRegion(region, shape).opening).toBe(expected);
 });

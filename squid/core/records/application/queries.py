@@ -282,7 +282,6 @@ class PublicRecordQueryService:
             door = door_category_lookup(identity)
             outcome = result.outcome
             compared = {*outcome.holder_build_ids, *outcome.ties, *(gap.build_id for gap in outcome.gaps)}
-            formulas = await uow.record_candidates.door_formulas(compared) if door is not None else {}
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
@@ -300,6 +299,8 @@ class PublicRecordQueryService:
                     if record.span.contains(door.opening)
                     and (record.release and record.release.version_id) == result.version_id
                 )
+            sized = {*compared, *(regions.build_ids if regions else ())}
+            formulas = await uow.record_candidates.door_formulas(sized) if door is not None else {}
         named_ids = tuple(
             dict.fromkeys(
                 (
@@ -333,7 +334,7 @@ class PublicRecordQueryService:
             )
             for run in runs
         )
-        opening_regions = OpeningRegions.from_result(regions, by_id) if regions else None
+        opening_regions = OpeningRegions.from_result(regions, by_id, formulas) if regions else None
         return replace(
             PublicRecordDetail.from_result(result, by_id, runs),
             tag_links=tag_links,
@@ -354,6 +355,7 @@ class PublicRecordQueryService:
                 return None
             tag_ids = (*sorted(record.query.type_ids), *sorted(record.query.restriction_ids))
             _, tag_links = await uow.record_queries.category_tags(tag_ids)
+            formulas = await uow.record_candidates.door_formulas(record.result.build_ids)
         builds = {build.id: build for build in await self._builds.get_public_summaries(record.result.build_ids)}
         return PublicSpanRecord(
             record_id=record.id,
@@ -361,8 +363,7 @@ class PublicRecordQueryService:
             edition=record.query.edition,
             release=record.release,
             span=record.span,
-            openings=OpeningRegions.from_result(record.result, builds),
-            formulas=tuple(formula for formula in record.formulas if formula.build_id in builds),
+            openings=OpeningRegions.from_result(record.result, builds, formulas),
             tag_links=tag_links,
             changed_at=record.changed_at,
             retired=record.retired,

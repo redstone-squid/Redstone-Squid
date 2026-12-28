@@ -80567,6 +80567,29 @@
         ],
         "title": "GroupedReport"
       },
+      "HeldRegion": {
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/DoorWinningRegion"
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VolumeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "region",
+          "volume"
+        ],
+        "title": "HeldRegion"
+      },
       "HistoryActor": {
         "properties": {
           "name": {
@@ -83043,7 +83066,7 @@
         "properties": {
           "regions": {
             "items": {
-              "$ref": "#/components/schemas/DoorWinningRegion"
+              "$ref": "#/components/schemas/HeldRegion"
             },
             "type": "array"
           },
@@ -86527,12 +86550,6 @@
           "openings": {
             "$ref": "#/components/schemas/OpeningRegions"
           },
-          "formulas": {
-            "items": {
-              "$ref": "#/components/schemas/SpanFormula"
-            },
-            "type": "array"
-          },
           "tag_links": {
             "items": {
               "$ref": "#/components/schemas/TagLink"
@@ -86552,7 +86569,6 @@
           "catalogue_name",
           "changed_at",
           "edition",
-          "formulas",
           "openings",
           "record_id",
           "release",
@@ -92839,44 +92855,6 @@
         "title": "SourceKind",
         "description": "How a source produces candidates."
       },
-      "SpanFormula": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "branch_index": {
-            "type": "integer"
-          },
-          "opening": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "volume": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "branch_index",
-          "build_id",
-          "opening",
-          "volume"
-        ],
-        "title": "SpanFormula"
-      },
       "SpanRecordLink": {
         "properties": {
           "record_id": {
@@ -96116,6 +96094,29 @@
           "value"
         ],
         "title": "VisibilityRuleResponse"
+      },
+      "VolumeRange": {
+        "properties": {
+          "minimum": {
+            "type": "integer"
+          },
+          "maximum": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "maximum",
+          "minimum"
+        ],
+        "title": "VolumeRange"
       },
       "VoteInput": {
         "properties": {

@@ -1,84 +1,8 @@
-import { describeSizes } from "@/features/catalogue/filters/door-opening";
-import type {
-  DoorWinningRegion,
-  OpeningCondition,
-  OpeningGrid,
-  OpeningSpan,
-  SpanShape,
-} from "@/generated/types.gen";
-import { formatList } from "@/locales/format";
+import { describeSizes, doorOpeningName } from "@/features/catalogue/filters/door-opening";
+import type { DoorWinningRegion, OpeningGrid, OpeningSpan, SpanShape } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
-// Exclusions get their own letters so they never reuse a variable of the region they cut.
-const REGION_VARIABLES = ["n", "m", "k"] as const;
-const EXCLUSION_VARIABLES = ["t", "u", "v"] as const;
-const AXES = ["w", "h", "d"] as const;
-const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-
-/**
- * An opening grid as axis formulas in step variables with their ranges, such as
- * "(2n+3) × 4 for n ≥ 0". A depth fixed at 1 is left out, as in door names.
- */
-function describeGrid(grid: OpeningGrid, variables: readonly string[]): string {
-  const steps = grid.steps ?? [];
-  const axes = grid.origin.map((origin, axis) => {
-    const index = steps.findIndex((step) => step.delta[axis] !== 0);
-    const step = steps[index];
-    if (step === undefined) return String(origin);
-    const increment = step.delta[axis];
-    return `(${increment === 1 ? "" : String(increment)}${variables[index] ?? ""}+${String(origin)})`;
-  });
-  if (axes[2] === "1") axes.pop();
-  const opening = axes.join(" × ");
-  const bounds = steps.map((step, index) => {
-    const variable = variables[index] ?? "";
-    return step.last === null
-      ? m.recordsRegionUnbounded({ variable })
-      : m.recordsRegionBounded({ variable, maximum: step.last });
-  });
-  return bounds.length === 0
-    ? opening
-    : m.recordsRegionRanged({ opening, bounds: formatList(bounds) });
-}
-
-function superscript(power: number): string {
-  return power === 1
-    ? ""
-    : String(power).replaceAll(/\d/gu, (digit) => SUPERSCRIPTS[Number(digit)] ?? "");
-}
-
-/** A polynomial sign condition in opening width, height and depth, such as "w² − 2h + 1 < 0". */
-function describeCondition({ terms, sign }: OpeningCondition): string {
-  const polynomial = terms
-    .map(([powers, coefficient], index) => {
-      const product = powers
-        .map((power, axis) => (power === 0 ? "" : `${AXES[axis] ?? ""}${superscript(power)}`))
-        .join("");
-      const magnitude = Math.abs(coefficient);
-      const term = `${magnitude === 1 && product !== "" ? "" : String(magnitude)}${product}`;
-      if (index === 0) return coefficient < 0 ? `−${term}` : term;
-      return `${coefficient < 0 ? "−" : "+"} ${term}`;
-    })
-    .join(" ");
-  const relation = sign < 0 ? "<" : sign > 0 ? ">" : "=";
-  return `${polynomial === "" ? "0" : polynomial} ${relation} 0`;
-}
-
-/** A region's openings, and the conditions and exclusions that narrow them, one line each. */
-export function describeRegion(region: DoorWinningRegion): { opening: string; limits: string[] } {
-  const conditions = (region.conditions ?? []).map(describeCondition);
-  return {
-    opening: describeGrid(region.domain, REGION_VARIABLES),
-    limits: [
-      ...(conditions.length > 0
-        ? [m.recordsRegionConditions({ conditions: formatList(conditions) })]
-        : []),
-      ...(region.excluded_lines ?? []).map((line) =>
-        m.recordsRegionExcept({ opening: describeGrid(line, EXCLUSION_VARIABLES) }),
-      ),
-    ],
-  };
-}
+type Opening = OpeningGrid["origin"];
 
 /** What a span record covers, such as "3 high, any width", for lists already under its category. */
 export function spanLabel({ shape, size, depth = 1 }: OpeningSpan): string {
@@ -91,18 +15,37 @@ export function spanLabel({ shape, size, depth = 1 }: OpeningSpan): string {
   return depth === 1 ? sides : m.recordsSpanDeep({ size: sides, depth });
 }
 
-/**
- * A region of a span record in the sizes the span leaves open, such as "2 to 6 wide" for every
- * 3 high door. Regions whose width and height depend on each other fall back to formulas.
- */
-export function describeSpanRegion(
-  region: DoorWinningRegion,
-  shape: SpanShape,
-): { opening: string; limits: string[] } {
-  const described = describeRegion(region);
-  const { origin, steps = [] } = region.domain;
-  const [width, height] = origin;
-  const sizes = (axis: 0 | 1, unit: (size: string) => string) => {
+/** The opening reached by taking each step of a grid the given number of times. */
+function openingAt({ origin, steps = [] }: OpeningGrid, times: readonly number[]): Opening {
+  const [width, height, depth] = origin;
+  const moved = (axis: 0 | 1 | 2) =>
+    steps.reduce((sum, { delta }, index) => sum + delta[axis] * (times[index] ?? 0), 0);
+  return [width + moved(0), height + moved(1), depth + moved(2)];
+}
+
+/** Sizes whose width and height change together, such as "2×3, 3×4, 4×5, …". */
+function listOpenings(grid: OpeningGrid): string {
+  const steps = grid.steps ?? [];
+  const [step] = steps;
+  const name = (times: number[]) => doorOpeningName(...openingAt(grid, times));
+  if (step === undefined || steps.length > 1)
+    return [
+      name([]),
+      ...steps.map((_, index) => name(steps.map((__, other) => (other === index ? 1 : 0)))),
+      "…",
+    ].join(", ");
+  const { last } = step;
+  if (last !== null && last <= 3)
+    return Array.from({ length: last + 1 }, (_, index) => name([index])).join(", ");
+  return [name([0]), name([1]), name([2]), "…", ...(last === null ? [] : [name([last])])].join(
+    ", ",
+  );
+}
+
+/** Every opening of a grid, naming only the sides that `shape` leaves open. */
+function describeGrid(grid: OpeningGrid, shape: SpanShape): string {
+  const { origin, steps = [] } = grid;
+  const sizes = (axis: 0 | 1 | 2, unit: (size: string) => string) => {
     const step = steps.find(({ delta }) => delta[axis] !== 0);
     return describeSizes(
       { first: origin[axis], step: step?.delta[axis] ?? 1, last: step ? step.last : 0 },
@@ -111,14 +54,86 @@ export function describeSpanRegion(
   };
   const wide = () => sizes(0, (size) => m.recordsSpanWide({ size }));
   const high = () => sizes(1, (size) => m.recordsSpanHigh({ size }));
-  if (shape === "height") return { ...described, opening: wide() };
-  if (shape === "width") return { ...described, opening: high() };
-  if (shape === "square")
-    return { ...described, opening: sizes(0, (size) => m.recordsSpanSquare({ size })) };
-  if (steps.length === 0) return { ...described, opening: `${width} × ${height}` };
-  const independent =
-    steps.every(({ delta }) => delta.filter((change) => change !== 0).length === 1) &&
-    new Set(steps.map(({ delta }) => delta.findIndex((change) => change !== 0))).size ===
-      steps.length;
-  return independent ? { ...described, opening: `${wide()} · ${high()}` } : described;
+  const square = () => sizes(0, (size) => m.recordsSpanSquare({ size }));
+  if (shape === "height") return wide();
+  if (shape === "width") return high();
+  if (shape === "square") return square();
+  if (steps.length === 0) return doorOpeningName(...origin);
+  const deep =
+    origin[2] === 1 && steps.every(({ delta }) => delta[2] === 0)
+      ? []
+      : [sizes(2, (size) => m.doorSizesDeep({ size }))];
+  // Each side has its own step, so the sides vary freely.
+  if (steps.every(({ delta }) => delta.filter((change) => change !== 0).length === 1))
+    return [wide(), high(), ...deep].join(" · ");
+  const [step] = steps;
+  if (
+    steps.length === 1 &&
+    origin[0] === origin[1] &&
+    step?.delta[0] === step?.delta[1] &&
+    step?.delta[2] === 0
+  )
+    return [square(), ...deep].join(" · ");
+  return listOpenings(grid);
+}
+
+/**
+ * A region's sizes in words, such as "2 to 6 wide" for every 3 high door, with a line for each
+ * thing that narrows them. Without a `shape` both sides are named.
+ */
+export function describeRegion(
+  { domain, conditions = [], excluded_lines = [] }: DoorWinningRegion,
+  shape: SpanShape = "any",
+): { opening: string; limits: string[] } {
+  return {
+    opening: describeGrid(domain, shape),
+    limits: [
+      // The exact conditions are polynomials, which say nothing to a reader.
+      ...(conditions.length > 0 ? [m.recordsRegionSome()] : []),
+      ...excluded_lines.map((line) =>
+        m.recordsRegionExcept({ opening: describeGrid(line, "any") }),
+      ),
+    ],
+  };
+}
+
+function gridContains({ origin, steps = [] }: OpeningGrid, opening: Opening): boolean {
+  const left = opening.map((side, axis) => side - (origin[axis] ?? 0));
+  for (const { delta, last } of steps) {
+    const axis = delta.findIndex((change) => change !== 0);
+    const times = (left[axis] ?? 0) / (delta[axis] ?? 1);
+    if (!Number.isInteger(times) || times < 0 || (last !== null && times > last)) return false;
+    for (const [side, change] of delta.entries()) left[side] = (left[side] ?? 0) - times * change;
+  }
+  return left.every((rest) => rest === 0);
+}
+
+export const regionContains = (
+  { domain, conditions = [], excluded_lines = [] }: DoorWinningRegion,
+  opening: Opening,
+): boolean =>
+  gridContains(domain, opening) &&
+  !excluded_lines.some((line) => gridContains(line, opening)) &&
+  conditions.every(({ terms, sign }) => {
+    const value = terms.reduce(
+      (sum, [powers, coefficient]) =>
+        sum +
+        powers.reduce((term, power, axis) => term * (opening[axis] ?? 0) ** power, coefficient),
+      0,
+    );
+    return Math.sign(value) === sign;
+  });
+
+/** How many blocks an opening is from the box around a region's sizes. */
+export function regionDistance({ domain }: DoorWinningRegion, opening: Opening): number {
+  const { origin, steps = [] } = domain;
+  return opening.reduce((sum, side, axis) => {
+    const first = origin[axis] ?? 0;
+    const last = steps.reduce(
+      (end, { delta, last: times }) =>
+        delta[axis] === 0 ? end : end + (delta[axis] ?? 0) * (times ?? Infinity),
+      first,
+    );
+    return sum + Math.max(first - side, 0, side - last);
+  }, 0);
 }

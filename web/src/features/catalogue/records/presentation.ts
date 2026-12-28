@@ -12,6 +12,7 @@ import {
 import type {
   BuildKind,
   CatalogueName,
+  CategorySearch,
   NoHolderReason,
   OpeningRecord,
   PublicRecordSummary,
@@ -65,12 +66,20 @@ export const recordHref = (record: ScopedRecordLink, recordScope?: RecordScope):
 /** A door record's page when Squid publishes it, and otherwise the page of its opening. */
 export function openingRecordHref(record: OpeningRecord, recordScope: RecordScope): string {
   const { category, criterion, catalogue_name, record_id } = record;
-  const context = { recordScope };
   if (record.published && record_id !== null)
     return recordDestination({ record_id, catalogue_name, edition: category.edition }).href(
       {},
-      context,
+      { recordScope },
     );
+  return openingHref(category, criterion, recordScope);
+}
+
+/** The page of a door category at its opening, which leads to the record's own once it has one. */
+export function openingHref(
+  category: CategorySearch,
+  criterion: OpeningRecord["criterion"],
+  recordScope: RecordScope,
+): string {
   // Doors are one block deep unless an address says otherwise.
   const opening = (category.opening ?? "").replace(/^(\d+x\d+)x1$/, "$1");
   const orientation = category.door_orientation ?? "Door";
@@ -83,7 +92,7 @@ export function openingRecordHref(record: OpeningRecord, recordScope: RecordScop
         criterion: criterion === "smallest" || criterion === "frontier" ? undefined : criterion,
       },
     },
-    context,
+    { recordScope },
   );
 }
 

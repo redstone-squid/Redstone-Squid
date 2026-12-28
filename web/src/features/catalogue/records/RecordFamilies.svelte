@@ -15,7 +15,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
   import { buildTitle, holderBuild } from "@/features/catalogue/builds/presentation";
-  import { describeSpanRegion } from "./door-regions";
+  import { describeRegion } from "./door-regions";
   import { heldNow } from "./held-records";
   import { recordHref, spanDestination } from "./presentation";
   import { releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
@@ -65,7 +65,7 @@
       meta={record.release ? release : undefined}
     >
       {#each record.regions.slice(0, RANGE_LIMIT) as region, index (index)}
-        {@const { opening, limits } = describeSpanRegion(region, record.span.shape)}
+        {@const { opening, limits } = describeRegion(region, record.span.shape)}
         <Text size="sm" tone="muted">{[opening, ...limits].join(" · ")}</Text>
       {/each}
       {#if record.regions.length > RANGE_LIMIT}

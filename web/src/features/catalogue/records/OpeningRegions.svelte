@@ -1,43 +1,77 @@
 <script lang="ts">
-  import type { OpeningRegions } from "@/generated/types.gen";
-  import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
-  import List from "@/ui/data/List.svelte";
-  import ListItem from "@/ui/data/ListItem.svelte";
-  import Section from "@/ui/patterns/Section.svelte";
-  import { describeRegion } from "./door-regions";
-  import RecordHolder from "./RecordHolder.svelte";
-  import UnsettledDoors from "./UnsettledDoors.svelte";
+  import { sortBy } from "es-toolkit";
+  import type { RecordView } from "@/generated/types.gen";
+  import { openingSides } from "@/features/catalogue/filters/door-opening";
+  import { describeRegion, regionContains, regionDistance } from "./door-regions";
+  import type { DoorSizeRow } from "./DoorSizeTable.svelte";
+  import OtherSizes from "./OtherSizes.svelte";
+  import { openingHref, scopeOf } from "./presentation";
+  import type { RecordScope } from "./records-route";
 
-  /**
-   * Who holds a smallest door record's category at each opening size, every size shown. The
-   * size `current` names, as `5x5x1`, is marked as this record's. Doors
-   * whose sources leave their sizes unclear are named below.
-   */
-  let { regions, current }: { regions: OpeningRegions; current?: string | null } = $props();
-  const builds = $derived(new Map(regions.builds.map((build) => [build.id, build])));
+  /** Who holds a smallest door record's category at the sizes around its own, and at every size. */
+  type Props = {
+    record: Pick<
+      RecordView,
+      | "record_id"
+      | "catalogue_name"
+      | "edition"
+      | "release"
+      | "criterion"
+      | "contenders"
+      | "opening_regions"
+      | "spans"
+    >;
+    recordScope?: RecordScope;
+  };
+  let { record, recordScope }: Props = $props();
+  /** How many sizes to show before the rest go behind a summary line. */
+  const NEARBY = 5;
+
+  const category = $derived(record.contenders);
+  const own = $derived(openingSides(category?.opening ?? ""));
+  const builds = $derived(
+    new Map((record.opening_regions?.builds ?? []).map((build) => [build.id, build])),
+  );
+  const regions = $derived(
+    sortBy(record.opening_regions?.regions ?? [], [
+      ({ region }) => region.domain.origin[0],
+      ({ region }) => region.domain.origin[1],
+      ({ region }) => region.domain.origin[2],
+    ]).map(({ region, volume }, index) => {
+      const { opening, limits } = describeRegion(region);
+      const single = (region.domain.steps ?? []).length === 0;
+      const row: DoorSizeRow = {
+        id: String(index),
+        sizes: opening,
+        limits,
+        href:
+          single && category != null && (category.pattern_slug ?? []).length > 0
+            ? openingHref(
+                { ...category, opening: region.domain.origin.join("x") },
+                record.criterion,
+                scopeOf(record, recordScope),
+              )
+            : undefined,
+        volume,
+        holders: (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
+        current: own !== null && regionContains(region, own),
+      };
+      return {
+        row,
+        distance: own === null ? 0 : row.current === true ? -1 : regionDistance(region, own),
+      };
+    }),
+  );
+  const nearby = $derived.by(() => {
+    const nearest = new Set(sortBy(regions, [({ distance }) => distance]).slice(0, NEARBY));
+    return regions.filter((region) => nearest.has(region));
+  });
 </script>
 
-{#snippet thisRecord()}{m.recordsRegionThisRecord()}{/snippet}
-
-<Section title={m.recordsAcrossOpenings()}>
-  <List>
-    {#each regions.regions as region, index (index)}
-      {@const { opening, limits } = describeRegion(region)}
-      {@const holders = (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? [])}
-      {@const here =
-        (region.domain.steps ?? []).length === 0 && region.domain.origin.join("x") === current}
-      <ListItem title={opening} density="compact" meta={here ? thisRecord : undefined}>
-        {#if holders.length > 0}
-          <RecordHolder {holders} />
-        {:else}
-          <Text size="sm" tone="muted">{m.recordsRegionNoHolder()}</Text>
-        {/if}
-        {#each limits as limit, line (line)}
-          <Text size="sm" tone="muted">{limit}</Text>
-        {/each}
-      </ListItem>
-    {/each}
-  </List>
-  <UnsettledDoors builds={regions.unsettled ?? []} />
-</Section>
+<OtherSizes
+  rows={nearby.map(({ row }) => row)}
+  all={regions.map(({ row }) => row)}
+  spans={record.spans ?? []}
+  edition={record.edition}
+  unsettled={record.opening_regions?.unsettled}
+/>

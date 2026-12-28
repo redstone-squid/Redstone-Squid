@@ -20,7 +20,7 @@ from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.queries import PublicRecordQueryService
-from squid.core.records.application.read_models import RecordGrouping, RecordListFilters
+from squid.core.records.application.read_models import RecordGrouping, RecordListFilters, VolumeRange
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import DoorSpanHolder
@@ -114,10 +114,9 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     span = await records.span(link.record_id)
     assert span is not None
     assert [build.id for build in span.openings.builds] == [family_id]
-    assert [region.domain.origin for region in span.openings.regions] == [(1, 3, 1)]
-    assert [(f.opening, f.volume) for f in span.formulas] == [
-        ("n \N{MULTIPLICATION SIGN} 3", "ceil(n/2) \N{MULTIPLICATION SIGN} 5 \N{MULTIPLICATION SIGN} 2")
-    ]
+    (held,) = span.openings.regions
+    assert held.region.domain.origin == (1, 3, 1)
+    assert held.volume == VolumeRange(minimum=10, maximum=None)
 
     # The door's page names the range, not the record at a size inside it.
     titles = await records.build_titles(family_id)
@@ -199,10 +198,10 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     span = await records.span(link.record_id)
     assert span is not None
     winners = {
-        width: region.holder_ids
-        for region in span.openings.regions
+        width: held.region.holder_ids
+        for held in span.openings.regions
         for width in (5, 6, 7)
-        if region.contains((width, 3, 1))
+        if held.region.contains((width, 3, 1))
     }
     assert winners == {5: (family_id,), 6: (fixed_id,), 7: (family_id,)}
     # Explicitly requesting a large size creates only that category, using the new source facts.

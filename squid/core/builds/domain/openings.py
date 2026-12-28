@@ -158,6 +158,16 @@ class OpeningGrid(BaseModel):
             steps.append(OpeningStep(delta=delta, last=None if high is None else (high - first) // stride))
         return OpeningGrid(origin=origin, steps=tuple(steps))
 
+    @property
+    def last(self) -> Opening | None:
+        """The opening furthest from the origin. None when a step has no last."""
+        opening = self.origin
+        for step in self.steps:
+            if step.last is None:
+                return None
+            opening = _moved(opening, _scaled(step.delta, step.last))
+        return opening
+
     def openings(self) -> Iterator[Opening]:
         """Every opening, fewest steps from the origin first. Endless when a step has no last."""
         if not self.steps:

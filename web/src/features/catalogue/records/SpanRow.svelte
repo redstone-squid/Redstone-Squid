@@ -7,7 +7,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import { buildName } from "@/features/catalogue/builds/presentation";
   import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
-  import { describeSpanRegion } from "./door-regions";
+  import { describeRegion } from "./door-regions";
   import { HOLDER_LIMIT, spanDestination } from "./presentation";
 
   /**
@@ -32,7 +32,7 @@
         .catalogue_name.inline}{/if}
   {/snippet}
   {#each ranges as { region, holders, volumes }, index (index)}
-    {@const sizes = at ?? describeSpanRegion(region, record.span.shape).opening}
+    {@const sizes = at ?? describeRegion(region, record.span.shape).opening}
     {@const names = formatList(holders.slice(0, HOLDER_LIMIT).map(buildName))}
     <Text size="sm" tone="muted">
       {m.recordsSpanRange({ sizes, door: names === "" ? m.recordsRegionNoHolder() : names })}

@@ -49,6 +49,7 @@ import type {
   SearchSuggestions,
   SuggestionPage,
   SavedFilterDetail,
+  HeldRegion,
   OpeningRecord,
   OpeningRecordDetail,
   OpeningRecords,
@@ -385,8 +386,27 @@ function openingRecord(width: number, volume: number, height = 3): OpeningRecord
   };
 }
 
+/** A region of width-by-height openings that grows `widths` blocks wider, or endlessly when null. */
+const heldRegion = (
+  [width, height]: [number, number],
+  widths: number | null,
+  holder: number,
+  volume: [number, number | null],
+): HeldRegion => ({
+  region: {
+    domain: {
+      origin: [width, height, 1],
+      steps: widths === 0 ? [] : [{ delta: [1, 0, 0], last: widths }],
+    },
+    resolution: { holder_ids: [holder] },
+    configurations: [[holder, widths === 0 ? null : 0]],
+  },
+  volume: { minimum: volume[0], maximum: volume[1] },
+});
+
 const expandableRecord: RecordView = {
   ...recordDetail,
+  contenders: openingRecord(6, 60).category,
   record_id: 33,
   catalogue_name: fixtureName("Smallest 6×3 door"),
   criterion: "smallest",
@@ -407,13 +427,15 @@ const expandableRecord: RecordView = {
   ],
   opening_regions: {
     regions: [
-      {
-        domain: { origin: [3, 4, 1], steps: [{ delta: [2, 0, 0], last: null }] },
-        resolution: { holder_ids: [1] },
-        configurations: [[1, 0]],
-      },
+      heldRegion([1, 1], 0, 2, [12, 12]),
+      heldRegion([2, 2], 0, 2, [24, 24]),
+      heldRegion([3, 3], 2, 1, [30, 50]),
+      heldRegion([5, 5], 0, 2, [128, 128]),
+      heldRegion([6, 3], 0, 1, [60, 60]),
+      heldRegion([7, 3], null, 1, [70, null]),
+      heldRegion([7, 7], 0, 2, [432, 432]),
     ],
-    builds: [builds[0]],
+    builds: builds.slice(0, 2),
   },
   spans: [
     {
@@ -431,25 +453,12 @@ const spanRecord: PublicSpanRecord = {
   span: { shape: "height", size: 3 },
   openings: {
     regions: [
-      {
-        domain: { origin: [7, 3, 1], steps: [{ delta: [1, 0, 0], last: null }] },
-        resolution: { holder_ids: [1] },
-        configurations: [[1, 0]],
-      },
-      {
-        domain: { origin: [2, 3, 1], steps: [{ delta: [1, 0, 0], last: 3 }] },
-        resolution: { holder_ids: [1] },
-        configurations: [[1, 0]],
-      },
-      {
-        domain: { origin: [6, 3, 1] },
-        resolution: { holder_ids: [2] },
-        configurations: [[2, null]],
-      },
+      heldRegion([7, 3], null, 1, [180, null]),
+      heldRegion([2, 3], 3, 1, [80, 140]),
+      heldRegion([6, 3], 0, 2, [96, 96]),
     ],
     builds: builds.slice(0, 2),
   },
-  formulas: [{ build_id: 1, branch_index: 0, opening: "n × 3", volume: "40 + 20n" }],
   tag_links: [],
   changed_at: "2026-12-01T00:00:00Z",
   retired: false,
@@ -1750,7 +1759,7 @@ async function routeRequest(request: Request): Promise<Response> {
           span: {
             ...pick(spanRecord, ["record_id", "catalogue_name", "edition", "release", "span"]),
             opening: null,
-            ranges: spanRecord.openings.regions.map((region) => ({
+            ranges: spanRecord.openings.regions.map(({ region }) => ({
               region,
               holders: [],
               volumes: region.configurations[0]?.[1] === null ? ["150"] : ["40 + 20n"],

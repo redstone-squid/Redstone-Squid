@@ -1,53 +1,41 @@
 <script lang="ts">
   import { sortBy } from "es-toolkit";
-  import type { DoorWinningRegion, PublicSpanRecord } from "@/generated/types.gen";
+  import type { PublicSpanRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import List from "@/ui/data/List.svelte";
-  import ListItem from "@/ui/data/ListItem.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { tagListParts } from "@/features/catalogue/links";
   import { editionLabel, releaseNumber } from "@/features/catalogue/releases";
-  import { describeSpanRegion } from "./door-regions";
-  import RecordHolder from "./RecordHolder.svelte";
+  import { describeRegion } from "./door-regions";
+  import DoorSizeTable from "./DoorSizeTable.svelte";
   import { recordsRoute } from "./records-route";
   import UnsettledDoors from "./UnsettledDoors.svelte";
 
   /**
    * The page of a smallest-door record over many sizes, such as every 3 high door: each range of
-   * sizes, the door that wins it and that door's volume, as a formula when it grows.
+   * sizes, the door that wins it and that door's volume there.
    */
   let { record }: { record: PublicSpanRecord } = $props();
   const builds = $derived(new Map(record.openings.builds.map((build) => [build.id, build])));
-  const regions = $derived(
+  const rows = $derived(
     sortBy(record.openings.regions, [
-      ({ domain }) => domain.origin[0],
-      ({ domain }) => domain.origin[1],
-    ]),
+      ({ region }) => region.domain.origin[0],
+      ({ region }) => region.domain.origin[1],
+    ]).map(({ region, volume }, index) => {
+      const { opening, limits } = describeRegion(region, record.span.shape);
+      return {
+        id: String(index),
+        sizes: opening,
+        limits,
+        volume,
+        holders: (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
+      };
+    }),
   );
-  function volumes({ configurations }: DoorWinningRegion): string[] {
-    const lines = configurations.flatMap(([buildId, branch]) => {
-      if (branch === null) {
-        const volume = builds.get(buildId)?.volume;
-        return volume == null ? [] : [m.recordsSpanVolume({ volume: String(volume) })];
-      }
-      const formula = record.formulas.find(
-        (candidate) => candidate.build_id === buildId && candidate.branch_index === branch,
-      );
-      if (formula?.volume == null) return [];
-      const volume = m.recordsSpanVolume({ volume: formula.volume });
-      return [
-        formula.opening === null
-          ? volume
-          : m.recordsSpanFormula({ opening: formula.opening, volume }),
-      ];
-    });
-    return [...new Set(lines)];
-  }
   const facts = $derived([
     ...(record.tag_links.length > 0
       ? [
@@ -88,26 +76,9 @@
       {/if}
     {/snippet}
   </PageHeader>
-  <Section title={m.recordsAcrossOpenings()}>
+  <Section title={m.recordsBySize()}>
     {#if builds.size > 0}
-      <List>
-        {#each regions as region, index (index)}
-          {@const { opening, limits } = describeSpanRegion(region, record.span.shape)}
-          {@const holders = (region.resolution.holder_ids ?? []).flatMap(
-            (id) => builds.get(id) ?? [],
-          )}
-          <ListItem title={opening} density="compact">
-            {#if holders.length > 0}
-              <RecordHolder {holders} />
-            {:else}
-              <Text size="sm" tone="muted">{m.recordsRegionNoHolder()}</Text>
-            {/if}
-            {#each [...volumes(region), ...limits] as line, position (position)}
-              <Text size="sm" tone="muted">{line}</Text>
-            {/each}
-          </ListItem>
-        {/each}
-      </List>
+      <DoorSizeTable {rows} caption={record.catalogue_name.inline} />
     {:else}
       <EmptyState title={m.recordsRegionNoHolder()} />
     {/if}

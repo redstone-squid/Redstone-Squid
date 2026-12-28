@@ -2895,6 +2895,14 @@ export type GroupedReport = {
 };
 
 /**
+ * HeldRegion
+ */
+export type HeldRegion = {
+    region: DoorWinningRegion;
+    volume: VolumeRange | null;
+};
+
+/**
  * HistoryActor
  */
 export type HistoryActor = {
@@ -3629,7 +3637,7 @@ export type OpeningRecords = {
  * OpeningRegions
  */
 export type OpeningRegions = {
-    regions: Array<DoorWinningRegion>;
+    regions: Array<HeldRegion>;
     builds: Array<PublicBuildSummary>;
     unsettled?: Array<PublicBuildSummary>;
 };
@@ -4497,7 +4505,6 @@ export type PublicSpanRecord = {
     release: RecordRelease | null;
     span: OpeningSpan;
     openings: OpeningRegions;
-    formulas: Array<SpanFormula>;
     tag_links: Array<TagLink>;
     changed_at: string;
     retired: boolean;
@@ -6268,16 +6275,6 @@ export type SmallestRegionAnalysis = {
 export type SourceKind = 'enumerable' | 'queried';
 
 /**
- * SpanFormula
- */
-export type SpanFormula = {
-    build_id: number;
-    branch_index: number;
-    opening: string | null;
-    volume: string | null;
-};
-
-/**
  * SpanRecordLink
  */
 export type SpanRecordLink = {
@@ -7209,6 +7206,14 @@ export type VisibilityRuleResponse = {
     value: Array<unknown> | {
         [key: string]: unknown;
     } | string | boolean | number | number | null;
+};
+
+/**
+ * VolumeRange
+ */
+export type VolumeRange = {
+    minimum: number;
+    maximum: number | null;
 };
 
 /**
