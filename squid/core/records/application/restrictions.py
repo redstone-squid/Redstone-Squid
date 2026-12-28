@@ -50,11 +50,13 @@ def restriction_combinations(
     *,
     max_size: int,
 ) -> Iterable[tuple[CandidateTag, ...]]:
-    """Choose at most one threshold per restriction, up to `max_size` restrictions."""
+    """Choose at most one threshold per restriction, up to `max_size` restrictions besides trapdoor."""
     yield ()
-    for size in range(1, min(max_size, len(groups)) + 1):
+    for size in range(1, min(max_size + 1, len(groups)) + 1):
         for selected_groups in combinations(groups, size):
             keys = {group[0].stable_key for group in selected_groups}
+            if len(keys - {OFFICIAL_TAGS.trapdoor.key}) > max_size:
+                continue
             if len(keys & OFFICIAL_TAGS.expansion_keys) > 1:
                 continue
             # A stronger tier already says everything the weaker one would add.

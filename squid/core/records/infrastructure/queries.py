@@ -37,7 +37,7 @@ from whenever import Instant
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
-    DOOR_ORIENTATION_NAMES,
+    DOOR_TYPE_NAMES,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
@@ -217,6 +217,9 @@ class PostgresRecordQueries:
         links = tuple(link for tag_id in tag_ids if (tag := tags.get(tag_id)) and (link := tag.page_link))
         return {tag.id: tag.slug for tag in tags.values()}, links
 
+    async def trapdoor_id(self) -> int | None:
+        return await self._active_session().scalar(TagDefinition.trapdoor_id())
+
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(
             await self._active_session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind)))
@@ -389,7 +392,9 @@ class PostgresRecordQueries:
             group.label("group_id"),
             order.key.label("key"),
             RecordCategory.catalogue_order.label("size"),
-            func.cardinality(RecordCategory.restriction_ids).label("restrictions"),
+            (func.cardinality(RecordCategory.restriction_ids) - sql_cast(RecordCategory.trapdoor, Integer)).label(
+                "restrictions"
+            ),
             criteria.label("criterion"),
         ).cte("members")
         first = func.max if order.descending else func.min
@@ -524,6 +529,7 @@ class PostgresRecordQueries:
         category = RecordCategory
         dimensions = (
             TimelineCurrent.criterion,
+            category.door_type,
             category.orientation,
             category.door_width,
             category.door_height,
@@ -532,11 +538,11 @@ class PostgresRecordQueries:
         openings: set[tuple[tuple[int, int, int], bool]] = set()
         criteria: set[str] = set()
         orientations: set[str] = set()
-        for criterion, door_type, w, h, d in await session.execute(
+        for criterion, door_type, orientation, w, h, d in await session.execute(
             selection.current(broad).with_only_columns(*dimensions).group_by(*dimensions)
         ):
             opening = (w, h, d) if w is not None and h is not None and d is not None else None
-            flippable = door_type in FLIPPABLE_ORIENTATIONS
+            flippable = orientation in FLIPPABLE_ORIENTATIONS
             matches_opening = filters.door_opening.is_any or (
                 opening is not None and filters.door_opening.contains(opening, flippable=flippable)
             )
@@ -571,7 +577,7 @@ class PostgresRecordQueries:
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             series_criterion=RecordCriterion.default({RecordCriterion(criterion) for criterion in criteria}),
             openings=tuple(suggestions),
-            door_orientations=tuple(door_type for door_type in DOOR_ORIENTATION_NAMES if door_type in orientations),
+            door_orientations=tuple(door_type for door_type in DOOR_TYPE_NAMES if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
             **await self._tag_options(filters, selection),
             creators=await self._creator_options(replace(filters, creator_name_ids=()), selection),
@@ -834,6 +840,7 @@ class _RecordSelection:
     scope: frozenset[int] | None
     by_slug: dict[str, int]
     kinds: dict[int, TagSemanticKind]
+    trapdoor_id: int | None
 
     @classmethod
     async def resolve(
@@ -856,7 +863,7 @@ class _RecordSelection:
                 select(TagDefinition.id, TagDefinition.semantic_kind).where(TagDefinition.id.in_(ids))
             )
             kinds.update(rows_by_id.all())
-        return cls(scope, by_slug, kinds)
+        return cls(scope, by_slug, kinds, await session.scalar(TagDefinition.trapdoor_id()))
 
     def current(self, filters: RecordListFilters) -> Select[int, Version | None]:
         """Select current results for the original filters or a subset of them."""
@@ -924,6 +931,13 @@ class _RecordSelection:
             ids = [tag_id for tag_id, kind in kinds.items() if kind is role]
             if (slugs and not ids) or (mode is not SetMatchMode.ANY and len(ids) != len(kinds)):
                 return statement.where(false())
+            if role is TagSemanticKind.RESTRICTION and mode is SetMatchMode.EXACT and self.trapdoor_id not in ids:
+                # A trapdoor's restriction is its door type, so it doesn't count as one left unchosen.
+                statement = statement.where(
+                    column.contains(ids),
+                    func.cardinality(column) - sql_cast(category.trapdoor, Integer) == len(set(ids)),
+                )
+                continue
             statement = statement.where(
                 *_category_tag_set(column, ids, mode, tiers=role is TagSemanticKind.RESTRICTION)
             )
@@ -945,7 +959,7 @@ class _RecordSelection:
         if filters.creator_name_ids:
             statement = statement.where(_holder_has_creators(filters.creator_name_ids, filters.creator_match))
         if filters.door_orientations:
-            statement = statement.where(category.orientation.in_(filters.door_orientations))
+            statement = statement.where(category.door_type.in_(filters.door_orientations))
         if filters.extender_directions:
             statement = statement.where(category.orientation.in_(filters.extender_directions))
         return statement

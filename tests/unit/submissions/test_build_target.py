@@ -242,7 +242,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     build = builds.calls[0][0]
     assert isinstance(build, Door)
     assert build.door_dimensions == (3, 4, 2)
-    assert build.orientation == "Trapdoor"
+    assert build.orientation == "Skydoor"
     assert build.patterns == ["Regular"]
     assert build.wiring_placement_restrictions == ["Seamless"]
     assert [assignment.definition.stable_key for assignment in build.tags] == [

@@ -12,6 +12,7 @@ from squid.core.builds.domain import (
     BuildListFilters,
     DoorOpeningFilter,
     DoorOrientationLiteral,
+    DoorTypeLiteral,
     ExtenderDirectionLiteral,
 )
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -85,7 +86,7 @@ class CategorySearch:
     category: BuildCategory
     edition: Edition
     opening: str | None = None
-    door_orientation: DoorOrientationLiteral | None = None
+    door_orientation: DoorTypeLiteral | None = None
     extender_direction: ExtenderDirectionLiteral | None = None
     length: int | None = None
     pattern_slug: tuple[str, ...] = ()
@@ -147,10 +148,10 @@ class CategoryIdentity:
             fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
         return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
 
-    def search(self, slugs: Mapping[int, str]) -> CategorySearch | None:
+    def search(self, slugs: Mapping[int, str], *, trapdoor_id: int | None) -> CategorySearch | None:
         """The listing filters of this category, or None when the listings cannot say it.
 
-        `slugs` gives tag IDs their current slugs. Legacy extender types, unknown lengths, sizes
+        `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the door type. Legacy extender types, unknown lengths, sizes
         such as `variable` and value thresholds have no listing filter. Neither has "no
         pattern", which only builds kept out of records lack.
         """
@@ -162,15 +163,17 @@ class CategoryIdentity:
             BuildCategory.EXTENDER,
             self.edition,
             pattern_slug=tuple(slugs[tag_id] for tag_id in shape.type_ids),
-            restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids),
+            restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids if tag_id != trapdoor_id),
         )
         if isinstance(shape, DoorShape):
             if shape.opening is None or shape.orientation not in DOOR_ORIENTATION_NAMES:
                 return None
-            orientation = cast(DoorOrientationLiteral, shape.orientation)
+            door_type = (
+                "Trapdoor" if trapdoor_id in self.restriction_ids else cast(DoorOrientationLiteral, shape.orientation)
+            )
             # The depth keeps 3x3 apart from 3x3x2, which is another category.
             opening = "x".join(map(str, shape.opening))
-            return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=orientation)
+            return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=door_type)
         if isinstance(shape, PatternShape):
             if shape.opening:
                 return replace(search, category=BuildCategory.ENTRANCE, opening="x".join(map(str, shape.opening)))

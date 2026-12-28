@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 
+from squid.core.builds.domain import DOOR_ORIENTATION_NAMES
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import RecordSnapshot
@@ -53,7 +54,7 @@ def compute_door_regions(
             if source.door is None:
                 continue
             orientation = source.door.orientation
-            if orientation not in ("Door", "Trapdoor", "Skydoor"):
+            if orientation not in DOOR_ORIENTATION_NAMES:
                 continue
             type_ids = frozenset(tag.id for tag in source.types)
             groups[orientation, type_ids].append(source)

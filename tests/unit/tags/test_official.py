@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from squid.core.tags.domain import TagSemanticKind
-from squid.core.tags.domain.official import Expansion, OfficialTag, OfficialTags
+from squid.core.tags.domain.official import Expansion, OfficialTag, OfficialTags, Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
 
@@ -30,18 +30,21 @@ def _tag(key: str, **changes: object) -> OfficialTag:
     return replace(OfficialTag(key=key, name=key.title(), kind=TagSemanticKind.PATTERN), **changes)  # type: ignore[arg-type]
 
 
-_EXPANSIONS = [_tag(kind.value, expansion=kind) for kind in Expansion]
+_REQUIRED = [
+    *(_tag(kind.value, expansion=kind) for kind in Expansion),
+    _tag("trapdoor", traits=frozenset({Trait.TRAPDOOR})),
+]
 
 
 @pytest.mark.parametrize(
     ("tags", "problem"),
     [
-        ([*_EXPANSIONS, _tag("a"), _tag("a", name="Renamed")], "Duplicate official tag key"),
-        ([*_EXPANSIONS, _tag("a", name="Same"), _tag("b", name="same")], "share a name"),
-        ([*_EXPANSIONS, _tag("a", is_a=("missing",))], "unknown tag"),
-        ([*_EXPANSIONS, _tag("a"), _tag("b", is_a=("a",))], "share a family"),
-        ([*_EXPANSIONS, _tag("a", expansion=Expansion.FINITE)], "More than one"),
-        (_EXPANSIONS[:2], "No official tag declares expansion"),
+        ([*_REQUIRED, _tag("a"), _tag("a", name="Renamed")], "Duplicate official tag key"),
+        ([*_REQUIRED, _tag("a", name="Same"), _tag("b", name="same")], "share a name"),
+        ([*_REQUIRED, _tag("a", is_a=("missing",))], "unknown tag"),
+        ([*_REQUIRED, _tag("a"), _tag("b", is_a=("a",))], "share a family"),
+        ([*_REQUIRED, _tag("a", expansion=Expansion.FINITE)], "More than one"),
+        (_REQUIRED[:2], "No official tag declares expansion"),
     ],
 )
 def test_inconsistent_declarations_are_rejected(tags: list[OfficialTag], problem: str) -> None:
@@ -50,7 +53,7 @@ def test_inconsistent_declarations_are_rejected(tags: list[OfficialTag], problem
 
 
 def test_archived_tags_free_their_name() -> None:
-    OfficialTags([*_EXPANSIONS, _tag("a", name="Same", archived=True), _tag("b", name="Same")])
+    OfficialTags([*_REQUIRED, _tag("a", name="Same", archived=True), _tag("b", name="Same")])
 
 
 def test_revision_follows_definitions() -> None:

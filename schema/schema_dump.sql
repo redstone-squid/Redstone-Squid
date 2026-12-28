@@ -5902,7 +5902,8 @@ CREATE TABLE public.record_categories (
     type_names text[] NOT NULL,
     restriction_ids bigint[] NOT NULL,
     restriction_values jsonb NOT NULL,
-    catalogue_order text GENERATED ALWAYS AS ((((lpad((cardinality(restriction_ids))::text, 10, '0'::text) || lpad(COALESCE((COALESCE(door_width, extender_length))::text, '9999999999'::text), 10, '0'::text)) || lpad(COALESCE((door_height)::text, '9999999999'::text), 10, '0'::text)) || lpad((COALESCE(door_depth, 1))::text, 10, '0'::text))) STORED
+    trapdoor boolean DEFAULT false NOT NULL,
+    catalogue_order text GENERATED ALWAYS AS ((((lpad(((cardinality(restriction_ids) - (trapdoor)::integer))::text, 10, '0'::text) || lpad(COALESCE((COALESCE(door_width, extender_length))::text, '9999999999'::text), 10, '0'::text)) || lpad(COALESCE((door_height)::text, '9999999999'::text), 10, '0'::text)) || lpad((COALESCE(door_depth, 1))::text, 10, '0'::text))) STORED
 );
 
 
@@ -5928,10 +5929,17 @@ COMMENT ON COLUMN public.record_categories.restriction_values IS '`[tag_id, oper
 
 
 --
+-- Name: COLUMN record_categories.trapdoor; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.record_categories.trapdoor IS 'Whether `restriction_ids` holds the trapdoor restriction, which people see as a door type.';
+
+
+--
 -- Name: COLUMN record_categories.catalogue_order; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_categories.catalogue_order IS 'Fewer restrictions first, then smaller openings or lengths; fixed width for string cursors.';
+COMMENT ON COLUMN public.record_categories.catalogue_order IS 'Fewer restrictions besides trapdoor first, then smaller openings or lengths; fixed width for string cursors.';
 
 
 --

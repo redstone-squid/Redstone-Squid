@@ -921,7 +921,8 @@ class Door(Entrance, kw_only=True):
     def _apply_details(self, details: EntranceSpec | ExtenderSpec | None) -> None:
         assert isinstance(details, DoorSpec)
         super()._apply_details(details)
-        self.orientation = details.orientation
+        # A spec turns the trapdoor type into a restriction before it gets here.
+        self.orientation = cast(DoorOrientationLiteral | None, details.orientation)
         self.parameterization = details.parameterization
 
 

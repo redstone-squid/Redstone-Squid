@@ -42,7 +42,7 @@ from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.api.validation import request_instant
 from squid.core.builds.application.queries import MeasuredBuilds
-from squid.core.builds.domain import AttachmentKind, DoorOrientationLiteral, ExtenderDirectionLiteral
+from squid.core.builds.domain import AttachmentKind, DoorOrientationLiteral, DoorTypeLiteral, ExtenderDirectionLiteral
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
@@ -120,7 +120,7 @@ def record_filters(
     edition: FromQuery[Edition | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
+    door_orientation: FromQuery[list[DoorTypeLiteral] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     pattern_slug: FromQuery[list[str] | None] = None,

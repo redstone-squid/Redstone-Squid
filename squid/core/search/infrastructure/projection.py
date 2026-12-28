@@ -74,9 +74,11 @@ from squid.core.search.models import (
     SearchValue,
 )
 from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.domain.official import Trait
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import TagAssignment as TagAssignment
 from squid.core.tags.models import TagDefinition
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.models import Version
 from squid.core.worker_context import worker_execution
 from squid_i18n import localization_scope
@@ -532,6 +534,8 @@ class SearchProjectionLoader:
             )
         if isinstance(build, Door | Extender) and build.orientation:
             values.append(FieldValue("orientation", build.orientation))
+            if any(OFFICIAL_TAGS.has(tag.definition.stable_key, Trait.TRAPDOOR) for tag in build.tags):
+                values.append(FieldValue("orientation", "Trapdoor"))
         if isinstance(build, Extender):
             if build.extension_length is not None:
                 values.append(FieldValue("extender_length", Decimal(build.extension_length)))
@@ -775,6 +779,8 @@ class SearchProjectionLoader:
                     continue
                 fields = tag_name_fields(kind, definition.authority, SearchScope.RECORDS)
                 values.extend(TagProjectionSource.from_definition(definition).names(fields))
+                if OFFICIAL_TAGS.has(definition.stable_key, Trait.TRAPDOOR):
+                    values.append(FieldValue("orientation", "Trapdoor"))
         return tuple(values)
 
     async def _metadata(self, subtype: str, source_id: int) -> SearchProjection | None:

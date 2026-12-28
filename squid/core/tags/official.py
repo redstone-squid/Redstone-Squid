@@ -1238,7 +1238,8 @@ OFFICIAL_TAGS = OfficialTags(
                 "surface."
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
-            is_a=("trapdoor",),
+            aliases=("trapdoor",),
+            orientation="Trapdoor",
             translations=(("zh-CN", "全活板门式"),),
         ),
         OfficialTag(
@@ -1257,6 +1258,7 @@ OFFICIAL_TAGS = OfficialTags(
             ),
             rules_anchor="/rules#2.1.4-wiring-placement-restriction",
             translations=(("zh-CN", "活板门式"),),
+            archived=True,
         ),
         OfficialTag(
             key="semi_flush",

@@ -32,6 +32,7 @@ from squid.core.builds.form.binding import DETAIL_FIELDS, SPEC_FIELDS, answers_f
 from squid.core.builds.models import Build
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain import TagSemanticKind
+from squid.core.tags.official import OFFICIAL_TAGS
 
 type CatalogueOptions = Mapping[str, Sequence[ChoiceOption]]
 """Choices by option source, such as `approved_restrictions`, as the form option service returns them."""
@@ -60,6 +61,10 @@ class BuildAnswers:
         Without `options`, restrictions and patterns are the keys of the build's tags.
         """
         saved = cls._of(build, options)
+        if saved.answers.get("door_orientation") == "trapdoor":
+            # The door type already says it, so changing the type removes the restriction.
+            keys = cast(list[JSONValue], saved.answers["restrictions"])
+            saved.answers["restrictions"] = [key for key in keys if key != OFFICIAL_TAGS.trapdoor.key]
         unresolved = saved.unresolved
         saved.answers["restriction_proposals"] = list(dict.fromkeys(unresolved.restriction_names()))
         saved.answers["pattern_proposals"] = list(unresolved.patterns)
@@ -147,6 +152,15 @@ class BuildAnswers:
             if details:
                 fields["details"] = replace(spec.details, **details)
 
+        spec = replace(spec, **fields)
+        if spec.door is not None and changed(("door_orientation", "restrictions")):
+            if after.get("door_orientation") == "trapdoor":
+                spec = spec.with_door_type("Trapdoor")
+            elif self.answers.get("door_orientation") == "trapdoor" and OFFICIAL_TAGS.trapdoor.key not in _strings(
+                after.get("restrictions")
+            ):
+                spec = spec.with_door_type(spec.door.orientation)
+
         showcase_tags = state.showcase_tags
         if changed(("community_tags", "measurements")):
             showcase_tags = (
@@ -168,7 +182,7 @@ class BuildAnswers:
             if changed(("new_community_tags",))
             else state.new_community_tags
         )
-        return BuildState(replace(spec, **fields), showcase_tags, verified, eligible, new_tags)
+        return BuildState(spec, showcase_tags, verified, eligible, new_tags)
 
     def _unresolved(self, after: Mapping[str, JSONValue]) -> UnresolvedTags:
         """The unofficial names `after` keeps. A kept restriction stays in its restriction list.

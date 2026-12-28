@@ -33,6 +33,7 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
+    DoorTypeLiteral,
 )
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
 from squid.core.builds.domain.tags import UnofficialKind
@@ -52,6 +53,7 @@ from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TY
 from squid.core.schematics.models import BuildSchematic
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation, TagSlug
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -120,7 +122,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
         statement = statement.where(
             select(Door.build_id)
             .select_from(Door.__table__)
-            .where(Door.build_id == Build.id, Door.orientation.in_(filters.door_orientations))
+            .where(Door.build_id == Build.id, _has_door_type(filters.door_orientations))
             .correlate(Build)
             .exists()
         )
@@ -162,9 +164,18 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             )
         )
     if filters.restriction_slugs or filters.restriction_match is SetMatchMode.EXACT:
+        restrictions = assigned.where(TagDefinition.semantic_kind == TagSemanticKind.RESTRICTION)
+        if filters.restriction_match is SetMatchMode.EXACT:
+            # A trapdoor's restriction is its door type, so it doesn't count as one left unchosen.
+            restrictions = restrictions.where(
+                or_(
+                    TagDefinition.stable_key != OFFICIAL_TAGS.trapdoor.key,
+                    TagDefinition.slug.in_(filters.restriction_slugs),
+                )
+            )
         statement = statement.where(
             *_tag_set_conditions(
-                assigned.where(TagDefinition.semantic_kind == TagSemanticKind.RESTRICTION),
+                restrictions,
                 filters.restriction_slugs,
                 filters.restriction_match,
                 tiers=True,
@@ -388,3 +399,19 @@ def _opening_set(
             literal(0),
         )
         yield value == 0 if condition.sign == 0 else value > 0 if condition.sign > 0 else value < 0
+
+
+def _has_door_type(types: Sequence[DoorTypeLiteral]) -> ColumnElement[bool]:
+    """Whether a door is one of `types`. A trapdoor is also listed under its own orientation."""
+    matches = Door.orientation.in_([door_type for door_type in types if door_type != "Trapdoor"])
+    return or_(matches, is_trapdoor()) if "Trapdoor" in types else matches
+
+
+def is_trapdoor() -> ColumnElement[bool]:
+    """Whether the door in an enclosing query has the trapdoor restriction."""
+    return (
+        select(TagAssignment.tag_id)
+        .where(TagAssignment.build_id == Door.build_id, TagAssignment.tag_id.in_(TagDefinition.trapdoor_id()))
+        .correlate(Door)
+        .exists()
+    )

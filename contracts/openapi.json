@@ -41713,8 +41713,7 @@
                     "type": "string",
                     "enum": [
                       "Door",
-                      "Skydoor",
-                      "Trapdoor"
+                      "Skydoor"
                     ]
                   },
                   "type": "array"
@@ -74025,8 +74024,7 @@
             "type": "string",
             "enum": [
               "Door",
-              "Skydoor",
-              "Trapdoor"
+              "Skydoor"
             ],
             "default": "Door"
           },
@@ -74161,8 +74159,7 @@
             "type": "string",
             "enum": [
               "Door",
-              "Skydoor",
-              "Trapdoor"
+              "Skydoor"
             ],
             "default": "Door"
           },
@@ -74330,8 +74327,7 @@
             "type": "string",
             "enum": [
               "Door",
-              "Skydoor",
-              "Trapdoor"
+              "Skydoor"
             ],
             "default": "Door"
           },

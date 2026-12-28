@@ -23,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
     any_,
+    case,
     cast,
     false,
     func,
@@ -31,6 +32,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, TSTZRANGE, ExcludeConstraint, Range
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql.elements import ColumnElement, SQLColumnExpression
 from whenever import Instant
@@ -106,18 +108,30 @@ class RecordCategory(Base, kw_only=True):
     restriction_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
     restriction_values: Mapped[list[tuple[int, str, str]]] = mapped_column(JSONB)
     """`[tag_id, operator, value]` triples, in `CategoryIdentity.restriction_values` order."""
+    trapdoor: Mapped[bool] = mapped_column(server_default=text("false"), default=False)
+    """Whether `restriction_ids` holds the trapdoor restriction, which people see as a door type."""
     catalogue_order: Mapped[str] = mapped_column(
         Text,
         Computed(
-            "lpad(cardinality(restriction_ids)::text, 10, '0')"
+            "lpad((cardinality(restriction_ids) - trapdoor::integer)::text, 10, '0')"
             " || lpad(coalesce(coalesce(door_width, extender_length)::text, '9999999999'), 10, '0')"
             " || lpad(coalesce(door_height::text, '9999999999'), 10, '0')"
             " || lpad(coalesce(door_depth, 1)::text, 10, '0')",
             persisted=True,
         ),
         init=False,
-        comment="Fewer restrictions first, then smaller openings or lengths; fixed width for string cursors.",
+        comment="Fewer restrictions besides trapdoor first, then smaller openings or lengths; fixed width for string cursors.",
     )
+
+    @hybrid_property
+    def door_type(self) -> str:
+        """What people call the door: `Trapdoor`, or else its orientation."""
+        return "Trapdoor" if self.trapdoor else self.orientation
+
+    @door_type.inplace.expression
+    @classmethod
+    def _door_type(cls) -> ColumnElement[str]:
+        return case((cls.trapdoor, "Trapdoor"), else_=cls.orientation)
 
     @staticmethod
     def values(identity: CategoryIdentity) -> dict[str, object]:

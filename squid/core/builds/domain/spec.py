@@ -16,12 +16,14 @@ from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.models import BuildCategory, DoorOrientationLiteral, MediaTypeLiteral
+from squid.core.builds.domain.models import BuildCategory, DoorTypeLiteral, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
-from squid.core.builds.domain.tags import RestrictionField, UnresolvedTags
+from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
 from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.tags.domain.official import Trait
+from squid.core.tags.official import OFFICIAL_TAGS
 
 type Dimensions = tuple[int | None, int | None, int | None]
 """Width, height, and depth in blocks; None leaves an individual dimension unknown."""
@@ -120,9 +122,12 @@ class EntranceSpec:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DoorSpec(EntranceSpec):
-    """An entrance that is a door, with its orientation and expansion document."""
+    """An entrance that is a door, with its orientation and expansion document.
 
-    orientation: DoorOrientationLiteral | None = None
+    `Trapdoor` is accepted as an orientation; `BuildSpec` turns it into a skydoor with the restriction.
+    """
+
+    orientation: DoorTypeLiteral | None = None
     parameterization: DoorParameterization | None = None
 
 
@@ -219,6 +224,11 @@ class BuildSpec:
             object.__setattr__(self, "dimensions_approximate", False)
         if self.predecessor_id is None:
             object.__setattr__(self, "iteration_note", None)
+        if isinstance(self.details, DoorSpec) and self.details.orientation == "Trapdoor":
+            object.__setattr__(self, "details", replace(self.details, orientation="Skydoor"))
+            if not self.has_trapdoor_restriction:
+                names = (*self.wiring_placement_restrictions, OFFICIAL_TAGS.trapdoor.name)
+                object.__setattr__(self, "wiring_placement_restrictions", names)
         if self.category is None:
             return
         expected = _details_type(self.category)
@@ -243,6 +253,30 @@ class BuildSpec:
         if isinstance(self.details, EntranceSpec) and issubclass(details, EntranceSpec):
             shared = {field.name: getattr(self.details, field.name) for field in fields(EntranceSpec)}
         return replace(self, category=category, details=details(**shared))
+
+    @property
+    def has_trapdoor_restriction(self) -> bool:
+        return any(_is_trapdoor(name) for names in self.restrictions.values() for name in names)
+
+    @property
+    def door_type(self) -> DoorTypeLiteral | None:
+        """What people call the door. A wall trapdoor is a `Door` that has the restriction."""
+        if self.door is None:
+            return None
+        return (
+            "Trapdoor"
+            if self.door.orientation == "Skydoor" and self.has_trapdoor_restriction
+            else self.door.orientation
+        )
+
+    def with_door_type(self, door_type: DoorTypeLiteral | None) -> Self:
+        """Set a door's orientation, and add or remove the trapdoor restriction to match."""
+        assert self.door is not None
+        kept = {
+            field_name: tuple(name for name in getattr(self, field_name) if not _is_trapdoor(name))
+            for field_name in RESTRICTION_FIELDS
+        }
+        return replace(self, details=replace(self.door, orientation=door_type), **kept)
 
     @property
     def entrance(self) -> EntranceSpec | None:
@@ -274,6 +308,10 @@ class BuildSpec:
             "component_restrictions": self.component_restrictions,
             "miscellaneous_restrictions": self.miscellaneous_restrictions,
         }
+
+
+def _is_trapdoor(name: str) -> bool:
+    return (tag := OFFICIAL_TAGS.named(name)) is not None and tag.has(Trait.TRAPDOOR)
 
 
 def _details_type(category: BuildCategory | None) -> type[EntranceSpec] | type[ExtenderSpec] | None:

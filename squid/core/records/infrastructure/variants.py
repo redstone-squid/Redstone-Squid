@@ -5,11 +5,11 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, EXTENDER_DIRECTIONS
+from squid.core.builds.domain import DOOR_TYPE_NAMES, EXTENDER_DIRECTIONS
 from squid.core.records.application.read_models import RecordVariant, RecordVariants
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
@@ -17,22 +17,34 @@ from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, 
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.models import TagDefinition, TagRelation
 
-_ORIENTATIONS = (*DOOR_ORIENTATION_NAMES, *EXTENDER_DIRECTIONS)
+_ORIENTATIONS = (*DOOR_TYPE_NAMES, *EXTENDER_DIRECTIONS)
 
 
 class _Part(Enum):
-    """The category columns that one control changes."""
+    """The category columns that one control changes.
+
+    The door type control changes a trapdoor's restriction, so restrictions compare without it.
+    """
 
     SIZE = ("door_size", "extender_length")
-    ORIENTATION = ("orientation",)
+    ORIENTATION = ("orientation", "trapdoor")
     PATTERN = ("type_ids", "type_names")
     RESTRICTION = ("restriction_ids", "restriction_values")
 
-    def of(self, category: RecordCategory) -> list[object]:
+    def of(self, category: RecordCategory, trapdoor_id: int | None) -> list[object]:
+        if self is _Part.RESTRICTION:
+            return [set(category.restriction_ids) - {trapdoor_id}, category.restriction_values]
         return [getattr(category, column) for column in self.value]
 
-    def matches(self, category: RecordCategory) -> ColumnElement[bool]:
+    def matches(self, category: RecordCategory, trapdoor_id: int | None) -> ColumnElement[bool]:
         """Whether a row has the same part as `category`."""
+        if self is _Part.RESTRICTION:
+            others = [tag_id for tag_id in category.restriction_ids if tag_id != trapdoor_id]
+            return and_(
+                func.array_remove(RecordCategory.restriction_ids, trapdoor_id)
+                == literal(others, RecordCategory.restriction_ids.type),
+                RecordCategory.restriction_values == category.restriction_values,
+            )
         return and_(
             *(getattr(RecordCategory, column).is_not_distinct_from(getattr(category, column)) for column in self.value)
         )
@@ -61,8 +73,9 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
     if title is None:
         return None
     origin = title.category
-    toggles = await _restriction_toggles(session, origin)
-    found = await _one_change_away(session, title, toggles, scope)
+    trapdoor_id = await session.scalar(TagDefinition.trapdoor_id())
+    toggles = await _restriction_toggles(session, origin, trapdoor_id)
+    found = await _one_change_away(session, title, toggles, scope, trapdoor_id)
     tabs = {tab.record_id: tab for tab in await criterion_tabs(session, [each.title_id for each in found])}
     patterns = await _tags(session, {tag_id for each in found for tag_id in each.category.type_ids})
 
@@ -71,7 +84,11 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
         return [
             each
             for each in found
-            if all(other.of(each.category) == other.of(origin) for other in _Part if other is not part)
+            if all(
+                other.of(each.category, trapdoor_id) == other.of(origin, trapdoor_id)
+                for other in _Part
+                if other is not part
+            )
         ]
 
     def variant(each: _Found, value: str, name: str) -> RecordVariant:
@@ -98,7 +115,7 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
             variant(each, orientation, orientation)
             for orientation in _ORIENTATIONS
             for each in changing(_Part.ORIENTATION)
-            if each.category.orientation == orientation
+            if each.category.door_type == orientation
         ),
         patterns=tuple(
             sorted(map(pattern, changing(_Part.PATTERN)), key=lambda each: (each.value.count("+"), each.name))
@@ -117,14 +134,18 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
 
 
 async def _one_change_away(
-    session: AsyncSession, title: TimelineTitle, toggles: Sequence[_RestrictionToggle], scope: frozenset[int] | None
+    session: AsyncSession,
+    title: TimelineTitle,
+    toggles: Sequence[_RestrictionToggle],
+    scope: frozenset[int] | None,
+    trapdoor_id: int | None,
 ) -> list[_Found]:
     """The title's own category and each one in `scope` that differs in one part, with the title to open there.
 
     Restrictions differ only as `toggles` say. A category without the title's criterion opens at another.
     """
     origin = title.category
-    same = {part: part.matches(origin) for part in _Part}
+    same = {part: part.matches(origin, trapdoor_id) for part in _Part}
     toggled = and_(
         *(condition for part, condition in same.items() if part is not _Part.RESTRICTION),
         RecordCategory.restriction_ids.in_([toggle.restriction_ids for toggle in toggles]),
@@ -163,8 +184,10 @@ async def _one_change_away(
     ]
 
 
-async def _restriction_toggles(session: AsyncSession, origin: RecordCategory) -> list[_RestrictionToggle]:
-    """Toggle each restriction used by categories of the same kind and edition, in name order.
+async def _restriction_toggles(
+    session: AsyncSession, origin: RecordCategory, trapdoor_id: int | None
+) -> list[_RestrictionToggle]:
+    """Toggle each restriction besides trapdoor used by categories of the same kind and edition, in name order.
 
     Choosing another tier of a restriction replaces the current one, as no category has both.
     Restrictions with a limit can only be removed.
@@ -189,6 +212,8 @@ async def _restriction_toggles(session: AsyncSession, origin: RecordCategory) ->
 
     toggles: list[_RestrictionToggle] = []
     for tag in sorted(tags.values(), key=lambda tag: (tag.display_name, tag.id)):
+        if tag.id == trapdoor_id:
+            continue
         if tag.id in current:
             toggles.append(_RestrictionToggle(tag, sorted(current - {tag.id}), selected=True))
             continue

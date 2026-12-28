@@ -51,7 +51,8 @@ async def test_contender_search_lists_each_category_membership(
         woven = tag("Woven", TagSemanticKind.PATTERN)
         no_slime = tag("No Slime", TagSemanticKind.RESTRICTION)
         no_observers = tag("No Observers", TagSemanticKind.RESTRICTION)
-        session.add_all([woven, no_slime, no_observers])
+        trapdoor = tag("Full Trapdoor", TagSemanticKind.RESTRICTION)
+        session.add_all([woven, no_slime, no_observers, trapdoor])
         await session.flush()
 
         def tagged[B: Build](build: B, *tags: TagDefinition) -> B:
@@ -102,6 +103,8 @@ async def test_contender_search_lists_each_category_membership(
             "deep": door(3, 2, no_slime),
             "wide": door(4, None, no_slime),
             "family": family,
+            "skydoor": door(3, None, no_slime, orientation="Skydoor"),
+            "trapdoor": door(3, None, no_slime, trapdoor, orientation="Skydoor"),
             "pending": door(3, None, no_slime),
             "up": extender("Upward", 6, no_slime),
             "up_plain": extender("Upward", 6),
@@ -133,7 +136,7 @@ async def test_contender_search_lists_each_category_membership(
         for category, members in memberships:
             identity = category.identity
             slugs, _ = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
-            search = identity.search(slugs)
+            search = identity.search(slugs, trapdoor_id=await uow.record_queries.trapdoor_id())
             assert search is not None, identity
             page = await uow.build_queries.list_page(
                 statuses=frozenset({BuildStatus.APPROVED}), filters=search.filters, page_size=50

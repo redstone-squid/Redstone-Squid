@@ -13,7 +13,6 @@ from squid.core.catalogue.domain.titles import (
     TitleTag,
     TitleTerm,
     TitleToken,
-    TrapdoorPlacement,
 )
 
 __all__ = [
@@ -29,5 +28,4 @@ __all__ = [
     "TitleTag",
     "TitleTerm",
     "TitleToken",
-    "TrapdoorPlacement",
 ]

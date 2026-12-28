@@ -43,9 +43,12 @@ RECORD_CATEGORIES: Sequence[RecordCategoryLiteral] = cast(
 )
 BuildCategoryLiteral = Literal["Door", "Extender", "Utility", "Entrance", "Other"]
 BUILD_TYPES: Sequence[BuildCategoryLiteral] = cast(Sequence[BuildCategoryLiteral], get_args(BuildCategoryLiteral))
-DoorOrientationLiteral = Literal["Door", "Skydoor", "Trapdoor"]
+DoorOrientationLiteral = Literal["Door", "Skydoor"]
 DOOR_ORIENTATION_NAMES = cast(Sequence[DoorOrientationLiteral], get_args(DoorOrientationLiteral))
-FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor", "Trapdoor")
+FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor",)
+DoorTypeLiteral = Literal["Door", "Skydoor", "Trapdoor"]
+"""The kinds of door people pick between. A trapdoor is a skydoor with the Full Trapdoor restriction."""
+DOOR_TYPE_NAMES = cast(Sequence[DoorTypeLiteral], get_args(DoorTypeLiteral))
 """Orientations whose openings read the same either way round, so 3x4 is also 4x3."""
 ExtenderDirectionLiteral = Literal["Horizontal", "Upward", "Downward"]
 EXTENDER_DIRECTIONS = cast(Sequence[ExtenderDirectionLiteral], get_args(ExtenderDirectionLiteral))
@@ -184,7 +187,7 @@ class BuildListFilters:
     version_match: MatchMode = MatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
     edition: Edition | None = None
-    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    door_orientations: tuple[DoorTypeLiteral, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY

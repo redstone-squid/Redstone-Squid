@@ -78,15 +78,6 @@ class TitleDiagnosticCode(StrEnum):
 
     UNKNOWN_TERM = "unknown_term"
     DUPLICATE_TERM = "duplicate_term"
-    AMBIGUOUS_TRAPDOOR = "ambiguous_trapdoor"
-
-
-class TrapdoorPlacement(StrEnum):
-    """The explicit placement which replaces a door orientation."""
-
-    FLOOR = "floor"
-    CEILING = "ceiling"
-    WALL = "wall"
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +85,7 @@ class TitleToken:
     """One displayed term, its title section, and the input it came from.
 
     `source_value` defaults to `value`; it differs when rendering replaces the
-    original text, such as an orientation replaced by a trapdoor placement.
+    original text, such as an orientation replaced by a hipster restriction.
     The tag fields are set when the term came from a tag; storage keeps only
     the ID and translations.
     """
@@ -462,7 +453,6 @@ class DoorCategory:
     orientation: str
     component_restrictions: tuple[TitleTerm, ...] = ()
     miscellaneous_restrictions: tuple[TitleTerm, ...] = ()
-    trapdoor_placement: TrapdoorPlacement | None = None
     expansion: Expansion | None = None
     expansion_note: str | None = None
     opening: tuple[OpeningConfiguration, ...] | None = None
@@ -505,10 +495,8 @@ class RulesTitleFormatter:
     def format_door(self, category: DoorCategory) -> FormattedTitle:
         """Format wiring, animation, size, type, and orientation in that order.
 
-        An explicit trapdoor placement replaces the orientation and removes
-        trapdoor wiring terms. Without a placement, those terms remain and add
-        an ambiguity diagnostic. A full or semi floor hipster replaces a `Door`
-        orientation with `Hipster` or `Semi Hipster`.
+        A trapdoor restriction replaces the orientation. Otherwise a full or semi floor
+        hipster replaces a `Door` orientation with `Hipster` or `Semi Hipster`.
         """
         diagnostics: list[TitleDiagnostic] = []
         wiring = self._terms(category.wiring_restrictions, TitleSection.WIRING, diagnostics)
@@ -526,19 +514,17 @@ class RulesTitleFormatter:
             wiring = tuple(token for token in wiring if token.tag_key not in OFFICIAL_TAGS.expansion_keys)
         animated = self._terms(category.animated_restrictions, TitleSection.ANIMATED, diagnostics)
         types = self._terms(category.types, TitleSection.TYPE, diagnostics)
-        orientation = self._orientation(category, wiring, diagnostics)
-        if category.trapdoor_placement is not None:
-            wiring = tuple(token for token in wiring if not OFFICIAL_TAGS.has(token.tag_key, Trait.TRAPDOOR))
-        replacement = next(
-            (
-                (token, tag.orientation)
-                for token in wiring
-                if (tag := OFFICIAL_TAGS.get(token.tag_key)) is not None and tag.orientation is not None
-            ),
-            None,
-        )
-        if replacement is not None and _key(orientation.value) in {"door", "door*"}:
-            token, word = replacement
+        (orientation,) = self._terms((category.orientation,), TitleSection.ORIENTATION, diagnostics)
+        plain = _key(orientation.value) in {"door", "door*"}
+        replacements = [
+            (token, tag.orientation)
+            for token in wiring
+            if (tag := OFFICIAL_TAGS.get(token.tag_key)) is not None
+            and tag.orientation is not None
+            and (plain or tag.has(Trait.TRAPDOOR))
+        ]
+        if replacements:
+            token, word = max(replacements, key=lambda item: OFFICIAL_TAGS.has(item[0].tag_key, Trait.TRAPDOOR))
             wiring = tuple(item for item in wiring if item is not token)
             orientation = TitleToken(word, TitleSection.ORIENTATION, source_value=token.source_value)
         size = (_fixed_token(category.size, TitleSection.SIZE),) if category.size else ()
@@ -631,34 +617,6 @@ class RulesTitleFormatter:
             *self._terms(components, TitleSection.COMPONENT, diagnostics),
             *self._terms(miscellaneous, TitleSection.MISCELLANEOUS, diagnostics),
         )
-
-    def _orientation(
-        self,
-        category: DoorCategory,
-        wiring: tuple[TitleToken, ...],
-        diagnostics: list[TitleDiagnostic],
-    ) -> TitleToken:
-        trapdoor_terms = tuple(
-            token.source_value for token in wiring if OFFICIAL_TAGS.has(token.tag_key, Trait.TRAPDOOR)
-        )
-        if category.trapdoor_placement is not None:
-            replacement = f"{category.trapdoor_placement.value.title()} Trapdoor"
-            return TitleToken(
-                value=replacement,
-                section=TitleSection.ORIENTATION,
-                source_value=category.orientation,
-            )
-        if trapdoor_terms:
-            diagnostics.append(
-                TitleDiagnostic(
-                    code=TitleDiagnosticCode.AMBIGUOUS_TRAPDOOR,
-                    section=TitleSection.ORIENTATION,
-                    terms=trapdoor_terms,
-                    message="Trapdoor placement is required to replace the door orientation.",
-                )
-            )
-        tokens = self._terms((category.orientation,), TitleSection.ORIENTATION, diagnostics)
-        return tokens[0]
 
     def _terms(
         self, terms: tuple[TitleTerm, ...], section: TitleSection, diagnostics: list[TitleDiagnostic]

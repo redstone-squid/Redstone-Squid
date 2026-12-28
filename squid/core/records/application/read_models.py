@@ -11,7 +11,7 @@ from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     AttachmentKind,
     DoorOpeningFilter,
-    DoorOrientationLiteral,
+    DoorTypeLiteral,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
 )
@@ -167,7 +167,7 @@ class RecordListFilters:
     """Current or former slugs."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
     """Setting any bound keeps only door records."""
-    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    door_orientations: tuple[DoorTypeLiteral, ...] = ()
     """Keeps only door records with one of these orientations."""
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     """Keeps only extender records with one of these directions."""
@@ -252,7 +252,7 @@ class RecordCategoryChoices:
 
     criteria: tuple[RecordCriterion, ...]
     openings: tuple[str, ...]
-    door_orientations: tuple[DoorOrientationLiteral, ...]
+    door_orientations: tuple[DoorTypeLiteral, ...]
     extender_directions: tuple[ExtenderDirectionLiteral, ...]
     patterns: tuple[RecordFilterOption, ...]
     restrictions: tuple[RecordFilterOption, ...]

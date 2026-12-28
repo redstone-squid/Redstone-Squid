@@ -16,8 +16,8 @@ from pydantic import ValidationError as PydanticValidationError
 from squid.core.builds.domain import (
     BuildCategory,
     BuildSpec,
-    DoorOrientationLiteral,
     DoorSpec,
+    DoorTypeLiteral,
     EntranceSpec,
     ExtenderSpec,
     MediaLink,
@@ -29,6 +29,7 @@ from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
 from squid.core.errors import JSONValue, ValidationError
+from squid.core.tags.official import OFFICIAL_TAGS
 
 SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "display_name": ("display_name",),
@@ -102,7 +103,7 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
             "opening_width": door.door_dimensions[0],
             "opening_height": door.door_dimensions[1],
             "opening_depth": door.door_dimensions[2],
-            "door_orientation": door.orientation.lower() if door.orientation is not None else None,
+            "door_orientation": spec.door_type.lower() if spec.door_type is not None else None,
             "door_expansion": door.parameterization.model_dump(mode="json")
             if door.parameterization is not None
             else None,
@@ -123,6 +124,15 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
         if hasattr(details, name)
     }
     return answers | {field_id: getattr(details, name) for name, field_id in _NUMBERS.items() if hasattr(details, name)}
+
+
+def restriction_answers(answers: Mapping[str, JSONValue]) -> tuple[str, ...]:
+    """The restriction keys answered, with the one a trapdoor's door type stands for."""
+    value = answers.get("restrictions")
+    keys = [key for key in value if isinstance(key, str)] if isinstance(value, list) else []
+    if answers.get("door_orientation") == "trapdoor":
+        keys.append(OFFICIAL_TAGS.trapdoor.key)
+    return tuple(dict.fromkeys(keys))
 
 
 def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSONValue]) -> BuildSpec:
@@ -183,7 +193,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         except KeyError, PydanticValidationError:
             expansion = None
         details = DoorSpec(
-            orientation=cast(DoorOrientationLiteral, orientation.title()) if orientation is not None else None,
+            orientation=cast(DoorTypeLiteral, orientation.title()) if orientation is not None else None,
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
             parameterization=expansion,
         )
@@ -203,4 +213,4 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
     return replace(spec, details=replace(details, **values))
 
 
-__all__ = ["DETAIL_FIELDS", "SPEC_FIELDS", "answers_from_spec", "spec_from_answers"]
+__all__ = ["DETAIL_FIELDS", "SPEC_FIELDS", "answers_from_spec", "restriction_answers", "spec_from_answers"]

@@ -40,7 +40,9 @@ async def test_sync_updates_and_retires_tags(migrated_session_factory: async_ses
         )
 
     changed = OfficialTags(
-        replace(tag, name="Iris Door", rank=50) if tag.key == "iris" else replace(tag, archived=tag.key == "onion")
+        replace(tag, name="Iris Door", rank=50)
+        if tag.key == "iris"
+        else replace(tag, archived=tag.archived or tag.key == "onion")
         for tag in OFFICIAL_TAGS
     )
     async with migrated_session_factory.begin() as session:

@@ -1720,7 +1720,7 @@ export type DoorParameterization = {
  */
 export type DoorPointQuery = {
     edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    orientation?: 'Door' | 'Skydoor';
     type_ids?: Array<number>;
     restriction_ids?: Array<number>;
     restriction_values?: Array<[
@@ -1754,7 +1754,7 @@ export type DoorPointResult = {
  */
 export type DoorRangeQuery = {
     edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    orientation?: 'Door' | 'Skydoor';
     type_ids?: Array<number>;
     restriction_ids?: Array<number>;
     restriction_values?: Array<[
@@ -1796,7 +1796,7 @@ export type DoorRangeResult = {
  */
 export type DoorRecordQuery = {
     edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    orientation?: 'Door' | 'Skydoor';
     type_ids?: Array<number>;
     restriction_ids?: Array<number>;
     restriction_values?: Array<[
@@ -16687,7 +16687,7 @@ export type RecordsListDoorRangesData = {
     };
     path?: never;
     query?: {
-        orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        orientation?: Array<'Door' | 'Skydoor'> | null;
         height?: Array<number> | null;
         depth?: Array<number> | null;
         /**

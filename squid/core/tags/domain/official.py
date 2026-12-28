@@ -22,7 +22,7 @@ from squid.core.errors import ConfigurationError
 from squid.core.tags.domain.models import PatternGroup, RecordOperator, TagSemanticKind, TagValueType
 from squid.core.versions.domain import Edition
 
-TITLE_GRAMMAR_REVISION = 1
+TITLE_GRAMMAR_REVISION = 2
 """Bump when a change to the title rules should rebuild stored titles on the next sync."""
 
 
@@ -32,7 +32,7 @@ class Trait(StrEnum):
     IMPLICIT = "implicit"
     """The default pattern, which titles leave unsaid."""
     TRAPDOOR = "trapdoor"
-    """Makes a door a trapdoor; an explicit trapdoor placement replaces the tag in titles."""
+    """Makes a door a trapdoor. People think of these as a kind of door, so it isn't counted as a restriction."""
     TILEABLE = "tileable"
     """Rules out inferring that a parameterized door is expandable."""
 
@@ -77,8 +77,8 @@ class OfficialTag:
         aliases: Alternate names that resolve to the tag. Staff may add more at runtime.
         is_a: Keys of the broader tags this one is a kind of, in the same family.
         family: The family whose tiers this restriction belongs to.
-        orientation: Replaces a "Door" orientation in titles, as "Hipster" does for a floor
-            hipster door.
+        orientation: Replaces the orientation in titles, as "Hipster" does for a floor hipster
+            door. Only a trapdoor also replaces "Skydoor".
         archived: A retired tag. Its row stays so builds and links keep resolving.
     """
 
@@ -165,6 +165,12 @@ class OfficialTags:
         if missing := set(Expansion) - set(self._expansions):
             msg = f"No official tag declares expansion {sorted(missing)}."
             raise ConfigurationError(msg)
+        trapdoors = [tag for tag in self._tags.values() if tag.has(Trait.TRAPDOOR) and not tag.archived]
+        if len(trapdoors) != 1:
+            msg = "Exactly one current official tag must make a door a trapdoor."
+            raise ConfigurationError(msg)
+        self.trapdoor = trapdoors[0]
+        """The restriction that makes a door a trapdoor."""
 
     def __iter__(self) -> Iterator[OfficialTag]:
         return iter(self._tags.values())

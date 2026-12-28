@@ -56,6 +56,9 @@ def project_submission(
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
     values = answers_from_spec(source)
+    if source.door_type == "Trapdoor":
+        # The door type answer already says it.
+        source = source.with_door_type("Skydoor")
     asked = {field.id for field in manifest.fields_for(category)}
     for_origin = {field.id for field in manifest.fields_for(category) if origin in field.origins}
     answers: dict[str, JSONValue] = {

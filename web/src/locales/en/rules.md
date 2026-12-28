@@ -13,7 +13,7 @@ e.g. **Full Seamless 5x5 Iris Funnel Door**
 - **Full Seamless** is a restriction.
 - **5x5** is the size of the hallway, width by height.
 - **Iris** and **Funnel** are patterns.
-- **Door** is the orientation. It is a Skydoor or Trapdoor instead if it faces up or down.
+- **Door** is the orientation. It is a Skydoor instead if it faces up or down. With the Full Trapdoor restriction it becomes a Trapdoor.
 
 ## Patterns
 

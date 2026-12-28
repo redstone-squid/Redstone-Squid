@@ -342,7 +342,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                 await event.notice(tr(t"records-utility-no-size = Leave size blank for utilities."))
                 return
             shape = PatternShape(ids)
-        elif form.orientation in ("Door", "Trapdoor", "Skydoor", "Entrance"):
+        elif form.orientation in ("Door", "Skydoor", "Entrance"):
             if not all(value.isascii() and value.isdecimal() for value in patterns):
                 await event.notice(tr(t"records-door-pattern-ids = Enter door pattern IDs as whole numbers."))
                 return
@@ -417,7 +417,6 @@ class _LookupForm(ui.forms.Form[AppRequest]):
             ui.forms.ChoiceOption(value, label, value)
             for value, label in (
                 ("Door", tr(t"records-form-door = Door")),
-                ("Trapdoor", tr(t"records-form-trapdoor = Trapdoor")),
                 ("Skydoor", tr(t"records-form-skydoor = Skydoor")),
                 ("Entrance", tr(t"records-form-entrance = Entrance")),
                 ("Utility", tr(t"records-form-utility = Utility")),

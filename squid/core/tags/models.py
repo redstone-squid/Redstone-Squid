@@ -56,6 +56,7 @@ from squid.core.tags.domain import (
     TagValueType,
 )
 from squid.core.tags.domain.models import TagLink
+from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 
 
@@ -272,6 +273,11 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         init=False,
         repr=False,
     )
+
+    @classmethod
+    def trapdoor_id(cls) -> Select[int]:
+        """Select the restriction that makes a door a trapdoor."""
+        return select(cls.id).where(cls.stable_key == OFFICIAL_TAGS.trapdoor.key)
 
     @property
     def is_community(self) -> bool:

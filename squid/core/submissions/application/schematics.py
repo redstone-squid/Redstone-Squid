@@ -65,7 +65,9 @@ class DraftEvidence:
         pattern_keys = {key for key in patterns if isinstance(key, str)} if isinstance(patterns, list) else set()
         for key in sorted(keys):
             tag = OFFICIAL_TAGS.get(key)
-            if tag and (other := tag.conflict(pattern_keys, skydoor=answers.get("door_orientation") == "skydoor")):
+            if tag and (
+                other := tag.conflict(pattern_keys, skydoor=answers.get("door_orientation") in ("skydoor", "trapdoor"))
+            ):
                 conflicts.append((tag.name, other))
         for property_name in ("directional", "locational"):
             negative = OFFICIAL_TAGS.get(f"not_{property_name}")

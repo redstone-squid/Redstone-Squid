@@ -10,6 +10,7 @@ from squid.core.errors import DataIntegrityError
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.timeline_models import RecordCategory
+from squid.core.tags.models import TagDefinition
 
 
 async def category_ids(
@@ -27,11 +28,12 @@ async def category_ids(
     found = {category.identity: category.id for category in rows.scalars()}
     missing = sorted(wanted - found.keys())
     if missing and create:
+        trapdoor = await session.scalar(TagDefinition.trapdoor_id())
         inserted = await session.scalars(
             insert(RecordCategory)
             .on_conflict_do_nothing(constraint="record_categories_identity")
             .returning(RecordCategory),
-            [RecordCategory.values(identity) for identity in missing],
+            [RecordCategory.values(each) | {"trapdoor": trapdoor in each.restriction_ids} for each in missing],
         )
         found.update((category.identity, category.id) for category in inserted)
         if lost := wanted - found.keys():

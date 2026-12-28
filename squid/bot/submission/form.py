@@ -20,7 +20,7 @@ from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimension
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.submission.ui.sections import field_names
 from squid.bot.ui import error_node
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientationLiteral
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorTypeLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
@@ -111,7 +111,7 @@ async def open_submission_form(
     category: BuildCategoryLiteral = "Door",
     name: str | None = None,
     door_size: str | None = None,
-    door_type: DoorOrientationLiteral | None = None,
+    door_type: DoorTypeLiteral | None = None,
     build_size: str | None = None,
     creators: str | None = None,
     versions: str | None = None,
@@ -162,9 +162,6 @@ async def open_submission_form(
                     t"submit-build-size-format = Write it as width x height x depth, such as `5x7x4`.",
                 ),
             )
-    if door_type is not None:
-        assert spec.door is not None
-        spec = replace(spec, details=replace(spec.door, orientation=door_type))
     if patterns is not None:
         spec = replace(spec, patterns=tuple(split_values(patterns)))
     if creators is not None:
@@ -178,6 +175,9 @@ async def open_submission_form(
             component_restrictions=tuple(grouped["component"]),
             miscellaneous_restrictions=tuple(grouped["miscellaneous"]),
         )
+    if door_type is not None:
+        assert spec.door is not None
+        spec = replace(spec, details=replace(spec.door, orientation=door_type))
     if description is not None and (parsed_description := optional_text(description)) is not None:
         spec = replace(spec, description=parsed_description)
 

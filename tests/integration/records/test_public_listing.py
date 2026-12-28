@@ -338,7 +338,8 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
         regular = tag("Regular", TagSemanticKind.PATTERN)
         no_slime = tag("No Slime", TagSemanticKind.RESTRICTION)
         no_observers = tag("No Observers", TagSemanticKind.RESTRICTION)
-        session.add_all([regular, no_slime, no_observers])
+        trapdoor = tag("Full Trapdoor", TagSemanticKind.RESTRICTION)
+        session.add_all([regular, no_slime, no_observers, trapdoor])
         await session.flush()
 
         def door(size: int, orientation: DoorOrientationLiteral, *tags: TagDefinition) -> Door:
@@ -359,7 +360,7 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
         builds = {
             "exact": door(2, "Door", regular, no_slime),
             "superset": door(3, "Door", regular, no_slime, no_observers),
-            "trapdoor": door(4, "Trapdoor", regular, no_slime),
+            "trapdoor": door(4, "Skydoor", regular, no_slime, trapdoor),
         }
         session.add_all(builds.values())
         await session.flush()
@@ -537,7 +538,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 
         def tag(name: str, kind: TagSemanticKind) -> TagDefinition:
             return TagDefinition(
-                stable_key=name.casefold(),
+                stable_key=name.casefold().replace(" ", "_"),
                 display_name=name,
                 authority=TagAuthority.OFFICIAL,
                 semantic_kind=kind,
@@ -548,7 +549,8 @@ async def test_pattern_restriction_showcase_and_creator_filters(
 
         full, funnel = tag("Full", TagSemanticKind.PATTERN), tag("Funnel", TagSemanticKind.PATTERN)
         no_slime, silent = tag("Slimeless", TagSemanticKind.RESTRICTION), tag("Silent", TagSemanticKind.SHOWCASE)
-        session.add_all([full, funnel, no_slime, silent])
+        trapdoor = tag("Full Trapdoor", TagSemanticKind.RESTRICTION)
+        session.add_all([full, funnel, no_slime, silent, trapdoor])
         await session.flush()
 
         def door(size: int, orientation: DoorOrientationLiteral, creator: CreatorAlias, *tags: TagDefinition) -> Door:
@@ -571,7 +573,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         builds = {
             "full": door(2, "Door", alice, full, silent),
             "funnel": door(3, "Door", bob, funnel, no_slime),
-            "trapdoor": door(2, "Trapdoor", bob, full),
+            "trapdoor": door(2, "Skydoor", bob, full, trapdoor),
         }
         builds["trapdoor"].build_credits.append(BuildCredit(position=1, name=alice.name, alias_id=alice.id))
         builds["full"].links.append(BuildLink(url="https://example.com/full.png", media_type="image"))
@@ -613,14 +615,13 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
 
     async def holders(filters: RecordListFilters = smallest) -> list[int]:
-        """The holders of each matching category's smallest record, sorted."""
+        """The builds that hold the smallest record of any matching category, sorted."""
         async with factory() as uow:
             page = await uow.record_queries.list_published_records(filters=filters, page_size=20)
-        return sorted(build_id for record in page.items for build_id in record.result.holder_build_ids)
+        return sorted({build_id for record in page.items for build_id in record.result.holder_build_ids})
 
-    # The funnel door also holds its plain category, since it meets each subset of its restrictions.
-    assert await holders() == sorted([ids["full"], ids["funnel"], ids["funnel"], ids["trapdoor"]])
-    assert await holders(replace(smallest, pattern_slugs=(full.slug,))) == sorted([ids["full"], ids["trapdoor"]])
+    assert await holders() == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
+    assert await holders(replace(smallest, pattern_slugs=(full.slug,))) == [ids["full"], ids["trapdoor"]]
     assert (
         await holders(replace(smallest, pattern_slugs=(full.slug, funnel.slug, "no-such-pattern"))) == await holders()
     )
@@ -630,9 +631,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         [ids["full"], ids["funnel"], ids["trapdoor"]]
     )
     assert await holders(replace(smallest, tag_slugs=(silent.slug,))) == [ids["full"]]
-    assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted(
-        [ids["funnel"], ids["funnel"], ids["trapdoor"]]
-    )
+    assert await holders(replace(smallest, creator_name_ids=(bob.id,))) == sorted([ids["funnel"], ids["trapdoor"]])
     alternatives = replace(smallest, tag_slugs=(silent.slug, "missing"), tag_match=MatchMode.ANY)
     assert await holders(alternatives) == [ids["full"]]
     assert await holders(replace(alternatives, tag_match=MatchMode.ALL)) == []
@@ -645,7 +644,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         ids["full"]
     ]
     exact_funnel = replace(smallest, pattern_slugs=(funnel.slug,), pattern_match=SetMatchMode.EXACT)
-    assert await holders(exact_funnel) == [ids["funnel"], ids["funnel"]]
+    assert await holders(exact_funnel) == [ids["funnel"]]
     assert await holders(replace(exact_funnel, pattern_slugs=(funnel.slug, no_slime.slug))) == []
 
     # A schematic only reviewers can see doesn't count.
@@ -663,7 +662,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
     # Both listings and their opening suggestions narrow to the same 3x3 door.
     bounds = (("volume", 33, None), ("opening_time", None, 10), ("opening_reset_time", 12, 12))
     matching = replace(smallest, measurements=bounds)
-    assert await holders(matching) == [ids["funnel"], ids["funnel"]]
+    assert await holders(matching) == [ids["funnel"]]
     async with factory() as uow:
         approved = frozenset({BuildStatus.APPROVED})
         measured = BuildListFilters(measurements=bounds)
@@ -704,8 +703,9 @@ async def test_pattern_restriction_showcase_and_creator_filters(
             await uow.build_queries.count(statuses=approved, filters=replace(filters, query="orientation:trapdoor"))
             == 1
         )
+        # A trapdoor is a skydoor too.
         assert (
-            await uow.build_queries.count(statuses=approved, filters=replace(filters, query="orientation:skydoor")) == 0
+            await uow.build_queries.count(statuses=approved, filters=replace(filters, query="orientation:skydoor")) == 1
         )
         openings = await uow.build_queries.opening_choices(filters)
         assert any(choice.expression == "2x2" and choice.builds == 1 for choice in openings)
@@ -731,7 +731,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         assert {option.value for option in choices.patterns} == {full.slug, funnel.slug}
         trapdoors = replace(smallest, door_orientations=("Trapdoor",))
         choices = await uow.record_queries.record_category_choices(filters=trapdoors)
-        assert choices.door_orientations == ("Door", "Trapdoor")
+        assert choices.door_orientations == ("Door", "Skydoor", "Trapdoor")
         assert choices.creators == (RecordFilterOption(str(alice.id), "Alice"), RecordFilterOption(str(bob.id), "Bob"))
         assert choices.tags == ()
         # The creator choices ignore the creator filter.

@@ -211,6 +211,10 @@ class RecordQueryRepository(Protocol):
         """Current filter slugs and public links in category order."""
         ...
 
+    async def trapdoor_id(self) -> int | None:
+        """The ID of the restriction that makes a door a trapdoor."""
+        ...
+
     async def refresh_pending(self, kind: BuildKind) -> bool:
         """Whether the kind has queued work that could still change its records."""
         ...

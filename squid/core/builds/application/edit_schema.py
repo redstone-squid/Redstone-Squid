@@ -8,7 +8,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from squid.core.builds.domain import Dimensions, DoorOrientationLiteral, MediaLink, ShowcaseTag
+from squid.core.builds.domain import Dimensions, DoorTypeLiteral, MediaLink, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -47,7 +47,7 @@ class EntranceChanges(_Changes):
 class DoorChanges(EntranceChanges):
     """Changes to a door's opening, timings, orientation and expansion document."""
 
-    orientation: DoorOrientationLiteral | None = None
+    orientation: DoorTypeLiteral | None = None
     parameterization: DoorParameterization | None = None
 
 

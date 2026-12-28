@@ -38,7 +38,7 @@ from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.utils.autocomplete import suggests
-from squid.core.builds.domain import DoorOrientationLiteral
+from squid.core.builds.domain import DoorTypeLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.search.domain import SearchMode, SearchScope
 from squid_i18n import md_tr, tr
@@ -418,7 +418,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         category: BuildCategoryLiteral = "Door",
         name: str | None = None,
         door_size: str | None = None,
-        door_type: DoorOrientationLiteral | None = None,
+        door_type: DoorTypeLiteral | None = None,
         build_size: str | None = None,
         creators: str | None = None,
         versions: str | None = None,

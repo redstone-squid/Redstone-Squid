@@ -48,6 +48,7 @@ from squid.core.builds.application.queries import (
 from squid.core.builds.application.tag_review import UnofficialName
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
+    DOOR_TYPE_NAMES,
     EMPTY_BUILD_FILTERS,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
@@ -65,7 +66,7 @@ from squid.core.builds.domain.credits import NO_ONE_KINDS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing
+from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing, is_trapdoor
 from squid.core.builds.infrastructure.loading import BuildLoader
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
@@ -723,13 +724,14 @@ class PostgresBuildQueries:
         creator_builds = candidates(replace(filters, creator_name_ids=(), unattributed=False))
         credited = select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))
         creators = await self._creator_choices(CreatorAlias.id.in_(filters.creator_name_ids))
-        orientations = await session.scalars(
-            select(NotNullable(Door.orientation))
+        door_types: set[str] = set()
+        for orientation, trapdoor in await session.execute(
+            select(NotNullable(Door.orientation), is_trapdoor())
             .select_from(Door.__table__)
             .distinct()
             .where(Door.orientation.is_not(None), Door.build_id.in_(candidates(replace(filters, door_orientations=()))))
-            .order_by(Door.orientation)
-        )
+        ):
+            door_types |= {orientation, "Trapdoor"} if trapdoor else {orientation}
         directions = set(
             await session.scalars(
                 select(Extender.orientation)
@@ -751,7 +753,7 @@ class PostgresBuildQueries:
             options[TagSemanticKind.SHOWCASE],
             creators,
             bool(await session.scalar(select(credited.exists()))),
-            tuple(orientations),
+            tuple(door_type for door_type in DOOR_TYPE_NAMES if door_type in door_types),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
             tuple(attachments),
         )

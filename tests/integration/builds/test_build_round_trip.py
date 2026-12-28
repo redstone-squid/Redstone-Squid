@@ -180,7 +180,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
             door_width=2,
             door_height=3,
             door_depth=1,
-            orientation="Trapdoor",
+            orientation="Skydoor",
             normal_opening_time=12,
             normal_closing_time=15,
             visible_opening_time=10,
@@ -396,7 +396,7 @@ async def test_source_messages_round_trip(
 async def test_listing_filters_doors_and_entrances_by_opening(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    """An opening expression keeps doors and entrances whose opening matches; trapdoors also match flipped.
+    """An opening expression keeps doors and entrances whose opening matches; skydoors also match flipped.
 
     An unknown opening or another kind never matches.
     """
@@ -407,7 +407,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         "square": (3, 3, None, "Door"),
         "deep": (3, 3, 2, "Door"),
         "wide": (4, 2, 1, "Door"),
-        "trapdoor": (3, 4, 1, "Trapdoor"),
+        "skydoor": (3, 4, 1, "Skydoor"),
         "unknown": (None, None, None, None),
     }
     for name, (width, height, depth, orientation) in openings.items():
@@ -436,17 +436,17 @@ async def test_listing_filters_doors_and_entrances_by_opening(
     assert await listed("3x3", (BuildCategory.DOOR,)) == {"square", "deep"}
     assert await listed("3x3x1") == {"square", "entrance"}
     assert await listed("any x any x 2+") == {"deep"}
-    assert await listed("wide") == {"wide", "trapdoor"}
-    assert await listed("tall") == {"trapdoor"}
-    assert await listed("4x3") == {"trapdoor"}
-    assert await listed("nx(n-1)") == {"trapdoor"}
+    assert await listed("wide") == {"wide", "skydoor"}
+    assert await listed("tall") == {"skydoor"}
+    assert await listed("4x3") == {"skydoor"}
+    assert await listed("nx(n-1)") == {"skydoor"}
     assert await listed("2n x n") == {"wide"}
     assert await listed("nxn, n>=4") == set()
-    assert await listed("3+x3+") == {"square", "deep", "trapdoor", "entrance"}
+    assert await listed("3+x3+") == {"square", "deep", "skydoor", "entrance"}
 
     async with repository() as uow:
         choices = await uow.build_queries.opening_choices(BuildListFilters())
-    # The trapdoor's 3x4 is also 4x3, so it counts toward wide as well.
+    # The skydoor's 3x4 is also 4x3, so it counts toward wide as well.
     assert choices == (
         OpeningChoice("3x3", 3),
         OpeningChoice("nxn", 3),
@@ -496,7 +496,7 @@ def _build_values(draw: st.DrawFn) -> tuple[BuildCategory, dict[str, object]]:
     if category is BuildCategory.DOOR:
         values["door_width"] = draw(st.integers(min_value=1, max_value=10))
         values["door_height"] = draw(st.integers(min_value=1, max_value=10))
-        values["orientation"] = draw(st.sampled_from(["Door", "Skydoor", "Trapdoor"]))
+        values["orientation"] = draw(st.sampled_from(["Door", "Skydoor"]))
         values["patterns"] = draw(st.lists(st.sampled_from(list(KNOWN_PATTERNS)), max_size=2, unique=True))
         values["normal_opening_time"] = draw(st.none() | st.integers(min_value=0, max_value=10_000))
     elif category is BuildCategory.EXTENDER:

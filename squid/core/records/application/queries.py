@@ -364,7 +364,7 @@ async def _category_search(
     uow: PublicRecordUnitOfWork, identity: CategoryIdentity
 ) -> tuple[CategorySearch | None, tuple[TagLink, ...]]:
     slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
-    return identity.search(slugs), links
+    return identity.search(slugs, trapdoor_id=await uow.record_queries.trapdoor_id()), links
 
 
 async def _series_spans(

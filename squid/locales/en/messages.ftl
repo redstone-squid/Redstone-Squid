@@ -1960,8 +1960,6 @@ catalogue-search-muted = Saved. Turn on alerts in { $notifications }.
 
 catalogue-term-bedrock = Bedrock
 
-catalogue-term-ceiling-trapdoor = Ceiling Trapdoor
-
 catalogue-term-clean = Clean
 
 catalogue-term-contained = Contained
@@ -1973,8 +1971,6 @@ catalogue-term-contained-slime = Contained Slime
 catalogue-term-door-unspecified = Door*
 
 catalogue-term-downward = Downward
-
-catalogue-term-floor-trapdoor = Floor Trapdoor
 
 catalogue-term-full-checkerboard = Full Checkerboard
 
@@ -2035,8 +2031,6 @@ catalogue-term-vertical-bar = Vertical Bar
 catalogue-term-vertical-glass-stripe = Vertical Glass Stripe
 
 catalogue-term-vertical-pitch = Vertical Pitch
-
-catalogue-term-wall-trapdoor = Wall Trapdoor
 
 catalogue-term-weatherproof = Weatherproof
 
@@ -4883,8 +4877,6 @@ records-form-entrance = Entrance
 records-form-horizontal = Horizontal extender
 
 records-form-skydoor = Skydoor
-
-records-form-trapdoor = Trapdoor
 
 records-form-upward = Upward extender
 

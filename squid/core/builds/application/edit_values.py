@@ -120,7 +120,11 @@ class BuildState:
             raise ValidationError(str(error)) from error
         # Untouched fields keep their values, which JSON does not carry whole, such as the
         # identities of stored credits.
-        spec = replace(self.spec, **{name: getattr(decoded, name) for name in changes if hasattr(decoded, name)})
+        fields = {name: getattr(decoded, name) for name in changes if hasattr(decoded, name)}
+        if decoded.has_trapdoor_restriction and not self.spec.has_trapdoor_restriction:
+            # Making the door a trapdoor adds its restriction.
+            fields["wiring_placement_restrictions"] = decoded.wiring_placement_restrictions
+        spec = replace(self.spec, **fields)
         if any(not MediaLink.is_web_url(link.url) for link in spec.links if link not in self.spec.links):
             # The form checks only the kinds of link it can edit.
             message = "Each link needs a web URL."

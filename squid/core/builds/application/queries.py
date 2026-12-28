@@ -16,7 +16,7 @@ from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildLi
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.builds.domain.models import (
     AttachmentKind,
-    DoorOrientationLiteral,
+    DoorTypeLiteral,
     EditAccess,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
@@ -122,7 +122,7 @@ class BuildTagChoices:
     """The creators the filters name. There are too many to list the rest; see `BuildQueries.creator_choices`."""
     has_creators: bool = False
     """Whether a build the other filters leave credits anyone."""
-    door_orientations: tuple[DoorOrientationLiteral, ...] = ()
+    door_orientations: tuple[DoorTypeLiteral, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     attachments: tuple[AttachmentKind, ...] = ()
     """Media that some matching build has beside the media already required."""

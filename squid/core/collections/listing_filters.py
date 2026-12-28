@@ -10,7 +10,7 @@ from squid.core.builds.domain.models import (
     AttachmentKind,
     BuildCategory,
     BuildListFilters,
-    DoorOrientationLiteral,
+    DoorTypeLiteral,
     ExtenderDirectionLiteral,
 )
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
@@ -61,7 +61,7 @@ class _ListingFilter(BaseModel, ABC):
     kind: BuildKind | None = None
     """Null lists every kind."""
     opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
-    door_orientation: DoorOrientationLiteral | None = None
+    door_orientation: DoorTypeLiteral | None = None
     extender_direction: ExtenderDirectionLiteral | None = None
     patterns: Slugs = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY

@@ -49,7 +49,7 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
         switch = start + timedelta(days=1)
         versions[0].released_at = Instant(switch)
         original = ReleasePeriod(
-            category=CategoryIdentity(DoorShape("2x3", "Trapdoor")),
+            category=CategoryIdentity(DoorShape("2x3", "Skydoor")),
             criterion=RecordCriterion.SMALLEST,
             held_from=start,
             held_until=switch,

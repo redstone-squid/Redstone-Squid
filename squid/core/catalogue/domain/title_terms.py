@@ -26,10 +26,8 @@ TITLE_TERMS = {
         "variable": tr(t"catalogue-term-variable = Variable"),
     },
     "orientation": {
-        "ceiling trapdoor": tr(t"catalogue-term-ceiling-trapdoor = Ceiling Trapdoor"),
         "door*": tr(t"catalogue-term-door-unspecified = Door*"),
         "downward": tr(t"catalogue-term-downward = Downward"),
-        "floor trapdoor": tr(t"catalogue-term-floor-trapdoor = Floor Trapdoor"),
         "horizontal": tr(t"catalogue-term-horizontal = Horizontal"),
         "hipster": tr(t"catalogue-term-hipster = Hipster"),
         "semi hipster": tr(t"catalogue-term-semi-hipster = Semi Hipster"),
@@ -37,7 +35,6 @@ TITLE_TERMS = {
         "trapdoor": tr(t"catalogue-term-trapdoor = Trapdoor"),
         "unknown direction": tr(t"catalogue-term-unknown-direction = Unknown Direction"),
         "upward": tr(t"catalogue-term-upward = Upward"),
-        "wall trapdoor": tr(t"catalogue-term-wall-trapdoor = Wall Trapdoor"),
     },
     "wiring": {
         "full deluxe": tr(t"catalogue-term-full-deluxe = Full Deluxe"),
