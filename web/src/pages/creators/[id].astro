@@ -63,6 +63,7 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
         moreOpen={readPreference(Astro, "filters_more") === "1"}
         openingError={page.builds.openingError}
         creatorFilter={false}
+        apiBaseUrl={Astro.locals.config.apiBaseUrl}
       />
     )}
   </CreatorProfile>

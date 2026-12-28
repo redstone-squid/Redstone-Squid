@@ -15,6 +15,7 @@
    * An `active` pill is highlighted, and `clearHref` adds a link that removes the filter. A
    * `muted` pill has nothing to offer right now; it still opens, so its panel can say why. A
    * `folded` pill shows only while a `FilterMore` beside it is open, or while it is active.
+   * `onopen` runs when the panel opens, or on hydration if it already is, to load long lists.
    */
   type Props = {
     label: string;
@@ -30,6 +31,7 @@
     folded?: boolean;
     /** Drawn as the last choice of a `SegmentedControl`, whose other choices replace it. */
     segment?: boolean;
+    onopen?: () => void;
     children: Snippet;
   };
   let {
@@ -42,6 +44,7 @@
     wide = false,
     folded = false,
     segment = false,
+    onopen,
     children,
   }: Props = $props();
   const id = $props.id();
@@ -86,6 +89,12 @@
     popover="auto"
     role="dialog"
     aria-label={label}
+    ontoggle={(event) => {
+      if (event.newState === "open") onopen?.();
+    }}
+    {@attach (panel: HTMLElement) => {
+      if (panel.matches(":popover-open")) onopen?.();
+    }}
     class={cn(
       floatingPanelClass,
       "dropdown-start max-h-[80vh] overflow-auto p-panel not-open:opacity-0",

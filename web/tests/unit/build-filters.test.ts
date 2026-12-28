@@ -8,7 +8,9 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
   const url = new URL("https://catalogue.test/builds?kind=door&opening=3x3&tag=zero-tick&page=2");
   render(BuildFilters, {
     url,
+    apiBaseUrl: "https://api.test",
     choices: {
+      anyCreators: false,
       patterns: [],
       restrictions: [],
       tags: [{ value: "zero-tick", name: "Zero tick", builds: 1, restriction_type: null }],
@@ -42,7 +44,9 @@ it("shows every filter an extender category link sets, each removable", () => {
   });
   render(BuildFilters, {
     url: new URL(href, "https://catalogue.test"),
+    apiBaseUrl: "https://api.test",
     choices: {
+      anyCreators: false,
       patterns: [{ value: "regular", name: "Regular", builds: 1, restriction_type: null }],
       restrictions: [
         { value: "no-slime", name: "No slime", builds: 1, restriction_type: "component" },

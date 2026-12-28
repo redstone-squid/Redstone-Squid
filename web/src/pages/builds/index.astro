@@ -43,6 +43,7 @@ if (lastPage !== null) Astro.response.status = 404;
       {openings}
       moreOpen={readPreference(Astro, "filters_more") === "1"}
       {openingError}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
     />
   </BuildsPage>
 </CatalogueLayout>

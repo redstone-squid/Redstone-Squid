@@ -70,6 +70,11 @@
     filtered: boolean;
     builds?: boolean;
     creatorFilter?: boolean;
+    /**
+     * Set when the creators load once their panel opens, by calling `load`. Until then
+     * `choices.creators` has only the chosen ones, and `any` tells whether there are more.
+     */
+    creatorList?: { any: boolean; pending: boolean; failed: boolean; load: () => void };
     /** Whether the secondary filters start unfolded, as the visitor last left them. */
     moreOpen?: boolean;
     /** Shown between the search and the filters. */
@@ -90,6 +95,7 @@
     filtered,
     builds = false,
     creatorFilter = true,
+    creatorList,
     moreOpen = false,
     criterion,
     popular,
@@ -100,7 +106,7 @@
   const form = (fields: Parameters<typeof nav.form>[0]) => nav.form(fields, { page: null });
   type Filter = Pick<
     ComponentProps<typeof FilterButton>,
-    "label" | "value" | "active" | "muted" | "folded"
+    "label" | "value" | "active" | "muted" | "folded" | "onopen"
   > & {
     fields: Parameters<typeof form>[0];
     /** The pill's text, when its row already names the filter. */
@@ -228,7 +234,6 @@
       { unknown: unknownCreator },
     ),
   );
-  const status = $derived(failed ? m.recordsFilterFailed() : m.recordsFilterLoading());
   const search = (label: string) => ({
     label,
     empty: m.recordsFilterNoChoices(),
@@ -249,7 +254,7 @@
     direction: !pending && choices.extender_directions.length === 0,
     pattern: exhausted(choices.patterns),
     restrictions: exhausted(choices.restrictions),
-    creator: exhausted(choices.creators),
+    creator: creatorList ? !creatorList.any : exhausted(choices.creators),
     tags: exhausted(choices.tags),
     media: !pending && choices.attachments.length === 0,
   });
@@ -326,9 +331,11 @@
   </FilterButton>
 {/snippet}
 
-{#snippet note(empty: boolean)}
-  {#if pending}
-    <Text size="sm" tone="muted">{status}</Text>
+{#snippet note(empty: boolean, load = { pending, failed })}
+  {#if load.pending}
+    <Text size="sm" tone="muted"
+      >{load.failed ? m.recordsFilterFailed() : m.recordsFilterLoading()}</Text
+    >
   {:else if empty}
     <Text size="sm" tone="muted">{m.recordsFilterNoneLeft()}</Text>
   {/if}
@@ -434,7 +441,7 @@
     value={filters.creators}
     search={search(m.recordsFilterSearchCreators())}
   />
-  {@render note(empty.creator)}
+  {@render note(empty.creator, creatorList)}
 {/snippet}
 
 {#snippet tagFields()}
@@ -521,6 +528,7 @@
         }),
         active: filters.creators.length > 0,
         muted: empty.creator,
+        onopen: creatorList?.load,
       },
       creatorFields,
     )}

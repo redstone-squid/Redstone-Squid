@@ -65,6 +65,7 @@ const url = new URL(page.canonicalPath + Astro.url.search, Astro.url);
       moreOpen={readPreference(Astro, "filters_more") === "1"}
       openingError={page.builds.openingError}
       creatorFilter={false}
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
     />
   </CreditedName>
 </CatalogueLayout>

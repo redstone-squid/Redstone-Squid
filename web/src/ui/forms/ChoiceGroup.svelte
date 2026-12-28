@@ -40,7 +40,7 @@
     required?: boolean;
     clearLabel?: string;
     disabled?: boolean;
-    /** `focusOnOpen` puts focus in the search box when its popover opens. */
+    /** `focusOnOpen` puts focus in the search box when its popover opens or its options load. */
     search?: { label: string; empty: string; focusOnOpen?: boolean };
     onchange?: (value: string | string[]) => void;
     add?: { label: string; name: string; maxlength?: number; submit?: string };
@@ -95,6 +95,13 @@
       [],
     ),
   );
+
+  // Browsers apply `autofocus` as a popover opens, before options that load on opening arrive.
+  function focusLoaded(input: HTMLInputElement): void {
+    if (search?.focusOnOpen !== true) return;
+    const popup = input.closest("[popover]");
+    if (popup?.matches(":popover-open") && !popup.contains(document.activeElement)) input.focus();
+  }
 
   function pickFirst(event: KeyboardEvent): void {
     if (event.key !== "Enter" || isComposing(event)) return;
@@ -203,6 +210,7 @@
       <input
         type="search"
         autofocus={search?.focusOnOpen}
+        {@attach focusLoaded}
         bind:value={query}
         aria-label={search?.label}
         placeholder={search?.label}
