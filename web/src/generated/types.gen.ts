@@ -1763,6 +1763,13 @@ export type DoorMeasurements = {
 };
 
 /**
+ * DoorNeed
+ *
+ * A fact a door lacks. Those that keep it out of the most records come first.
+ */
+export type DoorNeed = 'tile' | 'opening' | 'volume' | 'limits';
+
+/**
  * DoorOpeningSize
  */
 export type DoorOpeningSize = {
@@ -5391,6 +5398,7 @@ export type ReviewItem = {
     subject_id: string;
     description?: string | null;
     build?: PublicBuildSummary | null;
+    needs?: Array<DoorNeed>;
 };
 
 /**

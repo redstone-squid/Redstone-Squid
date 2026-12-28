@@ -292,7 +292,7 @@ async def list_items(
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
 ) -> Page[ReviewItem]:
-    """Page the queue's pending decisions oldest first."""
+    """Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most."""
     caller.require_account_id()
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:

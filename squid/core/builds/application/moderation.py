@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from squid.core.actors import Actor
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_needs import DoorNeed
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
 from squid.core.conversations.application import ConversationRepository
@@ -16,7 +17,7 @@ from squid.core.conversations.domain import EntryKind, EventKind, NewEntry, Subj
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.i18n import tr
-from squid.core.pagination import Page, PageSelector
+from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
@@ -53,6 +54,12 @@ class Inbox:
     offset: int
 
 
+@dataclass(frozen=True, slots=True)
+class DoorNeeds:
+    build_id: int
+    needs: tuple[DoorNeed, ...]
+
+
 class IssueSource(BaseModel):
     link: str
     content: str | None
@@ -62,6 +69,7 @@ class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
+    async def door_needs(self) -> list[DoorNeeds]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
@@ -109,6 +117,13 @@ class BuildModeration:
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return await uow.moderation.issues(selector, page_size)
+
+    async def door_needs(self, selector: PageSelector, page_size: int) -> Page[DoorNeeds]:
+        """Page published expandable and tileable doors that lack facts records need, worst first."""
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            doors = await uow.moderation.door_needs()
+        return offset_page(doors, offset=selector.offset, page_size=page_size)
 
     async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource]]:
         """Return the one-based queue position and server sources in submission order."""

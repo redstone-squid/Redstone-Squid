@@ -13,6 +13,7 @@ from squid.core.builds.application import BuildCompatibilityService, BuildQueryS
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
 from squid.core.builds.application.tag_review import TagReview
+from squid.core.builds.domain.door_needs import DoorNeed
 from squid.core.builds.history import HistoryActor
 from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
@@ -50,11 +51,13 @@ class ReviewQueue(ABC):
     read: PermissionNode
     submit: PermissionNode | None = None
     submit_path: str | None = None
+    backlog: bool = False
+    """Whether nobody is waiting on it, so it stays out of the number of reviews due."""
 
     @property
     def history_path(self) -> str | None:
         match self.key:
-            case "attention":
+            case "attention" | "sizes":
                 return None
             case "builds":
                 return "/v1/vote-sessions?status=closed&sort=decided"
@@ -82,6 +85,8 @@ class ReviewItem:
     subject_id: str
     description: str | None = None
     build: PublicBuildSummary | None = None
+    needs: tuple[DoorNeed, ...] = ()
+    """What the build lacks before it can hold records, most important first."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -135,7 +140,7 @@ class ReviewHistory:
     async def page(
         self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, waiting: bool, item: int | None
     ) -> Page[ReviewRecord]:
-        if queue.key in {"attention", "builds", "corrections"} or (waiting and queue.key != "cases"):
+        if queue.key in {"attention", "builds", "corrections", "sizes"} or (waiting and queue.key != "cases"):
             raise NotFoundError
         await self.permissions.require(self.actor, queue.read)
         viewer = private_build_submitter(self.actor)
@@ -296,6 +301,22 @@ class CatalogueIssues(ReviewQueue):
         return page.with_items(ReviewItem(str(key), "build", str(key)) for key in page.items)
 
 
+class DoorSizeQueue(ReviewQueue):
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        doors = await sources.build_moderation.door_needs(selector, page_size)
+        summaries = {
+            summary.id: summary
+            for summary in await sources.build_queries.get_summaries([door.build_id for door in doors.items])
+        }
+        return doors.with_items(
+            ReviewItem(
+                str(door.build_id), "build", str(door.build_id), build=summaries.get(door.build_id), needs=door.needs
+            )
+            for door in doors.items
+        )
+
+
 REVIEW_QUEUES = (
     CatalogueIssues("issues", "/v1/review-queues/issues/items", BUILD_SUBMISSION_EDIT),
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
@@ -308,6 +329,7 @@ REVIEW_QUEUES = (
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"
     ),
     CreditClaimQueue("claims", "/v1/claims?sort=oldest", ACCOUNT_CLAIM_LIST),
+    DoorSizeQueue("sizes", "/v1/review-queues/sizes/items", BUILD_SUBMISSION_EDIT, backlog=True),
 )
 
 

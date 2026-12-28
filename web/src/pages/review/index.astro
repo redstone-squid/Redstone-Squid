@@ -6,7 +6,8 @@ import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
 import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
-import { reviewRoute, type ReviewTab } from "@/navigation/review";
+import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
+import { hasReviewHistory, reviewRoute, type ReviewTab } from "@/navigation/review";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
@@ -41,6 +42,7 @@ const tabs: Record<ReviewTab, { label: () => string; description?: () => string 
   versions: { label: m.reviewTabVersions, description: m.reviewVersionsDescription },
   tags: { label: m.reviewTabTags, description: m.reviewTagsDescription },
   claims: { label: m.reviewTabClaims, description: m.reviewClaimsDescription },
+  sizes: { label: m.reviewTabSizes, description: m.reviewSizesDescription },
 };
 const description = page.history ? undefined : tabs[tab].description?.();
 const views = [
@@ -113,7 +115,7 @@ const title = m.submissionReviewQueue();
       }))}
     />
     <Layout pattern="stack" gap="lg" data-list={listing.tab === "builds" ? "" : undefined}>
-      {tab !== "attention" && <SegmentedControl label={m.reviewView()} items={views} />}
+      {hasReviewHistory(tab) && <SegmentedControl label={m.reviewView()} items={views} />}
       {description && <p>{description}</p>}
       {!page.history && tab === "builds" && (
         <SegmentedControl
@@ -193,6 +195,8 @@ const title = m.submissionReviewQueue();
         <CaseList items={listing.items} {label} />
       ) : listing.tab === "versions" ? (
         <VersionResultList items={listing.items} {label} />
+      ) : listing.tab === "sizes" ? (
+        <DoorNeedList items={listing.items} {label} />
       ) : listing.tab === "tags" ? (
         <TagNameList
           client:load

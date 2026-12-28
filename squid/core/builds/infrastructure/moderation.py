@@ -1,17 +1,19 @@
 """Read the build review queues and copy credits without reassigning ownership."""
 
+import asyncio
 from collections.abc import Callable
 
-from sqlalchemy import BigInteger, func, insert, or_, select, update
+from sqlalchemy import BigInteger, NotNullable, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from whenever import Instant
 
-from squid.core.builds.application.moderation import PAGE_SIZE, Inbox, Queue, ReviewItem
+from squid.core.builds.application.moderation import PAGE_SIZE, DoorNeeds, Inbox, Queue, ReviewItem
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.door_needs import DoorNeed
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
-from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage
+from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage, Door
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.media.models import BuildImageMirror
 from squid.core.messages.models import Message
@@ -49,6 +51,27 @@ class PostgresModeration:
             .where(_ISSUE, Build.id <= build_id)
             .having(func.max(Build.id) == build_id)
         )
+
+    async def door_needs(self) -> list[DoorNeeds]:
+        """Published doors of more than one size that lack something, by what they lack and then by ID."""
+        rows = (
+            await self._session().execute(
+                select(Door.id, NotNullable(Door.scaling)).where(
+                    Door.submission_status == BuildStatus.APPROVED, Door.scaling.is_not(None)
+                )
+            )
+        ).all()
+
+        def lacking() -> list[DoorNeeds]:
+            doors = (DoorNeeds(build_id, DoorNeed.of(scaling)) for build_id, scaling in rows)
+            order = list(DoorNeed)
+            return sorted(
+                (door for door in doors if door.needs),
+                key=lambda door: ([order.index(need) for need in door.needs], door.build_id),
+            )
+
+        # The first look at every door's formulas can take a second.
+        return await asyncio.to_thread(lacking)
 
     async def source_contents(self, build_id: int) -> dict[int, str | None]:
         rows = await self._session().execute(

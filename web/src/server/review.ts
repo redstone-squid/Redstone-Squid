@@ -1,7 +1,13 @@
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import type { Client } from "@/generated/client";
-import { readReviewState, REVIEW_TABS, reviewRoute, type ReviewTab } from "@/navigation/review";
+import {
+  hasReviewHistory,
+  readReviewState,
+  REVIEW_TABS,
+  reviewRoute,
+  type ReviewTab,
+} from "@/navigation/review";
 import {
   catalogueIssue,
   catalogueReportList,
@@ -53,6 +59,7 @@ type Items = {
   versions: ReviewItem;
   tags: ReviewedNameView;
   claims: CreditClaimReview;
+  sizes: ReviewItem;
 };
 type Page<T> = {
   items: T[];
@@ -93,7 +100,7 @@ export async function loadReviewQueue(context: Context) {
 
   if (
     history &&
-    (tab === "attention" ||
+    (!hasReviewHistory(tab) ||
       (status === "waiting" && tab !== "cases") ||
       (status !== "waiting" && status !== "history" && tab !== "tags"))
   )
@@ -285,6 +292,7 @@ async function loadListing(
       };
     }
     case "cases":
+    case "sizes":
     case "versions": {
       return {
         tab,

@@ -847,6 +847,7 @@ function session(request: Request): SessionSnapshot {
               versions: 1,
               tags: 1,
               claims: 1,
+              sizes: 1,
             }
           : null,
     },
@@ -2011,6 +2012,20 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           subject: "submission",
           subject_id: "00000000-0000-4000-8000-000000000031",
           description: "build",
+        },
+      ] satisfies ReviewItem[]);
+    }
+    case "/v1/review-queues/sizes/items": {
+      const [build] = openingRecord(7, 70).holders;
+      const scaling =
+        build?.scaling?.kind === "expandable" ? { ...build.scaling, at: null, volume: null } : null;
+      return page([
+        {
+          build: build === undefined ? null : { ...build, scaling },
+          id: "1",
+          subject: "build",
+          subject_id: "1",
+          needs: ["volume", "limits"],
         },
       ] satisfies ReviewItem[]);
     }

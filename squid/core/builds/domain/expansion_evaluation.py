@@ -150,6 +150,16 @@ class NormalizedExpansion:
             return cls(source, (), (ExpansionDiagnostic("branches", "missing", "No configurations supplied."),))
         return cls(source, tuple(_normalize_branch(parser, branch, i) for i, branch in enumerate(source.branches)))
 
+    @property
+    def limits_known(self) -> bool:
+        """Whether every parameter says which values it takes, from first to last."""
+        return all(
+            parameter.minimum is not None
+            and parameter.maximum_kind != "unknown"
+            and _settled_parameter(parameter).maximum == parameter.maximum
+            for parameter in self.source.parameters
+        )
+
     def proves_unbounded_opening(self) -> bool:
         """Recognize unbounded growth from a stated axis or an affine opening branch."""
         basic = ExpandableSize.from_expansion(self.source)

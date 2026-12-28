@@ -3296,7 +3296,7 @@ export const catalogueIssueFile = <ThrowOnError extends boolean = false>(options
 /**
  * ListItems
  *
- * Page the queue's pending decisions oldest first.
+ * Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.
  */
 export const reviewQueueItems = <ThrowOnError extends boolean = false>(options: Options<ReviewQueueItemsData, ThrowOnError>): RequestResult<ReviewQueueItemsResponses, ReviewQueueItemsErrors, ThrowOnError> => (options.client ?? client).get<ReviewQueueItemsResponses, ReviewQueueItemsErrors, ThrowOnError>({
     security: [{

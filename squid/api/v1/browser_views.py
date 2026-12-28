@@ -37,7 +37,7 @@ from squid.core.records.application.doors.any_opening import OpeningRecordDetail
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail, RecordViewer
-from squid.core.review_queues import pending_counts
+from squid.core.review_queues import REVIEW_QUEUES, pending_counts
 from squid.core.submissions.application.reviews import SubmissionDetail
 from squid.core.tags.domain import PatternGroup, RecordOperator, TagAuthority, TagSemanticKind, TagValueType
 from squid.core.tags.illustrations import PatternIllustration
@@ -190,7 +190,8 @@ class BrowserViews:
             )
         user, counts, permissions = await self.application.viewer_queries.session()
         queues = await pending_counts(self.application, self.caller.context().effective)
-        counts = replace(counts, review_queue=sum(queues.values()) if queues else None, review_queues=queues or None)
+        due = sum(queues.get(queue.key, 0) for queue in REVIEW_QUEUES if not queue.backlog)
+        counts = replace(counts, review_queue=due if queues else None, review_queues=queues or None)
         defaults = tuple(saved for saved in await self.application.saved_filters.list() if saved.is_default)
         return SessionSnapshot(
             user, permissions, counts, self.caller.browser_signed_in_at, baseline_search_option(), defaults

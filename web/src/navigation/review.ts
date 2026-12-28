@@ -12,8 +12,13 @@ export const REVIEW_TABS = [
   "versions",
   "tags",
   "claims",
+  // A long backlog, so it never opens first while a decision waits.
+  "sizes",
 ] as const;
 export type ReviewTab = (typeof REVIEW_TABS)[number];
+
+/** Work lists whose items leave once fixed, with no decisions to look back on. */
+export const hasReviewHistory = (tab: ReviewTab) => tab !== "attention" && tab !== "sizes";
 
 export const reviewRoute = defineRoute("/review", {
   tab: oneOf(REVIEW_TABS),

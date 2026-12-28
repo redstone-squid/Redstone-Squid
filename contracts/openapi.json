@@ -46772,7 +46772,7 @@
           "catalogue"
         ],
         "summary": "ListItems",
-        "description": "Page the queue's pending decisions oldest first.",
+        "description": "Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.",
         "operationId": "review_queue_items",
         "parameters": [
           {
@@ -76087,6 +76087,17 @@
         "required": [],
         "title": "DoorMeasurements"
       },
+      "DoorNeed": {
+        "type": "string",
+        "enum": [
+          "tile",
+          "opening",
+          "volume",
+          "limits"
+        ],
+        "title": "DoorNeed",
+        "description": "A fact a door lacks. Those that keep it out of the most records come first."
+      },
       "DoorOpeningSize": {
         "properties": {
           "width": {
@@ -89605,6 +89616,13 @@
                 "type": "null"
               }
             ]
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/DoorNeed"
+            },
+            "type": "array",
+            "default": []
           }
         },
         "type": "object",

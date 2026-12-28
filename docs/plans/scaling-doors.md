@@ -109,6 +109,8 @@ Done. A door of more than one size is never shown by its example's measurements.
   use the filter's one opening; without one, expandable doors sort last. A door's openings
   and a filter's are both grids, so `wide` or `100+x90+` is answered by their overlap, not a search.
   Only doors with an extra condition, or two parameters on one side, have their smallest openings tried.
+- The "Door sizes" tab in `/review` lists doors that lack a tile, a usable opening formula, a volume or
+  their size limits, in that order. It stays out of the count of reviews due.
 - Discord build cards follow the same order: supported openings, formulas, then the example.
 
 ## Order
