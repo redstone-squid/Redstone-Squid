@@ -35,7 +35,13 @@ pytestmark = pytest.mark.asyncio
 
 _TABLES = [
     Base.metadata.tables[name]
-    for name in ("search_documents", "search_values", "search_terms", "search_embedding_queue")
+    for name in (
+        "search_documents",
+        "search_document_contents",
+        "search_values",
+        "search_terms",
+        "search_embedding_queue",
+    )
 ]
 
 

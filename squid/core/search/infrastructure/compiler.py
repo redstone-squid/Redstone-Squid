@@ -37,7 +37,7 @@ from squid.core.search.domain import (
 )
 from squid.core.search.domain.query import ScalarValue, TypedValue, has_holder_clauses, typed_comparisons
 from squid.core.search.domain.text import TermExpansion, is_cjk, normalize_text
-from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 from squid.core.tags.models import TagAssignment, TagDefinition, TagRelation
 
 _EXACT = TermExpansion()
@@ -307,20 +307,23 @@ def _values(storage: str, *conditions: ColumnElement[bool]) -> Select[int]:
 def restriction_names() -> Subquery:
     """The indexed spelling and aliases of each approved, official restriction."""
     tag = aliased(SearchDocument)
+    content = aliased(SearchDocumentContent)
     name = aliased(SearchValue)
     return (
         select(
-            sql_cast(tag.document_data["tag_id"].astext, Numeric).label("tag_id"),
+            sql_cast(content.document_data["tag_id"].astext, Numeric).label("tag_id"),
             name.text_value,
             name.normalized_text,
             name.unit_sequence,
             name.locale,
         )
+        .select_from(tag)
+        .join(content, content.document_id == tag.id)
         .join(name, name.document_id == tag.id)
         .where(
             tag.resource_kind == "metadata",
-            tag.document_data["authority"].astext == "official",
-            tag.document_data["semantic_kind"].astext == "restriction",
+            content.document_data["authority"].astext == "official",
+            content.document_data["semantic_kind"].astext == "restriction",
             name.field_name == "restriction",
         )
         .subquery()

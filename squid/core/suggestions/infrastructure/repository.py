@@ -40,7 +40,7 @@ from squid.core.search.domain.text import close_distance
 from squid.core.search.infrastructure.compiler import restriction_names
 from squid.core.search.infrastructure.repository import visible_documents
 from squid.core.search.infrastructure.vocabulary import title_matches
-from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 from squid.core.suggestions.application.queries import AccountEntry, DocumentEntry, TagEntry
 from squid.core.tags.domain import TagValueType
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
@@ -193,17 +193,21 @@ class PostgresSuggestionRepository:
         is optional; the caller must supply it when a source excludes private builds.
         """
         label = (
-            func.coalesce(SearchDocument.document_data["inline_name"].as_string(), SearchDocument.title)
+            func.coalesce(SearchDocumentContent.document_data["inline_name"].as_string(), SearchDocumentContent.title)
             if resource_kind == "record"
-            else SearchDocument.title
+            else SearchDocumentContent.title
         )
-        statement = select(
-            SearchDocument.source_key,
-            label.label("title"),
-            SearchDocument.document_data["title_parts"].label("parts"),
-            SearchDocument.document_data["given_name"].as_string().label("subtitle"),
-            SearchDocument.status,
-        ).where(SearchDocument.resource_kind == resource_kind)
+        statement = (
+            select(
+                SearchDocument.source_key,
+                label.label("title"),
+                SearchDocumentContent.document_data["title_parts"].label("parts"),
+                SearchDocumentContent.document_data["given_name"].as_string().label("subtitle"),
+                SearchDocument.status,
+            )
+            .join(SearchDocument.content)
+            .where(SearchDocument.resource_kind == resource_kind)
+        )
         if statuses is not None:
             statement = statement.where(SearchDocument.status.in_(tuple(statuses)))
         terms = query.strip()
@@ -220,7 +224,7 @@ class PostgresSuggestionRepository:
         else:
             # No query yet: offer what changed most recently, which is what a moderator working a
             # queue or a submitter revisiting their build is looking for.
-            statement = statement.order_by(SearchDocument.refreshed_at.desc())
+            statement = statement.order_by(SearchDocumentContent.refreshed_at.desc())
         session = self._active_session()
         rows = (await session.execute(statement.limit(limit))).all()
         return [

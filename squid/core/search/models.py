@@ -19,7 +19,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from whenever import Instant
 
 from squid.config import EMBEDDING_DIMENSION
@@ -29,11 +29,12 @@ from squid.core.persistence.types import InstantUTC
 
 
 class SearchDocument(Base, kw_only=True):
-    """A searchable resource: what one search result shows, and the vector that finds it.
+    """A searchable resource, holding only what matching, ranking and ordering read.
 
-    Display columns and `document_data` render the hit. Every searchable fact is
-    a SearchValue row; `search_vector` and `heading_terms` are derived from those
-    rows when the document is written, for fast recall and ranking.
+    Common words match most of the catalogue, so a search can scan every row. What a result
+    shows is in SearchDocumentContent to keep these rows small. Every searchable fact is a
+    SearchValue row; `search_vector` and `heading_terms` are derived from those rows when
+    the document is written, for fast recall and ranking.
     """
 
     __tablename__ = "search_documents"
@@ -42,21 +43,11 @@ class SearchDocument(Base, kw_only=True):
         Index("search_documents_search_vector_idx", "search_vector", postgresql_using="gin"),
         Index("search_documents_scope_idx", "resource_kind", "status"),
         Index("search_documents_catalogue_order_idx", "resource_kind", "catalogue_order", "normalized_title", "id"),
-        Index(
-            "search_documents_embedding_hnsw_idx",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-            postgresql_where=text("embedding IS NOT NULL"),
-        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     resource_kind: Mapped[str] = mapped_column(Text, nullable=False)
     source_key: Mapped[str] = mapped_column(Text, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    subtitle: Mapped[str | None] = mapped_column(Text, default=None)
-    description: Mapped[str | None] = mapped_column(Text, default=None)
     status: Mapped[str | None] = mapped_column(Text, default=None)
     normalized_title: Mapped[str] = mapped_column(
         Text, nullable=False, comment="Normalized title and subtitle, for title order and suggestions."
@@ -73,7 +64,37 @@ class SearchDocument(Base, kw_only=True):
         default_factory=list,
         comment="Distinct sorted terms of the title and subtitle, to recognize a query that names the heading.",
     )
-    search_vector: Mapped[str] = mapped_column(TSVECTOR, nullable=False)
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        nullable=False,
+        comment="Stored in the row (STORAGE MAIN), because fetching it from TOAST made searches several times slower.",
+    )
+
+    content: Mapped[SearchDocumentContent] = relationship(init=False, lazy="raise")
+
+
+class SearchDocumentContent(Base, kw_only=True):
+    """What a search result shows for its document, and the embedding of its text."""
+
+    __tablename__ = "search_document_contents"
+    __table_args__ = (
+        Index(
+            "search_document_contents_embedding_hnsw_idx",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            postgresql_where=text("embedding IS NOT NULL"),
+        ),
+    )
+
+    document_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("search_documents.id", name="search_document_contents_document_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    subtitle: Mapped[str | None] = mapped_column(Text, default=None)
+    description: Mapped[str | None] = mapped_column(Text, default=None)
     document_data: Mapped[dict[str, object]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb"), default_factory=dict
     )

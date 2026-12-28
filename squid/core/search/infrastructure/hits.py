@@ -34,7 +34,9 @@ def public_identity(document: SearchDocument) -> tuple[Literal["build", "record"
 
 
 def document_hit(document: SearchDocument, score: float | None, *, holder_id: int | None = None) -> SearchHit:
-    data = document.document_data
+    """Convert a document loaded with its content."""
+    content = document.content
+    data = content.document_data
     parts = data.get("title_parts")
     formatted = FormattedTitle.from_parts(cast(list[StoredTitleTerm], parts)) if parts else None
     if document.resource_kind == "record":
@@ -47,14 +49,14 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         build_id = 0
         if isinstance(holder_ids, list | tuple) and holder_ids and type(holder_ids[0]) is int:
             build_id = holder_ids[0]
-        build_title = _string(data, "build_title", document.title)
+        build_title = _string(data, "build_title", content.title)
         if holder_id is not None:
             build_id = holder_id
             per_holder = data.get("holder_metrics")
             if isinstance(per_holder, dict) and isinstance(selected := per_holder.get(str(build_id)), dict):
                 metrics = selected
         name = CatalogueName(
-            FormalHeading(document.title, document.subtitle), _string(data, "inline_name", document.title)
+            FormalHeading(content.title, content.subtitle), _string(data, "inline_name", content.title)
         )
         criterion = RecordCriterion(_string(data, "base_title", ""))
         if formatted:
@@ -87,7 +89,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
         )
     if document.resource_kind == "span":
         # The backend adds the ranges, which are read from the published record.
-        name = formatted or CatalogueName(FormalHeading(document.title, document.subtitle), document.title)
+        name = formatted or CatalogueName(FormalHeading(content.title, content.subtitle), content.title)
         restriction_ids = data.get("restriction_ids")
         baseline = display_baseline.get()
         if baseline is not None and isinstance(restriction_ids, list):
@@ -98,7 +100,7 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
     if document.resource_kind == "build":
         given_name = data.get("given_name")
         name = CatalogueName(
-            FormalHeading(_string(data, "canonical_title", document.title), document.subtitle), document.title
+            FormalHeading(_string(data, "canonical_title", content.title), content.subtitle), content.title
         )
         if formatted:
             name = formatted.render()
@@ -117,16 +119,16 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             given_name=name.distinct(given_name if isinstance(given_name, str) else None),
             status=document.status or "unknown",
             ai_generated=data.get("ai_generated") is True,
-            description=document.description,
+            description=content.description,
             score=score,
             tags=_strings(data.get("tags")),
             dimensions=_dimensions(data.get("dimensions")),
         )
     return MetadataSearchHit(
         source_id=public_identity(document)[1],
-        title=document.title,
+        title=content.title,
         metadata_kind=_string(data, "metadata_kind", document.resource_kind),
-        description=document.description,
+        description=content.description,
         score=score,
         slug=slug if isinstance(slug := data.get("slug"), str) else None,
         aliases=_strings(data.get("aliases")),

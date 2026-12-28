@@ -47,7 +47,7 @@ from squid.core.search.infrastructure.coverage import missing_current_records, p
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
 from squid.core.search.infrastructure.results import ResultOrder, ResultPager
 from squid.core.search.infrastructure.vocabulary import expand_words, title_matches
-from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 
 _CANDIDATE_LIMIT = 200
 _KIND_SCOPES = {"record": SearchScope.RECORDS, "span": SearchScope.RECORDS, "build": SearchScope.BUILDS}
@@ -252,6 +252,7 @@ class PostgresSearchBackend(SearchBackend):
             return predicate
         statement = (
             select(SearchDocument.id, SearchDocument.source_key)
+            .join(SearchDocument.content)
             .where(SearchDocument.resource_kind == "span", compile_query(spans.query, expansion))
             .order_by(SearchDocument.normalized_title, SearchDocument.id)
             .limit(_CANDIDATE_LIMIT)
@@ -318,17 +319,18 @@ class PostgresSearchBackend(SearchBackend):
         score = func.max(titles.c.score).label("score")
         distinct_titles = (
             select(func.min(SearchDocument.id).label("id"), score)
+            .join(SearchDocument.content)
             .join(titles, titles.c.document_id == SearchDocument.id)
             .where(_visible_builds(_PUBLIC_BUILD_STATUSES))
-            .group_by(SearchDocument.title)
-            .order_by(score.desc(), SearchDocument.title)
+            .group_by(SearchDocumentContent.title)
+            .order_by(score.desc(), SearchDocumentContent.title)
             .limit(limit)
             .subquery()
         )
         statement = (
-            select(SearchDocument.title, SearchDocument.document_data["title_parts"].label("parts"))
-            .join(distinct_titles, distinct_titles.c.id == SearchDocument.id)
-            .order_by(distinct_titles.c.score.desc(), SearchDocument.title)
+            select(SearchDocumentContent.title, SearchDocumentContent.document_data["title_parts"].label("parts"))
+            .join(distinct_titles, distinct_titles.c.id == SearchDocumentContent.document_id)
+            .order_by(distinct_titles.c.score.desc(), SearchDocumentContent.title)
         )
         rows = await session.execute(statement)
         labels = (FormattedTitle.from_parts(row.parts).render().inline if row.parts else row.title for row in rows)
@@ -481,19 +483,21 @@ class PostgresSearchBackend(SearchBackend):
         predicate: ColumnElement[bool],
         embedding: QueryEmbedding,
     ) -> tuple[_Candidate, ...]:
-        distance = SearchDocument.embedding.cosine_distance(embedding.vector)
+        distance = SearchDocumentContent.embedding.cosine_distance(embedding.vector)
         # Choose the nearest documents across the index first, then apply filters.
         # A restrictive filter can therefore leave fewer than the candidate limit.
         nearest = (
-            select(SearchDocument.id, distance.label("distance"))
-            .where(SearchDocument.embedding.is_not(None), SearchDocument.embedding_model == embedding.model)
+            select(SearchDocumentContent.document_id, distance.label("distance"))
+            .where(
+                SearchDocumentContent.embedding.is_not(None), SearchDocumentContent.embedding_model == embedding.model
+            )
             .order_by(distance)
             .limit(_CANDIDATE_LIMIT)
             .subquery()
         )
         statement = (
             select(SearchDocument.id, SearchDocument.resource_kind, nearest.c.distance)
-            .join(nearest, SearchDocument.id == nearest.c.id)
+            .join(nearest, SearchDocument.id == nearest.c.document_id)
             .where(predicate)
             .order_by(nearest.c.distance)
         )
@@ -506,7 +510,7 @@ class PostgresSearchBackend(SearchBackend):
 def _span_includes(opening: Opening) -> ColumnElement[bool]:
     """Whether a span record's sizes include an opening, as `OpeningSpan.contains` decides."""
     width, height, depth = opening
-    span = SearchDocument.document_data["span"]
+    span = SearchDocumentContent.document_data["span"]
     shape, size = span["shape"].astext, span["size"].astext
     return and_(
         span["depth"].astext == str(depth),

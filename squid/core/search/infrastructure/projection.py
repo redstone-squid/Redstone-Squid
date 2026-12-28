@@ -66,6 +66,7 @@ from squid.core.search.domain.text import grams
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
     SearchDocument,
+    SearchDocumentContent,
     SearchEmbeddingQueueItem,
     SearchProjectionQueueItem,
     SearchTerm,
@@ -255,7 +256,9 @@ class SearchProjectionRepository:
         """
         existing = (
             await self._session.execute(
-                select(SearchDocument.id, SearchDocument.source_hash).where(
+                select(SearchDocument.id, SearchDocumentContent.source_hash)
+                .join(SearchDocument.content)
+                .where(
                     SearchDocument.resource_kind == projection.resource_kind,
                     SearchDocument.source_key == projection.source_key,
                 )
@@ -269,9 +272,6 @@ class SearchProjectionRepository:
         statement = insert(SearchDocument).values(
             resource_kind=projection.resource_kind,
             source_key=projection.source_key,
-            title=projection.title,
-            subtitle=projection.subtitle,
-            description=projection.description,
             status=projection.status,
             normalized_title=indexed.normalized_title,
             catalogue_order=None
@@ -279,39 +279,48 @@ class SearchProjectionRepository:
             else select(RecordCategory.catalogue_order).where(RecordCategory.id == category_id).scalar_subquery(),
             heading_terms=list(indexed.heading_terms),
             search_vector=cast(indexed.search_vector, TSVECTOR),
+        )
+        statement = statement.on_conflict_do_update(
+            constraint="search_documents_resource_key",
+            set_={
+                name: statement.excluded[name]
+                for name in ("status", "normalized_title", "catalogue_order", "heading_terms", "search_vector")
+            },
+        ).returning(SearchDocument.id)
+        document_id = (await self._session.execute(statement)).scalar_one()
+        content = insert(SearchDocumentContent).values(
+            document_id=document_id,
+            title=projection.title,
+            subtitle=projection.subtitle,
+            description=projection.description,
             document_data=projection.document_data,
             source_hash=source_hash,
             embedding_text=indexed.embedding_text,
             embedding_hash=indexed.embedding_hash,
             refreshed_at=func.now(),
         )
-        same_text = SearchDocument.embedding_hash == statement.excluded.embedding_hash
-        statement = statement.on_conflict_do_update(
-            constraint="search_documents_resource_key",
+        same_text = SearchDocumentContent.embedding_hash == content.excluded.embedding_hash
+        content = content.on_conflict_do_update(
+            index_elements=[SearchDocumentContent.document_id],
             set_={
                 **{
-                    name: statement.excluded[name]
+                    name: content.excluded[name]
                     for name in (
                         "title",
                         "subtitle",
                         "description",
-                        "status",
-                        "normalized_title",
-                        "catalogue_order",
-                        "heading_terms",
-                        "search_vector",
                         "document_data",
                         "source_hash",
                         "embedding_text",
                         "embedding_hash",
                     )
                 },
-                "embedding": case((same_text, SearchDocument.embedding), else_=None),
-                "embedding_model": case((same_text, SearchDocument.embedding_model), else_=None),
+                "embedding": case((same_text, SearchDocumentContent.embedding), else_=None),
+                "embedding_model": case((same_text, SearchDocumentContent.embedding_model), else_=None),
                 "refreshed_at": func.now(),
             },
-        ).returning(SearchDocument.id, SearchDocument.embedding.is_(None))
-        document_id, needs_embedding = (await self._session.execute(statement)).one()
+        ).returning(SearchDocumentContent.embedding.is_(None))
+        needs_embedding = (await self._session.execute(content)).scalar_one()
         await self._session.execute(delete(SearchValue).where(SearchValue.document_id == document_id))
         if indexed.values:
             await self._session.execute(
@@ -677,10 +686,12 @@ class SearchProjectionLoader:
         rows = await self._session.execute(
             select(
                 SearchDocument.source_key,
-                SearchDocument.title,
-                SearchDocument.document_data["creators"],
-                SearchDocument.document_data["account_ids"],
-            ).where(
+                SearchDocumentContent.title,
+                SearchDocumentContent.document_data["creators"],
+                SearchDocumentContent.document_data["account_ids"],
+            )
+            .join(SearchDocument.content)
+            .where(
                 SearchDocument.resource_kind == "build",
                 SearchDocument.source_key.in_([str(build_id) for build_id in build_ids]),
                 SearchDocument.status == "approved",

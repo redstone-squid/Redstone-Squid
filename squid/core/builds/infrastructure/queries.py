@@ -83,7 +83,7 @@ from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
-from squid.core.search.models import SearchDocument
+from squid.core.search.models import SearchDocument, SearchDocumentContent
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.loading import assignment_display_options
 from squid.core.tags.models import (
@@ -983,7 +983,8 @@ def _build_order(sort: BuildListSort) -> KeysetOrder:
             return KeysetOrder(sort, Build.catalogue_volume_order(), Build.id, descending=False)
         case BuildListSort.TITLE:
             indexed = (
-                select(SearchDocument.title)
+                select(SearchDocumentContent.title)
+                .join(SearchDocument, SearchDocument.id == SearchDocumentContent.document_id)
                 .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == Build.id.cast(String))
                 .scalar_subquery()
             )

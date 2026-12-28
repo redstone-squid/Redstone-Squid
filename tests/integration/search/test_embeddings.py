@@ -21,7 +21,7 @@ from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.domain import FieldValue, SearchMode, SearchRequest, SearchScope
 from squid.core.search.infrastructure.documents import SearchProjection
 from squid.core.search.infrastructure.projection import SearchProjectionRepository
-from squid.core.search.models import SearchDocument, SearchEmbeddingQueueItem
+from squid.core.search.models import SearchDocumentContent, SearchEmbeddingQueueItem
 from tests.support.database import TEST_WORKER
 from tests.support.unit_of_work import transact
 
@@ -29,7 +29,13 @@ pytestmark = pytest.mark.asyncio
 
 _TABLES = [
     Base.metadata.tables[name]
-    for name in ("search_documents", "search_values", "search_terms", "search_embedding_queue")
+    for name in (
+        "search_documents",
+        "search_document_contents",
+        "search_values",
+        "search_terms",
+        "search_embedding_queue",
+    )
 ]
 
 
@@ -59,19 +65,26 @@ async def search_embedding_tables(async_engine: AsyncEngine) -> AsyncGenerator[N
 
 
 async def _document(
-    session_factory: async_sessionmaker[AsyncSession], source_key: str, *, source_hash: str, title: str | None = None
+    session_factory: async_sessionmaker[AsyncSession],
+    source_key: str,
+    *,
+    source_hash: str,
+    title: str | None = None,
+    status: str = "approved",
 ) -> int:
     """Index a build whose embedding text has the given hash, with no embedding job queued yet."""
     title = title or f"Build {source_key}"
     async with session_factory.begin() as session:
         document_id = await SearchProjectionRepository(session).replace(
-            SearchProjection("build", source_key, title, values=(FieldValue("title", title),))
+            SearchProjection("build", source_key, title, status=status, values=(FieldValue("title", title),))
         )
         await session.execute(
             delete(SearchEmbeddingQueueItem).where(SearchEmbeddingQueueItem.document_id == document_id)
         )
         await session.execute(
-            update(SearchDocument).where(SearchDocument.id == document_id).values(embedding_hash=source_hash)
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == document_id)
+            .values(embedding_hash=source_hash)
         )
         return document_id
 
@@ -92,7 +105,7 @@ async def test_worker_embeds_the_exact_claimed_source_revision(
     assert await service.process_batch() == (1, 0)
 
     async with async_session_factory() as session:
-        document = await session.get(SearchDocument, document_id)
+        document = await session.get(SearchDocumentContent, document_id)
         queue_count = await session.scalar(select(func.count()).select_from(SearchEmbeddingQueueItem))
     assert document is not None
     assert document.embedding is not None
@@ -114,7 +127,9 @@ async def test_source_changes_fence_a_stale_embedding_completion(
     stale = (await transact(queue, lambda uow: uow.search_embeddings.claim(limit=1), commit=True))[0]
     async with async_session_factory.begin() as session:
         await session.execute(
-            update(SearchDocument).where(SearchDocument.id == document_id).values(embedding_hash="v2")
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == document_id)
+            .values(embedding_hash="v2")
         )
         await session.execute(
             update(SearchEmbeddingQueueItem)
@@ -129,7 +144,7 @@ async def test_source_changes_fence_a_stale_embedding_completion(
         is False
     )
     async with async_session_factory() as session:
-        document = await session.get(SearchDocument, document_id)
+        document = await session.get(SearchDocumentContent, document_id)
     assert document is not None
     assert document.embedding is None
 
@@ -164,31 +179,30 @@ async def test_semantic_search_ranks_vectors_and_respects_visibility_and_query_f
     del search_embedding_tables
     first = await _document(async_session_factory, "near", source_hash="v1")
     second = await _document(async_session_factory, "far", source_hash="v1")
-    hidden = await _document(async_session_factory, "hidden", source_hash="v1")
+    hidden = await _document(async_session_factory, "hidden", source_hash="v1", status="pending")
     outside = await _document(async_session_factory, "outside", source_hash="v1", title="Unrelated")
     async with async_session_factory.begin() as session:
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.id == first)
-            .values(embedding=[1.0] + [0.0] * 1535, embedding_model="test-model", status="approved")
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == first)
+            .values(embedding=[1.0] + [0.0] * 1535, embedding_model="test-model")
         )
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.id == second)
-            .values(embedding=[0.0, 1.0] + [0.0] * 1534, embedding_model="test-model", status="approved")
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == second)
+            .values(embedding=[0.0, 1.0] + [0.0] * 1534, embedding_model="test-model")
         )
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.id == hidden)
-            .values(embedding=[1.0] + [0.0] * 1535, embedding_model="test-model", status="pending")
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == hidden)
+            .values(embedding=[1.0] + [0.0] * 1535, embedding_model="test-model")
         )
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.id == outside)
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == outside)
             .values(
                 embedding=[1.0] + [0.0] * 1535,
                 embedding_model="test-model",
-                status="approved",
             )
         )
     request = SearchRequest("title:build", mode=SearchMode.SEMANTIC, scope=SearchScope.BUILDS)
@@ -212,9 +226,9 @@ async def test_failed_vector_lookup_preserves_lexical_results_and_the_read_scope
     identifier = await _document(async_session_factory, "1", source_hash="v1")
     async with async_session_factory.begin() as session:
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.id == identifier)
-            .values(status="approved", embedding=[1.0] + [0.0] * 1535, embedding_model="test-model")
+            update(SearchDocumentContent)
+            .where(SearchDocumentContent.document_id == identifier)
+            .values(embedding=[1.0] + [0.0] * 1535, embedding_model="test-model")
         )
     request = SearchRequest("build", mode=SearchMode.SEMANTIC, scope=SearchScope.BUILDS)
     parsed = SearchQueryParser().parse(request.query)
@@ -252,8 +266,8 @@ async def test_stale_completion_preserves_other_writes_in_the_unit_of_work(
         )
         await uow.commit()
     async with async_session_factory() as session:
-        saved = await session.get(SearchDocument, first)
-        stale = await session.get(SearchDocument, second)
+        saved = await session.get(SearchDocumentContent, first)
+        stale = await session.get(SearchDocumentContent, second)
         assert saved is not None
         assert saved.embedding is not None
         assert stale is not None

@@ -54,6 +54,17 @@ space with `pg_stat_user_tables` and `pg_total_relation_size`. PostgreSQL can
 reuse freed pages. Reserve a table rewrite for a maintenance window if the
 filesystem actually needs the space.
 
+## Splitting search documents
+
+Migration `c41f7a9be260` rewrites `search_documents`, which took under a minute on a copy of
+production. The previous release cannot search or update documents afterwards, and `just rollback`
+cannot return to it. Stop the worker before deploying so its search updates don't fail; search is
+broken until the new release takes over.
+
+```sh
+docker stop redstone-squid-worker
+```
+
 ## Schematic analyses
 
 After a release that changes `nucleation` or `ANALYSIS_SCHEMA_VERSION`, analyze stored schematics again.

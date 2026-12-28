@@ -25,7 +25,7 @@ from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.domain import RecordCriterion
 from squid.core.search.application.projection import refresh_search_index
 from squid.core.search.application.results import RecordDocumentKey
-from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 from squid.core.settings.models import ServerSetting
 from squid.core.sync.application import DiscordReconciliationService, ReconciliationAction, ReconciliationResource
 from squid.core.voting.domain import VoteKind, VoteSessionResult, VoteStatus
@@ -112,8 +112,10 @@ async def test_two_timing_corrections_promote_an_unedited_door(
     await records.process_queue()
     title_id, holders = await published_fastest()
     assert holders == (incumbent,)
-    indexed_holders = select(SearchDocument.document_data["holder_build_ids"]).where(
-        SearchDocument.resource_kind == "record", SearchDocument.source_key == str(RecordDocumentKey(title_id))
+    indexed_holders = (
+        select(SearchDocumentContent.document_data["holder_build_ids"])
+        .join(SearchDocument, SearchDocument.id == SearchDocumentContent.document_id)
+        .where(SearchDocument.resource_kind == "record", SearchDocument.source_key == str(RecordDocumentKey(title_id)))
     )
     _, failed = await refresh_search_index(factory, actor=TEST_WORKER.effective)
     assert failed == 0

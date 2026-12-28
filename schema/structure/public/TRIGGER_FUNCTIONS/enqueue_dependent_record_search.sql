@@ -9,10 +9,15 @@ BEGIN
         SELECT array_agg(resource_kind), array_agg(source_key) INTO kinds, keys FROM new_rows;
     ELSIF TG_OP = 'DELETE' THEN
         SELECT array_agg(resource_kind), array_agg(source_key) INTO kinds, keys FROM old_rows;
-    ELSE
+    ELSIF TG_TABLE_NAME = 'search_documents' THEN
         SELECT array_agg(n.resource_kind), array_agg(n.source_key) INTO kinds, keys
         FROM new_rows n JOIN old_rows o ON o.id = n.id
-        WHERE (n.title, n.status, n.document_data) IS DISTINCT FROM (o.title, o.status, o.document_data);
+        WHERE n.status IS DISTINCT FROM o.status;
+    ELSE
+        SELECT array_agg(d.resource_kind), array_agg(d.source_key) INTO kinds, keys
+        FROM new_rows n JOIN old_rows o ON o.document_id = n.document_id
+        JOIN public.search_documents d ON d.id = n.document_id
+        WHERE (n.title, n.document_data) IS DISTINCT FROM (o.title, o.document_data);
     END IF;
     IF kinds IS NULL THEN
         RETURN NULL;

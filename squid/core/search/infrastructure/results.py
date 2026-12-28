@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy import BigInteger, case, cast, func, literal, null, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, load_only
+from sqlalchemy.orm import aliased, joinedload, load_only
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE
 
@@ -54,19 +54,24 @@ from squid.core.search.infrastructure.compiler import (
     restriction_names,
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
-from squid.core.search.models import SearchDocument, SearchValue
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
 
 # Ranking is complete when these documents are read. Hydrate only what document_hit consumes.
-_HIT_COLUMNS = load_only(
-    SearchDocument.id,
-    SearchDocument.resource_kind,
-    SearchDocument.source_key,
-    SearchDocument.title,
-    SearchDocument.subtitle,
-    SearchDocument.description,
-    SearchDocument.status,
-    SearchDocument.document_data,
-    raiseload=True,
+_HIT_COLUMNS = (
+    load_only(
+        SearchDocument.id,
+        SearchDocument.resource_kind,
+        SearchDocument.source_key,
+        SearchDocument.status,
+        raiseload=True,
+    ),
+    joinedload(SearchDocument.content, innerjoin=True).load_only(
+        SearchDocumentContent.title,
+        SearchDocumentContent.subtitle,
+        SearchDocumentContent.description,
+        SearchDocumentContent.document_data,
+        raiseload=True,
+    ),
 )
 
 COUNT_AHEAD = 1_000
@@ -139,7 +144,11 @@ class ResultPager:
             statement = select(units.c.unit_id, units.c.unit_title.label("title"), units.c.category_order)
             if requested_sizes:
                 # Preserve documents whose category is missing.
-                statement = statement.outerjoin(RecordCategory, RecordCategory.id == units.c.category_id)
+                content = SearchDocumentContent
+                category_id = content.document_data["category_id"].astext.cast(BigInteger)
+                statement = statement.join(content, content.document_id == units.c.document_id).outerjoin(
+                    RecordCategory, RecordCategory.id == category_id
+                )
         else:
             statement = select(units.c.unit_id, func.min(units.c.unit_title).label("title")).group_by(units.c.unit_id)
         if ranked is not None:
@@ -214,7 +223,7 @@ class ResultPager:
             document.id: document
             for document in (
                 await self.session.scalars(
-                    select(SearchDocument).options(_HIT_COLUMNS).where(SearchDocument.id.in_(unit_ids))
+                    select(SearchDocument).options(*_HIT_COLUMNS).where(SearchDocument.id.in_(unit_ids))
                 )
             ).all()
         }
@@ -307,7 +316,7 @@ class ResultPager:
             ).all()
             for unit_id, document in rows:
                 contributions[unit_id].append(document)
-        titles = {doc.source_key: doc.title for doc in documents.values() if doc.resource_kind == "build"}
+        titles = {doc.source_key: doc.content.title for doc in documents.values() if doc.resource_kind == "build"}
         records, remaining = await self.related_records(titles, ranked)
         evidence = await self._evidence(documents.values())
         hits: list[SearchHit] = []
@@ -465,10 +474,7 @@ class ResultPager:
             document.normalized_title.label("unit_title"),
         ).where(predicate)
         if not self.request.group_by_build and self.request.scope is SearchScope.RECORDS:
-            own = own.add_columns(
-                document.document_data["category_id"].astext.cast(BigInteger).label("category_id"),
-                document.catalogue_order.label("category_order"),
-            )
+            own = own.add_columns(document.catalogue_order.label("category_order"))
         if not self.request.group_by_build or self.request.scope is SearchScope.BUILDS:
             return own.cte("matches")
         build = aliased(SearchDocument)
@@ -536,7 +542,7 @@ class ResultPager:
             if self.holder_filters
             else compile_query(self.query, self.expansion)
         )
-        evaluated = statement.options(_HIT_COLUMNS).add_columns(predicate.label("matched"))
+        evaluated = statement.options(*_HIT_COLUMNS).add_columns(predicate.label("matched"))
         if self.request.scope is SearchScope.RECORDS:
             evaluated = evaluated.where(predicate)
         rows = (await self.session.execute(evaluated)).all()

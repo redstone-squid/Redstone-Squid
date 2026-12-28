@@ -20,7 +20,7 @@ from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.domain import SearchRequest
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
-from squid.core.search.models import SearchDocument, SearchProjectionQueueItem
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchProjectionQueueItem
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -169,15 +169,21 @@ async def test_records_follow_changes_to_their_holders_documents(
 
     async with migrated_session_factory.begin() as session:
         await session.execute(
-            update(SearchDocument)
-            .where(SearchDocument.resource_kind == "build", SearchDocument.source_key == build_key)
+            update(SearchDocumentContent)
+            .where(
+                SearchDocumentContent.document_id == SearchDocument.id,
+                SearchDocument.resource_kind == "build",
+                SearchDocument.source_key == build_key,
+            )
             .values(title="Renamed Door")
         )
     assert await _queued(migrated_session_factory) == held.requests()
     await _refresh(migrated_session_factory)
     async with migrated_session_factory() as session:
-        document = await session.scalar(
-            select(SearchDocument).where(SearchDocument.resource_kind == "record", SearchDocument.source_key == key)
+        data = await session.scalar(
+            select(SearchDocumentContent.document_data)
+            .join(SearchDocument, SearchDocument.id == SearchDocumentContent.document_id)
+            .where(SearchDocument.resource_kind == "record", SearchDocument.source_key == key)
         )
-    assert document is not None
-    assert document.document_data["build_title"] == "Renamed Door"
+    assert data is not None
+    assert data["build_title"] == "Renamed Door"

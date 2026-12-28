@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
 from squid.core.search.infrastructure.hits import document_hit
-from squid.core.search.models import SearchDocument
+from squid.core.search.models import SearchDocument, SearchDocumentContent
 
 
 def test_record_hit_opens_the_first_ranked_holder_from_the_projection() -> None:
@@ -13,16 +13,18 @@ def test_record_hit_opens_the_first_ranked_holder_from_the_projection() -> None:
         spec=SearchDocument,
         resource_kind="record",
         source_key="result:12",
-        title="Smallest 2x2 Door",
-        subtitle=None,
-        tags=["smallest", "door", "all_time"],
-        document_data={
-            "holder_build_ids": [7, 9],
-            "metric": {"volume": 24, "timing": [3, None, 5]},
-            "build_kind": "door",
-            "base_title": "smallest",
-            "version_scope": "all_time",
-        },
+        content=Mock(
+            spec=SearchDocumentContent,
+            title="Smallest 2x2 Door",
+            subtitle=None,
+            document_data={
+                "holder_build_ids": [7, 9],
+                "metric": {"volume": 24, "timing": [3, None, 5]},
+                "build_kind": "door",
+                "base_title": "smallest",
+                "version_scope": "all_time",
+            },
+        ),
     )
 
     hit = document_hit(document, None)
@@ -41,11 +43,14 @@ def test_build_hit_reads_projected_dimensions_and_leaves_missing_ones_unknown() 
         spec=SearchDocument,
         resource_kind="build",
         source_key="42",
-        title="5x5 Piston Door",
         status="approved",
-        description=None,
-        tags=[],
-        document_data={"dimensions": {"width": 10, "depth": 3}},
+        content=Mock(
+            spec=SearchDocumentContent,
+            title="5x5 Piston Door",
+            subtitle=None,
+            description=None,
+            document_data={"dimensions": {"width": 10, "depth": 3}},
+        ),
     )
 
     hit = document_hit(document, None)

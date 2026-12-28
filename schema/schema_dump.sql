@@ -854,10 +854,15 @@ BEGIN
         SELECT array_agg(resource_kind), array_agg(source_key) INTO kinds, keys FROM new_rows;
     ELSIF TG_OP = 'DELETE' THEN
         SELECT array_agg(resource_kind), array_agg(source_key) INTO kinds, keys FROM old_rows;
-    ELSE
+    ELSIF TG_TABLE_NAME = 'search_documents' THEN
         SELECT array_agg(n.resource_kind), array_agg(n.source_key) INTO kinds, keys
         FROM new_rows n JOIN old_rows o ON o.id = n.id
-        WHERE (n.title, n.status, n.document_data) IS DISTINCT FROM (o.title, o.status, o.document_data);
+        WHERE n.status IS DISTINCT FROM o.status;
+    ELSE
+        SELECT array_agg(d.resource_kind), array_agg(d.source_key) INTO kinds, keys
+        FROM new_rows n JOIN old_rows o ON o.document_id = n.document_id
+        JOIN public.search_documents d ON d.id = n.document_id
+        WHERE (n.title, n.document_data) IS DISTINCT FROM (o.title, o.document_data);
     END IF;
     IF kinds IS NULL THEN
         RETURN NULL;
@@ -6846,6 +6851,46 @@ ALTER SEQUENCE public.schematic_renders_id_seq OWNED BY public.schematic_renders
 
 
 --
+-- Name: search_document_contents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.search_document_contents (
+    document_id bigint NOT NULL,
+    title text NOT NULL,
+    subtitle text,
+    description text,
+    document_data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source_hash text NOT NULL,
+    embedding_text text DEFAULT ''::text NOT NULL,
+    embedding_hash text NOT NULL,
+    embedding public.vector(1536),
+    embedding_model text,
+    refreshed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE search_document_contents; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.search_document_contents IS 'What a search result shows for its document, and the embedding of its text.';
+
+
+--
+-- Name: COLUMN search_document_contents.source_hash; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.search_document_contents.source_hash IS 'Digest of the whole document, to skip rewriting it unchanged.';
+
+
+--
+-- Name: COLUMN search_document_contents.embedding_hash; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.search_document_contents.embedding_hash IS 'Digest of embedding_text; the embedding is kept while it matches.';
+
+
+--
 -- Name: search_documents; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6853,33 +6898,26 @@ CREATE TABLE public.search_documents (
     id bigint NOT NULL,
     resource_kind text NOT NULL,
     source_key text NOT NULL,
-    title text NOT NULL,
-    subtitle text,
-    description text,
     status text,
     normalized_title text NOT NULL,
-    document_data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    source_hash text NOT NULL,
-    embedding public.vector(1536),
-    embedding_model text,
-    refreshed_at timestamp with time zone DEFAULT now() NOT NULL,
     heading_terms text[] DEFAULT '{}'::text[] NOT NULL,
     search_vector tsvector NOT NULL,
-    embedding_text text DEFAULT ''::text NOT NULL,
-    embedding_hash text NOT NULL,
     catalogue_order text
 );
+ALTER TABLE ONLY public.search_documents ALTER COLUMN search_vector SET STORAGE MAIN;
+ALTER TABLE ONLY public.search_documents ALTER COLUMN search_vector SET COMPRESSION lz4;
 
 
 --
 -- Name: TABLE search_documents; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.search_documents IS 'A searchable resource: what one search result shows, and the vector that finds it.
+COMMENT ON TABLE public.search_documents IS 'A searchable resource, holding only what matching, ranking and ordering read.
 
-Display columns and `document_data` render the hit. Every searchable fact is
-a SearchValue row; `search_vector` and `heading_terms` are derived from those
-rows when the document is written, for fast recall and ranking.';
+Common words match most of the catalogue, so a search can scan every row. What a result
+shows is in SearchDocumentContent to keep these rows small. Every searchable fact is a
+SearchValue row; `search_vector` and `heading_terms` are derived from those rows when
+the document is written, for fast recall and ranking.';
 
 
 --
@@ -6890,13 +6928,6 @@ COMMENT ON COLUMN public.search_documents.normalized_title IS 'Normalized title 
 
 
 --
--- Name: COLUMN search_documents.source_hash; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.search_documents.source_hash IS 'Digest of the whole document, to skip rewriting it unchanged.';
-
-
---
 -- Name: COLUMN search_documents.heading_terms; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -6904,10 +6935,10 @@ COMMENT ON COLUMN public.search_documents.heading_terms IS 'Distinct sorted term
 
 
 --
--- Name: COLUMN search_documents.embedding_hash; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN search_documents.search_vector; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.search_documents.embedding_hash IS 'Digest of embedding_text; the embedding is kept while it matches.';
+COMMENT ON COLUMN public.search_documents.search_vector IS 'Stored in the row (STORAGE MAIN), because fetching it from TOAST made searches several times slower.';
 
 
 --
@@ -9918,6 +9949,14 @@ ALTER TABLE ONLY public.schematic_renders
 
 
 --
+-- Name: search_document_contents search_document_contents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.search_document_contents
+    ADD CONSTRAINT search_document_contents_pkey PRIMARY KEY (document_id);
+
+
+--
 -- Name: search_documents search_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11530,17 +11569,17 @@ CREATE INDEX schematic_render_queue_ready_idx ON public.schematic_render_queue U
 
 
 --
+-- Name: search_document_contents_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX search_document_contents_embedding_hnsw_idx ON public.search_document_contents USING hnsw (embedding public.vector_cosine_ops) WHERE (embedding IS NOT NULL);
+
+
+--
 -- Name: search_documents_catalogue_order_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX search_documents_catalogue_order_idx ON public.search_documents USING btree (resource_kind, catalogue_order, normalized_title, id);
-
-
---
--- Name: search_documents_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX search_documents_embedding_hnsw_idx ON public.search_documents USING hnsw (embedding public.vector_cosine_ops) WHERE (embedding IS NOT NULL);
 
 
 --
@@ -12654,6 +12693,13 @@ CREATE TRIGGER schematic_render_queue_notify_worker AFTER INSERT ON public.schem
 --
 
 CREATE TRIGGER schematic_render_queue_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.schematic_render_queue FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'build_id');
+
+
+--
+-- Name: search_document_contents search_document_contents_enqueue_dependents_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER search_document_contents_enqueue_dependents_update AFTER UPDATE ON public.search_document_contents REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.enqueue_dependent_record_search();
 
 
 --
@@ -14145,6 +14191,14 @@ ALTER TABLE ONLY public.schematic_renders
 
 ALTER TABLE ONLY public.schematic_renders
     ADD CONSTRAINT schematic_renders_object_key_fkey FOREIGN KEY (object_key) REFERENCES public.schematic_preview_objects(object_key) ON DELETE RESTRICT;
+
+
+--
+-- Name: search_document_contents search_document_contents_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.search_document_contents
+    ADD CONSTRAINT search_document_contents_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.search_documents(id) ON DELETE CASCADE;
 
 
 --

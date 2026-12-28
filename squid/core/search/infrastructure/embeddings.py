@@ -8,7 +8,7 @@ from sqlalchemy.orm import load_only
 
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.search.application.embeddings import SearchEmbeddingJob
-from squid.core.search.models import SearchDocument, SearchEmbeddingQueueItem
+from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchEmbeddingQueueItem
 
 SEARCH_EMBEDDING_QUEUE_SPEC = QueueSpec(
     name="search_embeddings",
@@ -49,8 +49,8 @@ class PostgresSearchEmbeddingQueue:
         # changes while embedding runs, complete() rejects the old text's hash.
         session = self._active_session()
         documents = await session.execute(
-            select(SearchDocument.id, SearchDocument.embedding_text).where(
-                SearchDocument.id.in_([row.document_id for row in rows])
+            select(SearchDocumentContent.document_id, SearchDocumentContent.embedding_text).where(
+                SearchDocumentContent.document_id.in_([row.document_id for row in rows])
             )
         )
         texts = dict(documents.all())
@@ -71,9 +71,12 @@ class PostgresSearchEmbeddingQueue:
         session = self._active_session()
         # Projection updates lock documents before queue rows. Keep that order.
         document = await session.scalar(
-            select(SearchDocument)
-            .options(load_only(SearchDocument.id))
-            .where(SearchDocument.id == job.document_id, SearchDocument.embedding_hash == job.source_hash)
+            select(SearchDocumentContent)
+            .options(load_only(SearchDocumentContent.document_id))
+            .where(
+                SearchDocumentContent.document_id == job.document_id,
+                SearchDocumentContent.embedding_hash == job.source_hash,
+            )
             .with_for_update()
         )
         if document is None:

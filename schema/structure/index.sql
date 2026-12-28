@@ -231,6 +231,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/schematic_render_queue.sql
 \ir public/TABLES/schematic_renders.sql
 \ir public/SEQUENCES/schematic_renders_id_seq.sql
+\ir public/TABLES/search_document_contents.sql
 \ir public/TABLES/search_documents.sql
 \ir public/SEQUENCES/search_documents_id_seq.sql
 \ir public/TABLES/search_embedding_queue.sql

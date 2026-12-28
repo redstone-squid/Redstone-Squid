@@ -15,10 +15,11 @@ BEGIN
             WHERE resource_kind = 'record' AND id > after_id
             ORDER BY id LIMIT 500 FOR UPDATE
         ), names AS MATERIALIZED (
-            SELECT (d.document_data->>'tag_id')::numeric AS tag_id, v.text_value
-            FROM search_documents d JOIN search_values v ON v.document_id = d.id
-            WHERE d.resource_kind = 'metadata' AND d.document_data->>'authority' = 'official'
-              AND d.document_data->>'semantic_kind' = 'restriction' AND v.field_name = 'restriction'
+            SELECT (c.document_data->>'tag_id')::numeric AS tag_id, v.text_value
+            FROM search_documents d JOIN search_document_contents c ON c.document_id = d.id
+            JOIN search_values v ON v.document_id = d.id
+            WHERE d.resource_kind = 'metadata' AND c.document_data->>'authority' = 'official'
+              AND c.document_data->>'semantic_kind' = 'restriction' AND v.field_name = 'restriction'
         ), shared AS (
             SELECT b.id, array_agg(DISTINCT n.text_value ORDER BY n.text_value) AS spellings
             FROM batch b JOIN search_values v ON v.document_id = b.id AND v.field_name = 'category_tag_id'
