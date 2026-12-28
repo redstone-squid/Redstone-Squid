@@ -44,7 +44,7 @@ from squid_ui_widgets._source_page import (
     SourcePage,
     step_labels,
 )
-from squid_ui_widgets.browsing import BrowseSession
+from squid_ui_widgets.browsing import BrowseSession, LiveRows
 
 type BrowserDetail[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object] = Callable[
     [ItemT], ContentLike[RenderTargetT, ContextT]
@@ -77,13 +77,16 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     The session owns navigation and focus. The detail factory runs through an atomic
     resource and must be safe to retry. A refresh rebuilds static detail content.
     Details containing a child component keep it, and its state, while the same item
-    stays open; the component renders its own fresh data. Keep the Browser across
-    reloads and call `session.update` so the opened item and Back steps survive.
+    stays open; the component renders its own fresh data.
+
+    Pass a function as `source` to list rows from reactive state or a resource. The
+    Browser follows them, so the page, opened item and Back steps survive a reload.
+    Otherwise keep the Browser across reloads and call `session.update`.
     """
 
     def __init__(
         self,
-        source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT],
+        source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT] | LiveRows[ItemT],
         *,
         key: str = "browser",
         identity: Callable[[ItemT], str] | None = None,
@@ -153,7 +156,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             if isinstance(node, ui.Component | Boundary) or (isinstance(node, Contextual) and node.components):
                 return content
             pending.extend(child for _, child in Structure.children(node))
-        _revision = self.session.revision
+        _revision, _source = self.session.revision, self.session.source
         return content
 
     @override

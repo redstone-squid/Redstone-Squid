@@ -6,7 +6,7 @@ import anyio
 import pytest
 
 import squid_ui as ui
-from squid_reactivity import transaction
+from squid_reactivity import Reactive, state, transaction
 from squid_ui.sources import Batch, ListSource, Position, SourceCapabilities
 from squid_ui_widgets.browsing import BrowseSession
 
@@ -111,6 +111,30 @@ async def test_refresh_retains_the_detail_visit_until_the_focused_item_is_remove
     await settle(session)
     assert session.snapshot is not None
     assert session.snapshot.focus is None and session.snapshot.notice == "removed"
+
+
+class Rows(Reactive):
+    items: tuple[str, ...] = state(("a", "b", "c", "d"))
+
+
+async def test_live_rows_keep_the_place_without_loading() -> None:
+    rows = Rows()
+    session = BrowseSession(lambda: rows.items, identity=str, pagination=ui.pages.auto(size=2))
+    session.next()
+    # Rows that change during a page turn must not be replaced by the older page.
+    rows.items = ("x", "y", "a", "b", "c", "d")
+    await settle(session)
+    session.open(session.items[0])
+    opened = session.focused_item
+    rows.items = ("w", *rows.items)
+    assert session.operation is None
+    assert session.focused_item == opened
+    rows.items = tuple(item for item in rows.items if item != opened)
+    assert session.focused_item is None
+    assert session.items
+    session.back()
+    rows.items = ("a", "b", "c", "d")
+    assert session.focused_item is None
 
 
 async def test_numbered_seek_past_a_window_source_end_loads_the_complete_last_page() -> None:

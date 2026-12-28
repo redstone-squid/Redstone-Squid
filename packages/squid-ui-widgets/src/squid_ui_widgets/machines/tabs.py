@@ -101,6 +101,10 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         """Return the configured initial selection."""
         return self._initial_state
 
+    def current(self, state: TabsState) -> Tab[RenderTargetT, ContextT]:
+        """The selected tab, or the first when the selected one does not exist."""
+        return next((tab for tab in self.tabs if tab.key == state.selected), self.tabs[0])
+
     def transition(
         self,
         state: TabsState,
@@ -120,8 +124,7 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
         self, state: TabsState, controls: MachineControls[RenderTargetT, ContextT]
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the selected tab and an adaptive selector."""
-        current = next((tab for tab in self.tabs if tab.key == state.selected), self.tabs[0])
-        view = TabsControls(self, current, controls)
+        view = TabsControls(self, self.current(state), controls)
         return self.layout(view) if self.layout is not None else view.render()
 
 

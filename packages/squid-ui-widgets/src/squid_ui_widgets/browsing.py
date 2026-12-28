@@ -5,7 +5,7 @@ publish them in a fresh action only if that revision is still current. Component
 observe `operation.status` to let their host schedule work and show progress.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -31,6 +31,9 @@ from squid_ui.sources import (
 from squid_ui_widgets._content import require_key
 from squid_ui_widgets._source_page import BrowseControls
 
+type LiveRows[ItemT] = Callable[[], Sequence[ItemT]]
+"""Reads a complete collection from reactive state, in display order."""
+
 type _Movement = Literal["refresh", "previous", "next", "seek", "reveal"]
 
 
@@ -50,6 +53,26 @@ class BrowseSnapshot[ItemT]:
         index = self.loaded.keys.index(self.focus) if self.focus is not None else None
         object.__setattr__(self, "focus_index", index)
 
+    def follow(self, source: ListSource[ItemT], loader: BatchLoader[ItemT]) -> BrowseSnapshot[ItemT]:
+        """Show the same place in newer rows, reopening the focused item while it exists."""
+        position, target = self.loaded.position, self.focus or self.anchor
+        if target is not None:
+            index = next((i for i, item in enumerate(source.items) if loader.identity(item) == target), None)
+            if index is not None:
+                position = Position(offset=index)
+        batch = source.window(position, loader.fetch_size, numbered=loader.numbered)
+        loaded = LoadedBatch.from_batch(batch, loader.identity)
+        removed = self.focus is not None and self.focus not in loaded.keys
+        if target is not None and target not in loaded.keys:
+            target = recover_anchor(target, self.loaded.keys, set(loaded.keys))
+        return replace(
+            self,
+            loaded=loaded,
+            focus=None if removed else self.focus,
+            anchor=target,
+            notice="removed" if removed else self.notice,
+        )
+
 
 class BrowseSession[ItemT](Reactive):
     """Reusable browsing state, independent of detail rendering and frontend events.
@@ -57,20 +80,24 @@ class BrowseSession[ItemT](Reactive):
     A source instance identifies one collection, including its filters and ordering.
     Replace it with `reset` when those change. Use `controls` to bind event handlers
     to the displayed revision. Direct commands act on the current collection.
+
+    Pass a function to show rows held in reactive state. The session then follows
+    them without loading, and there is nothing to `refresh`. An open item closes when
+    its row disappears and reopens if the row returns before the reader moves on.
     """
 
     displayed: pages.ReadingPosition = state(opaque=True)
-    snapshot: BrowseSnapshot[ItemT] | None = state(None, opaque=True)
+    _accepted: tuple[BrowseSnapshot[ItemT], BatchSource[ItemT]] | None = state(None, opaque=True)
     _page_size: int = state()
     revision: int = state(0)
     visit: int = state(0)
     operation: OperationExecution[None, None] | None = state(None, opaque=True)
     _request: _Request[ItemT] | None = state(None, opaque=True)
-    source: BatchSource[ItemT] = state(opaque=True)
+    _source: BatchSource[ItemT] | LiveRows[ItemT] = state(opaque=True)
 
     def __init__(
         self,
-        source: BatchSource[ItemT],
+        source: BatchSource[ItemT] | LiveRows[ItemT],
         *,
         identity: Callable[[ItemT], str],
         pagination: pages.Pagination | None = None,
@@ -82,11 +109,16 @@ class BrowseSession[ItemT](Reactive):
             raise ValueError(message)
         self.pagination = pagination or pages.auto()
         self.displayed = pages.ReadingPosition()
-        self._validate_source(source)
-        self.source = source
+        # Live rows may not be readable until the owner has loaded them.
+        self._validate_source(ListSource[ItemT]((), fixed_groups=True) if callable(source) else source)
+        self._source = source
         self.identity = identity
         self._page_size = self.pagination.size
-        if initial is None:
+        if callable(source):
+            if initial is not None or initial_position is not None:
+                message = "live rows start at their first page"
+                raise ValueError(message)
+        elif initial is None:
             self._start(_Request(None, "refresh", initial_position))
         else:
             self.replace(initial)
@@ -110,6 +142,26 @@ class BrowseSession[ItemT](Reactive):
             _factory=self.pagination.controls or ui.use(nav.factory, default=nav.auto),
             _chronology=chronology,
         )
+
+    @computed
+    def source(self) -> BatchSource[ItemT]:
+        """The collection being browsed, with the latest rows when they are live."""
+        source = self._source
+        return ListSource(source(), fixed_groups=True) if callable(source) else source
+
+    @computed
+    def snapshot(self) -> BrowseSnapshot[ItemT] | None:
+        """The displayed batch, or `None` until the first successful load."""
+        accepted = self._accepted
+        if not callable(self._source):
+            return None if accepted is None else accepted[0]
+        source = self.source
+        assert isinstance(source, ListSource)
+        if accepted is None:
+            batch = source.window(ORIGIN, self.page_size, numbered=self.numbered)
+            return BrowseSnapshot(LoadedBatch.from_batch(batch, self.identity), sequence=0)
+        snapshot, seen = accepted
+        return snapshot if seen is source else snapshot.follow(source, self._loader())
 
     @property
     def items(self) -> tuple[ItemT, ...]:
@@ -143,9 +195,9 @@ class BrowseSession[ItemT](Reactive):
         """Start a different collection without retaining its predecessor's focus."""
         self._validate_source(source)
         with transaction():
-            self.source = source
+            self._source = source
             self.visit += 1
-            self.snapshot = None
+            self._accepted = None
             self._request = None
             self.revision += 1
             self._start(_Request(None, "refresh"))
@@ -153,7 +205,7 @@ class BrowseSession[ItemT](Reactive):
     def update(self, source: BatchSource[ItemT]) -> None:
         """Show a newer version of the same collection, keeping the open item while it exists."""
         self._validate_source(source)
-        self.source = source
+        self._source = source
         self.refresh()
 
     def _validate_source(self, source: BatchSource[ItemT]) -> None:
@@ -244,10 +296,12 @@ class BrowseSession[ItemT](Reactive):
         Use discard after a mutation invalidates the displayed rows. Drop focus
         and retire their controls immediately, keeping the page address for retry.
         """
+        if callable(self._source):
+            return
         current = self.snapshot
         if discard and current is not None:
             with transaction():
-                self.snapshot = None
+                self._accepted = None
                 self.revision += 1
                 self._start(_Request(None, "refresh", position=current.loaded.position))
             return
@@ -341,6 +395,9 @@ class BrowseSession[ItemT](Reactive):
         """Return to the overview part containing the focused item."""
         if (key := self.focus) is not None:
             self.reveal(key)
+        elif self._accepted is not None and self._accepted[0].focus is not None and self.snapshot is not None:
+            # The focused row is missing. Accept that, so it stays closed if the row returns.
+            self._publish(self.snapshot)
 
     def can_step(self, direction: Literal[-1, 1]) -> bool:
         current = self.snapshot
@@ -367,12 +424,13 @@ class BrowseSession[ItemT](Reactive):
         if not self.busy and self._request is not None:
             self._start(replace(self._request, sequence=next(navigation_sequence)))
 
-    def _publish(self, snapshot: BrowseSnapshot[ItemT]) -> None:
+    def _publish(self, snapshot: BrowseSnapshot[ItemT], source: BatchSource[ItemT] | None = None) -> None:
+        """Accept a snapshot, naming the source it was read from if that may have changed since."""
         with transaction():
             if self.snapshot is None or self.snapshot.focus != snapshot.focus:
                 self.visit += 1
             self.displayed = pages.ReadingPosition()
-            self.snapshot = snapshot
+            self._accepted = (snapshot, source or self.source)
             self.revision += 1
             self.operation = None
             self._request = None
@@ -405,7 +463,7 @@ class BrowseSession[ItemT](Reactive):
                         return
                     if request.size is not None:
                         self._page_size = request.size
-                    self._publish(candidate)
+                    self._publish(candidate, loader.source)
 
             execution = OperationDefinition(resolve, name="browse.move", initial=None).start(
                 caused_by=tx.context, preparation=read
@@ -596,4 +654,4 @@ class _Request[ItemT]:
         return None
 
 
-__all__ = ["BrowseSession", "BrowseSnapshot"]
+__all__ = ["BrowseSession", "BrowseSnapshot", "LiveRows"]

@@ -87,11 +87,12 @@ class Navigation(Reactive):
     def _discard(self, owner: object) -> tuple[_Step, ...]:
         kept: list[_Step] = []
         for step in self._steps:
-            if not step.is_open() or step.owner is owner:
+            if step.owner is owner:
                 continue
             if any(selection.owner is owner for selection in step.scope):
                 step.close()
                 continue
+            # Keep closed steps too: an item whose row went missing can reopen, and needs its Back.
             kept.append(step)
         return tuple(kept)
 

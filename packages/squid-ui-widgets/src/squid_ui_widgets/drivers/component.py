@@ -76,7 +76,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
     @overload
     def __init__(
         self,
-        machine: StateMachine[StateT, RenderTargetT, ContextT],
+        machine: StateMachine[StateT, RenderTargetT, ContextT]
+        | Callable[[], StateMachine[StateT, RenderTargetT, ContextT]],
         *,
         initial: StateT,
         on_change: TransitionHandler[StateT, ContextT] | None = None,
@@ -86,7 +87,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
 
     def __init__(
         self,
-        machine: StateMachine[StateT, RenderTargetT, ContextT],
+        machine: StateMachine[StateT, RenderTargetT, ContextT]
+        | Callable[[], StateMachine[StateT, RenderTargetT, ContextT]],
         *,
         initial: StateT | _MissingInitialState = _MISSING_INITIAL_STATE,
         on_change: TransitionHandler[StateT, ContextT] | None = None,
@@ -94,7 +96,7 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         finish_actions: Collection[str] = (),
     ) -> None:
         self._machine = machine
-        self.machine_state = machine.initial_state if isinstance(initial, _MissingInitialState) else initial
+        self.machine_state = self.machine.initial_state if isinstance(initial, _MissingInitialState) else initial
         self.on_change = on_change
         self.handlers = dict(handlers or {})
         self.finish_actions = frozenset(finish_actions)
@@ -127,8 +129,8 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
 
     @property
     def machine(self) -> StateMachine[StateT, RenderTargetT, ContextT]:
-        """The definition paired with this driver's state for its lifetime."""
-        return self._machine
+        """The definition paired with this driver's state, rebuilt from reactive state if given a function."""
+        return self._machine() if callable(self._machine) else self._machine
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
