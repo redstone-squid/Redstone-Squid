@@ -14,7 +14,7 @@
   import { tagListParts } from "@/features/catalogue/links";
 
   /**
-   * A build's specifications (door size, patterns, completion, credits beyond its creators,
+   * A build's specifications (a door of one size's doorway, patterns, completion, credits beyond its creators,
    * restrictions) and its downloads, each a section shown only when it has something.
    * `schematicUrl` is the absolute address of the build's schematic, if people may download it.
    */
@@ -36,7 +36,7 @@
   }
 
   const specifications = $derived([
-    ...("door_dimensions" in details
+    ...("door_dimensions" in details && !("form" in details && details.form.kind !== "fixed")
       ? [{ term: m.buildDoorSize(), value: buildSize(details.door_dimensions), numeric: true }]
       : []),
     ...("extension_length" in details && details.extension_length !== null

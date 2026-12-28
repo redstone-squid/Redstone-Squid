@@ -412,12 +412,10 @@ simulation-stopped = The build did something the simulator doesn’t support. Re
 simulation-unsupported = This build has blocks or entities the simulator doesn’t support yet.
 simulation-failed = The simulator could not load. Try again.
 build-dimensions = Build dimensions
-build-sample-dimensions = Sample dimensions
-build-sample-volume = Sample volume
 build-tile = One tile
 build-reported-volume = Volume
 build-configuration = Configuration { $number }
-build-facts-example = Example:
+build-example = Example
 build-facts-opening = opening
 build-opening = Opening time
 build-dimension-unknown = ?
@@ -1737,6 +1735,11 @@ story-reviewer-vote-open = Reviewer, vote open
 story-voter-who-has-voted = Voter who has voted
 story-submitters-view = Submitter's view
 story-approved-and-published = Approved and published
+story-expandable-door = Expandable door
+story-listed-at-opening = At one opening
+story-tileable-door = Tileable door
+story-unsupported-opening = Opening it can’t be built at
+story-doorsizes-description = The sizes an expandable door supports, with its volume and timings at the chosen one.
 story-rejected-with-feedback = Rejected with feedback
 build-blocks = { $count ->
     [one] { NUMBER($count) } block
@@ -2172,9 +2175,33 @@ records-region-unsettled =
        *[other] These doors might also compete at more sizes, but their limits aren’t known:
     }
 build-opening-formulas = Door size formula
-build-opening-fact = Doorway { $opening }
 build-opening-configurations = { NUMBER($count) } configurations
 build-opening-complex = complex size
+door-sizes = Door sizes
+door-sizes-unknown = Expands, but its sizes aren’t known yet
+door-sizes-limit-unknown = { $sizes }, limit unknown
+door-sizes-deep = { $size } deep
+door-sizes-varies = Varies
+door-sizes-at = At { $opening }: { $volume }
+door-sizes-volume-unknown = Reaches { $opening }, volume unknown
+door-sizes-might-reach = Might reach { $opening }
+door-sizes-tiles = Repeating tiles
+door-sizes-tiles-wide = { NUMBER($width) }-wide tiles
+door-sizes-tiles-of = { $size } tiles
+door-sizes-tile-volume = { $blocks } each
+door-sizes-shown-at = Shown at { $opening }
+door-sizes-shown-with-tiles = { $count ->
+    [one] Shown with { NUMBER($count) } tile
+   *[other] Shown with { NUMBER($count) } tiles
+}
+door-sizes-pick = Choose a door size
+door-sizes-calculate = Calculate
+door-sizes-calculated-at = At { $opening }, calculated from its formulas
+door-sizes-calculated-variant = At { $opening }, calculated from its smallest variant, “{ $variant }”
+door-sizes-cannot = This door can’t be built at { $opening }.
+door-sizes-nearest = Nearest sizes:
+door-sizes-might-reach-detail = This door might reach { $opening }, but its limits aren’t known.
+door-sizes-nothing-known = It can be built at this size, but its volume and timings aren’t known.
 build-title-opening = { $title }, { $opening }
 
 ## Drafts and the draft editor

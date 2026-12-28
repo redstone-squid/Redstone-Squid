@@ -4,7 +4,7 @@
   import BuildLabel from "./BuildLabel.svelte";
   import Server from "@lucide/svelte/icons/server";
   import type { Snippet } from "svelte";
-  import type { BuildDetail } from "@/generated/types.gen";
+  import type { BuildDetail, OpeningCheck } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import FactLine from "@/ui/content/FactLine.svelte";
   import Link from "@/ui/content/Link.svelte";
@@ -48,6 +48,8 @@
     collectionHref?: string;
     collections?: Snippet;
     media?: Snippet;
+    /** The door at the opening in the address. */
+    check?: OpeningCheck;
     versions?: Snippet;
     notice?: Snippet;
     records?: Snippet;
@@ -64,6 +66,7 @@
     collectionHref,
     collections,
     media,
+    check,
     versions,
     notice,
     records: recordsSection,
@@ -178,7 +181,7 @@
         >{/each}
     </Section>
   {/if}
-  <BuildOverview {build} {media}>
+  <BuildOverview {build} {media} {check}>
     {#if held.categories.length > 0}
       <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
         <HeldRecords categories={held.categories} />

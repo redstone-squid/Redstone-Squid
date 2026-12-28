@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
@@ -7,6 +7,7 @@ import BuildDetailPage from "@/features/catalogue/builds/BuildDetail.svelte";
 import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
 import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
 import BuildTable from "@/features/catalogue/builds/BuildTable.svelte";
+import DoorSizes from "@/features/catalogue/builds/DoorSizes.svelte";
 import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
 import RecordDetail from "@/features/catalogue/records/RecordDetail.svelte";
 import RecordList from "@/features/catalogue/records/RecordList.svelte";
@@ -17,6 +18,8 @@ import * as m from "@/locales/messages.gen";
 import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import {
   buildDetailScenarios,
+  buildScenarios,
+  DOOR_CHECKS,
   buildFixtures,
   buildVersionScenarios,
   recordDetail,
@@ -406,14 +409,35 @@ it("shows each family's physical dimensions independently of the sample and door
   for (const fact of [
     "(n+1) × 5 × 10",
     "n × ? × ?",
-    "8 × 3 × 1",
+    m.doorSizesShownAt({ opening: "8×3" }),
     "9 × 5 × 10",
     "6≤n≤13",
     "24+24n",
   ]) {
     expect(screen.getByText(fact)).toBeVisible();
   }
-  expect(screen.getByText(m.buildSampleVolume())).toBeVisible();
+  expect(screen.getByText(m.buildExample())).toBeVisible();
+});
+
+it("shows an expandable door at the opening asked for, and links to the nearest it supports", async () => {
+  const { expandable, listedAtOpening, tileable } = buildScenarios();
+  const { rerender } = render(BuildRow, { build: expandable });
+  expect(screen.getByText("2 wide and up")).toBeVisible();
+  expect(screen.getByText("40+20w blocks")).toBeVisible();
+  await rerender({ build: listedAtOpening });
+  expect(screen.getByText("At 5×3: 140 blocks")).toBeVisible();
+  expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/builds/9?width=5&height=3");
+  await rerender({ build: tileable });
+  expect(screen.getByText("1×3 tiles")).toBeVisible();
+  cleanup();
+
+  const { scaling } = expandable;
+  render(DoorSizes, { build: expandable, scaling, check: DOOR_CHECKS.unsupported });
+  expect(screen.getByRole("textbox", { name: m.draftExpansionWidth() })).toHaveValue("5");
+  expect(screen.getByRole("link", { name: "5×3" })).toHaveAttribute(
+    "href",
+    "/builds/8?width=5&height=3#door-sizes",
+  );
 });
 
 it("brackets compound opening formulas and drops a depth of one", () => {
@@ -442,8 +466,7 @@ it("brackets compound opening formulas and drops a depth of one", () => {
   expect(screen.getByText("(2n+1) × 3")).toBeVisible();
   expect(screen.getByText("n × ? × 2")).toBeVisible();
   expect(screen.getByText("n = Number of segments")).toBeVisible();
-  expect(screen.queryByText(m.buildSampleDimensions())).toBeNull();
-  expect(screen.queryByText(m.buildSampleVolume())).toBeNull();
+  expect(screen.queryByText(m.buildDimensions())).toBeNull();
 });
 
 it("shows extender timings and length without offering an unavailable edit", () => {

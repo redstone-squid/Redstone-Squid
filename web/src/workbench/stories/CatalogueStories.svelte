@@ -4,6 +4,7 @@
   import { recordCriterionLabel, recordFactLabel } from "@/locales/vocabulary.gen";
   import BuildCard from "@/features/catalogue/builds/BuildCard.svelte";
   import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
+  import DoorSizes from "@/features/catalogue/builds/DoorSizes.svelte";
   import BuildFacts from "@/features/catalogue/builds/BuildFacts.svelte";
   import BuildMention from "@/features/catalogue/builds/BuildMention.svelte";
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
@@ -40,6 +41,7 @@
   import List from "@/ui/data/List.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
+    DOOR_CHECKS,
     buildDetailScenarios,
     buildFixtures,
     buildScenarios,
@@ -206,6 +208,33 @@
       <BuildFacts build={builds.unknownMeasurements} />
     </Variant>
     <Variant label={m.storyLongTitleManyCreators()}><BuildFacts build={builds.crowded} /></Variant>
+    <Variant label={m.storyExpandableDoor()}><BuildFacts build={builds.expandable} /></Variant>
+    <Variant label={m.storyListedAtOpening()}><BuildFacts build={builds.listedAtOpening} /></Variant
+    >
+    <Variant label={m.storyTileableDoor()}><BuildFacts build={builds.tileable} /></Variant>
+  </Layout>
+</Story>
+
+<Story
+  name="DoorSizes"
+  source="features/catalogue/builds/DoorSizes.svelte"
+  description={m.storyDoorsizesDescription()}
+>
+  <Layout pattern="grid">
+    <Variant label={m.storyListedAtOpening()}>
+      <DoorSizes
+        build={builds.expandable}
+        scaling={builds.expandable.scaling}
+        check={DOOR_CHECKS.supported}
+      />
+    </Variant>
+    <Variant label={m.storyUnsupportedOpening()}>
+      <DoorSizes
+        build={builds.expandable}
+        scaling={builds.expandable.scaling}
+        check={DOOR_CHECKS.unsupported}
+      />
+    </Variant>
   </Layout>
 </Story>
 

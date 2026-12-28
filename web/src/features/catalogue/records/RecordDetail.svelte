@@ -52,6 +52,7 @@
   import { recordMeasurements, valueText } from "@/features/catalogue/measurements";
   import { tableLabels } from "@/features/catalogue/tables";
   import { tagListParts, linkPreview } from "@/features/catalogue/links";
+  import { openingSides } from "@/features/catalogue/filters/door-opening";
   import {
     categoryName,
     categoryRecordsHref,
@@ -368,13 +369,18 @@
       </Section>
     {:else if record.holder}
       {@const holder = record.holder}
+      <!-- An expandable door's page opens at the size it holds this record at. -->
+      {@const holderOpening =
+        holder.scaling?.kind === "expandable"
+          ? openingSides(record.contenders?.opening ?? "")
+          : null}
       <BuildOverview build={holder} {media} {measurements}>
         {#snippet intro()}
           <Layout pattern="stack" gap="xs">
             <!-- The actions wrap under the name when they would squeeze it. -->
             <Layout pattern="split" justify="between" align="start" gap="md" wrap>
               <Heading level={2} class="min-w-0 grow basis-48">
-                <Link href={buildHref(holder.id)} variant="standalone"
+                <Link href={buildHref(holder.id, holderOpening)} variant="standalone"
                   ><BuildLabel build={holder} /></Link
                 >
               </Heading>

@@ -93,17 +93,21 @@ tileable restriction. A tileable door doesn't compete until someone measures its
 
 ## 7. Builds
 
+Done. A door of more than one size is never shown by its example's measurements.
+
 | Place | Expandable | Tileable |
 | --- | --- | --- |
-| Row and card | `Any width from 2 · 40 + 20w blocks` | `1-wide tiles · 24 blocks each` |
+| Row and card | `2 wide and up · 40+20w blocks` | `1×3 tiles · 24 blocks each` |
 | List filtered to 5×3 | `At 5×3: 140 blocks` | Not listed |
-| Build page | Supported openings, formulas and an opening picker | Tile size, volume and timing |
+| Build page | Supported openings, an opening picker, formulas, then the example | Tile, then the example |
 | Photo caption | `Shown at 5×3` | `Shown with 5 tiles` |
 
-- The picker updates volume and timing, and keeps the opening in the URL. It starts at the opening
-  the visitor came from, otherwise at the example. When several variants fit, it uses the smallest.
-- Shape filters match any supported opening. Volume and timing filters and sorting use the chosen
-  opening; without one, expandable doors sort last instead of by their example.
+- The picker is a GET form, so the opening stays in the URL. It starts at the opening the visitor
+  came from, then the example's, then the smallest the door supports, since most doors have no
+  example opening. When several variants fit, it uses the smallest.
+- Opening filters match any supported opening. Volume and time filters, sorts and the record chart
+  use the filter's one opening; without one, expandable doors sort last. Patterns such as `wide` try
+  a door's smallest openings: 256 for one that grows one way, 40 along each side for two.
 - Discord build cards follow the same order: supported openings, formulas, then the example.
 
 ## Order

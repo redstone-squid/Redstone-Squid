@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { BuildDetail } from "@/generated/types.gen";
+  import type { BuildDetail, OpeningCheck } from "@/generated/types.gen";
   import { timeUnit } from "@/locales/durations";
   import * as m from "@/locales/messages.gen";
   import { recordFactLabel } from "@/locales/vocabulary.gen";
@@ -9,6 +9,8 @@
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildMedia from "./BuildMedia.svelte";
+  import { exampleCaption } from "./door-sizes";
+  import DoorSizes from "./DoorSizes.svelte";
   import { buildSize, buildVolume, catalogueVolume, openingFormula } from "./presentation";
   import { measurement, timing, type Measurement } from "@/features/catalogue/measurements";
   import { officialTagLink } from "@/features/catalogue/links";
@@ -18,16 +20,19 @@
    * replaces the static gallery, such as with a hydrated one. `intro` heads the text column and
    * `children` end it.
    * `measurements` are the numbers a record is decided by: they lead, large, and the build's
-   * other figures shrink beneath them. A leading volume names the dimensions it comes from.
+   * other figures shrink beneath them. A door of more than one size says what it supports first,
+   * and its own measurements come last, as an example's. A leading volume names the dimensions it comes from.
    */
   type Props = {
     build: BuildDetail;
     media?: Snippet;
     intro?: Snippet;
     measurements?: Measurement[];
+    /** The door at the opening its page was asked for. */
+    check?: OpeningCheck;
     children?: Snippet;
   };
-  let { build, media, intro, measurements = [], children }: Props = $props();
+  let { build, media, intro, measurements = [], check, children }: Props = $props();
   const details = $derived(build.details);
   // Keys match record metric keys, so a record's measurement replaces the build's own.
   const timings = $derived.by(() => {
@@ -151,14 +156,14 @@
     Object.values(build.dimensions).some((axis) => axis !== null)
       ? {
           key: "dimensions",
-          label: sample ? m.buildSampleDimensions() : m.buildDimensions(),
+          label: m.buildDimensions(),
           value: measurement(buildSize(build.dimensions), build.dimensions_approximate),
         }
       : null,
   );
   const leads = $derived(
     measurements.map((item) =>
-      item.key === "volume" && dimensions ? { ...item, hint: dimensions.value } : item,
+      item.key === "volume" && dimensions && !sample ? { ...item, hint: dimensions.value } : item,
     ),
   );
   const headline = $derived(
@@ -170,7 +175,7 @@
         : [
             {
               key: "volume",
-              label: sample ? m.buildSampleVolume() : m.catalogueVolume(),
+              label: m.catalogueVolume(),
               value: volume,
             },
           ]),
@@ -191,7 +196,7 @@
     {#if media}
       {@render media()}
     {:else}
-      <BuildMedia {build} />
+      <BuildMedia {build} caption={exampleCaption(build)} />
     {/if}
   </div>
   <Layout pattern="stack" gap="lg">
@@ -207,8 +212,11 @@
         })}
       </Text>
     {/if}
-    {#if headline.length > 0}
+    {#if headline.length > 0 && !sample}
       <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
+    {/if}
+    {#if build.scaling != null && "variants" in build.scaling}
+      <DoorSizes {build} scaling={build.scaling} {check} />
     {/if}
     {#if tileFacts.length > 0}
       <Layout pattern="stack" gap="xs">
@@ -247,6 +255,12 @@
     {#each formulas?.parameters ?? [] as parameter (parameter.name)}
       {#if parameter.meaning}<Text size="sm">{parameter.name} = {parameter.meaning}</Text>{/if}
     {/each}
+    {#if headline.length > 0 && sample}
+      <Layout pattern="stack" gap="xs">
+        <Text weight="semibold">{m.buildExample()}</Text>
+        <StatGroup layout="inline" size="sm" items={headline} />
+      </Layout>
+    {/if}
     {#if build.description}
       <Text class="whitespace-pre-line">{build.description}</Text>
     {/if}

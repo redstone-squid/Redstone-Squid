@@ -1,3 +1,4 @@
+import { describeSizes } from "@/features/catalogue/filters/door-opening";
 import type {
   DoorWinningRegion,
   OpeningCondition,
@@ -88,29 +89,6 @@ export function spanLabel({ shape, size, depth = 1 }: OpeningSpan): string {
     any: () => m.recordsSpanAny(),
   }[shape]();
   return depth === 1 ? sides : m.recordsSpanDeep({ size: sides, depth });
-}
-
-/** The most sizes of a stepped range to write out before shortening it. */
-const LISTED_SIZES = 4;
-
-/** Sizes along one axis, such as "7 wide and up", "2 to 6 wide" or "3, 5, 7, … wide". */
-function describeSizes(
-  { first, step, last }: { first: number; step: number; last: number | null },
-  unit: (size: string) => string,
-): string {
-  if (last === 0) return unit(String(first));
-  if (step === 1) {
-    return last === null
-      ? m.recordsSpanFrom({ size: unit(String(first)) })
-      : unit(m.recordsSpanBetween({ first: String(first), last: String(first + last) }));
-  }
-  const sizes = Array.from(
-    { length: last !== null && last < LISTED_SIZES ? last + 1 : LISTED_SIZES - 1 },
-    (_, index) => String(first + index * step),
-  );
-  if (last === null) sizes.push("…");
-  else if (last >= LISTED_SIZES) sizes.push("…", String(first + last * step));
-  return unit(sizes.join(", "));
 }
 
 /**

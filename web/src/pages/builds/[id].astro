@@ -9,7 +9,13 @@ import BuildVersions from "@/features/catalogue/builds/BuildVersions.svelte";
 import VersionReport from "@/features/catalogue/builds/VersionReport.svelte";
 import FavouriteToggle from "@/features/catalogue/builds/FavouriteToggle.svelte";
 import { buildShareImage, buildTitle } from "@/features/catalogue/builds/presentation";
-import { buildsGet, buildsPendingVersionResults, buildsSimilar } from "@/generated/sdk.gen";
+import { exampleCaption } from "@/features/catalogue/builds/door-sizes";
+import {
+  buildsGet,
+  buildsOpening,
+  buildsPendingVersionResults,
+  buildsSimilar,
+} from "@/generated/sdk.gen";
 import SimilarBuilds from "@/features/catalogue/builds/SimilarBuilds.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
@@ -26,14 +32,26 @@ const route = buildRoute({ id });
 const posted = Astro.request.method === "POST" ? await answerBuildPost(Astro, id) : null;
 if (posted instanceof Response) return posted;
 if (posted) Astro.response.status = posted.status;
-const [build, results, favourite, similar] = await Promise.all([
-  load(buildsGet({ client, path: { build_id: id } })),
+const { done, decided_version: decided, width, height, depth } = route.read(Astro.url);
+const loading = load(buildsGet({ client, path: { build_id: id } }));
+/** The door at the opening in the address, or at the one its page starts from. */
+async function checkOpening() {
+  const { scaling } = await loading;
+  if (scaling == null || !("variants" in scaling) || scaling.variants === 0) return;
+  const sides = [width, height, depth ?? 1];
+  const opening = sides.every((side) => side !== undefined && side > 0 && side < 1_000_000)
+    ? sides.join("x")
+    : undefined;
+  return load(buildsOpening({ client, path: { build_id: id }, query: { opening } }));
+}
+const [build, check, results, favourite, similar] = await Promise.all([
+  loading,
+  checkOpening(),
   load(buildsPendingVersionResults({ client, path: { build_id: id } })),
   isFavourite(Astro, id),
   // The page is whole without these.
   load(buildsSimilar({ client, path: { build_id: id } })).catch(() => []),
 ]);
-const { done, decided_version: decided } = route.read(Astro.url);
 const notices = {
   added: () => m.buildVersionsAdded(),
   pending: () => m.buildVersionsAddedPending(),
@@ -66,7 +84,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
   image={buildShareImage(build)}
 >
   <Layout pattern="stack" gap="xl">
-    <BuildDetail {build} schematicUrl={downloadUrl} {collectionHref}>
+    <BuildDetail {build} {check} schematicUrl={downloadUrl} {collectionHref}>
       {favourite === null ? (
         <FavouriteToggle
           slot="favourite"
@@ -87,6 +105,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
         slot="media"
         client:visible
         {schematic}
+        caption={exampleCaption(build)}
         build={{
           media: build.media,
           catalogue_name: build.catalogue_name,

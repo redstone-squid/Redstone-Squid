@@ -1,19 +1,20 @@
 <script lang="ts">
   import type { PublicBuildSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { openingSummary } from "@/locales/openings";
   import Text from "@/ui/content/Text.svelte";
+  import MetaList from "@/ui/content/MetaList.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import BuildOpening from "./BuildOpening.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
+  import { scalingFacts } from "./door-sizes";
   import { buildSize, catalogueVolume } from "./presentation";
   import { measurement, timing, valueText } from "@/features/catalogue/measurements";
 
   /**
    * A build's creators and known measurements: one line for comparing cards, or with `detailed`
-   * a labelled list with every formula of a complex opening. The measurements of a build with a
-   * complex opening are those of one example, and the line says so.
+   * a labelled list. A door of more than one size shows the sizes it supports instead, since its
+   * own measurements are those of one example, and with `detailed` every opening formula.
    */
   let { build, detailed = false }: { build: PublicBuildSummary; detailed?: boolean } = $props();
   const opening = $derived(build.catalogue_name.opening);
@@ -28,13 +29,14 @@
       ? null
       : timing(build.opening_time, undefined, build.opening_time_approximate),
   );
-  const weight = $derived(opening == null ? "semibold" : "normal");
-  const tone = $derived(opening == null ? "default" : "muted");
+  const scaling = $derived(scalingFacts(build));
 </script>
 
 {#if build.creators.length > 0}<CreatorLinks creators={build.creators} />{/if}
-{#if detailed}
-  {#if opening != null}<BuildOpening {opening} />{/if}
+{#if scaling !== null}
+  {#if detailed && opening != null}<BuildOpening {opening} />{/if}
+  <MetaList items={scaling} />
+{:else if detailed}
   <DescriptionList
     layout="inline"
     size="sm"
@@ -44,26 +46,15 @@
       ...(size === null ? [] : [{ term: m.buildDimensions(), value: size, numeric: true }]),
     ]}
   />
-{:else}
-  {#if opening != null}
-    <DescriptionList
-      layout="inline"
-      size="sm"
-      items={[{ term: m.buildDoorSize(), value: openingSummary(opening) }]}
-    />
-  {/if}
-  {#if time !== null || volume !== null || size !== null}
-    <Layout pattern="cluster" gap="xs" align="baseline">
-      {#if opening != null}<Text as="span" size="sm" tone="muted">{m.buildFactsExample()}</Text
-        >{/if}
-      {#if time !== null}
-        <Text as="span" size="sm" tone="muted" numeric
-          ><Text as="span" size="sm" {weight} {tone}>{valueText(time)}</Text>
-          {m.buildFactsOpening()}</Text
-        >
-      {/if}
-      {#if volume !== null}<Text as="span" size="sm" {weight} {tone} numeric>{volume}</Text>{/if}
-      {#if size !== null}<Text as="span" size="sm" tone="muted" numeric>{size}</Text>{/if}
-    </Layout>
-  {/if}
+{:else if time !== null || volume !== null || size !== null}
+  <Layout pattern="cluster" gap="xs" align="baseline">
+    {#if time !== null}
+      <Text as="span" size="sm" tone="muted" numeric
+        ><Text as="span" size="sm" weight="semibold" tone="default">{valueText(time)}</Text>
+        {m.buildFactsOpening()}</Text
+      >
+    {/if}
+    {#if volume !== null}<Text as="span" size="sm" weight="semibold" numeric>{volume}</Text>{/if}
+    {#if size !== null}<Text as="span" size="sm" tone="muted" numeric>{size}</Text>{/if}
+  </Layout>
 {/if}

@@ -1,10 +1,16 @@
 import { integer, oneOf, repeated, text } from "./query";
 import { defineDynamicRoute, defineRoute } from "./route";
 
-/** After a form, `done` names the notice and `decided_version` the release staff decided. */
+/**
+ * After a form, `done` names the notice and `decided_version` the release staff decided. `width`,
+ * `height` and `depth` are the opening an expandable door is measured at.
+ */
 export const buildRoute = defineDynamicRoute("/builds/:id", {
   done: oneOf(["added", "pending", "decided"]),
   decided_version: text,
+  width: integer,
+  height: integer,
+  depth: integer,
 });
 export const buildIterationRoute = defineDynamicRoute("/builds/:id/iterate");
 export const buildEditRoute = defineDynamicRoute("/builds/:id/edit");

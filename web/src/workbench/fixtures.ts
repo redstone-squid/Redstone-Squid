@@ -2,6 +2,8 @@ import { recordCriterionLabel } from "@/locales/vocabulary.gen";
 import { omit, pick } from "es-toolkit";
 import * as m from "@/locales/messages.gen";
 import type {
+  ExpandableSummary,
+  OpeningCheck,
   MeasuredBuilds,
   BuildDetail,
   BuildSpan,
@@ -26,6 +28,31 @@ import type {
   VersionResults,
   SpanRecordLink,
 } from "@/generated/types.gen";
+
+const EXPANDABLE_SCALING = {
+  kind: "expandable",
+  width: { formula: "w", minimum: 2, maximum: null, unbounded: true, step: 1 },
+  height: { formula: "3", minimum: 3, maximum: 3, unbounded: false, step: null },
+  depth: null,
+  variants: 1,
+  volume: "40+20w",
+} satisfies ExpandableSummary;
+
+/** What an expandable door's page answers for an opening it reaches, and for one it can't be built at. */
+export const DOOR_CHECKS = {
+  supported: {
+    opening: [5, 3, 1],
+    at: { opening: [5, 3, 1], supported: true, volume: 140, opening_time: 12, closing_time: 15 },
+  },
+  unsupported: {
+    opening: [5, 4, 1],
+    at: null,
+    nearest: [
+      [5, 3, 1],
+      [6, 3, 1],
+    ],
+  },
+} satisfies Record<string, OpeningCheck>;
 
 const creators = (...names: string[]) => names.map((name) => ({ name, account_id: null }));
 
@@ -155,6 +182,41 @@ export function buildScenarios() {
             { formula: "2n × (n*n+4)", label: null, condition: "n mod 2 = 0" },
           ],
         },
+      },
+      scaling: {
+        kind: "expandable" as const,
+        width: null,
+        height: null,
+        depth: null,
+        variants: 2,
+        volume: null,
+      },
+    },
+    expandable: {
+      ...standard,
+      id: 8,
+      given_name: null,
+      catalogue_name: fixtureName("3 high Expandable Piston Door"),
+      scaling: EXPANDABLE_SCALING,
+    },
+    listedAtOpening: {
+      ...standard,
+      id: 9,
+      given_name: null,
+      catalogue_name: fixtureName("3 high Expandable Piston Door"),
+      scaling: { ...EXPANDABLE_SCALING, at: DOOR_CHECKS.supported.at },
+    },
+    tileable: {
+      ...standard,
+      id: 10,
+      given_name: null,
+      catalogue_name: fixtureName("3 high Tileable Piston Door"),
+      scaling: {
+        kind: "tileable" as const,
+        width: 1,
+        height: 3,
+        volume: 24,
+        volume_approximate: false,
       },
     },
     crowded: {

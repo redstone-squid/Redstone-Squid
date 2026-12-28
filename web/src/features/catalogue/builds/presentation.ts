@@ -74,7 +74,20 @@ export const buildName = (build: NamedBuild): string =>
     ? withOpening(build.catalogue_name, buildTitle(build))
     : buildTitle(build);
 
-export const buildHref = (id: number): string => buildRoute({ id }).href();
+/** A build's page. An expandable door's page measures it at `opening`. */
+export const buildHref = (
+  id: number,
+  opening?: readonly [number, number, number] | null,
+  fragment?: string,
+): string => {
+  if (opening == null) return buildRoute({ id }).href({ fragment });
+  const [width, height, depth] = opening;
+  // One block deep is what the page assumes.
+  return buildRoute({ id }).href({
+    query: { width, height, depth: depth === 1 ? null : depth },
+    fragment,
+  });
+};
 
 /** Where a build works, one line per edition, such as "Java 1.21.5+". */
 export function buildVersionLines(

@@ -8,6 +8,7 @@
   import BuildFacts from "./BuildFacts.svelte";
   import BuildPreview from "./BuildPreview.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
+  import { listedOpening } from "./door-sizes";
   import { buildHref } from "./presentation";
 
   /**
@@ -15,7 +16,7 @@
    * first card above the fold. `missingFacts` names facts the build lacks for a comparison the
    * card is shown in. `compact` keeps the image, title, and creators, for galleries where the
    * measurements would crowd the grid. `detailed` lists every formula of a complex opening, for
-   * a hover card.
+   * a hover card. A door listed at one opening links to its page at that opening.
    */
   type Props = {
     build: PublicBuildSummary;
@@ -37,7 +38,12 @@
   }: Props = $props();
 </script>
 
-<Card {as} href={buildHref(build.id)} {headingLevel} padding={compact ? "sm" : "md"}>
+<Card
+  {as}
+  href={buildHref(build.id, listedOpening(build))}
+  {headingLevel}
+  padding={compact ? "sm" : "md"}
+>
   {#snippet title()}<BuildLabel {build} />{/snippet}
   {#snippet media()}
     <BuildPreview {build} {priority} />
