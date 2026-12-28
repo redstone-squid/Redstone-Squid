@@ -13,6 +13,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    ColumnElement,
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
@@ -21,6 +22,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    and_,
     func,
     text,
 )
@@ -239,6 +241,11 @@ class MediaProcessingJobRecord(QueueColumns, DeadLetterColumns, Base, kw_only=Tr
     )
     completed_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     discarded_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+
+    @classmethod
+    def claimed_by(cls, upload_id: uuid.UUID, claim_token: uuid.UUID) -> ColumnElement[bool]:
+        """Match only the worker that still owns this upload."""
+        return and_(cls.upload_id == upload_id, cls.status == MediaJobStatus.CLAIMED, cls.claim_token == claim_token)
 
 
 class MediaDraftReference(Base, kw_only=True):

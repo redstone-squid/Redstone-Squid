@@ -549,7 +549,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
     async def heartbeat(self, job: ClaimedMediaJob) -> bool:
         """Renew a current job claim and its crash-recovery publication leases."""
         session = self._active_session()
-        current = await session.scalar(select(MediaProcessingJobRecord).where(*_claim_filter(job)).with_for_update())
+        current = await session.scalar(
+            select(MediaProcessingJobRecord)
+            .where(MediaProcessingJobRecord.claimed_by(job.upload.id, job.claim_token))
+            .with_for_update()
+        )
         if current is None:
             return False
         current.claimed_at = database_now()
@@ -561,7 +565,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
         """Release a cleanup-blocked claim without charging a failed attempt."""
         statement = (
             update(MediaProcessingJobRecord)
-            .where(*_claim_filter(job))
+            .where(MediaProcessingJobRecord.claimed_by(job.upload.id, job.claim_token))
             .values(
                 status=MediaJobStatus.PENDING,
                 available_at=until,
@@ -605,7 +609,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
             raise MediaLimitExceededError(violations)
         statement = (
             update(MediaProcessingJobRecord)
-            .where(*_claim_filter(job))
+            .where(MediaProcessingJobRecord.claimed_by(job.upload.id, job.claim_token))
             .values(
                 status=MediaJobStatus.COMPLETED,
                 claimed_at=None,
@@ -696,7 +700,11 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 dead_at=None,
                 discarded_at=None,
             )
-        statement = update(MediaProcessingJobRecord).where(*_claim_filter(job)).values(**values)
+        statement = (
+            update(MediaProcessingJobRecord)
+            .where(MediaProcessingJobRecord.claimed_by(job.upload.id, job.claim_token))
+            .values(**values)
+        )
         session = self._active_session()
         outcome = cast(CursorResult[Any], await session.execute(statement))
         applied = bool(outcome.rowcount)
@@ -868,14 +876,6 @@ class PostgresMediaJobRepository(MediaJobRepository):
             video_count=row[1],
             source_bytes=int(row[2]),
         )
-
-
-def _claim_filter(job: ClaimedMediaJob) -> tuple[Any, ...]:
-    return (
-        MediaProcessingJobRecord.upload_id == job.upload.id,
-        MediaProcessingJobRecord.status == MediaJobStatus.CLAIMED,
-        MediaProcessingJobRecord.claim_token == job.claim_token,
-    )
 
 
 def _same_upload(record: MediaUploadRecord, upload: MediaUploadMetadata) -> bool:

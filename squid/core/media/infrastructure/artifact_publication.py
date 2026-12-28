@@ -8,7 +8,7 @@ may delete the object when no publication lease or retained job still needs it.
 """
 
 from collections.abc import Callable, Sequence
-from typing import Any, cast
+from typing import cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, update
@@ -56,7 +56,9 @@ class PostgresArtifactPublicationRepository:
         """
         session = self._active_session()
         current_claim = await session.scalar(
-            select(MediaProcessingJobRecord.upload_id).where(*_claim_filter(job)).with_for_update()
+            select(MediaProcessingJobRecord.upload_id)
+            .where(MediaProcessingJobRecord.claimed_by(job.upload.id, job.claim_token))
+            .with_for_update()
         )
         by_key: dict[str, StoredMediaArtifact] = {}
         for artifact in artifacts:
@@ -408,11 +410,3 @@ class PostgresArtifactPublicationRepository:
 def _publication_expiry() -> ColumnElement[Instant]:
     # Database time, matching the `expires_at <= now()` checks.
     return database_now(after=MEDIA_ARTIFACT_PUBLICATION_LEASE)
-
-
-def _claim_filter(job: ClaimedMediaJob) -> tuple[Any, ...]:
-    return (
-        MediaProcessingJobRecord.upload_id == job.upload.id,
-        MediaProcessingJobRecord.status == MediaJobStatus.CLAIMED,
-        MediaProcessingJobRecord.claim_token == job.claim_token,
-    )
