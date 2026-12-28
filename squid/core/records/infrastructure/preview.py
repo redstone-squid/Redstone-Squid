@@ -300,7 +300,6 @@ def _candidate(
                 build,
                 versions=versions,
                 expansion_tags=definitions,
-                size="variable" if build.parameterization else None,
             )
     elif isinstance(build, Extender):
         if not build.orientation:

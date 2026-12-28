@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from sqlalchemy import (
     ColumnElement,
+    Select,
     and_,
     func,
     or_,
@@ -48,7 +49,14 @@ class PostgresRecordCandidateRepository:
         """Load the approved candidates of one kind."""
         session = self._active_session()
         if kind is BuildKind.DOOR:
-            return await self._list_doors(session)
+            statement = select(Door).where(
+                or_(
+                    Door.parameterization.is_not(None),
+                    and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
+                ),
+                Door.orientation.is_not(None),
+            )
+            return await self._list_doors(session, statement)
         if kind is BuildKind.EXTENDER:
             return await self._list_extenders(session)
         model = Entrance if kind is BuildKind.ENTRANCE else Utility
@@ -87,7 +95,6 @@ class PostgresRecordCandidateRepository:
                 door,
                 versions=versions,
                 expansion_tags=await self._restriction_definitions(session),
-                size="variable" if door.parameterization is not None else None,
             )
         extender = await session.scalar(
             select(Extender)
@@ -138,11 +145,9 @@ class PostgresRecordCandidateRepository:
         statement = (
             select(Door)
             .where(
-                _competes(Door),
                 Door.orientation == orientation,
                 or_(Door.parameterization.is_not(None), fixed_domain),
             )
-            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
             .order_by(Door.id)
         )
         if version_id is not None:
@@ -150,34 +155,14 @@ class PostgresRecordCandidateRepository:
                 Door.compatible_versions.any(version_id=version_id),
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
-        doors = tuple((await session.execute(statement)).unique().scalars())
-        expansion_tags = await self._restriction_definitions(session)
-        versions = await self._version_ids(tuple(door.id for door in doors))
-        return tuple(
-            door_candidate(
-                door,
-                versions=versions.get(door.id, frozenset()),
-                expansion_tags=expansion_tags,
-                size="variable" if door.parameterization is not None else None,
-            )
-            for door in doors
-        )
+        return await self._list_doors(session, statement)
 
     async def bedrock_version_ids(self) -> frozenset[int]:
         return frozenset(await self._active_session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
 
-    async def _list_doors(self, session: AsyncSession) -> Sequence[CandidateBuild]:
-        statement = (
-            select(Door)
-            .where(
-                _competes(Door),
-                or_(
-                    Door.parameterization.is_not(None),
-                    and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
-                ),
-                Door.orientation.is_not(None),
-            )
-            .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
+    async def _list_doors(self, session: AsyncSession, statement: Select[tuple[Door]]) -> Sequence[CandidateBuild]:
+        statement = statement.where(_competes(Door)).options(
+            defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options())
         )
         doors = tuple((await session.execute(statement)).unique().scalars())
         expansion_tags = await self._restriction_definitions(session)
@@ -187,7 +172,6 @@ class PostgresRecordCandidateRepository:
                 door,
                 versions=versions.get(door.id, frozenset()),
                 expansion_tags=expansion_tags,
-                size="variable" if door.parameterization is not None else None,
             )
             for door in doors
         )
@@ -329,11 +313,10 @@ def door_candidate(
     *,
     versions: frozenset[int],
     expansion_tags: Mapping[str, TagDefinition] | None = None,
-    size: str | None = None,
 ) -> CandidateBuild:
     # Incomplete builds can be saved, but cannot establish a comparable door category.
     assert door.orientation is not None
-    assert size is not None or (door.door_width is not None and door.door_height is not None)
+    assert door.parameterization is not None or (door.door_width is not None and door.door_height is not None)
     timing = _entrance_timing(door)
     restrictions = _eligible_restrictions(door, expansion_tags)
     patterns = _assigned_tags(door.tags, RecordTagRole.PATTERN)
@@ -366,7 +349,7 @@ def door_candidate(
         door=DoorCategory(
             wiring_restrictions=(),
             animated_restrictions=(),
-            size=size if size is not None else _door_size(door),
+            size=_door_size(door),
             types=tuple(pattern.title_tag() for pattern in patterns),
             orientation=door.orientation,
         ),
@@ -537,6 +520,8 @@ def _is_record_tag(definition: TagDefinition, semantic_kind: str) -> bool:
 
 
 def _door_size(door: Door) -> str:
+    if door.parameterization is not None:
+        return "variable"
     if door.door_depth is not None and door.door_depth > 1:
         return f"{door.door_width}x{door.door_height}x{door.door_depth}"
     return f"{door.door_width}x{door.door_height}"
