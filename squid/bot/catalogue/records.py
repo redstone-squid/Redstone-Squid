@@ -342,11 +342,12 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                 await event.notice(tr(t"records-utility-no-size = Leave size blank for utilities."))
                 return
             shape = PatternShape(ids)
-        elif form.orientation in ("Door", "Skydoor", "Entrance"):
+        elif form.orientation in ("Door", "Skydoor", "Trapdoor", "Entrance"):
             if not all(value.isascii() and value.isdecimal() for value in patterns):
                 await event.notice(tr(t"records-door-pattern-ids = Enter door pattern IDs as whole numbers."))
                 return
-            door = DoorShape(size, form.orientation, ids)
+            orientation = "Skydoor" if form.orientation == "Trapdoor" else form.orientation
+            door = DoorShape(size, orientation, ids)
             opening = door.opening
             if opening is None or min(opening) < 1:
                 await event.notice(tr(t"records-invalid-opening = Enter a positive opening such as 3x3 or 3x3x2."))
@@ -354,7 +355,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
             shape = (
                 PatternShape(ids, opening)
                 if form.orientation == "Entrance"
-                else DoorShape.at_opening(opening, form.orientation, ids)
+                else DoorShape.at_opening(opening, orientation, ids)
             )
         else:
             if not size.isdecimal() or int(size) < 1:
@@ -367,7 +368,9 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         identity = CategoryIdentity(
             shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
-        await self._client.current_application().records.lookup_or_materialize(identity)
+        await self._client.current_application().records.lookup_or_materialize(
+            identity, trapdoor=form.orientation == "Trapdoor"
+        )
         await event.notice(tr(t"records-category-saved = Category saved. Records will update shortly."))
 
     @requires_grant(RECORD_ENTRY_REBUILD)
@@ -418,6 +421,7 @@ class _LookupForm(ui.forms.Form[AppRequest]):
             for value, label in (
                 ("Door", tr(t"records-form-door = Door")),
                 ("Skydoor", tr(t"records-form-skydoor = Skydoor")),
+                ("Trapdoor", tr(t"records-form-trapdoor = Trapdoor")),
                 ("Entrance", tr(t"records-form-entrance = Entrance")),
                 ("Utility", tr(t"records-form-utility = Utility")),
                 ("Upward", tr(t"records-form-upward = Upward extender")),

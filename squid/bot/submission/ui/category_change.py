@@ -287,7 +287,7 @@ def _facts(build: Build) -> tuple[Text, ...]:
     details: Mapping[str, object]
     if isinstance(build, Entrance):
         details = {
-            "Door orientation": build.orientation if isinstance(build, Door) else None,
+            "Door type": build.spec().door_type if isinstance(build, Door) else None,
             "Opening width": build.door_width,
             "Opening height": build.door_height,
             "Opening depth": build.door_depth,

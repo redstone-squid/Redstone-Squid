@@ -4878,6 +4878,8 @@ records-form-horizontal = Horizontal extender
 
 records-form-skydoor = Skydoor
 
+records-form-trapdoor = Trapdoor
+
 records-form-upward = Upward extender
 
 records-form-utility = Utility

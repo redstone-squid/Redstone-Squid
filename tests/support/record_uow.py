@@ -7,7 +7,7 @@ from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.inspection import RecomputeItem
-from squid.core.records.application.ports import RecomputeLease, RecordDiagnosticsRepository
+from squid.core.records.application.ports import RecomputeLease, RecordDiagnosticsRepository, RecordQueryRepository
 from squid.core.records.application.read_models import RecordReleaseAlias
 from squid.core.records.domain import BuildKind, FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
@@ -157,6 +157,10 @@ class RecordScope(PublishingFakeUnitOfWork[FakeRuns]):
         self.record_settings = self.state
         self.record_publication = self.state
         self.record_queue = self.state
+
+    @property
+    def record_queries(self) -> RecordQueryRepository:
+        raise AssertionError("Recomputation must not read published records")
 
     @property
     def record_diagnostics(self) -> RecordDiagnosticsRepository:

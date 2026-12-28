@@ -151,9 +151,10 @@ class CategoryIdentity:
     def search(self, slugs: Mapping[int, str], *, trapdoor_id: int | None) -> CategorySearch | None:
         """The listing filters of this category, or None when the listings cannot say it.
 
-        `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the door type. Legacy extender types, unknown lengths, sizes
-        such as `variable` and value thresholds have no listing filter. Neither has "no
-        pattern", which only builds kept out of records lack.
+        `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the
+        door type. Legacy extender types, unknown lengths, sizes such as `variable` and value
+        thresholds have no listing filter. Neither has "no pattern", which only builds kept out
+        of records lack.
         """
         shape = self.shape
         tag_ids = (*shape.type_ids, *self.restriction_ids)

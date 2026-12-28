@@ -329,6 +329,9 @@ class RecordUnitOfWork(UnitOfWork, Protocol):
     def record_publication(self) -> RecordPublicationRepository: ...
 
     @property
+    def record_queries(self) -> RecordQueryRepository: ...
+
+    @property
     def record_diagnostics(self) -> RecordDiagnosticsRepository: ...
 
     @property

@@ -34,7 +34,7 @@ pytestmark = pytest.mark.usefixtures("discord_screen_context")
 
 class RecordRecorder(RecordService):
     def __init__(self) -> None:
-        self.lookup: CategoryIdentity | None = None
+        self.lookup: tuple[CategoryIdentity, bool] | None = None
         self.gap_reads = 0
         self.recompute_calls: list[int] = []
 
@@ -62,8 +62,8 @@ class RecordRecorder(RecordService):
         return True
 
     @override
-    async def lookup_or_materialize(self, identity: CategoryIdentity) -> int:
-        self.lookup = identity
+    async def lookup_or_materialize(self, identity: CategoryIdentity, *, trapdoor: bool = False) -> int:
+        self.lookup = (identity, trapdoor)
         return 5
 
 
@@ -144,11 +144,14 @@ async def test_lookup_requests_a_structured_opening() -> None:
     await submit(
         screen._tabs,
         "lookup",
-        {"edition": "Bedrock", "orientation": "Door", "size": "3x3x1", "patterns": "20"},
+        {"edition": "Bedrock", "orientation": "Trapdoor", "size": "3x3x1", "patterns": "20"},
         responder=responder,
     )
 
-    assert harness.records.lookup == CategoryIdentity(DoorShape("3x3", "Door", (20,)), (7,), edition="Bedrock")
+    assert harness.records.lookup == (
+        CategoryIdentity(DoorShape("3x3", "Skydoor", (20,)), (7,), edition="Bedrock"),
+        True,
+    )
     assert len(responder.notices) == 1
 
 

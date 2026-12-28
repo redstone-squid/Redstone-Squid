@@ -118,8 +118,10 @@ class RecordService:
             return await self.lookup_or_materialize(narrowed)
         raise RecordNotFoundError(record_id)
 
-    async def lookup_or_materialize(self, identity: CategoryIdentity) -> int:
+    async def lookup_or_materialize(self, identity: CategoryIdentity, *, trapdoor: bool = False) -> int:
         """Save a valid exact category and queue its records; return how many were queued.
+
+        `trapdoor` adds the trapdoor restriction to a skydoor category.
 
         A saved category is kept in every maintained version scope, so it needs a
         qualifying build in some version but not in each one.
@@ -127,6 +129,8 @@ class RecordService:
         await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             await uow.record_candidates.begin_computation()
+            if trapdoor and (trapdoor_id := await uow.record_queries.trapdoor_id()) is not None:
+                identity = replace(identity, restriction_ids=tuple(sorted({*identity.restriction_ids, trapdoor_id})))
             source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
             category = self._computation.planner.requested_category(identity, source, competing_only=True)
             if category is None:
