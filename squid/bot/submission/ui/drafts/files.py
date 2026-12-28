@@ -2,10 +2,11 @@
 
 from collections.abc import Sequence
 from functools import partial
-from typing import Any, cast, override
+from typing import Any, override
 from uuid import UUID
 
 import squid_ui as ui
+import squid_ui_widgets as widgets
 from squid.bot.submission import draft
 from squid.bot.submission.ui.drafts.schematics import DraftSchematics
 from squid.bot.submission.ui.drafts.workspace import EDITABLE_PHASES, DraftWorkspace
@@ -68,27 +69,31 @@ class FilesEditorScreen(Screen[None]):
                     )
                 )
             )
-        if files:
-            pages: list[ScreenNode] = []
-            for start in range(0, len(files), 5):
-                shown = files[start : start + 5]
-                active = selected if selected in shown else None
-                content: list[ScreenNode] = [
-                    ui.paragraph(files_text(ws, files=shown, heading=False)),
-                    ui.choices(
-                        *(ui.choice(item.filename[:100], key=str(item.id)) for item in shown),
-                        on_change=self._select_file,
-                        selection=(str(active.id),) if active is not None else (),
-                        key=f"file-{start}",
-                        placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
+        if len(files) > 1:
+            editable = ws.phase in EDITABLE_PHASES
+            children.append(
+                widgets.collection_view(
+                    *(
+                        widgets.CollectionRow(
+                            ui.bullet(_file_line(item, editable=editable), key=str(item.id)),
+                            (ui.choice(item.filename, key=str(item.id)),),
+                        )
+                        for item in files
                     ),
-                ]
-                if active is not None:
-                    content.append(self._file_actions(active, schematic_count))
-                pages.append(ui.stack(*content).unbreakable())
-            children.append(ui.paginated(*pages, key="files", page_size=1))
+                    key="file",
+                    page_size=5,
+                    selected=self.selected_file,
+                    detail=self._file_actions(selected, schematic_count) if selected else None,
+                    on_change=self._select_file,
+                    placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
+                )
+            )
+            if editable and (warning := _bedrock_warning(files)):
+                children.append(ui.note(warning))
         else:
             children.append(ui.paragraph(files_text(ws, heading=False)))
+            if files:
+                children.append(self._file_actions(files[0], schematic_count))
         for tools in ui.use(draft.file_tools):
             children.extend(tools())
         if (sharing := ws.section(FILES_SECTION)) is not None:
@@ -122,11 +127,15 @@ class FilesEditorScreen(Screen[None]):
         return ui.actions(
             selected.source is not None
             and selected.status is IntakeStatus.PENDING
-            and ui.action(tr(t"draft-editor-use-file = Use this file"), self._use_file, key="use_file"),
-            ui.action(tr(t"draft-editor-replace-file = Replace"), self._replace_file, key="replace_file"),
+            and ui.action(
+                tr(t"draft-editor-use-file = Use this file"), partial(self._use_file, selected.id), key="use_file"
+            ),
+            ui.action(
+                tr(t"draft-editor-replace-file = Replace"), partial(self._replace_file, selected.id), key="replace_file"
+            ),
             ui.action(
                 tr(t"draft-editor-remove-file = Remove"),
-                self._remove_file,
+                partial(self._remove_file, selected.id),
                 key="remove_file",
                 tone=ui.Tone.DANGER,
             ),
@@ -135,7 +144,7 @@ class FilesEditorScreen(Screen[None]):
             and schematic_count > 1
             and ui.action(
                 tr(t"draft-editor-main-schematic = Use as main schematic"),
-                self._make_main_schematic,
+                partial(self._make_main_schematic, selected.id),
                 key="main_schematic",
             ),
             key="file-actions",
@@ -145,35 +154,31 @@ class FilesEditorScreen(Screen[None]):
     async def _edit_sharing(self, sharing: EditorSection, event: PressEvent) -> None:
         await present_chunk_form(self.workspace, modal_chunks(sharing)[0], event)
 
-    def _selected_id(self) -> UUID | None:
-        """The selected file, if it is still on the draft."""
-        if any(str(item.id) == self.selected_file for item in self.workspace.attachments):
-            return UUID(cast(str, self.selected_file))
-        return None
-
     async def _select_file(self, event: ui.ChoiceEvent) -> None:
         self.selected_file = event.selected[0] if event.selected else None
 
     async def _add_files(self, event: PressEvent) -> None:
         await present_add_files(self.workspace, event)
 
-    async def _remove_file(self, event: PressEvent) -> None:
-        if (file_id := self._selected_id()) is not None:
+    def _has_file(self, file_id: UUID) -> bool:
+        return any(item.id == file_id for item in self.workspace.attachments)
+
+    async def _remove_file(self, file_id: UUID, event: PressEvent) -> None:
+        if self._has_file(file_id):
             await self.workspace.remove_file(file_id)
             self.selected_file = None
 
-    async def _use_file(self, event: PressEvent) -> None:
-        if (file_id := self._selected_id()) is not None:
+    async def _use_file(self, file_id: UUID, event: PressEvent) -> None:
+        if self._has_file(file_id):
             await event.acknowledge()
             await self.workspace.use_file(file_id)
 
-    async def _make_main_schematic(self, event: PressEvent) -> None:
-        if (file_id := self._selected_id()) is not None:
+    async def _make_main_schematic(self, file_id: UUID, event: PressEvent) -> None:
+        if self._has_file(file_id):
             await self.workspace.make_main_schematic(file_id)
 
-    async def _replace_file(self, event: PressEvent) -> None:
-        file_id = self._selected_id()
-        if file_id is None:
+    async def _replace_file(self, file_id: UUID, event: PressEvent) -> None:
+        if not self._has_file(file_id):
             return
 
         revision = self.workspace.draft.snapshot.revision
@@ -215,41 +220,48 @@ def files_text(ws: DraftWorkspace, *, files: Sequence[SuppliedAttachment] | None
             if editable
             else md_tr(t"draft-editor-files-none = *No files.*")
         )
-    for item in files:
-        kind = {
-            "schematic": tr(t"draft-editor-file-kind-schematic = Schematic"),
-            "image": tr(t"draft-editor-file-kind-image = Image"),
-            "video": tr(t"draft-editor-file-kind-video = Video"),
-        }.get(item.kind, tr(t"draft-editor-file-kind-unknown = Unsupported file type"))
-        status: TextLike | None
-        match item.status:
-            case IntakeStatus.READY:
-                status = None
-            case IntakeStatus.FAILED if editable:
-                status = tr(t"draft-editor-file-failed = Upload failed. Replace or remove it.")
-            case IntakeStatus.FAILED:
-                status = tr(t"draft-editor-file-failed-final = Upload failed")
-            case _ if item.source is not None and editable:
-                status = tr(
-                    t"draft-editor-file-not-added = Not added yet. Choose it under Files and sharing to use it."
-                )
-            case _ if item.source is not None:
-                status = tr(t"draft-editor-file-not-used = Not used")
-            case _:
-                status = tr(t"draft-editor-file-uploading = Uploading…")
-        # Escaped text, not a code span: Discord shows escape backslashes inside code spans literally.
-        parts: list[TextLike] = [md(t"**{item.filename}**"), kind]
-        if status is not None:
-            marker = ui.Tone.WARNING.status_marker if item.status is IntakeStatus.FAILED else ""
-            parts.append(Text(t"{marker}{status}"))
-        lines.append(Text.join(" · ", parts))
-    if editable and any(format_from_filename(item.filename) is SchematicFormat.MCSTRUCTURE for item in files):
+    lines.extend(_file_line(item, editable=editable) for item in files)
+    if editable and (warning := _bedrock_warning(files)):
+        lines.append(warning)
+    return Text.join("\n", lines)
+
+
+def _file_line(item: SuppliedAttachment, *, editable: bool) -> Text:
+    kind = {
+        "schematic": tr(t"draft-editor-file-kind-schematic = Schematic"),
+        "image": tr(t"draft-editor-file-kind-image = Image"),
+        "video": tr(t"draft-editor-file-kind-video = Video"),
+    }.get(item.kind, tr(t"draft-editor-file-kind-unknown = Unsupported file type"))
+    status: TextLike | None
+    match item.status:
+        case IntakeStatus.READY:
+            status = None
+        case IntakeStatus.FAILED if editable:
+            status = tr(t"draft-editor-file-failed = Upload failed. Replace or remove it.")
+        case IntakeStatus.FAILED:
+            status = tr(t"draft-editor-file-failed-final = Upload failed")
+        case _ if item.source is not None and editable:
+            status = tr(t"draft-editor-file-not-added = Not added yet. Choose it under Files and sharing to use it.")
+        case _ if item.source is not None:
+            status = tr(t"draft-editor-file-not-used = Not used")
+        case _:
+            status = tr(t"draft-editor-file-uploading = Uploading…")
+    # Escaped text, not a code span: Discord shows escape backslashes inside code spans literally.
+    parts: list[TextLike] = [md(t"**{item.filename}**"), kind]
+    if status is not None:
+        marker = ui.Tone.WARNING.status_marker if item.status is IntakeStatus.FAILED else ""
+        parts.append(Text(t"{marker}{status}"))
+    return Text.join(" · ", parts)
+
+
+def _bedrock_warning(files: Sequence[SuppliedAttachment]) -> Text | None:
+    if any(format_from_filename(item.filename) is SchematicFormat.MCSTRUCTURE for item in files):
         warning = tr(
             t"draft-editor-bedrock-file = Bedrock files may show some blocks in the wrong state. "
             t"Upload a .litematic or .schem if you have one."
         )
-        lines.append(Text(t"{ui.Tone.WARNING.status_marker}{warning}"))
-    return Text.join("\n", lines)
+        return Text(t"{ui.Tone.WARNING.status_marker}{warning}")
+    return None
 
 
 async def present_add_files(ws: DraftWorkspace, event: PressEvent) -> None:

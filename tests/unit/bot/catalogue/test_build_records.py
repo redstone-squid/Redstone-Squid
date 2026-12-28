@@ -127,7 +127,7 @@ async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title(
     row = replace(ROW, current_holders=(HOLDER, replace(HOLDER, build_id=8, given_name="Compact II")))
     async with stage(BuildRecordsScreen(RecordPreview(1, NOW, (), (row,)), 2)) as ui:
         serve(ui._client, bot_application(build_queries=queries))
-        await ui.select("holder-actions-0", ["compare-8"])
+        await ui.select("holder-actions", ["compare-8"])
         queries.compare.assert_awaited_once_with(2, 8)
         await ui.press("back")
         assert ui.has_text("Smallest 2x2 door")

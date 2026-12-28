@@ -285,6 +285,68 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
     async def _back(self, _event: ui.PressEvent[AppRequest]) -> None:
         self._close_comparison()
 
+    def _holders(self, record: PreviewRecord) -> tuple[Node, ...]:
+        holders = record.current_holders
+        if not holders:
+            return ()
+        candidate = f"#{self.build_id}" if self.build_id else tr(t"record-result-proposed = Proposed")
+        deltas = holders[0].deltas if len(holders) > 1 else ()
+        shared = bool(deltas) and all(holder.deltas == deltas for holder in holders)
+        head: list[Node] = []
+        if shared:
+            same = any(holder.build_id == self.build_id for holder in holders)
+            if not same:
+                head.append(ui.note(tr(t"record-result-coholders = {candidate} / Current holders")))
+            head.append(ui.paragraph(_measurements(record, deltas, same=same)))
+        rows = []
+        for holder in holders:
+            build_id = holder.build_id
+            same = build_id == self.build_id
+            label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
+            name = truncate_display_text(f"#{build_id} {label}", 200)
+            lines: list[ui.TextLike] = [tr(t"record-result-holder = Holder {name}")]
+            if holder.deltas and not shared:
+                if not same:
+                    lines.append(Text(t"{candidate} / #{build_id!s}"))
+                lines.append(_measurements(record, holder.deltas, same=same))
+            summary = Text.join("\n", lines)
+            open_label = tr(t"record-browse-open-holder = Open build #{build_id!s}")
+            if len(holders) == 1:
+                if same:
+                    return (ui.paragraph(summary),)
+                return ui.paragraph(summary), ui.action_row(
+                    ui.action(
+                        tr(t"record-result-compare = Compare builds"),
+                        partial(self.compare, build_id),
+                        key=f"compare-{build_id}",
+                    )
+                    if self.build_id
+                    else None,
+                    ui.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
+                )
+            commands = []
+            if not same:
+                if self.build_id:
+                    commands.append(
+                        ui.choice(
+                            tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
+                            key=f"compare-{build_id}",
+                            description=label or None,
+                        )
+                    )
+                commands.append(ui.choice(open_label, key=f"open-{build_id}", description=label or None))
+            rows.append(widgets.CollectionRow(ui.bullet(summary, key=str(build_id)), tuple(commands)))
+        return (
+            *head,
+            widgets.collection_view(
+                *rows,
+                key="holder-actions",
+                page_size=HOLDER_LIMIT,
+                on_change=self._choose_holder,
+                placeholder=tr(t"record-result-holder-choice = Choose a holder"),
+            ),
+        )
+
     @override
     def render(self) -> tuple[Node, ...]:
         self._navigation = ui.use(widgets.navigation.current, default=None)
@@ -326,72 +388,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         if record.missing and self.build_id is not None:
             fields = ", ".join(RECORD_FACTS[fact].resolve() for fact in record.missing)
             nodes.append(ui.note(tr(t"record-result-missing = Missing {fields}")).truncate())
-        pages: list[Node] = []
-        for page, holders in enumerate(batched(record.current_holders, HOLDER_LIMIT, strict=False)):
-            rows: list[Node] = []
-            options = []
-            deltas = holders[0].deltas if len(holders) > 1 else ()
-            shared = bool(deltas) and all(holder.deltas == deltas for holder in holders)
-            candidate = f"#{self.build_id}" if self.build_id else tr(t"record-result-proposed = Proposed")
-            if shared:
-                same = any(holder.build_id == self.build_id for holder in holders)
-                if not same:
-                    rows.append(ui.note(tr(t"record-result-coholders = {candidate} / Current holders")))
-                rows.append(ui.paragraph(_measurements(record, deltas, same=same)))
-            for holder in holders:
-                build_id = holder.build_id
-                same = build_id == self.build_id
-                label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
-                name = truncate_display_text(f"#{build_id} {label}", 200)
-                lines: list[ui.TextLike] = [tr(t"record-result-holder = Holder {name}")]
-                if holder.deltas and not shared:
-                    if not same:
-                        lines.append(Text(t"{candidate} / #{build_id!s}"))
-                    lines.append(_measurements(record, holder.deltas, same=same))
-                rows.append(ui.paragraph(Text.join("\n", lines)))
-                if same:
-                    continue
-                open_label = tr(t"record-browse-open-holder = Open build #{build_id!s}")
-                if len(holders) == 1:
-                    rows.append(
-                        ui.action_row(
-                            ui.action(
-                                tr(t"record-result-compare = Compare builds"),
-                                partial(self.compare, build_id),
-                                key=f"compare-{build_id}",
-                            )
-                            if self.build_id
-                            else None,
-                            ui.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
-                        )
-                    )
-                else:
-                    description = truncate_display_text(label, 95) or None
-                    if self.build_id:
-                        options.append(
-                            ui.choice(
-                                tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
-                                key=f"compare-{build_id}",
-                                description=description,
-                            )
-                        )
-                    options.append(ui.choice(open_label, key=f"open-{build_id}", description=description))
-            if options:
-                rows.append(
-                    ui.choices(
-                        *options,
-                        key=f"holder-actions-{page}",
-                        on_change=self._choose_holder,
-                        placeholder=tr(t"record-result-holder-choice = Choose a holder"),
-                    )
-                )
-            pages.append(ui.stack(*rows).unbreakable())
-        if pages:
-            nodes.append(
-                pages[0]
-                if len(pages) == 1
-                else ui.paginated(*pages, key=f"holders-{self.index}", title="", page_size=1)
-            )
+        nodes.extend(self._holders(record))
         if len(self.records) > 1:
             nodes.append(
                 ui.choices(
