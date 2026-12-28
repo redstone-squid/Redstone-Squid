@@ -22,37 +22,10 @@ from squid_ui.ext.discord import Config, ErrorPolicy, MessageRoot, Presented, sc
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.devtools.capture import Inspection
 from squid_ui.ext.discord.devtools.presentation import RootInspection
-from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.ext.discord.preview import PREVIEW_CSS, DiscordPreviewRenderer
 from squid_ui.ext.discord.testing import InteractionHarness, StagedForm, StagedUI, payload_texts, stage
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import MemoryProfiler
-
-PAGE = """<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Discord preview · Redstone Squid</title>
-<link rel="stylesheet" href="/preview.css">
-<header>
-  <h1>Discord preview</h1>
-  <form id="settings">
-    <label>Screen<select name="screen"></select></label>
-    <label>Scenario<select name="scenario"></select></label>
-    <label>Language<select name="locale"></select></label>
-    <button>Restart</button>
-  </form>
-  <button id="pin" disabled>Pin for comparison</button>
-</header>
-<p role="status">Connecting…</p>
-<main>
-  <article id="before" hidden><h2></h2><div inert></div></article>
-  <article id="live"><h2></h2><div></div></article>
-</main>
-<dialog aria-labelledby="title"><form>
-  <h2 id="title"></h2><div id="fields"></div>
-  <footer><button type="button">Cancel</button><button type="submit">Submit</button></footer>
-</form></dialog>
-<script src="/preview.js"></script>
-</html>"""
 
 
 class PreviewSession:
@@ -93,8 +66,6 @@ class PreviewSession:
             "html": DiscordPreviewRenderer().draw(plan.scene, plan=plan),
             "actions": sorted(actions),
             "inspection": asdict(Inspection.capture(RootInspection(root), local=True)),
-            "budget": {axis: [plan.cost.get(axis), limit] for axis, limit in LIMITS.capacities.items()},
-            "events": [f"{event.path} · {event.message}" for event in plan.report.events],
             "payload": [view.to_components() for view in root.delivered_views],
         }
 
@@ -255,7 +226,7 @@ def preview_app(default_screen: str, sockets: WeakSet[web.WebSocketResponse]) ->
         return socket
 
     async def index(request: web.Request) -> web.Response:
-        return web.Response(text=PAGE, content_type="text/html")
+        return web.Response(text=Path(__file__).with_suffix(".html").read_text(), content_type="text/html")
 
     async def javascript(request: web.Request) -> web.Response:
         return web.Response(text=Path(__file__).with_suffix(".js").read_text(), content_type="application/javascript")

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Squid UI · DevTools</title>
+  <link rel="stylesheet" href="/preview.css" />
+  <header>
+    <h1><span>◈</span> Squid UI <small>DevTools</small></h1>
+    <form id="settings">
+      <select aria-label="Screen" name="screen"></select>
+      <select aria-label="Scenario" name="scenario"></select>
+      <select aria-label="Language" name="locale"></select>
+      <details id="options">
+        <summary>Scenario</summary>
+        <div>
+          <label id="file-option"
+            >Attachments
+            <input type="number" min="0" max="25" value="7" name="files"
+          /></label>
+          <label id="delay-option"
+            >Delay (ms)
+            <input type="number" min="0" max="5000" value="0" name="delay"
+          /></label>
+          <label id="fail-option"
+            ><input type="checkbox" name="fail" /> Fail lookup</label
+          >
+          <label
+            ><input type="checkbox" name="expand" /> Expand translated
+            text</label
+          >
+          <button>Apply and replay</button> <button type="reset">Reset</button>
+        </div>
+      </details>
+    </form>
+    <button id="restart">Restart</button><button id="import">Open file</button>
+    <input type="file" id="upload" accept=".json" hidden />
+  </header>
+  <div id="notice" role="status">Connecting…</div>
+  <main>
+    <aside id="tree">
+      <h2>Components</h2>
+      <input
+        type="search"
+        id="filter"
+        placeholder="Find component or key"
+        aria-label="Filter components"
+      />
+      <nav></nav>
+    </aside>
+    <section id="workspace">
+      <div class="bar">
+        <h2 id="caption">Preview</h2>
+        <button id="pick" aria-pressed="false">Pick</button
+        ><button id="pin">Compare</button>
+      </div>
+      <div id="canvas">
+        <article id="before" hidden>
+          <h3></h3>
+          <div inert></div>
+        </article>
+        <article id="live">
+          <h3></h3>
+          <div></div>
+        </article>
+      </div>
+    </section>
+    <aside id="inspector">
+      <h2 id="path">Inspector</h2>
+      <nav></nav>
+      <section id="report"></section>
+    </aside>
+  </main>
+  <footer>
+    <div class="bar">
+      <h2>History</h2>
+      <button id="previous">Before</button><button id="after">After</button>
+      <button id="resume">Resume here</button
+      ><button id="return">Return to live</button>
+      <button id="edit">Edit step</button><button id="pause">Breakpoint</button>
+      <button id="advance">Step</button><button id="replay">Replay</button>
+      <button id="save">Save recording</button>
+    </div>
+    <nav id="timeline" aria-label="History"></nav>
+  </footer>
+  <dialog id="modal" aria-labelledby="title">
+    <form>
+      <h2 id="title"></h2>
+      <div id="fields"></div>
+      <div class="bar">
+        <button type="button">Cancel</button
+        ><button type="submit">Submit</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="editor">
+    <form>
+      <h2>Edit recorded step</h2>
+      <p>
+        Use a control key from the selected screen. Replay starts with fresh
+        fixtures.
+      </p>
+      <textarea aria-label="Step JSON" rows="10" spellcheck="false"></textarea>
+      <p role="alert"></p>
+      <div class="bar">
+        <button type="button">Cancel</button
+        ><button type="submit">Save and replay</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="/preview.js"></script>
+</html>
