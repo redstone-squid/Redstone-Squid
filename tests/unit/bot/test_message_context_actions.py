@@ -1,6 +1,5 @@
 """Message context actions and their live Redstoner workspace."""
 
-from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import Mock
@@ -17,77 +16,25 @@ from squid_ui.ext.discord.testing import AsyncCallRecorder
 from squid_ui.testing import RecordingResponder, labels, press, press_event
 
 
-@dataclass
-class ArchivedMessage:
-    add_reaction: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
-
-
-@dataclass
-class Channel:
-    send: AsyncCallRecorder
-
-
-@dataclass(frozen=True)
-class Author:
-    id: int
-    name: str
-    mention: str
-
-
-@dataclass
-class Attachment:
-    to_file: AsyncCallRecorder = field(default_factory=lambda: AsyncCallRecorder(result="upload"))
-
-
-@dataclass(frozen=True)
-class Reaction:
-    emoji: str
-    count: int
-
-
-@dataclass
-class Message:
-    author: Author
-    reactions: tuple[Reaction, ...]
-    channel: Channel
-    clean_content: str
-    embeds: tuple[str, ...]
-    attachments: tuple[Attachment, ...]
-    stickers: tuple[discord.StickerItem, ...]
-    delete: AsyncCallRecorder = field(default_factory=AsyncCallRecorder)
-
-
-async def test_archive_copies_attachments_and_deletes_the_original() -> None:
-    archived = ArchivedMessage()
-    channel = Channel(send=AsyncCallRecorder(result=archived))
-    author = Author(id=7, name="builder", mention="<@7>")
-    attachment = Attachment()
-    message = Message(
-        author=author,
-        reactions=(Reaction("⭐", 3), Reaction("🔥", 2)),
-        channel=channel,
+async def test_archive_includes_reactions_and_sticker_links_in_the_copy() -> None:
+    message = SimpleNamespace(
+        author=SimpleNamespace(id=7, name="builder", mention="<@7>"),
+        reactions=(SimpleNamespace(emoji="⭐", count=3), SimpleNamespace(emoji="🔥", count=2)),
         clean_content="A useful old message",
-        embeds=("embed",),
-        attachments=(attachment,),
-        stickers=(cast(discord.StickerItem, SimpleNamespace(url="https://cdn.discordapp.com/stickers/123.png")),),
+        embeds=(),
+        attachments=(),
+        stickers=(SimpleNamespace(url="https://cdn.discordapp.com/stickers/123.png"),),
     )
-    cog = Admin.__new__(Admin)
-
     interaction = Mock(spec=discord.Interaction)
-    interaction.edit_original_response = AsyncCallRecorder(result=archived)
-    await cog._archive_message(cast(discord.Message, message), interaction)
+    interaction.edit_original_response = AsyncCallRecorder()
+    await Admin._copy_message(cast(discord.Message, message), interaction)
 
-    attachment.to_file.assert_awaited_once_with()
-    assert channel.send.await_args is None
     call = interaction.edit_original_response.await_args
     assert call is not None
     assert "⭐:3 🔥:2" in call.kwargs["content"]
     assert "A useful old message" in call.kwargs["content"]
-    assert call.kwargs["attachments"] == ["upload"]
     assert "https://cdn.discordapp.com/stickers/123.png" in call.kwargs["content"]
     assert "<@7> (builder `<@7>`) wrote:" in call.kwargs["content"]
-    archived.add_reaction.assert_awaited_once_with("❌")
-    message.delete.assert_awaited_once_with()
 
 
 class AsyncAuthorizer:

@@ -684,15 +684,19 @@ accounts-verification-code-invalid = The verification code is invalid or expired
 
 add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.
 
+admin-archive-delete-hint = If you are the author, you may delete this message by reacting with ❌.
+
+admin-archive-see-file = See message.txt
+
 admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
 
 admin-paste-empty = Select a message with Apps → Archive Message first.
 
+admin-paste-in-server = Use { $paste } in a server channel.
+
 admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: { $url }
 
 admin-paste-same-channel = Run { $paste } in a different channel to move this message.
-
-admin-paste-server-only = Use /paste in a server channel.
 
 admin-paste-source-deleted = The selected message has been deleted.
 

@@ -1,6 +1,5 @@
 """Various admin commands for the bot."""
 
-import asyncio
 import io
 import json
 import logging
@@ -41,6 +40,7 @@ from squid_i18n import Text, TextLike, md_tr
 from squid_ui.ext.discord import Cog, CommandResult, Option, Request
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS
+from squid_ui.ext.discord.locks import KeyedLock
 
 if TYPE_CHECKING:
     import squid.bot.app
@@ -54,7 +54,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     def __init__(self, bot: BotT):
         super().__init__(bot)
         self._pending_archives: dict[tuple[int, int], discord.Message] = {}
-        self._paste_lock = asyncio.Lock()
+        self._paste_locks: KeyedLock[int] = KeyedLock()
         self._archive_header_pattern = re.compile(r"^<@!?(\d+)>.*wrote:")
 
     @app_commands.allowed_installs(guilds=True, users=True)
@@ -124,12 +124,17 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """
         await enforce(request, MESSAGE_ARCHIVE_CREATE)
         if request.guild is None or request.channel is None:
-            return text_node(tr(t"admin-paste-server-only = Use /paste in a server channel."))
+            paste = request.mention(self.paste)
+            return text_node(tr(t"admin-paste-in-server = Use {paste} in a server channel."))
         key = (request.guild.id, request.user.id)
-        async with self._paste_lock:
-            message = self._pending_archives.get(key)
-            if message is None:
-                return text_node(tr(t"admin-paste-empty = Select a message with Apps → Archive Message first."))
+        message = self._pending_archives.get(key)
+        empty = tr(t"admin-paste-empty = Select a message with Apps → Archive Message first.")
+        if message is None:
+            return text_node(empty)
+        # Two moderators can select the same message. Serialize its fetch through deletion.
+        async with self._paste_locks.hold(message.id):
+            if self._pending_archives.get(key) is not message:
+                return text_node(empty)
             member = await request.guild.fetch_member(request.user.id)
             if not isinstance(message.channel, (discord.TextChannel, discord.Thread, discord.VoiceChannel)):
                 return text_node(tr(t"admin-paste-source-unavailable = The source channel is unavailable."))
@@ -148,19 +153,41 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                     del self._pending_archives[key]
                 return text_node(tr(t"admin-paste-source-deleted = The selected message has been deleted."))
             assert request.interaction is not None
-            await self._archive_message(current, request.interaction)
+            sent_message = await self._copy_message(current, request.interaction)
+            # Retire the selection before any further Discord calls can fail.
             if self._pending_archives.get(key) is message:
                 del self._pending_archives[key]
+            try:
+                await sent_message.add_reaction("❌")
+            except discord.HTTPException:
+                logger.warning("Could not add the delete reaction to archived copy %s", sent_message.id, exc_info=True)
+            try:
+                await current.delete()
+            except discord.NotFound:
+                pass
+            except discord.HTTPException:
+                logger.warning("Could not delete archived message %s", current.id, exc_info=True)
+                url = ui.text_link(current.jump_url, current.jump_url)
+                remaining = md_tr(
+                    t"admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: {url}"
+                )
+                await request.interaction.followup.send(
+                    view=render_payload([text_node(remaining)]).layout, ephemeral=True
+                )
         return None
 
-    async def _archive_message(self, message: discord.Message, interaction: discord.Interaction) -> None:
-        """Complete the public command response with the copy, then remove the original."""
+    @staticmethod
+    async def _copy_message(message: discord.Message, interaction: discord.Interaction) -> discord.InteractionMessage:
+        """Publish the copy as the public command response."""
         author = message.author
         header = f"{author.mention} ({author.name} `<@{author.id}>`) wrote:"
         footer = ""
         if message.reactions:
             footer += "\n" + " ".join(f"{reaction.emoji}:{reaction.count}" for reaction in message.reactions)
-        footer += "\nIf you are the author, you may delete this message by reacting with ❌."
+        delete_hint = tr(
+            t"admin-archive-delete-hint = If you are the author, you may delete this message by reacting with ❌."
+        )
+        footer += f"\n{delete_hint.resolve()}"
         # Interaction responses cannot carry native stickers; retain their CDN links.
         if message.stickers:
             footer += "\n" + "\n".join(sticker.url for sticker in message.stickers)
@@ -169,30 +196,15 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         attachments = [await attachment.to_file() for attachment in message.attachments]
         # A long message leaves no room for what the copy adds, and a code fence would end the copy's own.
         if len(content) > CLASSIC_LIMITS.content or "```" in text:
-            content = f"{header} (see message.txt){footer}"
+            see_file = tr(t"admin-archive-see-file = See message.txt")
+            content = f"{header} ({see_file.resolve()}){footer}"
             attachments.insert(0, discord.File(io.BytesIO(text.encode()), filename="message.txt"))
-        sent_message = await interaction.edit_original_response(
+        return await interaction.edit_original_response(
             content=content,
             embeds=message.embeds,
             attachments=attachments,
             allowed_mentions=discord.AllowedMentions(everyone=False, users=(author,), roles=False, replied_user=False),
         )
-        # The copy is public now, so a later failure must not make the moderator paste it again.
-        try:
-            await sent_message.add_reaction("❌")
-        except discord.HTTPException:
-            logger.warning("Could not add the delete reaction to archived copy %s", sent_message.id, exc_info=True)
-        try:
-            await message.delete()
-        except discord.NotFound:
-            pass
-        except discord.HTTPException:
-            logger.warning("Could not delete archived message %s", message.id, exc_info=True)
-            url = ui.text_link(message.jump_url, message.jump_url)
-            remaining = md_tr(
-                t"admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: {url}"
-            )
-            await interaction.followup.send(view=render_payload([text_node(remaining)]).layout, ephemeral=True)
 
     @reaction_handler("add", filter=ReactionFilter(emojis=frozenset({"❌"})), recover=True)
     async def delete_archived_message(self, event: ReactionEvent) -> None:
