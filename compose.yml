@@ -138,7 +138,8 @@ services:
   db:
     logging: *logging
     image: &postgres-image pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    # Searches scan a 300 MB table, which the default 128 MB cache cannot hold.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "shared_buffers=1GB"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
