@@ -25,7 +25,7 @@ from squid_reactivity._access import _CURRENT_TRANSACTION, _READ_CONSISTENCY, Re
 from squid_reactivity._errors import AtomicResourcePending
 from squid_reactivity._runtime import _runtime
 from squid_reactivity._tracking import FRAME, Dependencies, _equal, _FirstReads, _ReactiveSource, _recording, read_only
-from squid_reactivity.resources import Failed, _AtomicResourceDescriptor
+from squid_reactivity.resources import AtomicResourceDescriptor, Failed
 
 
 @overload
@@ -272,7 +272,7 @@ class _AsyncComputed:
                 return await function(owner)
 
         load.__name__ = function.__name__
-        self.binding = _AtomicResourceDescriptor(load)
+        self.binding = AtomicResourceDescriptor(load)
 
     def __set_name__(self, owner: type, name: str) -> None:
         self.binding.__set_name__(owner, name)

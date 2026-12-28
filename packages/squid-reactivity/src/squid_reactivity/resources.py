@@ -28,12 +28,14 @@ from typing import Any, Literal, Protocol, cast, overload, override
 
 from squid_reactivity._access import (
     _READ_CONSISTENCY,
-    ReactiveStateOwner,
     SubscriptionSource,
     _active,
     _check_write,
     _current_transaction,
     _ReadConsistency,
+)
+from squid_reactivity._access import (
+    ReactiveStateOwner as ReactiveStateOwner,
 )
 from squid_reactivity._cells import CellAddress, SubscriberRegistry, _Cell
 from squid_reactivity._errors import AtomicResourcePending as AtomicResourcePending
@@ -112,7 +114,7 @@ def resource[OwnerT: ReactiveStateOwner, ValueT](
     /,
     *,
     pending: Literal[PendingMode.ATOMIC],
-) -> _AtomicResourceDescriptor[OwnerT, ValueT]: ...
+) -> AtomicResourceDescriptor[OwnerT, ValueT]: ...
 
 
 @overload
@@ -121,21 +123,21 @@ def resource[OwnerT: ReactiveStateOwner, ValueT](
     /,
     *,
     pending: PendingMode = PendingMode.EXPLICIT,
-) -> _ResourceDescriptor[OwnerT, ValueT]: ...
+) -> ResourceDescriptor[OwnerT, ValueT]: ...
 
 
 @overload
 def resource[OwnerT: ReactiveStateOwner, ValueT](
     *,
     pending: Literal[PendingMode.ATOMIC],
-) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _AtomicResourceDescriptor[OwnerT, ValueT]]: ...
+) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], AtomicResourceDescriptor[OwnerT, ValueT]]: ...
 
 
 @overload
 def resource[OwnerT: ReactiveStateOwner, ValueT](
     *,
     pending: PendingMode = PendingMode.EXPLICIT,
-) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], _ResourceDescriptor[OwnerT, ValueT]]: ...
+) -> Callable[[Callable[[OwnerT], Awaitable[ValueT]]], ResourceDescriptor[OwnerT, ValueT]]: ...
 
 
 def resource(
@@ -158,8 +160,8 @@ def resource(
 
     def decorate(
         function: Callable[[Any], Awaitable[Any]],
-    ) -> _ResourceDescriptor[ReactiveStateOwner, Any] | _AtomicResourceDescriptor[ReactiveStateOwner, Any]:
-        descriptor = _AtomicResourceDescriptor if pending is PendingMode.ATOMIC else _ResourceDescriptor
+    ) -> ResourceDescriptor[ReactiveStateOwner, Any] | AtomicResourceDescriptor[ReactiveStateOwner, Any]:
+        descriptor = AtomicResourceDescriptor if pending is PendingMode.ATOMIC else ResourceDescriptor
         return descriptor(function)
 
     return decorate if loader is None else decorate(loader)
@@ -315,6 +317,10 @@ class Resource[ValueT](AsyncBinding[ResourceStatus[ValueT]], _ReactiveSource, Su
     def invalidate(self) -> None:
         """Request a fresh value while retaining the last successful one."""
         self._write_view().invalidate(explicit=True)
+
+    def observe(self) -> None:
+        """Include an already bound resource in the current async binding collection."""
+        FRAME.get().observe(self)
 
     def track(self) -> None:
         """Record this resource and its version as a dependency of the current reader."""
@@ -682,10 +688,14 @@ class AtomicResource[ValueT](Resource[ValueT]):
         return status
 
 
-class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
-    """Bind a loader to a separate resource on each model instance."""
+class ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
+    """Bind a loader once per model instance.
 
-    _kind: type[Resource[Any]] = Resource
+    Subclasses can specialize resource_type and narrow the instance return
+    type of __get__ without changing caching or dependency observation.
+    """
+
+    resource_type: type[Resource[Any]] = Resource
 
     def __init__(self, loader: Callable[[OwnerT], Awaitable[ValueT]]) -> None:
         self.loader = loader
@@ -696,36 +706,36 @@ class _ResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT]:
         self.public_name = name
 
     @overload
-    def __get__(self, instance: None, owner: type | None = None) -> _ResourceDescriptor[OwnerT, ValueT]: ...
+    def __get__(self, instance: None, owner: type | None = None) -> ResourceDescriptor[OwnerT, ValueT]: ...
 
     @overload
     def __get__(self, instance: OwnerT, owner: type | None = None) -> Resource[ValueT]: ...
 
     def __get__(
         self, instance: OwnerT | None, owner: type | None = None
-    ) -> _ResourceDescriptor[OwnerT, ValueT] | Resource[ValueT]:
+    ) -> ResourceDescriptor[OwnerT, ValueT] | Resource[ValueT]:
         if instance is None:
             return self
         bound = instance.__dict__.get(self._name)
         if bound is None:
-            bound = self._kind(
+            bound = self.resource_type(
                 instance,
                 lambda: self.loader(instance),
                 name=f"{type(instance).__name__}.{self.public_name}",
                 address=CellAddress(instance, self.public_name),
             )
             instance.__dict__[self._name] = bound
-        FRAME.get().observe(bound)
+        bound.observe()
         return bound
 
 
-class _AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](_ResourceDescriptor[OwnerT, ValueT]):
+class AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](ResourceDescriptor[OwnerT, ValueT]):
     """Bind an atomic resource. Overrides __get__ only to narrow its type."""
 
-    _kind = AtomicResource
+    resource_type = AtomicResource
 
     @overload
-    def __get__(self, instance: None, owner: type | None = None) -> _AtomicResourceDescriptor[OwnerT, ValueT]: ...
+    def __get__(self, instance: None, owner: type | None = None) -> AtomicResourceDescriptor[OwnerT, ValueT]: ...
 
     @overload
     def __get__(self, instance: OwnerT, owner: type | None = None) -> AtomicResource[ValueT]: ...
@@ -733,7 +743,7 @@ class _AtomicResourceDescriptor[OwnerT: ReactiveStateOwner, ValueT](_ResourceDes
     @override
     def __get__(
         self, instance: OwnerT | None, owner: type | None = None
-    ) -> _AtomicResourceDescriptor[OwnerT, ValueT] | AtomicResource[ValueT]:
+    ) -> AtomicResourceDescriptor[OwnerT, ValueT] | AtomicResource[ValueT]:
         if instance is None:
             return self
         return cast(AtomicResource[ValueT], super().__get__(instance, owner))
