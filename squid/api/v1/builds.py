@@ -74,7 +74,7 @@ from squid.core.builds.application import (
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT
-from squid.core.builds.application.queries import BuildTagChoices
+from squid.core.builds.application.queries import BuildTagChoices, CreatorChoice
 from squid.core.builds.domain import (
     AttachmentKind,
     BuildCategory,
@@ -676,6 +676,26 @@ async def list_build_openings(
 
 
 @get(
+    "/creators",
+    responses=responses(400, 422, 503),
+    operation_id="builds_creators",
+    security=[ANONYMOUS, SERVICE, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def list_build_creators(
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
+    door_opening: DoorOpening,
+    filters: BuildFilters,
+) -> list[CreatorChoice]:
+    """List every creator credited on the approved builds these filters list, by name.
+
+    creator_name_id is ignored, so the list still offers the alternatives to a chosen creator.
+    """
+    return list(await build_queries.creator_choices(replace(filters, door_opening=door_opening)))
+
+
+@get(
     "/",
     responses=responses(400, 401, 403, 422, 503),
     response_class=ListResponse,
@@ -842,6 +862,7 @@ router = Router(
         get_thumbnail,
         get_retained_thumbnail,
         list_build_openings,
+        list_build_creators,
         list_build_tag_choices,
         review_door_expansion,
         list_builds,

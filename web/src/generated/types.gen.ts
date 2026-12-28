@@ -666,7 +666,8 @@ export type BuildTagChoices = {
     patterns: Array<BuildTagChoice>;
     restrictions: Array<BuildTagChoice>;
     tags: Array<BuildTagChoice>;
-    creators?: Array<BuildTagChoice>;
+    creators?: Array<CreatorChoice>;
+    has_creators?: boolean;
     door_orientations?: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
     extender_directions?: Array<'Horizontal' | 'Upward' | 'Downward'>;
     attachments?: Array<AttachmentKind>;
@@ -1317,6 +1318,14 @@ export type CreatorBuildNotification = {
     kind: 'creator_build_confirmed';
     build: NotifiedBuildDetail;
     account_ids: Array<string>;
+};
+
+/**
+ * CreatorChoice
+ */
+export type CreatorChoice = {
+    value: string;
+    name: string;
 };
 
 /**
@@ -10582,6 +10591,209 @@ export type BuildsOpeningsResponses = {
 };
 
 export type BuildsOpeningsResponse = BuildsOpeningsResponses[keyof BuildsOpeningsResponses];
+
+export type BuildsCreatorsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
+         */
+        opening?: string | null;
+        /**
+         * Build category, for example Door. Repeat category to match any selected value.
+         */
+        category?: Array<BuildCategory> | null;
+        /**
+         * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
+         */
+        version_id?: Array<number> | null;
+        /**
+         * Compatible release number, for example 1.21.5. Set edition too, since both editions can use a number.
+         */
+        version?: string | null;
+        tag_id?: Array<number> | null;
+        tag_slug?: Array<string> | null;
+        account_id?: Array<string> | null;
+        creator_name_id?: Array<number> | null;
+        account_match?: MatchMode;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        creator_match?: SetMatchMode;
+        version_match?: MatchMode;
+        tag_match?: MatchMode;
+        q?: string;
+        edition?: 'Java' | 'Bedrock' | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        pattern_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        pattern_match?: SetMatchMode;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
+        /**
+         * Media the build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
+        volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
+        volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
+    };
+    url: '/v1/builds/creators';
+};
+
+export type BuildsCreatorsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type BuildsCreatorsError = BuildsCreatorsErrors[keyof BuildsCreatorsErrors];
+
+export type BuildsCreatorsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: Array<CreatorChoice>;
+};
+
+export type BuildsCreatorsResponse = BuildsCreatorsResponses[keyof BuildsCreatorsResponses];
 
 export type BuildsChoicesData = {
     body?: never;

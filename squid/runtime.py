@@ -25,6 +25,7 @@ from whenever import Instant
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.actors import ActingContext
+from squid.core.answer_cache import AnswerSharing
 from squid.core.artifacts import ArtifactStore
 from squid.core.auth.application import ApiKeyService
 from squid.core.auth.application.viewer import ViewerQueries
@@ -161,6 +162,7 @@ class ApiApplication:
     permissions: PermissionService
     permission_admin: PermissionAdministrationService
     permission_epoch: PermissionEpochWatcher
+    answer_sharing: AnswerSharing
     records: RecordService
     record_administration: RecordAdministrationService
     public_records: PublicRecordQueryService

@@ -409,15 +409,11 @@ class DistributedRateLimiter(RateLimiter):
         return decision
 
 
-def create_rate_limiter(config: RateLimitConfig) -> tuple[DistributedRateLimiter, ApiRateLimitPolicies]:
-    """Create one process-owned limiter and its immutable policy set."""
-    local = LocalSlidingWindowRateLimiter(max_keys=config.local_max_keys)
-    policies = ApiRateLimitPolicies.from_config(config)
+def open_redis(config: RateLimitConfig) -> Redis | None:
+    """Return a client for the configured Redis that fails fast, or None without one. The caller closes it."""
     if config.redis_url is None:
-        logger.info("No Redis rate-limit URL is configured; using process-local enforcement")
-        return DistributedRateLimiter(local), policies
-
-    client = Redis.from_url(
+        return None
+    return Redis.from_url(
         config.redis_url.get_secret_value(),
         socket_connect_timeout=config.redis_timeout_seconds,
         socket_timeout=config.redis_timeout_seconds,
@@ -425,6 +421,17 @@ def create_rate_limiter(config: RateLimitConfig) -> tuple[DistributedRateLimiter
         retry_on_timeout=False,
         max_connections=20,
     )
+
+
+def create_rate_limiter(config: RateLimitConfig) -> tuple[DistributedRateLimiter, ApiRateLimitPolicies]:
+    """Create one process-owned limiter and its immutable policy set."""
+    local = LocalSlidingWindowRateLimiter(max_keys=config.local_max_keys)
+    policies = ApiRateLimitPolicies.from_config(config)
+    client = open_redis(config)
+    if client is None:
+        logger.info("No Redis rate-limit URL is configured; using process-local enforcement")
+        return DistributedRateLimiter(local), policies
+
     redis_limiter = RedisSlidingWindowRateLimiter(client)
     return (
         DistributedRateLimiter(

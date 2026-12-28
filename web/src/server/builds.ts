@@ -10,9 +10,7 @@ import { pageLinks, readPageAddress } from "./pagination";
 export type BuildsQuery = Omit<NonNullable<BuildsListData["query"]>, "offset" | "page_size">;
 
 /**
- * One numbered page of the builds matching `query`, with what its filter bar offers. Of the
- * creators, that is only the chosen ones and whether there are any: the full list has a
- * thousand names, so `BuildFilters` loads it when its panel opens. An
+ * One numbered page of the builds matching `query`, with what its filter bar offers. An
  * opening the API cannot parse is the visitor's to fix, so it comes back as `openingError` for
  * the field and the listing ignores it. The page still answers 200, since the filters swap it
  * in place and the browser would log a 400 as an error. `lastPage` is set when the requested
@@ -32,28 +30,20 @@ export async function loadBuildListing(
       filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
     ]);
   let openingError: string | undefined;
-  const [listing, { creators = [], ...offered }, openings] = await loadAll(requested).catch(
-    (caught: unknown) => {
-      if (
-        !(caught instanceof ApiError) ||
-        caught.status !== 400 ||
-        (requested ?? "") === "" ||
-        caught.problem?.code !== "INVALID_QUERY" ||
-        !caught.fieldErrors.some((issue) => issue.field === "opening")
-      )
-        throw caught;
-      openingError = caught.message;
-      return loadAll(undefined);
-    },
-  );
+  const [listing, choices, openings] = await loadAll(requested).catch((caught: unknown) => {
+    if (
+      !(caught instanceof ApiError) ||
+      caught.status !== 400 ||
+      (requested ?? "") === "" ||
+      caught.problem?.code !== "INVALID_QUERY" ||
+      !caught.fieldErrors.some((issue) => issue.field === "opening")
+    )
+      throw caught;
+    openingError = caught.message;
+    return loadAll(undefined);
+  });
   const { last, ...pagination } = pageLinks(context.url, address, listing);
   // An old link, or a listing that shrank, can ask for a page past the end.
   const lastPage = listing.items.length === 0 ? last : null;
-  const chosen = query.creator_name_id?.map(String) ?? [];
-  const choices = {
-    ...offered,
-    creators: creators.filter(({ value }) => chosen.includes(value)),
-    anyCreators: creators.length > 0,
-  };
   return { listing, choices, openings, openingError, pagination, lastPage };
 }

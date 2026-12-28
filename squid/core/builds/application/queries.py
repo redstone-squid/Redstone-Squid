@@ -1,14 +1,17 @@
 """Application queries for builds, shared by the bot, the API, and the worker."""
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
+from pydantic import TypeAdapter
+
 from squid.core.actors import Actor, WorkerActor
+from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.builds.domain.models import (
@@ -17,6 +20,7 @@ from squid.core.builds.domain.models import (
     EditAccess,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
+    SetMatchMode,
 )
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
@@ -25,7 +29,6 @@ from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, 
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, Entrance
-from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.media.application.build_media import PublishedMediaItem
@@ -104,11 +107,21 @@ class BuildTagChoice:
 
 
 @dataclass(frozen=True, slots=True)
+class CreatorChoice:
+    value: str
+    """The creator name's ID."""
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class BuildTagChoices:
     patterns: tuple[BuildTagChoice, ...]
     restrictions: tuple[BuildTagChoice, ...]
     tags: tuple[BuildTagChoice, ...]
-    creators: tuple[BuildTagChoice, ...] = ()
+    creators: tuple[CreatorChoice, ...] = ()
+    """The creators the filters name. There are too many to list the rest; see `BuildQueries.creator_choices`."""
+    has_creators: bool = False
+    """Whether a build the other filters leave credits anyone."""
     door_orientations: tuple[DoorOrientationLiteral, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     attachments: tuple[AttachmentKind, ...] = ()
@@ -486,6 +499,8 @@ class BuildQueries(Protocol):
 
     async def opening_choices(self, filters: BuildListFilters) -> tuple[OpeningChoice, ...]: ...
 
+    async def creator_choices(self, filters: BuildListFilters) -> tuple[CreatorChoice, ...]: ...
+
 
 class SemanticBuildSearch(Protocol):
     """Natural-language build lookup."""
@@ -529,16 +544,13 @@ async def visible_builds[B: Build | BuildAccess | ListedBuild](
     return visible
 
 
-@dataclass(frozen=True, slots=True)
 class BuildChoiceCache:
-    """One process's filter choices for the public catalogue, which may trail edits by five minutes."""
+    """Filter choices for the public catalogue. Reading ones older than five minutes refreshes them."""
 
-    tags: TtlCache[BuildListFilters, BuildTagChoices] = field(
-        default_factory=lambda: TtlCache(ttl_seconds=300.0, max_entries=512)
-    )
-    openings: TtlCache[BuildListFilters, tuple[OpeningChoice, ...]] = field(
-        default_factory=lambda: TtlCache(ttl_seconds=300.0, max_entries=512)
-    )
+    def __init__(self, sharing: AnswerSharing) -> None:
+        self.tags = AnswerCache("build-choices", TypeAdapter(BuildTagChoices), sharing)
+        self.openings = AnswerCache("build-openings", TypeAdapter(tuple[OpeningChoice, ...]), sharing)
+        self.creators = AnswerCache("build-creators", TypeAdapter(tuple[CreatorChoice, ...]), sharing)
 
 
 class BuildQueryService:
@@ -556,7 +568,7 @@ class BuildQueryService:
         self._actor = actor
         self._uow_factory = uow_factory
         self._semantic_search = semantic_search
-        self._choices = choices or BuildChoiceCache()
+        self._choices = choices or BuildChoiceCache(AnswerSharing())
         self._permissions = permissions
 
     async def get(self, build_id: int) -> Build | None:
@@ -787,6 +799,16 @@ class BuildQueryService:
                 return await uow.build_queries.opening_choices(filters)
 
         return await (load() if filters.query else self._choices.openings.get(filters, load))
+
+    async def creator_choices(self, filters: BuildListFilters = EMPTY_BUILD_FILTERS) -> tuple[CreatorChoice, ...]:
+        """List the creators credited on the approved builds `filters` lists, whichever creators it names."""
+        filters = replace(filters, creator_name_ids=(), creator_match=SetMatchMode.ANY, unattributed=False)
+
+        async def load() -> tuple[CreatorChoice, ...]:
+            async with self._uow_factory() as uow:
+                return await uow.build_queries.creator_choices(filters)
+
+        return await (load() if filters.query else self._choices.creators.get(filters, load))
 
     async def semantic(self, query: str) -> Build | None:
         """Return the nearest indexed build, or None if no match can be loaded."""

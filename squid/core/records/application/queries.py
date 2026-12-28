@@ -6,6 +6,9 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Self
 
+from pydantic import TypeAdapter
+
+from squid.core.answer_cache import AnswerCache, AnswerSharing
 from squid.core.builds.application.queries import MeasuredBuilds, PublicBuildMention
 from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
@@ -56,16 +59,16 @@ from squid_i18n import current_localization
 _LISTING_TTL_SECONDS = 300.0
 
 
-@dataclass(frozen=True, slots=True)
 class RecordListingCache:
-    """One process's record listing pages and filter choices, keyed by request and publication marker."""
+    """One process's record listing pages, and the filter choices it shares with others."""
 
-    pages: TtlCache[Hashable, RecordPage[ListedResult]] = field(
-        default_factory=lambda: TtlCache(ttl_seconds=_LISTING_TTL_SECONDS, max_entries=256)
-    )
-    choices: TtlCache[Hashable, RecordCategoryChoices] = field(
-        default_factory=lambda: TtlCache(ttl_seconds=_LISTING_TTL_SECONDS, max_entries=512)
-    )
+    def __init__(self, sharing: AnswerSharing) -> None:
+        self.pages: TtlCache[Hashable, RecordPage[ListedResult]] = TtlCache(
+            ttl_seconds=_LISTING_TTL_SECONDS, max_entries=256
+        )
+        self.choices = AnswerCache(
+            "record-choices", TypeAdapter(RecordCategoryChoices), sharing, ttl_seconds=_LISTING_TTL_SECONDS
+        )
 
 
 class PublicRecordQueryService:
@@ -80,7 +83,7 @@ class PublicRecordQueryService:
     ) -> None:
         self._uow_factory = uow_factory
         self._builds = builds
-        self._listings = listings or RecordListingCache()
+        self._listings = listings or RecordListingCache(AnswerSharing())
 
     async def build_titles(self, build_id: int) -> BuildRecords:
         """Return the headline titles and size ranges a build holds, and the titles it held.
@@ -133,7 +136,8 @@ class PublicRecordQueryService:
         """Return one page of current results in display order, with one summary load for the page.
 
         With `group_by`, each group's records stay together and on one page; see `RecordGrouping`.
-        Results are cached like `choices`, except for searches and lookups by record ID.
+        Results are cached until records are published, an alias moves, or five minutes pass, except for
+        searches and lookups by record ID.
         Holder summaries are always current.
         """
 
@@ -214,14 +218,15 @@ class PublicRecordQueryService:
         """Return what a record listing in this scope could be narrowed to.
 
         Each choice list ignores its own filter, so picking one option keeps the others offered.
-        Answers are cached until records are published, an alias moves, or five minutes pass.
+        Once records are published, an alias moves, or five minutes pass, the first reader still gets
+        the cached answer while a new one loads.
         """
 
         async def load() -> RecordCategoryChoices:
             async with self._uow_factory() as uow:
                 return await uow.record_queries.record_category_choices(filters=filters)
 
-        return await self._listings.choices.get((filters, await self._publication_marker()), load)
+        return await self._listings.choices.get(filters, load, revision=repr(await self._publication_marker()))
 
     async def _publication_marker(self) -> Hashable:
         async with self._uow_factory() as uow:

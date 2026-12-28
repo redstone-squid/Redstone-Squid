@@ -1,6 +1,6 @@
 <script lang="ts">
   import { omit } from "es-toolkit";
-  import type { BuildTagChoice, BuildTagChoices, OpeningChoice } from "@/generated/types.gen";
+  import type { BuildTagChoices, CreatorChoice, OpeningChoice } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import FilterBar from "@/ui/patterns/FilterBar.svelte";
   import { buildsQuery, readBuildsState } from "./builds-route";
@@ -9,8 +9,8 @@
 
   type Props = {
     url: URL;
-    /** `creators` has only the chosen ones; `anyCreators` tells whether the full list has any. */
-    choices: BuildTagChoices & { anyCreators: boolean };
+    /** Names only the chosen creators; the bar loads the rest when their panel opens. */
+    choices: BuildTagChoices;
     apiBaseUrl: string;
     /** Suggested door openings; empty unless the page lists doors. */
     openings: OpeningChoice[];
@@ -34,7 +34,7 @@
   });
   const filters = $derived(readBuildsState(url.searchParams));
 
-  let creators = $state.raw<BuildTagChoice[]>();
+  let creators = $state.raw<CreatorChoice[]>();
   let creatorsFailed = $state(false);
   let creatorsFor: string | undefined;
 
@@ -77,7 +77,7 @@
     builds
     creatorFilter={props.creatorFilter}
     creatorList={{
-      any: data.choices.anyCreators,
+      any: data.choices.has_creators ?? false,
       pending: creators === undefined,
       failed: creatorsFailed,
       load: () => void loadCreators(),

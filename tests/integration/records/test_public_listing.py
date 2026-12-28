@@ -710,7 +710,14 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         openings = await uow.build_queries.opening_choices(filters)
         assert any(choice.expression == "2x2" and choice.builds == 1 for choice in openings)
         choices = await uow.build_queries.tag_choices(approved, None, replace(filters, creator_name_ids=(bob.id,)))
-        assert {option.name for option in choices.creators} == {"Alice", "Bob"}
+        assert [option.name for option in choices.creators] == ["Bob"]
+        assert choices.has_creators
+        assert {
+            option.name for option in await uow.build_queries.creator_choices(replace(filters, creator_name_ids=()))
+        } == {
+            "Alice",
+            "Bob",
+        }
         assert choices.door_orientations == ()
         build_choices = await uow.build_queries.tag_choices(
             frozenset({BuildStatus.APPROVED}), None, BuildListFilters(tag_ids=(full.id,), tag_slugs=(no_slime.slug,))

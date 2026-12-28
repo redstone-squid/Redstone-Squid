@@ -3,6 +3,7 @@
 import atexit
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Literal
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 lazy import uvicorn
 
+from squid.api.answer_store import RedisAnswerStore
 from squid.api.authentication import CallerAuthenticationMiddleware
 from squid.api.capabilities import API_VERSION
 from squid.api.contract import (
@@ -47,7 +49,7 @@ from squid.api.openapi import (
     install_openapi_contract,
 )
 from squid.api.private_responses import PrivateResponseHeadersMiddleware
-from squid.api.rate_limit import RateLimitMiddleware, create_rate_limiter
+from squid.api.rate_limit import RateLimitMiddleware, create_rate_limiter, open_redis
 from squid.api.request_body import BoundedRequestBodyMiddleware
 from squid.api.request_context import RequestContextMiddleware
 from squid.api.security import requires
@@ -160,6 +162,12 @@ def create_api_app(
         app.state.rate_limiter = limiter
         app.state.rate_limit_policies = policies
         app.state.active_exports = set()
+        redis = open_redis(resolved_config.rate_limit)
+        answers = (
+            RedisAnswerStore(redis, retry_seconds=resolved_config.rate_limit.redis_retry_seconds)
+            if redis is not None
+            else None
+        )
         try:
             async with runtime_factory(resolved_config.runtime) as runtime:
                 app.state.runtime = runtime
@@ -176,6 +184,9 @@ def create_api_app(
                     start_permission_epoch_watch(
                         supervisor, runtime.open(ActingContext.worker("permission-epoch")).permission_epoch
                     )
+                    runtime.open(ActingContext.worker("answer-refresh")).answer_sharing.connect(
+                        answers, partial(supervisor.start, name="answer-refresh")
+                    )
                     start_log_capture(
                         supervisor,
                         reports,
@@ -185,6 +196,8 @@ def create_api_app(
                     yield
         finally:
             await limiter.aclose()
+            if answers is not None:
+                await answers.aclose()
 
     cors_origins = config.api.cors_origins if config is not None else ()
     cors_config = (

@@ -32,6 +32,7 @@ from squid.core.builds.application.queries import (
     BuildTagChoices,
     CatalogueBuildRow,
     CreatorBuilds,
+    CreatorChoice,
     CreatorCollaborator,
     CreatorYear,
     ListedBuild,
@@ -717,11 +718,8 @@ class PostgresBuildQueries:
                 if tag.semantic_kind == kind
             )
         creator_builds = candidates(replace(filters, creator_name_ids=(), unattributed=False))
-        creators = await session.execute(
-            select(CreatorAlias.id, CreatorAlias.name)
-            .where(CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))))
-            .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
-        )
+        credited = select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(creator_builds))
+        creators = await self._creator_choices(CreatorAlias.id.in_(filters.creator_name_ids))
         orientations = await session.scalars(
             select(NotNullable(Door.orientation))
             .select_from(Door.__table__)
@@ -748,7 +746,8 @@ class PostgresBuildQueries:
             options[TagSemanticKind.PATTERN],
             options[TagSemanticKind.RESTRICTION],
             options[TagSemanticKind.SHOWCASE],
-            tuple(BuildTagChoice(str(id), name, None) for id, name in creators),
+            creators,
+            bool(await session.scalar(select(credited.exists()))),
             tuple(orientations),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
             tuple(attachments),
@@ -772,6 +771,26 @@ class PostgresBuildQueries:
             filters=replace(filters, door_opening=ANY_DOOR_OPENING),
         )
         return await count_opening_choices(self._active_session(), rows.subquery())
+
+    async def creator_choices(self, filters: BuildListFilters) -> tuple[CreatorChoice, ...]:
+        """The creators credited on the approved builds `filters` lists, by name."""
+        builds = await self._listing(
+            select(Build.id),
+            statuses=frozenset({BuildStatus.APPROVED}),
+            submitter_account_id=None,
+            filters=filters,
+        )
+        return await self._creator_choices(
+            CreatorAlias.id.in_(select(BuildCredit.alias_id).where(BuildCredit.build_id.in_(builds)))
+        )
+
+    async def _creator_choices(self, matching: ColumnElement[bool]) -> tuple[CreatorChoice, ...]:
+        rows = await self._active_session().execute(
+            select(CreatorAlias.id, CreatorAlias.name)
+            .where(matching)
+            .order_by(CreatorAlias.normalized_name, CreatorAlias.id)
+        )
+        return tuple(CreatorChoice(str(id), name) for id, name in rows)
 
     async def creator_builds(self, filters: BuildListFilters) -> CreatorBuilds:
         session = self._active_session()

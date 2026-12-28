@@ -31,6 +31,7 @@ import type {
   SearchResultPage as SearchPage,
   BuildsListResponse,
   BuildsChoicesResponse,
+  BuildsCreatorsResponse,
   BuildsOpeningsResponse,
   RecordsListResponse,
   BuildSchematicsListResponse,
@@ -1395,9 +1396,14 @@ async function routeRequest(request: Request): Promise<Response> {
       tags: filterOptions.tags.map((option, index) => ({ ...option, builds: 40 - index })),
       door_orientations: ["Door", "Trapdoor"],
       attachments: filterOptions.attachments,
-      creators: filterOptions.creators.map((option) => ({ ...option, builds: null })),
+      creators: filterOptions.creators.filter(({ value }) =>
+        url.searchParams.getAll("creator_name_id").includes(value),
+      ),
+      has_creators: true,
     } satisfies BuildsChoicesResponse);
   }
+  if (url.pathname === "/v1/builds/creators")
+    return json(filterOptions.creators satisfies BuildsCreatorsResponse);
   if (url.pathname === "/v1/builds/openings")
     return json([
       { expression: "5x5", builds: 1 },

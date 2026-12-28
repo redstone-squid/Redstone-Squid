@@ -42,6 +42,7 @@ from squid.core.accounts.application.usernames import fill_discord_usernames
 from squid.core.accounts.infrastructure.export import AccountExports
 from squid.core.accounts.infrastructure.mojang import MojangClient
 from squid.core.actors import ActingContext
+from squid.core.answer_cache import AnswerSharing
 from squid.core.artifacts import ArtifactStore
 from squid.core.artifacts.infrastructure import create_artifact_store
 from squid.core.auth.application import ApiKeyService
@@ -265,12 +266,16 @@ class Infrastructure:
         return BuildLockTracker()
 
     @cached_property
+    def answer_sharing(self) -> AnswerSharing:
+        return AnswerSharing()
+
+    @cached_property
     def record_listings(self) -> RecordListingCache:
-        return RecordListingCache()
+        return RecordListingCache(self.answer_sharing)
 
     @cached_property
     def build_choices(self) -> BuildChoiceCache:
-        return BuildChoiceCache()
+        return BuildChoiceCache(self.answer_sharing)
 
     @cached_property
     def record_compute_limiter(self) -> anyio.CapacityLimiter:
@@ -900,6 +905,7 @@ def create_api_applications(
             permissions=services.permissions,
             permission_admin=services.permission_admin,
             permission_epoch=infra.permission_epoch,
+            answer_sharing=infra.answer_sharing,
             records=services.records.results,
             record_administration=services.records.administration,
             public_records=services.public_records,

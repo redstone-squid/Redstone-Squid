@@ -60,6 +60,7 @@ services:
     command: ["python", "-m", "squid.api.app"]
     environment:
       <<: *app-environment
+      # Also shares cached filter choices between workers.
       SQUID_RATE_LIMIT_REDIS_URL: ${SQUID_RATE_LIMIT_REDIS_URL:-redis://redis:6379/0}
       # Each worker runs on about one core, so more connections only let more requests contend
       # for it. A short wait turns overload into quick 503s instead of a growing queue. Both
