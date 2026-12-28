@@ -264,7 +264,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     queued = await service.restrict_record(42, frozenset(range(2, 10)))
     await computation.rebuild(kinds=(BuildKind.DOOR,))
 
-    assert queued == len(RecordCriterion)
+    assert set(queued) == set(RecordCriterion)
     identity = runs.requested[BuildKind.DOOR][0]
     assert identity.restriction_ids == tuple(range(1, 10))
     titles = runs.requested_titles[identity]

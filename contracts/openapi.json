@@ -41884,6 +41884,1585 @@
         }
       }
     },
+    "/v1/records/openings": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "ListOpeningRecords",
+        "description": "Calculate the door records a listing's filters name at one opening, saved or not.\n\nFilters that depend on published results, such as creators and measurements, give an empty list.",
+        "operationId": "records_openings_list",
+        "parameters": [
+          {
+            "name": "opening",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.",
+              "examples": [
+                "3x3",
+                "nx(n+1), n>=3"
+              ]
+            },
+            "description": "Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "examples": {
+              "opening-example-1": {
+                "value": "3x3"
+              },
+              "opening-example-2": {
+                "value": "nx(n+1), n>=3"
+              }
+            }
+          },
+          {
+            "name": "version_scope",
+            "in": "query",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/RecordVersionShortcut"
+                }
+              ],
+              "description": "Default results scope when version is omitted."
+            },
+            "description": "Default results scope when version is omitted.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "build_kind",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind."
+            },
+            "description": "Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "enum": [
+                "Java",
+                "Bedrock",
+                null
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Door",
+                      "Skydoor",
+                      "Trapdoor"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "extender_direction",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "Horizontal",
+                      "Upward",
+                      "Downward"
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Media a current holder build must have. Repeat the field to require several."
+            },
+            "description": "Media a current holder build must have. Repeat the field to require several.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_name_id",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "creator_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SetMatchMode"
+            },
+            "description": "Compare a selection with the values on one candidate.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions."
+            },
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "tag_match",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MatchMode"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "width_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "width_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "height_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "height_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "depth_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "depth_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "volume_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive volume bound in cubic blocks."
+            },
+            "description": "Inclusive volume bound in cubic blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "volume_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive volume bound in cubic blocks."
+            },
+            "description": "Inclusive volume bound in cubic blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "opening_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "opening_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "closing_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "closing_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "visible_opening_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "visible_opening_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "visible_closing_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "visible_closing_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "opening_reset_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "opening_reset_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "closing_reset_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "closing_reset_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "length_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "length_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive bound in blocks."
+            },
+            "description": "Inclusive bound in blocks.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "extension_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "extension_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "retraction_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "retraction_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "extension_reset_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "extension_reset_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "retraction_reset_time_min",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "retraction_reset_time_max",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive duration bound in game ticks (20 per second)."
+            },
+            "description": "Inclusive duration bound in game ticks (20 per second).",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordCriterion"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningRecords"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {}
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      },
+      "post": {
+        "tags": [
+          "records"
+        ],
+        "summary": "SaveOpeningRecord",
+        "description": "Keep a door record from now on, so that it can be followed.\n\nEach account may save a limited number per day. Saving a record Squid already keeps returns it.",
+        "operationId": "records_opening_save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningRecordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedOpeningRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "browser-only"
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ]
+      }
+    },
+    "/v1/records/openings/record": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "GetOpeningRecord",
+        "description": "Calculate a door record at any opening, saved or not, with what surrounds it.",
+        "operationId": "records_opening_get",
+        "parameters": [
+          {
+            "name": "opening",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "One opening, such as 5x3 or 5x3x2."
+            },
+            "description": "One opening, such as 5x3 or 5x3x2.",
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "pattern_slug",
+            "in": "query",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "maxItems": 64,
+              "description": "Every pattern of the category."
+            },
+            "description": "Every pattern of the category.",
+            "required": true,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "restriction_slug",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maxItems": 64,
+              "description": "Every restriction of the category."
+            },
+            "description": "Every restriction of the category.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "door_orientation",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Door",
+                "Skydoor",
+                "Trapdoor"
+              ],
+              "default": "Door"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "edition",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Java",
+                "Bedrock"
+              ],
+              "default": "Java"
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "criterion",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordCriterion"
+            },
+            "description": "A metric by which records are classified.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+              "default": "all_time"
+            },
+            "description": "Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": false,
+                "deprecated": false
+              },
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningRecordDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {},
+          {
+            "WebSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        }
+      }
+    },
     "/v1/records/ranges/door": {
       "get": {
         "tags": [
@@ -80595,6 +82174,16 @@
         ],
         "title": "MinecraftVersion"
       },
+      "NoHolderReason": {
+        "type": "string",
+        "enum": [
+          "no_door",
+          "unknown_limits",
+          "unknown_measurement"
+        ],
+        "title": "NoHolderReason",
+        "description": "Why nobody holds a record at an opening."
+      },
       "NodeScope": {
         "type": "string",
         "enum": [
@@ -81214,6 +82803,230 @@
           "origin"
         ],
         "title": "OpeningGrid"
+      },
+      "OpeningRecord": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/CategorySearch"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array"
+          },
+          "no_holder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoHolderReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "category",
+          "criterion",
+          "holders",
+          "no_holder",
+          "published",
+          "record_id"
+        ],
+        "title": "OpeningRecord"
+      },
+      "OpeningRecordDetail": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/CategorySearch"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "record_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array"
+          },
+          "no_holder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoHolderReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runners_up": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array",
+            "default": []
+          },
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/PublicBuildSummary"
+            },
+            "type": "array",
+            "default": []
+          },
+          "neighbours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningRecord"
+            },
+            "type": "array",
+            "default": []
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/SpanRecordLink"
+            },
+            "type": "array",
+            "default": []
+          },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array",
+            "default": []
+          },
+          "viewer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordViewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "category",
+          "criterion",
+          "holders",
+          "no_holder",
+          "published",
+          "record_id"
+        ],
+        "title": "OpeningRecordDetail"
+      },
+      "OpeningRecordInput": {
+        "properties": {
+          "opening": {
+            "type": "string"
+          },
+          "pattern_slug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "restriction_slug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "door_orientation": {
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor",
+              "Trapdoor"
+            ],
+            "default": "Door"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ],
+            "default": "Java"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "version": {
+            "type": "string",
+            "default": "all_time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opening",
+          "pattern_slug"
+        ],
+        "title": "OpeningRecordInput"
+      },
+      "OpeningRecords": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningRecord"
+            },
+            "type": "array",
+            "default": []
+          },
+          "no_holder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoHolderReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "OpeningRecords"
       },
       "OpeningRegions": {
         "properties": {
@@ -89318,6 +91131,18 @@
           "name"
         ],
         "title": "SavedFilterUpdate"
+      },
+      "SavedOpeningRecord": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "record_id"
+        ],
+        "title": "SavedOpeningRecord"
       },
       "SchematicBlockCount": {
         "properties": {

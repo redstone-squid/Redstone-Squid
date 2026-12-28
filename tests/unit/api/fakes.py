@@ -84,6 +84,7 @@ from squid.core.permissions.application.epoch import PermissionEpochWatcher, Wak
 from squid.core.permissions.application.ports import PermissionSubject
 from squid.core.permissions.domain import Pattern
 from squid.core.records.application import PublicRecordQueryService, RecordAdministrationService, RecordService
+from squid.core.records.application.doors.any_opening import OpeningRecordService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.preview import RecordPreviews
@@ -954,6 +955,7 @@ def build_application(
         catalogue_stats=catalogue_stats or MockCatalogueStats(),
         range_publication=range_publication or MockRangePublication(),
         door_record_queries=door_record_queries or unconfigured(DoorRecordQueryService),
+        opening_records=unconfigured(OpeningRecordService),
         submission_forms=MockSubmissionForms(),
         submission_drafts=MockSubmissionDrafts(),
         submission_finalization=MockSubmissionFinalization(),

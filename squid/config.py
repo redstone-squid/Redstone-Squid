@@ -479,6 +479,8 @@ class RateLimitConfig(_FrozenModel):
     """Polls for sign-in approval per window; the CLI is told to poll every three seconds."""
     anonymous_report_requests: int = Field(default=10, ge=1)
     """Reports one address may file without signing in per hour, rather than per window."""
+    record_save_requests: int = Field(default=20, ge=1)
+    """Door records one account may have Squid start keeping per day, rather than per window."""
     redis_timeout_seconds: float = Field(default=0.2, gt=0, le=10)
     redis_retry_seconds: float = Field(default=5.0, gt=0, le=300)
     local_max_keys: int = Field(default=2_048, ge=16, le=100_000)

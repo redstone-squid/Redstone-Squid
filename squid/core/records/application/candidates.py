@@ -1,6 +1,6 @@
 """Approved builds and the tag facts records compare them by."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 
@@ -68,6 +68,25 @@ class CandidateTag:
             self.title_rank,
             tuple((locale, replace(self, name=label).category_name) for locale, label in self.translations),
         )
+
+
+def door_category(
+    size: str, orientation: str, types: Sequence[CandidateTag], restrictions: Sequence[CandidateTag]
+) -> DoorCategory:
+    """Sort a door category's tags into the parts of its title."""
+
+    def terms(kind: str) -> tuple[TitleTag, ...]:
+        return tuple(tag.title_tag() for tag in restrictions if tag.restriction_type == kind)
+
+    return DoorCategory(
+        size=size,
+        orientation=orientation,
+        types=tuple(tag.title_tag() for tag in types),
+        wiring_restrictions=terms("wiring-placement"),
+        animated_restrictions=terms("animated"),
+        component_restrictions=terms("component"),
+        miscellaneous_restrictions=terms("miscellaneous"),
+    )
 
 
 @dataclass(frozen=True, slots=True)

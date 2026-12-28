@@ -33,6 +33,7 @@ from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_RECLASSIFY,
 )
+from squid.core.records.application.doors.any_opening import OpeningRecordDetail
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail, RecordViewer
@@ -306,6 +307,15 @@ class BrowserViews:
             SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version)
         )
         return replace(view, viewer=RecordViewer(sub))
+
+    async def opening_record(self, detail: OpeningRecordDetail, version: str) -> OpeningRecordDetail:
+        """Add the viewer's follow of a saved record in the `version` scope."""
+        if self.account_id is None:
+            return detail
+        sub = detail.record_id and await self.application.viewer_queries.subscription(
+            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version)
+        )
+        return replace(detail, viewer=RecordViewer(sub))
 
     async def creator(self, profile: PublicCreatorProfile) -> PublicCreatorProfile:
         if self.account_id is None:

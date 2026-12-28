@@ -6,8 +6,7 @@ from dataclasses import dataclass, replace
 from pydantic import BaseModel, ConfigDict
 
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
-from squid.core.catalogue.domain import TitleTag
-from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.candidates import CandidateBuild, door_category
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import analyze_door_span
 from squid.core.records.application.restrictions import matching_restrictions
@@ -55,21 +54,13 @@ class ComputedDoorSpan:
         assert entrant.door is not None
         assert restrictions is not None, "An entrant has every restriction of its query."
 
-        def terms(kind: str) -> tuple[TitleTag, ...]:
-            return tuple(tag.title_tag() for tag in restrictions or () if tag.restriction_type == kind)
-
         category = formatter.format_door(
             replace(
-                entrant.door,
-                size=analysis.span.title_size,
+                door_category(analysis.span.title_size, entrant.door.orientation, entrant.types, restrictions),
                 expansion=next(
                     (tag.expansion for r in restrictions if (tag := OFFICIAL_TAGS.get(r.stable_key)) and tag.expansion),
                     None,
                 ),
-                wiring_restrictions=terms("wiring-placement"),
-                animated_restrictions=terms("animated"),
-                component_restrictions=terms("component"),
-                miscellaneous_restrictions=terms("miscellaneous"),
             )
         )
         if query.edition == "Bedrock":

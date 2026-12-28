@@ -350,8 +350,8 @@ class PostgresRecordPublication:
         rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
-    ) -> int:
-        """Persist an accepted category's titles and queue them; return how many titles it has."""
+    ) -> dict[RecordCriterion, int]:
+        """Persist an accepted category's titles and queue them; return their IDs."""
         session = self._active_session()
         ids = await category_ids(session, category.kind, [category])
         definitions = await self._write_definitions(
@@ -367,7 +367,7 @@ class PostgresRecordPublication:
         if definitions:
             title_id = min(definition.record_id for definition in definitions.values())
             await self._queue.enqueue(category.kind, RecomputeTarget.RECORD, "requested_category", record_id=title_id)
-        return len(definitions)
+        return {criterion: definition.record_id for (criterion, _), definition in definitions.items()}
 
     async def _write_definitions(
         self,

@@ -1,6 +1,6 @@
 """The records diagnostics and maintenance workspace."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import override
 
@@ -62,9 +62,11 @@ class RecordRecorder(RecordService):
         return True
 
     @override
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, trapdoor: bool = False) -> int:
+    async def lookup_or_materialize(
+        self, identity: CategoryIdentity, *, trapdoor: bool = False
+    ) -> Mapping[RecordCriterion, int]:
         self.lookup = (identity, trapdoor)
-        return 5
+        return {}
 
 
 class ComputationRecorder(ActorBound, RecordAdministrationService):

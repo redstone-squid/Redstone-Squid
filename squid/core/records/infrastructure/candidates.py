@@ -1,7 +1,7 @@
 """Read approved builds and project them into record candidates."""
 
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 
 from sqlalchemy import (
@@ -13,6 +13,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    tuple_,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
@@ -22,6 +23,7 @@ from squid.core.builds.domain.door_form import DoorKind, ExpandableDoor, FixedDo
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
+from squid.core.builds.domain.openings import Opening
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import (
     Build,
@@ -44,7 +46,7 @@ from squid.core.records.domain import (
 from squid.core.records.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
-from squid.core.tags.models import TagAssignment, TagDefinition, display_conversion_scale
+from squid.core.tags.models import TagAssignment, TagDefinition, TagSlug, display_conversion_scale
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
@@ -142,9 +144,6 @@ class PostgresRecordCandidateRepository:
         maximum: int | None,
     ) -> Sequence[CandidateBuild]:
         """Read fixed doors in a width interval and all potentially matching families."""
-        session = self._active_session()
-        # Related facts use separate SELECTs, so pin their view before reading.
-        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
         fixed_domain = and_(
             Door.door_width >= minimum,
             Door.door_height == height,
@@ -152,26 +151,65 @@ class PostgresRecordCandidateRepository:
         )
         if maximum is not None:
             fixed_domain = and_(fixed_domain, Door.door_width <= maximum)
-        statement = (
-            select(Door)
-            .where(
-                Door.orientation == orientation,
-                or_(Door.scaling.is_not(None), fixed_domain),
-            )
-            .order_by(Door.id)
-        )
+        versions: tuple[ColumnElement[bool], ...] = ()
         if version_id is not None:
-            statement = statement.where(
+            versions = (
                 Door.compatible_versions.any(version_id=version_id),
                 select(Version.id).where(Version.id == version_id, Version.edition == edition).exists(),
             )
-        # The columns of an expandable door without formulas can't place its example's opening.
         return tuple(
             candidate
-            for candidate in await self._list_doors(session, statement)
+            for candidate in await self._families_and(fixed_domain, Door.orientation == orientation, *versions)
             if (opening := candidate.door_opening) is None
             or (opening[1:] == (height, depth) and minimum <= opening[0] <= (maximum or opening[0]))
         )
+
+    async def list_for_door_openings(
+        self, openings: Collection[Opening], orientations: Collection[str], *, edition: Edition
+    ) -> Sequence[CandidateBuild]:
+        """Read fixed doors at any of `openings` and all potentially matching families."""
+        fixed_domain = tuple_(Door.door_width, Door.door_height, func.coalesce(Door.door_depth, 1)).in_(openings)
+        return tuple(
+            candidate
+            for candidate in await self._families_and(fixed_domain, Door.orientation.in_(orientations))
+            if edition in candidate.editions and (candidate.door_opening is None or candidate.door_opening in openings)
+        )
+
+    async def tags(self, slugs: Collection[str]) -> dict[str, CandidateTag]:
+        rows = await self._active_session().execute(
+            select(TagSlug.slug, TagDefinition)
+            .join(TagDefinition, TagDefinition.id == TagSlug.tag_id)
+            .where(TagSlug.slug.in_(slugs))
+            .options(*definition_display_options())
+        )
+        return {
+            slug: _candidate_tag(definition, role)
+            for slug, definition in rows
+            for role in (RecordTagRole.PATTERN, RecordTagRole.RESTRICTION)
+            if _is_record_tag(definition, role)
+        }
+
+    async def trapdoor(self) -> CandidateTag | None:
+        definition = await self._active_session().scalar(
+            select(TagDefinition)
+            .where(TagDefinition.stable_key == OFFICIAL_TAGS.trapdoor.key)
+            .options(*definition_display_options())
+        )
+        return _candidate_tag(definition, RecordTagRole.RESTRICTION) if definition is not None else None
+
+    async def _families_and(
+        self, fixed: ColumnElement[bool], *conditions: ColumnElement[bool]
+    ) -> Sequence[CandidateBuild]:
+        """Read the doors under `conditions` that scale or match `fixed`. Call first in a unit of work.
+
+        The columns of an expandable door without formulas can't place its example's opening, so
+        callers check the opening of each result that has one.
+        """
+        session = self._active_session()
+        # Related facts use separate SELECTs, so pin their view before reading.
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+        statement = select(Door).where(or_(Door.scaling.is_not(None), fixed), *conditions).order_by(Door.id)
+        return await self._list_doors(session, statement)
 
     async def bedrock_version_ids(self) -> frozenset[int]:
         return frozenset(await self._active_session().scalars(select(Version.id).where(Version.edition == "Bedrock")))

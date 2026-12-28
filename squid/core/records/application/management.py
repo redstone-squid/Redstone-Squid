@@ -1,6 +1,6 @@
 """Record maintenance and inspection for staff."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from squid.core.actors import Actor
@@ -9,6 +9,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application.computation import RecordComputationService
 from squid.core.records.application.computation.batch import RebuildSummary
+from squid.core.records.application.doors.any_opening import OpeningRecordQuery
 from squid.core.records.application.inspection import (
     RecomputeItem,
     RecordDrift,
@@ -20,7 +21,7 @@ from squid.core.records.application.ports import (
     RecordUnitOfWork,
 )
 from squid.core.records.application.read_models import RecordReleaseAlias
-from squid.core.records.domain import BuildKind, RecordVersionShortcut
+from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
@@ -108,7 +109,7 @@ class RecordService:
             await uow.commit()
         return queued
 
-    async def restrict_record(self, record_id: int, restrictions: frozenset[int]) -> int:
+    async def restrict_record(self, record_id: int, restrictions: frozenset[int]) -> Mapping[RecordCriterion, int]:
         """Request the selected record's category with additional restrictions in every maintained scope."""
         await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
@@ -118,8 +119,10 @@ class RecordService:
             return await self.lookup_or_materialize(narrowed)
         raise RecordNotFoundError(record_id)
 
-    async def lookup_or_materialize(self, identity: CategoryIdentity, *, trapdoor: bool = False) -> int:
-        """Save a valid exact category and queue its records; return how many were queued.
+    async def lookup_or_materialize(
+        self, identity: CategoryIdentity, *, trapdoor: bool = False
+    ) -> Mapping[RecordCriterion, int]:
+        """Save a valid exact category and queue its records; return their IDs.
 
         `trapdoor` adds the trapdoor restriction to a skydoor category.
 
@@ -131,15 +134,32 @@ class RecordService:
             await uow.record_candidates.begin_computation()
             if trapdoor and (trapdoor_id := await uow.record_queries.trapdoor_id()) is not None:
                 identity = replace(identity, restriction_ids=tuple(sorted({*identity.restriction_ids, trapdoor_id})))
-            source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
-            category = self._computation.planner.requested_category(identity, source, competing_only=True)
-            if category is None:
-                raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))
-            rules_revision_id = await uow.record_settings.active_rules_revision_id()
-            queued = await uow.record_publication.save_requested_category(
-                rules_revision_id, identity, self._computation.format_record_titles(category)
+            return await self._save(uow, identity)
+
+    async def save_opening(self, query: OpeningRecordQuery) -> int:
+        """Save the door record a signed-in account wants to follow, and return its ID.
+
+        Any account may, so callers limit how often each one does.
+        """
+        self._actor.require_account_id()
+        async with self._uow_factory() as uow:
+            await uow.record_candidates.begin_computation()
+            tags = query.category(
+                await uow.record_candidates.tags((*query.pattern_slugs, *query.restriction_slugs)),
+                await uow.record_candidates.trapdoor(),
             )
-            await uow.commit()
+            return (await self._save(uow, tags.at(query.opening)))[query.criterion]
+
+    async def _save(self, uow: RecordUnitOfWork, identity: CategoryIdentity) -> Mapping[RecordCriterion, int]:
+        source = tuple(await uow.record_candidates.list_confirmed(identity.kind))
+        category = self._computation.planner.requested_category(identity, source, competing_only=True)
+        if category is None:
+            raise NoMatchingRecordCategoryError(kind=identity.kind.value, category=repr(identity))
+        rules_revision_id = await uow.record_settings.active_rules_revision_id()
+        queued = await uow.record_publication.save_requested_category(
+            rules_revision_id, identity, self._computation.format_record_titles(category)
+        )
+        await uow.commit()
         return queued
 
     async def inspect(self, title_id: int, *, version: str = RecordVersionShortcut.ALL_TIME) -> RecordInspection | None:

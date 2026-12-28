@@ -3374,6 +3374,13 @@ export type MinecraftVersion = {
 };
 
 /**
+ * NoHolderReason
+ *
+ * Why nobody holds a record at an opening.
+ */
+export type NoHolderReason = 'no_door' | 'unknown_limits' | 'unknown_measurement';
+
+/**
  * NodeScope
  *
  * Where a permission node's authority applies.
@@ -3556,6 +3563,59 @@ export type OpeningGrid = {
         number
     ];
     steps?: Array<OpeningStep>;
+};
+
+/**
+ * OpeningRecord
+ */
+export type OpeningRecord = {
+    category: CategorySearch;
+    criterion: RecordCriterion;
+    catalogue_name: CatalogueName;
+    record_id: number | null;
+    published: boolean;
+    holders: Array<PublicBuildSummary>;
+    no_holder: NoHolderReason | null;
+};
+
+/**
+ * OpeningRecordDetail
+ */
+export type OpeningRecordDetail = {
+    category: CategorySearch;
+    criterion: RecordCriterion;
+    catalogue_name: CatalogueName;
+    record_id: number | null;
+    published: boolean;
+    holders: Array<PublicBuildSummary>;
+    no_holder: NoHolderReason | null;
+    runners_up?: Array<PublicBuildSummary>;
+    unsettled?: Array<PublicBuildSummary>;
+    neighbours?: Array<OpeningRecord>;
+    spans?: Array<SpanRecordLink>;
+    tag_links?: Array<TagLink>;
+    viewer?: RecordViewer | null;
+};
+
+/**
+ * OpeningRecordInput
+ */
+export type OpeningRecordInput = {
+    opening: string;
+    pattern_slug: Array<string>;
+    restriction_slug?: Array<string>;
+    door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+    edition?: 'Java' | 'Bedrock';
+    criterion?: RecordCriterion;
+    version?: string;
+};
+
+/**
+ * OpeningRecords
+ */
+export type OpeningRecords = {
+    items?: Array<OpeningRecord>;
+    no_holder?: NoHolderReason | null;
 };
 
 /**
@@ -5670,6 +5730,13 @@ export type SavedFilterDetail = {
 export type SavedFilterUpdate = {
     name: string;
     is_default: boolean;
+};
+
+/**
+ * SavedOpeningRecord
+ */
+export type SavedOpeningRecord = {
+    record_id: number;
 };
 
 /**
@@ -16893,6 +16960,325 @@ export type RecordsLookupPublishedResponses = {
 };
 
 export type RecordsLookupPublishedResponse = RecordsLookupPublishedResponses[keyof RecordsLookupPublishedResponses];
+
+export type RecordsOpeningsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Door openings as an expression, such as 3x3, 3+x3+, nx(n+1) or wide, with any limits after commas, as in nxn, n>=3. Skydoors and trapdoors also match the opening flipped. An exact opening with its depth, such as 3x3x1, also matches door families that build it.
+         */
+        opening?: string | null;
+        /**
+         * Default results scope when version is omitted.
+         */
+        version_scope?: RecordVersionShortcut;
+        /**
+         * Build kind recognized by record rules, for example door. Repeat build_kind to match any selected kind.
+         */
+        build_kind?: Array<BuildKind> | null;
+        edition?: 'Java' | 'Bedrock' | null;
+        tag_id?: Array<number> | null;
+        tag_slug?: Array<string> | null;
+        door_orientation?: Array<'Door' | 'Skydoor' | 'Trapdoor'> | null;
+        extender_direction?: Array<'Horizontal' | 'Upward' | 'Downward'> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        pattern_match?: SetMatchMode;
+        pattern_slug?: Array<string> | null;
+        restriction_slug?: Array<string> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        restriction_match?: SetMatchMode;
+        /**
+         * Media a current holder build must have. Repeat the field to require several.
+         */
+        has?: Array<AttachmentKind> | null;
+        creator_name_id?: Array<number> | null;
+        /**
+         * Compare a selection with the values on one candidate.
+         */
+        creator_match?: SetMatchMode;
+        /**
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. Overrides version_scope. See /v1/records/versions.
+         */
+        version?: string | null;
+        tag_match?: MatchMode;
+        /**
+         * Inclusive bound in blocks.
+         */
+        width_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        width_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        height_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        height_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        depth_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        depth_max?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
+        volume_min?: number | null;
+        /**
+         * Inclusive volume bound in cubic blocks.
+         */
+        volume_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_opening_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        visible_closing_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        opening_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        closing_reset_time_max?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_min?: number | null;
+        /**
+         * Inclusive bound in blocks.
+         */
+        length_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        extension_reset_time_max?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_min?: number | null;
+        /**
+         * Inclusive duration bound in game ticks (20 per second).
+         */
+        retraction_reset_time_max?: number | null;
+        criterion?: Array<RecordCriterion> | null;
+    };
+    url: '/v1/records/openings';
+};
+
+export type RecordsOpeningsListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsOpeningsListError = RecordsOpeningsListErrors[keyof RecordsOpeningsListErrors];
+
+export type RecordsOpeningsListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: OpeningRecords;
+};
+
+export type RecordsOpeningsListResponse = RecordsOpeningsListResponses[keyof RecordsOpeningsListResponses];
+
+export type RecordsOpeningSaveData = {
+    body: OpeningRecordInput;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/records/openings';
+};
+
+export type RecordsOpeningSaveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsOpeningSaveError = RecordsOpeningSaveErrors[keyof RecordsOpeningSaveErrors];
+
+export type RecordsOpeningSaveResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: SavedOpeningRecord;
+};
+
+export type RecordsOpeningSaveResponse = RecordsOpeningSaveResponses[keyof RecordsOpeningSaveResponses];
+
+export type RecordsOpeningGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * One opening, such as 5x3 or 5x3x2.
+         */
+        opening: string;
+        /**
+         * Every pattern of the category.
+         */
+        pattern_slug: Array<string>;
+        /**
+         * Every restriction of the category.
+         */
+        restriction_slug?: Array<string> | null;
+        door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
+        edition?: 'Java' | 'Bedrock';
+        /**
+         * A metric by which records are classified.
+         */
+        criterion?: RecordCriterion;
+        /**
+         * Results for all_time, a release number such as 1.21.5, a release ID, or an alias such as up_to_date. See /v1/records/versions.
+         */
+        version?: string;
+    };
+    url: '/v1/records/openings/record';
+};
+
+export type RecordsOpeningGetErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Not Found
+     */
+    404: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetail;
+};
+
+export type RecordsOpeningGetError = RecordsOpeningGetErrors[keyof RecordsOpeningGetErrors];
+
+export type RecordsOpeningGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: OpeningRecordDetail;
+};
+
+export type RecordsOpeningGetResponse = RecordsOpeningGetResponses[keyof RecordsOpeningGetResponses];
 
 export type RecordsListDoorRangesData = {
     body?: never;

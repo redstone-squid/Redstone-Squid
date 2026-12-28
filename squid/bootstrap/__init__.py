@@ -141,6 +141,7 @@ from squid.core.persistence.unit_of_work import ExportSnapshots, UnitOfWorkBuild
 from squid.core.persistence.wake_listener import WORKER_JOBS_CHANNEL, PostgresWakeListener
 from squid.core.posts.application import PostService
 from squid.core.records.application import PublicRecordQueryService
+from squid.core.records.application.doors.any_opening import OpeningRecordService
 from squid.core.records.application.doors.queries import DoorRecordQueryService
 from squid.core.records.application.preview import CandidateCache
 from squid.core.records.application.queries import RecordListingCache
@@ -617,6 +618,12 @@ class Services:
         return DoorRecordQueryService(uow_factory=self.read_uow_factory, lookups=self.infra.door_point_lookups)
 
     @cached_property
+    def opening_records(self) -> OpeningRecordService:
+        return OpeningRecordService(
+            self.build_queries, uow_factory=self.read_uow_factory, lookups=self.infra.door_point_lookups
+        )
+
+    @cached_property
     def published_build_media(self) -> PublishedBuildMedia | None:
         base_url = self.config.media.public_base_url or self.config.schematics.render_public_base_url
         if base_url is None:
@@ -911,6 +918,7 @@ def create_api_applications(
             public_records=services.public_records,
             catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
             door_record_queries=services.door_record_queries,
+            opening_records=services.opening_records,
             range_publication=services.range_publication,
             schematics=services.schematics,
             search=services.search,

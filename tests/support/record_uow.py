@@ -1,9 +1,10 @@
 """Record recomputation fixtures. Uncommitted batches and queue changes are discarded."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
+from squid.core.builds.domain.openings import Opening
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.inspection import RecomputeItem
@@ -30,6 +31,17 @@ class FakeCandidates:
 
     async def get(self, build_id: int) -> CandidateBuild | None:
         return next((c for c in self.candidates if c.candidate.build_id == build_id), None)
+
+    async def list_for_door_openings(
+        self, openings: Collection[Opening], orientations: Collection[str], *, edition: str
+    ) -> Sequence[CandidateBuild]:
+        raise NotImplementedError
+
+    async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:
+        raise NotImplementedError
+
+    async def trapdoor(self) -> CandidateTag | None:
+        raise NotImplementedError
 
     async def list_for_door_widths(
         self,
@@ -117,11 +129,11 @@ class FakeRuns:
         rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
-    ) -> int:
+    ) -> Mapping[RecordCriterion, int]:
         assert rules_revision_id == 7
         self.requested.setdefault(category.kind, []).append(category)
         self.requested_titles[category] = dict(titles)
-        return len(titles)
+        return {criterion: id_ for id_, criterion in enumerate(titles, 1)}
 
     async def request_record(self, record_id: int) -> bool:
         self.record_requests.append(record_id)

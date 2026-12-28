@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 _KEY_PREFIX = "{squid-rate-limit}:v1"
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _VOTE_WRITE_PATH = "/v1/vote-sessions/{vote_session_id}/votes"
+_RECORD_SAVE_PATH = "/v1/records/openings"
 _SUGGEST_PATH = "/v1/suggest/{source}"
 _RENDER_PATH = "/v1/builds/{build_id}/schematics/render"
 _REPORT_PATHS = frozenset({"/v1/review-queues/reports", "/v1/review-queues/reports/records/{record_id}"})
@@ -179,6 +180,7 @@ class ApiRateLimitPolicies:
     minecraft_challenge_approval: RateLimitPolicy
     cli_enrollment_exchange: RateLimitPolicy
     anonymous_report: RateLimitPolicy
+    record_save: RateLimitPolicy
 
     @classmethod
     def from_config(cls, config: RateLimitConfig) -> ApiRateLimitPolicies:
@@ -212,6 +214,7 @@ class ApiRateLimitPolicies:
                 "cli-enrollment-exchange", config.cli_enrollment_exchange_requests, window
             ),
             anonymous_report=RateLimitPolicy("anonymous-report", config.anonymous_report_requests, 3600),
+            record_save=RateLimitPolicy("record-save", config.record_save_requests, 86_400),
         )
 
 
@@ -514,6 +517,9 @@ async def enforce_route_rate_limits(
     if caller.kind == "anonymous" and request.method == "POST" and route_path in _REPORT_PATHS:
         # Each lands in the moderators' inbox, and nothing ties one to the next.
         checks.append(RateLimitRequest(policies.anonymous_report, identity))
+    if request.method == "POST" and route_path == _RECORD_SAVE_PATH:
+        # Every rebuild computes each saved record again, for good.
+        checks.append(RateLimitRequest(policies.record_save, f"account:{caller.account_id}"))
     if caller.kind != "anonymous" and route_path == _VOTE_WRITE_PATH:
         checks.append(RateLimitRequest(policies.vote, identity))
     if route_path == _SUGGEST_PATH:

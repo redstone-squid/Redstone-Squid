@@ -69,11 +69,12 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     RecordVariants,
     ReleaseRun,
+    SavedRecord,
 )
 from squid.core.records.application.results import RecordOutcome, RecordStatus, TitleResult
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords
-from squid.core.records.domain.categories import DoorShape
+from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
@@ -93,6 +94,7 @@ from squid.core.records.timeline_models import (
     TimelineOutcomeBuild,
     TimelinePublication,
     TimelinePublishedOutcome,
+    TimelineTitle,
 )
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -208,7 +210,7 @@ class PostgresRecordQueries:
         return await title_criteria(self._active_session(), title_id)
 
     async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
-        scope = await self._scope(RecordListFilters(version=version))
+        scope = await self.scope(RecordListFilters(version=version))
         return await record_variants(self._active_session(), title_id, scope)
 
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
@@ -219,6 +221,26 @@ class PostgresRecordQueries:
 
     async def trapdoor_id(self) -> int | None:
         return await self._active_session().scalar(TagDefinition.trapdoor_id())
+
+    async def saved_records(
+        self, categories: Collection[CategoryIdentity], criterion: RecordCriterion, scope: frozenset[int] | None
+    ) -> dict[CategoryIdentity, SavedRecord]:
+        openings = {c.shape.opening for c in categories if isinstance(c.shape, DoorShape) and c.shape.opening}
+        category = RecordCategory
+        # Few categories share an opening, so matching the rest of the identity here is cheap.
+        rows = await self._active_session().execute(
+            select(TimelineTitle.id, category)
+            .join(category, category.id == TimelineTitle.category_id)
+            .where(
+                category.build_kind == BuildKind.DOOR,
+                TimelineTitle.base_title == criterion,
+                tuple_(category.door_width, category.door_height, func.coalesce(category.door_depth, 1)).in_(openings),
+            )
+        )
+        found = {row.identity: title_id for title_id, row in rows if row.identity in categories}
+        current = current_rows(scope).where(TimelineCurrent.title_id.in_(found.values()))
+        published = {title_id for title_id, _ in await self._active_session().execute(current)}
+        return {identity: SavedRecord(id_, id_ in published) for identity, id_ in found.items()}
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
         return bool(
@@ -328,7 +350,7 @@ class PostgresRecordQueries:
         current = await self._current(filters)
         if filters.query:
             titles = await PostgresSearchBackend(self._active_session).matching_titles(
-                SearchRequest(filters.query, scope=SearchScope.RECORDS, lenient=True), await self._scope(filters)
+                SearchRequest(filters.query, scope=SearchScope.RECORDS, lenient=True), await self.scope(filters)
             )
             current = current.where(TimelineCurrent.title_id.in_(titles))
         listing, order = self._ordered_listing(current, sort)
@@ -811,7 +833,7 @@ class PostgresRecordQueries:
             )
         return tuple(result)
 
-    async def _scope(self, filters: RecordListFilters) -> frozenset[int] | None:
+    async def scope(self, filters: RecordListFilters) -> frozenset[int] | None:
         """Resolve a release ID or number, an edition-specific alias, or the all-time scope."""
         key = filters.version if filters.version is not None else filters.version_scope
         if key == RecordVersionShortcut.ALL_TIME:
@@ -827,7 +849,7 @@ class PostgresRecordQueries:
         return frozenset(cast(int, version) for version in await self._active_session().scalars(aliases))
 
     async def _selection(self, filters: RecordListFilters) -> _RecordSelection:
-        return await _RecordSelection.resolve(self._active_session(), await self._scope(filters), filters)
+        return await _RecordSelection.resolve(self._active_session(), await self.scope(filters), filters)
 
     async def _current(self, filters: RecordListFilters) -> Select[int, Version | None]:
         return (await self._selection(filters)).current(filters)

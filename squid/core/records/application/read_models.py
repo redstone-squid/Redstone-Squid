@@ -459,6 +459,13 @@ class PublicSpanRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class SavedRecord:
+    record_id: int
+    published: bool
+    """Whether it has a current result in the scope asked for."""
+
+
+@dataclass(frozen=True, slots=True)
 class RecordViewer:
     subscription_id: int | None
 

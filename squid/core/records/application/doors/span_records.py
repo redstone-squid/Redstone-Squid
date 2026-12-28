@@ -17,6 +17,13 @@ from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWin
 from squid.core.records.domain.regions.spans import OpeningSpan
 
 
+def door_record_name(title: FormattedTitle, restriction_ids: Collection[int]) -> CatalogueName:
+    """Render a door record's title in the viewer's title wording."""
+    if (baseline := display_baseline.get()) is None:
+        return title.render()
+    return baseline.render(title, kind=BuildKind.DOOR, ids=restriction_ids, record_category=True)
+
+
 @dataclass(frozen=True, slots=True)
 class StoredSpanRecord:
     """A span record as last published. `release` is None for all-time."""
@@ -32,10 +39,7 @@ class StoredSpanRecord:
     retired: bool
 
     def display_name(self) -> CatalogueName:
-        """The record's name in the viewer's title wording."""
-        if (baseline := display_baseline.get()) is None:
-            return self.title.render()
-        return baseline.render(self.title, kind=BuildKind.DOOR, ids=self.query.restriction_ids, record_category=True)
+        return door_record_name(self.title, self.query.restriction_ids)
 
 
 @dataclass(frozen=True, slots=True)

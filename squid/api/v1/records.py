@@ -1,6 +1,7 @@
 """Computed record read routes."""
 
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from datetime import datetime
 from typing import Annotated
 
@@ -11,7 +12,17 @@ from litestar.response import Stream
 from msgspec import Meta
 from pydantic import RootModel, SkipValidation
 
-from squid.api.contract import ANONYMOUS, DEVICE, SERVICE, WEB, WEB_WRITE, contract, deprecated_route, transport_only
+from squid.api.contract import (
+    ANONYMOUS,
+    DEVICE,
+    SERVICE,
+    WEB,
+    WEB_WRITE,
+    browser_only,
+    contract,
+    deprecated_route,
+    transport_only,
+)
 from squid.api.dependencies import (
     Application,
     CurrentCaller,
@@ -42,7 +53,13 @@ from squid.api.v1.catalogue_parameters import Measurements, measurement_bounds
 from squid.api.v1.schemas.builds import DoorOpening, door_opening_filter
 from squid.api.validation import request_instant
 from squid.core.builds.application.queries import MeasuredBuilds
-from squid.core.builds.domain import AttachmentKind, DoorOrientationLiteral, DoorTypeLiteral, ExtenderDirectionLiteral
+from squid.core.builds.domain import (
+    AttachmentKind,
+    DoorOpeningFilter,
+    DoorOrientationLiteral,
+    DoorTypeLiteral,
+    ExtenderDirectionLiteral,
+)
 from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
 from squid.core.door_ranges.application.points import PublishedDoorPoint
 from squid.core.door_ranges.application.ports import RangeListFilters
@@ -51,7 +68,8 @@ from squid.core.errors import ErrorCode, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import ChronologicalSort
-from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
+from squid.core.permissions.domain.catalogue import ACCOUNT_SELF_READ, RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
+from squid.core.records.application.doors.any_opening import OpeningRecordDetail, OpeningRecordQuery, OpeningRecords
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.queries import DoorPointQuery, DoorPointResult
 from squid.core.records.application.doors.region_publications import (
@@ -497,6 +515,106 @@ async def lookup_record(
     return await application.range_publication.lookup(data.root)
 
 
+@get(
+    "/openings",
+    responses=responses(400, 422, 503),
+    operation_id="records_openings_list",
+    security=[ANONYMOUS],
+    opt=contract(cli=transport_only()),
+)
+async def list_opening_records(
+    application: Application, caller: CurrentCaller, category_filters: RecordFilters
+) -> OpeningRecords:
+    """Calculate the door records a listing's filters name at one opening, saved or not.
+
+    Filters that depend on published results, such as creators and measurements, give an empty list.
+    """
+    return await application.opening_records.listing(category_filters)
+
+
+@dataclass(kw_only=True)
+class OpeningRecordInput:
+    """One door record at one opening, by its category's tags."""
+
+    opening: str
+    pattern_slug: Annotated[list[str], Meta(min_length=1, max_length=64)]
+    restriction_slug: Annotated[list[str], Meta(max_length=64)] = dataclass_field(default_factory=list)
+    door_orientation: DoorTypeLiteral = "Door"
+    edition: Edition = "Java"
+    criterion: RecordCriterion = RecordCriterion.SMALLEST
+    version: str = RecordVersionShortcut.ALL_TIME
+
+    def to_query(self) -> OpeningRecordQuery:
+        return OpeningRecordQuery(
+            opening=DoorOpeningFilter.parse_one(self.opening),
+            pattern_slugs=tuple(dict.fromkeys(self.pattern_slug)),
+            restriction_slugs=tuple(dict.fromkeys(self.restriction_slug)),
+            door_type=self.door_orientation,
+            edition=self.edition,
+            criterion=self.criterion,
+            version=self.version,
+        )
+
+
+@get(
+    "/openings/record",
+    responses=responses(400, 404, 422, 503),
+    operation_id="records_opening_get",
+    response_headers={"Cache-Control": "private, no-store"},
+    security=[ANONYMOUS, WEB],
+    opt=contract(cli=transport_only()),
+)
+async def get_opening_record(
+    application: Application,
+    caller: CurrentCaller,
+    opening: Annotated[str, QueryParameter(description="One opening, such as 5x3 or 5x3x2.")],
+    pattern_slug: Annotated[list[str], QueryParameter(description="Every pattern of the category.", max_items=64)],
+    restriction_slug: Annotated[
+        list[str] | None, QueryParameter(description="Every restriction of the category.", max_items=64)
+    ] = None,
+    door_orientation: FromQuery[DoorTypeLiteral] = "Door",
+    edition: FromQuery[Edition] = "Java",
+    criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
+    version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,
+) -> OpeningRecordDetail:
+    """Calculate a door record at any opening, saved or not, with what surrounds it."""
+    query = OpeningRecordInput(
+        opening=opening,
+        pattern_slug=pattern_slug,
+        restriction_slug=restriction_slug or [],
+        door_orientation=door_orientation,
+        edition=edition,
+        criterion=criterion,
+        version=version,
+    ).to_query()
+    return await BrowserViews(application, caller).opening_record(await application.opening_records.get(query), version)
+
+
+@dataclass
+class SavedOpeningRecord:
+    record_id: int
+
+
+@post(
+    "/openings",
+    status_code=200,
+    responses=responses(400, 401, 403, 404, 422, 429, 503),
+    operation_id="records_opening_save",
+    before_request=reserve_idempotent_before_request,
+    guards=[requires(ACCOUNT_SELF_READ)],
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+)
+async def save_opening_record(
+    data: JSONBody[OpeningRecordInput], records: Records, caller: CurrentCaller
+) -> SavedOpeningRecord:
+    """Keep a door record from now on, so that it can be followed.
+
+    Each account may save a limited number per day. Saving a record Squid already keeps returns it.
+    """
+    return SavedOpeningRecord(await records.save_opening(data.to_query()))
+
+
 @post(
     "/lookup/published",
     status_code=200,
@@ -768,6 +886,9 @@ router = Router(
         set_record_version_alias,
         lookup_record,
         lookup_published_record,
+        list_opening_records,
+        get_opening_record,
+        save_opening_record,
         list_door_ranges,
         get_door_ranges,
         register_door_ranges,

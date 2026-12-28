@@ -12,9 +12,10 @@ from squid.core.builds.application.queries import (
     PublicBuildMention,
     PublicBuildSummary,
 )
+from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
-from squid.core.records.application.candidates import CandidateBuild
+from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.region_publications import DoorRegionReader
@@ -33,6 +34,7 @@ from squid.core.records.application.read_models import (
     RecordReleaseAlias,
     RecordVariants,
     ReleaseRun,
+    SavedRecord,
 )
 from squid.core.records.application.results import TitleResult
 from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
@@ -104,6 +106,20 @@ class RecordCandidateRepository(DoorCandidateReader, Protocol):
 
     async def begin_computation(self) -> None:
         """Pin a consistent read/write snapshot; call first in a fresh unit of work."""
+        ...
+
+    async def list_for_door_openings(
+        self, openings: Collection[Opening], orientations: Collection[str], *, edition: Edition
+    ) -> Sequence[CandidateBuild]:
+        """`list_for_door_widths` for separate openings, in every version of an edition."""
+        ...
+
+    async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:
+        """Official patterns and restrictions by current or former slug. Unknown slugs are left out."""
+        ...
+
+    async def trapdoor(self) -> CandidateTag | None:
+        """The restriction that makes a door a trapdoor."""
         ...
 
     async def bedrock_version_ids(self) -> frozenset[int]: ...
@@ -183,8 +199,8 @@ class RecordPublicationRepository(Protocol):
         rules_revision_id: int,
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
-    ) -> int:
-        """Save a category in every maintained scope and queue its records; return how many."""
+    ) -> Mapping[RecordCriterion, int]:
+        """Save a category in every maintained scope and queue its records; return their IDs."""
         ...
 
 
@@ -205,6 +221,16 @@ class RecordQueryRepository(Protocol):
 
     async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
         """Return the records one change away in a scope key, or None for an unknown title."""
+        ...
+
+    async def scope(self, filters: RecordListFilters) -> frozenset[int] | None:
+        """The releases a listing's version names, or None for all-time."""
+        ...
+
+    async def saved_records(
+        self, categories: Collection[CategoryIdentity], criterion: RecordCriterion, scope: frozenset[int] | None
+    ) -> Mapping[CategoryIdentity, SavedRecord]:
+        """Find the saved record of each door category. Categories without one are left out."""
         ...
 
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
