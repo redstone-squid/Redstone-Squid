@@ -188,7 +188,7 @@ class S3ArtifactStore:
             msg = f"Artifact exceeds the {max_bytes}-byte download budget."
             raise ArtifactTooLargeError(msg)
         _require_download_size(len(data), byte_size)
-        return bytes(data)
+        return data
 
     async def get_path(
         self,

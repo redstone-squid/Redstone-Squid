@@ -160,7 +160,7 @@ class PostgresRecordCandidateRepository:
     async def bedrock_version_ids(self) -> frozenset[int]:
         return frozenset(await self._active_session().scalars(select(Version.id).where(Version.edition == "Bedrock")))
 
-    async def _list_doors(self, session: AsyncSession, statement: Select[tuple[Door]]) -> Sequence[CandidateBuild]:
+    async def _list_doors(self, session: AsyncSession, statement: Select[Door]) -> Sequence[CandidateBuild]:
         statement = statement.where(_competes(Door)).options(
             defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options())
         )
