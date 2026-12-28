@@ -18,8 +18,9 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.builds.application.tag_review import MappingResult, ReviewedName, UnofficialKind
+from squid.core.builds.application.tag_review import MappingResult, ReviewedName
 from squid.core.builds.domain.community import CommunityTag, TagUse
+from squid.core.builds.domain.tags import UnofficialKind
 from squid.core.builds.history import HistoryActor
 from squid.core.edits.domain import EditCommand, EditTarget, Revision
 from squid.core.pagination import ChronologicalSort

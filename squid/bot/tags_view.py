@@ -17,8 +17,9 @@ from squid.bot.lookup import pick
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
-from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
+from squid.core.builds.application.tag_review import UnofficialName
 from squid.core.builds.domain.community import CommunityTag
+from squid.core.builds.domain.tags import UnofficialKind
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.concurrency import task_group
 from squid.core.edits.domain import EditTarget

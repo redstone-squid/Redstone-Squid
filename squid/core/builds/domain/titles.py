@@ -12,7 +12,7 @@ from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.domain.official import Expansion, Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
-from .tags import RESTRICTION_FIELD_BY_TYPE, UnresolvedTags
+from .tags import RESTRICTION_FIELD_BY_TYPE
 
 _SHOWCASE_QUALIFIER = re.compile(r"(?:\d+\.\d+\s*s|\d+\s*[Bb]locks)")
 
@@ -41,7 +41,7 @@ def format_build_category(build: Build) -> FormattedTitle:
                 tuple(sorted((row.locale, row.label) for row in definition.translations)),
             )
         )
-    unresolved = UnresolvedTags.read(build.extra_info)
+    unresolved = build.unresolved
     for field in RESTRICTION_FIELD_BY_TYPE.values():
         terms[field] += unresolved.restriction_names(field)
     terms["patterns"] += unresolved.patterns

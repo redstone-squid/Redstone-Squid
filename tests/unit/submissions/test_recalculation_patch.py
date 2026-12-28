@@ -8,8 +8,9 @@ from whenever import Instant
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, DoorSpec
 from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.builds.models import Door
+from squid.core.builds.models import BuildUnresolvedTag, Door
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
 
@@ -83,7 +84,9 @@ def test_found_restrictions_replace_unresolved_names_of_their_kind() -> None:
     build = Door(
         id=12,
         component_restrictions=["Observerless"],
-        extra_info={"unknown_restrictions": {"component_restrictions": ["Odd"], "animated_restrictions": ["Smooth"]}},
+        unresolved_tags=BuildUnresolvedTag.from_names(
+            UnresolvedTags(restrictions=(("component_restrictions", "Odd"), ("animated_restrictions", "Smooth")))
+        ),
     )
     spec = BuildSpec(component_restrictions=("Seamless",)).with_category(BuildCategory.DOOR)
     edited = proposal(spec).applied_to(build).spec

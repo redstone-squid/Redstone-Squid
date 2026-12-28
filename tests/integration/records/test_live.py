@@ -18,7 +18,8 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
     ExpansionTiming,
 )
-from squid.core.builds.models import BuildVersion, Door, Extender
+from squid.core.builds.domain.tags import UnresolvedTags
+from squid.core.builds.models import BuildUnresolvedTag, BuildVersion, Door, Extender
 from squid.core.door_ranges.application.analysis import DoorRangeQuery
 from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
@@ -78,14 +79,13 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
             orientation="Door",
             door_width=6,
             door_height=3,
-            extra_info={"unknown_patterns": []},
         )
         family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             parameterization=document(),
-            extra_info={"unknown_patterns": ["Spiral"]},
+            unresolved_tags=BuildUnresolvedTag.from_names(UnresolvedTags(patterns=("Spiral",))),
         )
         extender = Extender(
             submitter_account_id=account.id,
@@ -93,7 +93,7 @@ async def test_unknown_patterns_exclude_builds_from_record_candidates(
             orientation="Horizontal",
             extension_length=2,
             extender_type="Regular",
-            extra_info={"unknown_patterns": ["Spiral"]},
+            unresolved_tags=BuildUnresolvedTag.from_names(UnresolvedTags(patterns=("Spiral",))),
         )
         session.add_all([door, family, extender])
 

@@ -1,23 +1,6 @@
-"""Unresolved tag names keep their storage shape and stay unique by normalized name."""
+"""Unresolved tag names stay unique by normalized name."""
 
-import pytest
-
-from squid.core.builds.domain import Info, UnresolvedTags
-from squid.core.errors import DataIntegrityError
-
-
-def test_round_trip_preserves_storage_shape_and_unrelated_keys() -> None:
-    info: Info = {
-        "unknown_restrictions": {"component_restrictions": ["No slime"], "miscellaneous_restrictions": ["1.5 s"]},
-        "unknown_patterns": ["Spiral"],
-        "unknown_showcase_tags": ["Tiny"],
-        "inference_review_notes": ["Check the timing"],
-    }
-    original = dict(info)
-
-    UnresolvedTags.read(info).write(info)
-
-    assert info == original
+from squid.core.builds.domain import UnresolvedTags
 
 
 def test_adding_keeps_the_first_spelling_and_field_of_each_name() -> None:
@@ -45,25 +28,3 @@ def test_retain_keeps_showcase_names_which_restriction_resolution_never_sees() -
     names = UnresolvedTags(showcase=("Tiny",))
 
     assert names.retain(restrictions=frozenset(), patterns=frozenset()) == names
-
-
-def test_writing_nothing_removes_both_keys() -> None:
-    info: Info = {"unknown_restrictions": {"component_restrictions": []}, "unknown_patterns": [], "user_note": 1}  # type: ignore[typeddict-unknown-key]
-
-    UnresolvedTags().write(info)
-
-    assert info == {"user_note": 1}
-
-
-@pytest.mark.parametrize(
-    "info",
-    [
-        {"unknown_restrictions": ["No slime"]},
-        {"unknown_restrictions": {"door_restrictions": ["No slime"]}},
-        {"unknown_restrictions": {"component_restrictions": "No slime"}},
-        {"unknown_patterns": [1]},
-    ],
-)
-def test_malformed_storage_is_a_data_integrity_error(info: Info) -> None:
-    with pytest.raises(DataIntegrityError):
-        UnresolvedTags.read(info)

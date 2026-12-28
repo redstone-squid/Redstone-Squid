@@ -67,6 +67,7 @@ class BuildLoader:
         """
         return (
             selectinload(Build.tags).options(*assignment_display_options()),
+            selectinload(Build.unresolved_tags),
             selectinload(Build.links).joinedload(BuildLink.mirror),
             raiseload(Build.build_credits),
             raiseload(Build.build_versions),

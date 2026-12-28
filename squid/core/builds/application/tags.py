@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from squid.core.builds.domain import ShowcaseTag, UnresolvedTags
+from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.tags import REGULAR_CATEGORIES, REGULAR_PATTERN
 from squid.core.builds.errors import InvalidBuildError
@@ -65,7 +65,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
     """
     # Collect every name to resolve, deduplicated the way unresolved names are, so that the ones the
     # resolver reports as unknown can be kept with their spelling and restriction field.
-    requested = UnresolvedTags.read(build.extra_info).add(
+    requested = build.unresolved.add(
         restrictions=[
             (field_name, value) for field_name, values in build.restrictions.items() for value in values or ()
         ],
@@ -75,8 +75,8 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
     resolution = await resolver.resolve_tags(
         build_kind=build.category.value, restrictions=requested.restriction_names(), patterns=patterns
     )
-    requested.retain(restrictions=resolution.unknown_restrictions, patterns=resolution.unknown_patterns).write(
-        build.extra_info
+    build.unresolved = requested.retain(
+        restrictions=resolution.unknown_restrictions, patterns=resolution.unknown_patterns
     )
 
     retained = [

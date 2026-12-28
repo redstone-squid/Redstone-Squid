@@ -409,6 +409,7 @@ class SearchProjectionLoader:
             select(Build)
             .where(Build.id == build_id)
             .options(
+                selectinload(Build.unresolved_tags),
                 selectinload(Build.tags).options(*assignment_display_options()),
                 selectinload(Build.tags).joinedload(TagAssignment.definition).selectinload(TagDefinition.aliases),
             )

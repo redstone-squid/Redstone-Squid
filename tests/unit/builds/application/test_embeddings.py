@@ -10,7 +10,8 @@ from sqlalchemy.orm import make_transient_to_detached
 
 from squid.core.builds.application import BuildEmbeddingService
 from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.models import Build, Door, OtherBuild
+from squid.core.builds.domain.tags import UnresolvedTags
+from squid.core.builds.models import Build, BuildUnresolvedTag, Door, OtherBuild
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
@@ -109,7 +110,9 @@ async def test_prepare_embeds_build_facts_without_rendering_unloaded_tag_relatio
         tags=[TagAssignment(definition)],
         credits=name_credits(["Builder"], legacy=True),
         description="A compact door",
-        extra_info={"unknown_restrictions": {"component_restrictions": ["Sandless"]}},
+        unresolved_tags=BuildUnresolvedTag.from_names(
+            UnresolvedTags(restrictions=(("component_restrictions", "Sandless"),))
+        ),
     )
     model = FakeEmbeddingModel([1.0, 2.0])
     index = FakeVectorIndex(build)

@@ -75,6 +75,7 @@ def _write_load_options() -> tuple[Any, ...]:
     """Load every relationship that _setup_relationships replaces during an update."""
     return (
         selectinload(Build.tags).options(*assignment_display_options()),
+        selectinload(Build.unresolved_tags),
         selectinload(Build.links),
         selectinload(Build.build_credits),
         selectinload(Build.build_versions),
@@ -276,7 +277,9 @@ class PostgresBuildRepository:
         if build.completion_at is None and not (build.completion_time or "").strip():
             build.completion_at = build.submission_time
         _set_sponsor_columns(build)
+        # An empty list that was never assigned counts as not loaded after the flush.
         build.links = list(build.links)
+        build.unresolved_tags = list(build.unresolved_tags)
         session.add(build)
         # Relationship lookups issue SELECTs. Delay autoflush until the build and
         # all its assignments are ready to be written together.

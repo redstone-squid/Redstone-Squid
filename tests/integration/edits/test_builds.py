@@ -29,7 +29,7 @@ from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, B
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildCategory, BuildStatus, UnresolvedTags
+from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
@@ -367,7 +367,7 @@ async def test_build_receipts_restore_children_and_unresolved_tags_in_one_audit_
     current = await service(actor=actor).get(build.id)
     assert current is not None
     assert current.revision == result.outcome.revisions[0].value
-    assert UnresolvedTags.read(current.extra_info).restriction_names() == ("Previously unknown restriction",)
+    assert current.unresolved.restriction_names() == ("Previously unknown restriction",)
     undone = await executor(context=ActingContext.direct(actor)).execute(result.receipt.undo(result.outcome.revisions))
     assert undone.receipt is not None
     restored = await service(actor=actor).get(build.id)

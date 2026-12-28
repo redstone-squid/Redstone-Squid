@@ -8,6 +8,7 @@ from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
+    exists,
     func,
     or_,
     select,
@@ -19,7 +20,15 @@ from sqlalchemy.orm import defer, selectinload
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.timing import TimingConvention
-from squid.core.builds.models import Build, BuildCompatibleVersion, Door, Entrance, Extender, Utility
+from squid.core.builds.models import (
+    Build,
+    BuildCompatibleVersion,
+    BuildUnresolvedTag,
+    Door,
+    Entrance,
+    Extender,
+    Utility,
+)
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import (
@@ -244,7 +253,7 @@ def _competes(model: type[Build]) -> ColumnElement[bool]:
     """Only approved, eligible builds with resolved patterns compete."""
     return and_(
         model.submission_status == BuildStatus.APPROVED,
-        model.extra_info["unknown_patterns"][0].is_(None),
+        ~exists().where(BuildUnresolvedTag.build_id == model.id, BuildUnresolvedTag.kind == "pattern"),
         model.record_eligible,
     )
 

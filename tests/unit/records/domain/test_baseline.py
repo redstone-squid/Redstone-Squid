@@ -1,6 +1,7 @@
 from squid.core.builds.domain.models import BuildStatus
+from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.domain.titles import format_build_category
-from squid.core.builds.models import Door, Utility
+from squid.core.builds.models import BuildUnresolvedTag, Door, Utility
 from squid.core.catalogue.domain.baseline import (
     BaselinePreferences,
     BaselineRestriction,
@@ -69,7 +70,9 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
         door_height=3,
         orientation="Door",
         submission_status=BuildStatus.APPROVED,
-        extra_info={"unknown_restrictions": {"miscellaneous_restrictions": ["Workshop A"]}},
+        unresolved_tags=BuildUnresolvedTag.from_names(
+            UnresolvedTags(restrictions=(("miscellaneous_restrictions", "Workshop A"),))
+        ),
     )
     assign_tags(door, NO_SLIME, NO_OBSERVERS)
     title = RulesTitleFormatter().format_record("smallest", format_build_category(door))

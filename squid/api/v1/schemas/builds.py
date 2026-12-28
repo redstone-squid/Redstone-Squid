@@ -20,7 +20,7 @@ from squid.core.builds.application.queries import (
     PublicBuildDimensions,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, UnresolvedTags
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.domain.expansion import DoorParameterization
@@ -417,7 +417,7 @@ class BuildDetail(PublicBuildSummary):
             span_records=titles.spans,
             restrictions=build.display_restrictions,
             tag_links=tuple(link for tag in build.display_tags if (link := tag.definition.page_link)),
-            unofficial_tags=UnresolvedTags.read(build.extra_info).names(),
+            unofficial_tags=build.unresolved.names(),
             description=build.description,
             completed=build.completion_time,
             completion_evidence=build.completion_evidence,

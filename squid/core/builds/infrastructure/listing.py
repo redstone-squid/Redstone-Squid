@@ -23,7 +23,6 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy import cast as sql_cast
-from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.accounts.infrastructure.attribution import attributed_credits, public_account_ids
@@ -36,8 +35,18 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
 )
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
+from squid.core.builds.domain.tags import UnofficialKind
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
-from squid.core.builds.models import Build, BuildCompatibleVersion, BuildCredit, BuildLink, Door, Entrance, Extender
+from squid.core.builds.models import (
+    Build,
+    BuildCompatibleVersion,
+    BuildCredit,
+    BuildLink,
+    BuildUnresolvedTag,
+    Door,
+    Entrance,
+    Extender,
+)
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.media.domain.models import IMAGE_CONTENT_TYPES, VIDEO_CONTENT_TYPES
 from squid.core.schematics.models import BuildSchematic
@@ -149,7 +158,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
                 filters.pattern_slugs,
                 filters.pattern_match,
                 tiers=False,
-                unknown="$.unknown_patterns[*]",
+                kind="pattern",
             )
         )
     if filters.restriction_slugs or filters.restriction_match is SetMatchMode.EXACT:
@@ -159,7 +168,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
                 filters.restriction_slugs,
                 filters.restriction_match,
                 tiers=True,
-                unknown="$.unknown_restrictions.*[*]",
+                kind="restriction",
             )
         )
     requested_tags = [select(TagDefinition.id).where(TagDefinition.id == tag_id) for tag_id in filters.tag_ids]
@@ -230,13 +239,13 @@ def has_attachments(kinds: Sequence[AttachmentKind]) -> list[ColumnElement[bool]
 
 
 def _tag_set_conditions(
-    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, unknown: str
+    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, kind: UnofficialKind
 ) -> list[ColumnElement[bool]]:
     """Compare `slugs` with the build's `tags`, assigned tag IDs of one kind correlated to `Build`.
 
     With `tiers`, ANY and ALL also accept a subtype of a chosen tag, such as a stronger
     restriction tier. EXACT compares the tags as assigned and rejects builds with unrecognised
-    ones at the `unknown` JSON path, so with no slugs it keeps builds without tags of the kind.
+    ones of `kind`, so with no slugs it keeps builds without tags of the kind.
     """
 
     def named(*where: ColumnElement[bool]) -> Select[int]:
@@ -253,7 +262,10 @@ def _tag_set_conditions(
     if match is SetMatchMode.EXACT:
         conditions += [
             ~tags.where(TagAssignment.tag_id.not_in(named(TagSlug.slug.in_(slugs)))).exists(),
-            ~func.jsonb_path_exists(Build.extra_info, literal(unknown, type_=JSONPATH)),
+            ~select(BuildUnresolvedTag.build_id)
+            .where(BuildUnresolvedTag.build_id == Build.id, BuildUnresolvedTag.kind == kind)
+            .correlate(Build)
+            .exists(),
         ]
     return conditions
 

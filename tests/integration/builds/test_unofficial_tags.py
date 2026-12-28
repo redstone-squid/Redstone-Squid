@@ -18,7 +18,6 @@ from squid.core.builds.application.tag_review import TagReview, UnofficialName
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.community import CommunityTag
-from squid.core.builds.domain.models import Info
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import OtherBuild
 from squid.core.cache import TtlCache
@@ -53,18 +52,18 @@ async def test_names_are_grouped_by_kind_and_normalized_spelling(
         session.add(submitter)
         await session.flush()
         submitter_id = submitter.id
-    infos: list[Info] = [
-        {"unknown_restrictions": {"wiring_placement_restrictions": ["Hand-wired"]}, "unknown_patterns": ["Spiral"]},
-        {"unknown_restrictions": {"miscellaneous_restrictions": ["hand-wired "]}},
-        {"unknown_restrictions": {"component_restrictions": ["Hand-wired"]}},
-        {"unknown_showcase_tags": ["Hand-wired"]},
+    held = [
+        UnresolvedTags(restrictions=(("wiring_placement_restrictions", "Hand-wired"),), patterns=("Spiral",)),
+        UnresolvedTags(restrictions=(("miscellaneous_restrictions", "hand-wired "),)),
+        UnresolvedTags(restrictions=(("component_restrictions", "Hand-wired"),)),
+        UnresolvedTags(showcase=("Hand-wired",)),
     ]
     ids: list[int] = []
-    for info in infos:
+    for unresolved in held:
         build = OtherBuild(
             submission_status=BuildStatus.APPROVED, submitter_account_id=submitter_id, ai_generated=False
         )
-        build.extra_info = info
+        build.unresolved = unresolved
         await transact(repository, lambda uow, build=build: uow.builds.save(build), commit=True)
         ids.append(build.id)
 
@@ -129,7 +128,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
         ai_generated=False,
         release_declaration=declared("Java 1.21.0"),
     )
-    build.extra_info = {"unknown_showcase_tags": ["Glowing", "junk"]}
+    build.unresolved = UnresolvedTags(showcase=("Glowing", "junk"))
     await transact(factory, lambda uow: uow.builds.save(build), commit=True)
 
     listed = await review.page(PageSelector(), 20)
@@ -152,7 +151,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
             tag for tag in await uow.tags.approved(kind=TagSemanticKind.SHOWCASE) if tag.display_name == "glowing"
         )
     assert saved is not None
-    assert UnresolvedTags.read(saved.extra_info).showcase == ()
+    assert saved.unresolved.showcase == ()
     assert [showcase.key for showcase in BuildState.of(saved).showcase_tags] == [tag.stable_key]
     assert (await review.page(PageSelector(), 20)).total == 0
 

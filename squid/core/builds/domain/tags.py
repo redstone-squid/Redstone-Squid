@@ -9,18 +9,14 @@ term stays visible to reviewers and in titles.
 Each save retries the build's unresolved names, so a name stops being unresolved once an official
 tag for it exists. The implicit location and direction defaults are omitted.
 
-Unresolved names are stored in the build's `extra_info` JSON under `unknown_restrictions` (names
-grouped by restriction field) and `unknown_patterns`. `UnresolvedTags` is the only code that
-reads or writes those keys.
+They are stored in `build_unresolved_tags` and read through `Build.unresolved`.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Literal, Self, cast, get_args
+from typing import Any, Literal, Self, get_args
 
-from squid.core.errors import DataIntegrityError
-
-from .models import BuildCategory, Info, UnknownRestrictions
+from .models import BuildCategory
 
 type RestrictionField = Literal[
     "wiring_placement_restrictions",
@@ -29,6 +25,11 @@ type RestrictionField = Literal[
     "miscellaneous_restrictions",
 ]
 """A build's restriction list, which also groups its unresolved restriction names."""
+
+type UnofficialKind = Literal["restriction", "pattern", "showcase"]
+
+type UnresolvedEntry = tuple[UnofficialKind, RestrictionField | None, str]
+"""An unresolved name with its kind; only a restriction has a field."""
 
 RESTRICTION_FIELDS: tuple[RestrictionField, ...] = get_args(RestrictionField.__value__)
 RESTRICTION_FIELD_BY_TYPE: dict[str, RestrictionField] = {
@@ -67,47 +68,30 @@ class UnresolvedTags:
     """Showcase tags a submitter proposed, which wait for staff to approve a tag of that name."""
 
     @classmethod
-    def read(cls, info: Info) -> Self:
-        """Decode the unresolved names stored in a build's `extra_info`.
-
-        Raises:
-            DataIntegrityError: The stored value is not a mapping of known restriction fields to
-                lists of strings, or the patterns are not a list of strings.
-        """
-        stored_restrictions: object = info.get("unknown_restrictions", {})
-        stored_patterns: object = info.get("unknown_patterns", [])
-        if not isinstance(stored_restrictions, dict) or not set(stored_restrictions) <= set(RESTRICTION_FIELDS):
-            msg = "Unresolved restriction names are not grouped by restriction field."
-            raise DataIntegrityError(
-                msg, context={"key": "unknown_restrictions", "stored_type": type(stored_restrictions).__name__}
-            )
-        restrictions: list[tuple[RestrictionField, str]] = []
-        for field_name, names in cast(dict[RestrictionField, object], stored_restrictions).items():
-            restrictions.extend((field_name, name) for name in _strings(names, "unknown_restrictions"))
-        return cls().add(
-            restrictions=restrictions,
-            patterns=_strings(stored_patterns, "unknown_patterns"),
-            showcase=_strings(info.get("unknown_showcase_tags", []), "unknown_showcase_tags"),
+    def from_entries(cls, entries: Iterable[UnresolvedEntry]) -> Self:
+        """Rebuild the names from `entries`."""
+        entries = tuple(entries)
+        return cls(
+            restrictions=tuple((field_name, name) for _, field_name, name in entries if field_name is not None),
+            patterns=tuple(name for kind, _, name in entries if kind == "pattern"),
+            showcase=tuple(name for kind, _, name in entries if kind == "showcase"),
         )
 
-    def write(self, info: Info) -> None:
-        """Store these names in `info`, removing each key that would be empty."""
-        restrictions: UnknownRestrictions = {}
-        for field_name in RESTRICTION_FIELDS:
-            if names := self.restriction_names(field_name):
-                restrictions[field_name] = list(names)
-        if restrictions:
-            info["unknown_restrictions"] = restrictions
-        else:
-            info.pop("unknown_restrictions", None)
-        if self.patterns:
-            info["unknown_patterns"] = list(self.patterns)
-        else:
-            info.pop("unknown_patterns", None)
-        if self.showcase:
-            info["unknown_showcase_tags"] = list(self.showcase)
-        else:
-            info.pop("unknown_showcase_tags", None)
+    @classmethod
+    def from_history(cls, info: Mapping[str, Any]) -> Self:
+        """Read the names from the `extra_info` of a build history snapshot."""
+        restrictions: Mapping[RestrictionField, list[str]] = info.get("unknown_restrictions", {})
+        return cls().add(
+            restrictions=[(field_name, name) for field_name, names in restrictions.items() for name in names],
+            patterns=info.get("unknown_patterns", ()),
+            showcase=info.get("unknown_showcase_tags", ()),
+        )
+
+    def entries(self) -> Iterator[UnresolvedEntry]:
+        """Yield each name with its kind and, for a restriction, its field."""
+        yield from (("restriction", field_name, name) for field_name, name in self.restrictions)
+        yield from (("pattern", None, name) for name in self.patterns)
+        yield from (("showcase", None, name) for name in self.showcase)
 
     def add(
         self,
@@ -145,13 +129,6 @@ class UnresolvedTags:
     def restriction_names(self, field_name: RestrictionField | None = None) -> tuple[str, ...]:
         """Return the unresolved restriction names in one field, or in every field when it is None."""
         return tuple(name for owner, name in self.restrictions if field_name is None or owner == field_name)
-
-
-def _strings(value: object, key: str) -> list[str]:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        msg = "Unresolved tag names must be a list of strings."
-        raise DataIntegrityError(msg, context={"key": key, "stored_type": type(value).__name__})
-    return cast(list[str], value)
 
 
 def _unique[T](items: Iterable[T], *, key: Callable[[T], str]) -> list[T]:

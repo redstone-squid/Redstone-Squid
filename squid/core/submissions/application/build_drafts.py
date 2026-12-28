@@ -251,7 +251,7 @@ class BuildDraftEditor:
         build = await self.builds.get(source.build_id)
         if build is None:
             raise BuildNotFoundError(source.build_id)
-        unresolved = UnresolvedTags.read(build.extra_info)
+        unresolved = build.unresolved
         state = BuildState.of(build)
         declared = build.compatibility
         build = await self.builds.stage(build, await self._edited(draft, state, unresolved, locale))
@@ -435,7 +435,7 @@ class BuildDraftEditor:
                 await uow.commit()
                 return result
             state = BuildState.of(build)
-            changeset = state.diff(await self._edited(current, state, UnresolvedTags.read(build.extra_info), locale))
+            changeset = state.diff(await self._edited(current, state, build.unresolved, locale))
             if comment:
                 changeset["comment"] = comment
             command = EditCommand(BUILD_EDIT, (expected,), EditValues.of(changeset), draft_id)

@@ -254,7 +254,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     assert (build.normal_closing_time, build.visible_closing_time) == (6, 5)
     assert (build.opening_reset_time, build.closing_reset_time) == (8, 9)
     extra_info = cast(Mapping[str, object], build.extra_info)
-    assert extra_info.get("unknown_patterns") == ["Hexagonal"]
+    assert build.unresolved.patterns == ("Hexagonal",)
     origin = extra_info.get("source_submission")
     assert isinstance(origin, Mapping)
     assert origin["artifacts"] == {

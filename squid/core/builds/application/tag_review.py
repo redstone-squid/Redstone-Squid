@@ -28,7 +28,7 @@ from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildReader
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag, TagUse
-from squid.core.builds.domain.tags import normalize_tag_name
+from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
@@ -54,8 +54,6 @@ from squid.core.tags.application.services import TagProposal, TagService
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagDefinition, TagReviewAction
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
-
-type UnofficialKind = Literal["restriction", "pattern", "showcase"]
 
 _KINDS: dict[UnofficialKind, TagSemanticKind] = {
     "restriction": TagSemanticKind.RESTRICTION,

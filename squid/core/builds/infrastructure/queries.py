@@ -19,6 +19,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload, load_only
 
@@ -44,7 +45,7 @@ from squid.core.builds.application.queries import (
     iteration_measurements,
     measurement_fields,
 )
-from squid.core.builds.application.tag_review import UnofficialKind, UnofficialName
+from squid.core.builds.application.tag_review import UnofficialName
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     EMPTY_BUILD_FILTERS,
@@ -56,14 +57,13 @@ from squid.core.builds.domain import (
     BuildStatus,
     Credit,
     CreditRole,
-    Info,
     OpeningChoice,
     RestrictionTypeLiteral,
     UnresolvedTags,
 )
 from squid.core.builds.domain.credits import NO_ONE_KINDS
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
-from squid.core.builds.domain.tags import normalize_tag_name
+from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.listing import count_opening_choices, filter_build_listing
 from squid.core.builds.infrastructure.loading import BuildLoader
@@ -73,6 +73,7 @@ from squid.core.builds.models import (
     BuildCompatibleVersion,
     BuildCredit,
     BuildLink,
+    BuildUnresolvedTag,
     Door,
     Entrance,
     Extender,
@@ -109,8 +110,20 @@ def _catalogue_listing() -> Select[*tuple[Any, ...]]:
             Build.depth,
             Build.display_name,
             Build.ai_generated,
-            Build.extra_info["unknown_restrictions"].label("unknown_restrictions"),
-            Build.extra_info["unknown_patterns"].label("unknown_patterns"),
+            select(
+                func.jsonb_agg(
+                    aggregate_order_by(
+                        func.jsonb_build_array(
+                            BuildUnresolvedTag.kind, BuildUnresolvedTag.restriction_field, BuildUnresolvedTag.name
+                        ),
+                        BuildUnresolvedTag.position,
+                    )
+                )
+            )
+            .where(BuildUnresolvedTag.build_id == Build.id)
+            .correlate(Build)
+            .scalar_subquery()
+            .label("unresolved"),
             Door.orientation.label("door_orientation"),
             Door.parameterization.label("door_expansion"),
             Entrance.door_width,
@@ -135,16 +148,6 @@ def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment
         msg = "A public build has invalid category or status metadata."
         raise DataIntegrityError(msg, context={"build_id": row.get("id")}) from exc
 
-    # The listing selects only the unresolved tag keys from extra_info; titles need nothing else.
-    stored = {key: row[key] for key in ("unknown_restrictions", "unknown_patterns") if row[key] is not None}
-    try:
-        unresolved = UnresolvedTags.read(cast(Info, stored))
-    except DataIntegrityError as exc:
-        msg = "A public build has malformed unresolved tags."
-        raise DataIntegrityError(msg, context={"build_id": row["id"]}) from exc
-    extra_info: Info = {}
-    unresolved.write(extra_info)
-
     fields.update(
         id=row["id"],
         submission_status=status,
@@ -152,7 +155,7 @@ def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment
         height=row["height"],
         depth=row["depth"],
         tags=list(assignments),
-        extra_info=extra_info,
+        unresolved_tags=BuildUnresolvedTag.from_names(UnresolvedTags.from_entries(row["unresolved"] or ())),
         display_name=row["display_name"],
         ai_generated=row["ai_generated"],
     )
@@ -889,27 +892,19 @@ class PostgresBuildQueries:
 
     async def unofficial_names(self) -> Sequence[UnofficialName]:
         rows = await self._active_session().execute(
-            sql_text(
-                f"""
-                WITH names AS ({_UNOFFICIAL_NAMES})
-                SELECT kind, mode() WITHIN GROUP (ORDER BY name) AS name, count(DISTINCT build_id) AS builds,
-                       (array_agg(DISTINCT build_id ORDER BY build_id DESC))[1:3] AS examples
-                FROM names GROUP BY kind, normalized ORDER BY builds DESC, name
-                """
-            )
+            sql_text("""
+                SELECT kind, mode() WITHIN GROUP (ORDER BY name) AS name, count(*) AS builds,
+                       (array_agg(build_id ORDER BY build_id DESC))[1:3] AS examples
+                FROM build_unresolved_tags GROUP BY kind, normalized_name ORDER BY builds DESC, name
+            """)
         )
         return tuple(UnofficialName(row.kind, row.name, row.builds, tuple(row.examples)) for row in rows)
 
     async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
         rows = await self._active_session().scalars(
-            sql_text(
-                f"""
-                WITH names AS ({_UNOFFICIAL_NAMES})
-                SELECT DISTINCT build_id FROM names
-                WHERE kind = :kind AND normalized = :normalized ORDER BY build_id
-                """
-            ),
-            {"kind": kind, "normalized": normalize_tag_name(name)},
+            select(BuildUnresolvedTag.build_id)
+            .where(BuildUnresolvedTag.kind == kind, BuildUnresolvedTag.normalized_name == normalize_tag_name(name))
+            .order_by(BuildUnresolvedTag.build_id)
         )
         return tuple(rows)
 
@@ -927,22 +922,6 @@ class PostgresBuildQueries:
         return await load_build_access(
             self._active_session(), select(Build.id).where(Build.id.in_(build_ids)).order_by(Build.id)
         )
-
-
-# One row per unofficial name on a build, with the name normalized the way `normalize_tag_name` does.
-_UNOFFICIAL_NAMES = """
-    SELECT b.id AS build_id, n.kind, n.name,
-           lower(regexp_replace(n.name, '\\s+', ' ', 'g')) AS normalized
-    FROM builds AS b
-    CROSS JOIN LATERAL (
-        SELECT 'restriction' AS kind, btrim(value #>> '{}') AS name
-        FROM jsonb_path_query(b.extra_info, '$.unknown_restrictions.*[*]') AS v(value)
-        UNION ALL
-        SELECT 'pattern', btrim(value #>> '{}') FROM jsonb_path_query(b.extra_info, '$.unknown_patterns[*]') AS v(value)
-        UNION ALL
-        SELECT 'showcase', btrim(value #>> '{}') FROM jsonb_path_query(b.extra_info, '$.unknown_showcase_tags[*]') AS v(value)
-    ) AS n
-"""
 
 
 async def load_build_access(session: AsyncSession, statement: Select[int]) -> Sequence[BuildAccess]:

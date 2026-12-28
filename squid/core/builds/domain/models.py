@@ -67,13 +67,6 @@ class AttachmentKind(StrEnum):
     """A linked schematic, or one shared for viewing or download."""
 
 
-class UnknownRestrictions(TypedDict, total=False):
-    wiring_placement_restrictions: list[str]
-    animated_restrictions: list[str]
-    component_restrictions: list[str]
-    miscellaneous_restrictions: list[str]
-
-
 class SchematicDuplicateSource(TypedDict):
     """The submitted attachment which produced duplicate evidence."""
 
@@ -116,9 +109,6 @@ class Info(TypedDict, total=False):
     """
 
     new_community_tags: list[Any]
-    unknown_showcase_tags: list[str]
-    unknown_patterns: list[str]
-    unknown_restrictions: UnknownRestrictions
     schematic_duplicates: list[SchematicDuplicateInfo]
     attachment_failures: list[AttachmentFailureInfo]
     attachment_resolutions: list[AttachmentResolution]

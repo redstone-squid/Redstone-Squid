@@ -126,7 +126,7 @@ class PostgresPreviewReader:
                 state = BuildState.of(build)
                 if isinstance(subject, StoredDraft):
                     assert subject.edit_source is not None
-                    original = BuildAnswers(subject.edit_source.answers, UnresolvedTags.read(build.extra_info))
+                    original = BuildAnswers(subject.edit_source.answers, build.unresolved)
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
                     category = SubmissionCategory(subject.snapshot.category).build_category
@@ -173,7 +173,7 @@ class PostgresPreviewReader:
         if (
             build.category in REGULAR_CATEGORIES
             and not any(a.definition.semantic_kind is TagSemanticKind.PATTERN for a in build.tags)
-            and not UnresolvedTags.read(build.extra_info).patterns
+            and not build.unresolved.patterns
         ):
             # Saving adds this tag, and records compare the build with others that have it.
             regular = [
@@ -283,7 +283,7 @@ def _candidate(
 ) -> CandidateBuild | tuple[str, ...]:
     """Return the build as a record candidate, or the form fields it needs before it can compete."""
     missing: list[str] = []
-    if build.extra_info.get("unknown_patterns"):
+    if build.unresolved.patterns:
         missing.append("patterns")
     candidate: CandidateBuild | None = None
     if isinstance(build, Door):
@@ -349,6 +349,7 @@ def _historical_build(
     if convention := common.get("timing_convention"):
         build.timing_convention = TimingConvention(convention)
     build.extra_info = common.get("extra_info") or {}
+    build.unresolved = UnresolvedTags.from_history(build.extra_info)
     build.completion_time = common.get("completion_time")
     build.completion_at = (
         Instant(datetime.fromisoformat(common["completion_at"])) if common.get("completion_at") else None

@@ -60,7 +60,13 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
-from squid.core.builds.domain.tags import RESTRICTION_FIELD_BY_TYPE, RESTRICTION_FIELDS
+from squid.core.builds.domain.tags import (
+    RESTRICTION_FIELD_BY_TYPE,
+    RESTRICTION_FIELDS,
+    RestrictionField,
+    UnofficialKind,
+    normalize_tag_name,
+)
 from squid.core.builds.domain.timing import (
     ENTRANCE_MOVEMENTS,
     ENTRANCE_TIMINGS,
@@ -277,6 +283,15 @@ class Build(Base, kw_only=True):
         passive_deletes=True,
     )
 
+    unresolved_tags: Mapped[list[BuildUnresolvedTag]] = relationship(
+        order_by=lambda: BuildUnresolvedTag.position,
+        default_factory=list,
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    """The rows behind `unresolved`."""
+
     links: Mapped[list[BuildLink]] = relationship(  # type: ignore[bad-override]
         # SQLAlchemy exposes the same list as the media mixin through a descriptor.
         back_populates="build",
@@ -332,6 +347,16 @@ class Build(Base, kw_only=True):
     def creators_ign(self, names: Iterable[str]) -> None:  # pyright: ignore[reportPropertyTypeMismatch]
         # Assignment accepts any iterable; reads return a newly materialized list.
         self.credits = name_credits(names, legacy=True)
+
+    @property
+    def unresolved(self) -> UnresolvedTags:
+        """The tag names on this build that match no approved tag."""
+        return UnresolvedTags.from_entries((row.kind, row.restriction_field, row.name) for row in self.unresolved_tags)
+
+    @unresolved.setter
+    def unresolved(self, names: UnresolvedTags) -> None:
+        if names != self.unresolved:
+            self.unresolved_tags = BuildUnresolvedTag.from_names(names)
 
     @property
     def display_tags(self) -> tuple[TagAssignment, ...]:
@@ -574,8 +599,7 @@ class Build(Base, kw_only=True):
         """Create an unsaved build of the spec's category.
 
         `tags` are assignments the caller has already resolved, so an unsaved build can show
-        its title; saving resolves the names again. The spec's unresolved names are written
-        into a copy of `extra_info`.
+        its title; saving resolves the names again.
 
         Raises:
             InvalidBuildError: If the spec has no category.
@@ -596,7 +620,7 @@ class Build(Base, kw_only=True):
         return BuildSpec(
             category=self.category,
             compatibility=self.compatibility,
-            unresolved=UnresolvedTags.read(self.extra_info),
+            unresolved=self.unresolved,
             links=tuple(
                 MediaLink(link.url, media_type)
                 for media_type in get_args(MediaTypeLiteral)
@@ -632,10 +656,7 @@ class Build(Base, kw_only=True):
         for name in _SEQUENCE_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, list(getattr(spec, name)))
-        if spec.unresolved != current.unresolved:
-            info = self.extra_info.copy()
-            spec.unresolved.write(info)
-            self.extra_info = info
+        self.unresolved = spec.unresolved
         for media_type in get_args(MediaTypeLiteral):
             urls = [link.url for link in spec.links if link.media_type == media_type]
             if urls != [link.url for link in current.links if link.media_type == media_type]:
@@ -652,14 +673,15 @@ class Build(Base, kw_only=True):
     def copy_for_edit(self, *, source_messages: tuple[MessageRef, ...] | None = None) -> Build:
         """Create an unsaved copy for previewing edits, without ORM history.
 
-        Most values are deep-copied. Links and tag assignments are rebuilt, but
+        Most values are deep-copied. Links, unresolved names and tag assignments are rebuilt, but
         assignments retain the original tag definitions.
         """
         values = {
             item.name: deepcopy(getattr(self, item.name))
             for item in fields(self)
-            if item.init and item.compare and item.name not in {"links", "tags"}
+            if item.init and item.compare and item.name not in {"links", "tags", "unresolved_tags"}
         }
+        values["unresolved_tags"] = BuildUnresolvedTag.from_names(self.unresolved)
         values["links"] = [BuildLink(url=link.url, media_type=link.media_type) for link in self.links]
         values["tags"] = [
             TagAssignment(tag.definition, tag.value, tag.display_unit, tag.display_order, tag.evidence, tag.origin)
@@ -1212,6 +1234,44 @@ class _LinkMirror:
     public_url: Mapped[str | None]
     thumbnail_url: Mapped[str | None]
     medium_url: Mapped[str | None]
+
+
+class BuildUnresolvedTag(Base):
+    """A tag name on a build that matches no approved tag."""
+
+    __tablename__ = "build_unresolved_tags"
+    __table_args__ = (
+        CheckConstraint("kind IN ('restriction', 'pattern', 'showcase')", name="build_unresolved_tags_kind_check"),
+        CheckConstraint(
+            "(kind = 'restriction') = (restriction_field IS NOT NULL)", name="build_unresolved_tags_field_check"
+        ),
+        CheckConstraint("btrim(name) <> ''", name="build_unresolved_tags_name_check"),
+        Index("build_unresolved_tags_name_idx", "kind", "normalized_name"),
+    )
+
+    build_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("builds.id", name="build_unresolved_tags_build_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+        init=False,
+        compare=False,
+    )
+    kind: Mapped[UnofficialKind] = mapped_column(Text, primary_key=True)
+    normalized_name: Mapped[str] = mapped_column(Text, primary_key=True)
+    """The name as `normalize_tag_name` returns it; a build holds each one once per kind."""
+    name: Mapped[str] = mapped_column(Text)
+    """The name as it was typed."""
+    restriction_field: Mapped[RestrictionField | None] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(SmallInteger)
+
+    @classmethod
+    def from_names(cls, names: UnresolvedTags) -> list[BuildUnresolvedTag]:
+        # Adding the names to an empty set drops the repeats that the primary key would refuse.
+        unique = UnresolvedTags().add(restrictions=names.restrictions, patterns=names.patterns, showcase=names.showcase)
+        return [
+            cls(kind, normalize_tag_name(name), name.strip(), field_name, position)
+            for position, (kind, field_name, name) in enumerate(unique.entries())
+        ]
 
 
 class BuildLink(Base):

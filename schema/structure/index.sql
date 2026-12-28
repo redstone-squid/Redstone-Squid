@@ -96,6 +96,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_source_messages.sql
 \ir public/TABLES/build_submissions.sql
 \ir public/TABLES/build_tag_assignments.sql
+\ir public/TABLES/build_unresolved_tags.sql
 \ir public/TABLES/build_version_reports.sql
 \ir public/SEQUENCES/build_version_reports_id_seq.sql
 \ir public/TABLES/build_versions.sql

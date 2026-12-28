@@ -4,6 +4,7 @@ import pytest
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import MediaLink
+from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import Door, Entrance, Extender, Utility
 from squid.core.errors import ValidationError
@@ -51,21 +52,15 @@ def test_unknown_fields_and_categories_are_rejected() -> None:
 
 
 def test_tag_lists_replace_only_their_own_unresolved_names() -> None:
-    build = Door(
-        extra_info={
-            "unknown_restrictions": {
-                "component_restrictions": ["New component"],
-                "animated_restrictions": ["New motion"],
-            },
-            "unknown_patterns": ["New pattern"],
-        }
+    build = Door()
+    build.unresolved = UnresolvedTags(
+        restrictions=(("component_restrictions", "New component"), ("animated_restrictions", "New motion")),
+        patterns=("New pattern",),
     )
     _edit(build, {"component_restrictions": []})
-    assert build.extra_info.get("unknown_restrictions") == {"animated_restrictions": ["New motion"]}
-    assert build.extra_info.get("unknown_patterns") == ["New pattern"]
+    assert build.unresolved == UnresolvedTags((("animated_restrictions", "New motion"),), ("New pattern",))
     _edit(build, {"patterns": []})
-    assert "unknown_patterns" not in build.extra_info
-    assert build.extra_info.get("unknown_restrictions") == {"animated_restrictions": ["New motion"]}
+    assert build.unresolved == UnresolvedTags((("animated_restrictions", "New motion"),))
 
 
 def test_links_are_replaced_by_kind_and_keep_untouched_rows() -> None:

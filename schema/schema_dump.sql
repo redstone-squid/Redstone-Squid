@@ -223,7 +223,12 @@ CREATE FUNCTION public.build_history_snapshot_v1(target_build_id bigint) RETURNS
     SET "TimeZone" TO 'UTC'
     AS $$
 SELECT jsonb_build_object(
-    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info, 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
+    'build', jsonb_build_object('submission_status', b.submission_status, 'extra_info', b.extra_info || jsonb_strip_nulls(jsonb_build_object(
+        -- Snapshots keep the shape these names had when builds stored them in extra_info.
+        'unknown_restrictions', (SELECT jsonb_object_agg(f.restriction_field, f.names) FROM (SELECT u.restriction_field, jsonb_agg(u.name ORDER BY u.position) AS names FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'restriction' GROUP BY u.restriction_field) f),
+        'unknown_patterns', (SELECT jsonb_agg(u.name ORDER BY u.position) FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'pattern'),
+        'unknown_showcase_tags', (SELECT jsonb_agg(u.name ORDER BY u.position) FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'showcase')
+    )), 'retained_media_ids', b.retained_media_ids, 'width', b.width, 'height', b.height, 'depth', b.depth, 'reported_volume', b.reported_volume, 'reported_volume_approximate', b.reported_volume_approximate, 'dimensions_approximate', b.dimensions_approximate, 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', b.category, 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', d.door_width, 'door_height', d.door_height, 'door_depth', d.door_depth, 'expansion', d.parameterization, 'normal_opening_time', d.opening_time, 'normal_closing_time', d.closing_time, 'visible_opening_time', d.opening_visible_time, 'visible_closing_time', d.closing_visible_time, 'opening_reset_time', d.opening_reset_time, 'closing_reset_time', d.closing_reset_time, 'normal_opening_time_approximate', d.opening_time_approximate, 'normal_closing_time_approximate', d.closing_time_approximate, 'visible_opening_time_approximate', d.opening_visible_time_approximate, 'visible_closing_time_approximate', d.closing_visible_time_approximate, 'opening_reset_time_approximate', d.opening_reset_time_approximate, 'closing_reset_time_approximate', d.closing_reset_time_approximate) FROM (SELECT e.*, door.orientation, door.parameterization FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time, 'extension_time_approximate', d.extension_time_approximate, 'retraction_time_approximate', d.retraction_time_approximate, 'extension_reset_time_approximate', d.extension_reset_time_approximate, 'retraction_reset_time_approximate', d.retraction_reset_time_approximate) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
@@ -3264,6 +3269,44 @@ COMMENT ON TABLE public.build_tag_assignments IS 'A typed tag value attached to 
 --
 
 COMMENT ON COLUMN public.build_tag_assignments.display_unit_key IS 'Unit used for presentation; the stored numeric value uses the definition''s canonical unit.';
+
+
+--
+-- Name: build_unresolved_tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_unresolved_tags (
+    build_id bigint NOT NULL,
+    kind text NOT NULL,
+    normalized_name text NOT NULL,
+    name text NOT NULL,
+    restriction_field text,
+    "position" smallint NOT NULL,
+    CONSTRAINT build_unresolved_tags_field_check CHECK (((kind = 'restriction'::text) = (restriction_field IS NOT NULL))),
+    CONSTRAINT build_unresolved_tags_kind_check CHECK ((kind = ANY (ARRAY['restriction'::text, 'pattern'::text, 'showcase'::text]))),
+    CONSTRAINT build_unresolved_tags_name_check CHECK ((btrim(name) <> ''::text))
+);
+
+
+--
+-- Name: TABLE build_unresolved_tags; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.build_unresolved_tags IS 'A tag name on a build that matches no approved tag.';
+
+
+--
+-- Name: COLUMN build_unresolved_tags.normalized_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_unresolved_tags.normalized_name IS 'The name as `normalize_tag_name` returns it; a build holds each one once per kind.';
+
+
+--
+-- Name: COLUMN build_unresolved_tags.name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.build_unresolved_tags.name IS 'The name as it was typed.';
 
 
 --
@@ -8805,6 +8848,14 @@ ALTER TABLE ONLY public.build_tag_assignments
 
 
 --
+-- Name: build_unresolved_tags build_unresolved_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_unresolved_tags
+    ADD CONSTRAINT build_unresolved_tags_pkey PRIMARY KEY (build_id, kind, normalized_name);
+
+
+--
 -- Name: build_version_reports build_version_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10680,6 +10731,13 @@ CREATE INDEX build_tag_assignments_text_idx ON public.build_tag_assignments USIN
 
 
 --
+-- Name: build_unresolved_tags_name_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_unresolved_tags_name_idx ON public.build_unresolved_tags USING btree (kind, normalized_name);
+
+
+--
 -- Name: build_version_reports_build_version_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -12227,6 +12285,27 @@ CREATE TRIGGER build_tag_assignments_reject_truncate BEFORE TRUNCATE ON public.b
 
 
 --
+-- Name: build_unresolved_tags build_unresolved_tags_capture_edit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_unresolved_tags_capture_edit BEFORE INSERT OR DELETE OR UPDATE ON public.build_unresolved_tags FOR EACH ROW EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
+-- Name: build_unresolved_tags build_unresolved_tags_enqueue_build_change; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_unresolved_tags_enqueue_build_change AFTER INSERT OR DELETE OR UPDATE ON public.build_unresolved_tags FOR EACH ROW EXECUTE FUNCTION public.enqueue_build_change();
+
+
+--
+-- Name: build_unresolved_tags build_unresolved_tags_reject_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER build_unresolved_tags_reject_truncate BEFORE TRUNCATE ON public.build_unresolved_tags FOR EACH STATEMENT EXECUTE FUNCTION public.capture_build_edit_trigger();
+
+
+--
 -- Name: build_versions build_versions_capture_edit; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13239,6 +13318,14 @@ ALTER TABLE ONLY public.build_tag_assignments
 
 ALTER TABLE ONLY public.build_tag_assignments
     ADD CONSTRAINT build_tag_assignments_display_unit_fkey FOREIGN KEY (display_unit_key) REFERENCES public.tag_units(key) ON DELETE RESTRICT;
+
+
+--
+-- Name: build_unresolved_tags build_unresolved_tags_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_unresolved_tags
+    ADD CONSTRAINT build_unresolved_tags_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

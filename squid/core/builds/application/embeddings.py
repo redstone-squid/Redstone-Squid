@@ -4,7 +4,6 @@ import json
 from types import MappingProxyType
 from typing import Protocol
 
-from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.errors import InvalidStateError
 from squid.core.events import DomainEvent, UnsupportedEventVersionError
@@ -76,7 +75,7 @@ class BuildEmbeddingService:
 
 def _embedding_text(build: Build) -> str:
     """Describe staged build facts without traversing ORM relationships or private metadata."""
-    unresolved = UnresolvedTags.read(build.extra_info)
+    unresolved = build.unresolved
     values: dict[str, object] = {
         "category": build.category.value,
         "name": build.display_name,
