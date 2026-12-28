@@ -5465,8 +5465,6 @@ starboard-delete-audit-retention = Deleting a starboard cannot be undone from th
 
 starboard-delete-confirmation = Delete **{ $board_name }** and stop mirroring new entries?
 
-starboard-deleted = This starboard has been deleted.
-
 starboard-destination-channel = Destination channel
 
 starboard-destination-must-be-text = That destination is not a text channel in this server.

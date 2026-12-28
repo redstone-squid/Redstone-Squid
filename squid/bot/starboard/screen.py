@@ -50,10 +50,6 @@ class StarboardScreen(Screen):
     confirmation, rechecks them before it runs.
     """
 
-    _snapshots: Mapping[int, StarboardSnapshot] = ui.state({})
-    _browser: widgets.Browser[StarboardConfig, ComponentsV2Target, Request] | None = ui.state(default=None)
-    _tabs: widgets.Tabs[ComponentsV2Target, Request] | None = ui.state(default=None)
-
     policy = ResponseSpec(timeout=300, session=SessionSpec("starboard", scope=ScopeKind.USER_GUILD))
 
     def __init__(
@@ -70,31 +66,13 @@ class StarboardScreen(Screen):
         self.grants = grants
         self._validate_channel = validate_channel
         self.role_label = role_label or (lambda _id: tr(t"starboard-unknown-role = Deleted role"))
-        self.edits = EditController(client, actor, self._refresh)
+        self.edits = EditController(client, actor, self.boards.reload)
         self.confirmation = Confirmation(grants)
         self.navigation = widgets.Navigation()
-        # Kept for the session, so a board keeps its subtab and open entries across saves.
+        # Kept for the session, so a board keeps its subtab across saves.
         self._editors: dict[int, _BoardEditor] = {}
-
-    @override
-    async def on_load(self) -> None:
-        await self._refresh()
-
-    def snapshot(self, board_id: int) -> StarboardSnapshot | None:
-        return self._snapshots.get(board_id)
-
-    async def _refresh(self) -> None:
-        starboards = (await self.edits.application()).starboards
-        snapshots = {snapshot.id: snapshot for snapshot in await starboards.snapshots(self._guild_id)}
-        self._snapshots = snapshots
-        source = ui.sources.ListSource(tuple(snapshot.config() for snapshot in snapshots.values()))
-        if self._browser is not None:
-            self._browser.session.update(source)
-            for editor in self._editors.values():
-                await editor.reload()
-            return
-        self._browser = widgets.Browser(
-            source,
+        browser = widgets.Browser[StarboardConfig, ComponentsV2Target, Request](
+            lambda: tuple(snapshot.config() for snapshot in self.boards.latest_value.values()),
             key="boards",
             identity=lambda board: str(board.id),
             label=lambda board: board.name,
@@ -106,19 +84,27 @@ class StarboardScreen(Screen):
             title=tr(t"bot-starboard-screen-starboards = Starboards"),
             empty=tr(t"starboard-none-configured = No starboards are configured."),
         )
-        tabs = [widgets.Tab("boards", tr(t"bot-starboard-screen-boards = Boards"), self._browser)]
-        if STARBOARD_BOARD_CREATE in self.grants:
-            tabs.append(widgets.Tab("create", tr(t"bot-starboard-screen-create = Create"), self._create_nodes()))
-        self._tabs = widgets.Tabs(tabs, key="starboard-tabs")
+        self._tabs = widgets.Tabs(
+            (
+                widgets.Tab("boards", tr(t"bot-starboard-screen-boards = Boards"), browser),
+                STARBOARD_BOARD_CREATE in grants
+                and widgets.Tab("create", tr(t"bot-starboard-screen-create = Create"), self._create_nodes()),
+            ),
+            key="starboard-tabs",
+        )
+
+    @ui.resource
+    async def boards(self) -> Mapping[int, StarboardSnapshot]:
+        starboards = (await self.edits.application()).starboards
+        return {snapshot.id: snapshot for snapshot in await starboards.snapshots(self._guild_id)}
 
     @override
     def render(self) -> ScreenFrame:
         ui.provide(widgets.navigation.current, self.navigation)
         return ScreenFrame(
             title=tr(t"bot-starboard-screen-starboard-configuration = Starboard configuration"),
-            body=self._tabs,
+            body=self.boards.render(lambda _: self._tabs),
             interrupt=self.confirmation.pending,
-            edits=self.edits,
         )
 
     def _create_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
@@ -177,7 +163,6 @@ class StarboardScreen(Screen):
         await self.edits.bind(STARBOARD_CREATE, EditTarget.starboard(identity), 0).save(
             values.values(), tr(t"starboard-history-create = Create starboard")
         )
-        assert self._tabs is not None
         self._tabs.focus("boards")
 
     @requires_grant(STARBOARD_BOARD_EDIT)
@@ -252,17 +237,16 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
     def __init__(self, screen: StarboardScreen, board_id: int) -> None:
         self._screen = screen
         self._board_id = board_id
-        snapshot = screen.snapshot(board_id)
-        assert snapshot is not None
+        # The board can be deleted while this editor's Back steps remain.
         self._emojis = widgets.Browser(
-            ui.sources.ListSource(snapshot.aliases()),
+            lambda: board.aliases() if (board := screen.boards.latest_value.get(board_id)) else (),
             key="emojis",
             identity=lambda item: item.emoji,
             label=lambda item: item.emoji,
             detail=self._emoji_detail,
         )
         self._weights = widgets.Browser(
-            ui.sources.ListSource(snapshot.weights),
+            lambda: board.weights if (board := screen.boards.latest_value.get(board_id)) else (),
             key="weights",
             identity=lambda item: str(item[0]),
             label=lambda item: screen.role_label(item[0]),
@@ -280,17 +264,13 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             )
         self._sections = widgets.Tabs(sections, key="board-editor") if sections else None
 
-    async def reload(self) -> None:
-        if (snapshot := self._screen.snapshot(self._board_id)) is None:
-            return
-        self._emojis.session.update(ui.sources.ListSource(snapshot.aliases()))
-        self._weights.session.update(ui.sources.ListSource(snapshot.weights))
+    @property
+    def _snapshot(self) -> StarboardSnapshot:
+        return self._screen.boards.latest_value[self._board_id]
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
-        snapshot = self._screen.snapshot(self._board_id)
-        if snapshot is None:
-            return (ui.note(tr(t"starboard-deleted = This starboard has been deleted.")),)
+        snapshot = self._snapshot
         return (
             _board_detail(snapshot.config()),
             self._sections or ui.note(tr(t"starboard-read-only = Read only")),
@@ -307,13 +287,8 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             ),
         )
 
-    def _current(self) -> StarboardSnapshot:
-        snapshot = self._screen.snapshot(self._board_id)
-        assert snapshot is not None
-        return snapshot
-
     def _settings(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
-        snapshot = self._current()
+        snapshot = self._snapshot
         return ui.choices(
             *(
                 ui.choice(
@@ -333,7 +308,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 tr(t"starboard-add-emoji = Add or replace emoji"),
                 _EditEmojiForm().spec(),
                 key="edit-emoji",
-                on_submit=partial(self._screen._edit_emoji, self._current()),
+                on_submit=partial(self._screen._edit_emoji, self._snapshot),
             ),
             self._emojis,
         )
@@ -342,7 +317,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
         return ui.actions(
             ui.action(
                 tr(t"starboard-remove-emoji = Remove emoji"),
-                partial(self._screen._remove_emoji, self._current(), item.emoji),
+                partial(self._screen._remove_emoji, self._snapshot, item.emoji),
                 key="remove-emoji",
                 tone=ui.Tone.DANGER,
             ),
@@ -356,7 +331,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 tr(t"bot-starboard-screen-edit-role-weight = Edit role weight"),
                 _EditWeightForm().spec(),
                 key="edit-weight",
-                on_submit=partial(self._screen._edit_weight, self._current()),
+                on_submit=partial(self._screen._edit_weight, self._snapshot),
             ),
             self._weights,
         )
@@ -367,7 +342,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             ui.actions(
                 ui.action(
                     tr(t"starboard-remove-weight = Remove weight"),
-                    partial(self._screen._remove_weight, self._current(), item[0]),
+                    partial(self._screen._remove_weight, self._snapshot, item[0]),
                     key="remove-weight",
                     tone=ui.Tone.DANGER,
                 ),

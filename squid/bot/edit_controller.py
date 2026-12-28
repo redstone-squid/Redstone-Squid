@@ -217,8 +217,6 @@ class EditController:
     async def refresh(self) -> None:
         try:
             loaded = await self._refresh()
-            if isinstance(loaded, ui.resources.Failed):
-                raise loaded.error  # noqa: TRY301
         except asyncio.CancelledError:
             self._refresh_failed = True
             raise
@@ -227,6 +225,9 @@ class EditController:
             logger.warning("Committed edit retained; editor refresh failed", exc_info=True)
         else:
             self._refresh_failed = False
+            if isinstance(loaded, ui.resources.Failed):
+                # The region showing the resource offers Retry.
+                logger.warning("Committed edit retained; editor refresh failed", exc_info=loaded.error)
         finally:
             self._signal.notify()
 
