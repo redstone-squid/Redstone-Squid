@@ -416,6 +416,8 @@ class StoredDraftResponse(StrictSchema):
     predecessor_id: int | None = None
     iteration_note: str | None = None
     source_build_id: int | None = None
+    source_submission_id: UUID | None = None
+    """The submission the source build is reviewed in, when it is not published yet."""
     source_revision: int | None = None
     source_answers: dict[str, JsonValue] | None = None
     """An edit draft's answers at `source_revision`; diff `answers` against them to show the changes."""
@@ -449,6 +451,7 @@ class StoredDraftResponse(StrictSchema):
             predecessor_id=draft.predecessor_id,
             iteration_note=draft.iteration_note,
             source_build_id=draft.edit_source.build_id if draft.edit_source else None,
+            source_submission_id=draft.edit_source.submission_id if draft.edit_source else None,
             source_revision=draft.edit_source.revision if draft.edit_source else None,
             source_answers=(
                 {field_id: _json_value(value) for field_id, value in draft.edit_source.answers.items()}

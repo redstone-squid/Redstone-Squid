@@ -1,6 +1,6 @@
-"""Create and finalize revision-guarded drafts against an approved build."""
+"""Create and finalize revision-guarded drafts against an approved build, or one in review."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import replace
 from typing import Protocol, override
 from uuid import UUID
@@ -119,18 +119,16 @@ class BuildDraftEditor:
         self.handler = BuildFieldsEdit(builds, suggestions=True)
 
     @staticmethod
-    def public_answers(build: Build, *, location: bool = False) -> BuildAnswers:
-        """The answers an edit draft starts from.
+    def public_answers(build: Build, *, hidden: Set[str]) -> BuildAnswers:
+        """The answers an edit draft starts from, without the `hidden` ones.
 
-        Credits leave out who they identify, and the server location is there only with
-        `location`, for maintainers and moderators. An edit draft can change only the fields its answers hold.
+        Credits leave out who they identify. An edit draft can change only the fields its answers hold.
         """
         saved = BuildAnswers.of(build)
         if "credits" in saved.answers:
             saved.answers["credits"] = [credit.public().to_json() for credit in build.spec().credits]
-        if not location:
-            for key in LOCATION_FIELDS:
-                saved.answers.pop(key, None)
+        for key in hidden:
+            saved.answers.pop(key, None)
         return saved
 
     async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
@@ -161,7 +159,7 @@ class BuildDraftEditor:
         Without a saved one, return an unsaved draft with the build's answers. Opening the
         editor saves nothing: `create` with that draft's ID saves it on the first change.
         """
-        build = await self._editable(build_id)
+        build = await self._load_editable(build_id)
         async with self.factory() as uow:
             saved = await uow.submission_drafts.active_edit(self._actor.require_account_id(), build_id)
         if saved is not None:
@@ -180,12 +178,14 @@ class BuildDraftEditor:
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft:
         """Save an edit draft of a build, or with `iteration_note`, a new build based on it."""
-        build = await self._editable(build_id)
+        build = await self._load_editable(build_id)
         if build.category.value.lower() != category:
             message = "Draft category must match the source build."
             raise ValidationError(message)
         if iteration_note is None:
             return await self.drafts.create(await self._compose_edit(build, capabilities, locale, draft_id))
+        if build.submission_status is not BuildStatus.APPROVED:
+            raise BuildNotFoundError(build_id)
         note = iteration_note.strip()
         if not note or len(note) > 500:
             message = "Describe what changed in 1 to 500 characters."
@@ -279,25 +279,58 @@ class BuildDraftEditor:
         # Compare against the answers the editor actually saw. A reload can reorder tags.
         return BuildAnswers(source.answers, unresolved).edited(state, answers, options)
 
-    async def _editable(self, build_id: int) -> Build:
+    async def _load_editable(self, build_id: int) -> Build:
         await self.permissions.require(self._actor, BUILD_SUBMISSION_CREATE)
-        build = await self.builds.get(build_id)
-        if build is None or build.submission_status is not BuildStatus.APPROVED:
-            raise BuildNotFoundError(build_id)
-        return build
+        return await self._require_editable(build_id, await self.builds.get(build_id))
+
+    async def _require_editable(
+        self, build_id: int, build: Build | None, *, uow: BuildDraftUnitOfWork | None = None
+    ) -> Build:
+        """Return an approved build, or a pending one if the caller may edit it directly.
+
+        Nobody can propose changes to a pending build, so others are told it does not exist.
+        """
+        if build is not None:
+            if build.submission_status is BuildStatus.APPROVED:
+                return build
+            if (
+                build.submission_status is BuildStatus.PENDING
+                and await self.builds.edit_decision(build, set(), uow=uow) is BuildEditDecision.DIRECT
+            ):
+                return build
+        raise BuildNotFoundError(build_id)
+
+    @staticmethod
+    async def _submission_of(uow: BuildDraftUnitOfWork, build: Build) -> UUID | None:
+        """The submission a pending build is reviewed in."""
+        if build.submission_status is not BuildStatus.PENDING:
+            return None
+        case = await uow.conversations.build_case(build.id)
+        return None if case is None else case.submission_id
 
     async def _compose_edit(
         self, build: Build, capabilities: frozenset[str], locale: str | None, draft_id: UUID | None = None
     ) -> StoredDraft:
-        decision = await self.builds.edit_decision(build, {"server_address"})
-        answers = self.public_answers(build, location=decision is not BuildEditDecision.DENY).answers
+        hidden: set[str] = set()
+        if await self.builds.edit_decision(build, {"server_address"}) is BuildEditDecision.DENY:
+            hidden |= LOCATION_FIELDS
+        if (
+            build.submission_status is BuildStatus.PENDING
+            and await self.builds.edit_decision(build, {"credits"}) is BuildEditDecision.DENY
+        ):
+            hidden.add("credits")
+        answers = self.public_answers(build, hidden=hidden).answers
+        async with self.factory() as uow:
+            submission_id = await self._submission_of(uow, build)
         return await self.drafts.compose(
             owner_account_id=self._actor.require_account_id(),
             category=build.category.value.lower(),
             origin=SubmissionOrigin.WEB,
             client_capabilities=capabilities,
             locale=locale,
-            edit_source=DraftEditSource(build_id=build.id, revision=build.revision, answers=answers),
+            edit_source=DraftEditSource(
+                build_id=build.id, revision=build.revision, answers=answers, submission_id=submission_id
+            ),
             draft_id=draft_id,
         )
 
@@ -315,14 +348,14 @@ class BuildDraftEditor:
             await self.permissions.require(actor, BUILD_SUBMISSION_CREATE, uow=uow)
             source = current.edit_source
             if source is None:
-                message = "Only drafts that edit a published build can be rebased."
+                message = "Only drafts that edit a build can be rebased."
                 raise ValidationError(message)
-            build = await uow.builds.get_for_update(source.build_id)
-            if build is None or build.submission_status is not BuildStatus.APPROVED:
-                raise BuildNotFoundError(source.build_id)
+            build = await self._require_editable(
+                source.build_id, await uow.builds.get_for_update(source.build_id), uow=uow
+            )
             if build.revision == source.revision:
                 return current
-            newer = self._source_in(build, source, current.snapshot.category)
+            newer = await self._source_in(uow, build, source, current.snapshot.category)
             rebased = await uow.submission_drafts.rebase_edit(
                 draft_id,
                 account_id,
@@ -351,11 +384,16 @@ class BuildDraftEditor:
                 raise DraftCategoryFixedError
             if current.snapshot.category == category:
                 return current
-            build = await uow.builds.get_for_update(source.build_id)
-            if build is None or build.submission_status is not BuildStatus.APPROVED:
-                raise BuildNotFoundError(source.build_id)
+            build = await self._require_editable(
+                source.build_id, await uow.builds.get_for_update(source.build_id), uow=uow
+            )
+            if (
+                build.submission_status is BuildStatus.PENDING
+                and await self.builds.edit_decision(build, {"category"}, uow=uow) is BuildEditDecision.DENY
+            ):
+                raise AuthorizationError
             require_revision(Revision(EditTarget.build(build.id), source.revision), build.revision)
-            newer = self._source_in(build, source, category)
+            newer = await self._source_in(uow, build, source, category)
             manifest = await self.forms.edit_manifest(locale=None)
             answers = source.rebase(current.snapshot.answers, newer)
             if build_category is not build.category:
@@ -376,15 +414,18 @@ class BuildDraftEditor:
             await uow.commit()
             return moved
 
-    def _source_in(self, build: Build, source: DraftEditSource, category: str) -> DraftEditSource:
+    async def _source_in(
+        self, uow: BuildDraftUnitOfWork, build: Build, source: DraftEditSource, category: str
+    ) -> DraftEditSource:
         """Read the saved build again as answers to the form of `category`."""
         own = build.category.value.lower()
         moved = build if category == own else build.recategorized(SubmissionCategory(category).build_category)
         return DraftEditSource(
             build.id,
             build.revision,
-            self.public_answers(moved, location=source.answers.keys() >= LOCATION_FIELDS).answers,
+            self.public_answers(moved, hidden=(LOCATION_FIELDS | {"credits"}) - source.answers.keys()).answers,
             category=None if category == own else own,
+            submission_id=await self._submission_of(uow, build),
         )
 
     async def finish(
@@ -409,12 +450,12 @@ class BuildDraftEditor:
                 raise DraftRevisionConflictError(expected=expected_revision, current=current.snapshot.revision)
             if current.snapshot.status not in {DraftStatus.EDITING, DraftStatus.NEEDS_ATTENTION}:
                 raise DraftStateConflictError(current.snapshot.status.value, operation="submit")
-            build = await uow.builds.get_for_update(source.build_id)
-            if build is None or build.submission_status is not BuildStatus.APPROVED:
-                raise BuildNotFoundError(source.build_id)
+            build = await self._require_editable(
+                source.build_id, await uow.builds.get_for_update(source.build_id), uow=uow
+            )
             expected = Revision(EditTarget.build(build.id), source.revision)
             if build.revision != source.revision:
-                saved = self._source_in(build, source, current.snapshot.category)
+                saved = await self._source_in(uow, build, source, current.snapshot.category)
                 changes = [
                     {"field": key, "before": source.answers.get(key), "after": saved.answers.get(key)}
                     for key in sorted(source.answers.keys() | saved.answers.keys())
@@ -430,7 +471,12 @@ class BuildDraftEditor:
             )
             moves = current.snapshot.category != build.category.value.lower()
             if answers == source.answers and not moves and file_edit is None:
-                result = DraftEditResult(build_id=build.id, revision=build.revision, review_vote_id=None)
+                result = DraftEditResult(
+                    build_id=build.id,
+                    revision=build.revision,
+                    review_vote_id=None,
+                    submission_id=source.submission_id,
+                )
                 await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
                 await uow.commit()
                 return result
@@ -447,7 +493,7 @@ class BuildDraftEditor:
                 build_id=build.id,
                 revision=revisions[0].value,
                 review_vote_id=prepared.review_vote_id,
-                submission_id=prepared.submission_id,
+                submission_id=prepared.submission_id or source.submission_id,
             )
             await uow.submission_drafts.finish_edit(draft_id, result, Instant.now())
             await uow.commit()

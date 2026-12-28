@@ -550,13 +550,28 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
-    service, executor, owner, build = await setup(sessions)
+    service, _, owner, build = await setup(sessions)
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     permissions = PermissionService(uow_factory=factory)
+    registry = CheckedInFormManifestRegistry()
+    manifest = await registry.edit(locale="en")
+    caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
+
+    def draft_editor(actor: UserActor) -> BuildDraftEditor:
+        opened = acting_as(factory, ActingContext.direct(actor))
+        checks = PermissionService(uow_factory=opened)
+        drafts = SubmissionDraftService(registry, permissions=checks, uow_factory=opened, actor=actor)
+        return BuildDraftEditor(drafts, service(actor=actor), Forms(), checks, opened, tags=Mock(), actor=actor)
+
     async with sessions.begin() as session:
-        moderator = Account()
-        session.add(moderator)
+        moderator, other = Account(), Account()
+        session.add_all([moderator, other])
         await session.flush()
+        stranger_id = other.id
+        session.add_all(
+            PermissionGrant(pattern=BUILD_SUBMISSION_CREATE.name, effect=1, subject_account_id=account_id)
+            for account_id in (owner.account_id, stranger_id)
+        )
         submission_id = await session.scalar(select(BuildSubmission.id).where(BuildSubmission.build_id == build.id))
     assert submission_id is not None
     async with factory() as uow:
@@ -625,15 +640,31 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
     assert requested is not None
     assert requested.reasons == tuple(asked)
 
-    edited = await executor(context=ActingContext.direct(owner)).execute(
-        EditCommand(
-            BUILD_EDIT,
-            (Revision(EditTarget.build(build.id), build.revision),),
-            EditValues.of({"description": "A door"}),
-        )
+    stranger = UserActor(account_id=stranger_id)
+    with pytest.raises(BuildNotFoundError):
+        await draft_editor(stranger).open(build.id, caps, "en")
+    draft = await draft_editor(owner).create(build.id, "other", caps, "en")
+    assert draft.edit_source is not None
+    assert draft.edit_source.submission_id == submission_id
+    # Only staff may change who a pending build credits.
+    assert "credits" not in draft.edit_source.answers
+    staff_draft, _ = await draft_editor(staff).open(build.id, caps, "en")
+    assert staff_draft.edit_source is not None
+    assert "credits" in staff_draft.edit_source.answers
+    await draft_editor(owner).drafts.apply_change(
+        draft.snapshot.id,
+        DraftChange(
+            0,
+            "web:browser",
+            DraftChangeKey("describe"),
+            (FieldOperation(uuid4(), "description", FieldOperationKind.SET, "A door"),),
+        ),
+        locale="en",
     )
-    [revision] = edited.outcome.revisions
-    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision.value)
+    edited = await draft_editor(owner).finish(draft.snapshot.id, "en")
+    assert (edited.review_vote_id, edited.submission_id) == (None, submission_id)
+    revision = edited.revision
+    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision)
 
     detail = await ViewerQueries(factory, permissions, actor=staff).submission(submission_id)
     assert detail.submission.status == "pending"
@@ -645,9 +676,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
 
     # Changes nobody answers in time reject the build, which settles its submission. The clock
     # runs only while the author owes the answer.
-    await reviews.decide(submission_id, revision.value, "request_changes", uuid4(), reasons=asked)
+    await reviews.decide(submission_id, revision, "request_changes", uuid4(), reasons=asked)
     # An edit staff had already seen when they asked again does not answer them, however late its event arrives.
-    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision.value)
+    await conversations(WorkerActor(worker_name="conversations")).note_resubmission(build.id, revision)
     assert (await conversations(owner).timeline(submission_id)).awaiting is Awaiting.AUTHOR
     timeout = SubmissionReviews(
         ViewerQueries(factory, permissions, actor=staff),

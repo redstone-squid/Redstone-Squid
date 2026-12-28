@@ -1,4 +1,4 @@
-"""The source revision retained by a draft editing a published build."""
+"""The source revision retained by a draft editing a saved build."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -51,6 +51,7 @@ class DraftEditResult:
     revision: int
     review_vote_id: int | None
     submission_id: UUID | None = None
+    """The submission to follow: a proposed edit's, or the pending build's own."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class DraftEditSource:
     """The saved build an edit draft started from, as answers to the form of the draft's category.
 
     `category` is the build's own category when the draft moves it to another one.
+    `submission_id` is the submission the build is reviewed in, while it is pending.
     """
 
     build_id: int
@@ -65,6 +67,7 @@ class DraftEditSource:
     answers: dict[str, JSONValue]
     result: DraftEditResult | None = None
     category: str | None = None
+    submission_id: UUID | None = None
 
     def rebase(self, answers: Mapping[str, JSONValue], newer: DraftEditSource) -> dict[str, JSONValue]:
         """Carry the draft's changes onto a newer source.

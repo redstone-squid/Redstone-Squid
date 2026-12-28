@@ -54686,7 +54686,7 @@
           "submissions"
         ],
         "summary": "CreateDraft",
-        "description": "Create a submission draft or prefill an edit draft from an approved source build.",
+        "description": "Create a submission draft or prefill an edit draft from a source build.",
         "operationId": "submission_draft_create",
         "parameters": [
           {
@@ -55402,7 +55402,7 @@
           "submissions"
         ],
         "summary": "OpenEditDraft",
-        "description": "Return the caller's edit draft of an approved build, or an unsaved one to start from.\n\nAn unsaved draft is saved by creating a draft with its ID and the build as source.",
+        "description": "Return the caller's edit draft of a build, or an unsaved one to start from.\n\nA pending build opens only for its maintainers and for staff who may edit it; others get 404.\n\nAn unsaved draft is saved by creating a draft with its ID and the build as source.",
         "operationId": "submission_draft_open_edit",
         "parameters": [
           {
@@ -93171,6 +93171,17 @@
             "oneOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_submission_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
               },
               {
                 "type": "null"

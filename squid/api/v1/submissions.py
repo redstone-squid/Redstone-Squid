@@ -488,7 +488,7 @@ async def create_draft(
     *,
     _reservation: NamedDependency[SkipValidation[None]],
 ) -> Response[StoredDraftResponse]:
-    """Create a submission draft or prefill an edit draft from an approved source build."""
+    """Create a submission draft or prefill an edit draft from a source build."""
     origin = _submission_origin(caller)
     if data.origin is not origin:
         raise AuthorizationError
@@ -550,7 +550,9 @@ async def open_edit_draft(
     context: SubmissionContext,
     client_capabilities: FromQuery[list[str] | None] = None,
 ) -> EditDraftResponse:
-    """Return the caller's edit draft of an approved build, or an unsaved one to start from.
+    """Return the caller's edit draft of a build, or an unsaved one to start from.
+
+    A pending build opens only for its maintainers and for staff who may edit it; others get 404.
 
     An unsaved draft is saved by creating a draft with its ID and the build as source.
     """

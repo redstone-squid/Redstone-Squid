@@ -6365,6 +6365,7 @@ export type StoredDraftResponse = {
     predecessor_id?: number | null;
     iteration_note?: string | null;
     source_build_id?: number | null;
+    source_submission_id?: string | null;
     source_revision?: number | null;
     source_answers?: {
         [key: string]: Array<unknown> | {

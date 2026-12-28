@@ -87,7 +87,7 @@ by that draft. Expired drafts retain none.
 ## Who may edit a build
 
 A draft owner can invite editors to change answers and files. Only the owner
-and authorized staff can submit. Drafts that edit published builds cannot be
+and authorized staff can submit. Drafts that edit builds cannot be
 shared. Draft invitations end at submission.
 
 The submitter and accounts linked to `creator` credits maintain the build.
@@ -99,6 +99,7 @@ Designer, layout and contributor credits give attribution only. The
 - Maintainers can correct pending submissions and directly change
   `display_name`, `description`, `showcase_tags` and `details_verified`.
   Other changes to published facts, including credits, go to a vote.
+- Editing a pending build, as staff or as its maintainer, restarts its review vote.
 - The suggestion workflow lets other submitters propose changes to approved builds.
 
 A credit can nominate an account. Approving a pending build links the account.

@@ -26,6 +26,7 @@ from squid.core.notifications.models import InboxNotification, NotificationSubsc
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.reviews import (
+    ACTIVE_SUBMISSIONS,
     ALL_SUBMISSIONS,
     PortfolioBuild,
     SubmissionChange,
@@ -150,7 +151,7 @@ class PostgresViewerRepository:
         vote_id = vote.vote_session_id if vote is not None else None
         submitted = cast(dict[str, JsonValue], row.visible_content)
         review_revision = row.base_revision or revision
-        if row.base_revision is None and row.decision != "pending":
+        if row.base_revision is None and row.decision not in ACTIVE_SUBMISSIONS.statuses:
             review_revision = row.decided_revision - 1 if row.decided_revision else None
         if review_session_id is not None and vote is not None:
             review_revision = vote.proposal_revision or vote.reviewed_revision
