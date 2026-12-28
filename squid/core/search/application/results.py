@@ -20,10 +20,11 @@ from squid.core.versions.domain import Edition
 
 @dataclass(frozen=True, slots=True)
 class RecordDocumentKey:
-    """A record title's search document in one scope.
+    """A record title's search document.
 
-    Search indexes each title at all-time, as `record:<title ID>`, and at each
-    release an alias targets, as `record:<title ID>@<version ID>`.
+    Search indexes each title at all-time, as `record:<title ID>`. A release an alias
+    targets has its own document, `record:<title ID>@<version ID>`, only where its
+    holders differ; otherwise the all-time document lists it in `record_version`.
     """
 
     record_id: int
@@ -65,7 +66,8 @@ class RecordSearchHit:
     retired: bool = False
     """A retired record has no competitors and no holders; only a `record_state` query finds it."""
     release: RecordRelease | None = None
-    """The release the hit is read at, or None for all-time."""
+    """The release the hit is read at, or None for all-time. A hit with the same holders in both
+    is read at the release only when the query names it."""
     edition: Edition = "Java"
     resource_kind: Literal["record"] = field(default="record", init=False)
 

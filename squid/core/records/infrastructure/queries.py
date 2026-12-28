@@ -324,7 +324,10 @@ class PostgresRecordQueries:
         session = self._active_session()
         current = await self._current(filters)
         if filters.query:
-            current = current.where(await self._search_match(filters.query))
+            titles = await PostgresSearchBackend(self._active_session).matching_titles(
+                SearchRequest(filters.query, scope=SearchScope.RECORDS, lenient=True), await self._scope(filters)
+            )
+            current = current.where(TimelineCurrent.title_id.in_(titles))
         listing, order = self._ordered_listing(current, sort)
         member = aliased(RecordCategory)
         series = (
@@ -460,15 +463,6 @@ class PostgresRecordQueries:
             start=rows[0].position if rows else index * page_size,
             pages=pages,
         )
-
-    async def _search_match(self, query: str) -> ColumnElement[bool]:
-        keys = await PostgresSearchBackend(self._active_session).matching_keys(
-            SearchRequest(query, scope=SearchScope.RECORDS, lenient=True)
-        )
-        key = func.concat(
-            "record:", TimelineCurrent.title_id, func.coalesce(literal("@") + sql_cast(Version.id, String), "")
-        )
-        return key.in_(keys)
 
     async def _listed(self, rows: Sequence[tuple[int, int, Version | None, int]]) -> tuple[ListedResult, ...]:
         """Describe `(title ID, outcome ID, release, series ID)` rows, keeping their order.

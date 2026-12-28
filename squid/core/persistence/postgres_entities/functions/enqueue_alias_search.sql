@@ -1,5 +1,6 @@
--- Search indexes titles at the releases aliases target. When an alias moves, queue
--- every title of its edition at the old and the new release.
+-- Search indexes titles at the releases aliases target, in the all-time document where the
+-- holders are the same. When an alias moves, queue every title of its edition at all-time and
+-- at the old and the new release.
 CREATE FUNCTION public.enqueue_alias_search() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -28,6 +29,10 @@ BEGIN
             FROM unnest(editions, versions) AS target(edition, version_id)
             JOIN public.record_timeline_titles t ON t.edition = target.edition
             WHERE target.version_id IS NOT NULL
+            UNION
+            SELECT 'record:' || t.id::text
+            FROM public.record_timeline_titles t
+            WHERE t.edition = ANY(editions)
         ),
         'upsert'
     );

@@ -8,17 +8,18 @@ several matching records, or matches in its own right as well, appears once.
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from sqlalchemy import BigInteger, case, cast, func, literal, null, select, union_all
+from sqlalchemy import BigInteger, Text, case, cast, func, literal, null, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, joinedload, load_only
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import CTE
 
 from squid.core.pagination import MAX_PAGE_OFFSET
+from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.reads import RecordCategory, RecordVersionAlias
 from squid.core.search.application.explanation import explain
 from squid.core.search.application.ports import SearchSlice
@@ -27,12 +28,14 @@ from squid.core.search.application.ranking import RankedCandidate, RankingBranch
 from squid.core.search.application.results import (
     BuildSearchHit,
     MetadataSearchHit,
+    RecordDocumentKey,
     RecordSearchHit,
     SearchHit,
     SpanSearchHit,
 )
 from squid.core.search.domain import (
     FieldDefinition,
+    FieldExpression,
     FieldType,
     FieldValue,
     SearchEvidence,
@@ -43,7 +46,7 @@ from squid.core.search.domain import (
     SortDirection,
     TextExpression,
 )
-from squid.core.search.domain.query import has_holder_clauses
+from squid.core.search.domain.query import has_holder_clauses, query_leaves
 from squid.core.search.domain.text import TermExpansion, normalize_text, terms
 from squid.core.search.infrastructure.compiler import (
     compile_holder_query,
@@ -55,6 +58,7 @@ from squid.core.search.infrastructure.compiler import (
 )
 from squid.core.search.infrastructure.hits import document_hit, public_identity
 from squid.core.search.models import SearchDocument, SearchDocumentContent, SearchValue
+from squid.core.versions.models import Version
 
 # Ranking is complete when these documents are read. Hydrate only what document_hit consumes.
 _HIT_COLUMNS = (
@@ -189,8 +193,15 @@ class ResultPager:
         anchor = self.request.anchor
         if anchor is not None:
             positions = select(paged.c.unit_id, func.row_number().over(order_by=ordering).label("position")).cte()
-            target = select(SearchDocument.id).where(
-                SearchDocument.resource_kind == anchor.resource_kind, SearchDocument.source_key == anchor.source_id
+            keys = [anchor.source_id]
+            if (record := RecordDocumentKey.parse(anchor.source_id)) is not None:
+                # A release with the all-time holders has no document of its own.
+                keys.append(str(RecordDocumentKey(record.record_id)))
+            target = (
+                select(SearchDocument.id)
+                .where(SearchDocument.resource_kind == anchor.resource_kind, SearchDocument.source_key.in_(keys))
+                .order_by((SearchDocument.source_key == anchor.source_id).desc())
+                .limit(1)
             )
             if anchor.resource_kind == "record" and self.request.group_by_build:
                 target = select(units.c.unit_id).where(units.c.document_id.in_(target))
@@ -238,9 +249,15 @@ class ResultPager:
                 )
                 preferred_holders = {document_id: holder_id for document_id, holder_id in rows}
             evidence = await self._evidence(documents.values())
+            releases = await self._named_releases(unit_ids)
             hits = tuple(
                 replace(
-                    document_hit(documents[unit_id], scores[unit_id], holder_id=preferred_holders.get(unit_id)),
+                    document_hit(
+                        documents[unit_id],
+                        scores[unit_id],
+                        holder_id=preferred_holders.get(unit_id),
+                        release=releases.get(unit_id),
+                    ),
                     evidence=evidence[unit_id],
                 )
                 for unit_id in unit_ids
@@ -249,6 +266,31 @@ class ResultPager:
         # Use every match rather than the ranked ones, so a hit also lists matches outside the candidate pool.
         grouped_hits = await self._grouped_hits(matches, unit_ids, documents, scores, ranked or {})
         return SearchSlice(grouped_hits, total, warnings, page_offset, bounded)
+
+    async def _named_releases(self, document_ids: Sequence[int]) -> dict[int, RecordRelease]:
+        """Find the release the query names among those each all-time document covers."""
+        if self.query.expression is None:
+            return {}
+        named = {
+            str(leaf.value)
+            for _, leaf in query_leaves(self.query.expression)
+            if isinstance(leaf, FieldExpression) and leaf.stored()[0] in ("record_version", "version_scope")
+        }
+        if not named or "all_time" in named:
+            return {}
+        alias = RecordVersionAlias
+        targets = select(alias.version_id).where(alias.name.in_(named))
+        rows = await self.session.execute(
+            select(SearchValue.document_id, Version)
+            .join(Version, SearchValue.normalized_text == Version.id.cast(Text))
+            .where(
+                SearchValue.document_id.in_(document_ids),
+                SearchValue.field_name == "record_version",
+                or_(Version.id.in_(targets), Version.id.cast(Text).in_(named)),
+            )
+            .order_by(Version.sort_order)
+        )
+        return {document_id: RecordRelease.from_version(version.id, version.release) for document_id, version in rows}
 
     async def _count(self, units: CTE, offset: int) -> tuple[int, bool]:
         """Count units up to `COUNT_AHEAD` past `offset`, and whether more may follow.
@@ -430,10 +472,12 @@ class ResultPager:
                 if alias == "up_to_date":
                     aliases[str(version)].append(FieldValue("version_scope", alias))
             for doc_id, fields in values.items():
-                for field in fields:
-                    if field.field == "record_version":
-                        inherited[doc_id] = tuple(aliases.get(str(field.value), ()))
-                        break
+                inherited[doc_id] = tuple(
+                    alias
+                    for field in fields
+                    if field.field == "record_version"
+                    for alias in aliases.get(str(field.value), ())
+                )
         build_ids = [document_id for document_id, kind in kinds.items() if kind == "build"]
         if build_ids and (keywords := tag_keywords(self.query)):
             matched = await self.session.execute(

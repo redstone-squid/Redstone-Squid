@@ -17,6 +17,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind
 from squid.core.records.timeline_models import TimelineCurrent
 from squid.core.search.application.parser import SearchQueryParser
+from squid.core.search.application.results import RecordSearchHit
 from squid.core.search.domain import SearchRequest
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -48,7 +49,7 @@ async def _queued(sessions: async_sessionmaker[AsyncSession]) -> set[tuple[str, 
 
 @dataclass(frozen=True)
 class HeldTitles:
-    """The titles one door holds, indexed at all-time and at the up-to-date release."""
+    """The titles one door holds, both at all-time and at the up-to-date release."""
 
     titles: tuple[int, ...]
     build_id: int
@@ -110,18 +111,20 @@ async def _document_states(sessions: async_sessionmaker[AsyncSession]) -> dict[s
         return dict(rows.all())
 
 
-async def test_titles_are_indexed_at_all_time_and_each_alias_target(
+async def test_a_release_with_the_all_time_result_shares_its_document(
     migrated_session_factory: async_sessionmaker[AsyncSession], held: HeldTitles
 ) -> None:
-    # The older release has results too, but no alias names it.
-    assert await _document_states(migrated_session_factory) == dict.fromkeys(
-        (key for key, _ in held.requests()), "current"
-    )
+    keys = {f"record:{title}" for title in held.titles}
+    assert await _document_states(migrated_session_factory) == dict.fromkeys(keys, "current")
     request = SearchRequest("version_scope:up_to_date", page_size=50)
     async with migrated_session_factory() as session:
         backend = PostgresSearchBackend(lambda: session)
         page = await backend.search(request, SearchQueryParser().parse(request.query))
-    assert {hit.source_id for hit in page.hits} == {f"record:{title}@{held.newer_id}" for title in held.titles}
+    assert {hit.source_id for hit in page.hits} == keys
+    assert all(
+        isinstance(hit, RecordSearchHit) and hit.release and hit.release.version_id == held.newer_id
+        for hit in page.hits
+    )
     assert all(any(m.text == "up_to_date" for m in hit.evidence.matches) for hit in page.hits)
 
 

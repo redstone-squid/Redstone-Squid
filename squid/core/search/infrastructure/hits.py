@@ -33,8 +33,13 @@ def public_identity(document: SearchDocument) -> tuple[Literal["build", "record"
     return "metadata", f"{document.resource_kind}:{document.source_key}"
 
 
-def document_hit(document: SearchDocument, score: float | None, *, holder_id: int | None = None) -> SearchHit:
-    """Convert a document loaded with its content."""
+def document_hit(
+    document: SearchDocument, score: float | None, *, holder_id: int | None = None, release: RecordRelease | None = None
+) -> SearchHit:
+    """Convert a document loaded with its content.
+
+    `release` is the one to read an all-time record at, if its result is the same there.
+    """
     content = document.content
     data = content.document_data
     parts = data.get("title_parts")
@@ -80,11 +85,9 @@ def document_hit(document: SearchDocument, score: float | None, *, holder_id: in
             metrics=holder_metrics(_string(data, "build_kind", ""), cast(dict[str, object], metrics)),
             matched_holder_id=holder_id,
             retired=document.status == "retired",
-            release=RecordRelease(
-                release["version_id"], release["major"], release["minor"], release["patch"], release.get("label")
-            )
-            if isinstance(release := data.get("release"), dict)
-            else None,
+            release=RecordRelease(own["version_id"], own["major"], own["minor"], own["patch"], own.get("label"))
+            if isinstance(own := data.get("release"), dict)
+            else release,
             edition="Bedrock" if data.get("edition") == "Bedrock" else "Java",
         )
     if document.resource_kind == "span":

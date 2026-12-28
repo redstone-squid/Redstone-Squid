@@ -63,6 +63,7 @@ from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
 from squid.core.search.domain.fields import tag_name_fields
 from squid.core.search.domain.text import grams
+from squid.core.search.infrastructure.coverage import shared_releases
 from squid.core.search.infrastructure.documents import SearchProjection, index_document
 from squid.core.search.models import (
     SearchDocument,
@@ -116,6 +117,8 @@ class RecordProjectionSource:
     former_holder_ids: tuple[int, ...] = ()
     tied_build_ids: tuple[int, ...] = ()
     release: RecordRelease | None = None
+    shared_releases: tuple[int, ...] = ()
+    """The alias target versions with these all-time holders, which have no document of their own."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -572,8 +575,12 @@ class SearchProjectionLoader:
     async def _record(self, key: RecordDocumentKey) -> SearchProjection | None:
         """Load a title at all-time or at a release an alias targets.
 
-        A scope without a current result is retired, and is searchable only if it once had one.
+        A release with the all-time holders has no document of its own. A scope without
+        a current result is retired, and is searchable only if it once had one.
         """
+        shared = tuple(await self._session.scalars(shared_releases(key.record_id)))
+        if key.version_id in shared:
+            return None
         if key.version_id is not None and not await self._session.scalar(
             select(RecordVersionAlias.version_id)
             .where(RecordVersionAlias.version_id == key.version_id)
@@ -627,6 +634,7 @@ class SearchProjectionLoader:
                 former_holder_ids=tuple(former),
                 tied_build_ids=outcome.ties,
                 release=result.release,
+                shared_releases=shared if key.version_id is None else (),
             ),
             holders,
         )
@@ -981,6 +989,7 @@ def build_record_projection(
             FieldValue("kind", source.build_kind),
             *((FieldValue("version_scope", "all_time"),) if source.release is None else ()),
             FieldValue("record_version", str(source.release.version_id) if source.release else "all_time"),
+            *(FieldValue("record_version", str(version_id)) for version_id in source.shared_releases),
             *source.category_values,
             *(FieldValue("creator", name) for name in dict.fromkeys(n for holder in holders for n in holder.creators)),
             *(

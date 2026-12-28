@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from itertools import batched
 from typing import Any, override
 
-from sqlalchemy import Double, Select, and_, case, func, or_, select
+from sqlalchemy import BigInteger, Double, Select, and_, case, func, or_, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
@@ -41,7 +41,7 @@ from squid.core.search.domain import (
     TextExpression,
 )
 from squid.core.search.domain.query import expression_applies_to
-from squid.core.search.domain.text import TermExpansion, clues, terms
+from squid.core.search.domain.text import TermExpansion, clues, normalize_text, terms
 from squid.core.search.infrastructure.compiler import clue_lookup, compile_holder_query, compile_query, rank_query
 from squid.core.search.infrastructure.coverage import missing_current_records, pending_record_requests
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
@@ -160,6 +160,25 @@ class PostgresSearchBackend(SearchBackend):
         if request.scope is SearchScope.RECORDS:
             keys = keys.where(SearchDocument.status == "current")
         return keys
+
+    async def matching_titles(self, request: SearchRequest, releases: frozenset[int] | None) -> Select[int]:
+        """Select the record titles that match at one of `releases`, or at all-time when it is None."""
+        scopes = (
+            [normalize_text("all_time")] if releases is None else [str(version_id) for version_id in sorted(releases)]
+        )
+        documents = (await self.matching_keys(request)).where(
+            select(SearchValue.document_id)
+            .where(
+                SearchValue.document_id == SearchDocument.id,
+                SearchValue.field_name == "record_version",
+                SearchValue.normalized_text.in_(scopes),
+            )
+            .correlate(SearchDocument)
+            .exists()
+        )
+        # Keys are `record:<title ID>` with an optional `@<version ID>`.
+        title_id: ColumnElement[int] = sql_cast(func.substring(SearchDocument.source_key, "[0-9]+"), BigInteger)
+        return documents.with_only_columns(title_id)
 
     async def match_score(self, request: SearchRequest) -> ColumnElement[float] | None:
         """Score how well a document matches, for ordering what `matching_keys` selects.

@@ -1,6 +1,6 @@
 -- Queue the search documents of record titles: one at all-time and one at each
 -- release an alias of the title's edition targets. The loader deletes the document
--- of a scope that never had holders.
+-- of a release that shares the all-time holders, or of a scope that never had holders.
 CREATE FUNCTION public.enqueue_title_search(title_ids bigint[]) RETURNS void
     LANGUAGE sql
     AS $$
