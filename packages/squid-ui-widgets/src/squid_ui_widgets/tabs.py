@@ -31,7 +31,6 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     during render, so return components made earlier. A selection survives while its tab
     exists, and comes back if the tab does.
 
-    A restored ``initial_state`` takes precedence while its tab still exists.
     ``machine`` exposes the configuration and pure transitions. ``machine_state``
     holds the current, nonpersistent selection.
     """
@@ -66,7 +65,6 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         key: str,
         initial: str | None = None,
         title: TextLike | None = None,
-        initial_state: TabsState | None = None,
         layout: Callable[[TabsControls[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]] | None = None,
         on_change: TransitionHandler[TabsState, ContextT] | None = None,
     ) -> None:
@@ -76,11 +74,8 @@ class Tabs[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
         self._title = None if title is None else Text(title)
         self._layout = layout
         # A function's tabs may not be readable yet. No tab has an empty key, so the first is shown.
-        if callable(tabs):
-            initial_state = initial_state or TabsState(initial or "")
-        elif initial_state is None or initial_state.selected not in self.focus_targets():
-            initial_state = self.machine.initial_state
-        super().__init__(lambda: self._definition, initial=initial_state, on_change=on_change)
+        state = TabsState(initial or "") if callable(tabs) else self.machine.initial_state
+        super().__init__(lambda: self._definition, initial=state, on_change=on_change)
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

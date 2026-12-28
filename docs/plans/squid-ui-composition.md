@@ -42,9 +42,9 @@ prefill and route encoding. A `RouteDriver` layout must use routable
 content throughout. Keep mounted components and callbacks such as the
 Cancel button above in mounted layouts.
 
-- The [account workspace](../../squid/bot/accounts/workspace.py) gives rebuilt
-  tabs the previous `initial_state`. If the selected tab disappeared, the
-  configured initial tab wins. Programmatic `focus(key)` is silent.
+- The [account workspace](../../squid/bot/accounts/workspace.py) builds its tabs
+  once and reads the current account when it renders them, so the selected tab
+  survives a change of account. Programmatic `focus(key)` is silent.
 - Bot screens ask before a change with [`Confirmation`](../../squid/bot/frame.py),
   which holds one pending decision. Bind the expected revision when asking and
   check authority again at the write. For a private challenge before an action,

@@ -56,11 +56,10 @@ for shared selections, browsing sessions and editor footers.
 
 Construct `Tabs` or `Wizard` once per mount. Return the component directly or
 include it in a container such as `ui.stack(self.tabs)`. The component keeps its
-selection or answers in `machine_state`. Supply `initial_state` to restore them.
+selection or answers in `machine_state`.
 
 - `Tabs(..., key="views", initial="builds", on_change=callback)` selects a default tab by
-  key. An explicit `initial_state` takes precedence. Call `focus(key)` to switch
-  tabs without firing the user callback.
+  key. Call `focus(key)` to switch tabs without firing the user callback.
 - `Wizard(..., on_finish=callback)` passes the callback the transition event
   and answers on the current branch. Call `event.source.finish_on_success()`
   to close the presentation. If you leave it open, returning to a step and

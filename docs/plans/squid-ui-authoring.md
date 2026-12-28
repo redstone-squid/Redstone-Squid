@@ -88,9 +88,7 @@ to check that the loading indicator never appears.
 
 The [tag library](../../squid/bot/tags_view.py) builds its Browsers and Tabs once and
 passes them functions that read one resource. A reload no longer copies rows into each
-widget. Starboard, access, settings and the account screen still call `session.update`
-or rebuild their tabs. Convert them the same way before trying the next experiment,
-since it targets the same syncing code.
+widget. Starboard, access, settings, records and the account screen work the same way.
 
 ## Next experiment · Reconcile stateful children by key
 

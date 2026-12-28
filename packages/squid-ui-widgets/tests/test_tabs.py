@@ -117,19 +117,6 @@ async def test_components_keep_independent_state_and_notify_their_own_callback()
     assert seen == [(widgets.TabsState("one"), widgets.TabsState("two"))]
 
 
-def test_explicit_state_overrides_initial_tab_without_changing_machine_default() -> None:
-    tabs = widgets.Tabs(
-        (widgets.Tab("one", "One", "first"), widgets.Tab("two", "Two", "second")),
-        key="tabs",
-        initial="one",
-        initial_state=widgets.TabsState("two"),
-    )
-    assert wt.driving(tabs).texts() == ["second"]
-    assert tabs.machine.initial_state == widgets.TabsState("one")
-    rebuilt = widgets.Tabs(tabs.machine.tabs[:1], key="tabs", initial_state=tabs.machine_state)
-    assert rebuilt.machine_state == widgets.TabsState("one")
-
-
 async def test_callback_failure_rolls_back_selection_in_a_host_transaction() -> None:
     async def failed(event: widgets.TransitionEvent[widgets.TabsState]) -> None:
         assert event.state == widgets.TabsState("two")

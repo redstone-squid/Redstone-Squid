@@ -81,7 +81,6 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
 
     Pass a function as `source` to list rows from reactive state or a resource. The
     Browser follows them, so the page, opened item and Back steps survive a reload.
-    Otherwise keep the Browser across reloads and call `session.update`.
     """
 
     def __init__(
