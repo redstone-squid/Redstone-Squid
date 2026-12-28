@@ -11,11 +11,13 @@ import type { Position, SimulationCommand, SimulationInput, SimulationReply } fr
  */
 
 type Change = { pos: Position; from: string; to: string };
+type Direction = keyof typeof OPPOSITE;
 type Flight = {
   to: Position;
   state: string;
   carried: string;
-  dir: string;
+  /** The way the block travels, which is opposite to the piston's facing while it retracts. */
+  dir: Direction;
   extending: boolean;
   started: number;
   lands: number;
@@ -27,6 +29,15 @@ type Entities = {
 };
 
 type Container = { nbt: { Items?: { List?: { Compound?: { id?: { String?: string } } }[] } } };
+
+const OPPOSITE = {
+  north: "south",
+  south: "north",
+  east: "west",
+  west: "east",
+  up: "down",
+  down: "up",
+} as const;
 
 const INPUT = /^minecraft:(?:(lever)|\w+_button)(?:\[|$)/;
 
@@ -153,7 +164,8 @@ class Engine {
         y,
         z,
         movedState: blockState(retracting ? flight.state : flight.carried),
-        direction: flight.dir,
+        // The renderer wants the piston's facing.
+        direction: flight.extending ? flight.dir : OPPOSITE[flight.dir],
         extending: flight.extending,
         isSourcePiston: flight.source_piston,
         progress: progress(now),
