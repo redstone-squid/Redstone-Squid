@@ -40,6 +40,7 @@ from squid.core.voting.domain import (
     ReviewFilters,
     ReviewSort,
     RoleWeight,
+    StoredVoteMutation,
     Thresholds,
     VoteAlias,
     VoteChange,
@@ -418,20 +419,9 @@ class VoteService:
         count_revision: int | None,
     ) -> CastVoteResult:
         voter = Voter.of(actor)
-        snapshot = await self.get_session(vote_session_id)
-        if snapshot is None:
-            return CastVoteResult(session=None, rejection=VoteRejection.NOT_FOUND)
-        if not snapshot.is_open and not (
-            count_revision is not None
-            and snapshot.poll
-            and snapshot.poll.count_revision == count_revision
-            and snapshot.status is VoteStatus.COUNTING
-        ):
-            return CastVoteResult(session=snapshot, rejection=VoteRejection.CLOSED)
-        # A Discord card's guild decides the emoji alias. A cast without a guild comes
-        # from a frontend without cards and selects the option directly.
-        if actor.guild_id is not None and actor.guild_id not in {message.guild_id for message in snapshot.messages}:
-            return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
+        snapshot = await self._ballot_session(actor, vote_session_id, count_revision)
+        if isinstance(snapshot, CastVoteResult):
+            return snapshot
         option = snapshot.menu.option(option_id)
         alias = None if actor.guild_id is None else snapshot.menu.alias_for(option_id, actor.guild_id, emoji=emoji)
         if option is None or (actor.guild_id is not None and alias is None):
@@ -456,29 +446,15 @@ class VoteService:
                 count_revision=count_revision,
             )
             await uow.commit()
-        if mutation is None:
-            # The session closed or vanished after it was read above.
-            latest = await self.get_session(vote_session_id)
-            rejection = VoteRejection.CLOSED if latest is not None else VoteRejection.NOT_FOUND
-            return CastVoteResult(session=latest, rejection=rejection)
-        return CastVoteResult(
-            session=mutation.session,
-            previous_weight=mutation.previous_weight,
-            current_weight=mutation.current_weight,
-            just_closed=mutation.just_closed,
-        )
+        return await self._ballot_result(vote_session_id, mutation)
 
     async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
         """Remove the actor's ballot while the session is open, without toggling it back on."""
         actor = self._actor.require_user()
         voter = Voter.of(actor)
-        snapshot = await self.get_session(vote_session_id)
-        if snapshot is None:
-            return CastVoteResult(session=None, rejection=VoteRejection.NOT_FOUND)
-        if not snapshot.is_open:
-            return CastVoteResult(session=snapshot, rejection=VoteRejection.CLOSED)
-        if actor.guild_id is not None and actor.guild_id not in {message.guild_id for message in snapshot.messages}:
-            return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
+        snapshot = await self._ballot_session(actor, vote_session_id)
+        if isinstance(snapshot, CastVoteResult):
+            return snapshot
         member = await self._home_member(actor, snapshot, fresh=True)
         if isinstance(member, VoteRejection):
             return CastVoteResult(snapshot, member)
@@ -487,7 +463,23 @@ class VoteService:
                 return CastVoteResult(snapshot, rejection)
             mutation = await uow.votes.clear_vote(vote_session_id, voter)
             await uow.commit()
+        return await self._ballot_result(vote_session_id, mutation)
+
+    async def _ballot_session(
+        self, actor: UserActor, vote_session_id: int, count_revision: int | None = None
+    ) -> VoteSessionSnapshot | CastVoteResult:
+        snapshot = await self.get_session(vote_session_id)
+        if snapshot is None:
+            return CastVoteResult(session=None, rejection=VoteRejection.NOT_FOUND)
+        if not snapshot.is_open and (count_revision is None or not snapshot.is_counting(count_revision)):
+            return CastVoteResult(session=snapshot, rejection=VoteRejection.CLOSED)
+        if actor.guild_id is not None and all(message.guild_id != actor.guild_id for message in snapshot.messages):
+            return CastVoteResult(session=snapshot, rejection=VoteRejection.WRONG_GUILD)
+        return snapshot
+
+    async def _ballot_result(self, vote_session_id: int, mutation: StoredVoteMutation | None) -> CastVoteResult:
         if mutation is None:
+            # The session closed or vanished between validation and the write.
             latest = await self.get_session(vote_session_id)
             rejection = VoteRejection.CLOSED if latest is not None else VoteRejection.NOT_FOUND
             return CastVoteResult(session=latest, rejection=rejection)

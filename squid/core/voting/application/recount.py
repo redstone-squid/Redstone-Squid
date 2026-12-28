@@ -22,7 +22,7 @@ from typing import Protocol
 from squid.core.actors import UserActor
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application.services import VoteService
-from squid.core.voting.domain import GuildMember, VoteMessage, Voter, VoteRejection, VoteSessionSnapshot, VoteStatus
+from squid.core.voting.domain import GuildMember, VoteMessage, Voter, VoteRejection, VoteSessionSnapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,13 +142,8 @@ class BallotRecounter:
         snapshot = await self._votes.get_session(vote_session_id)
         if snapshot is None:
             return False, ()
-        if count_revision is not None and (
-            snapshot.poll is None
-            or snapshot.poll.count_revision != count_revision
-            or snapshot.status is not VoteStatus.COUNTING
-        ):
-            return False, ()
-        if not snapshot.is_open and count_revision is None:
+        can_recount = snapshot.is_open if count_revision is None else snapshot.is_counting(count_revision)
+        if not can_recount:
             return False, ()
         unreadable: set[int] = set()
 

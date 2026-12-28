@@ -544,6 +544,10 @@ class VoteSessionSnapshot:
     def is_open(self) -> bool:
         return self.status is VoteStatus.OPEN
 
+    def is_counting(self, revision: int) -> bool:
+        """Whether this poll is still counting the requested revision."""
+        return self.status is VoteStatus.COUNTING and self.poll is not None and self.poll.count_revision == revision
+
     @property
     def upvotes(self) -> float:
         return round_score(sum(weight for weight in self.votes.values() if weight > 0))
