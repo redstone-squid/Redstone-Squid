@@ -59,8 +59,6 @@ from squid_ui.ext.discord import (
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS
 from squid_ui.interactions import PressHandler
 
-_parse_edit_ticks = partial(parse_build_ticks, allow_negative=True)
-
 MAX_MODAL_FIELDS = COMPONENT_LIMITS.modal_components
 MAX_INPUT = COMPONENT_LIMITS.text_input_value
 
@@ -785,13 +783,12 @@ class SectionModals:
         await self.workspace.save_values(event.transaction, values, base_revision=self.revision)
 
 
-@dataclass(frozen=True, slots=True)
-class _TicksField(ui.forms.DurationField[Any]):
-    """A timing entered as game ticks, redstone ticks, or seconds and stored as game ticks."""
-
-    @override
-    def format(self, value: object) -> ui.forms.PrefillValue:
-        return _seconds(value) if isinstance(value, int) and not isinstance(value, bool) else super().format(value)
+def _parse_ticks(value: str, *, allow_negative: bool) -> int:
+    try:
+        return parse_build_ticks(value, allow_negative=allow_negative)
+    except ValidationError as error:
+        # Keep the translated message instead of the exception's English log text.
+        raise ui.forms.FormValueError(error.message) from error
 
 
 def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) -> ui.forms.FormField[Any, Any]:
@@ -829,14 +826,15 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             placeholder=tr(t"draft-editor-one-per-line = One per line"),
         )
     if field.value_kind is ValueKind.GAME_TICKS:
-        return _TicksField(
+        return ui.forms.DurationField[Any](
             key=field.id,
             label=label,
             description=description,
             required=required,
             default=cast(int | None, value),
             placeholder=tr(t"build-editor-ticks-placeholder = 30gt, 15rt, or 1.5s"),
-            parser=_parse_edit_ticks if editing else parse_build_ticks,
+            parser=partial(_parse_ticks, allow_negative=editing),
+            formatter=_seconds,
         )
     if field.value_kind is ValueKind.INTEGER:
         return ui.forms.IntField[Any](
