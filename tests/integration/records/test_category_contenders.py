@@ -12,12 +12,13 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus, DoorOrientationLiteral
+from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.ports import RecordBuildReader
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
-from squid.core.records.domain import BuildKind
+from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import RecordCategoryMembership
 from squid.core.records.timeline_models import RecordCategory
@@ -52,7 +53,10 @@ async def test_contender_search_lists_each_category_membership(
         no_slime = tag("No Slime", TagSemanticKind.RESTRICTION)
         no_observers = tag("No Observers", TagSemanticKind.RESTRICTION)
         trapdoor = tag("Full Trapdoor", TagSemanticKind.RESTRICTION)
-        session.add_all([woven, no_slime, no_observers, trapdoor])
+        tileable = tag("Tileable", TagSemanticKind.RESTRICTION)
+        full_tileable = tag("Full Tileable", TagSemanticKind.RESTRICTION)
+        tileable.restriction_type = full_tileable.restriction_type = "wiring-placement"
+        session.add_all([woven, no_slime, no_observers, trapdoor, tileable, full_tileable])
         await session.flush()
 
         def tagged[B: Build](build: B, *tags: TagDefinition) -> B:
@@ -94,6 +98,14 @@ async def test_contender_search_lists_each_category_membership(
                 *tags,
             )
 
+        def tiles(volume: int, *tags: TagDefinition) -> Door:
+            build = door(3, None, *tags)
+            tile = DoorMeasurements(door_dimensions=(3, 3, None), size=BuildSize(reported_volume=volume))
+            spec = build.spec()
+            assert spec.door is not None
+            build.apply_spec(replace(spec, details=replace(spec.door, tile=tile)))
+            return build
+
         family = door(4, None, no_slime)
         spec = family.spec()
         assert spec.door is not None
@@ -107,6 +119,8 @@ async def test_contender_search_lists_each_category_membership(
             "family": family,
             "skydoor": door(3, None, no_slime, orientation="Skydoor"),
             "trapdoor": door(3, None, no_slime, trapdoor, orientation="Skydoor"),
+            "tiles": tiles(24, tileable),
+            "full_tiles": tiles(30, tileable, full_tileable),
             "pending": door(3, None, no_slime),
             "up": extender("Upward", 6, no_slime),
             "up_plain": extender("Upward", 6),
@@ -123,6 +137,8 @@ async def test_contender_search_lists_each_category_membership(
         uow_factory=factory, actor=AnonymousActor(), compute_limiter=anyio.CapacityLimiter(1)
     ).rebuild(kinds=(BuildKind.DOOR, BuildKind.EXTENDER))
 
+    tiled = {"tiles", "full_tiles"}
+    scaling = {"family", *tiled}
     names = {build_id: name for name, build_id in ids.items()}
     compared: dict[CategoryIdentity, set[str]] = {}
     async with sessions() as session:
@@ -145,11 +161,12 @@ async def test_contender_search_lists_each_category_membership(
             )
             listed = {names[build.id] for build in page.items}
             assert listed == {names[build_id] for build_id in members}, identity
-            # Only the family, whose own numbers are of one example size, has no single measure.
+            assert listed <= tiled or not listed & tiled, "one tile was compared with a whole door"
+            # Doors of many sizes, whose own numbers are of one example, have no single measure.
             competitors = await uow.build_queries.measured(search.filters)
             measured = {names[build.id]: (build.volume, build.time) for build in competitors.builds}
-            assert measured.keys() == listed - {"family"}, identity
-            assert competitors.unmeasured == len(listed & {"family"})
+            assert measured.keys() == listed - scaling, identity
+            assert competitors.unmeasured == len(listed & scaling)
             assert measured.get("slime", (100, 13)) == (100, 13)
             compared[identity] = listed
 
@@ -161,6 +178,14 @@ async def test_contender_search_lists_each_category_membership(
     assert slime_3x3 == {"slime", "both", "family"}
     assert any(listed == {"slime", "both", "plain", "family"} for listed in compared.values())
     assert any(listed == {"up", "up_plain"} for listed in compared.values())
+
+    async with factory() as uow:
+        page = await uow.record_queries.list_published_records(
+            filters=RecordListFilters(tag_ids=(tileable.id,)), page_size=50
+        )
+    results = [listed.result for listed in page.items]
+    assert {(r.criterion, r.holder_build_ids) for r in results} == {(RecordCriterion.SMALLEST, (ids["tiles"],))}
+    assert results[0].name.formal.first_line == "Smallest Tileable 3x3 Woven Door"
 
     async def holders(filters: RecordListFilters) -> set[str]:
         async with factory() as uow:

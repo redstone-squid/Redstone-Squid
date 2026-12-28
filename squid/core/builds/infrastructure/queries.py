@@ -63,7 +63,7 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.credits import NO_ONE_KINDS
-from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.door_form import DoorKind, TileableDoor
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
@@ -364,8 +364,19 @@ class PostgresBuildQueries:
             select(Door.id, Door.orientation, Door.scaling).where(Door.scaling.is_not(None))
         )
         families = []
+        # A tile's opening isn't the door's, so it counts only for someone asking for tileable doors.
+        keys = await self._active_session().scalars(
+            select(TagDefinition.stable_key)
+            .join(TagSlug, TagSlug.tag_id == TagDefinition.id)
+            .where(TagSlug.slug.in_(filters.restriction_slugs))
+        )
+        tiles = any(DoorKind.from_tag(key) is DoorKind.TILEABLE for key in keys)
         for build_id, orientation, scaling in rows:
-            if not isinstance(scaling, ExpandableDoor) or scaling.formulas is None:
+            if isinstance(scaling, TileableDoor):
+                if tiles and scaling.tile is not None and scaling.tile.opening == opening:
+                    families.append(build_id)
+                continue
+            if scaling is None or scaling.formulas is None:
                 continue
             expansion = NormalizedExpansion.from_source(scaling.formulas)
             flipped = orientation in FLIPPABLE_ORIENTATIONS and expansion.evaluate((height, width, depth)).competes

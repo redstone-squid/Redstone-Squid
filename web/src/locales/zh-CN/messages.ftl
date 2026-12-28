@@ -1890,6 +1890,7 @@ record-history-known = 已知纪录历史
 record-history-chart = 历次纪录的{ $measure }
 record-history-date = 纪录起始
 record-history-month = { DATETIME($date, year: "numeric", month: "short") }
+record-blocks-per-tile = 每单元 { NUMBER($count) } 个方块
 record-history-blocks = { NUMBER($before) } → { NUMBER($after) } 个方块
 record-history-ticks = { NUMBER($before) } → { NUMBER($after) } 游戏刻
 record-history-seconds = { NUMBER($before, maximumFractionDigits: 2) } → { NUMBER($after, maximumFractionDigits: 2) } 秒

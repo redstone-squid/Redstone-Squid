@@ -50,10 +50,17 @@ def restriction_combinations(
     *,
     max_size: int,
 ) -> Iterable[tuple[CandidateTag, ...]]:
-    """Choose at most one threshold per restriction, up to `max_size` restrictions besides trapdoor."""
-    yield ()
+    """Choose at most one threshold per restriction, up to `max_size` restrictions besides trapdoor.
+
+    A door compared by its tile yields only combinations that say it is tileable.
+    """
+    per_tile = any(group[0].per_tile for group in groups)
+    if not per_tile:
+        yield ()
     for size in range(1, min(max_size + 1, len(groups)) + 1):
         for selected_groups in combinations(groups, size):
+            if per_tile and not any(group[0].per_tile for group in selected_groups):
+                continue
             keys = {group[0].stable_key for group in selected_groups}
             if len(keys - {OFFICIAL_TAGS.trapdoor.key}) > max_size:
                 continue
@@ -132,4 +139,6 @@ def matching_restrictions(
         if threshold is None or tag.record_operator != operator or not _satisfies(tag, threshold):
             return None
         selected.append(replace(tag, category_value=threshold))
+    if any(tag.per_tile for tag in tags.values()) and not any(tag.per_tile for tag in selected):
+        return None
     return tuple(selected)

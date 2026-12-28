@@ -21,6 +21,7 @@ _TIMING_NAMES = {
 
 class MetricUnit(StrEnum):
     BLOCKS = "blocks"
+    BLOCKS_PER_TILE = "blocks_per_tile"
     GAME_TICKS = "game_ticks"
     DATE = "date"
     """An ISO 8601 date and time."""
@@ -41,6 +42,8 @@ class RecordMetric:
             display = tr(t"records-metric-date = {DATETIME(moment, date_style='medium', time_zone='UTC')}")
         elif unit is MetricUnit.BLOCKS:
             display = tr(t"records-metric-blocks = {NUMBER(value)} blocks")
+        elif unit is MetricUnit.BLOCKS_PER_TILE:
+            display = tr(t"records-metric-blocks-per-tile = {NUMBER(value)} blocks per tile")
         else:
             display = TimeUnit.for_timings([value]).text(value)
         return cls(value, unit, display.resolve())
@@ -53,7 +56,7 @@ def snapshot_values(kind: str, snapshot: Mapping[str, object]) -> Iterator[tuple
     entries are skipped, as are measurements the holder's configurations disagree on.
     """
     if type(volume := snapshot.get("volume")) is int:
-        yield "volume", volume, MetricUnit.BLOCKS
+        yield "volume", volume, MetricUnit.BLOCKS_PER_TILE if snapshot.get("per_tile") else MetricUnit.BLOCKS
     if isinstance(timing := snapshot.get("timing"), list):
         for method, value in zip(timing_methods(kind), timing, strict=False):
             if type(value) is int:

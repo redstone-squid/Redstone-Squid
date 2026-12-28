@@ -17,7 +17,7 @@ from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
-from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.tags import (
@@ -296,11 +296,14 @@ def _candidate(
         form = build.form
         # Formulas stand in for one size.
         if not (isinstance(form, ExpandableDoor) and form.formulas is not None):
-            width, height, _ = form.pictured.door_dimensions
+            tileable = isinstance(form, TileableDoor)
+            compared = (form.tile or DoorMeasurements()) if tileable else form.pictured
+            prefix = "tile_opening" if tileable else "opening"
+            width, height, _ = compared.door_dimensions
             if width is None:
-                missing.append("opening_width")
+                missing.append(f"{prefix}_width")
             if height is None:
-                missing.append("opening_height")
+                missing.append(f"{prefix}_height")
         if not missing:
             candidate = door_candidate(
                 build,

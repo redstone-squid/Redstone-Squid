@@ -3397,3 +3397,6 @@ tile-build-size = 作品尺寸
 tile-volume = { $blocks } 个方块
 tile-opening = 开门用时
 tile-closing = 关门用时
+draft-editor-tile-opening-size = 单个单元的门洞尺寸
+draft-editor-tile-size = 单个单元的作品尺寸
+records-metric-blocks-per-tile = 每单元 { NUMBER($value) } 个方块

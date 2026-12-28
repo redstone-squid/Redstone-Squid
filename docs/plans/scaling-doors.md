@@ -68,14 +68,14 @@ opening or a volume has to say what it does for each. The example's measurements
 the example. Expandable and tileable tags follow from the kind; the finite, infinite, full and
 semi tiers stay.
 
-A tileable door stores its tile's opening, volume and timings. Existing tileable doors have
-only an example, so they show it as an example and don't compete until someone adds the tile.
+A tileable door stores its tile's opening, volume and timings.
 
 ## 5. Tileable records
 
-Add *smallest* records keyed by tile opening, compared by volume per tile. Remove tileable doors
-from size categories, winning regions and exact opening filters. This changes rankings, so bump
-`RANKING_VERSION`.
+Done. *Smallest Tileable 1x3 Door* compares doors with a 1x3 tile by volume per tile. Every category
+of a tileable door includes a tileable restriction, which keeps it out of size categories and winning
+ranges. An exact opening filter finds tileable doors by their tile, and only together with a
+tileable restriction. A tileable door doesn't compete until someone measures its tile.
 
 ## 6. Any opening has a page
 

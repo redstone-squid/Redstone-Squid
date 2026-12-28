@@ -11,6 +11,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
 from squid.core.records.domain.frontier import FrontierPeriod, FrontierResolution
 from squid.core.records.domain.models import MaterializationSource
+from squid.core.records.domain.rules import record_criteria
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +25,15 @@ class CategoryCandidates:
     dimensions: tuple[int, ...]
     """Door opening axes or an extender's length, empty for a variable size."""
     source: MaterializationSource = MaterializationSource.EAGER
+
+    @property
+    def per_tile(self) -> bool:
+        """Whether it compares tileable doors by one tile."""
+        return any(tag.per_tile for tag in self.tags)
+
+    @property
+    def criteria(self) -> tuple[RecordCriterion, ...]:
+        return (RecordCriterion.SMALLEST,) if self.per_tile else record_criteria(self.identity.kind)
 
 
 type CategoryMembers = Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]]

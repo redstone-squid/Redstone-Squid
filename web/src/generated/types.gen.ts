@@ -3281,7 +3281,7 @@ export type MetricDelta = {
 /**
  * MetricUnit
  */
-export type MetricUnit = 'blocks' | 'game_ticks' | 'date';
+export type MetricUnit = 'blocks' | 'blocks_per_tile' | 'game_ticks' | 'date';
 
 /**
  * MinecraftClientOrigin

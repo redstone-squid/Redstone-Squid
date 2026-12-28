@@ -28,7 +28,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.resolution import resolve_record
-from squid.core.records.domain.rules import record_criteria, timing_methods
+from squid.core.records.domain.rules import timing_methods
 
 
 class RecordCalculator:
@@ -80,7 +80,7 @@ class RecordCalculator:
         families = tuple(source for source in sources if source.parameterization is not None)
         evaluation: LiveDoorRecord | None = None
         records: list[ComputedRecordResult] = []
-        for criterion in record_criteria(kind):
+        for criterion in category.criteria:
             if only is not None and criterion is not only:
                 continue
             evidence = None
@@ -146,5 +146,5 @@ class RecordCalculator:
         """Format a record name for each criterion in this category."""
         return {
             criterion: self._formatter.format_record(criterion, category.category_text)
-            for criterion in record_criteria(category.identity.kind)
+            for criterion in category.criteria
         }

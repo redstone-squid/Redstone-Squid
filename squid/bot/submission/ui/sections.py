@@ -104,6 +104,16 @@ DIMENSION_GROUPS = (
         tr(t"draft-editor-opening-size = Opening size"),
         ("opening_width", "opening_height", "opening_depth"),
     ),
+    DimensionGroup(
+        "tile_opening_size",
+        tr(t"draft-editor-tile-opening-size = Door size of one tile"),
+        ("tile_opening_width", "tile_opening_height", "tile_opening_depth"),
+    ),
+    DimensionGroup(
+        "tile_size",
+        tr(t"draft-editor-tile-size = Build size of one tile"),
+        ("tile_width", "tile_height", "tile_depth"),
+    ),
 )
 
 

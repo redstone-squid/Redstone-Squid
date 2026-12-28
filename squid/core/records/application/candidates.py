@@ -42,6 +42,8 @@ class CandidateTag:
     translations: tuple[tuple[str, str], ...] = ()
     title_rank: int | None = None
     edition: Edition | None = None
+    per_tile: bool = False
+    """Whether it marks a door compared by one tile. All categories of such a door include one of these."""
 
     @property
     def category_name(self) -> str:
@@ -83,6 +85,11 @@ class CandidateBuild:
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
     timing_convention: TimingConvention | None = None
+
+    @property
+    def per_tile(self) -> bool:
+        """Whether the opening and volume are one tile's, so it never meets doors of one size."""
+        return any(tag.per_tile for tag in self.restrictions)
 
     def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[LiveDoorConfiguration]:
         """Yield point evidence with consecutive IDs, including unresolved branch claims."""

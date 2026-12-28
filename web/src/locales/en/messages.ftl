@@ -1975,6 +1975,10 @@ record-history-known = Known record history
 record-history-chart = { $measure } of each record so far
 record-history-date = Record since
 record-history-month = { DATETIME($date, year: "numeric", month: "short") }
+record-blocks-per-tile = { $count ->
+    [one] { NUMBER($count) } block per tile
+   *[other] { NUMBER($count) } blocks per tile
+}
 record-history-blocks = { NUMBER($before) } → { NUMBER($after) } { $after ->
     [one] block
    *[other] blocks

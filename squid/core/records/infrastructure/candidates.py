@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildCategory, BuildStatus
-from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.door_form import DoorKind, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
@@ -242,6 +242,11 @@ def _editions(build: Build) -> frozenset[Edition]:
     return frozenset(entry.edition for entry in build.compatibility.editions)
 
 
+def _with_tile_volume(candidate: Candidate, size: BuildSize) -> Candidate:
+    volume, approximate = size.tile_volume
+    return replace(candidate, fixed_volume=None if approximate else volume)
+
+
 def _with_volume(candidate: Candidate, size: BuildSize) -> Candidate:
     volume, approximate = size.volume
     if size.volume_conflict:
@@ -327,7 +332,7 @@ def door_candidate(
     versions: frozenset[int],
     expansion_tags: Mapping[str, TagDefinition] | None = None,
 ) -> CandidateBuild | None:
-    """Compare a fixed door by its measurements and an expandable one only by its formulas.
+    """Compare a fixed door by its measurements, an expandable one by its formulas and a tileable one by its tile.
 
     An expandable door nobody has written formulas for still competes on speed at its example's
     opening. Returns None when the door has neither formulas nor an opening.
@@ -336,22 +341,38 @@ def door_candidate(
     assert door.orientation is not None
     form = door.form
     formulas = door.formulas
-    opening = form.pictured.opening if formulas is None else None
+    match form:
+        case ExpandableDoor() if formulas is not None:
+            opening = None
+        case TileableDoor(tile=tile):
+            opening = tile.opening if tile is not None else None
+        case _:
+            opening = form.pictured.opening
     if formulas is None and opening is None:
         return None
     restrictions = _eligible_restrictions(door, expansion_tags)
     patterns = _assigned_tags(door.tags, RecordTagRole.PATTERN)
     if expansion_tags:
         restrictions = _with_expansion_restrictions(formulas, restrictions, expansion_tags)
+    completion_at = door.completion_at.to_stdlib() if door.completion_at is not None else None
     candidate = Candidate(build_id=door.id)
-    if formulas is None:
-        candidate = replace(
-            candidate,
-            completion_at=door.completion_at.to_stdlib() if door.completion_at is not None else None,
-            timing_variants=(_entrance_timing(form.pictured, door.timing_convention),),
-        )
-    if not isinstance(form, ExpandableDoor):
-        candidate = _with_volume(candidate, form.pictured.size)
+    match form:
+        case FixedDoor(measured=measured):
+            timing = _entrance_timing(measured, door.timing_convention)
+            candidate = _with_volume(
+                replace(candidate, completion_at=completion_at, timing_variants=(timing,)), measured.size
+            )
+        case TileableDoor(tile=tile):
+            assert tile is not None
+            candidate = _with_tile_volume(replace(candidate, completion_at=completion_at), tile.size)
+            restrictions = tuple(
+                replace(tag, per_tile=DoorKind.from_tag(tag.stable_key) is DoorKind.TILEABLE) for tag in restrictions
+            )
+        case ExpandableDoor(example=example) if formulas is None:
+            timing = _entrance_timing(example, door.timing_convention)
+            candidate = replace(candidate, completion_at=completion_at, timing_variants=(timing,))
+        case _:
+            pass
     return CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=candidate,

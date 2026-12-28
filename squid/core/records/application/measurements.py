@@ -27,7 +27,8 @@ def metric_snapshot(
         return configuration_metric_snapshot(
             computed.criterion, evaluation.opening, tuple(c.as_candidate() for c in configurations)
         )
-    return fixed_metric_snapshot(computed.criterion, candidate)
+    snapshot = fixed_metric_snapshot(computed.criterion, candidate)
+    return snapshot | {"per_tile": True} if computed.category.per_tile else snapshot
 
 
 def configuration_metric_snapshot(

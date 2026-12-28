@@ -92,7 +92,10 @@ class ScopePool:
 
     @property
     def concrete(self) -> frozenset[CategoryIdentity]:
-        return frozenset(self.fixed) | self.requested_bases
+        # A tile's opening isn't a door size, so no family has to answer for it.
+        return self.requested_bases.union(
+            base for base, members in self.fixed.items() if not all(member.per_tile for member in members)
+        )
 
     def contributors(self, base: CategoryIdentity, *, eager: bool = False) -> tuple[CandidateBuild, ...]:
         """The fixed builds in `base` and the families competing at its size, given that size.

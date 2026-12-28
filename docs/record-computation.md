@@ -35,6 +35,13 @@ those comparisons gives a different record, *smallest fastest*.
    to update the API and website. Check publication with Docker using
    `just test tests/integration/records/test_public_listing.py`.
 
+## Tileable doors
+
+A tileable door competes with other tileable doors by the volume of one tile, and only for
+*smallest*. Its category's size is the tile's opening. Every category it enters includes a
+tileable restriction, so its tile never meets a door of one size. Without a measured tile it
+doesn't compete.
+
 ## Door records across openings
 
 An **opening** is the doorway's width, height, and depth in blocks. A flat 3×3

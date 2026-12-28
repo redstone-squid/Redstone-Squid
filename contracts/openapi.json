@@ -80041,6 +80041,7 @@
         "type": "string",
         "enum": [
           "blocks",
+          "blocks_per_tile",
           "game_ticks",
           "date"
         ],

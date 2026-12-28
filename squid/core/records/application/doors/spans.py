@@ -14,7 +14,6 @@ from squid.core.records.application.restrictions import matching_restrictions
 from squid.core.records.domain import FormattedTitle, TitleFormatter
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.spans import OpeningSpan
-from squid.core.tags.domain.official import Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
 
@@ -81,8 +80,6 @@ class ComputedDoorSpan:
 def analyze_spans(sources: Sequence[CandidateBuild], everywhere: DoorRegionResult) -> tuple[SpanAnalysis, ...]:
     """Compare `sources` over each span that one of their expandable doors describes.
 
-    Tileable doors start no span: five tiles side by side aren't a 5-wide door.
-
     `everywhere` is their comparison at every opening, which already answers spans of any size.
     """
     documents = {s.candidate.build_id: s.parameterization for s in sources if s.parameterization is not None}
@@ -90,7 +87,6 @@ def analyze_spans(sources: Sequence[CandidateBuild], everywhere: DoorRegionResul
         span
         for source in sources
         if source.parameterization is not None
-        and not any(OFFICIAL_TAGS.has(tag.stable_key, Trait.TILEABLE) for tag in source.restrictions)
         for branch in NormalizedExpansion.from_source(source.parameterization).branches
         if (span := OpeningSpan.from_branch(branch)) is not None
     }

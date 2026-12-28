@@ -66,6 +66,7 @@ export function metricValue(value: number | string, unit: string, time?: TimeUni
   if (typeof value === "string") return value;
   if (unit === "game_ticks") return durationText(value, time);
   if (unit === "blocks") return m.buildBlocks({ count: value });
+  if (unit === "blocks_per_tile") return m.recordBlocksPerTile({ count: value });
   return String(value);
 }
 

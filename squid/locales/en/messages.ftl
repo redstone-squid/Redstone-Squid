@@ -2960,6 +2960,10 @@ draft-editor-submit = Submit draft
 
 draft-editor-tag-edition-conflict = Remove the incompatible tag or change the Minecraft edition.
 
+draft-editor-tile-opening-size = Door size of one tile
+
+draft-editor-tile-size = Build size of one tile
+
 draft-editor-title-creating = ## Submitting your build · { $category }
 
 draft-editor-title-done = ## Build submitted · { $category }
@@ -4913,6 +4917,8 @@ records-maintenance-purpose = Recalculate records after fixing builds or record 
 records-maintenance-tools = Recompute
 
 records-metric-blocks = { NUMBER($value) } blocks
+
+records-metric-blocks-per-tile = { NUMBER($value) } blocks per tile
 
 records-metric-date = { DATETIME($moment, dateStyle: "medium") }
 

@@ -69,4 +69,4 @@ What the counts say about expandable doors:
 
 This step only changes how doors are described, so every candidate, title and history snapshot is
 the same before and after the migration. An expandable door without formulas still competes on speed
-at its example's opening. Tileable doors keep competing by their example until section 5.
+at its example's opening. Section 5 then takes tileable doors out of size categories.
