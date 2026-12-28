@@ -14,7 +14,7 @@ from squid_ui.content.entity import ConversationType, EntityType
 from squid_ui.content.text import Text, trim
 from squid_ui.errors import DrawInvariantError
 from squid_ui.ext.slack import scene
-from squid_ui.ext.slack._text import mrkdwn, notification, spans, unstyled
+from squid_ui.ext.slack._text import menu_options, mrkdwn, notification, spans, unstyled
 from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_id
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
@@ -144,6 +144,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
         self.texts: list[str] = []
         self.scopes: dict[OccurrenceId, ResourceCost] = {}
         self.violations: list[CandidateViolation] = []
+        self.warnings: list[tuple[OccurrenceId, str]] = []
         self.uses = [SharedUse.attachment(asset) for asset in context.assets]
         self.effects: list[FidelityEffect] = []
         self.interactions: set[SemanticRef] = set()
@@ -164,6 +165,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             cost,
             resources=SharedResources.combine(self.uses),
             violations=tuple(self.violations),
+            warnings=tuple(self.warnings),
             effects=tuple(self.effects),
             interactions=frozenset(self.interactions),
             preparation=body,
@@ -184,6 +186,18 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             self._visit(part)
 
     def _emit(self, identity: OccurrenceId, *new: scene.SlackBlock) -> None:
+        for block in new:
+            if isinstance(block, scene.SlackInput):
+                elements = (block.element,)
+            elif isinstance(block, scene.SlackActions):
+                elements = block.elements
+            else:
+                continue
+            for element in elements:
+                if isinstance(element, scene.SlackSelect | scene.SlackCheckboxes | scene.SlackRadioButtons):
+                    captions = {(item.label, item.description) for item in element.options}
+                    if len(captions) < len(element.options):
+                        self.warnings.append((identity, "Some menu options look identical"))
         self.prepared_blocks.extend(new)
         self.texts.extend(_block_texts(new, self.context))
         self.violations.extend(_attributed(identity, BlockAudit(self.limits).blocks(new)))
@@ -334,28 +348,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
                 if control.disabled:
                     self.violations.append(UnsupportedCapability(identity, "disabled Slack select"))
                 components = self.limits.components
-                options = tuple(
-                    scene.SlackOption(
-                        scene.SlackText(
-                            emoji_label(
-                                trim(option.label, components.option_label),
-                                option.emoji,
-                                limit=components.option_label,
-                            ),
-                            scene.SlackTextKind.PLAIN,
-                            emoji=False,
-                        ),
-                        option.value,
-                        scene.SlackText(
-                            trim(option.description, components.option_description),
-                            scene.SlackTextKind.PLAIN,
-                            emoji=False,
-                        )
-                        if option.description is not None
-                        else None,
-                    )
-                    for option in control.options
-                )
+                options = menu_options(control.options, components)
                 action, route, _ = _references(control.destination)
                 selector = scene.SlackSelect(
                     action=action,

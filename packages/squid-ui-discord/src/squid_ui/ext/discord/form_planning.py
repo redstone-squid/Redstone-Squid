@@ -4,13 +4,13 @@ Plans contain resolved presentation values, not mutable controls or submission h
 A renderer can instantiate the same plan repeatedly without sharing interaction state.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import discord
 from squid_ui.content.emoji import EmojiLike
 from squid_ui.content.entity import EntityRef, EntityType
-from squid_ui.content.text import NEUTRAL, Localization, Text, TextLike, discord_text, trim
+from squid_ui.content.text import NEUTRAL, Localization, Text, TextLike, discord_text, fit_labels, trim
 from squid_ui.errors import LayoutInvariantError, LimitViolationError
 from squid_ui.ext.discord.form_fields import CheckboxGroupField, EntityField, FileField
 from squid_ui.ext.discord.limits import COMPONENT_LIMITS, ComponentLimits
@@ -127,6 +127,7 @@ class DiscordFormPlan:
     title: str
     items: tuple[FieldPlan | StaticTextPlan, ...]
     interventions: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 class _Planner:
@@ -134,6 +135,7 @@ class _Planner:
         self.localization = localization
         self.limits = limits
         self.interventions: list[str] = []
+        self.warnings: list[str] = []
 
     def text(self, value: TextLike, maximum: int, path: str, *, display: bool = False) -> str:
         document = Text(value).document(self.localization)
@@ -151,6 +153,20 @@ class _Planner:
         if not 1 <= len(value) <= maximum:
             msg = f"{path} must contain 1-{maximum} characters"
             raise LayoutInvariantError(msg)
+
+    def options(self, options: tuple[OptionPlan, ...], path: str) -> tuple[OptionPlan, ...]:
+        labels = fit_labels((item.label for item in options), self.limits.option_label)
+        descriptions = fit_labels((item.description or "" for item in options), self.limits.option_description)
+        result = []
+        for option, label, description in zip(options, labels, descriptions, strict=True):
+            if label != option.label or description != (option.description or ""):
+                self.interventions.append(f"{path} option {option.key!r} shortened")
+            result.append(
+                replace(option, label=label, description=description if option.description is not None else None)
+            )
+        if len({(item.label, item.description or "", item.emoji) for item in result}) < len(result):
+            self.warnings.append(f"{path} has identical-looking options")
+        return tuple(result)
 
     def control(self, field: FormField[Any, Any], prefill: object) -> FormControl:
         limits = self.limits
@@ -194,13 +210,16 @@ class _Planner:
             ) <= limits.option_value:
                 return ChoiceControl(
                     "radio" if radio else "select",
-                    tuple(
-                        OptionPlan(
-                            str(point),
-                            self.text(field.label_for(point), limits.option_label, f"{path} option label"),
-                            default=str(point) == selected,
-                        )
-                        for point in field.points
+                    self.options(
+                        tuple(
+                            OptionPlan(
+                                str(point),
+                                Text(field.label_for(point)).document(self.localization).plain(),
+                                default=str(point) == selected,
+                            )
+                            for point in field.points
+                        ),
+                        path,
                     ),
                     minimum=int(field.requires_input),
                 )
@@ -233,8 +252,10 @@ class _Planner:
                 options.append(
                     OptionPlan(
                         option.key,
-                        self.text(option.label, limits.option_label, f"{path} option label"),
-                        self.optional_text(option.description, limits.option_description, f"{path} option description"),
+                        Text(option.label).document(self.localization).plain(),
+                        Text(option.description).document(self.localization).plain()
+                        if option.description is not None
+                        else None,
                         option.key in prefill if isinstance(prefill, tuple) else option.key == prefill,
                         option.emoji,
                     )
@@ -252,7 +273,7 @@ class _Planner:
             ):
                 msg = f"{path} has {problem}"
                 raise LayoutInvariantError(msg)
-            return ChoiceControl(kind, tuple(options), multiple, minimum, maximum)
+            return ChoiceControl(kind, self.options(tuple(options), path), multiple, minimum, maximum)
         if isinstance(field, BoolField):
             return BooleanControl(bool(prefill))
         if isinstance(field, ColorField):
@@ -341,4 +362,6 @@ def plan_form(
         )
     if strict and planner.interventions:
         raise LimitViolationError(planner.interventions)
-    return DiscordFormPlan(spec, localization, limits, strict, title, tuple(items), tuple(planner.interventions))
+    return DiscordFormPlan(
+        spec, localization, limits, strict, title, tuple(items), tuple(planner.interventions), tuple(planner.warnings)
+    )

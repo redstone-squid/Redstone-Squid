@@ -473,6 +473,10 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
         1 + len(built.evaluation.resources.uses) + len(built.evaluation.effects) + len(built.evaluation.text)
     )
     events = list(selection_events)
+    events.extend(
+        PlanEvent("composition.warning", "/".join(identity.path), warning, PlanSeverity.WARNING)
+        for identity, warning in built.evaluation.warnings
+    )
     if not isinstance(built.body, request.target.body_type):
         message = "composition rules constructed a body for another target"
         raise LayoutInvariantError(message)

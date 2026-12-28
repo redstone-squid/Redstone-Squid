@@ -1,7 +1,7 @@
 """Resolve candidate controls before each target accounts for their placement."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from squid_i18n import tree
 from squid_ui.ext.discord import scene
@@ -26,6 +26,7 @@ class ControlProjection:
     limits: ComponentLimits
     context: PlanningContext
     violations: list[CandidateViolation]
+    warnings: list[tuple[OccurrenceId, str]] = field(default_factory=list)
 
     def button(
         self, control: ControlRealization | PremiumRealization, identity: OccurrenceId
@@ -47,6 +48,10 @@ class ControlProjection:
         if isinstance(control, EntityRealization) and Capability.ACTIONS_ENTITY not in self.context.capabilities:
             self.violations.append(UnsupportedCapability(identity, "native entity discovery"))
         self.violations.extend(select_violations(select, self.limits, identity))
+        if isinstance(select, scene.Select | scene.RoutedSelect):
+            captions = {(item.label, item.description or "", item.emoji) for item in select.options}
+            if len(captions) < len(select.options):
+                self.warnings.append((identity, "Some menu options look identical"))
         summary = None
         if isinstance(control, SelectRealization) and control.summaries is not None:
             summary = "\n".join(

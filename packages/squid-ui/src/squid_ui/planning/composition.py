@@ -572,6 +572,7 @@ class Evaluation[ResourceT, PreparationT = None]:
     """Subtree usage with shared resources deduplicated independently within each scope."""
 
     scoped_resources: Mapping[OccurrenceId, frozenset[ResourceIdentity]] = field(default_factory=dict)
+    warnings: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True)
     validation: Mapping[str, object] = field(default_factory=dict)
     """Target-owned declarations retained for independent output validation."""
 

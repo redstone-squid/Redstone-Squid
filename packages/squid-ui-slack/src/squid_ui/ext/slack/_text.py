@@ -7,7 +7,11 @@ from html import escape
 
 from squid_i18n import tree
 from squid_ui.content.assets import http_url
+from squid_ui.content.emoji import emoji_label
+from squid_ui.content.text import fit_labels
 from squid_ui.ext.slack import scene
+from squid_ui.ext.slack.limits import SlackComponentLimits
+from squid_ui.planning.controls import Option
 
 _LITERAL = frozenset({"text", "mention", "emoji", "discord_markup", "timestamp", "softbreak", "hardbreak"})
 _EMOJI_CODE = re.compile(r":[a-z0-9_+'-]+:")
@@ -18,6 +22,26 @@ _STYLES = {
     "u": replace(_UNSTYLED, underline=True),
     "s": replace(_UNSTYLED, strike=True),
 }
+
+
+def menu_options(options: tuple[Option, ...], limits: SlackComponentLimits) -> tuple[scene.SlackOption, ...]:
+    labels = fit_labels((option.label for option in options), limits.option_label)
+    descriptions = fit_labels((option.description or "" for option in options), limits.option_description)
+    return tuple(
+        scene.SlackOption(
+            scene.SlackText(
+                emoji_label(label, option.emoji, limit=limits.option_label),
+                scene.SlackTextKind.PLAIN,
+                emoji=False,
+                verbatim=None,
+            ),
+            option.value,
+            scene.SlackText(description, scene.SlackTextKind.PLAIN, emoji=False, verbatim=None)
+            if option.description is not None
+            else None,
+        )
+        for option, label, description in zip(options, labels, descriptions, strict=True)
+    )
 
 
 def spans(nodes: Sequence[tree.Node]) -> tuple[scene.SlackSpan, ...] | None:

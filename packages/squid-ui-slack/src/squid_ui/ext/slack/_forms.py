@@ -10,12 +10,14 @@ from squid_i18n import Text as TextExpression
 from squid_ui.authoring.semantic import Document, DocumentLike, FormTrigger
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
-from squid_ui.content.emoji import EmojiLike, emoji_label
+from squid_ui.content.emoji import EmojiLike, emoji_label, normalize_emoji
 from squid_ui.content.text import Localization, Text, TextLike, trim
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.slack import scene
+from squid_ui.ext.slack._text import menu_options
 from squid_ui.ext.slack.limits import SlackModalLimits
 from squid_ui.interactions import forms
+from squid_ui.planning.controls import Option
 from squid_ui.target_types import Structure
 
 
@@ -161,24 +163,31 @@ class SlackFormRenderer:
             selected = ("true",) if bool(prefill) else ()
             return scene.SlackCheckboxes(field.key, (option,), selected)
         if isinstance(field, forms.ScaleField):
-            options = tuple(
-                scene.SlackOption(self.plain(field.label_for(value), limit=components.option_label), str(value))
-                for value in field.points
+            options = menu_options(
+                tuple(
+                    Option(Text(field.label_for(value)).document(self.localization).plain(), str(value))
+                    for value in field.points
+                ),
+                components,
             )
             selected = tuple(option.value for option in options if option.value == initial)
             if initial and not selected:
                 return scene.SlackTextInput(field.key, initial, placeholder)
             return self._choice_element(field, options, selected)
         if isinstance(field, forms.ChoiceField | forms.MultiChoiceField):
-            options = tuple(
-                scene.SlackOption(
-                    self.plain(option.label, emoji=option.emoji, limit=components.option_label),
-                    option.key,
-                    None
-                    if option.description is None
-                    else self.plain(option.description, limit=components.option_description),
-                )
-                for option in field.options
+            options = menu_options(
+                tuple(
+                    Option(
+                        Text(option.label).document(self.localization).plain(),
+                        option.key,
+                        None
+                        if option.description is None
+                        else Text(option.description).document(self.localization).plain(),
+                        emoji=normalize_emoji(option.emoji),
+                    )
+                    for option in field.options
+                ),
+                components,
             )
             selected = prefill if isinstance(prefill, tuple) else (() if initial is None else (initial,))
             return self._choice_element(field, options, selected)

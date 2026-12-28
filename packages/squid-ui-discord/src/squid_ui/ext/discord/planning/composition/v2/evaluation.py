@@ -595,6 +595,7 @@ class CandidateEvaluator[RenderTargetT]:
             preparation=preparation,
             text=tuple(self.texts),
             resource_axes=frozenset({Axis.COMPONENTS, Axis.DISPLAY_TEXT, Axis.ATTACHMENTS}),
+            warnings=tuple(self.projection.warnings),
             scoped_costs=self.scopes,
             scoped_resources=self.scoped_resources,
             validation=self.native_contracts,

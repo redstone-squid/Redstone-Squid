@@ -103,6 +103,7 @@ class ClassicEvaluation[RenderTargetT]:
             preparation=body,
             text=tuple(self.texts),
             resource_axes=frozenset(limits.capacities),
+            warnings=tuple(self.projection.warnings),
             scoped_costs=self.scopes,
             scoped_resources=self.scoped_resources,
         )

@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator, Sequence
 import discord
 from squid_i18n import TextBackground, TextColor, tree
 from squid_i18n.text import unix_seconds
-from squid_ui.content.text import trim
+from squid_ui.content.text import fit_labels, trim
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.limits import ComponentLimits
 from squid_ui.planning import controls
@@ -150,15 +150,17 @@ def resolve_select(
             node.disabled,
             node.mode,
         )
+    labels = fit_labels((item.label for item in node.options), limits.option_label)
+    descriptions = fit_labels((item.description or "" for item in node.options), limits.option_description)
     options = tuple(
         scene.Option(
-            trim(item.label, limits.option_label),
+            label,
             item.value,
-            None if item.description is None else trim(item.description, limits.option_description),
+            None if item.description is None else description,
             item.default,
             item.emoji,
         )
-        for item in node.options
+        for item, label, description in zip(node.options, labels, descriptions, strict=True)
     )
     match node.destination:
         case RouteRef(route_id):
