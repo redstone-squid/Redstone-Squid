@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildRoute } from "@/navigation/builds";
+  import { buildEditRoute, buildRoute } from "@/navigation/builds";
   import { buildName, categoryLabel } from "@/features/catalogue/builds/presentation";
   import { recordDestination } from "@/features/catalogue/records/presentation";
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
@@ -7,6 +7,7 @@
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
+  import Disclosure from "@/ui/data/Disclosure.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
@@ -55,9 +56,13 @@
       .join(" · ");
 </script>
 
+{#snippet dismiss()}
+  <Button type="submit" name="action" value="report-dismissed">{m.reportsDismiss()}</Button>
+{/snippet}
+
 <Layout pattern="stack" gap="lg">
   {#each groups.map( (group) => ({ group, ...subject(group) }) ) as { group, title, href, field, id } (`${field}:${String(id)}:${group.kind}`)}
-    <Card {title} headingLevel={2} {href} eyebrow={kinds[group.kind]()}>
+    <Card {title} headingLevel={3} {href} eyebrow={kinds[group.kind]()}>
       <Layout pattern="stack" gap="md">
         {#if group.record && group.record.holder_builds.length > 0}
           <Layout pattern="stack" gap="xs">
@@ -71,35 +76,39 @@
             <ListItem title={report.note ?? m.reportsNoDetails()} description={detail(report)} />
           {/each}
         </List>
-        {#if group.kind === "wrong_category"}<Text>{m.reportsCategoryHintPage()}</Text>{/if}
         <form method="post">
           <input type="hidden" name={field} value={id} />
           <input type="hidden" name="kind" value={group.kind} />
           {#if group.kind === "invalid"}
             <Layout pattern="stack" gap="sm">
-              <TextareaField
-                name="reason"
-                label={m.reportsTakeDownReason()}
-                hint={m.reportsTakeDownHint()}
-                maxlength={2000}
-              />
-              <Layout pattern="cluster" gap="xs">
-                <Button type="submit" name="action" value="report-take-down" variant="danger">
-                  {m.reportsTakeDown()}
-                </Button>
-                <Button type="submit" name="action" value="report-dismissed">
-                  {m.reportsDismiss()}
-                </Button>
-              </Layout>
+              <Layout pattern="cluster" gap="xs">{@render dismiss()}</Layout>
+              <Disclosure summary={m.reportsTakeDownOpen()}>
+                <Layout pattern="stack" gap="sm">
+                  <TextareaField
+                    name="reason"
+                    label={m.reportsTakeDownReason()}
+                    hint={m.reportsTakeDownHint()}
+                    maxlength={2000}
+                  />
+                  <Layout pattern="cluster" gap="xs">
+                    <Button type="submit" name="action" value="report-take-down" variant="danger">
+                      {m.reportsTakeDown()}
+                    </Button>
+                  </Layout>
+                </Layout>
+              </Disclosure>
             </Layout>
           {:else}
             <Layout pattern="cluster" gap="xs">
+              {#if group.build}
+                <Button href={buildEditRoute({ id: group.build.id }).href()}>
+                  {m.submissionEditBuild()}
+                </Button>
+              {/if}
               <Button type="submit" name="action" value="report-fixed" variant="primary">
                 {m.reportsFixed()}
               </Button>
-              <Button type="submit" name="action" value="report-dismissed">
-                {m.reportsDismiss()}
-              </Button>
+              {@render dismiss()}
             </Layout>
           {/if}
         </form>

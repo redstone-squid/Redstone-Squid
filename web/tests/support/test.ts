@@ -76,6 +76,16 @@ export async function openNavigation(page: Page, locale: "en" | "zh-CN") {
   return navigation;
 }
 
+/** Open one queue of the review page, whose list is in a sheet on narrow screens. */
+export async function openReviewQueue(page: Page, name: string) {
+  const queue = page
+    .getByRole("navigation", { name: m.reviewQueues("en") })
+    .getByRole("link", { name });
+  if (!(await queue.isVisible()))
+    await page.getByRole("button", { name: m.reviewQueues("en"), exact: true }).click();
+  await queue.click();
+}
+
 export const expect = baseExpect.extend({
   async toHaveAlignedControls(page: Page) {
     const problems = await misalignedRows(page);

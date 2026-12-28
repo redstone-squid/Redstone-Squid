@@ -143,11 +143,8 @@ export async function loadReviewQueue(context: Context) {
       : undefined;
   return {
     tab,
-    tabs: visible.map((key) => ({
-      key,
-      count: m.reviewCount({ count: counts[key] ?? 0 }),
-      href: reviewRoute.href({ query: { tab: key } }),
-    })),
+    /** The queues the visitor may open, with how many items wait in each. */
+    queues: new Map(visible.map((key) => [key, counts[key] ?? 0])),
     listing,
     pagination,
     history,

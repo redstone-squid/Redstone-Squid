@@ -55,16 +55,16 @@
 {/snippet}
 
 <Layout pattern="cluster" wrap>
-  <h2 class="grow text-xl font-semibold">
+  <h3 class="grow text-xl font-semibold">
     <a href={buildRoute({ id: issue.id }).href()}>#{issue.id} · {issue.title}</a>
-  </h2>
+  </h3>
   <Button href={buildEditRoute({ id: issue.id }).href()}>{m.issueEdit()}</Button>
   <Button href={skip}>{m.issueSkip()}</Button>
 </Layout>
 <Layout pattern="panes" align="start" gap="lg">
   <Card
     ><Layout pattern="stack" gap="sm">
-      <h3 class="font-semibold">{m.issueEvidence()}</h3>
+      <h4 class="font-semibold">{m.issueEvidence()}</h4>
       {#each issue.sources as source, i (source.link)}
         <div>
           <a class="text-sm underline" href={source.link} target="_blank" rel="noopener noreferrer"
@@ -74,7 +74,7 @@
         </div>
       {/each}
       {#if issue.images.length + issue.videos.length > 0}
-        <h3 class="font-semibold">{m.issuePublished()}</h3>
+        <h4 class="font-semibold">{m.issuePublished()}</h4>
         {#each issue.images as src (src)}{@render preview(src, false, issue.title)}{/each}
         {#each issue.videos as src (src)}{@render preview(src, true, issue.title)}{/each}
       {/if}
@@ -82,14 +82,14 @@
   >
   <Layout pattern="stack" gap="md">
     {#if issue.attachments.length > 0}
-      <h3 class="font-semibold">{m.issueAttachmentCount({ count: issue.attachments.length })}</h3>
+      <h4 class="font-semibold">{m.issueAttachmentCount({ count: issue.attachments.length })}</h4>
       {#each issue.attachments as file, i (i)}
         {@const src = originalFileRoute.href({
           query: { build: issue.id, index: i, revision: issue.revision },
         })}
         <Card
           ><Layout pattern="stack" gap="sm">
-            <h4 class="font-medium wrap-anywhere">{file.filename}</h4>
+            <h5 class="font-medium wrap-anywhere">{file.filename}</h5>
             <p class="text-sm wrap-anywhere text-fg-muted">{file.detail}</p>
             {#if file.mime}
               {@render preview(src, file.mime.startsWith("video/"), file.filename)}
@@ -123,14 +123,14 @@
             {issue.description}
           </p>{/if}
         {#if Object.keys(issue.timings).length > 0}
-          <h3 class="font-semibold">{m.issueTicks()}</h3>
+          <h4 class="font-semibold">{m.issueTicks()}</h4>
           {#each Object.entries(issue.timings) as [name, ticks] (name)}
             <p>{metricLabel(name)} · {m.reviewCount({ count: ticks })}</p>
           {/each}
         {/if}
         {#if issue.conflict}<Notice tone="warning">{m.issueConflict()}</Notice>{/if}
         <form method="post">
-          <Layout pattern="grid" columns={2} gap="sm">
+          <Layout pattern="grid" columns={2} gap="sm" align="end">
             {@render identity()}
             {#each Object.entries(fields) as [field, label] (field)}
               <TextField
@@ -160,7 +160,7 @@
       </Layout></Card
     >
     {#if issue.notes.length > 0}
-      <h3 class="font-semibold">{m.issueNotes()}</h3>
+      <h4 class="font-semibold">{m.issueNotes()}</h4>
       {#each issue.notes as note, i (i)}
         <Card
           ><form method="post">

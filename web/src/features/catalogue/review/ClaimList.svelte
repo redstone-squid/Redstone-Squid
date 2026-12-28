@@ -13,6 +13,7 @@
   import CheckField from "@/ui/forms/CheckField.svelte";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
+  import { waitingSince } from "./waiting";
 
   /**
    * Claims on credited names. Each row shows the claimant's linked identities and the credits
@@ -32,12 +33,6 @@
     java: m.recordsEditionJava,
     bedrock: m.recordsEditionBedrock,
   };
-
-  /** "Waiting 3 days" since `date`, for items in the review queue. */
-  const waitingSince = (date: string): string =>
-    m.reviewWaiting({
-      days: Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 86_400_000)),
-    });
 </script>
 
 {#snippet credits(claim: CreditClaimReview)}
