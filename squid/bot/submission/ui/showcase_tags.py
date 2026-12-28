@@ -81,11 +81,11 @@ class ShowcaseTagEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.choices(
                     *(
                         ui.choice(
-                            options[tag.key].label[:100],
+                            options[tag.key].label,
                             key=tag.key,
                             description=tr(t"showcase-tags-needs-value-short = Needs a value")
                             if tag.value is None
-                            else tag.value[:100],
+                            else tag.value,
                         )
                         for tag in valued
                     ),

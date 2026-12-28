@@ -215,7 +215,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.choices(
                     *(
                         ui.choice(
-                            label[:100],
+                            label,
                             key=str(index),
                             description=(
                                 tr(t"credits-match-profile = Public profile · {account_id!s}")

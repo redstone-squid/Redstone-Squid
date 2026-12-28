@@ -394,7 +394,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.choices(
                     *(
                         ui.choice(
-                            truncate_display_text(row.catalogue_name.inline, 100),
+                            row.catalogue_name.inline,
                             key=str(i),
                             description=Text.join(
                                 " · ", (row.release.name(row.edition) if row.release else row.edition, self._outcome(i))

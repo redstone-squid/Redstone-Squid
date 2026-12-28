@@ -438,10 +438,10 @@ class SectionEditorScreen(Screen[None]):
             ui.choices(
                 *(
                     ui.choice(
-                        option.label[:100],
+                        option.label,
                         key=option.value,
                         description=(
-                            f"{option.build_count} · {option.description or option.label}"[:100]
+                            f"{option.build_count} · {option.description or option.label}"
                             if option.build_count is not None
                             else option.edition
                         ),
@@ -760,7 +760,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
     description = help_text[:100] if help_text else None
     if field.options or field.value_kind is ValueKind.BOOLEAN:
         options: tuple[ui.forms.ChoiceOption[JSONValue], ...] = (
-            tuple(ui.forms.ChoiceOption(option.value, option.label[:100], option.value) for option in field.options)
+            tuple(ui.forms.ChoiceOption(option.value, option.label, option.value) for option in field.options)
             if field.options
             else (
                 ui.forms.ChoiceOption("true", tr(t"draft-editor-yes = Yes"), value=True),
@@ -768,7 +768,7 @@ def _form_entry(field: FormField, value: JSONValue, *, editing: bool = False) ->
             )
         )
         if editing and isinstance(value, str) and value and all(option.value != value for option in options):
-            options += (ui.forms.ChoiceOption[JSONValue]("__saved__", value[:100], value),)
+            options += (ui.forms.ChoiceOption[JSONValue]("__saved__", value, value),)
         return ui.forms.ChoiceField[JSONValue, Any](
             key=field.id, label=label, description=description, required=required, default=value, options=options
         )

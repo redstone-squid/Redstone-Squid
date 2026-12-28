@@ -172,7 +172,7 @@ class ExpansionScreen(Screen[None]):
             nodes.append(
                 ui.choices(
                     *(
-                        ui.choice(_variant_name(branch, number)[:100], key=str(number))
+                        ui.choice(_variant_name(branch, number), key=str(number))
                         for number, branch in enumerate(branches)
                     ),
                     selection=(str(index),),
