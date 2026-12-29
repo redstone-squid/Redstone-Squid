@@ -36,7 +36,7 @@ COMPACT = ui.offer(CARDS)(compact)
 
 
 def forms(result: ui.planning.PlanResult) -> list[str]:
-    return [key for identity, key in result.report.selected_offers if identity.path[-1].startswith("card")]
+    return [key for identity, key in result.report.selected_offers if str(identity.path[-1]).startswith("card")]
 
 
 @pytest.mark.parametrize(("components", "expected"), [(9, ["original"] * 3), (7, ["compact", "original", "original"])])

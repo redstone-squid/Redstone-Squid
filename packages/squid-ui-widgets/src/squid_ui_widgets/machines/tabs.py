@@ -149,7 +149,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         return self._driver.action(
             tab.label,
             f"select:{key}",
-            key=f"{self.machine.key}.{key}",
+            key=key,
             available=not active,
             emphasis=Emphasis.STRONG if active else Emphasis.NORMAL,
             navigation=True,
@@ -160,7 +160,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         return self._driver.choices(
             tuple(choice(tab.label, key=tab.key) for tab in self.machine.tabs),
             "select",
-            key=self.machine.key,
+            key="select",
             selected=(self.current.key,),
             minimum=1,
             maximum=1,
@@ -174,9 +174,7 @@ class TabsControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         if len(tabs) == 1:
             selector = heading(self.current.label, level=3)
         elif len(tabs) <= 5:
-            selector = build_actions(
-                *(self.select(tab.key) for tab in tabs), key=self.machine.key, overflow=ControlOverflow.WRAP
-            )
+            selector = build_actions(*(self.select(tab.key) for tab in tabs), overflow=ControlOverflow.WRAP)
         else:
             selector = self.menu()
         return stack(

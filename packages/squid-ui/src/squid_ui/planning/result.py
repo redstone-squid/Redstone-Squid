@@ -16,6 +16,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.handlers import bind_handlers
+from squid_ui.paths import ComponentPath
 from squid_ui.planning.allocation_policy import SearchDiagnostics
 from squid_ui.planning.composition import CertificateScope, OccurrenceId
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, ResourceIdentity
@@ -178,9 +179,10 @@ class PlanResult[BodyT = Body]:
 
     layout: LayoutContext | None = field(default=None, kw_only=True, compare=False, repr=False)
     certificate: CertificateScope = field(default=CertificateScope.VIEW, kw_only=True)
-    visible_components: frozenset[str] | None = field(default=None, kw_only=True)
+    visible_components: frozenset[ComponentPath] | None = field(default=None, kw_only=True)
     query_document: Document[Any, Any] | None = field(default=None, kw_only=True, repr=False, compare=False)
-    _interaction_owners: Mapping[str, str] = field(default_factory=dict, kw_only=True, repr=False)
+    interaction_owners: Mapping[str, ComponentPath] = field(default_factory=dict, kw_only=True, repr=False)
+    """Which component drew each control."""
     _choices: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True, repr=False, compare=False)
 
     _select_page: Callable[[Mapping[OccurrenceId, int]], PlanResult[BodyT]] | None = field(
@@ -222,7 +224,7 @@ def prepare_bindings[BodyT: Body, RenderTargetT, AdapterT](
         consume(1 + len(result.bindings) + len(result.form_bindings))
     frontend = request.target.adapter.frontend or request.target.adapter.name
     bindings, forms = bind_handlers(
-        result.bindings, result.form_bindings, frontend, request.scopes, result._interaction_owners
+        result.bindings, result.form_bindings, frontend, request.scopes, result.interaction_owners
     )
     result = (
         replace(result, bindings=bindings, form_bindings=forms)

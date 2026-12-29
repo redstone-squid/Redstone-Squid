@@ -74,7 +74,6 @@ def source_navigation_state[ItemT](
     loaded: LoadedBatch[ItemT],
     capabilities: SourceCapabilities,
     *,
-    key: str,
     fetch_size: int,
     chrome: Chrome,
     chronology: Chronology | None = None,
@@ -95,21 +94,17 @@ def source_navigation_state[ItemT](
         else None
     )
     return NavigationState(
-        key=key,
         has_previous=batch.has_previous,
         has_next=batch.has_next,
         backward=capabilities.backward,
         previous_label=previous_label,
         next_label=next_label,
-        previous_key=f"{key}.previous",
-        next_key=f"{key}.next",
         extent=extent,
         index=batch.position.offset // fetch_size if capabilities.fixed_groups else None,
         unit=NavigationUnit.GROUPS if capabilities.fixed_groups else NavigationUnit.ITEMS,
         visible_range=visible_range,
         total=total,
         count=capabilities.count,
-        seek_key=f"{key}.seek",
         seek_label=chrome.jump_to_page,
         page_option=chrome.page_option,
     )
@@ -227,14 +222,14 @@ class BrowseControls[ItemT]:
             action(
                 previous,
                 self.previous_item,
-                key=f"{self.key}.item-previous",
+                key="item-previous",
                 available=self.can_step_back,
                 mode=NAVIGATION_MODE,
             ),
             action(
                 following,
                 self.next_item,
-                key=f"{self.key}.item-next",
+                key="item-next",
                 available=self.can_step_forward,
                 mode=NAVIGATION_MODE,
             ),
@@ -256,7 +251,7 @@ class BrowseControls[ItemT]:
         children = _children(rows)
         if not children:
             return next(iter(_children((empty,), parameter="empty")), None)
-        return paginated(*map(Unbreakable, children), key=f"{self.key}.rows", title="", page=self.continuation())
+        return paginated(*map(Unbreakable, children), key=self.key, title="", page=self.continuation())
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""
@@ -278,9 +273,7 @@ class BrowseControls[ItemT]:
                     action(
                         copy.retry or self.chrome.retry,
                         self.retry,
-                        key=f"{self.key}.retry",
                     ),
-                    key=f"{self.key}.retry-row",
                     overflow="menu",
                 ),
             )
@@ -343,7 +336,6 @@ class BrowseControls[ItemT]:
         state = source_navigation_state(
             snapshot.loaded,
             self.capabilities,
-            key=self.key,
             fetch_size=self.page_size,
             chrome=chrome,
             chronology=self._chronology,
@@ -355,7 +347,6 @@ class BrowseControls[ItemT]:
         )
         size = (
             fetch_size_button(
-                self.key,
                 self.page_size,
                 self._resize,
                 maximum=session.pagination.maximum,
@@ -394,7 +385,7 @@ class SourceControls:
             part.has_next or part.has_previous or source.has_previous or source.has_next or (source.extent or 0) > 1
         ):
             size = source.fetch_size
-            return (Actions((size,), key=f"{source.key}.size-controls"),) if size else ()
+            return (Actions((size,), key=None),) if size else ()
         state = replace(
             source.state,
             has_previous=part.has_previous or source.has_previous,

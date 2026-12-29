@@ -126,7 +126,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
                             loaded.keys, self.rows.lines(batch.items, batch.position.offset), strict=True
                         )
                     ),
-                    key=f"{self.key}.rows",
+                    key=None,
                     markers=False,
                     page=controls.continuation(),
                 )

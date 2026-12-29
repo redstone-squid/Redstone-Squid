@@ -151,7 +151,7 @@ def test_html_planner_preserves_semantic_structures_and_metadata() -> None:
     assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.MULTIPLE, value=True) in choice.attributes
     assert choice.form == html_scene.HtmlFormRef("choice", "choice")
     assert result.scene.body.locale == "en-GB"
-    assert {"save", "choice", "details.toggle", "grid.a"} <= set(result.bindings)
+    assert {"save", "choice", "details.@toggle", "grid.a"} <= set(result.bindings)
     assert any(element.route == html_scene.HtmlRouteRef("build:1:open") for element in elements)
     assert any(element.route == html_scene.HtmlRouteRef("build:1:choice") for element in elements)
 

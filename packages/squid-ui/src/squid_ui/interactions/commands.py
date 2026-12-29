@@ -8,6 +8,7 @@ from squid_ui.content.text import TextLike, capture_label
 from squid_ui.interactions import ActionBinding, ActionEvent, ActionEventView, ActionMode, BusySpec
 from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
+from squid_ui.paths import Path
 
 if TYPE_CHECKING:
     from squid_reactivity.transactions import Transaction
@@ -28,7 +29,7 @@ class CommandPolicy:
         handler: Callable[[EventT], Awaitable[None]],
         *,
         label: TextLike = "",
-        guard_path: tuple[str, ...] | None = None,
+        guard_path: Path | None = None,
     ) -> ActionBinding[EventT]:
         return ActionBinding(
             key, handler, self.mode, guard=self.guard, guard_path=guard_path, busy=self.busy, label=label

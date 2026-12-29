@@ -8,6 +8,7 @@ from typing import Any, cast, overload
 
 from squid_ui.content.text import Localization, Text
 from squid_ui.errors import SquidUiError
+from squid_ui.paths import Key, Step
 from squid_ui.selectors.tree import Match, TreeIndex
 
 type Predicate = Callable[[TreeIndex, int, int | None, Localization], bool]
@@ -33,7 +34,7 @@ class Selector[T]:
     _predicate: Predicate
     description: str
     _kind: type | None = field(default=None, repr=False, compare=False)
-    _key: tuple[str, str] | None = field(default=None, repr=False, compare=False)
+    _key: tuple[str, object] | None = field(default=None, repr=False, compare=False)
 
     def attr(self, name: str, value: object) -> Selector[T]:
         """Match an attribute path; missing is distinct from None and False.
@@ -41,7 +42,7 @@ class Selector[T]:
         Dots follow attributes, such as overflow.key. key and qualified_key refer to
         occurrence metadata, including component placement keys.
         """
-        if name in ("key", "qualified_key") and isinstance(value, str):
+        if name in ("key", "qualified_key"):
             return self._metadata(name, value)
         return self._attribute_filter(name, lambda actual: actual is not _MISSING and actual == value, f"={value!r}")
 
@@ -85,13 +86,14 @@ class Selector[T]:
             self._key,
         )
 
-    def key(self, value: str) -> Selector[T]:
+    def key(self, value: Key) -> Selector[T]:
         return self._metadata("key", value)
 
-    def qualified_key(self, value: str) -> Selector[T]:
-        return self._metadata("qualified_key", value)
+    def qualified_key(self, *keys: Step) -> Selector[T]:
+        """Match the key of an element after the keys of the components around it."""
+        return self._metadata("qualified_key", keys)
 
-    def _metadata(self, name: str, value: str) -> Selector[T]:
+    def _metadata(self, name: str, value: object) -> Selector[T]:
         return Selector(
             lambda tree, index, scope, locale: (
                 self._predicate(tree, index, scope, locale) and getattr(tree.matches[index], name) == value

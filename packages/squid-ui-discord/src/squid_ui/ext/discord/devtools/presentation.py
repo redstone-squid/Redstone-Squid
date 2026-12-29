@@ -24,6 +24,7 @@ from squid_ui.ext.discord.devtools.runtime import OperationalSnapshot, SessionIn
 from squid_ui.ext.discord.messages.contracts import MessageRootSnapshot, MessageRootStatus
 from squid_ui.ext.discord.messages.root import MessageRoot
 from squid_ui.ext.discord.messages.scheduler import MessageRootSchedulerSnapshot
+from squid_ui.paths import ComponentPath
 from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanReuse, PlanSeverity
 from squid_ui.profiling import RuntimeSnapshot, RuntimeTrace
@@ -225,7 +226,7 @@ class Condition:
         return cls(ui.Tone.SUCCESS, "up to date", f"Up to date. Last used {duration_text(snapshot.idle)} ago.")
 
 
-def address_text(address: DependencyAddress, paths: Mapping[int, str]) -> str:
+def address_text(address: DependencyAddress, paths: Mapping[int, ComponentPath]) -> str:
     """Name a changed value by its owner's class and, inside the tree, the owner's path."""
     if not isinstance(address, CellAddress):
         return f"topic {address}"
@@ -238,11 +239,7 @@ def address_text(address: DependencyAddress, paths: Mapping[int, str]) -> str:
 class RootInspection:
     """A message root read for people: its condition, component tree and last redraw.
 
-    Component paths come from the runtime: ``$`` is the root component and every other path
-    is dotted from its top-level child, for example ``editor.preview``. Handler keys start
-    with the path of the component that owns them, so controls are attributed to the
-    deepest component whose path prefixes the key. Framework keys, such as page cursors,
-    belong to no component.
+    Component paths come from the runtime. The plan says which component drew each control.
     """
 
     def __init__(self, root: MessageRoot) -> None:
@@ -254,37 +251,29 @@ class RootInspection:
         self._paths = {id(component): path for path, component in self.components.items()}
 
     @staticmethod
-    def parent(path: str) -> str | None:
-        if path == "$":
-            return None
-        return path.rsplit(".", 1)[0] if "." in path else "$"
+    def parent(path: ComponentPath) -> ComponentPath | None:
+        return next(path.ancestors(), None)
 
-    def name(self, path: str) -> str:
+    def name(self, path: ComponentPath) -> str:
         return type(self.components[path]).__name__
 
-    def children(self, path: str) -> list[str]:
+    def children(self, path: ComponentPath) -> list[ComponentPath]:
         return [child for child in self.components if self.parent(child) == path]
 
-    def trail(self, path: str) -> str:
+    def trail(self, path: ComponentPath) -> str:
         """Ancestors from the root down to ``path``, by class name."""
-        names: list[str] = []
-        current: str | None = path
-        while current is not None:
-            names.append(self.name(current))
-            current = self.parent(current)
+        names = [self.name(place) for place in (path, *path.ancestors())]
         return " › ".join(reversed(names))  # noqa: RUF001 - a breadcrumb separator
 
-    def owner(self, handler_key: str) -> str | None:
-        if handler_key.startswith("__"):
-            return None
-        owners = [path for path in self.components if path != "$" and handler_key.startswith(f"{path}.")]
-        return max(owners, key=len, default="$")
+    def owner(self, handler_key: str) -> ComponentPath | None:
+        plan = self.root.plan
+        return None if plan is None else plan.interaction_owners.get(handler_key)
 
     @staticmethod
-    def label(path: str) -> str:
-        return "root" if path == "$" else path
+    def label(path: ComponentPath) -> str:
+        return str(path) if path else "root"
 
-    def last_redraw(self, path: str | None = None) -> list[str]:
+    def last_redraw(self, path: ComponentPath | None = None) -> list[str]:
         """Why the delivered tree last redrew, optionally only the reasons touching ``path``."""
         changes = self.root.runtime.changes
         if not changes:
@@ -340,7 +329,7 @@ class RootInspection:
         )
         return ui.plain(t"{place} · {access_text(snapshot.access)} · drawn {snapshot.generation} times · {closes}")
 
-    def state(self, path: str) -> list[ui.TextLike]:
+    def state(self, path: ComponentPath) -> list[ui.TextLike]:
         """A component's own fields and what each computed value is worked out from."""
         component = self.components[path]
         try:
@@ -365,7 +354,7 @@ class RootInspection:
             lines.append(ui.md(t"`{name}` is computed from {sources}"))
         return lines or ["No declared state."]
 
-    def loading(self, path: str) -> str | None:
+    def loading(self, path: ComponentPath) -> str | None:
         report = self.root.runtime.preparation.reports.get(self.components[path])
         if report is None:
             return None
@@ -413,7 +402,7 @@ def preparation(message_root: MessageRoot) -> list[str]:
     for report in loading.reports.values():
         reused = " reused" if report.reused else ""
         lines.append(
-            f"{type(report.component).__name__} at {', '.join(report.paths)}: "
+            f"{type(report.component).__name__} at {', '.join(map(str, report.paths))}: "
             f"{report.elapsed * 1000:.1f}ms {report.outcome}{reused}"
         )
     return lines
@@ -429,13 +418,13 @@ def component_state(message_root: MessageRoot) -> dict[str, object]:
     states: dict[str, object] = {}
     for path, component in message_root.runtime.components.items():
         try:
-            states[path] = {
+            states[str(path)] = {
                 name: getattr(component, name)
                 for name, cell in inspect_model(component).cells.items()
                 if not cell.opaque
             }
         except Exception as error:
-            states[path] = f"<unreadable: {type(error).__name__}: {error}>"
+            states[str(path)] = f"<unreadable: {type(error).__name__}: {error}>"
     return states
 
 
@@ -455,7 +444,7 @@ def reactivity(message_root: MessageRoot) -> list[str]:
         and isinstance(address.owner, ui.Reactive)
         and id(address.owner) not in component_ids
     }
-    snapshots = [(path, inspect_model(component), False) for path, component in components.items()]
+    snapshots = [(str(path), inspect_model(component), False) for path, component in components.items()]
     snapshots.extend((repr(model), inspect_model(model), True) for model in namespaces.values())
     labels = {
         identity: f"{path}.{name}" for path, snapshot, _ in snapshots for identity, name in snapshot.names.items()

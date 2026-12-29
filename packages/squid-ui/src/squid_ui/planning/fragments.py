@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import Path, Position
 from squid_ui.planning.composition import (
     BoundFragment,
     CandidateComposition,
@@ -128,7 +129,7 @@ def fragment_tree[RenderTargetT, PayloadT](
 
 def _repeat[RenderTargetT, PayloadT](
     candidate: CandidateComposition[RenderTargetT, PayloadT],
-    suffix: tuple[str, ...],
+    suffix: Path,
     context: PlanningContext,
 ) -> CandidateComposition[RenderTargetT, PayloadT]:
     context.work.consume()
@@ -167,7 +168,7 @@ def slice_fragment[RenderTargetT, PayloadT](
         raise LayoutInvariantError(message)
     offer = node.candidate.offer
     occurrence = offer.occurrence
-    suffix = ("@fragment", str(start), str(end))
+    suffix = (Position("fragment", start), Position("until", end))
     selected: list[CandidateComposition[RenderTargetT, PayloadT]] = []
     payload = offer.payload
     binding = offer.binding

@@ -13,6 +13,7 @@ from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.html import scene as html_scene
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.target_types import SlackAdapter
+from squid_ui.paths import Wrapped
 from squid_ui.planning import CompositionOptions, CompositionRejectedError, ExactPlanCache
 from squid_ui.planning.composition import CapacityExceeded, OccurrenceId
 from squid_ui.planning.resources import ResourceCost
@@ -32,7 +33,7 @@ def test_failed_explicit_choice_is_not_a_claim_of_unsolvability() -> None:
         key="table",
     )
     content = table.budget(limits={SlackAxis.BLOCKS: 1})
-    path = OccurrenceId(("root", "@wrapped:table", "table"))
+    path = OccurrenceId(("root", Wrapped("table"), "table"))
     with pytest.raises(CompositionRejectedError) as caught:
         ui.planning.plan(content, target=SLACK, composition=CompositionOptions({path: "records"}))
     assert any(isinstance(violation, CapacityExceeded) for violation in caught.value.violations)

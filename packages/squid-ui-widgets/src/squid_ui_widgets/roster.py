@@ -202,11 +202,10 @@ class Roster[ContextT = object]:
         """Build the slot's join button, disabled while locked or full."""
         target = self.placement.group(slot).slot
         available = not self.locked and not self.full(slot)
-        key = f"{self.key}.{slot}"
         if self.on_join is not None:
-            return ui.action(target.label, partial(self.on_join, slot), key=key, available=available, tone=target.tone)
+            return ui.action(target.label, partial(self.on_join, slot), key=slot, available=available, tone=target.tone)
         if self.routes is not None:
-            return ui.action(target.label, self.routes[slot], key=key, available=available, tone=target.tone)
+            return ui.action(target.label, self.routes[slot], key=slot, available=available, tone=target.tone)
         return None
 
     def section(self, slot: str) -> ui.LayoutNode[RenderTarget, ContextT]:
@@ -221,32 +220,26 @@ class Roster[ContextT = object]:
             t"{group.slot.label} — {self.chrome.slot_count(len(group.members), group.slot.capacity)}",
             group.members,
             tuple(node for node in footer if node),
-            f"{self.key}.{slot}.members",
         )
 
     def waitlist(self) -> ui.LayoutNode[RenderTarget, ContextT] | None:
         """Show the waitlist, or None when it is empty."""
         if not self.placement.waitlist:
             return None
-        return self._section(self.chrome.waitlist, self.placement.waitlist, (), f"{self.key}.waitlist")
+        return self._section(self.chrome.waitlist, self.placement.waitlist, ())
 
     def render(self) -> ui.LayoutNode[RenderTarget, ContextT]:
         """Stack every slot's section, then the waitlist."""
-        return ui.stack(
-            *(self.section(group.slot.key) for group in self.placement.groups), self.waitlist(), key=self.key
-        )
+        return ui.scope(self.key, *(self.section(group.slot.key) for group in self.placement.groups), self.waitlist())
 
     @staticmethod
     def _section(
         heading: TextLike,
         members: tuple[RosterEntry, ...],
         footer: tuple[ui.LayoutNode[RenderTarget, ContextT], ...],
-        members_key: str,
     ) -> ui.LayoutNode[RenderTarget, ContextT]:
         lines = (
-            ui.bullets(
-                *(ui.bullet(member.display, key=member.actor_id) for member in members), key=members_key, flows=True
-            ).spill()
+            ui.bullets(*(ui.bullet(member.display, key=member.actor_id) for member in members), flows=True).spill()
             if members
             else None
         )

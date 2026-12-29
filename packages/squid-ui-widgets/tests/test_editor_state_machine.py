@@ -171,9 +171,9 @@ def test_nested_forms_keep_router_shell_parity() -> None:
 
     rendered = widgets.RouteDriver(route).render(editor, state)
 
-    assert query(index_tree(rendered), select(Action).key("editor.links.add")).exists()
+    assert query(index_tree(rendered), select(Action).key("add")).exists()
     mounted = engine.render_index(editor.build_component(initial=state))
-    assert query(mounted, select(FormTrigger).key("editor.links.add")).exists()
+    assert query(mounted, select(FormTrigger).key("add")).exists()
     request = next(route for route in routes if route.action == "section:links:add")
     assert request.phase == "input"
     assert editor.form_for(state, "section:links:add") is not None
@@ -192,7 +192,7 @@ def test_editor_render_shows_unsaved_status_and_gates_save_on_validation() -> No
     )
 
     tree = engine.render_index(editor.build_component(initial=staged))
-    save = query(tree, select(Action).key("editor.save")).one().node
+    save = query(tree, select(Action).key("save")).one().node
 
     assert not save.available
     assert query(tree, "FormTrigger").exists()

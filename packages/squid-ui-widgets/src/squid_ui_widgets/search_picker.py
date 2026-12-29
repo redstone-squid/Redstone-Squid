@@ -22,6 +22,7 @@ from squid_ui.factories import (
     note,
     paginated,
     paragraph,
+    scope,
     stack,
 )
 from squid_ui.interactions import ActionEvent, SubmitEvent
@@ -128,9 +129,7 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
             if query
             else TextField(key="query", label=label)
         )
-        return form_trigger(
-            label, FormSpec[ContextT](label, (field,)), key=f"{self.key}.search", on_submit=self._search
-        )
+        return form_trigger(label, FormSpec[ContextT](label, (field,)), key="search", on_submit=self._search)
 
     async def _search(self, event: SubmitEvent[ContextT]) -> None:
         query = str(event.values.get("query") or "").strip()
@@ -211,10 +210,10 @@ class SearchPickerView[ItemT, ContextT = object]:
             if picker.replacing is not None:
                 if picker.replacing != identity:
                     continue
-                control = action(chrome.cancel, partial(self._swap, None), key=f"{picker.key}.cancel.{identity}")
+                control = action(chrome.cancel, partial(self._swap, None), key="cancel")
             elif picker.selection.minimum == picker.selection.maximum:
                 control = (
-                    action(chrome.edit, partial(self._swap, identity), key=f"{picker.key}.edit.{identity}")
+                    action(chrome.edit, partial(self._swap, identity), key="edit")
                     if picker.selection.maximum > 1 and len(picked) == picker.selection.maximum
                     else None
                 )
@@ -222,21 +221,21 @@ class SearchPickerView[ItemT, ContextT = object]:
                 control = action(
                     chrome.remove,
                     controls.remove(identity),
-                    key=f"{picker.key}.remove.{identity}",
+                    key="remove",
                     tone=Tone.DANGER,
                     available=len(picked) > picker.selection.minimum,
                 )
-            row = action_row(control, key=f"{picker.key}.picked-row.{identity}")
+            row = action_row(control)
             description = picker.description(item) if picker.description is not None else None
             nodes.append(
-                stack(
+                scope(
+                    identity,
                     paragraph(picker.label(item)),
                     note(description) if description else None,
                     row.optional() if control is not None and not control.available else row,
-                    key=f"{picker.key}.picked.{identity}",
                 ).unbreakable()
             )
-        return (paginated(*nodes, key=f"{picker.key}.picked"),) if len(nodes) > 1 else tuple(nodes)
+        return (paginated(*nodes),) if len(nodes) > 1 else tuple(nodes)
 
     def results(self) -> tuple[ChildLike[RenderTarget, ContextT], ...]:
         """The loaded batch as a pick menu, then its page navigation."""
@@ -254,7 +253,7 @@ class SearchPickerView[ItemT, ContextT = object]:
         menu = (
             choices(
                 *entries,
-                key=f"{picker.key}.results",
+                key="results",
                 on_change=controls.add if picker.replacing is None else controls.replace(picker.replacing),
                 minimum=1,
                 maximum=min(len(entries), max(1, picker.selection.maximum - len(picker.picked))),
@@ -290,7 +289,7 @@ def _beside_steps(base: NavFactory, search: FormTrigger[Any], context: Navigatio
     nodes = context.render(base)
     if nodes and isinstance(steps := nodes[0], Actions):
         return (replace(steps, items=(*steps.items, search)), *nodes[1:])
-    return (*nodes, Actions((search,), key=f"{search.key}-row"))
+    return (*nodes, Actions((search,), key=None))
 
 
 __all__ = ["SearchPickHandler", "SearchPicker", "SearchPickerLayout", "SearchPickerView", "SearchProvider"]

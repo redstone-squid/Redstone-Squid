@@ -16,6 +16,7 @@ from squid_ui.ext.slack import scene as slack_scene
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.scene import SlackMessage
 from squid_ui.ext.slack.surfaces import MessageSurface
+from squid_ui.paths import Wrapped
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -88,7 +89,7 @@ def test_nested_budgets_check_each_scope_and_each_axis() -> None:
     assert set(result.violations) == {
         CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 7, 6),
         CapacityExceeded(OccurrenceId(("root",)), Axis.COMPONENTS, 2, 1),
-        CapacityExceeded(OccurrenceId(("root", "layout", "@wrapped:inner")), Axis.DISPLAY_TEXT, 3, 2),
+        CapacityExceeded(OccurrenceId(("root", "layout", Wrapped("inner"))), Axis.DISPLAY_TEXT, 3, 2),
     }
 
 
@@ -105,7 +106,7 @@ def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them(
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 6
     assert result.violations == (
-        CapacityExceeded(OccurrenceId(("root", "layout", "@wrapped:inside")), Axis.ATTACHMENTS, 1, 0),
+        CapacityExceeded(OccurrenceId(("root", "layout", Wrapped("inside"))), Axis.ATTACHMENTS, 1, 0),
     )
 
 

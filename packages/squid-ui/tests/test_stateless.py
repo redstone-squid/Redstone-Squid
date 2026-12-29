@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import override
 
 import squid_ui as ui
+from squid_ui.paths import ROOT
 from squid_ui.runtime import ComponentRuntime
 
 
@@ -38,7 +39,7 @@ def test_inline_layout_shares_context_and_subscriptions() -> None:
 
     def display(expected: str) -> None:
         candidate = runtime.prepare(reuse_committed=True)
-        assert candidate.tree.components == {"$": screen}
+        assert candidate.tree.components == {ROOT: screen}
         assert candidate.tree.nodes == (ui.stack(ui.paragraph(expected)),)
         runtime.commit(candidate)
 

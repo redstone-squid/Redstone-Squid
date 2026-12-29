@@ -13,6 +13,7 @@ from squid_ui.ext.discord.planning.realizations import (
     ThumbnailRealization,
 )
 from squid_ui.native import NativeValue
+from squid_ui.paths import Position
 from squid_ui.planning.composition import (
     CandidateViolation,
     CapacityExceeded,
@@ -69,7 +70,7 @@ def select_violations(
             errors.append(ConstraintViolation(occurrence, "Discord conversation family"))
         return tuple(errors)
     for index, option in enumerate(node.options):
-        identity = OccurrenceId((*occurrence.path, "@option", str(index)))
+        identity = OccurrenceId((*occurrence.path, Position("option", index)))
         errors.extend(
             LocalCapacityExceeded(identity, *issue)
             for issue in component.option_overflows(option.label, option.value, option.description)

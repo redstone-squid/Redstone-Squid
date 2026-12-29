@@ -53,6 +53,7 @@ from squid_ui.interactions.guards import Guard
 from squid_ui.interactions.history import HistoryControls
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
+from squid_ui.paths import Key
 from squid_ui.planning.interaction_handlers import PickScalePoint
 from squid_ui.refs import Ref
 from squid_ui.routing import RouteRef
@@ -65,7 +66,7 @@ def form_trigger[ContextT](
     label: TextLike,
     spec: FormLike[ContextT],
     *,
-    key: str = "",
+    key: Key | None = None,
     on_submit: CommandLike[SubmitEvent[ContextT]] | None = None,
     mode: ActionMode | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
@@ -107,7 +108,7 @@ def action[ContextT = object](
     label: TextLike,
     destination: CommandLike[PressEvent[ContextT]],
     *,
-    key: str = "",
+    key: Key | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -126,7 +127,7 @@ def action(
     label: TextLike,
     destination: RouteRef,
     *,
-    key: str = "",
+    key: Key | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -140,7 +141,7 @@ def action[ContextT = object](
     label: TextLike,
     destination: CommandLike[PressEvent[ContextT]] | RouteRef,
     *,
-    key: str = "",
+    key: Key | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -220,7 +221,7 @@ def history_actions[ContextT = object](
 def toggle[ContextT = object](
     label: TextLike,
     *,
-    key: str = "",
+    key: Key | None = None,
     on: bool = False,
     on_change: CommandLike[ToggleEvent[ContextT]],
     on_label: TextLike | None = None,
@@ -250,7 +251,7 @@ def toggle[ContextT = object](
 def download(
     source: FileInput,
     *,
-    key: str = "",
+    key: Key | None = None,
     label: TextLike | None = None,
     filename: str | None = None,
     media_type: str | None = None,
@@ -275,7 +276,7 @@ def link(
     label: TextLike,
     url: str,
     *,
-    key: str = "",
+    key: Key | None = None,
     emphasis: Emphasis = Emphasis.NORMAL,
     emoji: EmojiLike | None = None,
     ref: Ref | None = None,
@@ -287,7 +288,7 @@ def link(
 
 def action_row[ContextT = object](
     *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
-    key: str | None = None,
+    key: Key | None = None,
     ref: Ref | None = None,
 ) -> ActionRow[ContextT]:
     """Show controls side by side, such as Save and Cancel.
@@ -308,7 +309,7 @@ def action_group[ContextT](
 
 def actions[ContextT](
     *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
-    key: str = "",
+    key: Key | None = None,
     overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
     flexibility: Flexibility = Flexibility.NORMAL,
     more: Iterable[
@@ -371,7 +372,7 @@ def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> 
 
 def choices[ContextT = object](
     *entries: Conditional[Choice] | Conditional[ChoiceRow],
-    key: str = "",
+    key: Key | None = None,
     selection: tuple[str, ...] | None = None,
     on_change: CommandLike[ChoiceEvent[ContextT]] | RouteRef,
     minimum: int = 1,
@@ -428,7 +429,7 @@ def entity_choice(
 
 def entity_picker[ContextT = object](
     *entries: Conditional[EntityChoice],
-    key: str = "",
+    key: Key | None = None,
     entity_type: EntityType,
     selection: tuple[EntityRef, ...] = (),
     on_change: CommandLike[EntityEvent[ContextT]],
@@ -457,7 +458,7 @@ def entity_picker[ContextT = object](
 
 def rating[ContextT = object](
     *,
-    key: str = "",
+    key: Key | None = None,
     maximum: int = 5,
     value: int | None = None,
     on_change: CommandLike[ScaleEvent[ContextT]],
@@ -502,7 +503,7 @@ def nav_option(label: TextLike, *, key: str, available: bool = True) -> NavOptio
 
 def navigation[ContextT = object](
     *entries: Conditional[NavOption],
-    key: str = "",
+    key: Key | None = None,
     current: str | None = None,
     on_change: CommandLike[NavigateEvent[ContextT]] | None = None,
     display: NavigationDisplay = NavigationDisplay.AUTO,

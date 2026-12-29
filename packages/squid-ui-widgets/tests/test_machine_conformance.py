@@ -83,7 +83,7 @@ MACHINES: tuple[tuple[str, MachineFactory], ...] = (
 machine = pytest.mark.parametrize("build", [build for _name, build in MACHINES], ids=[name for name, _ in MACHINES])
 
 
-def _control_keys(nodes: tuple[object, ...]) -> list[str]:
+def _control_keys(nodes: tuple[object, ...]) -> list[str | None]:
     return [node.key for node in engine.walk(nodes) if isinstance(node, KEYED_CONTROLS)]
 
 
@@ -96,4 +96,4 @@ def test_each_shell_renders_nonempty_nodes_with_unique_control_keys(build: Machi
 
         duplicates = {key for key in keys if keys.count(key) > 1}
 
-        assert not duplicates, f"{sorted(duplicates)} appear more than once in one render"
+        assert not duplicates, f"{duplicates} appear more than once in one render"

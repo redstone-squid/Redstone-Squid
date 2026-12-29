@@ -51,7 +51,7 @@ class DecisionControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = ob
         return self._driver.action(
             option.label,
             f"choose:{key}",
-            key=f"{self.key}.{key}",
+            key=key,
             tone=option.tone,
             emphasis=option.emphasis,
             available=self.selected is None,
@@ -160,7 +160,6 @@ class Decision[RenderTargetT: RenderTarget = RenderTarget, ContextT = object]:
             *decision.prompt,
             build_actions(
                 *(decision.choose(key) for key in decision.options),
-                key=f"{self.key}.options",
                 overflow=ControlOverflow.WRAP,
             ),
         )

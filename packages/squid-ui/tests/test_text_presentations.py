@@ -10,6 +10,7 @@ from squid_i18n import tree
 from squid_ui.authoring.presentations import alternative, alternatives, equivalent, losses, present_text, ref, shorten
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import Position
 from squid_ui.planning.semantic_correspondence import check_alternative
 from squid_ui.planning.text_presentations import ResolvedText, resolve_presentation_text
 
@@ -23,7 +24,7 @@ def test_combined_text_checks_each_shortening_separately() -> None:
     result = resolve_presentation_text(checked, ref("summary"), localization=NEUTRAL)
     assert isinstance(result, ResolvedText)
     assert "".join(tree.plain(node) for node in result.nodes) == "Six / Java"
-    assert result.fragments[0].source == ref("@stack-0", "size")
+    assert result.fragments[0].source == ref(Position("stack", 0), "size")
     assert (result.fragments[0].source_start, result.fragments[0].source_end) == (0, 3)
     assert result.fragments[0].removed_chars == 12
     assert result.fragments[2].removed_chars == 0

@@ -5,6 +5,7 @@ from dataclasses import Field, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from squid_ui.content.text import TextLike
+from squid_ui.paths import Path
 from squid_ui.target_types import Renderable
 
 if TYPE_CHECKING:
@@ -40,9 +41,7 @@ class NativeSemantics(Protocol):
 
     def alternatives(self, value: NativeValue) -> Alternatives[Any, Any] | None: ...
 
-    def index(
-        self, value: NativeValue, index: SemanticIndexer[Any, Any], path: tuple[str, ...], parent: Any
-    ) -> None: ...
+    def index(self, value: NativeValue, index: SemanticIndexer[Any, Any], path: Path, parent: Any) -> None: ...
 
     def offers[R](self, value: NativeValue, scope: OfferScope[R]) -> Offers[R]: ...
 
@@ -54,8 +53,6 @@ class NativeSemantics(Protocol):
         *,
         disabled_controls: bool = True,
     ) -> CandidateComposition[R, Realization]: ...
-
-    def namespace(self, value: NativeValue, prefix: str) -> NativeValue: ...
 
     def same_allocation(self, left: NativeValue, right: NativeValue, comparison: AllocationComparison) -> bool: ...
 

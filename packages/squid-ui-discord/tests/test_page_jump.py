@@ -38,7 +38,7 @@ class JumpPages(ui.Component[DiscordTarget]):
         )
 
 
-async def open_jump(root: MessageRoot, key: str = "__cursor_seek.entries.jump") -> discord.ui.Modal:
+async def open_jump(root: MessageRoot, key: str = "entries.jump") -> discord.ui.Modal:
     interaction = interaction_harness(components_v2=root.target != DISCORD_V1_DPY27)
     await root.dispatch(key, interaction)
     return interaction.response.send_modal.await_args.args[0]

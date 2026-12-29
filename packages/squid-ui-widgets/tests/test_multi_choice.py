@@ -23,9 +23,9 @@ async def test_window_merge_preserves_staging_from_other_pages() -> None:
     ).build_component()
     harness = wt.driving(panel)
 
-    await harness.choose("roles.members.select", "member-0", "member-1")
-    await harness.press("roles.members.next")
-    await harness.choose("roles.members.select", "member-25", "member-26")
+    await harness.choose("select", "member-0", "member-1")
+    await harness.press("next")
+    await harness.choose("select", "member-25", "member-26")
 
     assert harness.state.staged == ("member-0", "member-1", "member-25", "member-26")
 
@@ -57,13 +57,13 @@ def test_cardinality_violation_blocks_apply_and_reduces_other_window_capacity() 
     )
     invalid = widgets.MultiChoiceState(("left-0", "left-1", "right-0", "right-1"))
     component = pattern.build_component(initial=invalid)
-    apply = query(engine.render_index(component), select(Action).key("choices.apply")).one().node
+    apply = query(engine.render_index(component), select(Action).key("apply")).one().node
     assert not apply.available
     assert _english(pattern.errors(invalid)) == ("Select no more than 3 options.",)
 
     staged_elsewhere = widgets.MultiChoiceState(("right-0", "right-1"))
     tree = engine.render_index(pattern.build_component(initial=staged_elsewhere))
-    left = query(tree, select(Choices).key("choices.left.select")).one().node
+    left = query(tree, select(Choices).key("select")).all()[0].node
     assert left.maximum == 1
 
 
@@ -80,12 +80,12 @@ async def test_apply_commits_and_dispatches_exactly_once() -> None:
     ).build_component(on_commit=applied)
     harness = wt.driving(panel)
 
-    await harness.choose("choices.roles.select", "role-1")
-    await harness.press("choices.apply")
+    await harness.choose("select", "role-1")
+    await harness.press("apply")
 
     assert harness.state.committed == ("role-1",)
     assert commits == [("role-1",)], "applying twice would append a second entry"
-    assert not harness.control("choices.apply").available, "nothing left to apply"
+    assert not harness.control("apply").available, "nothing left to apply"
 
 
 def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection() -> None:
@@ -110,7 +110,7 @@ def test_router_shell_encodes_page_and_apply_state_and_uses_input_for_selection(
     staged = widgets.MultiChoiceState(("role-0",), (), ())
     routes.clear()
     rendered = widgets.RouteDriver(route).render(pattern, staged)
-    assert query(index_tree(rendered), 'Action[key="choices.apply"]').exists()
+    assert query(index_tree(rendered), 'Action[key="apply"]').exists()
     apply = next(request for request in routes if request.action == "apply")
     assert apply == widgets.TransitionRoute("apply", widgets.MultiChoiceState(("role-0",), ("role-0",), ()), "next")
 

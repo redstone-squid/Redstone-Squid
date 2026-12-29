@@ -61,7 +61,7 @@ class OptionWindow[ItemT: _Keyed = Choice]:
     def matches(self, scope: WindowSelection) -> bool:
         return self.page == scope.page and self.revision == scope.revision
 
-    def navigation(self, controls: MachineControls, key: str, *, previous: str, next: str) -> tuple[LayoutNode, ...]:
+    def navigation(self, controls: MachineControls, *, previous: str, next: str) -> tuple[LayoutNode, ...]:
         """Render the resolved page's footer and driver-bound movement controls."""
         if self.pages == 1:
             return ()
@@ -71,18 +71,17 @@ class OptionWindow[ItemT: _Keyed = Choice]:
                 controls.action(
                     controls.chrome.previous,
                     previous,
-                    key=f"{key}.previous",
+                    key="previous",
                     available=self.page > 0,
                     navigation=True,
                 ),
                 controls.action(
                     controls.chrome.next,
                     next,
-                    key=f"{key}.next",
+                    key="next",
                     available=self.page < self.pages - 1,
                     navigation=True,
                 ),
-                key=f"{key}.pager",
                 overflow="menu",
             ),
         )

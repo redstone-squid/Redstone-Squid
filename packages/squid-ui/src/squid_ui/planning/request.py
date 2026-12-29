@@ -11,6 +11,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.paths import ComponentPath
 from squid_ui.planning.allocation_policy import RegionPolicy
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, TargetRules
 from squid_ui.planning.identity import FingerprintCache
@@ -169,7 +170,7 @@ class PlanRequest[BodyT: scene.Body, RenderTargetT, AdapterT]:
     presentation: PresentationState = field(init=False, compare=False, repr=False)
     """`session`, or the empty state standing in for it -- resolved once, so that a request
     without a session still has one stable presentation identity for exact replay."""
-    scopes: Mapping[str, PlacementScope] = field(init=False, compare=False, repr=False)
+    scopes: Mapping[ComponentPath, PlacementScope] = field(init=False, compare=False, repr=False)
     mounted: bool = field(init=False, compare=False, repr=False)
     """`mount` resolved. A mounted view gets the dialect's default navigation, always publishes
     session updates, and adapts its forms to fit; a one-off composition does none of these."""

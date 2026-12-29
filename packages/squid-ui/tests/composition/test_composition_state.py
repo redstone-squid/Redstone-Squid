@@ -107,7 +107,7 @@ def test_changed_callback_rebuilds_bindings_in_a_retained_owner() -> None:
         composition=OPTIONS,
     )
     assert retained_allocation(changed) is not retained_allocation(old)
-    binding = changed.bindings["__cursor_next.$/r"]
+    binding = changed.bindings["$/r.next"]
     assert isinstance(binding.handler, TurnPage)
     assert isinstance(binding.handler.commit.owner, Controlled)
     assert binding.handler.commit.owner.on_change is second

@@ -4,31 +4,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import cast
 
-from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.semantic import (
-    Action,
-    ActionRow,
-    Actions,
-    AnyLayoutNode,
-    Choices,
-    Contextual,
-    Details,
-    Download,
-    EntityPicker,
-    FormTrigger,
-    Items,
-    LayoutNode,
-    Link,
-    List,
-    Media,
-    Navigation,
-    Paginated,
-    PreparedSlot,
-    Table,
-    Toggle,
-)
+from squid_ui.authoring.semantic import LayoutNode
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.native import NativeValue
 from squid_ui.target_types import Structure
 
 type LayoutTransform[RenderTargetT, ContextT = object] = Callable[
@@ -86,62 +63,3 @@ def map_layout_children[RenderTargetT, ContextT = object](
         if any(new is not old for new, old in zip(rebuilt, records, strict=True)):
             updates[field] = tuple(rebuilt)
     return cast(LayoutNode[RenderTargetT, ContextT], replace(node, **updates)) if updates else node  # type: ignore[arg-type]
-
-
-# Nodes whose key identifies interaction or remembered state, so two embedded copies must not share it.
-SCOPED_KEYS = (
-    Contextual,
-    Details,
-    Items,
-    Paginated,
-    Paged,
-    List,
-    Choices,
-    EntityPicker,
-    Navigation,
-    Table,
-    Media,
-    FormTrigger,
-    Toggle,
-    Download,
-)
-
-type Control = Action | Link | Toggle | FormTrigger
-
-
-def namespace_keys[RenderTargetT, ContextT = object](
-    nodes: Sequence[LayoutNode[RenderTargetT, ContextT]], prefix: str
-) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
-    """Scope the interaction keys of an embedded subtree under ``prefix``.
-
-    Inserting a sibling component then cannot change the identity of any existing control.
-    A `PreparedSlot` already carries its placement's keys and is left alone.
-    """
-
-    def scoped(key: str | None) -> str:
-        # A missing key is filled in later, from the scope around it.
-        return f"{prefix}.{key}" if key else ""
-
-    def control(item: Control) -> Control:
-        return replace(item, key=scoped(item.key))
-
-    def rewrite(node: AnyLayoutNode, _path: str = "") -> tuple[AnyLayoutNode]:
-        if isinstance(node, PreparedSlot):
-            return (node,)
-        if isinstance(node, NativeValue):
-            node = cast(AnyLayoutNode, node.semantics.namespace(node, prefix))
-        match node:
-            case ActionRow(controls=controls, key=key):
-                node = replace(
-                    node,
-                    key=scoped(key),
-                    controls=tuple(control(item) for item in controls),
-                )
-            case Actions(items=items, key=key):
-                node = replace(node, key=scoped(key), items=tuple(control(item) for item in items))
-            case _ if isinstance(node, SCOPED_KEYS):
-                node = replace(node, key=scoped(node.key))
-        return (map_layout_children(node, "$", rewrite),)
-
-    # `rewrite` works over the erased union: it only rekeys, so the caller's target survives.
-    return cast(tuple[LayoutNode[RenderTargetT, ContextT], ...], tuple(rewrite(node)[0] for node in nodes))

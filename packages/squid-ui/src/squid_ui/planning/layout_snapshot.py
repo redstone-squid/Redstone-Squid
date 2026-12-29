@@ -31,6 +31,7 @@ from squid_ui.layout import (
     partial_lookup,
 )
 from squid_ui.pages import PagePosition
+from squid_ui.paths import sort_key
 from squid_ui.planning.allocation import PageFamily
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -197,7 +198,11 @@ class FamilyLayout:
             contract = self.family.regions[identity].contract
             navigation = None
             if identity in selected:
-                route = None if self.context.mounted else "composition.page." + content_fingerprint(identity.path)[:24]
+                route = (
+                    None
+                    if self.context.mounted
+                    else "composition.page." + content_fingerprint(sort_key(identity.path))[:24]
+                )
                 navigation = materialized_navigation(
                     contract.cursor_key or contract.key,
                     PagePosition(page=selected[identity]),

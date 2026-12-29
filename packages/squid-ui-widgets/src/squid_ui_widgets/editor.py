@@ -573,21 +573,20 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         section_key = MachineKeySegment(key)
         if self.state.editing is not None or section_key not in self.machine._sections:
             raise KeyError(key)
-        control_key = f"{self.machine.key}.edit.{key}"
         section = self.machine._sections[section_key]
         if section.form is not None:
             form = section.prefilled_form(self.values[section_key])
             action = keyed_action("submit", section_key)
-            return self._driver.form(form, action, key=control_key, label=self._driver.chrome.edit)
+            return self._driver.form(form, action, key=key, label=self._driver.chrome.edit)
         return self._driver.action(
-            self._driver.chrome.edit, keyed_action("edit", section_key), key=control_key, navigation=True
+            self._driver.chrome.edit, keyed_action("edit", section_key), key=key, navigation=True
         )
 
     def back(self) -> Action[ContextT] | None:
         """Return to the overview when a nested section is open."""
         if self.state.editing is None:
             return None
-        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
+        return self._driver.action(self._driver.chrome.back, "back", key="back", navigation=True)
 
     def save(self) -> Action[ContextT] | None:
         """Offer Save for an explicit, dirty overview. Issues disable the action."""
@@ -598,7 +597,7 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             return self._driver.action(
                 self.machine.commit_label or self._driver.chrome.save,
                 "save",
-                key=f"{self.machine.key}.save",
+                key="save",
                 available=available,
             )
 
@@ -620,12 +619,10 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             slot = editor._slot(self.state, section.key)
             assert section.machine is not None and slot is not None
             nested = Document.of(
-                ScopedDriver(section.machine, self._driver, parent_key=editor.key, scope=section.key).render(
-                    section.state_of(slot)
-                )
+                ScopedDriver(section.machine, self._driver, scope=section.key).render(section.state_of(slot))
             )
             if footer is None:
-                footer = build_actions(self.back(), key=f"{editor.key}.workspace", overflow=ControlOverflow.WRAP)
+                footer = build_actions(self.back(), overflow=ControlOverflow.WRAP)
             issues = section.issues(section.state_of(slot)) if section.issues is not None else ()
             workspace = stack(
                 heading(editor.title),
@@ -645,20 +642,18 @@ class EditorControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             stack(
                 heading(section.label, level=3),
                 paragraph(section.summary(self.values[section.key])),
-                build_actions(self.edit(section.key), key=f"{editor.key}.section.{section.key}", overflow="menu"),
+                build_actions(self.edit(section.key), overflow="menu"),
             ).unbreakable()
             for section in editor.sections
         ]
         if footer is None and (save := self.save()) is not None:
-            footer = build_actions(save, key=f"{editor.key}.commit", overflow=ControlOverflow.WRAP)
+            footer = build_actions(save, overflow=ControlOverflow.WRAP)
         return stack(
             heading(editor.title),
             *preview,
             section_nodes[0]
             if len(section_nodes) == 1
-            else self._driver.paged(
-                paginated(*section_nodes, key=f"{editor.key}.sections"), "page", page=self.state.page
-            ),
+            else self._driver.paged(paginated(*section_nodes), "page", page=self.state.page),
             status(self._driver.chrome.unsaved, tone=Tone.INFO) if self.dirty_sections else None,
             *(self._error(label, issue) for label, issue in self._problems),
             footer,

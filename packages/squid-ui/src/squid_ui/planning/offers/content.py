@@ -21,6 +21,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.native import NativeTraits, NativeValue
 from squid_ui.pages import Continuation
+from squid_ui.paths import Position, encode
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     FragmentContract,
@@ -87,7 +88,7 @@ def _fallback_content_offers[RenderTargetT](
         occurrence.origin.references(primary) if occurrence.origin is not None else occurrence.graph.atoms(primary)
     )
     context.work.consume(len(sources) + len(refs))
-    effects = tuple(Replacement(source) for source in sorted(sources or {primary}, key=lambda ref: ref.keys))
+    effects = tuple(Replacement(source) for source in sorted(sources or {primary}, key=SemanticRef.order))
     return tuple(
         RealizationOffer[RenderTargetT, Realization](
             occurrence,
@@ -128,7 +129,7 @@ def _optional_content_offers[RenderTargetT](
         palette=context.palette,
         enclosing=occurrence.enclosing,
     )
-    sources = sorted(occurrence.sources, key=lambda source: source.keys)
+    sources = sorted(occurrence.sources, key=SemanticRef.order)
     context.work.consume(len(sources))
     return (
         RealizationOffer[RenderTargetT, Realization](
@@ -152,15 +153,17 @@ def _alternatives_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     choices: list[RealizationOffer[RenderTargetT, Realization]] = []
+    place = occurrence.graph.units[occurrence.reference].place
+    within = replace(place, path=(*place.path, Position("presentation")))
     for choice in value.choices:
         context.work.consume()
         if not choice.requires <= context.capabilities:
             continue
-        checked = check_alternative(value, choice, consume=context.work.consume)
+        checked = check_alternative(value, choice, within=within, consume=context.work.consume)
         origin = SourceScope(checked, occurrence.reference, occurrence.origin)
         root = next(ref for ref, unit in checked.presentation.units.items() if unit.parent is None)
         child = SemanticOccurrence(
-            OccurrenceId((*occurrence.identity.path, "@presentation")),
+            OccurrenceId((*occurrence.identity.path, Position("presentation"))),
             checked.presentation,
             root,
             occurrence.placement,
@@ -171,9 +174,7 @@ def _alternatives_offers[RenderTargetT](
         effects = tuple(
             replace(effect, source=source)
             for effect in choice.fidelity.effects
-            for source in sorted(
-                origin.source_references(checked.source.resolve(effect.source)), key=lambda ref: ref.keys
-            )
+            for source in sorted(origin.source_references(checked.source.resolve(effect.source)), key=SemanticRef.order)
         )
         choices.append(
             RealizationOffer[RenderTargetT, Realization](
@@ -305,6 +306,7 @@ def _fixed_group_offers[RenderTargetT](
                 region=replace(
                     complete.region,
                     chrome=pagination_chrome(
+                        cursor_key(occurrence),
                         occurrence,
                         context,
                         scope.policy.disabled_controls,
@@ -337,15 +339,16 @@ def _list_offers[RenderTargetT](
     )
     payload, fragments, required = _list_sequence(scope, value, items, fixed=fixed)
     contract = RegionContract(
-        value.key,
+        cursor_key(occurrence),
         pagination_chrome(
+            cursor_key(occurrence),
             occurrence,
             scope.context,
             scope.policy.disabled_controls,
             continuation=value.page.controls if isinstance(value.page, Continuation) else None,
         ),
         owner=value.page,
-        cursor_key=f"{value.key}.{value.page.revision}"
+        cursor_key=f"{cursor_key(occurrence)}.{value.page.revision}"
         if isinstance(value.page, Continuation)
         else cursor_key(occurrence),
         required_ends=required,
@@ -842,8 +845,9 @@ def container_offers[RenderTargetT](
     region = None
     if isinstance(value, sem.Paginated | adaptations.Paged):
         region = RegionContract(
-            value.key,
+            cursor_key(occurrence),
             pagination_chrome(
+                cursor_key(occurrence),
                 occurrence,
                 scope.context,
                 scope.policy.disabled_controls,
@@ -855,7 +859,9 @@ def container_offers[RenderTargetT](
             value.min_fill if isinstance(value, adaptations.Paged) else 0,
             value.widows if isinstance(value, adaptations.Paged) else 1,
             value.page,
-            f"{value.key}.{value.page.revision}" if isinstance(value.page, Continuation) else cursor_key(occurrence),
+            f"{cursor_key(occurrence)}.{value.page.revision}"
+            if isinstance(value.page, Continuation)
+            else cursor_key(occurrence),
             per=value.page_size,
         )
     container = RealizationOffer[RenderTargetT, Realization](
@@ -895,8 +901,8 @@ def container_offers[RenderTargetT](
         return tuple(spilled_fields)
     if isinstance(value, sem.Actions) and value.overflow != sem.ControlOverflow.WRAP:
         presses = tuple(
-            (item, press)
-            for item in value.items
+            (ref, item, press)
+            for ref, item in zip(occurrence.graph.children.get(occurrence.reference, ()), value.items, strict=True)
             if isinstance(item, sem.Action)
             and isinstance(press := item.destination, sem.Press)
             and item.available
@@ -906,17 +912,20 @@ def container_offers[RenderTargetT](
                 else item.emphasis != sem.Emphasis.STRONG and item.tone.base in (sem.Tone.NEUTRAL, sem.Tone.INFO)
             )
         )
-        eligible = tuple(item for item, _ in presses)
+        eligible = tuple(item for _, item, _ in presses)
         if eligible and (len(eligible) > 1 or value.overflow == sem.ControlOverflow.MENU_FIRST):
             key = grouped_control_key(occurrence)
-            routes = {item.key: action_binding(item.key, item.label, press) for item, press in presses}
+            routes = {
+                encode(ref.keys[-1]): action_binding(encode(ref.keys[-1]), item.label, press)
+                for ref, item, press in presses
+            }
             options = tuple(
                 controls.Option(
                     "".join(tree.plain(node) for node in Text(item.label).document(context.localization).nodes),
-                    item.key,
+                    encode(ref.keys[-1]),
                     emoji=item.emoji,
                 )
-                for item in eligible
+                for ref, item, _ in presses
             )
             grouped = RealizationOffer[RenderTargetT, Realization](
                 occurrence,
@@ -934,7 +943,9 @@ def container_offers[RenderTargetT](
                 pager = cursor_key(occurrence)
                 contract = RegionContract(
                     pager,
-                    pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
+                    pagination_chrome(
+                        pager, occurrence, scope.context, scope.policy.disabled_controls, default_controls=True
+                    ),
                     cursor_key=pager,
                 )
                 container = replace(container, region=contract)
@@ -967,7 +978,7 @@ def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Ta
     prefix = occurrence.reference.keys
     columns = tuple(
         ReferencedText(
-            SemanticRef((*prefix, "columns", column.key or f"@{i}")),
+            SemanticRef((*prefix, "columns", Position("column", i) if column.key is None else column.key)),
             column.heading.document(context.localization).nodes,
         )
         for i, column in enumerate(value.columns.columns)
@@ -975,7 +986,7 @@ def _table_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Ta
     rows: list[TableRecord] = []
     for i, row in enumerate(value.rows):
         context.work.consume(1 + len(row.cells))
-        row_ref = SemanticRef((*prefix, "rows", row.key or f"@{i}"))
+        row_ref = SemanticRef((*prefix, "rows", Position("row", i) if row.key is None else row.key))
         cells = tuple(
             ReferencedText(
                 SemanticRef((*row_ref.keys, column.reference.keys[-1])),

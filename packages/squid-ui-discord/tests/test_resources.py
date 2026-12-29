@@ -8,7 +8,7 @@ from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V2_DPY27, testing
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.limits import LIMITS, Axis, DiscordAxis
-from squid_ui.ext.discord.primitives import Panel, Text, Variant, Variants
+from squid_ui.ext.discord.primitives import VARIANT, Panel, Text, Variant, Variants
 from squid_ui.planning import plan
 from squid_ui.planning.resources import ResourceCost
 
@@ -91,7 +91,7 @@ class TestParetoSearch:
         """
         wide = Variants(
             tuple(
-                Variant((node,), correspondence=(corresponds("@content", "source"),))
+                Variant((node,), correspondence=(corresponds(VARIANT, "source"),))
                 for node in (Panel(tuple(Text(f"w{index}") for index in range(20))), Text("w"))
             ),
             content=paragraph("Wide fixture", key="source"),

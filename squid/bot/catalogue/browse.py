@@ -1192,7 +1192,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     controls.chrome.back,
                     partial(self._back, controls),
-                    key=f"{controls.key}.back",
+                    key="back",
                     mode=ui.NAVIGATION_MODE,
                 ),
             ),

@@ -13,6 +13,7 @@ from typing import ClassVar, Literal
 from squid_ui.authoring.adaptations import Adaptable
 from squid_ui.content.text import Text, TextLike
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import Key, Path, Step, sort_key
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
 
@@ -20,20 +21,23 @@ from squid_ui.target_types import Renderable, RenderTarget, Structure
 class SemanticRef:
     """A path through semantic keys, relative to an alternatives group's content."""
 
-    keys: tuple[str, ...]
+    keys: Path
 
     def __post_init__(self) -> None:
-        if not self.keys or any(not key for key in self.keys):
+        if not self.keys or "" in self.keys:
             msg = "semantic references need nonempty keys"
             raise LayoutInvariantError(msg)
 
+    def order(self) -> tuple[str, ...]:
+        return sort_key(self.keys)
 
-def ref(*keys: str) -> SemanticRef:
+
+def ref(*keys: Step) -> SemanticRef:
     """Reference semantic keys relative to the shared content."""
     return SemanticRef(keys)
 
 
-def _ref(value: SemanticRef | str) -> SemanticRef:
+def _ref(value: SemanticRef | Step) -> SemanticRef:
     return value if isinstance(value, SemanticRef) else ref(value)
 
 
@@ -94,17 +98,17 @@ def equivalent() -> Fidelity:
     return Fidelity()
 
 
-def omit(source: SemanticRef | str) -> Omission:
+def omit(source: SemanticRef | Step) -> Omission:
     """Authorize omission of one source unit."""
     return Omission(_ref(source))
 
 
-def shorten(source: SemanticRef | str, *, max_chars: int, keep: Literal["head", "tail"] = "head") -> Shortening:
+def shorten(source: SemanticRef | Step, *, max_chars: int, keep: Literal["head", "tail"] = "head") -> Shortening:
     """Authorize retaining the head or tail of a source text."""
     return Shortening(_ref(source), max_chars, keep)
 
 
-def change_interaction(source: SemanticRef | str, *, attribute: str) -> InteractionChange:
+def change_interaction(source: SemanticRef | Step, *, attribute: str) -> InteractionChange:
     """Authorize a change to one interaction attribute."""
     return InteractionChange(_ref(source), attribute)
 
@@ -130,7 +134,7 @@ class Correspondence:
             raise LayoutInvariantError(msg)
 
 
-def corresponds(presentation: SemanticRef | str, *content: SemanticRef | str) -> Correspondence:
+def corresponds(presentation: SemanticRef | Step, *content: SemanticRef | Step) -> Correspondence:
     """Map a presentation unit to its source units."""
     if not content:
         msg = "a correspondence needs at least one source unit"
@@ -164,12 +168,12 @@ class Alternatives[RenderTargetT = RenderTarget, ContextT = object](Adaptable[Re
 
     content: Renderable[RenderTargetT, ContextT]
     choices: tuple[Alternative[RenderTargetT, ContextT], ...]
-    key: str
+    key: Step | None = None
     priority: int = field(default=0, kw_only=True)
 
     def __post_init__(self) -> None:
-        if not self.key or not self.choices:
-            msg = "alternatives need a group key and at least one candidate"
+        if not self.choices:
+            msg = "alternatives need at least one candidate"
             raise LayoutInvariantError(msg)
         keys = [choice.key for choice in self.choices]
         if len(set(keys)) != len(keys):
@@ -192,7 +196,7 @@ def alternative[RenderTargetT, ContextT](
 def alternatives[RenderTargetT, ContextT](
     *choices: Alternative[RenderTargetT, ContextT],
     content: Renderable[RenderTargetT, ContextT],
-    key: str,
+    key: Key | None = None,
 ) -> Alternatives[RenderTargetT, ContextT]:
     """Group presentations of the same semantic content."""
     return Alternatives(content, choices, key)

@@ -23,7 +23,7 @@ class Editor(Screen[None, object]):
         form = ui.forms.FormSpec("Rename", (ui.forms.TextField(key="name", label="Name"),))
         return ui.stack(
             ui.paragraph(f"{self.name}: {self.count}"),
-            ui.actions(ui.action("Add", self.add, key="editor.add"), key="editor.actions", overflow="menu"),
+            ui.actions(ui.action("Add", self.add, key="add"), key="actions", overflow="menu"),
             ui.choices(
                 ui.choice("Redstone", key="redstone"),
                 ui.choice("Slime", key="slime"),
@@ -148,7 +148,7 @@ async def test_visibility_tracks_delivered_controls_and_text_displays() -> None:
                 ui.paragraph("First line"),
                 ui.paragraph("Second line"),
                 ui.actions(
-                    ui.action("Add", self.add, key="editor.add", available=self.count == 0),
+                    ui.action("Add", self.add, key="add", available=self.count == 0),
                     key="actions",
                     overflow="menu",
                 ),
@@ -187,7 +187,7 @@ async def test_long_semantic_keys_survive_native_id_shortening() -> None:
     parent = Parent()
     async with sd.testing.stage(parent) as staged:
         control = staged.control("Add")
-        assert control.key == f"{namespace}.editor.add"
+        assert control.key == f"{namespace}.add"
         assert control.custom_id is not None and len(control.custom_id) <= 100
         await staged.press(control)
         assert staged.control("Add").custom_id != control.custom_id

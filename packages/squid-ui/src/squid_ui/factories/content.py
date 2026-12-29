@@ -30,6 +30,7 @@ from squid_ui.content.assets import FileInput, file
 from squid_ui.content.temporal import ZonedDateTime
 from squid_ui.factories._inputs import Conditional
 from squid_ui.palette import Role
+from squid_ui.paths import Key
 from squid_ui.refs import Ref
 
 
@@ -40,7 +41,7 @@ def heading(content: TextLike, *, level: int = 2, importance: Importance = Impor
 
 
 def paragraph(
-    content: TextLike, *, importance: Importance = Importance.NORMAL, key: str | None = None, ref: Ref | None = None
+    content: TextLike, *, importance: Importance = Importance.NORMAL, key: Key | None = None, ref: Ref | None = None
 ) -> Paragraph:
     """Show prose on its own line or block, such as a short build description."""
     content = Text(content)
@@ -135,7 +136,7 @@ def figure(
 def media_item(
     source: FileInput,
     *,
-    key: str = "",
+    key: Key | None = None,
     filename: str | None = None,
     media_type: str | None = None,
     description: TextLike | None = None,
@@ -151,7 +152,7 @@ def media_item(
 
 def media(
     *sources: Conditional[MediaItem | FileInput],
-    key: str = "",
+    key: Key | None = None,
     filename: str | None = None,
     media_type: str | None = None,
     description: TextLike | None = None,

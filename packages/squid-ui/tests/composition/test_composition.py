@@ -5,6 +5,7 @@ from typing import override
 import pytest
 
 import squid_ui as ui
+from squid_ui.paths import ROOT
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.testing import keys, texts
@@ -97,7 +98,7 @@ def test_a_new_instance_at_the_same_key_gets_its_own_state_and_lifecycle() -> No
     replacement = replacement_render.tree
     runtime.commit(replacement_render)
 
-    assert replacement.components["editor"] is new
+    assert replacement.components[ROOT.child("editor")] is new
     assert texts(replacement.nodes) == ["0"]
     assert old.events == ["mount", "unmount"]
     assert new.events == ["mount"]

@@ -76,7 +76,7 @@ def tally[ContextT = object](
         bars = stack(
             *(progress(option.count, label=option.label, maximum=resolved_total) for option in options)
         ).optional()
-    lines = bullets(*(bullet(option.line(chrome), key=option.key) for option in options), key=f"{key}.options")
+    lines = bullets(*(bullet(option.line(chrome), key=option.key) for option in options))
     if on_vote is None:
         return stack(turnout, bars, lines)
     selected = tuple(option.key for option in options if option.mine)

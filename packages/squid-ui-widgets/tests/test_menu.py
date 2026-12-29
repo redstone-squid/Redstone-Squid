@@ -39,7 +39,7 @@ async def test_navigation_only_offers_reachable_destinations() -> None:
     assert harness.texts() == ["Settings"]
     assert harness.labels() == ["Appearance", "Administration"]
 
-    await harness.press("settings.open.administration")
+    await harness.press("administration")
 
     assert harness.state == widgets.MenuState(("administration",))
     assert "screen: administration" in harness.texts()
@@ -49,12 +49,12 @@ async def test_navigation_only_offers_reachable_destinations() -> None:
 async def test_the_path_deepens_on_the_way_in_and_home_empties_it() -> None:
     harness = wt.mounted(_settings())
 
-    await harness.press("settings.open.administration")
-    await harness.press("settings.open.audit")
+    await harness.press("administration")
+    await harness.press("audit")
 
     assert harness.state == widgets.MenuState(("administration", "audit"))
 
-    await harness.press("settings.home")
+    await harness.press("home")
 
     assert harness.state == widgets.MenuState()
 
@@ -63,7 +63,7 @@ async def test_closing_finishes_the_shell() -> None:
     """Menu.build_component configures the driver to finish when Close is pressed."""
     harness = wt.driving(_settings(show_close=True).build_component())
 
-    await harness.press("settings.close")
+    await harness.press("close")
 
     assert harness.finished
 

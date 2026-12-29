@@ -153,7 +153,7 @@ class TestMountPagination:
         message_root = MessageRoot(TwoBrowsers(), access=Everyone(), timeout=None)
         commit_render(message_root)
 
-        await message_root.dispatch("__cursor_next.left", interaction_harness())
+        await message_root.dispatch("left.next", interaction_harness())
 
         assert {key: cursor.position.page for key, cursor in message_root.presentation.cursors.items()} == {
             "left": 1,

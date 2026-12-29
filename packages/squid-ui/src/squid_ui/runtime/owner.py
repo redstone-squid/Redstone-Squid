@@ -18,6 +18,7 @@ from squid_ui.authoring.semantic import Document
 from squid_ui.content.text import current_localization
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import ComponentPath
 from squid_ui.presentation_state import PresentationState, RevealsConsumed
 from squid_ui.profiling import NOOP_OPERATION, OperationRecorder
 from squid_ui.runtime.async_bindings import async_render_policy
@@ -162,12 +163,12 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         return self._context_view
 
     @property
-    def components(self) -> Mapping[str, AnyComponent]:
+    def components(self) -> Mapping[ComponentPath, AnyComponent]:
         """Live read-only placements in the committed tree, cleared by ``finish``."""
         return self._lifecycle.components
 
     @property
-    def visible_components(self) -> Mapping[str, AnyComponent]:
+    def visible_components(self) -> Mapping[ComponentPath, AnyComponent]:
         """Placements present in the last successfully delivered interface."""
         return self._lifecycle.visible
 
@@ -214,7 +215,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self,
         candidate: RenderCandidate[RenderTargetT],
         *,
-        visible: Iterable[str] | None = None,
+        visible: Iterable[ComponentPath] | None = None,
         document: Document[RenderTargetT] | None = None,
     ) -> ExceptionGroup[Exception] | None:
         """Adopt a delivered candidate's tree and return lifecycle errors to report after publication.
@@ -496,7 +497,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         tree: ComponentTree[RenderTargetT],
         *,
         rendered_revision: int,
-        visible: frozenset[str],
+        visible: frozenset[ComponentPath],
         document: Document[RenderTargetT] | None,
     ) -> None:
         """Reconcile lifecycle after the candidate has adopted its subscriptions."""

@@ -59,11 +59,11 @@ async def test_lookup_searches_picks_resolved_items_and_removes_them() -> None:
     lookup = _lookup((Entry("a", "Alpha"), Entry("b", "Beta")), commits)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await submit(lookup, "lookup.search", {"query": "a"})
+    await submit(lookup, "search", {"query": "a"})
 
     assert lookup.session is not None and lookup.session.snapshot is not None
     commit_render(message_root)
-    await message_root.dispatch("lookup.results", interaction_harness(), ["a"])
+    await message_root.dispatch("results", interaction_harness(), ["a"])
     assert lookup.picked == (Entry("a", "Alpha"),)
     assert commits == [(Entry("a", "Alpha"),)]
 
@@ -79,9 +79,9 @@ async def test_single_lookup_replaces_and_minimum_gates_removal() -> None:
     lookup = _lookup((first, Entry("b", "Beta")), commits, picked=(first,), minimum=1, maximum=1)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await submit(lookup, "lookup.search", {"query": "Beta"})
+    await submit(lookup, "search", {"query": "Beta"})
     commit_render(message_root)
-    await message_root.dispatch("lookup.results", interaction_harness(), ["b"])
+    await message_root.dispatch("results", interaction_harness(), ["b"])
 
     assert lookup.picked == (Entry("b", "Beta"),)
     assert commits == [(Entry("b", "Beta"),)]
@@ -95,16 +95,16 @@ async def test_lookup_picks_several_results_in_one_callback() -> None:
     lookup = _lookup(items, commits, maximum=3)
     message_root = MessageRoot(lookup, access=Everyone(), timeout=None)
 
-    await submit(lookup, "lookup.search", {"query": "a"})
+    await submit(lookup, "search", {"query": "a"})
     rendered = commit_render(message_root)
     assert query(rendered, select_node(discord.ui.Select)).one().node.max_values == 2
-    await message_root.dispatch("lookup.results", interaction_harness(), ["a", "b"])
+    await message_root.dispatch("results", interaction_harness(), ["a", "b"])
     assert commits == [items[:2]]
 
     commit_render(message_root)
     await press_label(message_root, "Next", interaction_harness())
     commit_render(message_root)
-    await message_root.dispatch("lookup.results", interaction_harness(), ["c"])
+    await message_root.dispatch("results", interaction_harness(), ["c"])
     assert commits == [items[:2], items]
 
 
@@ -168,12 +168,12 @@ async def test_lookup_drops_a_stale_query_completion() -> None:
         await lookup.session.operation
         new_settled.set()
 
-    await submit(lookup, "lookup.search", {"query": "old"})
+    await submit(lookup, "search", {"query": "old"})
     async with anyio.create_task_group() as tasks:
         assert lookup.session is not None and lookup.session.operation is not None
         tasks.start_soon(lookup.session.operation.resolve)
         await entered["old"].wait()
-        await submit(lookup, "lookup.search", {"query": "new"})
+        await submit(lookup, "search", {"query": "new"})
         tasks.start_soon(settle_new)
         await entered["new"].wait()
         release["new"].set()

@@ -13,6 +13,7 @@ from squid_ui.ext.discord.limits import ClassicLimits, V2Limits
 from squid_ui.ext.discord.planning.discord import classic_target, components_v2_target
 from squid_ui.ext.discord.target_types import DiscordAdapter
 from squid_ui.ext.slack.target_types import SlackAdapter
+from squid_ui.paths import Position
 from squid_ui.planning import CompositionOptions, OccurrenceId, plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.errors import CompositionInfeasibleError
@@ -60,7 +61,7 @@ def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, 
         ui.actions(ui.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
     )
     options = CompositionOptions(
-        automatic=True, selections={OccurrenceId(("root", "@fallbackcontent-0")): "fallback-1"}
+        automatic=True, selections={OccurrenceId(("root", Position("fallbackcontent", 0))): "fallback-1"}
     )
     session = PresentationState()
     full = plan(node, target=target, session=session)

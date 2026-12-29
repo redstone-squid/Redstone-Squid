@@ -15,6 +15,7 @@ from squid_reactivity.operations import OperationExecution
 from squid_reactivity.resources import AsyncBinding, PendingMode, abandon_superseded_loads
 from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode, Stack
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import ROOT, ComponentPath
 from squid_ui.profiling import NOOP_OPERATION, AttributeValue, OperationRecorder
 from squid_ui.resources import UIResource
 from squid_ui.runtime.definition import AnyComponent
@@ -114,11 +115,11 @@ async def load_until_renderable(
     """
     for pass_index in range(MAX_LOAD_PASSES):
         atomic, source = cached_atomic(), "cached"
-        placements: Mapping[str, AnyComponent] = {}
+        placements: Mapping[ComponentPath, AnyComponent] = {}
         if not atomic:
             # Deferral only applies below the root, so the root's own load runs here.
             if needs_load(root):
-                placements = {"$": root}
+                placements = {ROOT: root}
             else:
                 with profile.span("runtime_render", attributes={"pass": pass_index}):
                     tree = render()

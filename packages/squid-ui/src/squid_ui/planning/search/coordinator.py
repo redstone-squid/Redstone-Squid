@@ -15,6 +15,7 @@ from heapq import heappop, heappush
 from itertools import count
 
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError
+from squid_ui.paths import sort_key
 from squid_ui.planning.allocation import AllocationSnapshot, PageFamily
 from squid_ui.planning.allocation_frontier import AllocationFrontier
 from squid_ui.planning.allocation_policy import (
@@ -456,7 +457,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.context.work.target_evaluations - self.initial_evaluations,
             self.certifier.certified_combinations,
             tuple(self.violations),
-            tuple(sorted(self.unsupported, key=lambda identity: identity.path)),
+            tuple(sorted(self.unsupported, key=lambda identity: sort_key(identity.path))),
             self.unavoidable_overflow,
             self.text_flow_widths,
         )

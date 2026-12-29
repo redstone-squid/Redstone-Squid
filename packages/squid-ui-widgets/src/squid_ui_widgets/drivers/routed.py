@@ -8,11 +8,13 @@ from squid_ui.authoring.semantic import (
     Action,
     Choice,
     Choices,
+    Document,
     DocumentLike,
     Emphasis,
     LayoutNode,
     List,
     Paginated,
+    Scope,
     Tone,
 )
 from squid_ui.chrome import Chrome
@@ -59,7 +61,8 @@ class RouteDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT =
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render `state` with route-backed controls."""
         controls = _RoutedControls(machine, state, self.route, self.chrome, self.jump_route)
-        return machine.render(state, controls)
+        document = Document.of(machine.render(state, controls))
+        return replace(document, children=(Scope(document.children, key=machine.key),))
 
     def transition(
         self,

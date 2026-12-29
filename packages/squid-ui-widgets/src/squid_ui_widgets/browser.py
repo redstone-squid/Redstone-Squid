@@ -227,7 +227,6 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                     )
                     for key, item, label in zip(loaded.keys, items, labels, strict=True)
                 ),
-                key=f"{browser.key}.items",
                 ref=browser.rows,
                 page=controls.continuation(),
             ),
@@ -239,7 +238,7 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 choice(label, key=key, emoji=browser.emoji(item) if browser.emoji is not None else None)
                 for key, item, label in zip(loaded.keys, items, labels, strict=True)
             ),
-            key=f"{browser.key}.open",
+            key="open",
             on_change=ui.command(self.choose, mode=NAVIGATION_MODE),
             minimum=1,
             maximum=1,
@@ -269,19 +268,18 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         if not controls.item_steps():
             return ()
         previous, following = step_labels(controls.chrome, self.browser.chronology)
-        key = self.browser.key
         return (
             action(
                 previous,
                 self._step(controls.previous_item),
-                key=f"{key}.item-previous",
+                key="item-previous",
                 available=controls.can_step_back,
                 mode=NAVIGATION_MODE,
             ),
             action(
                 following,
                 self._step(controls.next_item),
-                key=f"{key}.item-next",
+                key="item-next",
                 available=controls.can_step_forward,
                 mode=NAVIGATION_MODE,
             ),
@@ -294,7 +292,7 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         return action(
             self.controls.chrome.back,
             partial(self.controls.back, refresh=self.browser.refresh_on_back),
-            key=f"{self.browser.key}.back",
+            key="back",
             mode=NAVIGATION_MODE,
         )
 
@@ -312,7 +310,6 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 build_actions(
                     *self.steps(),
                     self.back(),
-                    key=f"{self.browser.key}.detail-navigation",
                     overflow=ControlOverflow.WRAP,
                 ),
             )

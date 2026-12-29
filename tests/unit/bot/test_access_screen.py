@@ -107,7 +107,7 @@ async def test_selected_role_assignment_does_not_resolve_a_new_role_with_the_sam
         assert not edits.commands
     with transaction():
         assert screen.confirmation.pending is not None
-        await press(screen.confirmation.pending, "review.confirm")
+        await press(screen.confirmation.pending, "confirm")
     edits.admin.role.assert_not_called()
     (command,) = edits.commands
     assert command.kind == ASSIGNMENT_EDIT

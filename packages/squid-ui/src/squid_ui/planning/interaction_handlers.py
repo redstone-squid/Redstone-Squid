@@ -39,6 +39,7 @@ from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormSpec
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import bind_ownership
+from squid_ui.paths import Path
 from squid_ui.planning.structure import disclosure_state
 from squid_ui.presentation_state import PresentationState
 
@@ -95,7 +96,7 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 
     key: str
     maximum: int
-    owner: tuple[str, ...]
+    owner: Path
     selected: bool | None
     """None for a command that keeps no selection."""
 
@@ -167,7 +168,7 @@ class SelectEntityFallback[ContextT = object](_CommitHandler[EntityCommit[Contex
 @dataclass(frozen=True, slots=True)
 class ItemCommit[ContextT = object](_HandlerComposition):
     ownership: ItemOwnership[ContextT]
-    key: str
+    state_key: str
     session: PresentationState
 
     @override
@@ -181,7 +182,7 @@ class ItemCommit[ContextT = object](_HandlerComposition):
                 await on_change(event.recast(OpenEvent, opened=opened))
             case Uncontrolled():
                 await event.acknowledge()
-                self.session.set_node_value(self.key, opened)
+                self.session.set_node_value(self.state_key, opened)
                 event.invalidate()
 
 
@@ -200,7 +201,7 @@ class FocusItem[ContextT = object](_CommitHandler[ItemCommit[ContextT]]):
 @dataclass(frozen=True, slots=True)
 class NavigationCommit[ContextT = object](_HandlerComposition):
     ownership: NavOwnership[ContextT]
-    key: str
+    state_key: str
     session: PresentationState
 
     @override
@@ -214,7 +215,7 @@ class NavigationCommit[ContextT = object](_HandlerComposition):
                 await on_change(event.recast(NavigateEvent, destination))
             case Uncontrolled():
                 await event.acknowledge()
-                self.session.set_node_value(self.key, destination)
+                self.session.set_node_value(self.state_key, destination)
                 event.invalidate()
 
 
@@ -236,6 +237,7 @@ class GoToDestination[ContextT = object](_CommitHandler[NavigationCommit[Context
 @dataclass(frozen=True, slots=True)
 class ToggleDetails[ContextT = object](_HandlerComposition):
     node: Details[Any, ContextT]
+    state_key: str
     open: bool
     session: PresentationState
 
@@ -254,7 +256,9 @@ class ToggleDetails[ContextT = object](_HandlerComposition):
                 await on_change(event.recast(OpenEvent, opened=not self.open))
             case Uncontrolled():
                 await event.acknowledge()
-                self.session.set_node_value(self.node.key, not disclosure_state(self.node, self.session))
+                self.session.set_node_value(
+                    self.state_key, not disclosure_state(self.node, self.state_key, self.session)
+                )
                 event.invalidate()
 
 

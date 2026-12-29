@@ -53,6 +53,7 @@ from squid_ui.ext.discord.devtools.runtime import (
     OperationalSnapshot,
     SessionInspection,
 )
+from squid_ui.paths import ROOT, ComponentPath
 
 PAGE_SIZE = 8
 """Rows per page in every list, so each page's picker offers exactly the rows shown."""
@@ -80,7 +81,7 @@ class OperationalInspector(ui.Component):
     session_id: str | None = ui.state(None)
     revision: int = ui.state(0)
     notice: ui.TextLike | None = ui.state(None)
-    component_trail: tuple[str, ...] = ui.state(())
+    component_trail: tuple[ComponentPath, ...] = ui.state(())
     """Component paths opened in the selected message root; Back returns along them."""
     view: str = ui.state("Summary")
     control: str | None = ui.state(None)
@@ -203,7 +204,7 @@ class OperationalInspector(ui.Component):
             return self._raw(root)
         inspection = RootInspection(root)
         capture = Inspection.capture(inspection)
-        path = self.component_trail[-1] if self.component_trail else "$"
+        path = self.component_trail[-1] if self.component_trail else ROOT
         if path not in inspection.components:
             return ui.status("This component is no longer mounted."), self._controls(back=True)
         if self.exporting:
@@ -233,7 +234,7 @@ class OperationalInspector(ui.Component):
             op
             for op in capture.activity
             if op.kind != "dispatch"
-            or (op.name == self.control if self.control else path == "$" or inspection.owner(op.name) == path)
+            or (op.name == self.control if self.control else path == ROOT or inspection.owner(op.name) == path)
         ]
         latest = next((op for op in operations if op.kind == "dispatch"), None)
         status = inspection.condition.sentence
@@ -694,7 +695,7 @@ class OperationalInspector(ui.Component):
         self.exporting = True
 
     async def _open_component(
-        self, children: tuple[str, ...], controls: tuple[str, ...], event: ui.ChoiceEvent
+        self, children: tuple[ComponentPath, ...], controls: tuple[str, ...], event: ui.ChoiceEvent
     ) -> None:
         self.notice = None
         kind, _, target = event.selected[0].partition("-")

@@ -196,6 +196,10 @@ first section, so a menu keeps its page and a pager its place when text is added
 
 Use an ID from the data for a row's key, or one generated when the row is created.
 
+Keys only need to differ within one component. A function that draws controls and may be used twice in
+a component can wrap them in `ui.scope(key, ...)`, which keeps their keys separate too. Page buttons
+returned by a `nav=` factory are separate for each pager.
+
 ## Loading, failures and slow loads
 
 A component loads only where it is placed, so a child that is built but not shown costs nothing.
@@ -284,7 +288,7 @@ from squid_ui.authoring.semantic import Action
 # Rendering is explicit. query accepts existing nodes, scenes, or component trees.
 tree = render_component_tree(screen)
 save = select(Action).key("save")
-match = query(tree, save.qualified_key("editor.save")).one()
+match = query(tree, save.qualified_key("editor", "save")).one()
 assert match.node.available
 ```
 
@@ -304,7 +308,8 @@ outside the subtree; `has` evaluates its inner selector relative to each candida
 
 Results provide `all()`, `one()`, `optional()`, `exists()`, and `count()`. `one()` and
 `optional()` raise `QueryError` on ambiguity, with occurrence paths and keys.
-Matches expose `node`, `path`, `owner`, `key`, and `qualified_key`. Repeated objects
+Matches expose `node`, `path`, `owner`, `key`, and `qualified_key`, which is the key after
+those of the components around it. `key` is None unless the author gave one. Repeated objects
 are distinct occurrences; unions deduplicate occurrences in depth-first tree order.
 Paths for unkeyed nodes are addresses within a tree index, not persistent identities.
 

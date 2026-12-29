@@ -7,6 +7,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
+from squid_ui.paths import Path
 from squid_ui.planning.interaction_handlers import (
     ChoiceCommit,
     ChooseChoice,
@@ -61,7 +62,7 @@ def choice_binding(
     selection: sem.ChoiceOwnership[Any],
     window: SelectionWindow | None = None,
     *,
-    guard_path: tuple[str, ...] | None = None,
+    guard_path: Path | None = None,
 ) -> ActionBinding:
     visible = window or SelectionWindow(frozenset(choice.key for choice in control.choices if choice.available))
     return selection.policy.bind(

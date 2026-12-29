@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal
 
+from squid_ui.paths import ComponentPath
 from squid_ui.runtime.definition import AnyComponent, Component
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.tasks import anyio
@@ -16,7 +17,7 @@ _logger = logging.getLogger(__name__)
 @dataclass(frozen=True, slots=True)
 class PreparationReport:
     component: AnyComponent
-    paths: tuple[str, ...]
+    paths: tuple[ComponentPath, ...]
     elapsed: float
     outcome: Literal["ready", "failed", "cancelled"]
     reused: bool
@@ -66,9 +67,9 @@ class ComponentPreparation:
             message = "component preparation is closed"
             raise RuntimeError(message)
 
-    async def prepare(self, placements: Mapping[str, AnyComponent]) -> PreparationBatch:
+    async def prepare(self, placements: Mapping[ComponentPath, AnyComponent]) -> PreparationBatch:
         self._require_open()
-        paths: dict[AnyComponent, list[str]] = {}
+        paths: dict[AnyComponent, list[ComponentPath]] = {}
         for path, component in placements.items():
             paths.setdefault(component, []).append(path)
         # Before any load starts: one failing switches its boundary to the fallback, hiding it from siblings.
@@ -76,7 +77,7 @@ class ComponentPreparation:
         reports: dict[AnyComponent, PreparationReport] = {}
         started = perf_counter()
 
-        async def load(component: AnyComponent, locations: Sequence[str]) -> None:
+        async def load(component: AnyComponent, locations: Sequence[ComponentPath]) -> None:
             began = perf_counter()
             reused = component._loaded
             outcome: Literal["ready", "failed", "cancelled"] = "ready"
@@ -106,7 +107,7 @@ class ComponentPreparation:
                         "Component preparation took %.3fs: %s at %s (%s)",
                         elapsed,
                         type(component).__name__,
-                        ", ".join(locations),
+                        ", ".join(map(str, locations)),
                         outcome,
                     )
 

@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choice, Choices, ComponentPlacement
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import ElementRef, RegionRef
+from squid_ui.paths import ROOT, ComponentPath, Key, path_text
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.refs import Pointer, Ref
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, query
@@ -39,20 +39,24 @@ class SemanticCapture:
         for i, reference in enumerate(self.references):
             unit = self._graph.units[reference]
             key = reference.keys[-1]
-            key = None if is_automatic(key) else key
             parent = positions[unit.parent] if unit.parent is not None else None
-            owner = "$"
+            owner = ROOT
             if parent is not None:
                 ancestor = matches[parent]
                 owner = ancestor.node.placement if isinstance(ancestor.node, ComponentPlacement) else ancestor.owner
             assert owner is not None
-            qualified = key
-            if key is not None and owner != "$":
-                if key.startswith(f"{owner}."):
-                    key = key[len(owner) + 1 :]
-                else:
-                    qualified = f"{owner}.{key}"
-            matches.append(Match(unit.value, "/".join(reference.keys), owner, key, qualified, i, self._token))
+            scope = (*unit.scope.scope, *unit.scope.path)
+            matches.append(
+                Match[object].of(
+                    unit.value,
+                    path_text(reference.keys),
+                    owner=owner,
+                    scope=scope,
+                    key=key,
+                    index=i,
+                    token=self._token,
+                )
+            )
             parents.append(parent)
             ends.append(i + 1)
         for i in range(len(ends) - 1, -1, -1):
@@ -61,9 +65,9 @@ class SemanticCapture:
         return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), self._token)
 
     @cached_property
-    def _referenced(self) -> Mapping[Ref, tuple[tuple[SemanticRef, str], ...]]:
+    def _referenced(self) -> Mapping[Ref, tuple[tuple[SemanticRef, ComponentPath], ...]]:
         """Each element drawn with a ref, and the component placement it is in."""
-        found: defaultdict[Ref, list[tuple[SemanticRef, str]]] = defaultdict(list)
+        found: defaultdict[Ref, list[tuple[SemanticRef, ComponentPath]]] = defaultdict(list)
         for match, reference in zip(self.index.matches, self.references, strict=True):
             assert match.owner is not None
             if isinstance(ref := getattr(match.node, "ref", None), Ref):
@@ -75,7 +79,7 @@ class SemanticCapture:
                         found[choice.ref].append((SemanticRef((*reference.keys, choice.key)), match.owner))
         return {ref: tuple(places) for ref, places in found.items()}
 
-    def element(self, target: Pointer | Match[Any], *, owners: Iterable[str] = ()) -> SemanticRef | None:
+    def element(self, target: Pointer | Match[Any], *, owners: Iterable[ComponentPath] = ()) -> SemanticRef | None:
         """Find the element that `target` points at, or None if it was not drawn.
 
         A component drawn in several places repeats its refs. Then the first of `owners` that has it wins.
@@ -90,21 +94,20 @@ class SemanticCapture:
                     places = nearest
                     break
         if len(places) > 1:
-            paths = ", ".join("/".join(reference.keys) for reference, _ in places)
+            paths = ", ".join(path_text(reference.keys) for reference, _ in places)
             message = f"several elements were drawn with ref={ref}: {paths}"
             raise LayoutError(message)
         if not places:
             return None
         return places[0][0] if key is None else self._inside(*places[0], key)
 
-    def _inside(self, container: SemanticRef, owner: str, key: str) -> SemanticRef | None:
+    def _inside(self, container: SemanticRef, owner: ComponentPath, key: Key) -> SemanticRef | None:
         """Find the outermost item that `owner` gave this key within an element it drew."""
         found: list[SemanticRef] = []
         for match, reference in zip(self.index.matches, self.references, strict=True):
             if match.owner != owner or reference.keys[: len(container.keys)] != container.keys:
                 continue
-            # Containers prefix the keys of the controls in them.
-            if reference != container and match.key is not None and f".{match.key}".endswith(f".{key}"):
+            if reference != container and match.key == key:
                 found.append(reference)
             if isinstance(match.node, Choices):
                 found += [
@@ -113,7 +116,7 @@ class SemanticCapture:
         outermost = min((len(reference.keys) for reference in found), default=0)
         found = [reference for reference in found if len(reference.keys) == outermost]
         if len(found) > 1:
-            paths = ", ".join("/".join(reference.keys) for reference in found)
+            paths = ", ".join(path_text(reference.keys) for reference in found)
             message = f"several items have the key {key!r}: {paths}"
             raise LayoutError(message)
         return found[0] if found else None

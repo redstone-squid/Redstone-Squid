@@ -34,6 +34,7 @@ from squid_ui.interactions.forms import FormBinding
 from squid_ui.interactions.guards import Guard
 from squid_ui.native import NativeNode, NativeValue
 from squid_ui.palette import ActionStyle, Color
+from squid_ui.paths import Position
 from squid_ui.target_types import ExtensionKind, Renderable, Structure
 
 if TYPE_CHECKING:
@@ -567,6 +568,10 @@ class Fidelity(StrEnum):
 
     LOSSY = "lossy"
     """Something the author wrote is not shown at all."""
+
+
+VARIANT = Position("variant")
+"""What a `Correspondence` or `Fidelity` calls everything in one `Variant`."""
 
 
 @dataclass(frozen=True, slots=True)

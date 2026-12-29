@@ -34,7 +34,7 @@ async def _act(event: ActionEvent) -> None: ...
 
 
 def _actions(count: int, *, handler: Callable[[ActionEvent], Awaitable[None]] = _act) -> tuple[Action, ...]:
-    return tuple(Action(f"action.{index}", f"Action {index + 1}", Press(handler)) for index in range(count))
+    return tuple(Action(f"action-{index}", f"Action {index + 1}", Press(handler)) for index in range(count))
 
 
 def _visible_action_keys(result: Any) -> set[str]:
@@ -46,18 +46,18 @@ def _visible_action_keys(result: Any) -> set[str]:
         output = allocation.select(dict(page.coordinates))
         for match in query(output.scene, select(discord_scene.Button).union(select(discord_scene.Select))).all():
             node = match.node
-            if isinstance(node, discord_scene.Button) and node.action.startswith("action."):
+            if isinstance(node, discord_scene.Button) and node.action.startswith("action-"):
                 keys.add(node.action)
                 assert node.action in output.bindings
             elif isinstance(node, discord_scene.Select):
-                keys.update(option.value for option in node.options if option.value.startswith("action."))
+                keys.update(option.value for option in node.options if option.value.startswith("action-"))
                 assert node.action in output.bindings
     return keys
 
 
 def test_thirty_six_actions_remain_reachable_across_certified_pages() -> None:
     result = plan(Actions(_actions(36), key="demo"), target=DISCORD_V2_DPY27)
-    assert _visible_action_keys(result) == {f"action.{index}" for index in range(36)}
+    assert _visible_action_keys(result) == {f"action-{index}" for index in range(36)}
     assert result.report.search is not None
     assert result.report.search.completion in (SearchCompletion.COMPLETE, SearchCompletion.EXHAUSTED)
 
@@ -103,7 +103,7 @@ def test_reordering_actions_preserves_every_control() -> None:
     first = plan(Actions(actions, key="demo"), target=DISCORD_V2_DPY27, session=session)
     session.apply_updates(first.session_updates)
     result = plan(Actions(tuple(reversed(actions)), key="demo"), target=DISCORD_V2_DPY27, session=session)
-    assert _visible_action_keys(result) == {f"action.{index}" for index in range(36)}
+    assert _visible_action_keys(result) == {f"action-{index}" for index in range(36)}
 
 
 def test_search_budget_exhaustion_reports_the_best_incumbent() -> None:

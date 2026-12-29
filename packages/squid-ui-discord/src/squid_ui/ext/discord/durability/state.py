@@ -27,6 +27,7 @@ from squid_ui.ext.discord.messages.root import AnyMessageRoot, MessageRoot
 from squid_ui.ext.discord.sessions import SessionKey
 from squid_ui.ext.discord.target import DEFAULT_TARGETS, DISCORD_V2_DPY27, TargetRegistry
 from squid_ui.pages import PagePosition
+from squid_ui.paths import ROOT, ComponentPath
 from squid_ui.presentation_state import CursorState, NodeValue, PresentationState
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.expansion import render_component_tree
@@ -436,13 +437,16 @@ class ComponentRegistry:
         if not message_root.runtime.components:
             message = "a mount must be built before it can be snapshotted"
             raise MessageRootStateError(message)
-        canonical_paths: dict[AnyComponent, str] = {}
+        canonical_paths: dict[AnyComponent, ComponentPath] = {}
         components: list[ComponentState] = []
-        for path, component in sorted(message_root.runtime.components.items()):
+        for path, component in sorted(message_root.runtime.components.items(), key=lambda item: str(item[0])):
             canonical = canonical_paths.get(component)
             components.append(
                 ComponentState(
-                    path, _type_id(component), export_state(component) if canonical is None else {}, canonical
+                    str(path),
+                    _type_id(component),
+                    export_state(component) if canonical is None else {},
+                    None if canonical is None else str(canonical),
                 )
             )
             canonical_paths.setdefault(component, path)
@@ -501,7 +505,7 @@ class ComponentRegistry:
         else:
             root = registration.factory()
             message_root = MessageRoot(root, **message_root_options)
-        root_snapshot = by_path.get("$")
+        root_snapshot = by_path.get(str(ROOT))
         if root_snapshot is None:
             message = "mount state has no root component"
             raise MessageRootStateError(message)
@@ -512,14 +516,15 @@ class ComponentRegistry:
         )
         with message_root.presentation_scope():
             tree = render_component_tree(root, runtime=message_root.runtime, context=dict(message_root.runtime.context))
-        if set(by_path) != set(tree.components):
+        placed = {str(path): component for path, component in tree.components.items()}
+        if by_path.keys() != placed.keys():
             message = "restored component tree does not match the state paths"
             raise MessageRootStateError(message)
         canonical_instances: set[AnyComponent] = set()
-        for path, component in tree.components.items():
+        for path, component in placed.items():
             snapshot = by_path[path]
             if snapshot.shared_with is not None:
-                if tree.components[snapshot.shared_with] is not component:
+                if placed[snapshot.shared_with] is not component:
                     message = f"restored placement {path!r} does not share its saved component instance"
                     raise MessageRootStateError(message)
             else:
@@ -527,7 +532,7 @@ class ComponentRegistry:
                     message = f"restored placement {path!r} unexpectedly shares a component instance"
                     raise MessageRootStateError(message)
                 canonical_instances.add(component)
-                if path != "$":
+                if path != str(ROOT):
                     _restore_component(component, snapshot)
         return message_root
 

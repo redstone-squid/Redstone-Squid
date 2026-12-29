@@ -4,11 +4,9 @@ from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from squid_ui import scene
-from squid_ui._placements import ancestors
-from squid_ui.authoring.keys import fill_keys
 from squid_ui.authoring.presentations import SemanticRef
-from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, Group, LayoutNode, PreparedSlot
-from squid_ui.authoring.traversal import map_layout_children, namespace_keys
+from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, LayoutNode, PreparedSlot
+from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import (
@@ -18,6 +16,7 @@ from squid_ui.layout import (
     FactUnavailableError,
     PlannedElement,
 )
+from squid_ui.paths import ROOT, ComponentPath
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
 from squid_ui.planning.errors import CompositionInfeasibleError, CompositionSearchExhaustedError
 from squid_ui.planning.identity import stable_fingerprint
@@ -25,7 +24,7 @@ from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanEvent, PlanResult
 from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
-from squid_ui.planning.semantic_index import semantic_graph
+from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.selectors import Match
 
@@ -67,14 +66,14 @@ class _AuthoredLookup:
 
     authored: SemanticCapture
     reader: ElementLookup
-    owner: str = "$"
+    owner: ComponentPath = ROOT
 
     def __call__(self, target: ElementTarget | SemanticRef) -> PlannedElement | None:
         if isinstance(target, SemanticRef) or (
             isinstance(target, Match) and target._token is not self.authored.index._token
         ):
             return self.reader(target)
-        reference = self.authored.element(target, owners=(self.owner, *ancestors(self.owner)))
+        reference = self.authored.element(target, owners=(self.owner, *self.owner.ancestors()))
         if reference is None:
             return self.reader(target)
         return self.reader(reference) or PlannedElement(reference.keys)
@@ -105,7 +104,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 node = map_layout_children(node, path, declare)
                 assert isinstance(node, Contextual)
                 self.blocks[path] = node
-                self.working[path] = namespace_keys(node.children, node.key or path)
+                self.working[path] = node.children
                 return (node,)
             return (map_layout_children(node, path, declare),)
 
@@ -122,7 +121,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         authored_nodes = tuple(
             child for i, node in enumerate(self.document.children) for child in authored(node, str(i))
         )
-        graph = semantic_graph(Group(authored_nodes, key=document.key or "@document"), consume=self.work.consume)
+        graph = SemanticGraph.of(replace(document, children=authored_nodes), consume=self.work.consume)
         capture = SemanticCapture(graph, self.work.consume, localization)
         self.authored_capture = capture
         self.authored = DocumentScope(ScopeReader(capture, frozenset(capture.references)), len(capture.references))
@@ -171,15 +170,13 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 if prepared is None:
                     message = f"context {block.key}: component {node.key!r} was not declared in components"
                     raise LayoutError(message)
-                placement = node.key if block._scope == "$" else f"{block._scope}.{node.key}"
-                return (PreparedSlot(prepared.children, key=node.key, placement=placement),)
+                return (PreparedSlot(prepared.children, key=node.key, placement=block._scope.child(node.key)),)
             if isinstance(node, Contextual):
                 message = f"context {block.key}: declare nested contextual content before planning"
                 raise LayoutError(message)
             return (map_layout_children(node, path, substitute),)
 
-        nodes = tuple(child for i, node in enumerate(document.children) for child in substitute(node, str(i)))
-        return namespace_keys(fill_keys(nodes), block.key or block._identity)
+        return tuple(child for i, node in enumerate(document.children) for child in substitute(node, str(i)))
 
     def solve(
         self, planner: PlanAttempts[R, BodyT], options: CompositionOptions, scope: CertificateScope
@@ -261,10 +258,10 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     if stable_fingerprint(old_assets, consume=self.work.consume) != stable_fingerprint(
                         self.generated_assets.get(identity, ()), consume=self.work.consume
                     ):
-                        changed.append(block.key or identity)
+                        changed.append(self._label(identity))
                 except FactUnavailableError:
                     if required:
-                        pending.append(block.key or identity)
+                        pending.append(self._label(identity))
                     else:
                         unresolved_offscreen = True
                     continue
@@ -274,7 +271,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 after = stable_fingerprint(nodes, consume=self.work.consume)
                 self.working[identity] = nodes
                 if after != before:
-                    changed.append(block.key or identity)
+                    changed.append(self._label(identity))
             if (
                 self.view_dependent
                 and self.certificate_scope is CertificateScope.FAMILY
@@ -339,4 +336,8 @@ class ContextualResolution[R, BodyT: scene.Body]:
 
     def _unstable(self, changed: list[str]) -> tuple[str, ...]:
         """Name the content that kept changing, or all of it if only the facts it read did."""
-        return tuple(dict.fromkeys(changed)) or tuple(block.key or identity for identity, block in self.blocks.items())
+        return tuple(dict.fromkeys(changed)) or tuple(self._label(identity) for identity in self.blocks)
+
+    def _label(self, identity: str) -> str:
+        key = self.blocks[identity].key
+        return identity if key is None else str(key)

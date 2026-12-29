@@ -59,7 +59,6 @@ class AgreementView[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
                 )
                 for p in self.agreement.participants
             ),
-            key=f"{self.agreement.key}.participants",
         )
 
     def progress(self) -> Status:
@@ -77,7 +76,7 @@ class AgreementView[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         return action(
             self.chrome.approve,
             self.agreement.approve,
-            key=f"{self.agreement.key}.approve",
+            key="approve",
             tone=Tone.SUCCESS,
             emphasis=Emphasis.STRONG,
         )
@@ -89,7 +88,7 @@ class AgreementView[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         return action(
             self.chrome.withdraw,
             self.agreement.withdraw,
-            key=f"{self.agreement.key}.withdraw",
+            key="withdraw",
             available=bool(self.approved),
         )
 
@@ -100,9 +99,7 @@ class AgreementView[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
             *self.agreement.prompt,
             self.participants(),
             self.progress(),
-            build_actions(approve, withdraw, key=f"{self.agreement.key}.controls", overflow=ControlOverflow.WRAP)
-            if approve or withdraw
-            else None,
+            build_actions(approve, withdraw, overflow=ControlOverflow.WRAP) if approve or withdraw else None,
         )
 
 

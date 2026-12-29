@@ -47,12 +47,12 @@ async def test_consecutive_forms_use_the_framework_owned_interstitial_hop() -> N
     message_root = MessageRoot(wizard, access=Everyone(), timeout=None)
     commit_render(message_root)
 
-    await _submit_form(message_root, "wizard.kind", "advanced")
+    await _submit_form(message_root, "kind", "advanced")
 
     assert wizard.machine_state.current == "detail"
     view = commit_render(message_root)
     button = query(view, select_node(discord.ui.Button).label("Continue")).one().node
-    assert button.custom_id is not None and button.custom_id.endswith(":wizard.detail")
+    assert button.custom_id is not None and button.custom_id.endswith(":detail")
 
 
 async def test_plain_next_opens_the_following_form_without_an_intermediate_render() -> None:

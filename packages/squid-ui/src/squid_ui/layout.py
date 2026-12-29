@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Never, Protocol
 
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
+from squid_ui.paths import ROOT, ComponentPath, Path, path_text
 from squid_ui.refs import Pointer
 
 if TYPE_CHECKING:
@@ -58,7 +59,7 @@ class FactUnavailableError(LayoutError):
 
 @dataclass(frozen=True, slots=True)
 class RegionRef:
-    keys: tuple[str, ...]
+    keys: Path
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,7 +131,7 @@ class PlannedElement:
     whichever page is open.
     """
 
-    keys: tuple[str, ...]
+    keys: Path
     _shown: bool = False
     _visible: bool = False
     _form: int | str = 0
@@ -178,7 +179,7 @@ class PlannedElement:
     def region(self) -> RegionFacts:
         """Its own pager. Raises `FactUnavailableError` if it has none."""
         if self._region is None:
-            detail = f"{'/'.join(self.keys)} is not a pager in this layout"
+            detail = f"{path_text(self.keys)} is not a pager in this layout"
             raise FactUnavailableError(Unknown(UnknownReason.INCOMPLETE, detail))
         return replace(self._region, _observe=self._observe)
 
@@ -294,13 +295,13 @@ class LayoutContext:
         self._regions = regions
         self._find = find
         self._containing = containing
-        self._owner = "$"
+        self._owner = ROOT
 
     def _evaluating(
         self,
         consume: Callable[[int], None] | None,
         *,
-        owner: str = "$",
+        owner: ComponentPath = ROOT,
         containing: OccurrenceId | None = None,
         partial: bool = False,
         authored: DocumentScope | None = None,
@@ -357,7 +358,7 @@ class LayoutContext:
             raise LayoutError(message)
         return replace(found, _observe=self._recorder(found.keys))
 
-    def _recorder(self, keys: tuple[str, ...]) -> Observe:
+    def _recorder(self, keys: Path) -> Observe:
         """Record what the content read about an element, to replan when an answer changes."""
         return lambda name, answer: self.observations.append(((keys, name), answer))
 

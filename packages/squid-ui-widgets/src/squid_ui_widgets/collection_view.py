@@ -38,7 +38,6 @@ def collection_view[R: RenderTarget, C](
     opened = ui.ref()
     listing = ui.bullets(
         *(replace(row.item, ref=opened) if row.item.key == active else row.item for row in rows),
-        key=f"{key}-items",
         page_size=page_size,
     )
     if not any(row.choices for row in rows):
@@ -56,4 +55,4 @@ def collection_view[R: RenderTarget, C](
     def visible(ctx: ui.LayoutContext) -> tuple[ui.LayoutNode[R, C], ...]:
         return (detail,) if ctx.plan.page[opened].shown else ()
 
-    return ui.stack(menu, ui.context(visible, key=f"{key}-detail"))
+    return ui.stack(menu, ui.context(visible))

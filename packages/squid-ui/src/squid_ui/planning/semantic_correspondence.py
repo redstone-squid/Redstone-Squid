@@ -7,7 +7,6 @@ from typing import cast
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import (
     Alternative,
     Alternatives,
@@ -21,6 +20,7 @@ from squid_ui.authoring.presentations import (
 from squid_ui.content.text import TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.native import NativeTraits, NativeValue
+from squid_ui.paths import ElementName, authored
 from squid_ui.planning.interaction_semantics import (
     DisclosureToggle,
     Interaction,
@@ -84,7 +84,7 @@ def natural_matches[RenderTargetT, ContextT](
     matches = [
         item
         for item in source.leaves
-        if (item == target or (not is_automatic(target.keys[-1]) and item.keys[-1] == target.keys[-1]))
+        if (item == target or (authored(target.keys[-1]) and item.keys[-1] == target.keys[-1]))
         and type(source.units[item].value) is type(presentation.units[target].value)
     ]
     return [target] if target in matches else matches
@@ -94,14 +94,17 @@ def check_alternative[RenderTargetT, ContextT](
     group: Alternatives[RenderTargetT, ContextT],
     choice: Alternative[RenderTargetT, ContextT],
     *,
+    within: ElementName | None = None,
     consume: Callable[[], None] | None = None,
 ) -> CheckedAlternative[RenderTargetT, ContextT]:
     """Check references, coverage, and declared behavior changes, without proving prose meaning.
 
     This validates structural declarations only. Target evaluation must also check
     shortening bounds after localization and enforce inherited layout requirements.
+    `within` names the elements around the group.
     """
-    source, presentation = semantic_graph(group.content, consume=consume), semantic_graph(choice.node, consume=consume)
+    source = semantic_graph(group.content, consume=consume)
+    presentation = semantic_graph(choice.node, within=within, consume=consume)
     explicit: dict[SemanticRef, frozenset[SemanticRef]] = {}
     for mapping in choice.correspondence:
         target = presentation.resolve(mapping.presentation)

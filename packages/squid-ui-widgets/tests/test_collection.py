@@ -36,7 +36,7 @@ async def test_add_appends_a_minted_entry_and_reports_the_full_ordered_collectio
 
     harness = wt.driving(_editor().build_component(on_change=changed))
 
-    await harness.submit("collection.add", {"name": "OpenAI"})
+    await harness.submit("add", {"name": "OpenAI"})
 
     assert harness.state == widgets.CollectionState((widgets.CollectionEntry("1", (("name", "OpenAI"),)),), "1")
     assert tuple(dict(value) for value in changes[-1]) == ({"name": "OpenAI"},)
@@ -48,10 +48,9 @@ async def test_edit_prefills_and_retains_the_entry_identity() -> None:
     component.machine_state = editor.transition(component.machine_state, "select", values=("1",))
     harness = wt.driving(component)
 
-    key = f"collection.{harness.state.entry_action('edit')}"
-    prefill = engine.find(harness.nodes, FormTrigger, key=key).spec.prefill
+    prefill = engine.find(harness.nodes, FormTrigger, key="edit").spec.prefill
 
-    await harness.submit(key, {"name": "New"})
+    await harness.submit("edit", {"name": "New"})
 
     assert prefill == {"name": "Old"}, "the form opens on the selected entry's current values"
     assert harness.state.entries == (widgets.CollectionEntry("1", (("name", "New"),)),)
@@ -68,8 +67,8 @@ def test_remove_and_add_are_gated_by_minimum_and_maximum() -> None:
 
     harness = wt.driving(editor.build_component(initial=selected))
 
-    assert not engine.find(harness.nodes, Action, key="collection.add").available
-    assert not engine.find(harness.nodes, Action, key=f"collection.{selected.entry_action('remove')}").available
+    assert not engine.find(harness.nodes, Action, key="add").available
+    assert not engine.find(harness.nodes, Action, key="remove").available
 
 
 def test_reorder_moves_the_selected_entry_up_and_down() -> None:
@@ -118,7 +117,7 @@ def test_custom_identity_and_routed_form_parity() -> None:
 
     edit = state.entry_action("edit")
     assert editor.form_for(state, edit) is not None
-    assert isinstance(engine.find(render.nodes, Action, key=f"collection.{edit}").destination, RouteRef)
+    assert isinstance(engine.find(render.nodes, Action, key="edit").destination, RouteRef)
     assert render.route_for(edit) == widgets.TransitionRoute(edit, state, "input")
 
 
@@ -128,7 +127,7 @@ async def test_old_collection_picker_keeps_its_window_after_a_page_turn() -> Non
     harness = wt.mounted(editor, initial=state)
     rendered = wt.routed(editor, state)
     route = next(route for route in rendered.routes if route.action.startswith("select_window:"))
-    await harness.press("collection.next")
+    await harness.press("next")
     selected = editor.transition(harness.state, route.action, values=("1",))
     assert selected.selected == "1"
     assert selected.page == 1

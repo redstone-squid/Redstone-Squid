@@ -48,19 +48,19 @@ class Probe:
         controls: widgets.MachineControls[ComponentsV2Target],
     ) -> ui.DocumentLike[ComponentsV2Target]:
         content = controls.content([self.child] if self.child is not None else [ui.paragraph(state.selected)])
-        trigger = controls.form(_form(), "edit", key="probe.edit", label="Edit")
+        trigger = controls.form(_form(), "edit", key="edit", label="Edit")
         return ui.stack(
             *content,
             ui.actions(
-                controls.action("Go", "go", key="probe.go"),
+                controls.action("Go", "go", key="go"),
                 trigger,
-                key="probe.actions",
+                key="actions",
                 overflow="menu",
             ),
             controls.choices(
                 (ui.semantic.Choice("one", "One"), ui.semantic.Choice("two", "Two")),
                 "pick",
-                key="probe.pick",
+                key="pick",
                 selected=("one",),
                 minimum=1,
                 maximum=1,
@@ -108,7 +108,7 @@ class TestComponentDriverWiring:
 
         harness = wt.mounted(Probe(), on_change=changed)
 
-        await harness.press("probe.go")
+        await harness.press("go")
 
         assert [(event.action, event.previous, event.state) for event in seen] == [
             ("go", widgets.TabsState("start"), widgets.TabsState("went"))
@@ -117,7 +117,7 @@ class TestComponentDriverWiring:
     async def test_a_selection_carries_its_values_into_the_transition(self) -> None:
         harness = wt.mounted(Probe())
 
-        await harness.choose("probe.pick", "two")
+        await harness.choose("pick", "two")
 
         assert harness.state == widgets.TabsState("two")
 

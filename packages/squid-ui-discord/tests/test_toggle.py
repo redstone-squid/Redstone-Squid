@@ -127,4 +127,4 @@ def test_toggle_key_is_prefixed_through_embed() -> None:
     assert isinstance(placement, ui.semantic.ComponentPlacement)
 
     assert isinstance(placement.children[0], ui.semantic.Toggle)
-    assert placement.children[0].key == "settings.web"
+    assert placement.children[0].key == "web"

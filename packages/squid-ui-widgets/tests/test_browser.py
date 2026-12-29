@@ -41,19 +41,19 @@ async def test_custom_layout_can_leave_the_detail_without_returning_to_the_list(
             if view.opened is None
             else (
                 *view.detail(),
-                ui.action_row(*view.steps(), ui.action("Leave", ui.command(leave), key="browser.back")),
+                ui.action_row(*view.steps(), ui.action("Leave", ui.command(leave), key="back")),
             )
         ),
     )
-    await engine.choose(browser, "browser.open", "a")
+    await engine.choose(browser, "open", "a")
     await browser.detail_content.resolve()
 
     first = engine.render_tree(browser)
-    step = engine.find(first, ui.semantic.Action, key="browser.item-next")
+    step = engine.find(first, ui.semantic.Action, key="item-next")
     await step.on_trigger(engine.press_event())
     await step.on_trigger(engine.press_event())
     await browser.detail_content.resolve()
-    await engine.press(browser, "browser.back")
+    await engine.press(browser, "back")
 
     assert exits == ["left"]
     assert browser.opened == Entry("b", "B")
@@ -67,12 +67,12 @@ async def test_stepping_between_items_follows_the_list_order_in_time() -> None:
         detail=lambda item: item.label,
         chronology=ui.sources.Chronology.OLDEST_FIRST,
     )
-    await engine.choose(browser, "browser.open", "a")
+    await engine.choose(browser, "open", "a")
     await browser.detail_content.resolve()
     tree = engine.render_tree(browser)
 
-    assert engine.labels(engine.find(tree, ui.semantic.Action, key="browser.item-previous")) == ["Older"]
-    assert engine.labels(engine.find(tree, ui.semantic.Action, key="browser.item-next")) == ["Newer"]
+    assert engine.labels(engine.find(tree, ui.semantic.Action, key="item-previous")) == ["Older"]
+    assert engine.labels(engine.find(tree, ui.semantic.Action, key="item-next")) == ["Newer"]
 
 
 async def test_live_rows_built_on_every_read_still_open() -> None:
@@ -183,23 +183,21 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(m
         await staged.select(entries[:25])
         assert picker.picked == entries[:25]
         if maximum == 25:
-            assert "lookup.results" not in staged.root.snapshot().handler_keys
+            assert "results" not in staged.root.snapshot().handler_keys
         else:
             assert _menu(staged).max_values == maximum - 25
 
         seen: set[str] = set()
         while True:
             controls = {control.key or "": control for control in staged.controls()}
-            window = {key.removeprefix("lookup.remove.") for key in controls if key.startswith("lookup.remove.")}
+            window = {key.removesuffix(".remove") for key in controls if key.endswith(".remove")}
             assert window - seen
             seen.update(window)
             if "24" in window:
                 break
-            await staged.press(
-                next(controls[key] for key in controls if "__cursor_next." in key and "lookup.picked" in key)
-            )
+            await staged.press(next(controls[key] for key in controls if "paginated" in key and key.endswith(".next")))
         assert seen == set(entries[:25])
-        await staged.press(controls["lookup.remove.24"])
+        await staged.press(controls["24.remove"])
         assert picker.picked == entries[:24]
         assert _menu(staged).max_values == maximum - 24
 

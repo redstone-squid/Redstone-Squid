@@ -15,6 +15,7 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     Heading,
     Paginated,
+    Scope,
     Section,
     Stack,
     Summary,
@@ -27,6 +28,7 @@ from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.palette import INHERIT, Accent, Palette, Role
+from squid_ui.paths import Key
 from squid_ui.refs import Ref
 from squid_ui.target_types import UNSET, RenderTarget, Unset
 
@@ -36,16 +38,27 @@ if TYPE_CHECKING:
 
 def stack[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str | None = None,
+    key: Key | None = None,
     ref: Ref | None = None,
 ) -> Stack[RenderTargetT, ContextT]:
     """Put children in reading order, such as a warning above a row of actions."""
     return Stack(_children(children), key=key, ref=ref)
 
 
+def scope[RenderTargetT = RenderTarget, ContextT = object](
+    key: str, *children: ChildLike[RenderTargetT, ContextT]
+) -> Scope[RenderTargetT, ContextT]:
+    """Keep the keys inside from clashing with the keys around it, as a component does.
+
+    A function that draws controls can then name them ``"previous"`` and ``"next"`` even when
+    it is used twice on one screen.
+    """
+    return Scope(_children(children), key=key)
+
+
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str | None = None,
+    key: Key | None = None,
     ref: Ref | None = None,
 ) -> Cluster[RenderTargetT, ContextT]:
     """Show related peers, such as tags, that can sit side by side or wrap."""
@@ -64,7 +77,7 @@ def section[RenderTargetT = RenderTarget, ContextT = object](
     title: TextLike | Heading | None = None,
     accent: Accent = INHERIT,
     thumbnail: str | None = None,
-    key: str | None = None,
+    key: Key | None = None,
     footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
     ref: Ref | None = None,
 ) -> Section[RenderTargetT, ContextT]:
@@ -109,7 +122,7 @@ def aside[RenderTargetT = RenderTarget, ContextT = object](
 def details[RenderTargetT = RenderTarget, ContextT = object](
     label: TextLike,
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str = "",
+    key: Key | None = None,
     open: bool = False,
     on_change: CommandLike[OpenEvent[bool, ContextT]] | None = None,
     ref: Ref | None = None,
@@ -123,7 +136,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
 
 def paginated[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str = "",
+    key: Key | None = None,
     title: TextLike | None = None,
     header: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
     footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
@@ -156,7 +169,7 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
 def context[R, C](
     callback: Callable[[LayoutContext], DocumentLike[R, C]],
     *,
-    key: str = "",
+    key: Key | None = None,
     initial: DocumentLike[R, C] = (),
     components: tuple[Boundary[R, C], ...] = (),
 ) -> Contextual[R, C]:

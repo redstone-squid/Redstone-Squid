@@ -7,7 +7,6 @@ A conflict is found by removing parts for as long as the rest still fails. A for
 explained by forcing the preferred one and comparing the best layout that remains.
 """
 
-import re
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -16,7 +15,6 @@ from typing import Any, Self, cast, override
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Wrapper
-from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import Alternatives, FidelityEffect, Omission, Shortening
 from squid_ui.authoring.semantic import (
     ActionRow,
@@ -37,6 +35,7 @@ from squid_ui.authoring.semantic import (
 )
 from squid_ui.content.text import Localization, Text
 from squid_ui.errors import LayoutError, LayoutInvariantError, LayoutSearchExhaustedError
+from squid_ui.paths import Key, Path, Position, authored, path_text
 from squid_ui.planning.allocation_policy import SearchDiagnostics, dense_ranks
 from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.composition import (
@@ -58,7 +57,7 @@ from squid_ui.planning.request import AutomaticComposition, FixedComposition, Pl
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.search.offers import OfferExplorer
-from squid_ui.planning.semantic_index import FieldPart, ItemBranch, SemanticGraph, TableCell, semantic_graph
+from squid_ui.planning.semantic_index import FieldPart, ItemBranch, SemanticGraph, TableCell
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.target_types import Structure
 
@@ -69,7 +68,7 @@ DEFAULT_EXPLANATION_BUDGET = 5_000_000
 class Part:
     """One authored part of the document and a readable name for it."""
 
-    path: tuple[str, ...]
+    path: Path
     name: str
 
     @override
@@ -503,7 +502,7 @@ class _Explainer[RenderTargetT, AdapterT, BodyT: scene.Body]:
 
     @staticmethod
     def graph(document: Document[Any]) -> SemanticGraph[Any, Any]:
-        return semantic_graph(Group(document.children, key=document.key or "@document"))
+        return SemanticGraph.of(document)
 
     def forms(self, document: Document[RenderTargetT], result: PlanResult[BodyT]) -> dict[OccurrenceId, _Form]:
         """Rank the chosen form of every displayed part among the forms its target offered."""
@@ -587,14 +586,9 @@ class _Explainer[RenderTargetT, AdapterT, BodyT: scene.Body]:
         )
 
 
-# The runtime numbers unkeyed component placements and prefixes the keys inside them.
-_GENERATED_PLACEMENT = re.compile(r"(?:child-\d+(?:\.|$))+")
-
-
-def _authored(path: Iterable[str]) -> tuple[str, ...]:
-    """Drop the keys the framework invented for unkeyed and structural nodes."""
-    keys = (_GENERATED_PLACEMENT.sub("", key) for key in path if not is_automatic(key))
-    return tuple(key for key in keys if key)
+def _authored(path: Path) -> tuple[Key, ...]:
+    """Keep the steps that the author named."""
+    return tuple(cast(Key, step) for step in path if authored(step))
 
 
 _KINDS: Mapping[type, str] = {
@@ -619,7 +613,7 @@ class _Names:
             value = unit.value.item if isinstance(unit.value, ItemBranch) else unit.value
             if value is slot.value:
                 return self.part(("root", *reference.keys[1:]), value)
-        return self.part(("root", *(f"@{name}{index}" for name, index in slot.location)), slot.value)
+        return self.part(("root", *(Position(name, index) for name, index in slot.location)), slot.value)
 
     def loss(self, effect: FidelityEffect, graph: SemanticGraph[Any, Any]) -> str:
         unit = graph.units.get(effect.source)
@@ -628,7 +622,7 @@ class _Names:
         source = (
             str(self.part(("root", *unit.reference.keys[1:]), unit.value))
             if unit is not None
-            else "/".join(effect.source.keys[1:])
+            else path_text(effect.source.keys[1:])
         )
         match effect:
             case Omission():
@@ -638,16 +632,16 @@ class _Names:
             case _:
                 return f"changes {source}"
 
-    def part(self, path: tuple[str, ...], value: object) -> Part:
+    def part(self, path: Path, value: object) -> Part:
         while isinstance(value, Wrapper):
             value = value.node
         kind = _KINDS.get(type(value), type(value).__name__.lower())
         keys = _authored(path[1:])
         if _authored(path[-1:]):
-            return Part(path, f"{kind} {'/'.join(keys)}")
+            return Part(path, f"{kind} {path_text(keys)}")
         words = self.words(value)
-        place = f" in {'/'.join(keys)}" if keys else ""
-        return Part(path, f"{kind} “{words}”{place}" if words else f"{kind} at {'/'.join(path[1:])}")
+        place = f" in {path_text(keys)}" if keys else ""
+        return Part(path, f"{kind} “{words}”{place}" if words else f"{kind} at {path_text(path[1:])}")
 
     def words(self, value: object) -> str:
         """Quote the first heading, label, or text found in reading order."""

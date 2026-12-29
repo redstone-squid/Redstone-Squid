@@ -23,6 +23,10 @@ def _texts(view: discord.ui.View | discord.ui.LayoutView) -> list[str]:
     return testing.payload_texts(view)
 
 
+def _page_control(root: MessageRoot, name: str) -> str:
+    return next(key for key in root.snapshot().handler_keys if key.endswith(f".{name}"))
+
+
 def _labels(view: discord.ui.View | discord.ui.LayoutView) -> list[str]:
     return testing.payload_labels(view)
 
@@ -215,7 +219,7 @@ async def test_a_jumpable_source_seeks_by_page() -> None:
     await message_root.send(delivered_to(message_harness()))
 
     interaction = interaction_harness()
-    await message_root.dispatch("stream.seek", interaction, ["2"])
+    await message_root.dispatch(_page_control(message_root, "seek"), interaction, ["2"])
 
     # Page 2 of a page_size=2 source is item offset 4, not item offset 2.
     assert source.requests[-1] == Position(offset=4)
@@ -275,7 +279,6 @@ async def test_source_ranked_list_uses_the_message_root_navigation_factory() -> 
     )
     await message_root.send(delivered_to(message_harness()))
 
-    assert seen[-1].key == "leaderboard"
     assert seen[-1].visible_range == (1, 2)
     assert seen[-1].total == 3
     assert message_root._presenter.publication.view is not None and _labels(
@@ -297,7 +300,7 @@ async def test_page_form_jumps_to_a_source_offset_beyond_25_pages() -> None:
     await root.send(delivered_to(message_harness()))
     for number in (73, 100, 1):
         interaction = interaction_harness()
-        await root.dispatch("ranked.seek.jump", interaction)
+        await root.dispatch(_page_control(root, "jump"), interaction)
         modal = interaction.response.send_modal.await_args.args[0]
         modal.children[0].component._value = str(number)
         await modal.on_submit(interaction_harness())

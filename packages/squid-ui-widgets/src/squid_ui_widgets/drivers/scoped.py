@@ -8,12 +8,14 @@ from squid_ui.authoring.semantic import (
     Action,
     Choice,
     Choices,
+    Document,
     DocumentLike,
     Emphasis,
     FormTrigger,
     LayoutNode,
     List,
     Paginated,
+    Scope,
     Tone,
 )
 from squid_ui.content.text import TextLike
@@ -60,7 +62,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
     """Render a child machine with its parent's controls.
 
     The parent uses NestedAction.parse() to dispatch an action to the child
-    identified by its scope. Child controls keep their relative key under that scope.
+    identified by its scope, which also keeps the keys of its controls apart from the parent's.
     """
 
     def __init__(
@@ -68,26 +70,20 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         machine: StateMachine[StateT, RenderTargetT, ContextT],
         parent: MachineControls[RenderTargetT, ContextT],
         *,
-        parent_key: str,
         scope: str,
     ) -> None:
         self.machine = machine
         self.parent = parent
-        self.parent_key = parent_key
         self.scope = MachineKeySegment(scope, name="ScopedDriver.scope")
         self.chrome = parent.chrome
 
     def render(self, state: StateT) -> DocumentLike[RenderTargetT, ContextT]:
-        return self.machine.render(state, self)
+        document = Document.of(self.machine.render(state, self))
+        return replace(document, children=(Scope(document.children, key=self.scope),))
 
     def _action(self, action: str) -> str:
         """Namespace a child action under its parent scope."""
         return NestedAction(self.scope, action).encode()
-
-    def _key(self, key: str) -> str:
-        """Namespace a child control key under its parent scope."""
-        key = key.removeprefix(f"{self.machine.key}.")
-        return f"{self.parent_key}.{self.scope}.{key}"
 
     def content(
         self, content: Sequence[LayoutNode[RenderTargetT, ContextT]]
@@ -106,11 +102,11 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         available: bool = True,
         navigation: bool = False,
     ) -> Action[ContextT]:
-        """Delegate a child action through namespaced action and control keys."""
+        """Delegate a child action under its namespaced name."""
         return self.parent.action(
             label,
             self._action(action_name),
-            key=self._key(key),
+            key=key,
             tone=tone,
             emphasis=emphasis,
             available=available,
@@ -130,11 +126,11 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         available: bool = True,
         navigation: bool = False,
     ) -> Choices[ContextT]:
-        """Delegate child choices through namespaced action and control keys."""
+        """Delegate child choices under their namespaced action."""
         return self.parent.choices(
             entries,
             self._action(action_name),
-            key=self._key(key),
+            key=key,
             selected=selected,
             minimum=minimum,
             maximum=maximum,
@@ -144,8 +140,7 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         )
 
     def paged[NodeT: List | Paginated[Any, Any]](self, node: NodeT, action_name: str, *, page: int) -> NodeT:
-        scoped = replace(node, key=self._key(node.key))
-        return self.parent.paged(scoped, self._action(action_name), page=page)
+        return self.parent.paged(node, self._action(action_name), page=page)
 
     def form(
         self,
@@ -157,11 +152,11 @@ class ScopedDriver[StateT, RenderTargetT: RenderTarget, ContextT = object]:
         tone: Tone | Role = Tone.NEUTRAL,
         emphasis: Emphasis = Emphasis.NORMAL,
     ) -> FormTrigger[ContextT] | Action[ContextT]:
-        """Delegate a child form through namespaced action and control keys."""
+        """Delegate a child form under its namespaced action."""
         return self.parent.form(
             spec,
             self._action(action_name),
-            key=self._key(key),
+            key=key,
             label=label,
             tone=tone,
             emphasis=emphasis,

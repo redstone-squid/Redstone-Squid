@@ -13,6 +13,7 @@ from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
 from squid_ui.ext.discord.testing import StagedUI, stage
 from squid_ui.interactions import Actor, PressEvent
 from squid_ui.interactions.scope import InteractionScope
+from squid_ui.paths import ROOT
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.testing import RecordingResponder
 
@@ -89,7 +90,7 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     runtime = ComponentRuntime(Rows())
     runtime.commit(runtime.prepare())
-    scope = InteractionScope.at("$", runtime.placements.selected)
+    scope = InteractionScope.at(ROOT, runtime.placements.selected)
 
     async def fail(event: ui.PressEvent) -> None:
         event.reveal(ui.ref())
@@ -138,7 +139,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     root = MessageRoot(rows, access=Everyone(), timeout=None)
     message = testing.message_harness()
     await root.send(testing.delivered_to(message))
-    scope = root.runtime.placements.selected.get("$")
+    scope = root.runtime.placements.selected.get(ROOT)
     assert scope is not None
     reference = (rows.rows, "actions-2")
     root.presentation.request_reveal(scope, reference)
@@ -288,7 +289,7 @@ async def test_readonly_action_cannot_queue_a_reveal() -> None:
     rows = Rows()
     runtime = ComponentRuntime(rows)
     runtime.commit(runtime.prepare())
-    scope = InteractionScope.at("$", runtime.placements.selected)
+    scope = InteractionScope.at(ROOT, runtime.placements.selected)
     with readonly_transaction() as tx:
         event = PressEvent(Actor("reader"), RecordingResponder(), context=object(), _transaction=tx)
         with pytest.raises(RuntimeError, match="read-only actions"):

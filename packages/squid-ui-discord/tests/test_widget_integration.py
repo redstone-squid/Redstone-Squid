@@ -11,14 +11,10 @@ import pytest
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
-from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.semantic import Action, Choices, FormTrigger, List
+from squid_ui.authoring.semantic import Action, Choices, FormTrigger
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.ext.discord.testing import commit_render, interaction_harness
-from squid_ui.planning.pagination.materialized import (
-    MATERIALIZED_NEXT_KEY,
-)
 from squid_ui.profiling import ActionStatus, MemoryProfiler, OperationKind
 
 KEYED_CONTROLS = (Action, Choices, FormTrigger)
@@ -86,10 +82,6 @@ WIDGETS: tuple[tuple[str, Callable[[], ui.Component[DiscordTarget]]], ...] = (
 )
 
 
-def _pagers(tree: tuple[ui.semantic.AnyLayoutNode, ...]) -> list[Paged | List]:
-    return [node for node in engine.walk(tree) if isinstance(node, Paged | List)]
-
-
 widget = pytest.mark.parametrize("build", [build for _name, build in WIDGETS], ids=[name for name, _ in WIDGETS])
 
 
@@ -113,17 +105,18 @@ async def test_one_interaction_through_the_real_funnel_reaches_a_handler(
     values: list[str] | None = None
     tree = engine.render_tree(component)
     for node in engine.walk(tree):
-        if not isinstance(node, KEYED_CONTROLS) or node.key not in handlers:
+        name = next((name for name in handlers if name.rpartition(".")[2] == getattr(node, "key", None)), None)
+        if not isinstance(node, KEYED_CONTROLS) or name is None:
             continue
         if isinstance(node, Action) and not node.available:
             continue
-        key = node.key
+        key = name
         if isinstance(node, Choices):
             values = [node.choices[0].key]
         break
     if key is None:
         # A widget that pages through the planner draws no keyed control of its own.
-        key = next((f"{MATERIALIZED_NEXT_KEY}.{pager.key}" for pager in _pagers(tree)), None)
+        key = next((name for name in handlers if name.endswith(".next")), None)
 
     assert key is not None, "every advertised widget draws at least one usable control"
 

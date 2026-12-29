@@ -1,7 +1,7 @@
 """Expose native Discord facts through the portable engine's extension contracts."""
 
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 
 from squid_ui.authoring.presentations import Alternatives
 from squid_ui.ext.discord.planning.native import index_native, variant_alternatives
@@ -10,6 +10,7 @@ from squid_ui.ext.discord.planning.navigation import navigation_candidate
 from squid_ui.ext.discord.planning.policy import DiscordOfferScope
 from squid_ui.ext.discord.primitives import nodes as p
 from squid_ui.native import AllocationComparison, NativeTraits, NativeValue
+from squid_ui.paths import Path
 from squid_ui.planning.offers.policy import Offers, OfferScope
 from squid_ui.planning.semantic_index import SemanticIndexer
 
@@ -92,7 +93,7 @@ class DiscordSemantics:
     def alternatives(self, value: NativeValue) -> Alternatives[Any, Any] | None:
         return variant_alternatives(value) if isinstance(value, p.Variants) else None
 
-    def index(self, value: NativeValue, index: SemanticIndexer[Any, Any], path: tuple[str, ...], parent: Any) -> None:
+    def index(self, value: NativeValue, index: SemanticIndexer[Any, Any], path: Path, parent: Any) -> None:
         index_native(value, index, path, parent)
 
     def offers[R](self, value: NativeValue, scope: OfferScope[R]) -> Offers[R]:
@@ -102,39 +103,6 @@ class DiscordSemantics:
         if not disabled_controls and isinstance(value, p.Row):
             value = replace(value, items=tuple(item for item in value.items if not getattr(item, "disabled", False)))
         return navigation_candidate(value, occurrence, context)
-
-    def namespace(self, value: NativeValue, prefix: str) -> NativeValue:
-        def item(node: Any) -> Any:
-            if isinstance(node, p.OverflowMenu):
-                return self.namespace(node, prefix)
-            return replace(node, key=f"{prefix}.{node.key}") if isinstance(node, p.Button) else node
-
-        match value:
-            case p.Row() | p.ControlGroup():
-                return replace(value, items=tuple(item(node) for node in value.items))
-            case p.OverflowMenu():
-                return replace(
-                    value,
-                    groups=tuple(
-                        replace(
-                            group, items=tuple(replace(entry, control=item(entry.control)) for entry in group.items)
-                        )
-                        for group in value.groups
-                    ),
-                )
-            case p.Section():
-                return replace(
-                    value,
-                    texts=cast(
-                        tuple[p.Text | p.Heading | p.Footer, ...],
-                        tuple(self.namespace(text, prefix) for text in value.texts),
-                    ),
-                    accessory=item(value.accessory),
-                )
-            case p.SelectMenu():
-                return replace(value, key=f"{prefix}.{value.key}")
-            case _:
-                return value
 
     def same_allocation(self, left: NativeValue, right: NativeValue, comparison: AllocationComparison) -> bool:
         if type(left) is not type(right):

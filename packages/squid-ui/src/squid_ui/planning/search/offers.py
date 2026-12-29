@@ -13,6 +13,7 @@ from functools import cached_property
 from rpds import HashTrieMap, List
 
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError
+from squid_ui.paths import sort_key
 from squid_ui.planning.allocation_policy import dense_ranks
 from squid_ui.planning.composition import (
     CandidateViolation,
@@ -414,7 +415,12 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
             if better:
                 next_rank, next_offer = min(better, key=lambda entry: (entry[0], entry[1].key))
                 steps.append(
-                    (current.preference_priority or 0, next_rank, current.occurrence.identity.path, next_offer)
+                    (
+                        current.preference_priority or 0,
+                        next_rank,
+                        sort_key(current.occurrence.identity.path),
+                        next_offer,
+                    )
                 )
         if steps:
             _, _, _, changed = min(steps, key=lambda entry: entry[:3])

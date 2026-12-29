@@ -24,12 +24,13 @@ from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import FIRST_PAGE, PageOwnership, PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.paths import ROOT, ComponentPath, Path
 from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost, TargetLimits
 from squid_ui.planning.resources import ResourceIdentity as ResourceIdentity
 from squid_ui.planning.semantic_correspondence import SourceScope, budget_floor
 from squid_ui.planning.semantic_index import Placement as Placement
-from squid_ui.planning.semantic_index import SemanticGraph, SemanticValue
+from squid_ui.planning.semantic_index import SemanticGraph, SemanticUnit, SemanticValue
 from squid_ui.presentation_state import PresentationState
 from squid_ui.target_types import Axis
 
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
 class OccurrenceId:
     """One placement, distinct from semantic identity and representation choice."""
 
-    path: tuple[str, ...]
+    path: Path
 
 
 class CertificateScope(StrEnum):
@@ -186,6 +187,17 @@ class SemanticOccurrence[RenderTargetT]:
             message = "an occurrence needs a resolved reference in its semantic graph"
             raise LayoutInvariantError(message)
 
+    @property
+    def unit(self) -> SemanticUnit[RenderTargetT, Any]:
+        return self.graph.units[self.reference]
+
+    @property
+    def parent(self) -> SemanticUnit[RenderTargetT, Any]:
+        """The unit directly around this one, which must have one."""
+        parent = self.unit.parent
+        assert parent is not None, "the root has no parent"
+        return self.graph.units[parent]
+
     def ancestors(self) -> Iterator[SemanticValue[RenderTargetT, Any]]:
         occurrence: SemanticOccurrence[RenderTargetT] | None = self
         while occurrence is not None:
@@ -214,7 +226,7 @@ class SemanticOccurrence[RenderTargetT]:
                 self.reference if effect.source.keys == self.reference.keys[-1:] else self.graph.resolve(effect.source)
             )
             sources = self.origin.references(reference) if self.origin is not None else frozenset({reference})
-            scoped.extend(replace(effect, source=source) for source in sorted(sources, key=lambda ref: ref.keys))
+            scoped.extend(replace(effect, source=source) for source in sorted(sources, key=SemanticRef.order))
         return tuple(scoped)
 
 
@@ -457,6 +469,9 @@ class PlanningContext:
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""
 
+    pager: str | None = field(default=None, kw_only=True)
+    """The ID of the region whose page buttons are being made."""
+
     measure_scopes: bool = field(default=True, kw_only=True)
     """Collect per-occurrence costs in addition to the complete message cost."""
 
@@ -681,8 +696,8 @@ class BuiltComposition[ResourceT, BodyT, PreparationT = None]:
     forms: Mapping[str, FormBinding[Any]] = field(default_factory=dict)
     layout: LayoutContext | None = field(default=None, kw_only=True)
     choices: tuple[tuple[OccurrenceId, str], ...] = field(default=(), kw_only=True)
-    visible_components: frozenset[str] = field(default=frozenset(), kw_only=True)
-    interaction_owners: Mapping[str, str] = field(default_factory=dict, kw_only=True)
+    visible_components: frozenset[ComponentPath] = field(default=frozenset(), kw_only=True)
+    interaction_owners: Mapping[str, ComponentPath] = field(default_factory=dict, kw_only=True)
 
 
 def select_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](
@@ -735,8 +750,8 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
     forms: dict[str, FormBinding[Any]] = {}
     interactions: set[SemanticRef] = set()
     atoms: dict[OccurrenceId, AtomicContract] = {}
-    visible_components: set[str] = set()
-    interaction_owners: dict[str, str] = {}
+    visible_components: set[ComponentPath] = set()
+    interaction_owners: dict[str, ComponentPath] = {}
     preflight: list[CandidateViolation] = []
     while pending:
         context.work.consume()
@@ -751,10 +766,9 @@ def evaluate_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             interactions.update(part.offer.occurrence.sources)
         binding, form = part.offer.binding, part.offer.form
         if binding is not None or form is not None:
-            # Control keys can contain dots. Only component boundaries identify the owner.
             owner = next(
                 (node.placement for node in part.offer.occurrence.ancestors() if isinstance(node, ComponentPlacement)),
-                "$",
+                ROOT,
             )
             if binding is not None:
                 if binding.key in bindings:
@@ -889,9 +903,9 @@ class AdmittedComposition[ResourceT, PreparationT]:
     evaluation: Evaluation[ResourceT, PreparationT]
     bindings: Mapping[str, ActionBinding]
     forms: Mapping[str, FormBinding[Any]]
-    visible_components: frozenset[str] = frozenset()
+    visible_components: frozenset[ComponentPath] = frozenset()
     has_budgets: bool = field(default=False, kw_only=True)
-    interaction_owners: Mapping[str, str] = field(default_factory=dict, kw_only=True)
+    interaction_owners: Mapping[str, ComponentPath] = field(default_factory=dict, kw_only=True)
 
 
 def construct_composition[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT](

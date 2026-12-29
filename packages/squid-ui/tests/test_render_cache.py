@@ -145,7 +145,7 @@ async def test_shared_component_resolves_plugins_and_contributions_per_placement
         def render(self) -> ui.LayoutNode:
             return ui.stack(
                 ui.paragraph(" ".join((*ui.use(labels), str(ui.use(counter).value)))),
-                ui.action_row(ui.action("Add", self.increment, key="add")),
+                ui.action_row(ui.action(" ".join(ui.use(labels)), self.increment, key="add")),
             )
 
     shared = Reader()
@@ -160,7 +160,7 @@ async def test_shared_component_resolves_plugins_and_contributions_per_placement
     with pytest.raises(RuntimeError, match="before rendering"):
         screen.contribute(labels, "late")
     inner, outer = counts
-    await testing.press(screen, "1.0.add")
+    await testing.press(screen, "root counter model nested counter model")
     assert inner.value == 1
     candidate = runtime.prepare(reuse_committed=True)
     assert testing.texts(candidate.tree.nodes) == ["root counter model 0", "root counter model nested counter model 1"]

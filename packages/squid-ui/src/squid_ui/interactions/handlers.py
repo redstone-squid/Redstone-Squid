@@ -9,6 +9,7 @@ from squid_ui._placements import PlacementScope
 from squid_ui.interactions import ActionBinding, ActionEvent
 from squid_ui.interactions.forms import FormBinding, FormSpec
 from squid_ui.interactions.scope import InteractionScope, ScopedHandler
+from squid_ui.paths import ROOT, ComponentPath
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,18 +168,18 @@ def bind_handlers(
     actions: Mapping[str, ActionBinding],
     forms: Mapping[str, FormBinding],
     frontend: str,
-    scopes: Mapping[str, PlacementScope] | None = None,
-    owners: Mapping[str, str] | None = None,
+    scopes: Mapping[ComponentPath, PlacementScope] | None = None,
+    owners: Mapping[str, ComponentPath] | None = None,
 ) -> tuple[Mapping[str, ActionBinding], Mapping[str, FormBinding]]:
     """Bind each control and all of its routes in the authoring placement.
 
     Sharing is local to a placement. In particular, two placements can present
     the same form spec with different submission callbacks.
     """
-    binders: dict[str, _HandlerBinder] = {}
+    binders: dict[ComponentPath, _HandlerBinder] = {}
 
     def binder(key: str) -> _HandlerBinder:
-        path = owners[key] if owners else "$"
+        path = owners[key] if owners else ROOT
         if path not in binders:
             scope = InteractionScope.at(path, scopes) if scopes else None
             binders[path] = _HandlerBinder(frontend, scope)

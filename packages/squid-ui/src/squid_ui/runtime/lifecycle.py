@@ -3,14 +3,14 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from squid_ui._placements import ancestors, placement_depth
 from squid_ui.errors import FailureCollector
+from squid_ui.paths import ComponentPath, sort_key
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.services.lifecycle import ServiceLifecycle
 
 
-def _placements(components: Mapping[str, AnyComponent]) -> dict[AnyComponent, list[str]]:
-    by_instance: dict[AnyComponent, list[str]] = {}
+def _placements(components: Mapping[ComponentPath, AnyComponent]) -> dict[AnyComponent, list[ComponentPath]]:
+    by_instance: dict[AnyComponent, list[ComponentPath]] = {}
     for path, component in components.items():
         by_instance.setdefault(component, []).append(path)
     return by_instance
@@ -27,24 +27,24 @@ class ComponentLifecycle:
     def __init__(self, services: ServiceLifecycle) -> None:
         self.services = services
         self.closed = False
-        self._mounted: dict[str, AnyComponent] = {}
-        self._visible: dict[str, AnyComponent] = {}
+        self._mounted: dict[ComponentPath, AnyComponent] = {}
+        self._visible: dict[ComponentPath, AnyComponent] = {}
         self.components = MappingProxyType(self._mounted)
         self.visible = MappingProxyType(self._visible)
         self.failures = FailureCollector("component lifecycle failed")
 
-    def hide_removed(self, desired: Mapping[str, AnyComponent]) -> None:
+    def hide_removed(self, desired: Mapping[ComponentPath, AnyComponent]) -> None:
         removed = ((path, held) for path, held in self._visible.items() if desired.get(path) is not held)
-        for path, component in sorted(removed, key=lambda item: (placement_depth(item[0]), item[0]), reverse=True):
+        for path, component in sorted(removed, key=lambda item: (len(item[0]), sort_key(item[0])), reverse=True):
             if self._visible.get(path) is not component:
                 continue
             del self._visible[path]
             with self.failures:
                 component.on_hide(path)
 
-    def show_added(self, desired: Mapping[str, AnyComponent]) -> None:
+    def show_added(self, desired: Mapping[ComponentPath, AnyComponent]) -> None:
         added = ((path, held) for path, held in desired.items() if self._visible.get(path) is not held)
-        for path, component in sorted(added, key=lambda item: (placement_depth(item[0]), item[0])):
+        for path, component in sorted(added, key=lambda item: (len(item[0]), sort_key(item[0]))):
             if self.closed:
                 return
             if self._visible.get(path) is component:
@@ -53,7 +53,7 @@ class ComponentLifecycle:
             with self.failures:
                 component.on_show(path)
 
-    def reconcile(self, desired: Mapping[str, AnyComponent]) -> None:
+    def reconcile(self, desired: Mapping[ComponentPath, AnyComponent]) -> None:
         previous = _placements(self._mounted)
         following = _placements(desired)
         removed = [(component, paths) for component, paths in previous.items() if component not in following]
@@ -67,8 +67,8 @@ class ComponentLifecycle:
         added = [(component, paths) for component, paths in following.items() if component not in previous]
         self._mount(added)
 
-    def _mount(self, added: list[tuple[AnyComponent, list[str]]]) -> None:
-        for component, paths in sorted(added, key=lambda item: min(map(placement_depth, item[1]))):
+    def _mount(self, added: list[tuple[AnyComponent, list[ComponentPath]]]) -> None:
+        for component, paths in sorted(added, key=lambda item: min(map(len, item[1]))):
             if self.closed:
                 return
             self._mounted.update(dict.fromkeys(paths, component))
@@ -83,21 +83,21 @@ class ComponentLifecycle:
                     self.services.cancel(owner)
                 self.failures.errors.append(error)
 
-    def _retire_services(self, component: AnyComponent, paths: list[str]) -> None:
+    def _retire_services(self, component: AnyComponent, paths: list[ComponentPath]) -> None:
         owner = component._owned_services
         if owner is None:
             return
         for path in paths:
-            for parent in ancestors(path):
+            for parent in path.ancestors():
                 ancestor = self._mounted.get(parent)
                 if ancestor is not None and ancestor._owned_services is not None:
                     self.services.retire_before(owner, ancestor._owned_services)
 
-    def _unmount(self, removed: list[tuple[AnyComponent, list[str]]]) -> None:
+    def _unmount(self, removed: list[tuple[AnyComponent, list[ComponentPath]]]) -> None:
         # Capture ancestry from the delivered placements before any hook can change them.
         for component, paths in removed:
             self._retire_services(component, paths)
-        for component, paths in sorted(removed, key=lambda item: max(map(placement_depth, item[1])), reverse=True):
+        for component, paths in sorted(removed, key=lambda item: max(map(len, item[1])), reverse=True):
             # A previous hook can finish the runtime and unmount the remaining instances.
             if self._mounted.get(paths[0]) is not component:
                 continue

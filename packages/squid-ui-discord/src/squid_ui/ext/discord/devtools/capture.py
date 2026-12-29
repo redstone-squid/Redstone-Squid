@@ -11,14 +11,15 @@ from squid_reactivity.diagnostics import inspect_model
 from squid_ui.ext.discord.devtools.presentation import RootInspection
 from squid_ui.ext.discord.limits import LIMITS
 from squid_ui.interactions.scope import ScopedHandler
+from squid_ui.paths import ROOT, ComponentPath, path_text
 from squid_ui.profiling import RuntimeSnapshot
 
 
 @dataclass(frozen=True, slots=True)
 class ComponentInfo:
-    path: str
+    path: ComponentPath
     name: str
-    parent: str | None
+    parent: ComponentPath | None
     visible: bool
     fields: dict[str, str]
     dependencies: dict[str, list[str]]
@@ -103,9 +104,9 @@ class Inspection:
         labels = {
             identity: f"{path}.{name}" for path, model in models.items() for identity, name in model.names.items()
         }
-        controls: dict[str, dict[str, str]] = {}
+        controls: dict[ComponentPath, dict[str, str]] = {}
         for key in snapshot.handler_keys:
-            owner = inspection.owner(key) or "$"
+            owner = inspection.owner(key) or ROOT
             binding = plan.bindings.get(key) if plan else None
             source = cls._source(binding.handler) if local and binding else None
             controls.setdefault(owner, {})[key] = source or ""
@@ -145,7 +146,7 @@ class Inspection:
             components,
             {str(axis): (plan.cost.get(axis), limit) for axis, limit in limits.items()} if plan else {},
             inspection.layout(),
-            [("/".join(identity.path), choice) for identity, choice in plan.report.selected_offers] if plan else [],
+            [(path_text(identity.path), choice) for identity, choice in plan.report.selected_offers] if plan else [],
             Operation.recent(root.profiler.snapshot(), root.id),
             snapshot.suppressed,
         )

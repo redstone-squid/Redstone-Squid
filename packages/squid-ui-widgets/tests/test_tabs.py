@@ -41,7 +41,7 @@ async def test_selecting_a_tab_swaps_the_body_and_nothing_else() -> None:
     assert "general body" in harness.texts()
     assert "privacy body" not in harness.texts()
 
-    await harness.press("settings.privacy")
+    await harness.press("privacy")
 
     assert harness.state == widgets.TabsState("privacy")
     assert "privacy body" in harness.texts()
@@ -55,12 +55,12 @@ async def test_a_strip_too_wide_for_buttons_becomes_one_picker_over_every_tab() 
     )
     harness = wt.driving(many)
 
-    picker = engine.find(harness.nodes, Choices, key="many")
+    picker = engine.find(harness.nodes, Choices, key="select")
 
     assert len(picker.choices) == 6
     assert [choice.key for choice in picker.choices] == [str(index) for index in range(6)]
 
-    await harness.choose("many", "4")
+    await harness.choose("select", "4")
 
     assert harness.state == widgets.TabsState("4")
 
@@ -76,8 +76,8 @@ async def test_only_the_selected_tab_embeds_its_component() -> None:
     assert "screen: one" in harness.texts()
     assert "screen: two" not in harness.texts()
     assert {control.key for control in engine.find_all(harness.nodes, ui.semantic.Action)} == {
-        "screens.one",
-        "screens.two",
+        "one",
+        "two",
     }
 
 
@@ -110,7 +110,7 @@ async def test_components_keep_independent_state_and_notify_their_own_callback()
     entries = (widgets.Tab("one", "One", "first"), widgets.Tab("two", "Two", "second"))
     first = widgets.Tabs(entries, key="tabs", on_change=changed)
     second = widgets.Tabs(entries, key="tabs")
-    await wt.driving(first).press("tabs.two")
+    await wt.driving(first).press("two")
 
     assert first.machine_state == widgets.TabsState("two")
     assert second.machine_state == widgets.TabsState("one")
@@ -127,7 +127,7 @@ async def test_callback_failure_rolls_back_selection_in_a_host_transaction() -> 
     )
     harness = wt.driving(tabs)
     with pytest.raises(ValueError, match="save failed"), transaction():
-        await harness.press("tabs.two")
+        await harness.press("two")
     assert tabs.machine_state == widgets.TabsState("one")
 
 
@@ -146,7 +146,7 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
     runtime.commit(before_render)
     child_placement = query(index_tree(before), select(child)).one().qualified_key
 
-    await wt.driving(tabs).press("tabs.second")
+    await wt.driving(tabs).press("second")
     after_render = runtime.prepare(reuse_committed=True)
     after = after_render.tree
     runtime.commit(after_render)
@@ -155,7 +155,7 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
     assert "Before" in engine.texts(after.nodes)
     assert "screen: shared" in engine.texts(after.nodes)
 
-    await wt.driving(tabs).press("tabs.first")
+    await wt.driving(tabs).press("first")
     restored = runtime.prepare(reuse_committed=True).tree
     assert query(index_tree(restored), select(child)).one().qualified_key == child_placement
 
@@ -163,13 +163,13 @@ async def test_shared_child_keeps_its_namespace_when_tab_and_position_change() -
 async def test_active_button_tab_is_emphasized_and_inactive_tabs_are_available() -> None:
     harness = wt.driving(_settings())
     for selected, other in (("general", "privacy"), ("privacy", "general")):
-        active = engine.find(harness.nodes, ui.semantic.Action, key=f"settings.{selected}")
-        inactive = engine.find(harness.nodes, ui.semantic.Action, key=f"settings.{other}")
+        active = engine.find(harness.nodes, ui.semantic.Action, key=selected)
+        inactive = engine.find(harness.nodes, ui.semantic.Action, key=other)
         assert active.emphasis is ui.semantic.Emphasis.STRONG
         assert not active.available
         assert inactive.emphasis is ui.semantic.Emphasis.NORMAL
         assert inactive.available
-        await harness.press(f"settings.{other}")
+        await harness.press(other)
 
 
 async def test_focus_reveals_content_without_overriding_later_selection() -> None:
@@ -180,7 +180,7 @@ async def test_focus_reveals_content_without_overriding_later_selection() -> Non
     focusable.focus("privacy")
     harness = wt.driving(tabs)
     assert "privacy body" in harness.texts()
-    await harness.press("settings.general")
+    await harness.press("general")
     assert "general body" in harness.texts()
     focusable.focus("privacy")
     assert "privacy body" in wt.driving(tabs).texts()

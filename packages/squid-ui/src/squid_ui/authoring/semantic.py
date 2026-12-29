@@ -57,6 +57,7 @@ from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
 from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership, validate_size
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
+from squid_ui.paths import ROOT, ComponentPath, Key, Step
 from squid_ui.refs import Ref
 from squid_ui.routing import RouteRef
 from squid_ui.target_types import ContextT as ActionContextT
@@ -159,8 +160,13 @@ class Container[RenderTargetT = RenderTarget, ContextT = object](Adaptable[Rende
 
 @dataclass(frozen=True, slots=True)
 class Group[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    key: str | None = None
+    key: Step | None = None
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class Scope[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTargetT, ContextT]):
+    """Content whose keys are separate from the keys around it, as a component's are."""
 
 
 EVALUATING_CONTEXTUAL: ContextVar[bool] = ContextVar("squid_ui_context_evaluating", default=False)
@@ -169,24 +175,18 @@ EVALUATING_CONTEXTUAL: ContextVar[bool] = ContextVar("squid_ui_context_evaluatin
 
 @dataclass(frozen=True, slots=True)
 class Boundary[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
-    """Place a child component in the layout under its own control and presentation keys.
+    """Place a child component in the layout, where its keys are separate from its parent's.
 
     The runtime replaces this node with the child's rendered layout before planning.
     Component.keyed constructs it while preserving the child's target and context requirements.
     """
 
     component: Component[RenderTargetT, ContextT]
-    key: str
+    key: Step
 
     def __post_init__(self) -> None:
         if not self.key:
             message = "Boundary key must not be empty"
-            raise ValueError(message)
-        if self.key == "$":
-            message = "Boundary key '$' is reserved for the root"
-            raise ValueError(message)
-        if "." in self.key:
-            message = "Boundary key must not contain '.'"
             raise ValueError(message)
 
 
@@ -199,7 +199,7 @@ class Contextual[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTa
     callback: Callable[[LayoutContext], DocumentLike[RenderTargetT, ContextT]] = field(kw_only=True)
     components: tuple[Boundary[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True)
     _prepared: tuple[Group[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True, repr=False)
-    _scope: str = field(default="$", kw_only=True, repr=False)
+    _scope: ComponentPath = field(default=ROOT, kw_only=True, repr=False)
     _identity: str = field(default="", kw_only=True, repr=False)
 
     def evaluate(self, context: LayoutContext) -> Document[RenderTargetT, ContextT]:
@@ -220,23 +220,23 @@ class Contextual[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTa
 class ComponentPlacement[RenderTargetT = RenderTarget, ContextT = object](Group[RenderTargetT, ContextT]):
     """A component boundary retained for source queries and delivered visibility."""
 
-    placement: str = field(default="", kw_only=True)
+    placement: ComponentPath = field(default=ROOT, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
 class PreparedSlot[RenderTargetT = RenderTarget, ContextT = object](ComponentPlacement[RenderTargetT, ContextT]):
-    """A declared subtree whose action keys already include its placement."""
+    """A component declared with `ui.contextual`, already rendered, in the place its content chose."""
 
 
 @dataclass(frozen=True, slots=True)
 class Stack[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    key: str | None = None
+    key: Key | None = None
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
 class Cluster[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
-    key: str | None = None
+    key: Key | None = None
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
@@ -274,7 +274,7 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
     accent: Accent = INHERIT
     thumbnail: str | None = None
 
-    key: str | None = None
+    key: Key | None = None
     footer: tuple[LayoutNode[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True)
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
@@ -307,7 +307,7 @@ class Paragraph(Adaptable[RenderTarget]):
     content: TextLike
     importance: Importance = Importance.NORMAL
 
-    key: str | None = None
+    key: Key | None = None
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
@@ -320,7 +320,7 @@ class ListItem:
     every ladder is exhausted, lowest ``importance`` first.
     """
 
-    key: str
+    key: Key | None
     content: Text
     importance: Importance = Importance.NORMAL
     fallbacks: tuple[Text, ...] = ()
@@ -328,7 +328,7 @@ class ListItem:
 
     def __init__(
         self,
-        key: str,
+        key: Key | None,
         content: TextLike,
         importance: Importance = Importance.NORMAL,
         fallbacks: Iterable[TextLike] = (),
@@ -358,7 +358,7 @@ class List(Adaptable[RenderTarget]):
     DEFAULTS: ClassVar[frozenset[str]] = frozenset({"page_size"})
 
     items: tuple[ListItem, ...]
-    key: str
+    key: Key | None
     ordered: bool = False
     page_size: int | None = None
     page: PageOwnership = FIRST_PAGE
@@ -400,7 +400,7 @@ class Field:
     its own ladder independently of its neighbours and is never dropped whole.
     """
 
-    key: str
+    key: Key | None
     label: Text
     value: Text
     importance: Importance = Importance.NORMAL
@@ -409,7 +409,7 @@ class Field:
 
     def __init__(
         self,
-        key: str,
+        key: Key | None,
         label: TextLike,
         value: TextLike,
         importance: Importance = Importance.NORMAL,
@@ -434,10 +434,10 @@ class Fields(Adaptable[RenderTarget]):
 
 @dataclass(frozen=True, slots=True)
 class Column:
-    key: str
+    key: Key | None
     heading: Text
 
-    def __init__(self, key: str, heading: TextLike) -> None:
+    def __init__(self, key: Key | None, heading: TextLike) -> None:
         object.__setattr__(self, "key", key)
         object.__setattr__(self, "heading", Text(heading))
 
@@ -451,11 +451,11 @@ class Columns:
 
 @dataclass(frozen=True, slots=True)
 class TableRow:
-    key: str
+    key: Key | None
     cells: tuple[Text, ...]
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
-    def __init__(self, key: str, cells: tuple[TextLike, ...], *, ref: Ref | None = None) -> None:
+    def __init__(self, key: Key | None, cells: tuple[TextLike, ...], *, ref: Ref | None = None) -> None:
         object.__setattr__(self, "key", key)
         object.__setattr__(self, "ref", ref)
         object.__setattr__(self, "cells", tuple(Text(cell) for cell in cells))
@@ -468,7 +468,7 @@ class Table(Adaptable[RenderTarget]):
 
     columns: Columns
     rows: tuple[TableRow, ...]
-    key: str
+    key: Key | None
     display: TableDisplay = TableDisplay.AUTO
     flexibility: Flexibility = Flexibility.NORMAL
     unset: frozenset[str] = field(default=frozenset(), kw_only=True)
@@ -521,7 +521,7 @@ class Lines(Container[RenderTarget]):
 
 @dataclass(frozen=True, slots=True)
 class MediaItem:
-    key: str
+    key: Key | None
     source: str | Asset
     description: TextLike | None = None
     spoiler: bool = False
@@ -549,7 +549,7 @@ class Media(Adaptable[RenderTarget]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("items",))
 
     items: tuple[MediaItem, ...]
-    key: str
+    key: Key | None
     display: MediaDisplay = MediaDisplay.AUTO
     flexibility: Flexibility = Flexibility.NORMAL
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
@@ -564,7 +564,7 @@ class Summary:
 class Details[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("summary", "children"))
 
-    key: str
+    key: Key | None
     summary: Summary
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     open: DisclosureOwnership[ContextT] = CLOSED
@@ -575,7 +575,7 @@ class Details[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderT
 class Toggle[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """One keyed boolean control with explicit state ownership."""
 
-    key: str
+    key: Key | None
     label: TextLike
     on: ToggleOwnership[ContextT]
     on_label: TextLike | None = None
@@ -590,7 +590,7 @@ class Toggle[ContextT = object](Adaptable[RenderTarget, ContextT]):
 class Download(Adaptable[RenderTarget]):
     """A visible file control whose asset is declared at its point of use."""
 
-    key: str
+    key: Key | None
     label: TextLike | None
     asset: Asset
     description: TextLike | None = None
@@ -652,7 +652,7 @@ class ZonedTimestamp(Adaptable[RenderTarget]):
 class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """A content entry point that presents a portable form."""
 
-    key: str
+    key: Key | None
     label: TextLike
     spec: FormSpec[ContextT]
     """A presentable spec, which carries the submission handler and action mode."""
@@ -706,7 +706,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
     only its arguments, and works for as long as the host keeps the route.
     """
 
-    key: str
+    key: Key | None
     label: TextLike
     destination: Press[ActionContextT] | RouteRef
     tone: Tone | Role = Tone.NEUTRAL
@@ -728,7 +728,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
 
 @dataclass(frozen=True, slots=True)
 class Link:
-    key: str
+    key: Key | None
     label: TextLike
     url: str
     emphasis: Emphasis = Emphasis.NORMAL
@@ -745,7 +745,7 @@ class Link:
 class ActionRow[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("controls",))
 
-    key: str | None
+    key: Key | None
     controls: tuple[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT], ...]
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
@@ -782,7 +782,7 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
         Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT],
         ...,
     ]
-    key: str
+    key: Key | None
     overflow: ControlOverflow = ControlOverflow.MENU
     flexibility: Flexibility = Flexibility.NORMAL
     more: tuple[MoreGroup, ...] = ()
@@ -792,7 +792,7 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 @dataclass(frozen=True, slots=True)
 class Choice:
-    key: str
+    key: Key
     label: TextLike
     description: TextLike | None = None
     available: bool = True
@@ -851,7 +851,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
 
-    key: str
+    key: Key | None
     choices: tuple[Choice, ...]
     selection: ChoiceOwnership[ContextT] | RoutedSelection
     minimum: int = 1
@@ -968,7 +968,7 @@ class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
 
-    key: str
+    key: Key | None
     entity_type: EntityType
     choices: tuple[EntityChoice, ...]
     selection: EntityOwnership[ContextT]
@@ -1004,7 +1004,7 @@ class ItemLabel:
 class Item[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("label", "children"))
 
-    key: str
+    key: Key
     label: ItemLabel
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     summary: TextLike | None = None
@@ -1015,7 +1015,7 @@ class Item[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTar
 class Items[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTargetT, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(nested=(("items", "children"),))
 
-    key: str
+    key: Key | None
     items: tuple[Item[RenderTargetT, ContextT], ...]
     opened: ItemOwnership[ContextT] = UNOPENED
     display: ItemDisplay = ItemDisplay.AUTO
@@ -1025,7 +1025,7 @@ class Items[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTar
 
 @dataclass(frozen=True, slots=True)
 class NavOption:
-    key: str
+    key: Key
     label: TextLike
     available: bool = True
 
@@ -1034,7 +1034,7 @@ class NavOption:
 class Navigation[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("options",))
 
-    key: str
+    key: Key | None
     options: tuple[NavOption, ...]
     current: NavOwnership[ContextT] = FIRST_OPTION
     """`None` means the first available destination."""
@@ -1070,7 +1070,7 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
     STRUCTURE: ClassVar[Structure] = Structure(layout=("header", "children", "footer"))
     DEFAULTS: ClassVar[frozenset[str]] = frozenset({"page_size"})
 
-    key: str
+    key: Key | None
     title: TextLike
     header: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
     footer: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
@@ -1210,7 +1210,7 @@ class Document[RenderTargetT = RenderTarget, ContextT = object]:
 
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     assets: tuple[Asset, ...] = ()
-    key: str | None = None
+    key: Key | None = None
 
     @staticmethod
     def of[R, C](rendered: DocumentLike[R, C]) -> Document[R, C]:

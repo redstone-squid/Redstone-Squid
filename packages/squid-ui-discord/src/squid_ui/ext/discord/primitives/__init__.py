@@ -8,6 +8,7 @@ behind ``squid_ui.ext.discord.primitives``.
 from squid_ui.content.emoji import Emoji, EmojiLike, normalize_emoji
 from squid_ui.ext.discord.media import ThumbnailSize
 from squid_ui.ext.discord.primitives.nodes import (
+    VARIANT,
     Boundary,
     Button,
     Card,
@@ -58,6 +59,7 @@ from squid_ui.ext.discord.primitives.nodes import (
 from squid_ui.palette import ActionStyle, Color
 
 __all__ = [
+    "VARIANT",
     "ActionStyle",
     "Boundary",
     "Button",

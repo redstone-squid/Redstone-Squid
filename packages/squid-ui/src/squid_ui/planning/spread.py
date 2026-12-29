@@ -36,6 +36,7 @@ from squid_ui.authoring.semantic import (
     DocumentLike,
     LayoutNode,
     List,
+    Scope,
     Stack,
 )
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
@@ -108,7 +109,7 @@ def _parts(node: object, select_capacity: int | None) -> tuple[Any, ...] | None:
             if node.option_counts or node.children[-1].retained or node.needs_pages(select_capacity)
             else node.children
         )
-    if isinstance(node, Stack | ComponentPlacement):
+    if isinstance(node, Stack | Scope | ComponentPlacement):
         return node.children or None
     if type(node) is List and not node.ordered and node.group_size is not None:
         return node.items if 0 < len(node.items) <= node.group_size else None
@@ -176,7 +177,7 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
         names = []
         for end in range(1, len(path)):
             key = getattr(self._node(path[:end]), "key", None)
-            names.append(key if isinstance(key, str) and key else f"#{path[end - 1]}")
+            names.append(f"#{path[end - 1]}" if key is None else str(key))
         anchor = _anchor(self._node(path))
         return None if anchor is None else "/".join((*names, anchor))
 

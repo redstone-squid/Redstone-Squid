@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squid_ui import scene
+from squid_ui.paths import Path
 from squid_ui.planning.identity import FingerprintCache
 from squid_ui.planning.result import PlanMetrics, PlanResult, PlanReuse
 from squid_ui.presentation_state import PresentationState
@@ -30,9 +31,9 @@ class PreparedFragmentCache:
     """One mounted planner's most recently used callback-free subtree preparations."""
 
     def __init__(self) -> None:
-        self._entries: OrderedDict[tuple[type, tuple[str, ...]], object] = OrderedDict()
+        self._entries: OrderedDict[tuple[type, Path], object] = OrderedDict()
 
-    def get[T](self, kind: type[T], path: tuple[str, ...]) -> T | None:
+    def get[T](self, kind: type[T], path: Path) -> T | None:
         slot = kind, path
         entry = self._entries.get(slot)
         if isinstance(entry, kind):
@@ -40,7 +41,7 @@ class PreparedFragmentCache:
             return entry
         return None
 
-    def put(self, path: tuple[str, ...], entry: object) -> None:
+    def put(self, path: Path, entry: object) -> None:
         slot = type(entry), path
         self._entries[slot] = entry
         self._entries.move_to_end(slot)

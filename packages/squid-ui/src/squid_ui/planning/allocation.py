@@ -10,16 +10,15 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol
-from urllib.parse import quote
 from uuid import uuid4
 
 from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.keys import WRAPPED, is_automatic
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choices, ChoiceWindow, List, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.pages import FIRST_PAGE, Continuation, InitialPage, PageOwnership, RoutedPage
+from squid_ui.paths import Path, Position, encode
 from squid_ui.planning.composition import (
     CandidateComposition,
     OccurrenceId,
@@ -57,7 +56,7 @@ class RegionAllocation[RenderTargetT, PayloadT]:
         return tuple(-end for end in self.cuts)
 
     @property
-    def source_prefix(self) -> tuple[str, ...]:
+    def source_prefix(self) -> Path:
         return self.pages[0].offer.occurrence.page_source.keys
 
     @property
@@ -234,7 +233,7 @@ class RegionPages:
     source_order: tuple[SemanticRef, ...] = ()
     owner: PageOwnership = FIRST_PAGE
     cursor_key: str = ""
-    source_prefix: tuple[str, ...] = ()
+    source_prefix: Path = ()
 
     def content(self, graph: SemanticGraph[Any, Any]) -> object | None:
         """The authored content whose change makes a remembered page stale, if the region owns any.
@@ -251,7 +250,7 @@ class RegionPages:
             return tuple(choice.key for choice in authored.value.children[-1].choices)
         if isinstance(authored.value, Choices):
             # A press changes the selection, which must not move the reader to another page.
-            return (authored.value.key, authored.value.choices, authored.value.rows)
+            return (authored.value.choices, authored.value.rows)
         return None
 
     def cursor(
@@ -270,13 +269,13 @@ class RegionPages:
                 return True
             # A row's key covers everything in it, so its text and buttons need none.
             path = ref.keys[len(self.source_prefix) :]
-            return any(not is_automatic(key.removeprefix(WRAPPED)) for key in path)
+            return not all(isinstance(step, Position) for step in path)
 
-        def anchor(ref: tuple[str, ...]) -> str:
+        def anchor(ref: Path) -> str:
             unit = graph.units.get(SemanticRef(ref))
             if unit is not None and isinstance(unit.value, ItemSummary):
                 ref = ref[:-1]
-            return "/".join(quote(part, safe="") for part in ref[len(self.source_prefix) :])
+            return "/".join(encode(step) for step in ref[len(self.source_prefix) :])
 
         anchors: dict[str, int] = {}
         for page, sources in enumerate(self.anchors):

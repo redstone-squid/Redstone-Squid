@@ -351,7 +351,7 @@ class CollectionEditor:
             controls.choices(
                 tuple(choice(self.label(self._mapping(entry)), key=entry.key) for entry in window.choices),
                 window.selection_action(MachineKeySegment("entries")),
-                key=f"{self.key}.select",
+                key="select",
                 selected=visible,
                 minimum=0,
                 maximum=1,
@@ -365,14 +365,14 @@ class CollectionEditor:
         edit_action = bound["edit"]
         edit_form = self._edit_form(state.entries[selected_index]) if selected_index is not None else None
         add = (
-            controls.form(add_form, _Action.ADD.value, key=f"{self.key}.add", label=controls.chrome.add)
+            controls.form(add_form, _Action.ADD.value, key="add", label=controls.chrome.add)
             if add_form is not None
-            else controls.action(controls.chrome.add, _Action.ADD.value, key=f"{self.key}.add", available=False)
+            else controls.action(controls.chrome.add, _Action.ADD.value, key="add", available=False)
         )
         edit = bool(state.entries) and (
-            controls.form(edit_form, edit_action, key=f"{self.key}.{edit_action}", label=controls.chrome.edit)
+            controls.form(edit_form, edit_action, key="edit", label=controls.chrome.edit)
             if edit_form is not None
-            else controls.action(controls.chrome.edit, edit_action, key=f"{self.key}.edit", available=False)
+            else controls.action(controls.chrome.edit, edit_action, key="edit", available=False)
         )
         reorder = self.reorder and len(state.entries) > 1
         remove, up, down = bound["remove"], bound["up"], bound["down"]
@@ -383,7 +383,7 @@ class CollectionEditor:
             and controls.action(
                 controls.chrome.remove,
                 remove,
-                key=f"{self.key}.{remove}",
+                key="remove",
                 tone=Tone.DANGER,
                 available=selected_index is not None and len(state.entries) > self.minimum,
             ),
@@ -391,24 +391,23 @@ class CollectionEditor:
             and controls.action(
                 controls.chrome.move_up,
                 up,
-                key=f"{self.key}.{up}",
+                key="up",
                 available=selected_index is not None and selected_index > 0,
             ),
             reorder
             and controls.action(
                 controls.chrome.move_down,
                 down,
-                key=f"{self.key}.{down}",
+                key="down",
                 available=selected_index is not None and selected_index < len(state.entries) - 1,
             ),
-            key=f"{self.key}.entry-actions",
             overflow=ControlOverflow.WRAP,
         )
         return stack(
             heading(self.title),
             *(status(message, tone=Tone.DANGER) for message in self.errors(state, chrome=controls.chrome)),
             picker,
-            *window.navigation(controls, self.key, previous=_Action.PREVIOUS.value, next=_Action.NEXT.value),
+            *window.navigation(controls, previous=_Action.PREVIOUS.value, next=_Action.NEXT.value),
             off_page,
             actions,
         )

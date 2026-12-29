@@ -17,6 +17,7 @@ from squid_ui.authoring.presentations import (
     Correspondence,
     Omission,
     Replacement,
+    SemanticRef,
     TextPresentation,
     equivalent,
 )
@@ -37,6 +38,7 @@ from squid_ui.authoring.semantic import (
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization, Text, TextLike, restyle
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import Position, Step
 from squid_ui.planning.interaction_semantics import interaction_changes
 from squid_ui.planning.semantic_correspondence import check_alternative, interaction, natural_matches
 from squid_ui.planning.semantic_index import _key, semantic_graph
@@ -168,7 +170,7 @@ class _Lowering:
         target = cast(Any, node)
         if not (names := target.unset & rule.values.keys()):
             return node
-        self.uses.append(RuleUse(rule.name, _key(node) or path))
+        self.uses.append(RuleUse(rule.name, _key(node) or Position(path)))
         return replace(target, unset=target.unset - names, **{name: rule.values[name] for name in names})
 
     def _replaced(self, rule: ShowRule, nodes: Nodes, path: str) -> Nodes:
@@ -184,7 +186,7 @@ class _Lowering:
             if index not in matched or (shown := rule.build(node)) is None:
                 return [node]
             _check_behavior(rule, node, shown)
-            self.uses.append(RuleUse(rule.name, _key(node) or node_path))
+            self.uses.append(RuleUse(rule.name, _key(node) or Position(node_path)))
             return [shown]
 
         return tuple(result for i, node in enumerate(nodes) for result in visit(node, f"{path}.{i}", None))
@@ -226,7 +228,7 @@ class _Lowering:
         below = tuple(inside)
         original = map_layout_children(node, path, lambda child, child_path: self._offers(child, child_path, below))
         choices: list[Alternative[Any, Any]] = []
-        key = _key(node) or f"@offer:{self.scope}{path}"
+        key = _key(node) or Position(f"offer:{self.scope}{path}")
         for choice_key, rule in forms:
             if (form := rule.build(node)) is not None:
                 choices.append(self._form(rule, original, form, choice_key, len(choices) + 1, path))
@@ -251,7 +253,7 @@ class _Lowering:
                 preference,
                 form.correspondence or _correspondence(original, form.fidelity.effects, lowered[0]),
             )
-            check_alternative(Alternatives(original, (choice,), "@offer"), choice)
+            check_alternative(Alternatives(original, (choice,)), choice)
         except LayoutInvariantError as error:
             message = f"rule {rule.name!r}: {error}"
             raise LayoutInvariantError(message) from error
@@ -298,7 +300,7 @@ def _restyled(rule: TextRule, node: AnyLayoutNode, _path: str) -> AnyLayoutNode:
             return node
 
 
-def _behavior(node: AnyLayoutNode) -> dict[tuple[type, str], Any]:
+def _behavior(node: AnyLayoutNode) -> dict[tuple[type, Step], Any]:
     """The controls and pagers inside a node, by the key that identifies each one."""
     return {
         (type(unit.value), unit.reference.keys[-1]): unit.value
@@ -313,10 +315,10 @@ def _check_behavior(rule: ShowRule, before: AnyLayoutNode, after: AnyLayoutNode)
     except LayoutInvariantError as error:
         message = f"rule {rule.name!r}: {error}"
         raise LayoutInvariantError(message) from error
-    changed = sorted(key for _, key in old.keys() ^ new.keys())
+    changed = sorted((key for _, key in old.keys() ^ new.keys()), key=str)
     changed.extend(key for (kind, key), value in old.items() if (kind, key) in new and _differs(value, new[kind, key]))
     if changed:
-        message = f"rule {rule.name!r} changed the behavior of {', '.join(map(repr, changed))}"
+        message = f"rule {rule.name!r} changed the behavior of {', '.join(repr(str(key)) for key in changed)}"
         raise LayoutInvariantError(message)
 
 
@@ -349,5 +351,5 @@ def _correspondence(
             matched.update(found)
         else:
             unmatched.append(target)
-    covered = tuple(sorted(text - matched or text, key=lambda ref: ref.keys))
+    covered = tuple(sorted(text - matched or text, key=SemanticRef.order))
     return tuple(Correspondence(target, covered) for target in unmatched) if covered else ()

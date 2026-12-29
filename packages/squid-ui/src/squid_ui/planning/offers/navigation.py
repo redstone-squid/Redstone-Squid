@@ -5,7 +5,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Any, cast
-from urllib.parse import quote
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
@@ -18,6 +17,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories.containers import context as contextual
 from squid_ui.layout import Known, LayoutContext
 from squid_ui.native import NativeValue
+from squid_ui.paths import Key, Path, Position, encode
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -80,6 +80,7 @@ class _PaginationContent:
 
 @dataclass(frozen=True, slots=True)
 class _PaginationRealization[R]:
+    pager: str
     occurrence: SemanticOccurrence[R]
     disabled_controls: bool
 
@@ -89,6 +90,7 @@ class _PaginationRealization[R]:
         if document.assets or document.key is not None:
             message = "pagination chrome cannot declare document assets or identity"
             raise UnsupportedSemanticError(message)
+        context = replace(context, pager=self.pager)
         result: list[CandidateComposition[R, Realization]] = []
         for index, node in enumerate(document.children):
             if not self.disabled_controls and (
@@ -98,8 +100,8 @@ class _PaginationRealization[R]:
             identity = OccurrenceId(
                 (
                     *self.occurrence.identity.path,
-                    "@navigation",
-                    str(index),
+                    Position("navigation"),
+                    Position("part", index),
                 )
             )
             placed = replace(
@@ -114,6 +116,7 @@ class _PaginationRealization[R]:
 
 
 def pagination_chrome[R](
+    pager: str,
     occurrence: SemanticOccurrence[R],
     context: PlanningContext,
     disabled_controls: bool,
@@ -124,13 +127,23 @@ def pagination_chrome[R](
     controls: NavFactory | None = None,
     continuation: NavFactory | None = None,
 ) -> ContextualChrome[R, Realization]:
-    """Navigation chrome for a paged region. `page_footer` replaces the chrome's "Page n of m"."""
+    """Navigation chrome for a paged region, whose buttons get IDs that start with `pager`.
+
+    `page_footer` replaces the chrome's "Page n of m".
+    """
     factory = controls or context.navigation or (default_nav if default_controls or not context.mounted else None)
     return ContextualChrome(
-        contextual(_PaginationContent(factory, footer, page_footer, continuation), key="@pagination"),
-        _PaginationRealization(occurrence, disabled_controls),
+        contextual(_PaginationContent(factory, footer, page_footer, continuation), key="pagination"),
+        _PaginationRealization(pager, occurrence, disabled_controls),
         counts_only=footer is None and continuation is None,
     )
+
+
+def navigation_id(key: Key | None, occurrence: SemanticOccurrence[Any], context: PlanningContext) -> str:
+    """Make the ID of a page button from its key, so that every pager can call its buttons "next"."""
+    if key is None:
+        return _hashed_id([occurrence.identity.path])
+    return key if context.pager is None else f"{context.pager}.{encode(key)}"
 
 
 def navigation_candidate[R](
@@ -149,7 +162,9 @@ def navigation_candidate[R](
         payload = ActionsRealization(navigation=True)
         children = tuple(
             navigation_candidate(
-                child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
+                child,
+                replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, Position("part", index)))),
+                context,
             )
             for index, child in enumerate(node.controls if isinstance(node, sem.ActionRow) else node.items)
             if (disabled_controls or not controls.unavailable_command(child))
@@ -157,27 +172,30 @@ def navigation_candidate[R](
         )
     elif isinstance(node, sem.Action):
         press = node.destination
+        key = navigation_id(node.key, occurrence, context)
         label = Text(node.label).document(context.localization).plain()
         payload = ControlRealization(
             label,
-            controls.Action(node.key, press.policy.mode) if isinstance(press, sem.Press) else press,
+            controls.Action(key, press.policy.mode) if isinstance(press, sem.Press) else press,
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
             emoji=node.emoji,
         )
         if isinstance(press, sem.Press):
-            binding = action_binding(node.key, node.label, press)
+            binding = action_binding(key, node.label, press)
     elif isinstance(node, sem.FormTrigger):
-        binding, form = form_binding(node.key, node, context.capabilities)
+        key = navigation_id(node.key, occurrence, context)
+        binding, form = form_binding(key, node, context.capabilities)
         payload = ControlRealization(
             Text(node.label).document(context.localization).plain(),
-            controls.Action(node.key, node.mode),
+            controls.Action(key, node.mode),
             style=controls.button_style(node.tone, node.emphasis),
             disabled=not node.available,
             emoji=node.emoji,
         )
     elif isinstance(node, sem.Choices):
-        menu, binding = choice_select(node, node.key, context, navigation=True, reference=occurrence.reference)
+        key = navigation_id(node.key, occurrence, context)
+        menu, binding = choice_select(node, key, context, navigation=True, reference=occurrence.reference)
         if (readonly := readonly_menu(menu, occurrence.reference, context)) is not None:
             payload = readonly
             binding = None
@@ -207,30 +225,30 @@ def cursor_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT], *, 
     pager for that item instead of its overview. A Paginated region, or a Paged one
     nested in another, is keyed by its source path without layout-policy wrappers.
     """
-    value = occurrence.graph.units[occurrence.reference].value
-    if isinstance(value, sem.Items):
-        return f"{value.key}.items" if item is None else f"{value.key}.{item}.detail"
-    if isinstance(value, sem.Navigation):
-        return f"{value.key}.destinations"
-    if isinstance(value, sem.Choices):
-        return f"{value.key}.choices"
-    if isinstance(value, sem.Actions):
-        return f"{value.key}.actions"
-    if isinstance(value, sem.List):
-        return value.key
-    if not isinstance(value, sem.Paginated | adaptations.Paged):
-        message = f"{type(value).__name__} has no cursor"
-        raise LayoutInvariantError(message)
-    if isinstance(value, RootRegion) or (
-        not isinstance(value, sem.Paginated)
-        and not any(
+    name, value = occurrence.unit.name, occurrence.unit.value
+    match value:
+        case sem.Items():
+            return name.id(Position("items")) if item is None else name.id(item, Position("detail"))
+        case sem.Navigation():
+            return name.id(Position("destinations"))
+        case sem.Choices():
+            return name.id(Position("choices"))
+        case sem.Actions():
+            return name.id(Position("actions"))
+        case RootRegion() | sem.List():
+            return name.id()
+        case adaptations.Paged() if not any(
             isinstance(ancestor, sem.Paginated) and not isinstance(ancestor, RootRegion)
             for ancestor in occurrence.ancestors()
-        )
-    ):
-        return value.key
+        ):
+            return name.id()
+        case sem.Paginated() | adaptations.Paged():
+            pass
+        case _:
+            message = f"{type(value).__name__} has no cursor"
+            raise LayoutInvariantError(message)
     if occurrence.origin is not None:
-        return "$/" + "/".join(quote(key, safe="") for key in occurrence.page_source.keys[1:])
+        return "/".join(("$", *map(encode, occurrence.page_source.keys[1:])))
     parts: list[str] = []
     ref: SemanticRef | None = occurrence.reference
     while ref is not None:
@@ -246,18 +264,16 @@ def cursor_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT], *, 
             | adaptations.Intact
             | RootRegion,
         ):
-            parts.append(quote(ref.keys[-1], safe=""))
+            parts.append(encode(ref.keys[-1]))
         ref = unit.parent
-    return "$/" + "/".join(reversed(parts))
+    return "/".join(("$", *reversed(parts)))
 
 
 def control_key[RenderTargetT](
     occurrence: SemanticOccurrence[RenderTargetT], *, consume: Callable[[int], None] | None = None
 ) -> str:
     """Resolve an authored control's identity independently of its live callback."""
-    if occurrence.origin is None and isinstance(
-        occurrence.graph.units[occurrence.reference].value, sem.Navigation | sem.Items | sem.Choices
-    ):
+    if occurrence.origin is None and isinstance(occurrence.unit.value, sem.Navigation | sem.Items | sem.Choices):
         sources = frozenset({occurrence.reference})
     else:
         sources = occurrence.sources
@@ -265,22 +281,20 @@ def control_key[RenderTargetT](
         consume(len(sources))
     if len(sources) == 1 and occurrence.origin is None:
         source = next(iter(sources))
-        unit = occurrence.graph.units[source]
-        name = unit.control_name
-        if name is not None and not name.startswith("composition.") and occurrence.graph.name_counts[name] == 1:
+        if (name := occurrence.graph.control_id(source)) is not None:
             return name
-        if choice := unit.choice_handler:
+        if choice := occurrence.graph.units[source].choice_handler:
             # Rows describe layout. Moving a choice keeps its owner and option key.
-            return _control_id([(*choice.owner, "@choice", choice.key)])
-        return _control_id([source.keys])
+            return _hashed_id([(*choice.owner, Position("choice"), choice.key)])
+        return _hashed_id([source.keys])
     return grouped_control_key(occurrence)
 
 
 def grouped_control_key[RenderTargetT](occurrence: SemanticOccurrence[RenderTargetT]) -> str:
     """Identify a grouped control from its complete semantic source scope."""
-    return _control_id(sorted(ref.keys for ref in occurrence.sources))
+    return _hashed_id([ref.keys for ref in occurrence.sources])
 
 
-def _control_id(paths: list[tuple[str, ...]]) -> str:
-    encoded = json.dumps(paths, ensure_ascii=True)
+def _hashed_id(paths: list[Path]) -> str:
+    encoded = json.dumps(sorted("/".join(map(encode, path)) for path in paths), ensure_ascii=True)
     return "composition." + sha256(encoded.encode()).hexdigest()[:32]

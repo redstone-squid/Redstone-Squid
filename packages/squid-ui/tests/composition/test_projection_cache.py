@@ -147,7 +147,9 @@ async def test_reused_layout_releases_superseded_callback_receivers(display: ui.
     del original
     gc.collect()
     assert reference() is not None
-    initial_binding = next(binding for key, binding in initial.bindings.items() if not key.startswith("__cursor"))
+    initial_binding = next(
+        binding for key, binding in initial.bindings.items() if not key.endswith((".next", ".previous"))
+    )
     event = testing.selection_event("open") if initial_binding.routes else testing.press_event()
     await initial_binding.handler(event)
     del initial_binding
@@ -155,6 +157,6 @@ async def test_reused_layout_releases_superseded_callback_receivers(display: ui.
     del initial
     gc.collect()
     assert reference() is None
-    binding = next(binding for key, binding in candidate.bindings.items() if not key.startswith("__cursor"))
+    binding = next(binding for key, binding in candidate.bindings.items() if not key.endswith((".next", ".previous")))
     await binding.handler(event)
     assert calls == ["old", "new"]

@@ -28,6 +28,7 @@ from squid_ui.ext.discord.planning.realizations import (
 )
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.native import NativeValue
+from squid_ui.paths import Position, path_text
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
     FragmentContract,
@@ -339,7 +340,7 @@ def _primitive_control_offers[RenderTargetT](
     context = scope.context
     if not scope.policy.native_controls:
         return ()
-    if isinstance(value, primitive.Button | primitive.SelectMenu | primitive.EntitySelect) and len(value.key) > 64:
+    if isinstance(value, primitive.Button | primitive.SelectMenu | primitive.EntitySelect):
         value = replace(value, key=control_key(occurrence, consume=context.work.consume))
     candidate = navigation_candidate(value, occurrence, context)
     return (replace(candidate.offer, key="native-control", interaction=True),)
@@ -352,7 +353,7 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
         if adapter is None or not policy.native_v2:
             ref = occurrence.graph.children[occurrence.reference][0]
             child = SemanticOccurrence(
-                OccurrenceId((*occurrence.identity.path, "@fallback")),
+                OccurrenceId((*occurrence.identity.path, Position("fallback"))),
                 occurrence.graph,
                 ref,
                 occurrence.placement,
@@ -382,7 +383,7 @@ def native_offers[RenderTargetT](value: NativeValue, scope: DiscordOfferScope[Re
         if set(native.contract.cost.axes) - {Axis.COMPONENTS, Axis.DISPLAY_TEXT}:
             return OfferDiscovery((), DiscoveryCompletion.UNSUPPORTED, "native V2 additive resource axes")
         resource = SharedUse(
-            ResourceIdentity("native", "native:" + "/".join(occurrence.identity.path)), value.factory(), EMPTY_COST
+            ResourceIdentity("native", f"native:{path_text(occurrence.identity.path)}"), value.factory(), EMPTY_COST
         )
         node = scene.Extension(
             value.kind,

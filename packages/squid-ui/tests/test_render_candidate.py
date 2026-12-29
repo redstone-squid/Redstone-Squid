@@ -9,6 +9,7 @@ from squid_reactivity.topics import CellAddress
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord.primitives import Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.paths import ROOT
 from squid_ui.runtime.owner import ComponentRuntime
 
 
@@ -68,13 +69,13 @@ def test_superseded_candidate_cannot_release_its_successors_subscriptions() -> N
 def test_finish_discards_an_outstanding_candidate() -> None:
     runtime = ComponentRuntime(Panel(Model()))
     runtime.commit(runtime.prepare())
-    scope = runtime.placements.selected.get("$")
+    scope = runtime.placements.selected.get(ROOT)
     assert scope is not None
     candidate = runtime.prepare()
     runtime.finish()
     assert candidate.settled
     assert not scope.active
-    assert runtime.placements.selected.get("$") is None
+    assert runtime.placements.selected.get(ROOT) is None
     assert runtime.subscriptions.subscribed_addresses == ()
     with pytest.raises(LayoutInvariantError, match="already settled"):
         runtime.commit(candidate)
@@ -130,5 +131,5 @@ def test_terminal_candidate_can_only_be_discarded() -> None:
     with pytest.raises(LayoutInvariantError, match="terminal render"):
         runtime.commit(candidate)
     runtime.discard(candidate)
-    assert runtime.components == {"$": runtime.root}
+    assert runtime.components == {ROOT: runtime.root}
     runtime.finish()

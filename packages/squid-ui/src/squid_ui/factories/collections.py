@@ -26,6 +26,7 @@ from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
+from squid_ui.paths import Key
 from squid_ui.refs import Ref
 from squid_ui.target_types import UNSET, RenderTarget, Unset
 
@@ -44,7 +45,7 @@ def item[RenderTargetT = RenderTarget, ContextT = object](
 
 def items[RenderTargetT = RenderTarget, ContextT = object](
     *entries: Conditional[Item[RenderTargetT, ContextT]],
-    key: str = "",
+    key: Key | None = None,
     opened: str | None = None,
     on_change: CommandLike[OpenEvent[str | None, ContextT]] | None = None,
     display: ItemDisplay = ItemDisplay.AUTO,
@@ -62,7 +63,7 @@ def field(
     label: TextLike,
     value: TextLike,
     *,
-    key: str = "",
+    key: Key | None = None,
     importance: Importance = Importance.NORMAL,
     fallbacks: Iterable[TextLike] = (),
     ref: Ref | None = None,
@@ -79,7 +80,7 @@ def fields(*entries: Conditional[Field]) -> Fields:
 def bullet(
     content: TextLike,
     *,
-    key: str = "",
+    key: Key | None = None,
     importance: Importance = Importance.NORMAL,
     fallbacks: Iterable[TextLike] = (),
     ref: Ref | None = None,
@@ -90,7 +91,7 @@ def bullet(
 
 def bullets(
     *entries: Conditional[ListItem | TextLike | Template],
-    key: str = "",
+    key: Key | None = None,
     ordered: bool = False,
     page_size: int | Unset | None = UNSET,
     group_size: int | None = None,
@@ -124,7 +125,7 @@ def bullets(
     )
 
 
-def column(heading: TextLike, *, key: str = "") -> Column:
+def column(heading: TextLike, *, key: Key | None = None) -> Column:
     """One column of a `table`."""
     return Column(key, heading)
 
@@ -138,7 +139,7 @@ def columns(*entries: Conditional[Column]) -> Columns:
     return Columns(collected)
 
 
-def table_row(*cells: TextLike, key: str = "", ref: Ref | None = None) -> TableRow:
+def table_row(*cells: TextLike, key: Key | None = None, ref: Ref | None = None) -> TableRow:
     """One row of a `table`; cells are positional, in column order."""
     return TableRow(key, cells, ref=ref)
 
@@ -146,7 +147,7 @@ def table_row(*cells: TextLike, key: str = "", ref: Ref | None = None) -> TableR
 def table(
     columns: Columns,
     *rows: Conditional[TableRow],
-    key: str = "",
+    key: Key | None = None,
     display: TableDisplay | Unset = UNSET,
     flexibility: Flexibility = Flexibility.NORMAL,
     ref: Ref | None = None,

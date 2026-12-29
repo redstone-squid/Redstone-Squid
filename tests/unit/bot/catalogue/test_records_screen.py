@@ -130,7 +130,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
     screen = harness.screen
     screen._restrictions = (Suggestion("7", "Flush"),)
     responder = RecordingResponder()
-    await press(screen._tabs, "records-tabs.maintenance")
+    await press(screen._tabs, "maintenance")
 
     root = make_layout_bot().ui.mount(screen, access=Owner(7), timeout=300)
     await root.send(delivered_to(message_harness()))
@@ -155,7 +155,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
 async def test_rebuild_includes_every_record_kind() -> None:
     harness = make_screen()
     screen = harness.screen
-    await press(screen._tabs, "records-tabs.maintenance")
+    await press(screen._tabs, "maintenance")
 
     context = ActingContext.direct(UserActor(discord_user_id=10))
     with current_acting_context.set(context):

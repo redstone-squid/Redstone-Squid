@@ -9,6 +9,7 @@ from squid_ui.ext.discord.planning.realizations import PremiumRealization
 from squid_ui.ext.discord.primitives import nodes as primitive
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.forms import FormBinding
+from squid_ui.paths import Position
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -17,6 +18,7 @@ from squid_ui.planning.composition import (
     RealizationOffer,
     SemanticOccurrence,
 )
+from squid_ui.planning.offers.navigation import navigation_id
 from squid_ui.planning.realizations import (
     ControlRealization,
     EntityRealization,
@@ -41,6 +43,8 @@ def navigation_candidate[RenderTargetT](
             None if value is None else "".join(tree.plain(n) for n in Text(value).document(context.localization).nodes)
         )
 
+    if isinstance(node, primitive.Button | primitive.SelectMenu | primitive.EntitySelect):
+        node = replace(node, key=navigation_id(node.key, occurrence, context))
     binding = None
     form: FormBinding[Any] | None = None
     children: tuple[CandidateComposition[RenderTargetT, Realization], ...] = ()
@@ -50,7 +54,9 @@ def navigation_candidate[RenderTargetT](
             payload = RowRealization()
             children = tuple(
                 navigation_candidate(
-                    child, replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, str(index)))), context
+                    child,
+                    replace(occurrence, identity=OccurrenceId((*occurrence.identity.path, Position("part", index)))),
+                    context,
                 )
                 for index, child in enumerate(items)
             )

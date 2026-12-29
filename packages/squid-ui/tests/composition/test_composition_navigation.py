@@ -68,4 +68,4 @@ def test_grouped_navigation_paginates_at_the_native_option_limit(target: Target[
     result = plan(node, target=limited)
     assert result.certificate is CertificateScope.FAMILY
     assert result.scene.pagers[0].pages == 3
-    assert "__cursor_next.destinations.destinations" in result.bindings
+    assert "destinations.@destinations.next" in result.bindings

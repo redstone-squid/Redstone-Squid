@@ -30,6 +30,7 @@ from squid_ui.ext.discord.primitives import (
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, payload_texts
+from squid_ui.paths import ROOT
 from squid_ui.planning.planner import plan
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.runtime.owner import ComponentRuntime
@@ -92,7 +93,7 @@ class TestBoundaries:
 
 
 def placed(key: str, *children: LayoutNode[ComponentsV2Target]) -> ui.semantic.ComponentPlacement[ComponentsV2Target]:
-    return ui.semantic.ComponentPlacement(tuple(children), key=key.rsplit(".", 1)[-1], placement=key)
+    return ui.semantic.ComponentPlacement(tuple(children), key=key, placement=ROOT.child(key))
 
 
 class TestRenderCaching:

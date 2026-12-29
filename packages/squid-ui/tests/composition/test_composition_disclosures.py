@@ -45,19 +45,19 @@ async def test_disclosure_only_binds_visible_controls_and_rebuilds_on_open(targe
     )
     closed = plan(node, target=target, session=session)
     assert closed.certificate is CertificateScope.FAMILY
-    assert set(closed.bindings) == {"details.toggle"}
+    assert set(closed.bindings) == {"details.@toggle"}
     assert "Hidden action" not in scene.Codec.dumps(closed.scene)
     assert not session.node_values
     session.apply_updates(closed.session_updates)
     responder = Mock(spec=ActionResponder)
-    await closed.bindings["details.toggle"].handler(PressEvent(Actor("reader"), responder, context=None))
+    await closed.bindings["details.@toggle"].handler(PressEvent(Actor("reader"), responder, context=None))
     responder.acknowledge.assert_awaited_once()
     responder.invalidate.assert_called_once()
     opened = plan(node, target=target, session=session)
     assert retained_allocation(opened) is not retained_allocation(closed)
-    assert set(opened.bindings) == {"details.toggle", "hidden"}
+    assert set(opened.bindings) == {"details.@toggle", "hidden"}
     if isinstance(opened.scene.body, html_scene.HtmlBody):
         details = opened.scene.body.children[0]
         assert isinstance(details, html_scene.HtmlElement) and details.tag == html_scene.HtmlTag.DETAILS
-        assert details.action == html_scene.HtmlActionRef("details.toggle")
+        assert details.action == html_scene.HtmlActionRef("details.@toggle")
         assert html_scene.HtmlAttribute(html_scene.HtmlAttributeName.OPEN, value=True) in details.attributes

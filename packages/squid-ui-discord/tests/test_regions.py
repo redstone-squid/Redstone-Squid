@@ -83,14 +83,14 @@ async def test_mounted_region_turns_keep_sibling_position_and_survive_failed_del
     failed = interaction_harness()
     failed.response.edit_message.error = http_error(503)
     with pytest.raises(discord.HTTPException):
-        await root.dispatch("__cursor_next.$/left", failed, generation=generation)
+        await root.dispatch("$/left.next", failed, generation=generation)
     assert root.generation == generation
     assert root.snapshot().handler_keys == handlers
     assert root.presentation.region_layout == allocation
     assert root.presentation.retained_composition is retained
     assert root.presentation.cursors == cursors
     retry = interaction_harness()
-    await root.dispatch("__cursor_next.$/left", retry, generation=generation)
+    await root.dispatch("$/left.next", retry, generation=generation)
     assert root.presentation.cursor("$/left").position.page == 1
     assert root.presentation.cursor("$/right").position.page == 0
     assert retained is not None

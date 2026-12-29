@@ -12,6 +12,7 @@ from squid_ui.authoring.semantic import Document
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.text import Localization, Text
 from squid_ui.native import NativeNode, NativeTraits
+from squid_ui.paths import Position
 from squid_ui.planning.request import PlanRequest
 from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
 from squid_ui.planning.target import ExtensionAdapter, InputPolicy, NativeInput
@@ -141,7 +142,9 @@ class InputPreparation:
                 self.variant_index += 1
                 # Conditional trees charge assignment copying and independent sibling probes.
                 self.combinations = max(self.combinations, 8 * self.variant_index * self.variant_index)
-                return self.visit(replace(group, key=NativeTraits.of(node).key or f"@variants-{self.variant_index}"))
+                return self.visit(
+                    replace(group, key=NativeTraits.of(node).key or Position("variants", self.variant_index))
+                )
             case Alternatives():
                 # Canonical content describes identity; it need not render on this target.
                 semantic_graph(node.content)
@@ -179,7 +182,7 @@ def prepare_composition[BodyT: scene.Body, RenderTargetT, AdapterT](
     preparation = InputPreparation(policy, request.localization, request.target.capabilities, request.target.extensions)
     try:
         children = tuple(map(preparation.visit, document.children))
-        if document.key and request.nav is not None:
+        if document.key is not None and request.nav is not None:
             children = (RootRegion[RenderTargetT](children, key=document.key, title=""),)
         elif all(new is old for new, old in zip(children, document.children, strict=True)):
             return PreparedComposition(document, combinations=preparation.combinations)

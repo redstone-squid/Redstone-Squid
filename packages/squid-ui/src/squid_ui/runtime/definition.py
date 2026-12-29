@@ -14,6 +14,7 @@ from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.context_keys import ExtensionPoint
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import ComponentPath, Position
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -72,10 +73,10 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     request another render, but planning and delivery belong to the frontend.
     Create and retain children during setup or actions, then return them directly or
     include them in layout containers. Component construction during rendering is forbidden.
-    Each child instance has an automatic namespace, stable across reordering under the
-    same parent. Use child.keyed("name") for a namespace stable across new instances or
-    process restarts. Keys identify placements; they never recover another instance's state.
-    Both forms prefix control and presentation keys so children can share local names.
+    A child's keys are separate from its parent's and siblings', so children can use the
+    same names. Each instance keeps its identity when reordered under the same parent. Use
+    child.keyed("name") for one stable across new instances or process restarts. Keys
+    identify placements; they never recover another instance's state.
     An instance may have several placements in one runtime, sharing state and lifecycle
     while each placement renders in its own context and keeps its own layout state.
 
@@ -93,10 +94,10 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
             )
             raise LayoutInvariantError(message)
         instance = super().__new__(cls, *args, **kwargs)
-        vars(instance)["_composition_key"] = f"child-{next(_COMPONENT_KEYS)}"
+        vars(instance)["_composition_key"] = Position("component", next(_COMPONENT_KEYS))
         return instance
 
-    _composition_key: str
+    _composition_key: Position
     _runtime: RuntimeOwner | None = None
     _parent: AnyComponent | None = None
     _owned_services: ServiceOwner | None = None
@@ -134,11 +135,11 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
         """Return the current layout synchronously, without changing state."""
 
     def keyed(self, key: str | int) -> Boundary[RenderTargetT, ContextT]:
-        """Place this instance under an explicit control and presentation namespace.
+        """Place this instance under a key of your choice.
 
         Return an immutable reference without modifying or cloning the component.
-        Use unique, nonempty keys without dots within each parent. The root
-        reserves ``$``. Distinct keys can place one instance twice under a parent.
+        Keys must be unique within each parent. Distinct keys can place one instance
+        twice under a parent.
         Replacing an instance at a key mounts the replacement;
         its state is not copied from the previous component.
         """
@@ -157,10 +158,10 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     def on_mount(self) -> None:
         """Run when the first placement of this instance enters the delivered tree."""
 
-    def on_show(self, placement: str) -> None:
+    def on_show(self, placement: ComponentPath) -> None:
         """Run after delivery when this placement's first fragment appears."""
 
-    def on_hide(self, placement: str) -> None:
+    def on_hide(self, placement: ComponentPath) -> None:
         """Run when this placement's last delivered fragment leaves, before unmount."""
 
     def on_unmount(self) -> None:

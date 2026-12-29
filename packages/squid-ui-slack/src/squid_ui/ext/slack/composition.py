@@ -19,6 +19,7 @@ from squid_ui.ext.slack.audit import BlockAudit, LimitExceeded, Problem, action_
 from squid_ui.ext.slack.limits import SlackAxis
 from squid_ui.ext.slack.surfaces import SlackSurface
 from squid_ui.palette import ActionStyle
+from squid_ui.paths import path_text
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -274,7 +275,7 @@ class _SlackEvaluation[RenderTargetT, BodyT: scene.SlackBody]:
             case ControlRealization() as control:
                 if (
                     part.offer.form is not None
-                    and (inputs := self.surface.form_inputs(part.offer.form, "/".join(identity.path), self.context))
+                    and (inputs := self.surface.form_inputs(part.offer.form, path_text(identity.path), self.context))
                     is not None
                 ):
                     self.inline_form = part.offer

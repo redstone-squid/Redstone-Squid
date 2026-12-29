@@ -27,12 +27,12 @@ def _caption(node: object) -> str | None:
 def _render_control[T](component: AnyComponent, kind: type[T], name: str) -> tuple[T, InteractionScope]:
     """Resolve the same owner as a planned control without mounting the component.
 
-    `name` is the control's caption or, when nothing has that caption, its qualified key.
+    `name` is the control's caption or, when nothing has that caption, its key.
     """
     tree = render_component_tree(component)
     drawn = query(tree.with_query_nodes(tree.nodes), select(kind)).all()
     found = [match for match in drawn if _caption(match.node) == name] or [
-        match for match in drawn if match.qualified_key == name
+        match for match in drawn if match.key == name
     ]
     assert len(found) == 1, f"{len(found)} controls are called {name!r}; drawn: {[_caption(m.node) for m in drawn]}"
     match = found[0]

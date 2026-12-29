@@ -5,6 +5,7 @@ from dataclasses import replace
 from types import MappingProxyType
 
 from squid_ui.authoring.presentations import FidelityEffect
+from squid_ui.paths import sort_key
 from squid_ui.planning.allocation import AllocationSnapshot, PageFamily
 from squid_ui.planning.allocation_policy import AllocationQuality, PreferenceTree, RegionPolicy, compare_quality
 from squid_ui.planning.certification import FamilyCertificate
@@ -69,7 +70,7 @@ class AllocationFrontier[RenderTargetT, PayloadT, OutputT]:
                 tuple(
                     sorted(
                         ((offer.occurrence.identity, offer.key) for offer, _ in choices),
-                        key=lambda item: item[0].path,
+                        key=lambda item: sort_key(item[0].path),
                     )
                 ),
                 assemble_view=certificate.assemble_view,
@@ -138,7 +139,7 @@ def score_family[RenderTargetT, PayloadT, OutputT](
     tie = tuple(
         sorted(
             (
-                offer.occurrence.identity.path,
+                sort_key(offer.occurrence.identity.path),
                 offer.key,
                 family.regions[offer.occurrence.identity].tie_break
                 if offer.occurrence.identity in family.regions

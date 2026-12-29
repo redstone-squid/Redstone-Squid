@@ -11,6 +11,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import Text, TextLike
 from squid_ui.factories import actions as build_actions
 from squid_ui.factories import heading, paginated, paragraph, stack, status
+from squid_ui.factories import scope as build_scope
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import ChoiceOption, FormSpec, MultiChoiceField
 from squid_ui.pages import validate_size
@@ -444,7 +445,7 @@ class MultiChoice:
                 controls.choices(
                     window.choices,
                     window.selection_action(group.key),
-                    key=f"{self.key}.{group.key}.select",
+                    key="select",
                     selected=picks.selected,
                     minimum=0,
                     maximum=picks.maximum,
@@ -457,12 +458,12 @@ class MultiChoice:
                 )
             )
             group_nodes.append(
-                stack(
+                build_scope(
+                    group.key,
                     heading(group.label, level=3),
                     picker,
                     *window.navigation(
                         controls,
-                        f"{self.key}.{group.key}",
                         previous=PageAction(group.key, PageDirection.PREVIOUS).encode(),
                         next=PageAction(group.key, PageDirection.NEXT).encode(),
                     ),
@@ -472,17 +473,17 @@ class MultiChoice:
         direct = (
             group_nodes[0]
             if len(group_nodes) == 1
-            else controls.paged(paginated(*group_nodes, key=f"{self.key}.groups"), "page", page=state.page)
+            else controls.paged(paginated(*group_nodes), "page", page=state.page)
         )
         if (modal := self.form_for(state, "modal", chrome=controls.chrome)) is not None:
             # fallback needs layout nodes, so wrap the form control in a container.
             trigger = controls.form(
                 modal,
                 "modal",
-                key=f"{self.key}.modal",
+                key="modal",
                 label=controls.chrome.multi_choice_select_options,
             )
-            selection = fallback(direct, build_actions(trigger, key=f"{self.key}.modal-action", overflow="menu"))
+            selection = fallback(direct, build_actions(trigger, overflow="menu"))
         else:
             selection = direct
         errors = self.errors(state, chrome=controls.chrome)
@@ -494,9 +495,8 @@ class MultiChoice:
                 controls.action(
                     controls.chrome.multi_choice_remove_unavailable,
                     "remove_unavailable",
-                    key=f"{self.key}.remove_unavailable",
+                    key="remove_unavailable",
                 ),
-                key=f"{self.key}.correction",
                 overflow=ControlOverflow.WRAP,
             )
             if None in groups
@@ -506,10 +506,9 @@ class MultiChoice:
                 controls.action(
                     controls.chrome.apply,
                     "apply",
-                    key=f"{self.key}.apply",
+                    key="apply",
                     available=not errors and state.staged != state.committed,
                 ),
-                key=f"{self.key}.commit",
                 overflow=ControlOverflow.WRAP,
             )
             if self.commit is CommitMode.EXPLICIT

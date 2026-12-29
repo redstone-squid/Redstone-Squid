@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from squid_ui.authoring.presentations import FidelityEffect
+from squid_ui.paths import Path, sort_key
 from squid_ui.planning.allocation_policy import dense_ranks
 from squid_ui.planning.composition import (
     DiscoveryCompletion,
@@ -47,7 +48,7 @@ class TextFlow[R, P]:
         self.discover = discover
         self.context = context
         self.fixed = _Variant[R, P]()
-        self.groups: list[tuple[tuple[str, ...], int, list[_Variant[R, P]]]] = []
+        self.groups: list[tuple[Path, int, list[_Variant[R, P]]]] = []
 
     def _collect(self, occurrence: SemanticOccurrence[R], variant: _Variant[R, P]) -> bool:
         self.context.work.consume()
@@ -103,7 +104,7 @@ class TextFlow[R, P]:
             return None
         if not self._collect(root, self.fixed) or len(self.groups) < 2:
             return None
-        self.groups.sort(key=lambda group: group[0])
+        self.groups.sort(key=lambda group: sort_key(group[0]))
         max_chars = self.context.capacities[Axis.DISPLAY_TEXT]
         max_components = self.context.capacities[Axis.COMPONENTS]
         # At equal cost and identical source-scoped losses, every suffix is feasible

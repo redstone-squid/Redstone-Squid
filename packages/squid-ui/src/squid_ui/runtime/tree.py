@@ -12,11 +12,11 @@ from typing import Any, Generic, Self
 from squid_reactivity import Dependencies
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
-from squid_ui._placements import ancestors
 from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
+from squid_ui.paths import ROOT, ComponentPath
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.scene.model import QueryIndexOwner
@@ -33,7 +33,7 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
     """
 
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-    components: Mapping[str, AnyComponent]
+    components: Mapping[ComponentPath, AnyComponent]
     assets: tuple[Asset, ...] = ()
     document_key: str | None = None
     deferred: tuple[AnyComponent, ...] = ()
@@ -52,13 +52,13 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
     suspended: bool = False
     """An atomic resource interrupted expansion; load it and render again before planning."""
 
-    authored_nodes: Mapping[str, tuple[LayoutNode[RenderTargetT, ContextT], ...]] = field(
+    authored_nodes: Mapping[ComponentPath, tuple[LayoutNode[RenderTargetT, ContextT], ...]] = field(
         default_factory=dict, compare=False, repr=False
     )
     """Original nodes by component placement, retaining boundaries and local keys for inspection."""
 
-    deferred_paths: Mapping[str, AnyComponent] = field(default_factory=dict, compare=False, repr=False)
-    query_nodes: Mapping[str, tuple[LayoutNode[RenderTargetT, ContextT], ...]] | None = field(
+    deferred_paths: Mapping[ComponentPath, AnyComponent] = field(default_factory=dict, compare=False, repr=False)
+    query_nodes: Mapping[ComponentPath, tuple[LayoutNode[RenderTargetT, ContextT], ...]] | None = field(
         default=None, compare=False, repr=False
     )
 
@@ -72,7 +72,7 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
 
     def with_query_nodes(self, roots: tuple[LayoutNode[RenderTargetT, ContextT], ...]) -> Self:
         """Index the expanded placements, including visible Suspense fallbacks."""
-        nodes = {"$": roots}
+        nodes = {ROOT: roots}
 
         def collect(
             node: LayoutNode[RenderTargetT, ContextT], path: str
@@ -120,12 +120,12 @@ class _ComponentRender[RenderTargetT: RenderTarget, ContextT = object]:
 
 @dataclass(slots=True)
 class _ExpandedSubtree[RenderTargetT: RenderTarget, ContextT = object]:
-    """A complete expansion below one stable component path, before parent namespacing."""
+    """A complete expansion below one stable component path."""
 
     component: AnyComponent
     inherited_context: dict[ContextKey[Any], object]
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-    components: dict[str, AnyComponent]
+    components: dict[ComponentPath, AnyComponent]
     assets: tuple[Asset, ...]
     async_bindings: tuple[AsyncBinding[object], ...]
     observations: tuple[DependencyAddress, ...]
@@ -143,7 +143,7 @@ class IncrementalRender[RenderTargetT: RenderTarget = RenderTarget, ContextT = o
     can also construct an independent view.
     """
 
-    render_cache: dict[tuple[AnyComponent, str], _ComponentRender[RenderTargetT, ContextT]] = field(
+    render_cache: dict[tuple[AnyComponent, ComponentPath], _ComponentRender[RenderTargetT, ContextT]] = field(
         default_factory=dict
     )
     """Each placement's last render snapshot, keyed by instance and path."""
@@ -151,14 +151,14 @@ class IncrementalRender[RenderTargetT: RenderTarget = RenderTarget, ContextT = o
     forced: set[AnyComponent] = field(default_factory=set)
     """Dirty components whose dependencies must not be consulted -- re-render regardless."""
     force_all: bool = False
-    subtree_cache: dict[str, _ExpandedSubtree[RenderTargetT, ContextT]] = field(default_factory=dict)
-    dirty_paths: set[str] = field(default_factory=set)
-    component_paths: dict[AnyComponent, set[str]] | None = None
+    subtree_cache: dict[ComponentPath, _ExpandedSubtree[RenderTargetT, ContextT]] = field(default_factory=dict)
+    dirty_paths: set[ComponentPath] = field(default_factory=set)
+    component_paths: dict[AnyComponent, set[ComponentPath]] | None = None
     """Where each component sat last time, for locating a splice. None disables splicing."""
 
-    def force(self, component: AnyComponent, path: str) -> None:
+    def force(self, component: AnyComponent, path: ComponentPath) -> None:
         """Render this placement again, with every enclosing subtree."""
         self.dirty.add(component)
         self.forced.add(component)
         self.dirty_paths.add(path)
-        self.dirty_paths.update(ancestors(path))
+        self.dirty_paths.update(path.ancestors())

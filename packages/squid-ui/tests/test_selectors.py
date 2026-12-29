@@ -8,6 +8,7 @@ import pytest
 import squid_ui as ui
 from squid_i18n import tr
 from squid_ui.authoring import semantic as s
+from squid_ui.paths import ROOT
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import Match, index_tree, query, select
@@ -81,14 +82,14 @@ def test_component_placements_keep_local_keys_and_owner_paths() -> None:
     save = select(s.Action).key("save")
     assert query(tree, save).count() == 2
     primary = query(tree, save, within=editors[0]).one()
-    assert primary.owner == "primary"
-    assert primary.qualified_key == "primary.save"
-    assert query(tree, save.qualified_key("primary.save")).one() == primary
-    assert query(tree, select(Editor).key("preview").descendants(save)).one().owner == "preview"
+    assert primary.owner == ROOT.child("primary")
+    assert primary.qualified_key == ("primary", "save")
+    assert query(tree, save.qualified_key("primary", "save")).one() == primary
+    assert query(tree, select(Editor).key("preview").descendants(save)).one().owner == ROOT.child("preview")
     with pytest.raises(ValueError, match="ComponentTree"):
         index_tree(component)
     # Expanded nodes keep their placements, so authored keys and owners still resolve.
-    assert query(index_tree(rendered.nodes), save.qualified_key("primary.save")).one().owner == "primary"
+    assert query(index_tree(rendered.nodes), save.qualified_key("primary", "save")).one().owner == ROOT.child("primary")
 
 
 def test_string_query_can_select_custom_component_placements() -> None:
@@ -97,7 +98,7 @@ def test_string_query_can_select_custom_component_placements() -> None:
     primary = query(tree, 'Editor[key="primary"]', types={"Editor": Editor}).one()
     assert_type(primary, Match[object])
     assert primary.node is screen.editor
-    assert query(tree, 'Action[key="save"]', within=primary).one().owner == "primary"
+    assert query(tree, 'Action[key="save"]', within=primary).one().owner == ROOT.child("primary")
 
 
 def test_live_queries_publish_only_delivered_trees_and_captures_stay_pinned() -> None:

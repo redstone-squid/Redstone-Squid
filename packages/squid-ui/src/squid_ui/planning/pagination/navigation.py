@@ -75,14 +75,11 @@ class NavigationUnit(StrEnum):
 class NavigationState:
     """Proven cursor facts with no interaction handlers."""
 
-    key: str
     has_previous: bool
     has_next: bool
     backward: bool
     previous_label: TextLike
     next_label: TextLike
-    previous_key: str
-    next_key: str
     extent: int | None = None
     """Exact extent in `unit`, when known."""
     index: int | None = None
@@ -90,7 +87,6 @@ class NavigationState:
     visible_range: tuple[int, int] | None = None
     total: int | None = None
     count: CountPrecision = CountPrecision.NONE
-    seek_key: str = ""
     seek_label: TextLike = ""
     """Placeholder for a jump control, resolved from chrome by whoever built this."""
     unit: NavigationUnit = NavigationUnit.PAGES
@@ -141,12 +137,10 @@ class NavigationContext:
     def previous(self, label: TextLike | None = None) -> sem.Action | None:
         if not self.state.backward:
             return None
-        return self._step(
-            label or self.state.previous_label, self.on_previous, self.state.previous_key, self.has_previous
-        )
+        return self._step(label or self.state.previous_label, self.on_previous, "previous", self.has_previous)
 
     def next(self, label: TextLike | None = None) -> sem.Action:
-        return self._step(label or self.state.next_label, self.on_next, self.state.next_key, self.has_next)
+        return self._step(label or self.state.next_label, self.on_next, "next", self.has_next)
 
     def select(self) -> sem.Choices | None:
         """Offer a representative set of destinations within the target's menu limit."""
@@ -158,7 +152,7 @@ class NavigationContext:
         placeholder = state.seek_label or None
         current = (str(state.index),)
         return sem.Choices(
-            state.seek_key,
+            "seek",
             choices,
             sem.RoutedSelection(current, seek)
             if isinstance(seek, RouteRef)
@@ -176,7 +170,7 @@ class NavigationContext:
         for row in nodes:
             if isinstance(row, sem.Actions | sem.ActionRow):
                 items = row.controls if isinstance(row, sem.ActionRow) else row.items
-                if any(item.key == f"{self.state.seek_key}.jump" for item in items):
+                if any(item.key == "jump" for item in items):
                     return True
         return False
 
@@ -193,9 +187,8 @@ class NavigationContext:
         label = f"{page} / {self.extent}" if self.extent is not None else self.chrome.page_option(page)
         if self.part is not None and self.extent is not None:
             label = f"{page} / {self.extent} · {self.part[0]}/{self.part[1]}"
-        key = f"{self.state.seek_key}.jump"
         if self.jump_route is not None:
-            return sem.Action(key, label, self.jump_route, available=self.available)
+            return sem.Action("jump", label, self.jump_route, available=self.available)
         assert callable(self.on_seek)
         size = self.fetch_size
         field = IntField(
@@ -224,12 +217,8 @@ class NavigationContext:
             mode=NAVIGATION_MODE,
         )
         return sem.FormTrigger(
-            key, label, spec, unavailable=self.chrome.page_jump_unavailable, available=self.available
+            "jump", label, spec, unavailable=self.chrome.page_jump_unavailable, available=self.available
         )
-
-    @property
-    def key(self) -> str:
-        return self.state.key
 
     @property
     def has_previous(self) -> bool:
@@ -345,7 +334,7 @@ def _controls(context: NavigationContext, *extra: sem.Action | sem.FormTrigger[A
             context.next(),
             *((context.fetch_size,) if not extra and context.fetch_size else ()),
         ),
-        key=f"{context.state.next_key}.navigation",
+        key=None,
     )
 
 
@@ -355,7 +344,6 @@ def default_nav(context: NavigationContext) -> Sequence[NavNode]:
 
 
 def fetch_size_button(
-    key: str,
     fetch_size: int,
     on_change: Callable[[ActionEvent, int], Awaitable[None]],
     *,
@@ -365,7 +353,7 @@ def fetch_size_button(
 ) -> sem.FormTrigger:
     """Offer a portable form that changes an application's items-per-page value."""
     return sem.FormTrigger(
-        f"{key}.fetch-size",
+        "fetch-size",
         chrome.items_per_page,
         FormSpec.of(
             fetch_size_form(fetch_size, maximum=maximum, chrome=chrome),

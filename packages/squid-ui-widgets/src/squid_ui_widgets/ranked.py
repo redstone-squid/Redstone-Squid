@@ -189,7 +189,7 @@ class RankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                 keys = [str(index) for index in range(len(self.entries))]
             listing = List(
                 tuple(ListItem(key, line) for key, line in zip(keys, lines, strict=True)),
-                key=self.key if self.page_size is not None else f"{self.key}.rows",
+                key=None,
                 markers=False,
                 page_size=self.page_size,
             )

@@ -15,19 +15,19 @@ def resolve_accent(accent: Accent, palette: Palette) -> Color | None:
 
 
 def disclosure_state[RenderTargetT, ContextT](
-    node: Details[RenderTargetT, ContextT], session: PresentationState
+    node: Details[RenderTargetT, ContextT], state_key: str, session: PresentationState
 ) -> bool:
     """Whether a disclosure is open: the author's word when controlled, session memory otherwise."""
     match node.open:
         case Controlled(value=value):
             return value
         case Uncontrolled(initial=initial):
-            stored = session.node_values.get(node.key, initial)
+            stored = session.node_values.get(state_key, initial)
             return stored if isinstance(stored, bool) else initial
 
 
 def item_state[RenderTargetT, ContextT](
-    node: Items[RenderTargetT, ContextT], session: PresentationState
+    node: Items[RenderTargetT, ContextT], state_key: str, session: PresentationState
 ) -> tuple[str | None, bool]:
     """The opened entry key and whether it is fixed, validated against the entries that exist.
 
@@ -39,21 +39,21 @@ def item_state[RenderTargetT, ContextT](
         case Controlled(value=value):
             return (value if value in keys else None), True
         case Uncontrolled(initial=initial):
-            opened = session.node_values.get(node.key, initial)
-            return (opened if opened in keys else None), node.key in session.node_values or initial is not None
+            opened = session.node_values.get(state_key, initial)
+            return (opened if opened in keys else None), state_key in session.node_values or initial is not None
 
 
 def opened_item[RenderTargetT, ContextT](
-    node: Items[RenderTargetT, ContextT], session: PresentationState
+    node: Items[RenderTargetT, ContextT], state_key: str, session: PresentationState
 ) -> str | None:
     """Apply an initial opened display only before the reader or owner has selected a state."""
-    opened, fixed = item_state(node, session)
+    opened, fixed = item_state(node, state_key, session)
     if opened is None and not fixed and node.display == ItemDisplay.OPENED and node.items:
         return node.items[0].key
     return opened
 
 
-def navigation_current[ContextT](node: Navigation[ContextT], session: PresentationState) -> str | None:
+def navigation_current[ContextT](node: Navigation[ContextT], state_key: str, session: PresentationState) -> str | None:
     """The current destination, defaulting to the first available one.
 
     A remembered destination that has since gone unavailable is the engine's own stale
@@ -64,7 +64,7 @@ def navigation_current[ContextT](node: Navigation[ContextT], session: Presentati
         case Controlled(value=value):
             current = value
         case Uncontrolled(initial=initial):
-            remembered = session.node_values.get(node.key, initial)
+            remembered = session.node_values.get(state_key, initial)
             current = remembered if remembered in {destination.key for destination in available} else None
     if current is None and available:
         current = available[0].key

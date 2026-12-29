@@ -76,31 +76,31 @@ async def test_search_picker_keeps_picks_across_large_source_pages(
         presentation.apply_updates(result.session_updates)
         return result
 
-    await testing.submit(picker, "lookup.search", {"query": ""})
+    await testing.submit(picker, "search", {"query": ""})
     session = picker.session
     assert session is not None
     for start in (0, 60):
         page = render()
         if start:
-            assert "lookup.remove.59" in page.bindings
+            assert "59.remove" in page.bindings
         for offset in range(0, 60, window):
             if offset:
-                await page.bindings["lookup.next"].handler(testing.press_event())
+                await page.bindings["results.next"].handler(testing.press_event())
                 page = render()
             if isinstance(page.scene.body, slack_scene.SlackMessage):
-                assert ("lookup.previous" in page.bindings) == (start + offset > 0)
-                assert ("lookup.next" in page.bindings) == (start + offset + window < 120)
+                assert ("results.previous" in page.bindings) == (start + offset > 0)
+                assert ("results.next" in page.bindings) == (start + offset + window < 120)
             key, options = _result_select(page.scene.body)
             assert options == [str(i) for i in range(start + offset, start + offset + window)]
             if offset + window == 60:
                 await page.bindings[key].handler(testing.selection_event(options[-1]))
         if start == 0:
-            await render().bindings["lookup.next"].handler(testing.press_event())
+            await render().bindings["results.next"].handler(testing.press_event())
             assert session.operation is not None
             await session.operation
 
     assert changes == [(59,), (59, 119)]
-    assert {"lookup.remove.59", "lookup.remove.119"} <= render().bindings.keys()
+    assert {"59.remove", "119.remove"} <= render().bindings.keys()
 
 
 def test_minimum_selection_is_readable_on_slack() -> None:
@@ -117,5 +117,5 @@ def test_minimum_selection_is_readable_on_slack() -> None:
     )
     result = ui.planning.plan(testing.render_tree(picker), target=squid_ui.ext.slack.message())
     assert "one" in result.scene.body.text
-    assert "lookup.search" in result.bindings
-    assert "lookup.remove.one" not in result.bindings
+    assert "search" in result.bindings
+    assert "one.remove" not in result.bindings

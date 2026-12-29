@@ -96,7 +96,7 @@ async def test_a_managed_items_seed_opens_an_entry_and_back_gets_out_of_it() -> 
 
     assert _opened(plan(document, target=DISCORD_V2_DPY27, session=session))
 
-    await _fire(plan(document, target=DISCORD_V2_DPY27, session=session), "catalog.back", _select(()))
+    await _fire(plan(document, target=DISCORD_V2_DPY27, session=session), "catalog.@back", _select(()))
 
     assert not _opened(plan(document, target=DISCORD_V2_DPY27, session=session))
 
@@ -117,10 +117,10 @@ async def test_a_controlled_items_reports_both_opening_and_backing_out() -> None
     seen, record = _recorder()
 
     listing = plan(Items("catalog", ENTRIES, Controlled(None, record)), target=DISCORD_V2_DPY27, session=session)
-    await _fire(listing, "catalog.focus", _select(("two",)))
+    await _fire(listing, "catalog.@focus", _select(("two",)))
 
     detail = plan(Items("catalog", ENTRIES, Controlled("two", record)), target=DISCORD_V2_DPY27, session=session)
-    await _fire(detail, "catalog.back", _select(()))
+    await _fire(detail, "catalog.@back", _select(()))
 
     assert [event.opened for event in seen] == ["two", None]
     assert not session.node_values
@@ -144,7 +144,7 @@ async def test_a_managed_details_seed_applies_once_and_then_the_session_owns_it(
 
     assert _disclosed(plan(document, target=DISCORD_V2_DPY27, session=session))
 
-    await _fire(plan(document, target=DISCORD_V2_DPY27, session=session), "debug.toggle", _select(()))
+    await _fire(plan(document, target=DISCORD_V2_DPY27, session=session), "debug.@toggle", _select(()))
 
     assert not _disclosed(plan(document, target=DISCORD_V2_DPY27, session=session))
 
@@ -161,7 +161,7 @@ async def test_a_controlled_details_reports_the_requested_state_and_ignores_the_
     )
 
     result = plan(document, target=DISCORD_V2_DPY27, session=session)
-    await _fire(result, "debug.toggle", _select(()))
+    await _fire(result, "debug.@toggle", _select(()))
 
     assert not _disclosed(result)
     assert [event.opened for event in seen] == [True]

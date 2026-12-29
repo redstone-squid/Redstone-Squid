@@ -29,6 +29,7 @@ from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.native import NativeTraits
+from squid_ui.paths import Path, encode
 from squid_ui.planning.allocation import AllocationSelection, AllocationSnapshot, RegionPages
 from squid_ui.planning.composition import OccurrenceId, SemanticOccurrence
 from squid_ui.planning.control_bindings import (
@@ -54,7 +55,7 @@ class ActionSlot:
 
     key: str
     toggle_label: TextLike = ""
-    guard_path: tuple[str, ...] | None = None
+    guard_path: Path | None = None
     entity_fallback: bool = False
     window: SelectionWindow | None = None
 
@@ -107,7 +108,7 @@ class ControlTable:
                     and isinstance(graph.units[unit.parent].value, Actions)
                 ):
                     group = SemanticOccurrence(OccurrenceId(unit.parent.keys), graph, unit.parent)
-                    groups.setdefault(grouped_control_key(group), {})[unit.value.key] = key
+                    groups.setdefault(grouped_control_key(group), {})[encode(reference.keys[-1])] = key
         return cls(MappingProxyType(by_key), MappingProxyType(groups))
 
     def route(self, slot: ActionSlot, key: str) -> ActionBinding:

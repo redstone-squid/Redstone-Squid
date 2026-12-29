@@ -55,7 +55,7 @@ async def test_the_last_form_finishes_once_with_the_live_answers() -> None:
         widgets.Wizard("One", (widgets.WizardStep("name", "Name", _form("Name", "name")),), on_finish=finish)
     )
 
-    await harness.submit("wizard.name", {"name": "Ada"})
+    await harness.submit("name", {"name": "Ada"})
 
     assert harness.state.complete
     assert completed == [{"name": {"name": "Ada"}}]
@@ -103,12 +103,12 @@ async def test_finishing_from_the_review_screen_happens_once() -> None:
     )
     harness = wt.driving(wizard)
 
-    await harness.submit("wizard.name", {"name": "Ada"})
+    await harness.submit("name", {"name": "Ada"})
 
     assert harness.state.current == REVIEW_STEP
     assert not harness.state.complete
 
-    await harness.press("wizard.finish")
+    await harness.press("finish")
 
     assert harness.state.complete
     assert completed == [{"name": {"name": "Ada"}}]
@@ -130,13 +130,13 @@ async def test_finish_failure_rolls_back_answers_and_allows_retry() -> None:
     initial = wizard.machine_state
 
     with pytest.raises(RuntimeError, match="save failed"), transaction():
-        await harness.submit("wizard.name", {"name": "Ada"})
+        await harness.submit("name", {"name": "Ada"})
 
     assert wizard.machine_state == initial
     assert not harness.finished
     fail = False
     with transaction():
-        await harness.submit("wizard.name", {"name": "Ada"})
+        await harness.submit("name", {"name": "Ada"})
 
     assert wizard.machine_state.complete
     assert len(observed) == 2

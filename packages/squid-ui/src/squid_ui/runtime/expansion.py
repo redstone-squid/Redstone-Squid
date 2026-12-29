@@ -22,8 +22,6 @@ from squid_reactivity.topics import DependencyAddress
 from squid_reactivity.transactions import read_only
 from squid_ui import chrome, nav
 from squid_ui._context import render_context
-from squid_ui._placements import ancestors, placement_depth
-from squid_ui.authoring.keys import fill_keys
 from squid_ui.authoring.semantic import (
     Boundary,
     ComponentPlacement,
@@ -33,11 +31,12 @@ from squid_ui.authoring.semantic import (
     Group,
     LayoutNode,
 )
-from squid_ui.authoring.traversal import map_layout_children, namespace_keys
+from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
+from squid_ui.paths import ROOT, ComponentPath, Step
 from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable
@@ -56,11 +55,11 @@ if TYPE_CHECKING:
 
 
 def _document[RenderTargetT: RenderTarget, ContextT = object](
-    rendered: DocumentLike[RenderTargetT, ContextT], path: str
+    rendered: DocumentLike[RenderTargetT, ContextT], path: ComponentPath
 ) -> Document[RenderTargetT, ContextT]:
     """Normalize whatever `render()` returned, allowing a document key only at the root."""
     document = Document.of(rendered)
-    if document.key is not None and path != "$":
+    if document.key is not None and path != ROOT:
         message = f"{path}: only the root component may return a keyed Document"
         raise LayoutInvariantError(message)
     return document
@@ -85,7 +84,10 @@ class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
             raise LayoutInvariantError(message)
         self.active.add(id(node))
         try:
-            document = _document(node.render(), path)
+            document = Document.of(node.render())
+            if document.key is not None:
+                message = f"{path}: only the root component may return a keyed Document"
+                raise LayoutInvariantError(message)
             self.assets.extend(document.assets)
             return self.children(document, path)
         finally:
@@ -122,14 +124,14 @@ def render_static_document[RenderTargetT: RenderTarget, ContextT](
         own = Document.of(content.render() if isinstance(content, Component) else content)
         frame.writable = False
         inline = _InlineRender[RenderTargetT, ContextT]()
-        nodes = inline.children(own, "$")
-        return Document(fill_keys(nodes), (*own.assets, *inline.assets), own.key)
+        nodes = inline.children(own, str(ROOT))
+        return Document(tuple(nodes), (*own.assets, *inline.assets), own.key)
 
 
 class _Caught(Exception):
     """An error boundary caught an error; the expansion stops so the caller can record it."""
 
-    def __init__(self, boundary: ErrorBoundary[Any, Any], path: str, error: Exception) -> None:
+    def __init__(self, boundary: ErrorBoundary[Any, Any], path: ComponentPath, error: Exception) -> None:
         super().__init__(boundary, path, error)
         self.boundary = boundary
         self.path = path
@@ -184,11 +186,11 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         # child that still needs on_load is deferred whatever `defer` says.
         self.suspending = 0
         # Depth-first expansion keeps each subtree contiguous, even on a cache hit.
-        self.components: list[tuple[str, AnyComponent]] = []
+        self.components: list[tuple[ComponentPath, AnyComponent]] = []
         self.assets: list[Asset] = []
         self.document_key: str | None = None
         self.active: set[int] = set()
-        self.deferred: list[tuple[str, AnyComponent]] = []
+        self.deferred: list[tuple[ComponentPath, AnyComponent]] = []
         self.observed_addresses: list[DependencyAddress] = []
         self.observed_bindings: list[AsyncBinding[object]] = []
 
@@ -202,7 +204,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 spliced = _splice_dirty_subtrees(self.root, self.context, incremental, self.expand, attempted_splices)
             except AtomicResourcePending:
                 # Earlier siblings may already have replaced their cached subtrees.
-                incremental.subtree_cache.pop("$", None)
+                incremental.subtree_cache.pop(ROOT, None)
                 raise
             except Exception:
                 # Only a full expansion passes through every error boundary above the failure.
@@ -213,9 +215,9 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 # interrupted too, the next one must not splice into them.
                 incremental.dirty.difference_update(attempted_splices)
                 incremental.forced.difference_update(attempted_splices)
-                incremental.subtree_cache.pop("$", None)
+                incremental.subtree_cache.pop(ROOT, None)
                 self._reset()
-                nodes = tuple(self.expand(self.root, "$", self.context))
+                nodes = tuple(self.expand(self.root, ROOT, self.context))
             else:
                 return self._spliced_tree(spliced)
         except AtomicResourcePending as pending:
@@ -229,7 +231,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 suspended=True,
             )
         # A deferred render has no complete root expansion, so there is no topology to carry.
-        root_subtree = None if self.deferred else incremental.subtree_cache.get("$")
+        root_subtree = None if self.deferred else incremental.subtree_cache.get(ROOT)
         return ComponentTree(
             nodes,
             root_subtree.components if root_subtree is not None else dict(self.components),
@@ -263,7 +265,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             subtree.nodes,
             subtree.components,
             subtree.assets,
-            self.incremental.render_cache[(self.root, "$")].document_key,
+            self.incremental.render_cache[(self.root, ROOT)].document_key,
             (),
             subtree.async_bindings,
             subtree.observations,
@@ -273,7 +275,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
     def rendered(
         self,
         component: Component[RenderTargetT, ContextT],
-        path: str,
+        path: ComponentPath,
         inherited_context: dict[ContextKey[Any], object],
     ) -> _ComponentRender[RenderTargetT, ContextT]:
         """This component's render snapshot, reused when nothing it read has moved."""
@@ -288,7 +290,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             and not incremental.force_all
             and component not in incremental.forced
             and cached.revision == revision
-            and cached.root == (path == "$")
+            and cached.root == (path == ROOT)
             and _same_context(cached.inherited_context, inherited_context)
             and (component not in incremental.dirty or (dependency_check and cached.observation.current()))
         ):
@@ -312,11 +314,11 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             own = _document(component.render(), path)
             frame.writable = False
             inline = _InlineRender[RenderTargetT, ContextT]()
-            nodes = fill_keys(inline.children(own, path))
+            nodes = tuple(inline.children(own, str(path)))
         snapshot = _ComponentRender[RenderTargetT, ContextT](
             inline.needs_expansion,
             revision,
-            path == "$",
+            path == ROOT,
             dict(inherited_context),
             local_context,
             nodes,
@@ -337,7 +339,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
     def _reuse_subtree(
         self,
-        path: str,
+        path: ComponentPath,
         component: Component[RenderTargetT, ContextT],
         inherited_context: dict[ContextKey[Any], object],
     ) -> _ExpandedSubtree[RenderTargetT, ContextT] | None:
@@ -357,10 +359,10 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
     def expand(
         self,
         component: Component[RenderTargetT, ContextT],
-        path: str,
+        path: ComponentPath,
         inherited_context: dict[ContextKey[Any], object],
     ) -> list[LayoutNode[RenderTargetT, ContextT]]:
-        """Render this component and splice its children in, namespaced by boundary key."""
+        """Render this component and splice its children in."""
         identity = id(component)
         if identity in self.active:
             message = f"{path}: component embedding cycle"
@@ -374,7 +376,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         if self.runtime is not None:
             self.runtime.claim(component)
         self.active.add(identity)
-        embed_keys: set[str] = set()
+        embed_keys: set[Step] = set()
         snapshot = self.rendered(component, path, inherited_context)
         context = snapshot.child_context
         # A boundary that rendered its fallback no longer catches: fallback errors go further up.
@@ -393,7 +395,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     prepared.append(Group(tuple(expanded), key=slot.key))
                 return [replace(item, _prepared=tuple(prepared), _scope=path)]
             if isinstance(item, Component):
-                item = item.keyed(item._composition_key)
+                item = Boundary(item, item._composition_key)
             if isinstance(item, Boundary):
                 if item.key in embed_keys:
                     message = f"{item_path}: duplicate Boundary key {item.key!r}"
@@ -408,13 +410,13 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                 child_component._parent = component
                 if self.runtime is not None:
                     self.runtime.claim(child_component)
-                child_path = item.key if path == "$" else f"{path}.{item.key}"
+                child_path = path.child(item.key)
                 if (self.defer is not None and self.defer(child_component)) or (
                     self.suspending and needs_load(child_component)
                 ):
                     self.deferred.append((child_path, child_component))
                     return []
-                expanded = namespace_keys(self.expand(child_component, child_path, context), item.key)
+                expanded = tuple(self.expand(child_component, child_path, context))
                 return [ComponentPlacement(expanded, key=item.key, placement=child_path)]
             return [map_layout_children(item, item_path, expand_item)]
 
@@ -445,7 +447,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             ):
                 frame.writable = False
                 inline = _InlineRender[RenderTargetT, ContextT]()
-                children = fill_keys(inline.children(fallback, path))
+                children = inline.children(fallback, str(path))
             snapshot.observation.sources.update(reads.sources)
             self.observed_addresses.extend(reads.addresses())
             self.observed_bindings.extend(bindings)
@@ -572,7 +574,7 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     context: dict[ContextKey[Any], object],
     incremental: IncrementalRender[RenderTargetT, ContextT],
     expand: Callable[
-        [Component[RenderTargetT, ContextT], str, dict[ContextKey[Any], object]],
+        [Component[RenderTargetT, ContextT], ComponentPath, dict[ContextKey[Any], object]],
         list[LayoutNode[RenderTargetT, ContextT]],
     ],
     attempted: set[AnyComponent],
@@ -586,9 +588,9 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     dirty = incremental.dirty
     render_cache = incremental.render_cache
     subtree_cache = incremental.subtree_cache
-    if incremental.force_all or not dirty or (root, "$") not in render_cache:
+    if incremental.force_all or not dirty or (root, ROOT) not in render_cache:
         return None
-    root_subtree = subtree_cache.get("$")
+    root_subtree = subtree_cache.get(ROOT)
     if root_subtree is None or not _same_context(root_subtree.inherited_context, context):
         return None
     # Splicing indexes one location per instance. Shared trees still reuse per-placement
@@ -597,31 +599,31 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
     if len(paths_by_component) != len(root_subtree.components):
         return None
     selected = {paths_by_component[component]: component for component in dirty if component in paths_by_component}
-    if len(selected) != len(dirty) or "$" in selected:
+    if len(selected) != len(dirty) or ROOT in selected:
         return None
 
     # Expand only the highest dirty ancestor. Remember which renders a fallback can reuse.
-    groups: dict[str, list[tuple[AnyComponent, str]]] = {}
+    groups: dict[ComponentPath, list[tuple[AnyComponent, ComponentPath]]] = {}
     for path, component in selected.items():
         highest = path
-        for ancestor in ancestors(path):
+        for ancestor in path.ancestors():
             if ancestor in selected:
                 highest = ancestor
         groups.setdefault(highest, []).append((component, path))
 
     # Capture the old branches before expansion overwrites them. Each parent needs one
     # walk of its authored nodes, even when many siblings changed together.
-    branches: dict[str, dict[str, _ExpandedSubtree[RenderTargetT, ContextT]]] = {}
+    branches: dict[ComponentPath, dict[ComponentPath, _ExpandedSubtree[RenderTargetT, ContextT]]] = {}
     for path in groups:
         child_path = path
-        for parent_path in ancestors(path):
+        for parent_path in path.ancestors():
             children = branches.setdefault(parent_path, {})
             if child_path in children:
                 break
             children[child_path] = subtree_cache[child_path]
             child_path = parent_path
 
-    for path in sorted(groups, key=placement_depth, reverse=True):
+    for path in sorted(groups, key=len, reverse=True):
         previous = subtree_cache[path]
         candidate_nodes = tuple(expand(selected[path], path, previous.inherited_context))
         attempted.update(component for component, key in groups[path] if (component, key) in render_cache)
@@ -632,7 +634,7 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
             candidate.nodes = candidate_nodes
 
     # Children must be complete before their parent is copied into its own parent.
-    for path in sorted(branches, key=placement_depth, reverse=True):
+    for path in sorted(branches, key=len, reverse=True):
         parent = subtree_cache[path]
         if (parent.component, path) not in render_cache:
             return None
@@ -656,10 +658,10 @@ def _splice_dirty_subtrees[RenderTargetT: RenderTarget, ContextT = object](
             components=components,
             topology=parent.topology if components is parent.components else object(),
         )
-    return subtree_cache.get("$")
+    return subtree_cache.get(ROOT)
 
 
-def _same_component_map(left: dict[str, AnyComponent], right: dict[str, AnyComponent]) -> bool:
+def _same_component_map(left: dict[ComponentPath, AnyComponent], right: dict[ComponentPath, AnyComponent]) -> bool:
     return left.keys() == right.keys() and all(left[path] is right[path] for path in left)
 
 
@@ -675,7 +677,7 @@ def _same_subtree_presentation_metadata[RenderTargetT: RenderTarget, ContextT = 
 
 def _replace_placements[RenderTargetT: RenderTarget, ContextT = object](
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...],
-    replacements: dict[str, tuple[LayoutNode[RenderTargetT, ContextT], ...]],
+    replacements: dict[ComponentPath, tuple[LayoutNode[RenderTargetT, ContextT], ...]],
 ) -> tuple[LayoutNode[RenderTargetT, ContextT], ...] | None:
     """Consume replacements at direct child boundaries. A missing placement requires a full render."""
 
@@ -684,8 +686,7 @@ def _replace_placements[RenderTargetT: RenderTarget, ContextT = object](
             children = replacements.pop(node.placement, None)
             if children is None:
                 return (node,)
-            assert node.key is not None, "expansion keys every placement with its boundary key"
-            return (replace(node, children=namespace_keys(children, node.key)),)
+            return (replace(node, children=children),)
         return (map_layout_children(node, path, visit),)
 
     spliced = tuple(visit(node, f"$.{index}")[0] for index, node in enumerate(nodes))

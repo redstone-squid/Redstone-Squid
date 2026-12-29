@@ -8,6 +8,7 @@ import pytest
 import squid_ui as ui
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.testing import delivered_to, message_harness, press_label
+from squid_ui.paths import ROOT, ComponentPath
 from squid_ui.selectors import query, select
 
 
@@ -24,11 +25,11 @@ async def test_hidden_prepared_slot_mounts_but_visibility_waits_for_successful_d
             events.append("mount")
 
         @override
-        def on_show(self, placement: str) -> None:
+        def on_show(self, placement: ComponentPath) -> None:
             events.append(f"show:{placement}")
 
         @override
-        def on_hide(self, placement: str) -> None:
+        def on_hide(self, placement: ComponentPath) -> None:
             events.append(f"hide:{placement}")
 
         @override
@@ -58,26 +59,26 @@ async def test_hidden_prepared_slot_mounts_but_visibility_waits_for_successful_d
     message = message_harness()
     await root.send(delivered_to(message))
     assert events == ["load", "mount"]
-    assert "editor" in root.runtime.components
-    assert "editor" not in root.runtime.visible_components
+    assert ROOT.child("editor") in root.runtime.components
+    assert ROOT.child("editor") not in root.runtime.visible_components
     assert query(root.runtime.queries, select(Editor)).count() == 1
 
     screen.shown = True
     await root.refresh()
     assert events == ["load", "mount", "show:editor"]
-    assert "editor" in root.runtime.visible_components
+    assert ROOT.child("editor") in root.runtime.visible_components
 
     screen.shown = False
     message.edit.error = testing.http_error(message="delivery refused")
     with pytest.raises(discord.HTTPException):
         await root.refresh()
     assert events == ["load", "mount", "show:editor"]
-    assert "editor" in root.runtime.visible_components
+    assert ROOT.child("editor") in root.runtime.visible_components
     message.edit.error = None
     await root.refresh()
     assert events == ["load", "mount", "show:editor", "hide:editor"]
-    assert "editor" in root.runtime.components
-    assert "editor" not in root.runtime.visible_components
+    assert ROOT.child("editor") in root.runtime.components
+    assert ROOT.child("editor") not in root.runtime.visible_components
     await root.finish()
     assert events[-1] == "unmount"
 

@@ -110,7 +110,7 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         entry = next((entry for entry in self.entries if entry.key == key), None)
         if entry is None:
             raise KeyError(key)
-        return self._driver.action(entry.label, f"open:{key}", key=f"{self.machine.key}.open.{key}", navigation=True)
+        return self._driver.action(entry.label, f"open:{key}", key=key, navigation=True)
 
     def destinations(self) -> Actions[ContextT] | Choices[ContextT] | None:
         """Offer the children as buttons, or as one picker when there are more than five."""
@@ -119,13 +119,12 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         if len(self.entries) <= 5:
             return build_actions(
                 *(self.open(entry.key) for entry in self.entries),
-                key=f"{self.machine.key}.destinations",
                 overflow=ControlOverflow.WRAP,
             )
         return self._driver.choices(
             tuple(choice(entry.label, key=entry.key) for entry in self.entries),
             "open",
-            key=f"{self.machine.key}.destinations",
+            key="open",
             selected=(),
             minimum=1,
             maximum=1,
@@ -134,22 +133,18 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
         )
 
     def back(self) -> Action[ContextT] | None:
-        return (
-            self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
-            if self.path
-            else None
-        )
+        return self._driver.action(self._driver.chrome.back, "back", key="back", navigation=True) if self.path else None
 
     def home(self) -> Action[ContextT] | None:
         """Return to the top level from two or more levels down."""
         if len(self.path) < 2:
             return None
-        return self._driver.action(self._driver.chrome.home, "home", key=f"{self.machine.key}.home", navigation=True)
+        return self._driver.action(self._driver.chrome.home, "home", key="home", navigation=True)
 
     def close(self) -> Action[ContextT] | None:
         if not self.machine.show_close:
             return None
-        return self._driver.action(self._driver.chrome.close, "close", key=f"{self.machine.key}.close", navigation=True)
+        return self._driver.action(self._driver.chrome.close, "close", key="close", navigation=True)
 
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Place the title and destination above its content, children, then Back, Home and Close."""
@@ -159,9 +154,7 @@ class MenuControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = object
             heading(self.current.label, level=3) if self.current is not None else None,
             *self.content,
             self.destinations(),
-            build_actions(*navigation, key=f"{self.machine.key}.chrome", overflow=ControlOverflow.WRAP)
-            if any(navigation)
-            else None,
+            build_actions(*navigation, overflow=ControlOverflow.WRAP) if any(navigation) else None,
         )
 
 

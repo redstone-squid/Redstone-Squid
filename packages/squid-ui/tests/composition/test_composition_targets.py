@@ -17,6 +17,7 @@ from squid_ui.ext.slack import SlackComponentLimits, SlackMessageLimits
 from squid_ui.ext.slack.composition import SlackCompositionRules
 from squid_ui.ext.slack.scene import SlackMessage
 from squid_ui.ext.slack.surfaces import MessageSurface
+from squid_ui.paths import Wrapped
 from squid_ui.planning.composition import (
     BuiltComposition,
     CandidateComposition,
@@ -126,7 +127,7 @@ def test_html_preserves_table_structure_and_source_references() -> None:
 def test_unbounded_html_enforces_authored_text_budgets() -> None:
     node = ui.paragraph("Too much for an authored budget", key="text").budget(min=0, prefer=3)
     rules, context = HtmlCompositionRules[RenderTarget](), PlanningContext(WorkBudget(100))
-    occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("@wrapped:text"))
+    occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref(Wrapped("text")))
     candidate = select_composition(occurrence, rules, context, selections={})
     assert isinstance(candidate, CandidateComposition)
     rejected = build_composition(candidate, rules, context)

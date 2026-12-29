@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 
 from squid_reactivity.resources import AsyncBinding, PendingMode
 from squid_reactivity.topics import DependencyAddress
-from squid_ui._placements import ancestors
+from squid_ui.paths import ComponentPath
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.tree import ComponentTree, IncrementalRender, _ComponentRender, _ExpandedSubtree
@@ -30,12 +30,12 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._committed: ComponentTree[RenderTargetT] | None = None
         self._latest: ComponentTree[RenderTargetT] | None = None
         self._latest_revision = -1
-        self._renders: dict[tuple[AnyComponent, str], _ComponentRender[RenderTargetT]] = {}
-        self._subtrees: dict[str, _ExpandedSubtree[RenderTargetT]] = {}
+        self._renders: dict[tuple[AnyComponent, ComponentPath], _ComponentRender[RenderTargetT]] = {}
+        self._subtrees: dict[ComponentPath, _ExpandedSubtree[RenderTargetT]] = {}
         self._dirty: set[AnyComponent] = set()
         self._forced: set[AnyComponent] = set()
-        self._dirty_paths: set[str] = set()
-        self._paths: dict[AnyComponent, set[str]] = {}
+        self._dirty_paths: set[ComponentPath] = set()
+        self._paths: dict[AnyComponent, set[ComponentPath]] = {}
         self._force_all = True
         self._uncommitted = False
 
@@ -167,7 +167,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
             else:
                 for path in paths:
                     self._dirty_paths.add(path)
-                    self._dirty_paths.update(ancestors(path))
+                    self._dirty_paths.update(path.ancestors())
 
     def require_full_render(self) -> None:
         """Ignore reuse when the host explicitly samples nonreactive inputs."""
@@ -218,7 +218,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         seen: set[int] = set()
         selected = set(dirty_paths.values())
         for component, path in dirty_paths.items():
-            if component in self._forced or not selected.isdisjoint(ancestors(path)):
+            if component in self._forced or not selected.isdisjoint(path.ancestors()):
                 continue
             cached = self._renders.get((component, path))
             if cached is None or cached.revision != component._state_revision:
@@ -259,7 +259,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         components = tree.components
         if not tree.suspended and len(self._renders) == len(self._subtrees) == len(components):
             return
-        committed: Mapping[str, AnyComponent] = {}
+        committed: Mapping[ComponentPath, AnyComponent] = {}
         subscribed: set[DependencyAddress] = set()
         if tree.suspended and self._committed is not None:
             committed = self._committed.components

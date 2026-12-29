@@ -34,7 +34,7 @@ from squid_ui.planning.pagination.reuse import AllocationMatch
 from squid_ui.planning.request import CompositionOptions, PlanRequest
 from squid_ui.planning.result import PlanMetrics, PlanReport, PlanResult, PlanReuse, RegionReport
 from squid_ui.planning.reveals import PendingReveals
-from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph, semantic_graph
+from squid_ui.planning.semantic_index import ItemBranch, SemanticGraph
 from squid_ui.planning.structure import disclosure_state, opened_item
 from squid_ui.presentation_state import (
     ActivePagers,
@@ -133,7 +133,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             allocation = self.allocation
             if match.rebind and request.custom_rules is not None:
                 return None
-            graph = semantic_graph(Group(document.children, key=document.key or "@document"))
+            graph = SemanticGraph.of(document)
             if match.rebind:
                 controls = ControlTable.of(graph)
                 if not match.rebind.issubset(map(id, controls.by_key.values())):
@@ -185,10 +185,13 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
             while parent is not None and not hidden:
                 ancestor = self.graph.units[parent]
                 hidden = (
-                    isinstance(ancestor.value, Details) and not disclosure_state(ancestor.value, presentation)
+                    isinstance(ancestor.value, Details)
+                    and not disclosure_state(ancestor.value, ancestor.name.id(), presentation)
                 ) or (
                     isinstance(ancestor.value, ItemBranch)
-                    and opened_item(ancestor.value.items, presentation) != ancestor.value.item.key
+                    and ancestor.parent is not None
+                    and opened_item(ancestor.value.items, self.graph.units[ancestor.parent].name.id(), presentation)
+                    != ancestor.value.item.key
                 )
                 parent = ancestor.parent
             if hidden and (key := cursor_key(occurrence)) in presentation.cursors:

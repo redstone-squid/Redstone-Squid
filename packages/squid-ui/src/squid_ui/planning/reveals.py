@@ -9,6 +9,7 @@ from squid_ui.errors import LayoutError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import ElementRef, RegionRef
 from squid_ui.pages import Continuation, PageOwnership, RoutedPage, resolve_page
+from squid_ui.paths import Path
 from squid_ui.planning.composition import OccurrenceId
 from squid_ui.planning.semantic_capture import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
@@ -20,7 +21,7 @@ class _Region(Protocol):
     def anchors(self) -> tuple[frozenset[SemanticRef], ...]: ...
 
     @property
-    def source_prefix(self) -> tuple[str, ...]: ...
+    def source_prefix(self) -> Path: ...
 
     @property
     def cursor_key(self) -> str: ...
@@ -110,7 +111,7 @@ class RevealResolver:
             resolutions.append(RevealResolution(request, coordinates))
         return tuple(resolutions)
 
-    def coordinates(self, target: tuple[str, ...], regions: Mapping[OccurrenceId, _Region]) -> dict[OccurrenceId, int]:
+    def coordinates(self, target: Path, regions: Mapping[OccurrenceId, _Region]) -> dict[OccurrenceId, int]:
         """Find the page with this content in every region around it."""
         coordinates: dict[OccurrenceId, int] = {}
         for identity, region in regions.items():

@@ -12,6 +12,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormLike, FormSpec, SubmitHandler
 from squid_ui.layout import navigation_sequence
+from squid_ui.paths import ComponentPath
 from squid_ui.refs import Pointer
 
 
@@ -30,7 +31,7 @@ class InteractionScope:
     plugins: tuple[Plugins, ...]
 
     @classmethod
-    def at(cls, path: str, scopes: Mapping[str, PlacementScope]) -> InteractionScope:
+    def at(cls, path: ComponentPath, scopes: Mapping[ComponentPath, PlacementScope]) -> InteractionScope:
         placement = scopes[path]
         # An ancestor can change while the same child remains mounted at this path.
         plugins = tuple(owner.plugins for owner in placement.lineage(scopes) if owner.plugins is not None)

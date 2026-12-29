@@ -15,6 +15,7 @@ from squid_ui.authoring.presentations import Correspondence, Fidelity
 from squid_ui.content.text import InlineStyle
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.factories._inputs import ChildLike, _children
+from squid_ui.paths import Step
 from squid_ui.selectors.core import Selector
 from squid_ui.target_types import Renderable, RenderTarget, Structure
 
@@ -89,7 +90,7 @@ class RuleUse:
     """One node a rule applied to. ``key`` is the node's key, or a generated one."""
 
     rule: str
-    key: str
+    key: Step
     choice: str | None = None
     """An offered form's key in `PlanReport.selected_offers`, or None when the rule always applies."""
 

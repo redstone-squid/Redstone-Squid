@@ -45,7 +45,6 @@ def test_a_mounted_ranking_hands_every_row_to_a_controlled_pager() -> None:
 
     pager = engine.find(harness.nodes, List)
     assert _listing(harness.nodes) == ["1\\. **Ada** — 30", "2\\. **Grace** — 20", "3\\. **Edsger** — 10"]
-    assert pager.key == "leaderboard"
     assert pager.page_size == 2
     assert pager.markers is False
     assert isinstance(pager.page, Controlled) and pager.page.value == 0

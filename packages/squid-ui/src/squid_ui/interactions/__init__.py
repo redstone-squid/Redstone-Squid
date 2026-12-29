@@ -16,6 +16,7 @@ from squid_reactivity.transactions import Transaction, TransactionContext
 from squid_ui.content.entity import EntityRef
 from squid_ui.content.text import TextLike
 from squid_ui.context_keys import ExtensionPoint
+from squid_ui.paths import Path
 from squid_ui.scene.model import ActionMode as ActionMode
 
 if TYPE_CHECKING:
@@ -425,7 +426,7 @@ class ActionBinding[EventT: ActionEvent[Any] = Any]:
     routes: Mapping[str, ActionBinding[Any]] = field(default_factory=dict)
     guard: Guard | None = None
     """Admission checked by the frontend after the concurrency gate, before the handler."""
-    guard_path: tuple[str, ...] | None = field(default=None, kw_only=True)
+    guard_path: Path | None = field(default=None, kw_only=True)
     """Shared guard scope for controls representing one logical input."""
     busy: BusySpec | None = None
     """Interim presentation requested for a slow handler."""

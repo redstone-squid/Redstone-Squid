@@ -5,10 +5,11 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from threading import RLock
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 from squid_ui.authoring import semantic as s
 from squid_ui.authoring.semantic import Boundary
+from squid_ui.paths import ROOT, ComponentPath, Key, Path, Step, authored
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.tree import ComponentTree
 from squid_ui.scene.model import QueryIndexOwner, SceneNode
@@ -51,16 +52,37 @@ class Match[T]:
     """One occurrence. Paths address this tree index, not identity across future renders.
 
     Nodes are original references, not deep copies; component state may subsequently change.
-    owner identifies the producing component placement, and key is the authored local key.
+    `owner` is where the component that drew it is placed and `key` is the key it was given there.
+    `qualified_key` is that key after the owner's path and the keys of any `ui.scope` around it.
     """
 
     node: T
     path: str
-    owner: str | None
-    key: str | None
-    qualified_key: str | None
+    owner: ComponentPath | None
+    key: Key | None
+    qualified_key: Path | None
     _index: int
     _token: object
+
+    @classmethod
+    def of(
+        cls,
+        node: T,
+        path: str,
+        *,
+        owner: ComponentPath | None,
+        scope: Path,
+        key: Step | None,
+        index: int,
+        token: object,
+    ) -> Match[T]:
+        """Leave out a key that only says where the node is, except in the address of a component."""
+        qualified = None if key is None else (*scope, key)
+        if key is not None and not authored(key):
+            key = None
+            if not isinstance(node, Component | s.ComponentPlacement):
+                qualified = None
+        return cls(node, path, owner, cast(Key | None, key), qualified, index, token)
 
     def precedes(self, other: Match[Any]) -> bool:
         """Whether this occurrence precedes another in the same tree index's depth-first order.
@@ -83,9 +105,9 @@ class TreeIndex:
     ends: tuple[int, ...]
     _token: object
     _types: Mapping[type, tuple[int, ...]]
-    _keys: Mapping[tuple[str, str], tuple[int, ...]]
+    _keys: Mapping[tuple[str, object], tuple[int, ...]]
 
-    def candidates(self, kind: type | None, key: tuple[str, str] | None, start: int, end: int) -> Iterable[int]:
+    def candidates(self, kind: type | None, key: tuple[str, object] | None, start: int, end: int) -> Iterable[int]:
         """Narrow to a stable type or captured key, preserving occurrence order."""
         choices: list[tuple[int, ...]] = []
         if kind is not None:
@@ -113,7 +135,7 @@ class TreeIndex:
     ) -> TreeIndex:
         """Index an adapter's depth-first occurrences and subtree boundaries."""
         by_type: dict[type, list[int]] = {}
-        by_key: dict[tuple[str, str], list[int]] = {}
+        by_key: dict[tuple[str, object], list[int]] = {}
         for match in matches:
             for kind in type(match.node).__mro__:
                 # Custom instance checks (including virtual ABC registrations) remain predicates.
@@ -166,10 +188,10 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
         if rendered.suspended or rendered.deferred:
             msg = "cannot inspect an incomplete component render"
             raise ValueError(msg)
-        if "$" not in rendered.authored_nodes or "$" not in rendered.components:
+        if ROOT not in rendered.authored_nodes or ROOT not in rendered.components:
             msg = "ComponentTree has no authored render data; inspect its nodes explicitly"
             raise ValueError(msg)
-        roots: tuple[object, ...] = (rendered.components["$"],)
+        roots: tuple[object, ...] = (rendered.components[ROOT],)
     else:
         roots = tuple(tree) if isinstance(tree, tuple | list) else (tree,)
     token = object()
@@ -177,42 +199,38 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
     parents: list[int | None] = []
     ends: list[int] = []
     active: set[int] = set()
-    placements: set[str] = set()
+    placements: set[ComponentPath] = set()
 
-    def visit(node: object, path: str, parent: int | None, owner: str | None, placement: str | None = None) -> None:
-        local_key = getattr(node, "key", None)
+    def visit(
+        node: object,
+        path: str,
+        parent: int | None,
+        owner: ComponentPath | None,
+        scope: Path = (),
+        placement: ComponentPath | None = None,
+    ) -> None:
+        key: Step | None = getattr(node, "key", None)
         if isinstance(node, s.ComponentPlacement) and rendered is not None and rendered.query_nodes is not None:
             placement = node.placement
             if placement in placements:
                 return
             placements.add(placement)
-            local_key = placement.rsplit(".", 1)[-1]
             node = rendered.components[placement]
         elif isinstance(node, Boundary):
-            placement = node.key if owner in (None, "$") else f"{owner}.{node.key}"
-            local_key = node.key
+            placement = (owner or ROOT).child(node.key)
             node = node.component
         elif isinstance(node, s.ComponentPlacement) and rendered is None:
             placement = node.placement
         elif isinstance(node, Component) and placement is None:
-            local_key = node._composition_key
-            placement = local_key if owner in (None, "$") else f"{owner}.{local_key}"
+            key = node._composition_key
+            placement = (owner or ROOT).child(key)
         if id(node) in active:
             msg = f"cycle in query tree at {path}"
             raise ValueError(msg)
         active.add(id(node))
         try:
             index = len(matches)
-            key = local_key if isinstance(local_key, str) else None
-            if (
-                (rendered is None or rendered.query_nodes is not None)
-                and key is not None
-                and owner not in (None, "$")
-                and key.startswith(f"{owner}.")
-            ):
-                key = key[len(owner) + 1 :]
-            qualified = key if owner in (None, "$") or key is None else f"{owner}.{key}"
-            matches.append(Match(node, path, owner, key, placement or qualified, index, token))
+            matches.append(Match.of(node, path, owner=owner, scope=scope, key=key, index=index, token=token))
             parents.append(parent)
             ends.append(0)
             if isinstance(node, Component):
@@ -225,18 +243,19 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
                     else rendered.authored_nodes[placement]
                 )
                 edges = ((str(i), value) for i, value in enumerate(nodes))
-                owner = placement
+                owner = scope = placement
             else:
                 if rendered is None and isinstance(node, s.ComponentPlacement):
-                    # Expansion prefixed the keys below with this placement.
-                    owner = node.placement
+                    owner = scope = node.placement
+                elif isinstance(node, s.Scope) and key is not None:
+                    scope = (*scope, key)
                 edges = children(node)
             for edge, child in edges:
-                visit(child, f"{path}/{edge}", index, owner)
+                visit(child, f"{path}/{edge}", index, owner, scope)
             ends[index] = len(matches)
         finally:
             active.remove(id(node))
 
     for index, root in enumerate(roots):
-        visit(root, f"$/{index}", None, None, "$" if rendered is not None else None)
+        visit(root, f"$/{index}", None, None, placement=ROOT if rendered is not None else None)
     return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), token)

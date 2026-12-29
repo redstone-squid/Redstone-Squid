@@ -36,6 +36,7 @@ from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
+from squid_ui.paths import ROOT
 from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
@@ -415,7 +416,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         visible = (
             None
             if any(plan.visible_components is None for plan in plans)
-            else {"$"}.union(*(plan.visible_components or frozenset() for plan in plans))
+            else {ROOT}.union(*(plan.visible_components or frozenset() for plan in plans))
         )
         errors = self._runtime.commit(planned.render, visible=visible, document=planned.plan.query_document)
         self._adopted = _AdoptedPlan(replace(planned, session_updates=()), self._environment())

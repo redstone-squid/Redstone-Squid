@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal
 
 from squid_ui.content.text import TextLike
 from squid_ui.pages import FIRST_PAGE, InitialPage, PageEvent, PageOwnership, RoutedPage, page_owner, validate_size
+from squid_ui.paths import Key
 from squid_ui.target_types import Axis, Renderable, RenderTarget, Structure
 
 if TYPE_CHECKING:
@@ -89,7 +90,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
     def paged(
         self,
         *,
-        key: str = "",
+        key: Key | None = None,
         chars: int | None = None,
         min: int = 0,
         stretch: int = 0,
@@ -246,7 +247,7 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
     Without ``chars``, a page takes whatever space the message has left.
     """
 
-    key: str
+    key: Key | None
     chars: int | None
     min_fill: int = 0
     widows: int = 1

@@ -159,11 +159,11 @@ class _Parser:
             self.fail("expected an attribute name")
         if self.peek() == "]":
             self.take()
-            if name in ("key", "qualified_key"):
+            if name == "key":
                 return result.intersect(
                     Selector(
-                        lambda tree, index, _scope, _locale: getattr(tree.matches[index], name) is not None,
-                        f"[{name}]",
+                        lambda tree, index, _scope, _locale: tree.matches[index].key is not None,
+                        "[key]",
                     )
                 )
             return result.has_attr("content" if name == "text" else name)
@@ -195,10 +195,10 @@ class _Parser:
                     return result.attr_ends_with(name, value)
                 case _:
                     return result.attr_contains(name, value)
-        if name in ("key", "qualified_key"):
+        if name == "key":
             if not isinstance(value, str):
                 self.fail("key predicates require strings")
-            return result.key(value) if name == "key" else result.qualified_key(value)
+            return result.key(value)
         return result.attr(name, value)
 
 

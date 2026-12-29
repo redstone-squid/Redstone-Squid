@@ -15,6 +15,7 @@ from squid_ui.errors import LayoutInvariantError, UnsolvableLayoutError
 from squid_ui.ext.discord import DISCORD_V2_DPY27, testing
 from squid_ui.ext.discord import scene as discord_scene
 from squid_ui.ext.discord.primitives import (
+    VARIANT,
     Button,
     Code,
     ControlGroup,
@@ -42,8 +43,8 @@ def _nav(context):
     return (
         Row(
             (
-                Button("Previous", _click, f"prev.{context.key}", disabled=not context.has_previous),
-                Button("Next", _click, f"next.{context.key}", disabled=not context.has_next),
+                Button("Previous", _click, "prev", disabled=not context.has_previous),
+                Button("Next", _click, "next", disabled=not context.has_next),
             )
         ),
     )
@@ -269,10 +270,10 @@ def test_capability_filtering_shortens_the_ladder_the_solver_steps() -> None:
                 Variant(
                     (rung(index, 6),),
                     requires=frozenset({"rich-text"}),
-                    correspondence=(corresponds("@content", "source"),),
+                    correspondence=(corresponds(VARIANT, "source"),),
                 ),
-                Variant((rung(index, 4),), correspondence=(corresponds("@content", "source"),)),
-                Variant((Text(f"line {index}"),), correspondence=(corresponds("@content", "source"),)),
+                Variant((rung(index, 4),), correspondence=(corresponds(VARIANT, "source"),)),
+                Variant((Text(f"line {index}"),), correspondence=(corresponds(VARIANT, "source"),)),
             ),
             content=paragraph(f"Fixture {index}", key="source"),
         )

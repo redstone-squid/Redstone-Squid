@@ -13,10 +13,6 @@ from squid_ui.planning.pagination.navigation import NavigationContext, Navigatio
 from squid_ui.presentation_state import PresentationState
 from squid_ui.routing import RouteRef
 
-MATERIALIZED_PREVIOUS_KEY = "__cursor_previous"
-MATERIALIZED_NEXT_KEY = "__cursor_next"
-MATERIALIZED_SEEK_KEY = "__cursor_seek"
-
 
 @dataclass(frozen=True, slots=True)
 class PageCommit(_HandlerComposition):
@@ -84,17 +80,13 @@ def materialized_navigation(
     """Bind legal destinations while exposing only established ordinal/count facts."""
     page = position.page
     state = NavigationState(
-        key=key,
         has_previous=page > 0,
         has_next=page < extent - 1,
         backward=True,
         previous_label=chrome.previous,
         next_label=chrome.next,
-        previous_key=f"{MATERIALIZED_PREVIOUS_KEY}.{key}",
-        next_key=f"{MATERIALIZED_NEXT_KEY}.{key}",
         index=selection.index.value if selection is not None and isinstance(selection.index, Known) else None,
         extent=count.value if isinstance(count, Known) else None,
-        seek_key=f"{MATERIALIZED_SEEK_KEY}.{key}",
         seek_label=chrome.jump_to_page,
         page_option=chrome.page_option,
     )

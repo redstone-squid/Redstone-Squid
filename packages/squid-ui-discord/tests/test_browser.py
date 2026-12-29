@@ -14,7 +14,7 @@ async def test_a_quick_detail_load_answers_the_selection_with_its_edit() -> None
     interaction = interaction_harness()
     browser = widgets.Browser(ListSource(("a", "b")), identity=str, label=str, detail=lambda item: f"Detail {item}")
     async with stage(browser) as staged:
-        await staged.root.dispatch("browser.open", interaction, ["b"])
+        await staged.root.dispatch("open", interaction, ["b"])
         assert "Detail b" in staged.texts()
         interaction.response.edit_message.assert_awaited_once()
         interaction.response.defer.assert_not_awaited()

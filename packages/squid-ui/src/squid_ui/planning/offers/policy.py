@@ -219,7 +219,7 @@ class OfferScope[RenderTargetT]:
                 ),
                 region=RegionContract(
                     key,
-                    pagination_chrome(self.occurrence, self.context, self.policy.disabled_controls),
+                    pagination_chrome(key, self.occurrence, self.context, self.policy.disabled_controls),
                     cursor_key=key,
                     weights=PageWeights(Axis.DISPLAY_TEXT, offsets, fences + len(payload.language)),
                 ),

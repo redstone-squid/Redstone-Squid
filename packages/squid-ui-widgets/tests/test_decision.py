@@ -42,9 +42,9 @@ async def test_the_handler_receives_the_chosen_option_and_the_finish_action_ends
 
     harness = wt.driving(_decision(layout=layout).build_component(on_decide=decided, finish_on={"delete"}))
     assert harness.labels() == ["Keep", "Delete"]
-    late = harness.control("delete-build.keep")
+    late = harness.control("keep")
 
-    await harness.press("delete-build.delete")
+    await harness.press("delete")
     await late.on_trigger(engine.press_event(responder=harness.responder))
 
     assert harness.responder.acknowledged == 1
@@ -64,9 +64,9 @@ async def test_confirm_wires_two_options_and_carries_the_tone_it_was_given() -> 
     harness = wt.driving(widgets.confirm("Proceed?", on_confirm=record, on_cancel=record, tone=ui.Tone.DANGER))
 
     assert harness.labels() == ["Confirm", "Cancel"]
-    assert harness.control("confirm.confirm").tone is ui.Tone.DANGER
+    assert harness.control("confirm").tone is ui.Tone.DANGER
 
-    await harness.press("confirm.confirm")
+    await harness.press("confirm")
 
     assert seen == ["choose:confirm"]
     assert not engine.find_all(harness.nodes, Action)

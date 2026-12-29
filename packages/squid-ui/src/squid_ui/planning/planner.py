@@ -9,8 +9,7 @@ from itertools import accumulate
 from typing import Any
 
 from squid_ui import scene
-from squid_ui.authoring.keys import fill_keys
-from squid_ui.authoring.semantic import Document, DocumentLike, Group
+from squid_ui.authoring.semantic import Document, DocumentLike
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
 from squid_ui.content.assets import Asset
@@ -18,6 +17,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError
 from squid_ui.pages import PagePosition
 from squid_ui.palette import DEFAULT_PALETTE, Palette
+from squid_ui.paths import path_text
 from squid_ui.planning.action_projection import BoundAllocation, ControlTable, DetachedPage
 from squid_ui.planning.allocation_policy import SearchCompletion, SearchDiagnostics
 from squid_ui.planning.caches import ExactPlanCache
@@ -66,7 +66,7 @@ from squid_ui.planning.result import (
 )
 from squid_ui.planning.rules import lower_rules
 from squid_ui.planning.search.coordinator import search_composition
-from squid_ui.planning.semantic_index import UnsupportedSemanticError, semantic_graph
+from squid_ui.planning.semantic_index import SemanticGraph, UnsupportedSemanticError
 from squid_ui.planning.target import PlanningTarget
 from squid_ui.presentation_state import PresentationState
 
@@ -151,12 +151,7 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         if exact is not None:
             return exact
     authored_kind = PreparationKind.of(rendered) if snapshot is not None else None
-    source = Document.of(rendered)
-    # Components key their own content as they render. This covers content planned without one.
-    keyed = fill_keys(source.children)
-    if any(new is not old for new, old in zip(keyed, source.children, strict=True)):
-        source = replace(source, children=keyed)
-    authored, uses = lower_rules(source, request.localization)
+    authored, uses = lower_rules(Document.of(rendered), request.localization)
     document, rules, options = prepare_request(authored, request)
     # A dialect can introduce or remove live nodes while preparing the document.
     kind = authored_kind if authored_kind is not None and document is rendered else PreparationKind.of(document)
@@ -400,7 +395,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         )
         raise CompositionRejectedError((violation,))
     try:
-        graph = semantic_graph(Group(document.children, key=document.key or "@document"), consume=context.work.consume)
+        graph = SemanticGraph.of(document, consume=context.work.consume)
     except LayoutSearchExhaustedError as error:
         if not automatic:
             raise
@@ -485,7 +480,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         part = pending.pop()
         identity = part.offer.occurrence.identity
         selected_offers[identity] = part.offer.key
-        events.append(PlanEvent("composition.selection", "/".join(identity.path), part.offer.key))
+        events.append(PlanEvent("composition.selection", path_text(identity.path), part.offer.key))
         pending.extend(reversed(part.children))
     if selections.keys() - selected_offers.keys():
         message = "composition selections contain an unknown occurrence"
@@ -509,7 +504,7 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
     )
     events = list(selection_events)
     events.extend(
-        PlanEvent("composition.warning", "/".join(identity.path), warning, PlanSeverity.WARNING)
+        PlanEvent("composition.warning", path_text(identity.path), warning, PlanSeverity.WARNING)
         for identity, warning in built.evaluation.warnings
     )
     if not isinstance(built.body, request.target.body_type):
@@ -526,7 +521,7 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
     output = scene.Scene(scene.Codec.protocol, request.target.id, request.target.version, built.body, tuple(assets))
     effects = built.evaluation.effects
     events.extend(
-        PlanEvent("composition.effect", "/".join(effect.source.keys), type(effect).__name__, PlanSeverity.DEGRADATION)
+        PlanEvent("composition.effect", path_text(effect.source.keys), type(effect).__name__, PlanSeverity.DEGRADATION)
         for effect in effects
     )
     return PlanResult(
@@ -540,6 +535,6 @@ def _output[RenderTargetT, AdapterT, BodyT: scene.Body, ResourceT, PreparationT]
         effects=effects,
         layout=built.layout,
         _choices=built.choices,
-        _interaction_owners=built.interaction_owners,
+        interaction_owners=built.interaction_owners,
         visible_components=built.visible_components,
     )

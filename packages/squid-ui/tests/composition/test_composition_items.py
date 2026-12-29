@@ -57,26 +57,28 @@ async def test_opening_and_closing_an_item_restores_its_overview_page(target: Ta
     node = catalogue()
     options = CompositionOptions(automatic=True, partitions={OccurrenceId(("root", "catalog")): (1, 2)})
     overview = plan(
-        node, target=target, composition=options, session=session, positions={"catalog.items": PagePosition(page=1)}
+        node, target=target, composition=options, session=session, positions={"catalog.@items": PagePosition(page=1)}
     )
     assert not session.node_values and not session.cursors
-    assert "catalog.focus" in overview.bindings
-    assert "__cursor_previous.catalog.items" in overview.bindings
+    assert "catalog.@focus" in overview.bindings
+    assert "catalog.@items.previous" in overview.bindings
     assert "action-a" not in overview.bindings and "action-b" not in overview.bindings
     assert "Summary b" in scene.Codec.dumps(overview.scene)
     assert "Summary a" not in scene.Codec.dumps(overview.scene)
     session.apply_updates(overview.session_updates)
-    remembered = session.cursor("catalog.items")
-    await overview.bindings["catalog.focus"].handler(
+    remembered = session.cursor("catalog.@items")
+    await overview.bindings["catalog.@focus"].handler(
         SelectionEvent(Actor("reader"), Mock(spec=ActionResponder), values=("b",), context=None)
     )
     opened = plan(node, target=target, session=session)
     assert "action-b" in opened.bindings and "action-a" not in opened.bindings
-    assert "catalog.back" in opened.bindings and "catalog.focus" not in opened.bindings
+    assert "catalog.@back" in opened.bindings and "catalog.focus" not in opened.bindings
     assert "Detail b" in scene.Codec.dumps(opened.scene)
     session.apply_updates(opened.session_updates)
-    assert session.cursor("catalog.items") == remembered
-    await opened.bindings["catalog.back"].handler(PressEvent(Actor("reader"), Mock(spec=ActionResponder), context=None))
+    assert session.cursor("catalog.@items") == remembered
+    await opened.bindings["catalog.@back"].handler(
+        PressEvent(Actor("reader"), Mock(spec=ActionResponder), context=None)
+    )
     returned = plan(node, target=target, composition=options, session=session)
     assert returned.scene.pagers[0].page == 1
     assert "Summary b" in scene.Codec.dumps(returned.scene)

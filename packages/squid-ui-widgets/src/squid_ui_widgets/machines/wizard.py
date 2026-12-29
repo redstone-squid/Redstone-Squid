@@ -339,14 +339,14 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         step = next((step for step in self.steps if step.key == key), None)
         if self.machine.review is None or step is None:
             raise KeyError(key)
-        return self._driver.action(step.label, f"goto:{key}", key=f"{self.machine.key}.goto.{key}", navigation=True)
+        return self._driver.action(step.label, f"goto:{key}", key=key, navigation=True)
 
     def finish(self) -> Action[ContextT]:
         """Confirm the draft once every live form has an answer."""
         return self._driver.action(
             self._driver.chrome.finish,
             "finish",
-            key=f"{self.machine.key}.finish",
+            key="finish",
             tone=Tone.SUCCESS,
             available=self.answered,
         )
@@ -355,7 +355,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
         """Go to the previous step or leave an edit opened from Review."""
         if self.index is None or (self.index == 0 and not self._editing):
             return None
-        return self._driver.action(self._driver.chrome.back, "back", key=f"{self.machine.key}.back", navigation=True)
+        return self._driver.action(self._driver.chrome.back, "back", key="back", navigation=True)
 
     def primary(self) -> Action[ContextT] | FormTrigger[ContextT]:
         """Open the relevant prefilled form, advance the wizard or finish Review."""
@@ -374,14 +374,14 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             label = chrome.next
         else:
             if editing or (following is None and self.machine.review is not None):
-                return self._driver.action(chrome.review, "review", key=f"{self.machine.key}.primary")
+                return self._driver.action(chrome.review, "review", key="primary")
             if following is None:
                 return self.finish()
-            return self._driver.action(chrome.next, "next", key=f"{self.machine.key}.primary")
+            return self._driver.action(chrome.next, "next", key="primary")
         return self._driver.form(
             self.machine._prefilled(step, self.state),
             f"submit:{step.key}",
-            key=f"{self.machine.key}.{step.key}",
+            key=step.key,
             label=label,
         )
 
@@ -390,9 +390,7 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     ) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current step, optionally replacing the last row."""
         if footer is None:
-            footer = build_actions(
-                self.primary(), self.back(), key=f"{self.machine.key}.chrome", overflow=ControlOverflow.WRAP
-            )
+            footer = build_actions(self.primary(), self.back(), overflow=ControlOverflow.WRAP)
         if self.index is None:
             return self._render_review(footer)
         current = self.steps[self.index]
@@ -444,7 +442,6 @@ class WizardControls[RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
             *body,
             build_actions(
                 *(self.goto(step.key) for step in steps),
-                key=f"{self.machine.key}.review",
                 overflow="menu",
             )
             if steps

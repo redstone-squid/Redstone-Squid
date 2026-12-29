@@ -19,6 +19,7 @@ from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
 from squid_ui.pages import Continuation
 from squid_ui.palette import ActionStyle
+from squid_ui.paths import Position
 from squid_ui.planning import controls
 from squid_ui.planning.composition import (
     BoundFragment,
@@ -97,7 +98,7 @@ def _item_back_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: It
             interaction=True,
             binding=value.items.opened.policy.bind(
                 key,
-                CloseItem(ItemCommit(value.items.opened, value.items.key, context.presentation)),
+                CloseItem(ItemCommit(value.items.opened, occurrence.parent.name.id(), context.presentation)),
                 guard_path=occurrence.reference.keys[:-1],
             ),
         ),
@@ -132,17 +133,17 @@ def _items_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    opened = opened_item(value, context.presentation)
+    opened = opened_item(value, occurrence.unit.name.id(), context.presentation)
     refs = occurrence.graph.children.get(occurrence.reference, ())
     context.work.consume(len(refs))
     if opened is not None:
-        visible = tuple(ref for ref in refs if ref.keys[-1] in (opened, "@back"))
+        visible = tuple(ref for ref in refs if ref.keys[-1] in (opened, Position("back")))
         children = tuple(
             SemanticOccurrence(
                 OccurrenceId((*occurrence.identity.path, ref.keys[-1])),
                 occurrence.graph,
                 ref,
-                Placement.FOOTER if ref.keys[-1] == "@back" else occurrence.placement,
+                Placement.FOOTER if ref.keys[-1] == Position("back") else occurrence.placement,
                 occurrence.origin,
                 palette=context.palette,
                 enclosing=occurrence.enclosing,
@@ -159,7 +160,9 @@ def _items_offers[RenderTargetT](
                 flow=True,
                 region=RegionContract(
                     pager,
-                    pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
+                    pagination_chrome(
+                        pager, occurrence, scope.context, scope.policy.disabled_controls, default_controls=True
+                    ),
                     cursor_key=pager,
                 ),
             ),
@@ -174,7 +177,7 @@ def _items_offers[RenderTargetT](
         nodes = label
         if item.summary is not None:
             nodes += (tree.literal(" — "), *Text(item.summary).document(context.localization).nodes)
-        summaries.append(ReferencedText(SemanticRef((*ref.keys, "@summary")), nodes))
+        summaries.append(ReferencedText(SemanticRef((*ref.keys, Position("summary"))), nodes))
         item_options.append(controls.Option("".join(tree.plain(node) for node in label), item.key))
     payload = SelectRealization(
         controls.Select(
@@ -193,7 +196,7 @@ def _items_offers[RenderTargetT](
             interaction=True,
             binding=value.opened.policy.bind(
                 key,
-                FocusItem(ItemCommit(value.opened, value.key, context.presentation)),
+                FocusItem(ItemCommit(value.opened, occurrence.unit.name.id(), context.presentation)),
                 guard_path=occurrence.reference.keys,
             ),
             fragments=FragmentContract(
@@ -203,7 +206,9 @@ def _items_offers[RenderTargetT](
             ),
             region=RegionContract(
                 pager,
-                pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
+                pagination_chrome(
+                    pager, occurrence, scope.context, scope.policy.disabled_controls, default_controls=True
+                ),
                 cursor_key=pager,
                 max_units=scope.policy.select_options_per_page,
             ),
@@ -217,7 +222,8 @@ def _disclosure_toggle_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     details = value.details
-    open_ = disclosure_state(details, context.presentation)
+    state_key = occurrence.parent.name.id()
+    open_ = disclosure_state(details, state_key, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
     label = Text(details.summary.content).document(context.localization).plain()
     return (
@@ -226,7 +232,7 @@ def _disclosure_toggle_offers[RenderTargetT](
             "disclosure-toggle",
             ControlRealization(label, controls.Action(key, details.open.policy.mode)),
             interaction=True,
-            binding=details.open.policy.bind(key, ToggleDetails(details, open_, context.presentation)),
+            binding=details.open.policy.bind(key, ToggleDetails(details, state_key, open_, context.presentation)),
         ),
     )
 
@@ -236,7 +242,7 @@ def _details_offers[RenderTargetT](
 ) -> Offers[RenderTargetT]:
     occurrence = scope.occurrence
     context = scope.context
-    open_ = disclosure_state(value, context.presentation)
+    open_ = disclosure_state(value, occurrence.unit.name.id(), context.presentation)
     refs = occurrence.graph.children.get(occurrence.reference, ())
     visible = refs if open_ else refs[:1]
     context.work.consume(len(visible))
@@ -265,7 +271,8 @@ def _navigation_choice_offers[RenderTargetT](
     occurrence = scope.occurrence
     context = scope.context
     navigation, option = value.navigation, value.option
-    current = navigation_current(navigation, context.presentation)
+    state_key = occurrence.parent.name.id()
+    current = navigation_current(navigation, state_key, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
     label = Text(option.label).document(context.localization).plain()
     return (
@@ -281,7 +288,7 @@ def _navigation_choice_offers[RenderTargetT](
             interaction=True,
             binding=navigation.current.policy.bind(
                 key,
-                GoToDestination(NavigationCommit(navigation.current, navigation.key, context.presentation), option.key),
+                GoToDestination(NavigationCommit(navigation.current, state_key, context.presentation), option.key),
                 label=option.label,
                 guard_path=occurrence.reference.keys[:-1],
             ),
@@ -300,7 +307,7 @@ def _navigation_offers[RenderTargetT](
     pager = cursor_key(occurrence)
     contract = RegionContract(
         pager,
-        pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
+        pagination_chrome(pager, occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
         cursor_key=pager,
     )
     individual = RealizationOffer[RenderTargetT, Realization](
@@ -324,7 +331,8 @@ def _navigation_offers[RenderTargetT](
     )
     if not available:
         return (individual,)
-    current = navigation_current(value, context.presentation)
+    state_key = occurrence.unit.name.id()
+    current = navigation_current(value, state_key, context.presentation)
     key = control_key(occurrence, consume=context.work.consume)
     payload = SelectRealization(
         controls.Select(
@@ -347,7 +355,7 @@ def _navigation_offers[RenderTargetT](
         interaction=True,
         binding=value.current.policy.bind(
             key,
-            SelectDestination(NavigationCommit(value.current, value.key, context.presentation)),
+            SelectDestination(NavigationCommit(value.current, state_key, context.presentation)),
             guard_path=occurrence.reference.keys,
         ),
         fragments=FragmentContract(
@@ -452,6 +460,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
     region = RegionContract(
         pager,
         pagination_chrome(
+            key,
             occurrence,
             context,
             scope.policy.disabled_controls,
@@ -478,7 +487,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                 owner=owner,
                 cursor_key=f"{pager}.{owner.revision}",
                 chrome=pagination_chrome(
-                    occurrence, context, scope.policy.disabled_controls, continuation=owner.controls
+                    key, occurrence, context, scope.policy.disabled_controls, continuation=owner.controls
                 ),
             )
         ends = (*range(capacity, count, capacity), count)
@@ -506,7 +515,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
             region,
             cursor_key=f"{pager}.{listing.page.revision}",
             chrome=pagination_chrome(
-                occurrence, context, scope.policy.disabled_controls, continuation=listing.page.controls
+                key, occurrence, context, scope.policy.disabled_controls, continuation=listing.page.controls
             ),
         )
     # The existing list offers already describe the allowed fallbacks, long-row continuations,
@@ -585,7 +594,7 @@ def _choice_rows_offers[RenderTargetT](
     presses = tuple(cast(sem.Action[Any], graph.units[ref].value) for ref in refs)
     contract = RegionContract(
         cursor_key(occurrence),
-        pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls),
+        pagination_chrome(cursor_key(occurrence), occurrence, scope.context, scope.policy.disabled_controls),
         cursor_key=cursor_key(occurrence),
     )
     buttons = RealizationOffer[RenderTargetT, Realization](
@@ -802,7 +811,9 @@ def _choices_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.
             ),
             region=RegionContract(
                 pager,
-                pagination_chrome(occurrence, scope.context, scope.policy.disabled_controls, default_controls=True),
+                pagination_chrome(
+                    pager, occurrence, scope.context, scope.policy.disabled_controls, default_controls=True
+                ),
                 cursor_key=pager,
                 max_units=scope.policy.select_options_per_page,
             ),
