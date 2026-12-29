@@ -50,13 +50,13 @@ class _Host(ui.Component[ComponentsV2Target, AppRequest]):
 async def test_edit_boolean_group_preserves_other_clauses() -> None:
     screen = editor("(width:3 OR width:4) AND height:5")
     async with stage(screen) as ui:
-        form = await ui.press("edit-0", expect="form")
+        form = await ui.press(selector='Button[label="Width is 3"]', expect="form")
         await form.submit({"value": "6"})
         assert screen.search.query.text == "(width:6 OR width:4) AND height:5"
         form = await ui.press("advanced", expect="form")
         await form.submit({"query": ""})
         assert screen.search.query.text == ""
-        assert screen.clauses == ()
+        assert not screen.search.filters
 
 
 def serve_suggestions(
@@ -124,14 +124,10 @@ async def test_one_typed_field_opens_its_form_and_cancelling_a_batch_discards_it
 async def test_filter_edit_and_remove_share_one_action_row() -> None:
     screen = editor("width:3")
     async with stage(screen) as ui:
-        edit = ui.control("edit-0")
-        remove = ui.control("remove-0")
         rows = [item for item in iter_component_payloads(ui._view().to_components()) if item.get("type") == 1]
         assert any(
-            {edit.custom_id, remove.custom_id} <= {child.get("custom_id") for child in row.get("components", [])}
-            for row in rows
+            {"Width is 3", "Remove"} <= {child.get("label") for child in row.get("components", [])} for row in rows
         )
-        assert edit.payload["label"] == "Width is 3"
 
 
 async def test_choose_multiple_tags_then_require_both(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -147,6 +143,6 @@ async def test_choose_multiple_tags_then_require_both(monkeypatch: pytest.Monkey
         await _choose(ui, "filter-lookup", "tag")
         await _choose(ui, "value-lookup", "slim", "seamless")
         assert screen.search.query.text == 'width<=5 AND (tag:"slim" OR tag:"seamless")'
-        await ui.press("switch-1")
+        await ui.press(selector='Button[label="Match all of these values"]')
         assert screen.search.query.text == 'width<=5 AND tag:"slim" AND tag:"seamless"'
         ui.assert_within_limits()

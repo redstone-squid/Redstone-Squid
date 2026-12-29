@@ -5,8 +5,10 @@ A batch of fields applies after the last value is entered.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
+from difflib import SequenceMatcher
 from functools import partial
 from typing import Any, override
+from uuid import uuid4
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -59,14 +61,27 @@ class CatalogueSearch(ui.Reactive):
     sort: str = ui.state("")
     mode: SearchMode = ui.state(SearchMode.LEXICAL)
     creators: Mapping[str, str] = ui.state(factory=dict, opaque=True)
+    filters: Mapping[str, tuple[tuple[int, ...], QueryExpression]] = ui.state(factory=dict, opaque=True)
+    """Each filter in the query and its place there, under an ID that it keeps when the query changes around it."""
 
     def __init__(self, query: CatalogueQuery) -> None:
-        self.query = query
+        self._set_query(query)
 
     def apply(self, query: CatalogueQuery, sort: str, creators: Mapping[str, str] | None = None) -> None:
-        self.query = query
+        self._set_query(query)
         self.sort = sort
         self.creators = creators or {}
+
+    def _set_query(self, query: CatalogueQuery) -> None:
+        self.query = query
+        expression = query.parsed.expression
+        leaves = query_leaves(expression) if expression is not None else ()
+        ids: list[str] = []
+        changes = SequenceMatcher(None, [item for _, item in self.filters.values()], [item for _, item in leaves])
+        for _, old_start, old_end, start, end in changes.get_opcodes():
+            kept = list(self.filters)[old_start:old_end][: end - start]
+            ids += (*kept, *(uuid4().hex for _ in range(end - start - len(kept))))
+        self.filters = dict(zip(ids, leaves, strict=True))
 
 
 class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
@@ -113,34 +128,29 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             listed=True,
         )
 
-    @property
-    def clauses(self) -> tuple[QueryExpression, ...]:
-        expression = self.search.query.parsed.expression
-        return tuple(item for _, item in query_leaves(expression)) if expression is not None else ()
-
     async def _apply_expression(self, expression: QueryExpression | None) -> None:
         await self.on_apply(self.search.query.with_expression(self.parser, expression), self.search.sort)
 
-    async def _replace(self, index: int, replacement: QueryExpression | None) -> None:
+    async def _replace(self, filter_id: str, replacement: QueryExpression | None) -> None:
         expression = self.search.query.parsed.expression
         assert expression is not None
-        path, _ = query_leaves(expression)[index]
+        path, _ = self.search.filters[filter_id]
         await self._apply_expression(replace_clause(expression, path, replacement))
 
     @override
     def render(self) -> tuple[AppNode, ...]:
         nodes: list[AppNode] = [self._controls()]
-        clauses = self.clauses
         root = self.search.query.parsed.expression
         if isinstance(root, BooleanExpression | NotExpression):
             nodes.append(ui.paragraph(self.search.query.parsed.normalized))
-        if clauses:
+        if self.search.filters:
             nodes.append(
                 ui.paginated(
-                    *(self._clause_row(index, item).unbreakable() for index, item in enumerate(clauses)),
+                    *(self._clause_row(filter_id).unbreakable() for filter_id in self.search.filters),
                     key="clauses",
                     title="",
                     page_size=_CLAUSES_PER_PAGE,
+                    ref=self.filters,
                 )
             )
         nodes.extend(self._filter_panel())
@@ -225,7 +235,8 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    def _clause_row(self, index: int, item: QueryExpression) -> ui.semantic.Actions[AppRequest]:
+    def _clause_row(self, filter_id: str) -> ui.semantic.Actions[AppRequest]:
+        path, item = self.search.filters[filter_id]
         operand = item.operand if isinstance(item, NotExpression) else item
         negated = isinstance(item, NotExpression)
         if isinstance(operand, PresenceExpression):
@@ -236,7 +247,6 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             form = self._text_form(operand, negated=negated)
         root = self.search.query.parsed.expression
         assert root is not None
-        path, _ = query_leaves(root)[index]
         parent = root
         for step in path[:-1]:
             if isinstance(parent, NotExpression):
@@ -254,24 +264,23 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                         if parent.operator is BooleanOperator.OR
                         else tr(t"guided-search-use-any = Match any of these values"),
                         partial(self._switch_selection, path[:-1], replacement),
-                        key=f"switch-{index}",
+                        key=f"switch-{filter_id}",
                     )
                 )
         return ui.actions(
             ui.form_trigger(
                 filter_label(item, self.search.creators),
                 form,
-                key=f"edit-{index}",
-                ref=self.filters[index],
-                on_submit=partial(self._edit_clause, index),
+                key=f"edit-{filter_id}",
+                on_submit=partial(self._edit_clause, filter_id),
             ),
             ui.action(
                 tr(t"guided-search-remove-clause = Remove"),
-                partial(self._remove, index),
-                key=f"remove-{index}",
+                partial(self._remove, filter_id),
+                key=f"remove-{filter_id}",
             ),
             *switch,
-            key=f"clause-{index}",
+            key=f"filter-{filter_id}",
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
@@ -299,9 +308,9 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _advanced(self, event: SubmitEvent[RedstoneSquid]) -> None:
         query = CatalogueQuery.from_text(self.parser, str(event.values.get("query") or ""))
-        event.reveal(self.filters[0])
         self._close_field()
         await self.on_apply(query, self.search.sort)
+        self._reveal_filter(0, event)
 
     def _field_form(
         self,
@@ -383,8 +392,8 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
     def _field_expression(self, field: FieldDefinition, event: SubmitEvent[RedstoneSquid]) -> FieldExpression:
         return FieldRegistry.comparison(field, str(event.values["value"]), scope=self.scope)
 
-    async def _edit_clause(self, index: int, event: SubmitEvent[RedstoneSquid]) -> None:
-        item = self.clauses[index]
+    async def _edit_clause(self, filter_id: str, event: SubmitEvent[RedstoneSquid]) -> None:
+        _, item = self.search.filters[filter_id]
         item = item.operand if isinstance(item, NotExpression) else item
         if isinstance(item, PresenceExpression):
             replacement = PresenceExpression(item.field, is_set=event.values["presence"] == "set")
@@ -393,7 +402,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         else:
             assert isinstance(item, TextExpression)
             replacement = self._keywords(str(event.values["value"]), phrase=item.phrase)
-        await self._replace(index, NotExpression(replacement) if event.values.get("negated") else replacement)
+        await self._replace(filter_id, NotExpression(replacement) if event.values.get("negated") else replacement)
 
     def _keywords(self, value: str, *, phrase: bool) -> TextExpression:
         """Keep loose words loose. Quote text that the query syntax would read as something else."""
@@ -522,11 +531,14 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         expression = self.search.query.parsed.expression
         clauses = additions if expression is None else (expression, *additions)
         await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
-        first_value = len(self.clauses) - len(query_leaves(additions[-1]))
-        event.reveal(self.filters[first_value])
+        self._reveal_filter(-len(query_leaves(additions[-1])), event)
 
-    async def _remove(self, index: int, _event: PressEvent[RedstoneSquid]) -> None:
-        await self._replace(index, None)
+    def _reveal_filter(self, position: int, event: ui.ActionEvent[AppRequest]) -> None:
+        if self.search.filters:
+            event.reveal(self.filters, f"filter-{list(self.search.filters)[position]}")
+
+    async def _remove(self, filter_id: str, _event: PressEvent[RedstoneSquid]) -> None:
+        await self._replace(filter_id, None)
 
 
 def _menu_values(field: FieldDefinition, scope: SearchScope) -> tuple[tuple[str, ui.TextLike], ...]:

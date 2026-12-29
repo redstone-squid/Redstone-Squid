@@ -12,7 +12,7 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import ElementRef, RegionRef
 from squid_ui.planning.semantic_index import SemanticGraph
-from squid_ui.refs import Ref
+from squid_ui.refs import Pointer, Ref
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, query
 
 
@@ -74,14 +74,15 @@ class SemanticCapture:
                         found[choice.ref].append((SemanticRef((*reference.keys, choice.key)), match.owner))
         return {ref: tuple(places) for ref, places in found.items()}
 
-    def element(self, target: Ref | Match[Any], *, owners: Iterable[str] = ()) -> SemanticRef | None:
+    def element(self, target: Pointer | Match[Any], *, owners: Iterable[str] = ()) -> SemanticRef | None:
         """Find the element that `target` points at, or None if it was not drawn.
 
         A component drawn in several places repeats its refs. Then the first of `owners` that has it wins.
         """
         if isinstance(target, Match):
             return self.references[self.index.index(target)]
-        places = self._referenced.get(target, ())
+        ref, key = target if isinstance(target, tuple) else (target, None)
+        places = self._referenced.get(ref, ())
         if len(places) > 1:
             for owner in owners:
                 if nearest := tuple(place for place in places if place[1] == owner):
@@ -89,9 +90,32 @@ class SemanticCapture:
                     break
         if len(places) > 1:
             paths = ", ".join("/".join(reference.keys) for reference, _ in places)
-            message = f"several elements were drawn with ref={target}: {paths}"
+            message = f"several elements were drawn with ref={ref}: {paths}"
             raise LayoutError(message)
-        return places[0][0] if places else None
+        if not places:
+            return None
+        return places[0][0] if key is None else self._inside(*places[0], key)
+
+    def _inside(self, container: SemanticRef, owner: str, key: str) -> SemanticRef | None:
+        """Find the outermost item that `owner` gave this key within an element it drew."""
+        found: list[SemanticRef] = []
+        for match, reference in zip(self.index.matches, self.references, strict=True):
+            if match.owner != owner or reference.keys[: len(container.keys)] != container.keys:
+                continue
+            # Containers prefix the keys of the controls in them.
+            if reference != container and match.key is not None and f".{match.key}".endswith(f".{key}"):
+                found.append(reference)
+            if isinstance(match.node, Choices):
+                found += [
+                    SemanticRef((*reference.keys, choice.key)) for choice in match.node.choices if choice.key == key
+                ]
+        outermost = min((len(reference.keys) for reference in found), default=0)
+        found = [reference for reference in found if len(reference.keys) == outermost]
+        if len(found) > 1:
+            paths = ", ".join("/".join(reference.keys) for reference in found)
+            message = f"several items have the key {key!r}: {paths}"
+            raise LayoutError(message)
+        return found[0] if found else None
 
     def has(self, reference: SemanticRef) -> bool:
         """Whether this layout has the element, which can be one option of a menu."""

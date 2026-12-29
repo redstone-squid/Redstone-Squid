@@ -244,9 +244,7 @@ class SectionEditorScreen(Screen[None]):
 
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     picker_queries: Mapping[str, str] = ui.state({})
-    pickers = ui.ref()
-    """The menu of each field, or the text saying that it has no choices."""
-    tags = ui.ref()
+    form = ui.ref()
 
     def __init__(self, workspace: AnswerWorkspace, section_id: str) -> None:
         self.workspace = workspace
@@ -307,24 +305,26 @@ class SectionEditorScreen(Screen[None]):
                 ):
                     continue
                 groups.append(
-                    ui.stack(*self._picker(section_answers, field, self.showcase_tags.get(field.id))).unbreakable()
+                    ui.stack(
+                        *self._picker(section_answers, field, self.showcase_tags.get(field.id)), key=field.id
+                    ).unbreakable()
                 )
             elif field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
                 tags = CommunityTag.read(answers.get(field.id, []))
-                for index, tag in enumerate(tags):
-                    groups.append(
-                        ui.cluster(
-                            ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
-                            ui.action_row(
-                                ui.action(
-                                    tr(t"community-remove = Remove tag"),
-                                    partial(self._remove_tag, tags, index, ws.revision),
-                                    key=f"remove-tag-{index}",
-                                    ref=self.tags[index],
-                                )
-                            ),
-                        ).unbreakable()
-                    )
+                groups.extend(
+                    ui.cluster(
+                        ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
+                        ui.action_row(
+                            ui.action(
+                                tr(t"community-remove = Remove tag"),
+                                partial(self._remove_tag, tags, tag, ws.revision),
+                                key="remove",
+                            )
+                        ),
+                        scope=f"tag-{tag.name}",
+                    ).unbreakable()
+                    for tag in tags
+                )
                 if len(tags) < 5:
                     groups.append(
                         ui.action_row(
@@ -370,7 +370,7 @@ class SectionEditorScreen(Screen[None]):
                 ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"))
             )
         children.extend((ui.divider().keep_with_next(), done_row(self._done, *ws.history_actions())))
-        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+        return (ui.section(*children, accent=ui.AccentRole.BRAND, ref=self.form),)
 
     def _picker(self, answers: SectionAnswers, field: FormField, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
         """A catalogue field's current choice and its option menus.
@@ -437,7 +437,7 @@ class SectionEditorScreen(Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, ui.paragraph(message, ref=self.pickers[field.id]), *([controls] if query else [])]
+            return [*header, ui.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
         label = field.label
@@ -460,7 +460,6 @@ class SectionEditorScreen(Screen[None]):
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
                 key=f"pick_{field.id}",
-                ref=self.pickers[field.id],
                 placeholder=tr(t"draft-editor-choose-field = Choose {label}…"),
                 minimum=1 if field.required and not multiple else 0,
                 maximum=len(set(selected).union(option.value for option in options)) if multiple else 1,
@@ -488,17 +487,18 @@ class SectionEditorScreen(Screen[None]):
 
     async def _create_tag(self, tags: tuple[CommunityTag, ...], revision: int, event: SubmitEvent) -> None:
         values: list[JSONValue] = [tag.document() for tag in tags]
-        values.append(
-            {"name": str(event.values["name"]).strip(), "description": str(event.values["description"]).strip()}
-        )
+        name = " ".join(str(event.values["name"]).split())
+        values.append({"name": name, "description": str(event.values["description"]).strip()})
         await self.workspace.save_values(event.transaction, {"new_community_tags": values}, base_revision=revision)
         if not self.workspace.notice:
-            event.reveal(self.tags[len(tags)])
+            event.reveal(self.form, f"tag-{name}")
 
-    async def _remove_tag(self, tags: tuple[CommunityTag, ...], index: int, revision: int, event: PressEvent) -> None:
+    async def _remove_tag(
+        self, tags: tuple[CommunityTag, ...], removed: CommunityTag, revision: int, event: PressEvent
+    ) -> None:
         await self.workspace.save_values(
             event.transaction,
-            {"new_community_tags": [tag.document() for i, tag in enumerate(tags) if i != index]},
+            {"new_community_tags": [tag.document() for tag in tags if tag != removed]},
             base_revision=revision,
         )
 
@@ -507,11 +507,11 @@ class SectionEditorScreen(Screen[None]):
 
     async def _search_options(self, field_id: str, event: SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
-        event.reveal(self.pickers[field_id])
+        event.reveal(self.form, f"pick_{field_id}")
 
     async def _clear_search(self, field_id: str, event: ui.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
-        event.reveal(self.pickers[field_id])
+        event.reveal(self.form, f"pick_{field_id}")
 
     async def _select_value(self, field_id: str, event: ui.ChoiceEvent) -> None:
         ws = self.workspace

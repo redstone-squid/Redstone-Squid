@@ -84,7 +84,7 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     """
 
     rows = ui.ref()
-    """The row of each item, by its identity."""
+    """The list. Each row's key is its item's identity."""
 
     def __init__(
         self,
@@ -224,11 +224,11 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                         browser.summary(item) if browser.summary is not None else label,
                         key=key,
                         fallbacks=(label,) if compact else (),
-                        ref=browser.rows[key],
                     )
                     for key, item, label in zip(loaded.keys, items, labels, strict=True)
                 ),
                 key=f"{browser.key}.items",
+                ref=browser.rows,
                 page=controls.continuation(),
             ),
             fetch_size=browser.page_size,

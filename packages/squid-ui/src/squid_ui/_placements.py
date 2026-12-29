@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.refs import Ref
+from squid_ui.refs import Pointer
 
 if TYPE_CHECKING:
     from squid_ui._context import Plugins
@@ -38,7 +38,7 @@ class PlacementScope:
         for path in ancestors(self.path):
             yield scopes[path]
 
-    def reveal(self, reference: Ref, sequence: int) -> None:
+    def reveal(self, reference: Pointer, sequence: int) -> None:
         if not self.active or self.placements.on_reveal is None:
             message = "this placement cannot request navigation"
             raise LayoutInvariantError(message)
@@ -49,7 +49,7 @@ class PlacementScopes:
     """Bind actions to candidate placements and retire scopes removed by delivery."""
 
     def __init__(self) -> None:
-        self.on_reveal: Callable[[PlacementScope, Ref, int], None] | None = None
+        self.on_reveal: Callable[[PlacementScope, Pointer, int], None] | None = None
         self._scopes: dict[tuple[AnyComponent, str], PlacementScope] = {}
         self.selected: Mapping[str, PlacementScope] = MappingProxyType({})
 

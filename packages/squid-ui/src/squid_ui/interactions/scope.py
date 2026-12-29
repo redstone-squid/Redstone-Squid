@@ -12,7 +12,7 @@ from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions import ActionEvent, ActionMode
 from squid_ui.interactions.forms import FormLike, FormSpec, SubmitHandler
 from squid_ui.layout import navigation_sequence
-from squid_ui.refs import Ref
+from squid_ui.refs import Pointer
 
 
 @dataclass(slots=True)
@@ -51,7 +51,7 @@ class InteractionScope:
     def use[T](self, source: Callable[[], T] | ExtensionPoint[T]) -> T | tuple[T, ...]:
         return lookup(self.plugins, source)
 
-    def reveal(self, reference: Ref, transaction: Transaction) -> None:
+    def reveal(self, reference: Pointer, transaction: Transaction) -> None:
         if transaction.readonly:
             message = "read-only actions cannot request navigation"
             raise RuntimeError(message)

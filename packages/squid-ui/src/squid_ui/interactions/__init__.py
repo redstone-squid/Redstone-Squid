@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from squid_ui.interactions.forms import FormIssue, FormLike, SubmitHandler
     from squid_ui.interactions.guards import Guard
     from squid_ui.interactions.scope import InteractionScope, Invocation
-    from squid_ui.refs import Ref
+    from squid_ui.refs import Pointer, Ref
     from squid_ui.runtime.continuations import PostCommitOperation
     from squid_ui.runtime.histories import HistoryRecorder
 
@@ -126,7 +126,7 @@ class ActionEventView[ContextT = object](ActionResponder, Protocol):
     @overload
     def use[T](self, source: Callable[[], T]) -> T: ...
 
-    def reveal(self, reference: Ref) -> None: ...
+    def reveal(self, ref: Ref, key: str | None = None) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,14 +191,15 @@ class ActionEvent[ContextT = object]:
         """Read a plugin or contributions from this control's placement during the handler."""
         return self._scope.use(source)
 
-    def reveal(self, reference: Ref) -> None:
+    def reveal(self, ref: Ref, key: str | None = None) -> None:
         """Reveal content after this action commits, consuming the request after delivery.
 
-        References resolve in this placement, then its ancestors. Repeating a command
+        A key finds one item inside the element. Refs resolve in this placement, then its ancestors. Repeating a command
         creates a new intent, including when the target is unchanged. Only runtime-owned
         pagination moves; application-owned pagination must handle its own navigation.
         """
-        self._scope.reveal(reference, self.transaction)
+        pointer: Pointer = ref if key is None else (ref, key)
+        self._scope.reveal(pointer, self.transaction)
         self.invalidate()
 
     async def acknowledge(self) -> None:

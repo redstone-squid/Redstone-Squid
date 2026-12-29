@@ -71,11 +71,11 @@ def test_nonconverging_branch_uses_a_declared_fallback() -> None:
 
 @pytest.mark.parametrize("crowded", [False, True])
 def test_content_elsewhere_can_read_what_the_planner_decided(crowded: bool) -> None:
-    body, part = ui.ref(), ui.ref()
+    body, alternatives = ui.ref(), ui.ref()
 
     def summary(ctx: ui.LayoutContext) -> ui.LayoutNode:
-        assert not ctx.plan[part["row"]].shortened
-        cut, stepped, dropped = ctx.plan[part["cut"]], ctx.plan[part["stepped"]], ctx.plan[part["dropped"]]
+        assert not ctx.plan[body, "row"].shortened
+        cut, stepped, dropped = ctx.plan[body, "cut"], ctx.plan[alternatives], ctx.plan[body, "dropped"]
         return ui.note(f"{cut.shortened} {stepped.form} {dropped.shown} {ctx.plan[body].shortened}")
 
     long = "x" * (1600 if crowded else 100)
@@ -83,10 +83,10 @@ def test_content_elsewhere_can_read_what_the_planner_decided(crowded: bool) -> N
         ui.stack(
             ui.context(summary, key="summary"),
             ui.stack(
-                ui.paragraph("row", ref=part["row"]),
-                ui.paragraph(long, ref=part["cut"]).truncate(),
-                ui.fallback(ui.paragraph(long), ui.paragraph("short"), ref=part["stepped"]),
-                ui.paragraph(long, ref=part["dropped"]).optional(),
+                ui.paragraph("row", key="row"),
+                ui.paragraph(long, key="cut").truncate(),
+                ui.fallback(ui.paragraph(long), ui.paragraph("short"), ref=alternatives),
+                ui.paragraph(long, key="dropped").optional(),
                 ui.paragraph("y" * 3000 if crowded else "y").intact(),
                 ref=body,
             ),

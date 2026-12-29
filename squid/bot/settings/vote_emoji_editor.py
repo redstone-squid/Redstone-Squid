@@ -1,5 +1,6 @@
 """Prepare an emoji preset as rows before saving the complete valid preset."""
 
+from collections.abc import Mapping
 from functools import partial
 from typing import Any, override
 from uuid import uuid4
@@ -16,14 +17,14 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 class VoteEmojiEditor(Screen[VoteMenu]):
     policy = ResponseSpec(timeout=300, session=SessionSpec("vote-emoji-editor"))
-    rows: tuple[tuple[VoteOption, VoteAlias], ...] = ui.state(())
-    edits = ui.ref()
-    """One row per emoji, paired with the option it selects."""
+    rows: Mapping[str, tuple[VoteOption, VoteAlias]] = ui.state(factory=dict)
+    """Each emoji and the option it selects, under an ID made for this editor."""
+    listing = ui.ref()
 
     def __init__(self, guild: discord.Guild, kind: VoteKind, menu: VoteMenu | None) -> None:
         self.guild = guild
         self.kind = kind
-        self.rows = () if menu is None else menu.rows()
+        self.rows = {} if menu is None else {uuid4().hex: row for row in menu.rows()}
 
     def _form(self, row: tuple[VoteOption, VoteAlias] | None = None) -> ui.forms.FormSpec[Request]:
         option, alias = (None, None) if row is None else row
@@ -70,21 +71,22 @@ class VoteEmojiEditor(Screen[VoteMenu]):
                             ui.form_trigger(
                                 tr(t"vote-row-edit = Edit"),
                                 self._form((option, alias)),
-                                key=f"edit-{index}",
-                                ref=self.edits[index],
-                                on_submit=partial(self._edit, index),
+                                key=f"edit-{row_id}",
+                                on_submit=partial(self._edit, row_id),
                             ),
                             ui.action(
-                                tr(t"vote-row-remove = Remove"), partial(self._remove, index), key=f"remove-{index}"
+                                tr(t"vote-row-remove = Remove"), partial(self._remove, row_id), key=f"remove-{row_id}"
                             ),
-                            key=f"row-{index}",
+                            key=f"row-{row_id}",
                             overflow="menu",
                         ),
+                        key=row_id,
                     ).unbreakable()
-                    for index, (option, alias) in enumerate(self.rows)
+                    for row_id, (option, alias) in self.rows.items()
                 ),
                 key="rows",
                 title="",
+                ref=self.listing,
             ),
             ui.actions(
                 ui.form_trigger(
@@ -97,7 +99,7 @@ class VoteEmojiEditor(Screen[VoteMenu]):
             ),
         )
 
-    async def _edit(self, index: int | None, event: SubmitEvent) -> None:
+    async def _edit(self, row_id: str | None, event: SubmitEvent) -> None:
         emoji = str(event.values["emoji"])
         parsed = discord.PartialEmoji.from_str(emoji)
         if parsed.is_custom_emoji():
@@ -107,23 +109,22 @@ class VoteEmojiEditor(Screen[VoteMenu]):
                 return
         choice = VoteChoice.GENERIC if self.kind is VoteKind.GENERIC else VoteChoice(str(event.values["choice"]))
         label = str(event.values["label"]) if self.kind is VoteKind.GENERIC else None
-        before = None if index is None else self.rows[index][0]
+        before = None if row_id is None else self.rows[row_id][0]
         option_id = (before.id if before is not None else uuid4().hex) if choice is VoteChoice.GENERIC else choice.value
         # An edit keeps the option's identity and multiplier; only what the row shows changes.
         multiplier = before.multiplier if before is not None and before.id == option_id else 1.0
         option = VoteOption(option_id, choice, label=label, multiplier=multiplier)
         row = (option, VoteAlias(option_id, emoji, self.guild.id))
-        if index is None:
-            self.rows = (*self.rows, row)
-            event.reveal(self.edits[len(self.rows) - 1])
-        else:
-            self.rows = (*self.rows[:index], row, *self.rows[index + 1 :])
+        if row_id is None:
+            row_id = uuid4().hex
+            event.reveal(self.listing, row_id)
+        self.rows = {**self.rows, row_id: row}
 
-    async def _remove(self, index: int, _event: PressEvent) -> None:
-        self.rows = (*self.rows[:index], *self.rows[index + 1 :])
+    async def _remove(self, row_id: str, _event: PressEvent) -> None:
+        self.rows = {key: row for key, row in self.rows.items() if key != row_id}
 
     async def _save(self, event: PressEvent) -> None:
-        self.complete(event, VoteMenu.of(self.rows).validated(self.kind))
+        self.complete(event, VoteMenu.of(tuple(self.rows.values())).validated(self.kind))
 
     async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)

@@ -179,7 +179,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
         await staged.press("guided-search")
         form = await staged.press("advanced", expect="form")
         await form.submit({"query": "creator:9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"})
-        assert staged.control("edit-0").payload["label"] == "Creator is Alice"
+        assert staged.is_visible(selector='Button[label="Creator is Alice"]')
         # Choosing a result opens the full build in one step.
         await staged.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
 

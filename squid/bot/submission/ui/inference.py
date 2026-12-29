@@ -76,10 +76,11 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         nodes.append(
             ui.choices(
                 *(
-                    ui.choice(_candidate_label(index, item), key=str(item.id), ref=self.options[str(item.id)])
+                    ui.choice(_candidate_label(index, item), key=str(item.id))
                     for index, item in enumerate(self.candidates, 1)
                 ),
                 key="candidate",
+                ref=self.options,
                 selection=(selected,) if selected is not None else (),
                 on_change=self._select,
             ).windowed(initial=selected)
@@ -112,7 +113,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
             if selected is None:
                 return ()
-            return tuple(details) if ctx.plan.page[self.options[selected]].shown else ()
+            return tuple(details) if ctx.plan.page[self.options, selected].shown else ()
 
         nodes.append(ui.context(visible_details, key="candidate-details"))
         if self.opened:

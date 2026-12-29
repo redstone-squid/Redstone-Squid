@@ -13,7 +13,6 @@ from squid_ui.planning.composition import OccurrenceId
 from squid_ui.planning.semantic_capture import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.presentation_state import PresentationState, RevealRequest, RevealsConsumed
-from squid_ui.refs import Ref
 
 
 class _Region(Protocol):
@@ -99,7 +98,7 @@ class RevealResolver:
                 assert isinstance(reference, ElementRef)
                 target = self.capture.row(reference, scope)
             elif scope.active and scope.placements.selected.get(scope.path) is scope:
-                assert isinstance(reference, Ref)
+                assert not isinstance(reference, ElementRef)
                 self.consume(1 + len(self.capture.references))
                 target = self.capture.element(
                     reference, owners=(ancestor.path for ancestor in scope.lineage(scope.placements.selected))

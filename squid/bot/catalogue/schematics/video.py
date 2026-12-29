@@ -1,8 +1,9 @@
 """Prepare video settings and activation rows, including detected input positions."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
 from typing import cast, override
+from uuid import uuid4
 
 from pydantic import ValidationError
 
@@ -21,7 +22,8 @@ class VideoEditor(Screen[VideoRenderRequest]):
     seconds: int = ui.state(6)
     orbit: float = ui.state(180.0)
     simulate: bool = ui.state(True)
-    interactions: tuple[VideoInteraction, ...] = ui.state((VideoInteraction(tick=20),))
+    interactions: Mapping[str, VideoInteraction] = ui.state(factory=dict)
+    """Each activation, under an ID made for this editor."""
     activations = ui.ref()
 
     def __init__(
@@ -35,7 +37,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
         self.seconds = max(1, recipe.duration_ticks // 20)
         self.orbit = recipe.orbit_degrees
         self.simulate = recipe.simulation_enabled
-        self.interactions = recipe.interactions
+        self.interactions = {uuid4().hex: item for item in recipe.interactions}
         self.submit = submit
         self.candidates = (
             widgets.Browser(
@@ -86,7 +88,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
             ),
         ]
         activations: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
-        for index, item in enumerate(self.interactions):
+        for activation, item in sorted(self.interactions.items(), key=lambda entry: entry[1].tick):
             tick = item.tick
             position = (
                 tr(t"video-automatic-input = Automatic input")
@@ -99,17 +101,17 @@ class VideoEditor(Screen[VideoRenderRequest]):
                     ui.actions(
                         ui.action(
                             tr(t"video-remove-activation = Remove activation"),
-                            partial(self._remove, index),
-                            key=f"remove-{index}",
-                            ref=self.activations[index],
+                            partial(self._remove, activation),
+                            key=f"remove-{activation}",
                         ),
-                        key=f"activation-{index}",
+                        key=f"activation-{activation}",
                         overflow="menu",
                     ),
+                    key=activation,
                 ).unbreakable()
             )
         if activations:
-            nodes.append(ui.paginated(*activations, key="activations", title=""))
+            nodes.append(ui.paginated(*activations, key="activations", title="", ref=self.activations))
         nodes.append(
             ui.form_trigger(
                 tr(t"video-add-activation = Add activation"),
@@ -163,7 +165,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
         )
 
     async def _use_input(self, position: VideoPosition, event: PressEvent) -> None:
-        if all(item.position is not None for item in self.interactions):
+        if all(item.position is not None for item in self.interactions.values()):
             await event.notice(
                 tr(
                     t"video-no-automatic-activation = Every activation already has a position. Add one with blank "
@@ -171,10 +173,10 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 )
             )
             return
-        self.interactions = tuple(
-            item.model_copy(update={"position": position}) if item.position is None else item
-            for item in self.interactions
-        )
+        self.interactions = {
+            activation: item.model_copy(update={"position": position}) if item.position is None else item
+            for activation, item in self.interactions.items()
+        }
 
     async def _settings(self, event: SubmitEvent) -> None:
         self.seconds = cast(int, event.values["seconds"])
@@ -195,11 +197,12 @@ class VideoEditor(Screen[VideoRenderRequest]):
             tick=cast(int, event.values["tick"]),
             position=None if coordinates[0] is None else cast(VideoPosition, coordinates),
         )
-        self.interactions = tuple(sorted((*self.interactions, item), key=lambda item: item.tick))
-        event.reveal(self.activations[self.interactions.index(item)])
+        activation = uuid4().hex
+        self.interactions = {**self.interactions, activation: item}
+        event.reveal(self.activations, activation)
 
-    async def _remove(self, index: int, _event: PressEvent) -> None:
-        self.interactions = (*self.interactions[:index], *self.interactions[index + 1 :])
+    async def _remove(self, activation: str, _event: PressEvent) -> None:
+        self.interactions = {key: item for key, item in self.interactions.items() if key != activation}
 
     async def _apply(self, event: PressEvent) -> None:
         try:
@@ -209,7 +212,9 @@ class VideoEditor(Screen[VideoRenderRequest]):
                     "duration_ticks": self.seconds * 20,
                     "orbit_degrees": self.orbit,
                     "simulation_enabled": self.simulate,
-                    "interactions": self.interactions if self.simulate else (),
+                    "interactions": tuple(sorted(self.interactions.values(), key=lambda item: item.tick))
+                    if self.simulate
+                    else (),
                 }
             )
         except ValidationError:

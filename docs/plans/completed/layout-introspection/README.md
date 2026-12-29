@@ -33,7 +33,7 @@ The empty flow has zero content pages and a known-absent selection.
 `ui.region(..., page_size=N)` caps breakable content units; an unbreakable row
 counts as one unit. Screens can declare all control windows and leave their selection
 to the runtime. `InitialPage(anchor=self.start)` opens a region at the element drawn with `ref=self.start`.
-Actions use `event.reveal(self.rows[item.id])` to navigate again, without
+Actions use `event.reveal(self.rows, item.id)` to navigate again, without
 storing request tokens. A component drawn twice reveals in the copy that was pressed.
 Requests survive failed delivery and are consumed after successful delivery; action rollback
 discards them. Later requests win when destinations conflict within one region.
@@ -123,8 +123,8 @@ ui.bullets(..., ref=choices)
 ui.context(lambda ctx: see_all if ctx.plan[choices].shortened else (), key="more")
 ```
 
-Declare a ref on a component to use it in its handlers too, and index it to tell items apart:
-`ref=self.rows[item.id]`. A ref that was not drawn, or was drawn on two elements, fails. A
+Declare a ref on a component to use it in its handlers too. A key after it finds one item inside
+the element: `ctx.plan[self.rows, item.id]`. A ref that was not drawn, or was drawn on two elements, fails. A
 match from a query also works, and stays pinned to its capture.
 
 These answers cover the whole document, so they are the same on every page.

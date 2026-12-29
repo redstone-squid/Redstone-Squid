@@ -24,7 +24,7 @@ class Rows(ui.Component):
         await event.acknowledge()
 
     async def _reveal(self, event: ui.PressEvent) -> None:
-        event.reveal(self.rows[2])
+        event.reveal(self.rows, "actions-2")
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -33,7 +33,7 @@ class Rows(ui.Component):
             ui.paginated(
                 *(
                     ui.actions(
-                        ui.action(str(i), self._noop, key=f"row-{i}", ref=self.rows[i]),
+                        ui.action(str(i), self._noop, key=f"row-{i}"),
                         key=f"actions-{i}",
                         overflow="menu",
                     ).unbreakable()
@@ -41,6 +41,7 @@ class Rows(ui.Component):
                 ),
                 key="rows",
                 title="",
+                ref=self.rows,
                 page_size=1,
             ),
         )
@@ -109,7 +110,7 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
             presses.append(event)
-            event.reveal(self.rows[event.use(target)])
+            event.reveal(self.rows, f"actions-{event.use(target)}")
 
     class Screen(ui.Component):
         def __init__(self) -> None:
@@ -136,7 +137,7 @@ async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_tar
     await root.send(testing.delivered_to(message))
     scope = root.runtime.placements.selected.get("$")
     assert scope is not None
-    reference = rows.rows[2]
+    reference = (rows.rows, "actions-2")
     root.presentation.request_reveal(scope, reference)
     candidate = root._presenter.stage()
     root.presentation.request_reveal(scope, reference)
@@ -151,9 +152,9 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
     class Pair(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(self.rows["left", 2])
-            event.reveal(self.rows["right", 1])
-            event.reveal(self.rows["left", 0])
+            event.reveal(self.rows, "left-actions-2")
+            event.reveal(self.rows, "right-actions-1")
+            event.reveal(self.rows, "left-actions-0")
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -163,7 +164,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                     ui.paginated(
                         *(
                             ui.actions(
-                                ui.action(str(i), self._noop, key=f"{name}-{i}", ref=self.rows[name, i]),
+                                ui.action(str(i), self._noop, key=f"{name}-{i}"),
                                 key=f"{name}-actions-{i}",
                                 overflow="menu",
                             ).unbreakable()
@@ -175,6 +176,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                     )
                     for name in ("left", "right")
                 ),
+                ref=self.rows,
             )
 
     async with stage(Pair()) as staged:
@@ -198,7 +200,7 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
                     ui.paginated(
                         *(
                             ui.actions(
-                                ui.action(str(i), self._noop, key=f"row-{i}", ref=self.rows[i]),
+                                ui.action(str(i), self._noop, key=f"row-{i}"),
                                 key=f"actions-{i}",
                                 overflow="menu",
                             ).unbreakable()
@@ -209,6 +211,7 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
                         page_size=1,
                     ),
                     key="outer",
+                    ref=self.rows,
                     title="",
                     page_size=1,
                 ),
@@ -243,7 +246,7 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
     class Missing(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(self.rows["absent"])
+            event.reveal(self.rows, "absent")
 
     async with stage(Missing()) as staged:
         await staged.press("reveal")
@@ -255,7 +258,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
     class Partial(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(self.rows["last"])
+            event.reveal(self.rows, "last")
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -264,8 +267,9 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
                 ui.bullets(
                     ui.bullet("a" * 2100, key="first"),
                     ui.bullet("b" * 5000, key="middle"),
-                    ui.bullet("c" * 2100, key="last", ref=self.rows["last"]),
+                    ui.bullet("c" * 2100, key="last"),
                     key="items",
+                    ref=self.rows,
                     group_size=1,
                 ),
             )

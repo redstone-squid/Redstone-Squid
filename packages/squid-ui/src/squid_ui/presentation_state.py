@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from squid_ui._placements import PlacementScope, PlacementScopes
 from squid_ui.layout import ElementRef, RegionRef, navigation_sequence
-from squid_ui.refs import Ref
+from squid_ui.refs import Pointer
 
 if TYPE_CHECKING:
     from squid_ui.planning.composition import OccurrenceId
@@ -34,7 +34,7 @@ class CursorState:
 @dataclass(frozen=True, slots=True)
 class RevealRequest:
     scope: PlacementScope | RegionRef
-    reference: Ref | ElementRef[Any]
+    reference: Pointer | ElementRef[Any]
     sequence: int
 
 
@@ -83,7 +83,7 @@ class PresentationState:
         default_factory=dict, kw_only=True, repr=False, compare=False, metadata={"stable_identity": False}
     )
     """Offer keys on the delivered display. Planning keeps them when another layout is only equally good."""
-    pending_reveals: dict[tuple[PlacementScope, Ref | ElementRef[Any]], RevealRequest] = field(
+    pending_reveals: dict[tuple[PlacementScope, Pointer | ElementRef[Any]], RevealRequest] = field(
         default_factory=dict, kw_only=True, repr=False
     )
     delivered_reveals: dict[RegionRef, int] = field(default_factory=dict, init=False, repr=False)
@@ -130,7 +130,7 @@ class PresentationState:
         self.pending_position_sequence[key] = next(navigation_sequence)
         self._touch()
 
-    def request_reveal(self, scope: PlacementScope, reference: Ref, sequence: int | None = None) -> None:
+    def request_reveal(self, scope: PlacementScope, reference: Pointer, sequence: int | None = None) -> None:
         """Queue an accepted action's navigation intent without moving delivered cursors."""
         request = RevealRequest(scope, reference, sequence if sequence is not None else next(navigation_sequence))
         previous = self.pending_reveals.get((scope, reference))

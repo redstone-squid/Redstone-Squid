@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Never, Protocol
 
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
-from squid_ui.refs import Ref
+from squid_ui.refs import Pointer
 
 if TYPE_CHECKING:
     from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
@@ -117,7 +117,7 @@ class ScopeQuery(Protocol):
     def __call__[T](self, selector: Selector[T]) -> Query[T]: ...
 
 
-type ElementTarget = Ref | Match[Any]
+type ElementTarget = Pointer | Match[Any]
 
 type Observe = Callable[[str, object], None]
 
@@ -201,8 +201,8 @@ class PagePlan:
 class Plan:
     """The planner's decisions about each element of the document.
 
-    ``plan[self.choices]`` finds the element drawn with ``ref=self.choices``. A match from a
-    query also works.
+    ``plan[self.choices]`` finds the element drawn with ``ref=self.choices``, and
+    ``plan[self.choices, key]`` the item with that key inside it. A match from a query also works.
     """
 
     _find: Callable[[ElementTarget], PlannedElement]
@@ -347,11 +347,13 @@ class LayoutContext:
             self._consume(1)
         found = self._find(target)
         if found is None:
-            message = (
-                f"no element was drawn with ref={target}"
-                if isinstance(target, Ref)
-                else f"{target.path!r} is not in this layout"
-            )
+            match target:
+                case Match():
+                    message = f"{target.path!r} is not in this layout"
+                case (ref, key):
+                    message = f"nothing with key={key!r} was drawn inside ref={ref}"
+                case _:
+                    message = f"no element was drawn with ref={target}"
             raise LayoutError(message)
         return replace(found, _observe=self._recorder(found.keys))
 
