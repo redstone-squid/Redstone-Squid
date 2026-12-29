@@ -16,7 +16,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.voting.actors import resolve_actor
 from squid.bot.voting.poll_composer import POLL_DURATION
-from squid.bot.voting.poll_display import name_voters, poll_card, poll_tally, poll_weights
+from squid.bot.voting.poll_display import poll_card, poll_tally, poll_weights
 from squid.core.actors import UserActor
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.services import FinalRecount
@@ -148,23 +148,6 @@ class PollReviewScreen(Screen[None]):
         cards = unreadable[:CARD_LIMIT]
         if (more := len(unreadable) - CARD_LIMIT) > 0:
             cards.append(tr(t"poll-review-more-cards = and {more} more"))
-
-        def card(voter_limit: int) -> _Node:
-            return poll_card(
-                poll.question,
-                poll.description,
-                None,
-                None,
-                ui.note(tr(t"poll-review-so-far = Counted so far")),
-                *(
-                    poll_tally(snapshot, voter_limit=voter_limit)
-                    if snapshot.selections
-                    else (ui.paragraph(tr(t"poll-review-no-votes = No votes.")),)
-                ),
-                poll_weights(poll.role_weights),
-                whole=voter_limit > 0,
-            )
-
         return (
             ui.paragraph(
                 tr(
@@ -174,7 +157,19 @@ class PollReviewScreen(Screen[None]):
                 else tr(t"poll-review-interrupted = Counting the votes was interrupted, so some may be missing.")
             ),
             *((ui.lines(*cards),) if cards else ()),
-            name_voters(card),
+            poll_card(
+                poll.question,
+                poll.description,
+                None,
+                None,
+                ui.note(tr(t"poll-review-so-far = Counted so far")),
+                *(
+                    poll_tally(snapshot)
+                    if snapshot.selections
+                    else (ui.paragraph(tr(t"poll-review-no-votes = No votes.")),)
+                ),
+                poll_weights(poll.role_weights),
+            ),
         )
 
     def _decisions(

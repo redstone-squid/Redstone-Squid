@@ -1,14 +1,14 @@
 """Parts of a poll card, shared by the composer's preview and published polls."""
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from enum import Enum, auto
 
 from whenever import Instant
 
 import squid_ui as ui
-from squid.bot.ui import render_payload, truncate_display_text, user_markdown, user_markdown_paragraph
+from squid.bot.ui import render_payload, truncate_display_text, user_markdown_paragraph
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
     RoleWeight,
@@ -34,35 +34,32 @@ def poll_card(
     author_discord_id: int | None,
     edited: ui.LayoutNode[ComponentsV2Target, Request] | None,
     *body: ui.LayoutNode[ComponentsV2Target, Request] | None,
-    whole: bool = False,
 ) -> ui.semantic.Section[ComponentsV2Target, Request]:
-    """Frame a poll's wording, its author if they have a Discord identity, and the parts that apply to it.
-
-    A crowded card shortens the description to fit in one message, unless it must stay *whole*.
-    """
+    """Frame a poll's wording, its author if they have a Discord identity, and the parts that apply to it."""
     author = None if author_discord_id is None else ui.mention(author_discord_id)
     return ui.section(
         author is not None and ui.note(tr(t"vote-card-poll-author = Poll by {author}")),
         edited,
-        bool(description)
-        and (ui.paragraph(user_markdown(description)) if whole else user_markdown_paragraph(description)),
+        bool(description) and user_markdown_paragraph(description),
         *body,
         title=ui.heading(ui.plain(question)),
     )
 
 
-def poll_choices(choices: Iterable[tuple[str, str, str]], details: Mapping[str, ui.TextLike] = {}) -> ui.semantic.Lines:
+def poll_choices(
+    choices: Iterable[tuple[str, str, str]], details: Mapping[str, Sequence[Text]] = {}
+) -> ui.semantic.List:
     """List choices in order from their keys, labels, and emojis.
 
-    *details*, keyed like the choices, go on the line under a choice, such as its tally.
+    *details*, keyed like the choices, go on the line under a choice, such as its tally. Each
+    gives its full form, then shorter ones for a card too crowded to show everything.
     """
     entries = []
     for key, label, emoji in choices:
         entry = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
-        if (detail := details.get(key)) is not None:
-            entry = ui.md(t"{entry}\n{detail}")
-        entries.append(entry)
-    return ui.lines(*entries)
+        full, *shorter = [ui.md(t"{entry}\n{detail}") for detail in details.get(key, ())] or [entry]
+        entries.append(ui.bullet(full, key=key, fallbacks=shorter))
+    return ui.bullets(*entries, key="choices", flows=True, markers=False)
 
 
 def poll_deadline(deadline: Instant) -> ui.semantic.Paragraph:
@@ -122,8 +119,8 @@ def poll_options(snapshot: VoteSessionSnapshot) -> list[tuple[str, str, str]]:
 BAR_WIDTH = 20
 """Characters in a full result bar. With its numbers, it should fit one line on a phone."""
 
-VOTER_LIMITS = (10, 6, 3, 1, 0)
-"""How many voters a card names under each choice. It uses the first number that fits in one message."""
+CHOICE_VOTER_LIMIT = 10
+"""How many voters a card names under one choice at most, to keep the results close together."""
 
 
 _VOTER_NAME_LIMIT = 22
@@ -144,20 +141,10 @@ def voter_names(snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int])
     return names
 
 
-def name_voters(
-    card: Callable[[int], ui.LayoutNode[ComponentsV2Target, Request]],
-) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Show the first *card* that fits in one message, given how many voters to name under each choice.
-
-    A card that names any should keep its description whole, so that names are dropped first.
-    """
-    return ui.fallback(*map(card, VOTER_LIMITS))
-
-
 def poll_tally(
-    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}, *, voter_limit: int = 0
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-    """The choices with each one's share, votes and up to *voter_limit* visible voters, then the turnout."""
+    """The choices with each one's share, votes and as many visible voters as fit, then the turnout."""
     choices = poll_options(snapshot)
     raw = snapshot.raw_tallies()
     if not snapshot.selections:
@@ -169,8 +156,8 @@ def poll_tally(
     total = snapshot.weighted_turnout
     # Role weights only need explaining when they changed some option's total.
     show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
-    voters = {} if snapshot.is_anonymous or not voter_limit else voter_names(snapshot, discord_ids)
-    details: dict[str, ui.TextLike] = {}
+    voters = {} if snapshot.is_anonymous else voter_names(snapshot, discord_ids)
+    details: dict[str, list[Text]] = {}
     for key, _, _ in choices:
         score = weighted.get(key, 0)
         share = score / total if total else 0
@@ -184,12 +171,14 @@ def poll_tally(
         detail = ui.md(t"{bar} **{percent}** · {votes}")
         if show_weight and score:
             detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
-        if named := voters.get(key, ())[:voter_limit]:
-            shown = Text.join(", ", named)
-            if (more := raw[key] - len(named)) > 0:
+        details[key] = []
+        named = voters.get(key, ())[:CHOICE_VOTER_LIMIT]
+        for count in range(len(named), 0, -1):
+            shown = Text.join(", ", named[:count])
+            if more := raw[key] - count:
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
-            detail = ui.md(t"{detail}{ui.subtext(shown)}")
-        details[key] = detail
+            details[key].append(ui.md(t"{detail}{ui.subtext(shown)}"))
+        details[key].append(detail)
     summary = vote_count(snapshot.turnout)
     turnout = (
         poll_voters(snapshot.turnout)

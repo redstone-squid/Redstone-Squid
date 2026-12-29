@@ -15,7 +15,6 @@ from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import (
     ANONYMOUS_REACTIONS,
-    name_voters,
     poll_card,
     poll_choices,
     poll_deadline,
@@ -250,20 +249,15 @@ def render_generic_poll(
     if poll.edited_at is not None:
         when = ui.timestamp(poll.edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
         edited = ui.note(tr(t"vote-card-poll-edited = Edited {when}"))
-
-    def card(voter_limit: int) -> ui.semantic.Section[ComponentsV2Target, Request]:
-        return poll_card(
-            poll.question,
-            poll.description,
-            author,
-            edited,
-            *_poll_body(snapshot, discord_ids, voter_limit),
-            poll_weights(poll.role_weights),
-            whole=voter_limit > 0,
-        )
-
-    shown = name_voters(card) if snapshot.names_voters and snapshot.selections else card(0)
-    return render_payload([shown, *vote_controls(snapshot, poll_url)])
+    card = poll_card(
+        poll.question,
+        poll.description,
+        author,
+        edited,
+        *_poll_body(snapshot, discord_ids),
+        poll_weights(poll.role_weights),
+    )
+    return render_payload([card, *vote_controls(snapshot, poll_url)])
 
 
 def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:
@@ -283,7 +277,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
 
 
 def _poll_body(
-    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int], voter_limit: int
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
@@ -316,11 +310,11 @@ def _poll_body(
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices), *closing]
-            return [*poll_tally(snapshot, discord_ids, voter_limit=voter_limit), *closing]
+            return [*poll_tally(snapshot, discord_ids), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 ui.paragraph(_poll_outcome(snapshot)),
-                *poll_tally(snapshot, discord_ids, voter_limit=voter_limit),
+                *poll_tally(snapshot, discord_ids),
             ]
             if poll.voting_ended_at is not None:
                 ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)

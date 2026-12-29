@@ -28,7 +28,6 @@ __all__ = [
     "tr",
     "truncate_display_text",
     "user_inline_text",
-    "user_markdown",
     "user_markdown_paragraph",
 ]
 
@@ -72,22 +71,23 @@ def user_inline_text(content: str) -> Text:
     return ui.plain(" ".join(content.split()))
 
 
-def user_markdown(content: str) -> Text:
-    """Read user Markdown, or show it literally if it has unsupported syntax such as pasted Discord subtext."""
-    text = ui.md(content)
-    try:
-        # Markdown normally parses during layout, too late to recover just this text.
-        text.document(current_localization())
-    except ValueError:
-        return ui.plain(content)
-    return text
-
-
 def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Render `user_markdown` in its own Discord text component, or an excerpt when it does not fit."""
+    """Render user Markdown in its own Discord text component, or an excerpt when it does not fit.
+
+    Unsupported Markdown such as pasted Discord subtext is shown literally.
+    """
     # Finding an exact fit beside a card's other fields can stall the bot for seconds.
     excerpts = (truncate_display_text(content, limit) for limit in (2000, 500, 100) if len(content) > limit)
-    primary, *alternates = (ui.paragraph(user_markdown(excerpt)) for excerpt in (content, *excerpts))
+    paragraphs = []
+    for excerpt in (content, *excerpts):
+        text = ui.md(excerpt)
+        try:
+            # Markdown normally parses during layout, too late to recover just this field.
+            text.document(current_localization())
+        except ValueError:
+            text = ui.plain(excerpt)
+        paragraphs.append(ui.paragraph(text))
+    primary, *alternates = paragraphs
     return ui.fallback(primary, *alternates) if alternates else primary
 
 
