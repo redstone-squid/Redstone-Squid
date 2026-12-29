@@ -3536,7 +3536,7 @@ inference-candidates-review-finished = Marked reviewed. These candidates leave t
 
 inference-candidates-reviewed = Mark reviewed
 
-inference-candidates-saved = Draft saved. Open it to review facts and supplied files.
+inference-candidates-saved = Draft saved. Review its facts and supplied files there.
 
 inference-candidates-unread = This build-log post couldn't be read yet. Retry to read it again as you posted it.
 

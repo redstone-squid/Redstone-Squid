@@ -44,9 +44,16 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         completed: bool = True,
     ) -> None:
         self.run_id = run_id
-        self.candidates = candidates
+        self._show(candidates)
         self.awaiting_review = awaiting_review
         self.completed = completed
+
+    def _show(self, candidates: tuple[InferenceCandidate, ...]) -> None:
+        """List the candidates, choosing the only one for the reader."""
+        self.candidates = candidates
+        self.selected = str(candidates[0].id) if len(candidates) == 1 else None
+        self.category = None
+        self.opened = None
 
     @override
     def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]]:
@@ -112,7 +119,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
             nodes.append(
                 ui.cluster(
                     ui.paragraph(
-                        tr(t"inference-candidates-saved = Draft saved. Open it to review facts and supplied files.")
+                        tr(t"inference-candidates-saved = Draft saved. Review its facts and supplied files there.")
                     ),
                     ui.action_row(
                         ui.action(
@@ -151,7 +158,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                     t"inference-candidates-expired = This recovery has expired. Use {submit} to add the build yourself."
                 )
             else:
-                self.candidates = candidates
+                self._show(candidates)
                 self.completed = True
                 await admit_candidates(application, candidates)
                 self.notice = (
@@ -200,7 +207,9 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         except SquidError as error:
             self.notice = error.public_text()
         else:
+            # Leave a way back to the draft in case its editor fails to open.
             self.opened = str(draft.snapshot.id)
+            await DraftEditorScreen.open(event.context, draft_id=draft.snapshot.id)
 
 
 def _candidate_label(number: int, candidate: InferenceCandidate) -> ui.TextLike:
