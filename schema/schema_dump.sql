@@ -630,7 +630,6 @@ DECLARE
     target_id bigint;
     session_kind text;
     build_count integer;
-    delete_log_count integer;
     generic_count integer;
 BEGIN
     IF TG_TABLE_NAME = 'vote_sessions' THEN
@@ -663,27 +662,24 @@ BEGIN
 
         SELECT
             (SELECT count(*) FROM public.build_vote_sessions WHERE vote_session_id = target_id),
-            (SELECT count(*) FROM public.delete_log_vote_sessions WHERE vote_session_id = target_id),
             (SELECT count(*) FROM public.generic_vote_sessions WHERE vote_session_id = target_id)
-        INTO build_count, delete_log_count, generic_count;
+        INTO build_count, generic_count;
 
         IF NOT (
-            (session_kind IN ('build', 'build_edit') AND build_count = 1 AND delete_log_count = 0 AND generic_count = 0
+            (session_kind IN ('build', 'build_edit') AND build_count = 1 AND generic_count = 0
                 AND (session_kind = 'build_edit') = EXISTS (
                     SELECT 1 FROM public.build_vote_sessions
                     WHERE vote_session_id = target_id AND proposal_revision IS NOT NULL
                 ))
-            OR (session_kind = 'delete_log' AND build_count = 0 AND delete_log_count = 1 AND generic_count = 0)
-            OR (session_kind = 'generic' AND build_count = 0 AND delete_log_count = 0 AND generic_count = 1)
+            OR (session_kind = 'generic' AND build_count = 0 AND generic_count = 1)
         ) THEN
             RAISE EXCEPTION USING
                 ERRCODE = 'check_violation',
                 MESSAGE = format(
-                    'vote session %s kind %s has subtype counts build=%s, delete_log=%s, generic=%s',
+                    'vote session %s kind %s has subtype counts build=%s, generic=%s',
                     target_id,
                     session_kind,
                     build_count,
-                    delete_log_count,
                     generic_count
                 ),
                 SCHEMA = 'public',
@@ -3944,25 +3940,6 @@ ALTER SEQUENCE public.creator_aliases_id_seq OWNED BY public.creator_aliases.id;
 
 
 --
--- Name: delete_log_vote_sessions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.delete_log_vote_sessions (
-    vote_session_id bigint NOT NULL,
-    target_message_id bigint NOT NULL,
-    target_channel_id bigint NOT NULL,
-    target_server_id bigint NOT NULL
-);
-
-
---
--- Name: TABLE delete_log_vote_sessions; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.delete_log_vote_sessions IS 'Store the Discord message targeted by a deletion vote.';
-
-
---
 -- Name: discord_locale_preferences; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4915,7 +4892,7 @@ CREATE TABLE public.guild_vote_emojis (
     label text,
     "position" smallint NOT NULL,
     CONSTRAINT guild_vote_emojis_choice_check CHECK ((choice = ANY (ARRAY['approve'::text, 'deny'::text, 'generic'::text]))),
-    CONSTRAINT guild_vote_emojis_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text])))
+    CONSTRAINT guild_vote_emojis_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'generic'::text])))
 );
 
 
@@ -4935,7 +4912,7 @@ CREATE TABLE public.guild_vote_role_weights (
     kind text NOT NULL,
     role_id bigint NOT NULL,
     multiplier double precision NOT NULL,
-    CONSTRAINT guild_vote_role_weights_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
+    CONSTRAINT guild_vote_role_weights_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'generic'::text]))),
     CONSTRAINT guild_vote_role_weights_multiplier_check CHECK (((multiplier > (0)::double precision) AND (multiplier <> 'Infinity'::double precision) AND (multiplier <> 'NaN'::double precision)))
 );
 
@@ -6649,8 +6626,6 @@ CREATE TABLE public.runtime_settings (
     redstoner_enabled boolean NOT NULL,
     build_vote_pass_threshold smallint NOT NULL,
     build_vote_fail_threshold smallint NOT NULL,
-    delete_vote_pass_threshold smallint NOT NULL,
-    delete_vote_fail_threshold smallint NOT NULL,
     notification_retention_days integer NOT NULL,
     redstoner_starboard_author_id bigint NOT NULL,
     redstoner_starboard_channel_id bigint NOT NULL,
@@ -6667,15 +6642,14 @@ CREATE TABLE public.runtime_settings (
     case_staff_role_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL,
     changes_response_days integer DEFAULT 30 NOT NULL,
     build_vote_quorum smallint DEFAULT 5 NOT NULL,
-    delete_vote_quorum smallint DEFAULT 3 NOT NULL,
     build_vote_staff_days smallint DEFAULT 7 NOT NULL,
     CONSTRAINT runtime_settings_chance CHECK (((welcome_forward_chance >= (0)::double precision) AND (welcome_forward_chance <= (1)::double precision))),
     CONSTRAINT runtime_settings_changes_response CHECK (((changes_response_days >= 1) AND (changes_response_days <= 365))),
     CONSTRAINT runtime_settings_retention CHECK (((notification_retention_days >= 1) AND (notification_retention_days <= 3650))),
     CONSTRAINT runtime_settings_revision_positive CHECK ((revision > 0)),
     CONSTRAINT runtime_settings_singleton CHECK ((id = 1)),
-    CONSTRAINT runtime_settings_thresholds CHECK (((build_vote_pass_threshold > 0) AND (build_vote_fail_threshold < 0) AND (delete_vote_pass_threshold > 0) AND (delete_vote_fail_threshold < 0))),
-    CONSTRAINT runtime_settings_vote_closure CHECK (((build_vote_quorum > 0) AND (delete_vote_quorum > 0) AND ((build_vote_staff_days >= 1) AND (build_vote_staff_days <= 365))))
+    CONSTRAINT runtime_settings_thresholds CHECK (((build_vote_pass_threshold > 0) AND (build_vote_fail_threshold < 0))),
+    CONSTRAINT runtime_settings_vote_closure CHECK (((build_vote_quorum > 0) AND ((build_vote_staff_days >= 1) AND (build_vote_staff_days <= 365))))
 );
 
 
@@ -8457,7 +8431,7 @@ CREATE TABLE public.vote_sessions (
     quorum smallint,
     staff_review_at timestamp with time zone,
     closed_at timestamp with time zone,
-    CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
+    CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
     CONSTRAINT vote_sessions_threshold_kind_check CHECK (
@@ -8472,7 +8446,7 @@ END)
 -- Name: TABLE vote_sessions; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.vote_sessions IS 'A voting session for builds, log deletions, or generic polls.';
+COMMENT ON TABLE public.vote_sessions IS 'A voting session for a build review or a generic poll.';
 
 
 --
@@ -9185,14 +9159,6 @@ ALTER TABLE ONLY public.creator_aliases
 
 ALTER TABLE ONLY public.creator_aliases
     ADD CONSTRAINT creator_aliases_pkey PRIMARY KEY (id);
-
-
---
--- Name: delete_log_vote_sessions delete_log_vote_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.delete_log_vote_sessions
-    ADD CONSTRAINT delete_log_vote_sessions_pkey PRIMARY KEY (vote_session_id);
 
 
 --
@@ -12554,13 +12520,6 @@ CREATE TRIGGER creator_aliases_reject_truncate BEFORE TRUNCATE ON public.creator
 
 
 --
--- Name: delete_log_vote_sessions delete_log_vote_sessions_kind_subtype_check; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER delete_log_vote_sessions_kind_subtype_check AFTER INSERT OR DELETE OR UPDATE ON public.delete_log_vote_sessions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.enforce_vote_session_kind_subtype();
-
-
---
 -- Name: discord_sync_queue discord_sync_queue_work_activity; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -13727,14 +13686,6 @@ ALTER TABLE ONLY public.creator_alias_claims
 
 ALTER TABLE ONLY public.creator_alias_claims
     ADD CONSTRAINT creator_alias_claims_resolved_by_account_id_fkey FOREIGN KEY (resolved_by_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
-
-
---
--- Name: delete_log_vote_sessions delete_log_vote_sessions_vote_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.delete_log_vote_sessions
-    ADD CONSTRAINT delete_log_vote_sessions_vote_session_id_fkey FOREIGN KEY (vote_session_id) REFERENCES public.vote_sessions(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --

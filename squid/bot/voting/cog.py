@@ -10,17 +10,16 @@ from discord import app_commands
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.accounts.identity import ensure_account
-from squid.bot.actors import invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
-from squid.bot.ui import error_node, text_node
+from squid.bot.ui import text_node
 from squid.bot.voting.controls import (
     choose_option,
     choose_options,
     my_vote,
     withdraw_vote,
 )
-from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
+from squid.bot.voting.event_handlers import PostSubmittedBuildHandler
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
     SCOPE_CHOICES,
@@ -33,7 +32,6 @@ from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.bot.voting.reactions import VoteReactionHandler
-from squid.bot.voting.sessions import start_delete_log_vote
 from squid.bot.voting.spec import VotingExports, extension
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.i18n import tr
@@ -67,7 +65,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             {
                 "build.review_requested": PostSubmittedBuildHandler(self.bot).handle,
                 "build.submitted": PostSubmittedBuildHandler(self.bot).handle,
-                "vote_session.closed": DeleteVotedMessageHandler(self.bot).handle,
             }
         )
 
@@ -240,25 +237,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def poll_review(self, request: Request[Self, BotT]) -> CommandResult:
         """Open the polls waiting for staff in this server."""
         return await PollReviewScreen.open(request)
-
-    @sd.context_menu(name=to_locale_str(tr(t"command-vote-to-delete-name = Vote to Delete")), defer="private")
-    async def delete_vote_context_menu(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
-        """Open a vote on deleting the message that was right-clicked."""
-        if request.guild is None or message.guild != request.guild:
-            return error_node(
-                tr(t"bot-voting-vote-cannot-vote-on-this-message = Cannot vote on this message"),
-                tr(t"vote-message-guild-mismatch = The message is not from this guild."),
-            )
-
-        author_account_id = await ensure_account(request)
-
-        author = replace(invocation_context().effective.require_user(), account_id=author_account_id)
-        await start_delete_log_vote(
-            self.bot,
-            context=invocation_context().with_actor(author),
-            target_message=message,
-        )
-        return await request.respond(text_node(tr(t"bot-voting-vote-deletion-vote-opened = Deletion vote opened.")))
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

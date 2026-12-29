@@ -8,14 +8,12 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, UserActor, WorkerActor
 from squid.core.pagination import Page, PageSelector, offset_page
-from squid.core.permissions.domain.catalogue import VOTE_LOG_DELETE_CAST
 from squid.core.permissions.models import PermissionGrant
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BallotChange,
     BuildEditVoteTarget,
-    DeleteLogVoteTarget,
     EmojiPreset,
     GuildMember,
     PollScope,
@@ -46,7 +44,6 @@ from tests.support.voting import (
     poll_snapshot,
 )
 
-DELETE_LOG = frozenset({VOTE_LOG_DELETE_CAST.name})
 OWNER_GUILD_ID = 10
 """The guild that owns the default snapshot, matching its message location."""
 
@@ -71,14 +68,7 @@ def snapshot(
     result: VoteSessionResult = VoteSessionResult.PENDING,
     votes: dict[int, float] | None = None,
 ) -> VoteSessionSnapshot:
-    # A delete-log session is owned by the server holding the message it targets,
-    # which is also where its card lives.
-    target = (
-        DeleteLogVoteTarget(message_id=501, channel_id=200, server_id=OWNER_GUILD_ID)
-        if kind is VoteKind.DELETE_LOG
-        else DEFAULT_BUILD_TARGET
-    )
-    return build_snapshot(kind=kind, status=status, result=result, votes=votes, target=target)
+    return build_snapshot(kind=kind, status=status, result=result, votes=votes)
 
 
 def shared_snapshot() -> VoteSessionSnapshot:
@@ -105,7 +95,6 @@ class FakeVoteRepository:
         self.due: list[VoteSessionSnapshot] = []
         self.generic_scopes: list[PollScope] = []
         self.build_create_calls: list[tuple[int, Thresholds, int, list[VoteChange], VoteMenu]] = []
-        self.delete_create_calls: list[tuple[int, Thresholds, int, int, int, VoteMenu]] = []
         self.generic_create_calls: list[tuple[int, str, VoteVisibility, Instant, int | None]] = []
         self.attach_calls: list[tuple[int, int]] = []
         self.maintainers: frozenset[int] = frozenset()
@@ -148,19 +137,6 @@ class FakeVoteRepository:
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:
         # Replace the list so the fake UOW only publishes the attachment on commit.
         self.attach_calls = [*self.attach_calls, (vote_session_id, message_id)]
-
-    async def create_delete_log_session(
-        self,
-        *,
-        author_account_id: int,
-        thresholds: Thresholds,
-        message_id: int,
-        channel_id: int,
-        server_id: int,
-        menu: VoteMenu,
-    ) -> int:
-        self.delete_create_calls.append((author_account_id, thresholds, message_id, channel_id, server_id, menu))
-        return 25
 
     async def open_session_id_for_message(self, message_id: int) -> int | None:
         return self.session.id if self.session and self.session.is_open else None
@@ -330,13 +306,6 @@ async def test_limited_credentials_and_a_revoked_cast_grant_cannot_change_ballot
     [
         # Each kind of vote has its own permission.
         (VoteKind.BUILD, PermissionGrant(pattern="vote.poll.cast", effect=-1, subject_account_id=7), None, True),
-        (VoteKind.DELETE_LOG, None, OWNER_GUILD_ID, False),
-        (
-            VoteKind.DELETE_LOG,
-            PermissionGrant(pattern="vote.log_delete.cast", effect=1, subject_account_id=7),
-            OWNER_GUILD_ID,
-            True,
-        ),
         # A deny in the owner guild reaches a web ballot, which comes from no guild.
         (
             VoteKind.BUILD,
@@ -451,7 +420,7 @@ async def test_closed_vote_is_rejected_before_mutation() -> None:
     repository = FakeVoteRepository(snapshot(status=VoteStatus.CLOSED, result=VoteSessionResult.APPROVED))
     service = VoteService(
         uow_factory=lambda: VoteUnitOfWork(repository),
-        actor=UserActor(account_id=7, discord_user_id=70, capabilities=DELETE_LOG, guild_id=OWNER_GUILD_ID),
+        actor=UserActor(account_id=7, discord_user_id=70, guild_id=OWNER_GUILD_ID),
     )
 
     result = await service.cast_vote(12, "approve", emoji="👍")

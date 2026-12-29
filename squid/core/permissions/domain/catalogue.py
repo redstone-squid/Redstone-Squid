@@ -540,12 +540,6 @@ VOTE_NETWORK_RECOUNT = _b.node(
     NodeScope.GLOBAL,
     tr(t"permissions-recount-network-poll = Inspect and retry an incomplete final count of a network poll."),
 )
-VOTE_LOG_DELETE_CAST = _b.node(
-    "vote.log_delete.cast",
-    NodeScope.GUILD,
-    tr(t"permissions-vote-build-log = Vote in build log deletion votes."),
-)
-
 PERM_NODE_VIEW = _b.node(
     "perm.node.view",
     NodeScope.GUILD,
@@ -666,8 +660,6 @@ GUILD_ADMIN = RoleDefinition(
         "redstoner.**",
         # Not vote.**: vote.network.* manages polls every guild votes in.
         "vote.poll.**",
-        "vote.log_delete.**",
-        "vote.weight.**",
         "perm.grant.guild",
         "perm.subject.inspect",
         "role.definition.manage_guild",
@@ -677,12 +669,9 @@ GUILD_ADMIN = RoleDefinition(
 TRUSTED = RoleDefinition(
     key="trusted",
     name="Trusted",
-    description="The legacy Trusted tier: schematic diagnostics and log deletion votes.",
+    description="The legacy Trusted tier: schematic diagnostics.",
     rank=200,
-    includes=(
-        "build.schematic.measure_timing",
-        "vote.log_delete.cast",
-    ),
+    includes=("build.schematic.measure_timing",),
 )
 
 

@@ -73,8 +73,8 @@ const domains: PermissionDomainDetail[] = [
         tags: [],
       },
       {
-        name: "vote.log_delete.cast",
-        description: "Vote in build log deletion votes.",
+        name: "vote.poll.create",
+        description: "Create a poll.",
         scope: "guild",
         default_allowed: false,
         tags: [],
@@ -131,7 +131,7 @@ const baseRoles: Omit<RoleDetail, "permissions">[] = [
     slug: "trusted",
     name: "Trusted",
     rank: 200,
-    includes: ["vote.log_delete.cast"],
+    includes: ["vote.poll.create"],
   },
 ];
 

@@ -60,23 +60,6 @@ class PostgresMessageRepository:
         result = cast(CursorResult[Any], await session.execute(statement))
         return bool(result.rowcount)
 
-    async def refresh_content(self, message_id: int, content: str | None, edited_at: Instant | None) -> bool:
-        """Store content read from Discord if it differs, reporting whether a row changed.
-
-        A None `edited_at` keeps the stored edit time, since Discord reports no edit.
-        """
-        statement = (
-            update(Message)
-            .where(Message.id == message_id, Message.content.is_distinct_from(content))
-            .values(
-                content=content,
-                edited_at=Message.edited_at if edited_at is None else edited_at,
-            )
-        )
-        session = self._active_session()
-        result = cast(CursorResult[Any], await session.execute(statement))
-        return bool(result.rowcount)
-
     async def mark_deleted(self, message_ids: Sequence[int], deleted_at: Instant) -> bool:
         """Preserve the first deletion time, ignoring unknown messages."""
         if len(message_ids) == 1:

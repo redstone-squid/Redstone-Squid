@@ -50,7 +50,7 @@ class VoterGuildMembers(Protocol):
 class VoteRepository(Protocol):
     """Storage operations used by VoteService to manage voting sessions.
 
-    A voting session represents one build review, deletion vote, or poll. Several
+    A voting session represents one build review or poll. Several
     Discord messages can display the same voting session; they share its ballots
     and result. A ballot records what one voter selected and the weight it was cast with,
     and every change to a ballot is also kept as a ballot event.
@@ -71,17 +71,6 @@ class VoteRepository(Protocol):
         staff_review_at: Instant,
         build_id: int,
         changes: Sequence[VoteChange],
-        menu: VoteMenu,
-    ) -> int: ...
-
-    async def create_delete_log_session(
-        self,
-        *,
-        author_account_id: int,
-        thresholds: Thresholds,
-        message_id: int,
-        channel_id: int,
-        server_id: int,
         menu: VoteMenu,
     ) -> int: ...
 

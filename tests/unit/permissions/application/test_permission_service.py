@@ -120,7 +120,9 @@ async def test_an_expired_assignment_stops_applying() -> None:
         assignments=(PermissionRoleAssignment(role_id=ROLE_ID["trusted"], subject_account_id=7, expires_at=expired),),
     )
 
-    decision = (await permissions.check(UserActor(account_id=7, guild_id=GUILD), "vote.log_delete.cast")).decisions[0]
+    decision = (
+        await permissions.check(UserActor(account_id=7, guild_id=GUILD), "build.schematic.measure_timing")
+    ).decisions[0]
 
     assert decision.reason is Reason.DEFAULT
 

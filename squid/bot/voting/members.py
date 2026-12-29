@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 
 class ReactingMembers:
-    """Read a reacting user's roles, for recounting Discord-only sessions."""
+    """Read a reacting user's roles, for recounting server polls."""
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self._bot = bot

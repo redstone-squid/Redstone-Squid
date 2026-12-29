@@ -152,7 +152,7 @@ class TestRequires:
         bot, guild = _bot(member_id=8, store=store)
         context = _context(bot, guild, _member(8, guild))
 
-        assert await requires("vote.log_delete.cast").predicate(context)
+        assert await requires("build.schematic.measure_timing").predicate(context)
 
     async def test_a_missing_node_names_itself(self) -> None:
         bot, guild = _bot(member_id=8)
@@ -171,7 +171,9 @@ class TestRequires:
         bot, guild = _bot(member_id=8, store=store)
         context = _context(bot, guild, _member(8, guild))
 
-        assert await requires("build.submission.approve", "vote.log_delete.cast", mode="any").predicate(context)
+        assert await requires("build.submission.approve", "build.schematic.measure_timing", mode="any").predicate(
+            context
+        )
 
 
 async def test_editor_actor_refreshes_discord_roles_and_bypasses_identity_cache() -> None:

@@ -11,7 +11,6 @@ import anyio
 import discord
 from discord.ext import commands
 from discord.ext.commands import Bot
-from whenever import Instant
 
 import squid_ui.ext.discord as sd
 from squid.bootstrap import create_bot_runtime
@@ -560,27 +559,6 @@ class RedstoneSquid(Bot):
             return MessageLookup(None, gone=True)
         except discord.Forbidden:
             return MessageLookup(None)
-
-    async def fetch_stored_message(self, channel_id: int, message_id: int) -> discord.Message | None:
-        """Fetch a message the bot did not post and bring its stored copy up to date.
-
-        Edits and deletions of such messages normally arrive as events, which are lost
-        while the bot is offline. Whoever uses the message checks it through this method
-        instead of sweeping every stored message. The stored content is refreshed when the
-        message is found and the row is marked deleted when Discord says it is gone;
-        messages the database does not store are left alone.
-
-        Returns:
-            The message, or None if it is gone or cannot be read.
-        """
-        lookup = await self.lookup_message(channel_id, message_id)
-        if lookup.message is not None:
-            message = lookup.message
-            edited_at = None if message.edited_at is None else Instant(message.edited_at)
-            await self.current_application().messages.refresh_content(message.id, message.content, edited_at)
-        elif lookup.gone:
-            await self.current_application().messages.mark_deleted(message_id)
-        return lookup.message
 
     async def refresh_posts(self, resource_kind: ResourceKind, resource_key: str) -> None:
         """Refresh live panels and wake the worker that owns Discord post delivery."""

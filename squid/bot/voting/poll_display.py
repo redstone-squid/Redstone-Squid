@@ -13,7 +13,7 @@ from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 ANONYMOUS_REACTIONS = tr(t"vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.")
-"""Explains why the reaction on a review or deletion vote vanishes, so voters do not assume it failed."""
+"""Explains why the reaction on a review vanishes, so voters do not assume it failed."""
 
 
 def poll_card(

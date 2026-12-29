@@ -14,7 +14,6 @@ from squid.bot.submission.build_card import render_build_card
 from squid.bot.voting.rendering import (
     render_build_edit,
     render_build_review,
-    render_delete_log,
     render_generic_poll,
     render_poll_result,
 )
@@ -27,7 +26,6 @@ from squid.core.posts.domain import ResourceKind
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
-    DeleteLogVoteTarget,
     PollScope,
     Voter,
     VoteSessionSnapshot,
@@ -49,8 +47,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
     """Keep a vote session's cards current wherever they were published.
 
     While open, build reviews and network polls request cards in configured vote
-    channels as well as their existing locations. Guild polls and delete-log votes
-    stay in the channels where they were explicitly published. Closed sessions
+    channels as well as their existing locations. Guild polls stay in the
+    channel where they were explicitly published. Closed sessions
     update their existing cards without adding new destinations.
     """
 
@@ -73,8 +71,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             return ()
         if snapshot.kind in {"build", "build_edit"}:
             return await self._build_review(snapshot, channels)
-        if snapshot.kind == "delete_log":
-            return await self._delete_log(snapshot, channels)
         return await self._generic_poll(snapshot, channels)
 
     @override
@@ -172,30 +168,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             posts.append(
                 DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_review", payload=payloads[key])
             )
-        return posts
-
-    async def _delete_log(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
-        target = snapshot.target
-        if isinstance(target, DeleteLogVoteTarget) and snapshot.is_open:
-            channels[target.channel_id] = target.server_id
-        if not channels:
-            return ()
-        content = ""
-        if isinstance(target, DeleteLogVoteTarget):
-            message = await self.bot.fetch_stored_message(target.channel_id, target.message_id)
-            if message is not None:
-                content = message.content
-            else:
-                # Deleted or unreadable: show what was stored, so voters still see what they judge.
-                stored = await self.bot.current_application().messages.get(target.message_id)
-                content = (stored.content if stored is not None else None) or ""
-        destinations = await self.bot.current_application().settings.publication_channels((), "Vote", existing=channels)
-        posts: list[DesiredPost] = []
-        for channel_id, (guild_id, locale) in destinations.items():
-            localization = publication_localization(self.bot, guild_id, locale)
-            with localization_scope(localization):
-                payload = render_delete_log(snapshot, content)
-            posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payload))
         return posts
 
     async def _generic_poll(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:

@@ -59,8 +59,8 @@ class TestServiceCaching:
         permissions = PermissionService(uow_factory=permission_uow_factory(store), cache=SubjectRuleCache())
         subject = UserActor(account_id=7, guild_id=GUILD)
 
-        assert (await permissions.check(subject, "vote.log_delete.cast")).allowed
         assert (await permissions.check(subject, "build.schematic.measure_timing")).allowed
+        assert (await permissions.check(subject, "vote.poll.cast")).allowed
         assert store.loads == 1
 
     async def test_a_write_elsewhere_forces_a_reload(self) -> None:
@@ -70,10 +70,10 @@ class TestServiceCaching:
         watcher = PermissionEpochWatcher(cache, uow_factory=permission_uow_factory(store))
         subject = UserActor(account_id=7, guild_id=GUILD)
 
-        await permissions.check(subject, "vote.log_delete.cast")
+        await permissions.check(subject, "build.schematic.measure_timing")
         store.epoch_version = 2
         await watcher.refresh()
-        await permissions.check(subject, "vote.log_delete.cast")
+        await permissions.check(subject, "build.schematic.measure_timing")
 
         assert store.loads == 2
 

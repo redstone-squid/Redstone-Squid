@@ -35,11 +35,10 @@ from squid.core.voting.domain import (
     VoteChoice,
     VoteMessage,
     Voter,
-    VoteSessionResult,
     VoteSessionSnapshot,
     VoteStatus,
 )
-from squid_i18n import NUMBER, Text, discord_markup, md_tr
+from squid_i18n import NUMBER, Text, md_tr
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
@@ -193,7 +192,7 @@ def _edit_value(field: str, value: object) -> Text:
     return user_inline_text(truncate_display_text(text, 140))
 
 
-def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = None) -> tuple[Text, ui.semantic.Note]:
+def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None) -> tuple[Text, ui.semantic.Note]:
     """Describe an open threshold vote: its net score and where it closes, then how to vote.
 
     The session closes on the net score, so the card leads with that rather than with
@@ -203,10 +202,7 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = No
     # Threshold kinds always carry thresholds; only generic polls leave them unset.
     thresholds = snapshot.thresholds
     assert thresholds is not None
-    approve_verb, deny_verb = (
-        CHOICE_VERBS[snapshot.kind][VoteChoice.APPROVE],
-        CHOICE_VERBS[snapshot.kind][VoteChoice.DENY],
-    )
+    approve_verb, deny_verb = CHOICE_VERBS[VoteChoice.APPROVE], CHOICE_VERBS[VoteChoice.DENY]
     approve = ui.emoji_text(primary_emoji(snapshot, VoteChoice.APPROVE, guild_id))
     deny = ui.emoji_text(primary_emoji(snapshot, VoteChoice.DENY, guild_id))
     net = format(snapshot.net_votes, "+g")
@@ -232,34 +228,6 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None = No
         )
     )
     return score, instructions
-
-
-def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.messages.payload.MessagePayload:
-    """Render the card asking whether a logged message should be deleted.
-
-    The logged message comes first: voters judge it before they read the tally.
-    """
-    content = discord_markup(target_content)
-    body = md_tr(t"vote-card-log-content = **Log content**\n    {content}")
-    # Compare enum members rather than their string values: `status == "closed"` is true at
-    # runtime for a StrEnum but reads as a non-overlapping comparison to a type checker, which
-    # then treats every branch below `pending` as unreachable.
-    match snapshot.result if snapshot.status is VoteStatus.CLOSED else VoteSessionResult.PENDING:
-        case VoteSessionResult.PENDING:
-            title = tr(t"vote-card-delete-question = Delete this log?")
-            score, instructions = _threshold_progress(snapshot)
-            state = (ui.paragraph(score), instructions)
-            accent_colour = ui.Tone.WARNING
-        case result:
-            title, accent_colour = {
-                VoteSessionResult.APPROVED: (tr(t"vote-card-log-deleted = Log deleted by vote"), ui.Tone.SUCCESS),
-                VoteSessionResult.DENIED: (tr(t"vote-card-log-kept = Log kept by vote"), ui.Tone.DANGER),
-            }.get(result, (tr(t"vote-card-log-no-decision = Deletion vote closed without a decision"), ui.Tone.NEUTRAL))
-            final_score = format(snapshot.net_votes, "+g")
-            state = (ui.paragraph(md_tr(t"vote-card-log-final-score = **Final score {final_score}**")),)
-    # Only the logged message may shrink: a card without its tally cannot be voted on.
-    card = ui.section(ui.paragraph(body).truncate(), *state, title=title, accent=accent_colour)
-    return render_payload([card, *vote_controls(snapshot)])
 
 
 def render_generic_poll(

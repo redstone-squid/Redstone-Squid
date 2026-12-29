@@ -5668,10 +5668,7 @@ export type RuntimeSettingsDetail = {
     redstoner_enabled: boolean;
     build_vote_pass_threshold: number;
     build_vote_fail_threshold: number;
-    delete_vote_pass_threshold: number;
-    delete_vote_fail_threshold: number;
     build_vote_quorum: number;
-    delete_vote_quorum: number;
     build_vote_staff_days: number;
     notification_retention_days: number;
     redstoner_starboard_author_id: DiscordReference;
@@ -5698,10 +5695,7 @@ export type RuntimeSettingsPatch = {
     redstoner_enabled?: boolean | null;
     build_vote_pass_threshold?: number | null;
     build_vote_fail_threshold?: number | null;
-    delete_vote_pass_threshold?: number | null;
-    delete_vote_fail_threshold?: number | null;
     build_vote_quorum?: number | null;
-    delete_vote_quorum?: number | null;
     build_vote_staff_days?: number | null;
     notification_retention_days?: number | null;
     redstoner_starboard_author_id?: string | null;
@@ -7252,7 +7246,7 @@ export type VoteInput = {
  *
  * What a vote session decides, and therefore how it closes.
  */
-export type VoteKind = 'build' | 'build_edit' | 'delete_log' | 'generic';
+export type VoteKind = 'build' | 'build_edit' | 'generic';
 
 /**
  * VoteOptionSummary

@@ -884,8 +884,6 @@ bot-settings-view-confirmed-builds = Approved builds
 
 bot-settings-view-deleted-role = _Deleted role_ ({ $role_id })
 
-bot-settings-view-deletion-votes = Deletion votes
-
 bot-settings-view-edit-emojis = Edit emojis
 
 bot-settings-view-emojis = Emojis
@@ -1305,10 +1303,6 @@ bot-voting-controls-poll-closed = Poll closed.
 bot-voting-poll-wizard-cancel = Cancel
 
 bot-voting-poll-wizard-question = Question
-
-bot-voting-vote-cannot-vote-on-this-message = Cannot vote on this message
-
-bot-voting-vote-deletion-vote-opened = Deletion vote opened.
 
 bot-voting-vote-you-may-no-longer-publish-a-poll = You no longer have permission to post polls to every server.
 
@@ -2413,8 +2407,6 @@ command-suggestion-name = suggestion
 command-tags-help = Browse, propose, and moderate build tags
 
 command-tags-name = tags
-
-command-vote-to-delete-name = Vote to Delete
 
 community-clarify = Edit definition
 
@@ -4253,8 +4245,6 @@ permissions-view-server-starboards = View this server's starboards.
 permissions-view-unreviewed-builds = View builds that have not been reviewed yet.
 
 permissions-view-wide-settings = View application-wide runtime settings.
-
-permissions-vote-build-log = Vote in build log deletion votes.
 
 permissions-vote-build-reviews = Vote on build submissions and edits. Checked in the network's home server.
 
@@ -6575,26 +6565,9 @@ vote-card-approved = Approved
 
 vote-card-choice-accept = accept
 
-vote-card-choice-delete = delete
-
 vote-card-choice-deny = deny
 
-vote-card-choice-keep = keep
-
-vote-card-delete-question = Delete this log?
-
 vote-card-denied = Denied
-
-vote-card-log-content = **Log content**
-    { $content }
-
-vote-card-log-deleted = Log deleted by vote
-
-vote-card-log-final-score = **Final score { $final_score }**
-
-vote-card-log-kept = Log kept by vote
-
-vote-card-log-no-decision = Deletion vote closed without a decision
 
 vote-card-no = No
 
@@ -6693,8 +6666,6 @@ vote-controls-review-poll = Review poll
 vote-controls-vote = Vote
 
 vote-controls-website = Open on website
-
-vote-message-guild-mismatch = The message is not from this guild.
 
 vote-message-not-open = That message is not an open vote.
 

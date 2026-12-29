@@ -62,7 +62,7 @@ THRESHOLD_CONSTRAINT = (
     " AND pass_threshold > 0 AND fail_threshold < 0 AND quorum > 0"
     " END"
 )
-"""Require score thresholds and a quorum for build and deletion votes, and none for generic polls.
+"""Require score thresholds and a quorum for build reviews, and none for generic polls.
 
 Explicit null checks matter: PostgreSQL CHECK constraints accept NULL results,
 so sign comparisons alone would allow a threshold vote with missing thresholds.
@@ -70,7 +70,7 @@ so sign comparisons alone would allow a threshold vote with missing thresholds.
 
 
 class VoteSession(Base, kw_only=True):
-    """A voting session for builds, log deletions, or generic polls."""
+    """A voting session for a build review or a generic poll."""
 
     __tablename__ = "vote_sessions"
     __table_args__ = (
@@ -245,26 +245,6 @@ class BuildVoteSession(Base, kw_only=True):
     reviewed_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
     proposal_revision: Mapped[int | None] = mapped_column(BigInteger, default=None)
     proposal_patch: Mapped[dict[str, JSONValue] | None] = mapped_column(JSONB(none_as_null=True), default=None)
-
-
-class DeleteLogVoteSession(Base, kw_only=True):
-    """Store the Discord message targeted by a deletion vote."""
-
-    __tablename__ = "delete_log_vote_sessions"
-    vote_session_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey(
-            "vote_sessions.id",
-            name="delete_log_vote_sessions_vote_session_id_fkey",
-            ondelete="CASCADE",
-            onupdate="CASCADE",
-        ),
-        nullable=False,
-        primary_key=True,
-    )
-    target_message_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    target_channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    target_server_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class GenericVoteSession(Base, kw_only=True):

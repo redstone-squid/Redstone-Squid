@@ -1,11 +1,11 @@
 """Describe voting sessions and the ballots that determine their outcomes.
 
-A voting session is one build review, deletion vote, or generic poll. It may appear
+A voting session is one build review or generic poll. It may appear
 in several Discord messages, all sharing one set of ballots. Each account has at
 most one ballot in that voting session. It selects one option, or several in a poll
 that allows it, by stable option ID rather than by the emoji used to select it.
 
-A ballot's weight is a positive magnitude. Build and deletion votes turn it into
+A ballot's weight is a positive magnitude. Build reviews turn it into
 a signed score: approve adds weight and deny subtracts it. They close when the net
 score reaches a threshold. Generic polls total weights by option and close on a
 deadline or an authorized request instead.
@@ -39,7 +39,6 @@ class VoteKind(StrEnum):
 
     BUILD = "build"
     BUILD_EDIT = "build_edit"
-    DELETE_LOG = "delete_log"
     GENERIC = "generic"
 
     @property
@@ -383,16 +382,7 @@ class BuildEditVoteTarget:
     comment: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class DeleteLogVoteTarget:
-    """The Discord message a moderation session votes to delete."""
-
-    message_id: int
-    channel_id: int
-    server_id: int
-
-
-type VoteTarget = BuildVoteTarget | BuildEditVoteTarget | DeleteLogVoteTarget | None
+type VoteTarget = BuildVoteTarget | BuildEditVoteTarget | None
 """What a closing session acts on. Generic polls act on nothing and carry `None`."""
 
 
@@ -439,7 +429,7 @@ class GenericPoll:
 
 @dataclass(frozen=True, slots=True)
 class Thresholds:
-    """When a build or deletion vote decides itself.
+    """When a build review decides itself.
 
     Once at least `quorum` people have ballots, a net score at or above
     `pass_threshold` approves and one at or below `fail_threshold` denies. The
@@ -487,10 +477,6 @@ def validate_session_payload(
             valid_target = isinstance(target, BuildEditVoteTarget)
             requires_poll = False
             valid_choices = {VoteChoice.APPROVE, VoteChoice.DENY}
-        case VoteKind.DELETE_LOG:
-            valid_target = isinstance(target, DeleteLogVoteTarget)
-            requires_poll = False
-            valid_choices = {VoteChoice.APPROVE, VoteChoice.DENY}
         case VoteKind.GENERIC:
             valid_target = target is None
             requires_poll = True
@@ -528,7 +514,7 @@ class VoteSessionSnapshot:
     status: VoteStatus
     result: VoteSessionResult
     thresholds: Thresholds | None
-    """How a build or deletion vote decides itself; None for a generic poll."""
+    """How a build review decides itself; None for a generic poll."""
     votes: Mapping[Voter, float]
     messages: tuple[VoteMessage, ...]
     created_at: Instant
@@ -579,14 +565,12 @@ class VoteSessionSnapshot:
 
     @property
     def home_guild_id(self) -> int | None:
-        """The guild a Discord-only session belongs to, or None for a network session.
+        """The guild a server poll belongs to, or None for a network session.
 
-        Log deletion votes and server polls are voted on that guild's cards alone,
-        and weighed by the roles a voter reacts with there. Network sessions, such as
-        build reviews and network polls, can be voted on from any frontend.
+        A server poll is voted on that guild's cards alone, and weighed by the roles
+        a voter has there. Build reviews and network polls can be voted on from any
+        frontend.
         """
-        if isinstance(self.target, DeleteLogVoteTarget):
-            return self.target.server_id
         if self.poll is not None and self.poll.scope is PollScope.GUILD:
             return self.poll.guild_id
         return None

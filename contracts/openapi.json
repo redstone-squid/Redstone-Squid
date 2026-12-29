@@ -68826,7 +68826,7 @@
           "vote sessions"
         ],
         "summary": "GetVoteSession",
-        "description": "Return a build review or network poll without exposing hidden tallies or ballot identities.\n\nServer polls and log deletion votes are not found here, because the channel they were\nposted in may be private.\n\nA signed-in caller with a consented account also sees whether they may vote and their weight,\nunless Discord cannot say which roles they have.",
+        "description": "Return a build review or network poll without exposing hidden tallies or ballot identities.\n\nServer polls are not found here, because the channel they were\nposted in may be private.\n\nA signed-in caller with a consented account also sees whether they may vote and their weight,\nunless Discord cannot say which roles they have.",
         "operationId": "vote_session_get",
         "parameters": [
           {
@@ -90909,19 +90909,7 @@
             "type": "integer",
             "x-squid-group": "voting"
           },
-          "delete_vote_pass_threshold": {
-            "type": "integer",
-            "x-squid-group": "voting"
-          },
-          "delete_vote_fail_threshold": {
-            "type": "integer",
-            "x-squid-group": "voting"
-          },
           "build_vote_quorum": {
-            "type": "integer",
-            "x-squid-group": "voting"
-          },
-          "delete_vote_quorum": {
             "type": "integer",
             "x-squid-group": "voting"
           },
@@ -91012,9 +91000,6 @@
           "case_forum_channel_ids",
           "case_staff_role_ids",
           "changes_response_days",
-          "delete_vote_fail_threshold",
-          "delete_vote_pass_threshold",
-          "delete_vote_quorum",
           "names_resolved",
           "notification_retention_days",
           "redstoner_announcement_channel_id",
@@ -91104,40 +91089,7 @@
             ],
             "x-squid-group": "voting"
           },
-          "delete_vote_pass_threshold": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "x-squid-group": "voting"
-          },
-          "delete_vote_fail_threshold": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "x-squid-group": "voting"
-          },
           "build_vote_quorum": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "x-squid-group": "voting"
-          },
-          "delete_vote_quorum": {
             "oneOf": [
               {
                 "type": "integer"
@@ -96477,7 +96429,6 @@
         "enum": [
           "build",
           "build_edit",
-          "delete_log",
           "generic"
         ],
         "title": "VoteKind",

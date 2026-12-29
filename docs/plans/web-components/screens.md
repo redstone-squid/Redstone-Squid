@@ -461,4 +461,4 @@ Before launch: X2, plus X3 and X4 (M1 tabs) and X5 (on P13). Later, since Discor
 ## Deferred: stays in Discord
 
 - **Per-guild configuration:** starboard, welcome relay, redstoner role, voting emojis and weights, posts, reactions and sync. The web has no per-request guild membership (`settings.server.*`, `starboard.*`). If added later, they reuse `SettingsList` and `DataTable`.
-- **Flows that start from a Discord message:** picking a category for an uncategorized inferred candidate, requesting a recalculation, log-deletion votes, server polls, and recounts. The web shows only their results (S1, M1, M3).
+- **Flows that start from a Discord message:** picking a category for an uncategorized inferred candidate, requesting a recalculation, server polls, and recounts. The web shows only their results (S1, M1, M3).

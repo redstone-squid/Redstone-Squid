@@ -122,7 +122,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/creator_alias_claims_id_seq.sql
 \ir public/TABLES/creator_aliases.sql
 \ir public/SEQUENCES/creator_aliases_id_seq.sql
-\ir public/TABLES/delete_log_vote_sessions.sql
 \ir public/TABLES/discord_locale_preferences.sql
 \ir public/TABLES/discord_post_sends.sql
 \ir public/SEQUENCES/discord_post_sends_id_seq.sql

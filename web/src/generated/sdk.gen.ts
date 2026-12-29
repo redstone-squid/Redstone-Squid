@@ -5776,7 +5776,7 @@ export const networkPollsList = <ThrowOnError extends boolean = false>(options?:
  *
  * Return a build review or network poll without exposing hidden tallies or ballot identities.
  *
- * Server polls and log deletion votes are not found here, because the channel they were
+ * Server polls are not found here, because the channel they were
  * posted in may be private.
  *
  * A signed-in caller with a consented account also sees whether they may vote and their weight,

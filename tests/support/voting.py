@@ -2,10 +2,10 @@
 
 from collections.abc import Mapping, Sequence
 from copy import copy
-from typing import Self, cast
+from typing import Self
 
 from sqlalchemy import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.actors import UserActor
@@ -16,7 +16,6 @@ from squid.core.posts.models import DiscordPost
 from squid.core.voting.domain import (
     DEFAULT_VOTE_MENU,
     BuildVoteTarget,
-    DeleteLogVoteTarget,
     GenericPoll,
     PollScope,
     Thresholds,
@@ -34,19 +33,15 @@ from squid.core.voting.domain import (
     VoteTarget,
     VoteVisibility,
 )
-from squid.core.voting.models import DeleteLogVoteSession, Vote, VoteSession, VoteSessionOption, VoteSessionOptionAlias
 from tests.support.unit_of_work import PublishingFakeUnitOfWork
 
 GUILD_ID = 503
 CHANNEL_ID = 502
-TARGET_MESSAGE_ID = 501
 BUILD_ID = 42
 AUTHOR_ACCOUNT_IDS = (99, 100)
 VOTER_ACCOUNT_IDS = (7, 8)
 
 DEFAULT_BUILD_TARGET = BuildVoteTarget(42)
-DEFAULT_DELETE_LOG_TARGET = DeleteLogVoteTarget(TARGET_MESSAGE_ID, CHANNEL_ID, GUILD_ID)
-_INFER_TARGET = object()
 
 
 def generic_menu(guild_id: int | None = 10, ids: tuple[str, str] = ("one", "two")) -> VoteMenu:
@@ -74,17 +69,11 @@ def build_snapshot(
     votes: Mapping[int, float] | None = None,
     messages: tuple[VoteMessage, ...] = (VoteMessage(100, 200, 10),),
     menu: VoteMenu = DEFAULT_VOTE_MENU,
-    target: VoteTarget | object = _INFER_TARGET,
+    target: VoteTarget = DEFAULT_BUILD_TARGET,
     selections: tuple[VoteSelection, ...] = (),
     poll: GenericPoll | None = None,
 ) -> VoteSessionSnapshot:
-    """Build a threshold-closing snapshot, defaulting to an open build review.
-
-    Infer the delete-log target for DELETE_LOG and the build target otherwise. Pass an
-    explicit target to test invalid combinations; use poll_snapshot for generic polls.
-    """
-    if target is _INFER_TARGET:
-        target = DEFAULT_DELETE_LOG_TARGET if kind is VoteKind.DELETE_LOG else DEFAULT_BUILD_TARGET
+    """Build a build review snapshot, open by default. Use poll_snapshot for generic polls."""
     return VoteSessionSnapshot(
         created_at=Instant.now(),
         id=id,
@@ -96,7 +85,7 @@ def build_snapshot(
         votes={Voter.account(account_id): weight for account_id, weight in (votes or {}).items()},
         messages=messages,
         menu=menu,
-        target=cast(VoteTarget, target),
+        target=target,
         selections=selections,
         poll=poll,
     )
@@ -194,94 +183,6 @@ async def record_vote_message(
             content=content,
         )
     )
-
-
-async def seed_delete_log_vote(
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    pass_threshold: int = 3,
-    fail_threshold: int = -3,
-    votes: Mapping[int, float] | None = None,
-    menu: VoteMenu = DEFAULT_VOTE_MENU,
-) -> tuple[int, int]:
-    """Persist an open delete-log vote session and return its session/message IDs.
-
-    Insert mapped rows directly so repository read tests do not depend on repository writes.
-    Prerequisite account and target-message rows must already exist. Signed fixture weights
-    choose approve/deny options; stored weights use their positive magnitude.
-    """
-    async with session_factory.begin() as session:
-        vote_session_id = (
-            await session.execute(
-                insert(VoteSession)
-                .values(
-                    status=VoteStatus.OPEN,
-                    result=VoteSessionResult.PENDING,
-                    author_account_id=AUTHOR_ACCOUNT_IDS[0],
-                    kind=VoteKind.DELETE_LOG,
-                    pass_threshold=pass_threshold,
-                    fail_threshold=fail_threshold,
-                    quorum=1,
-                )
-                .returning(VoteSession.id)
-            )
-        ).scalar_one()
-        message_id = 1_000 + vote_session_id
-        # Projected from the domain defaults rather than restated, so that the
-        # `snapshot.menu == DEFAULT_VOTE_MENU` assertions prove a round trip
-        # instead of comparing two hand-written copies of the same menu.
-        await session.execute(
-            insert(VoteSessionOption),
-            [
-                {
-                    "vote_session_id": vote_session_id,
-                    "identifier": option.id,
-                    "choice": option.choice.value,
-                    "label": option.label,
-                    "multiplier": option.multiplier,
-                    "position": option.position,
-                }
-                for option in menu.options
-            ],
-        )
-        await session.execute(
-            insert(VoteSessionOptionAlias),
-            [
-                {
-                    "vote_session_id": vote_session_id,
-                    "option_identifier": alias.option_id,
-                    "guild_id": alias.guild_id,
-                    "emoji": alias.emoji,
-                    "position": alias.position,
-                }
-                for alias in menu.aliases
-            ],
-        )
-        await session.execute(
-            insert(DeleteLogVoteSession).values(
-                vote_session_id=vote_session_id,
-                target_message_id=TARGET_MESSAGE_ID,
-                target_channel_id=CHANNEL_ID,
-                target_server_id=GUILD_ID,
-            )
-        )
-        await attach_vote_message(session, message_id=message_id, vote_session_id=vote_session_id, content="Vote now")
-        if votes:
-            await session.execute(
-                insert(Vote),
-                [
-                    {
-                        "vote_session_id": vote_session_id,
-                        "account_id": account_id,
-                        "guild_id": GUILD_ID,
-                        "option_identifier": "deny" if weight < 0 else "approve",
-                        "emoji": "👎" if weight < 0 else "👍",
-                        "weight": abs(weight),
-                    }
-                    for account_id, weight in votes.items()
-                ],
-            )
-    return vote_session_id, message_id
 
 
 class VoteUnitOfWork[RepositoryT](PublishingFakeUnitOfWork[RepositoryT]):

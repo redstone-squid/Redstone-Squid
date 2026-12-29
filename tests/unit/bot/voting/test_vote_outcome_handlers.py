@@ -1,19 +1,15 @@
 """Handlers applying a closed vote session's outcome."""
 
-from typing import Any, cast
+from typing import Any
 
-import discord
 import pytest
 from whenever import Instant
 
-from squid.bot.app import MessageLookup
-from squid.bot.voting.event_handlers import DeleteVotedMessageHandler
 from squid.core.builds.application import BuildService
 from squid.core.events import DomainEvent
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     BuildVoteTarget,
-    DeleteLogVoteTarget,
     VoteKind,
     VoteSessionResult,
     VoteSessionSnapshot,
@@ -21,8 +17,7 @@ from squid.core.voting.domain import (
     VoteTarget,
 )
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
-from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
-from tests.support.database import TEST_WORKER
+from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
 from tests.support.voting import build_snapshot
@@ -31,8 +26,6 @@ pytestmark = [
     pytest.mark.parametrize("discord_worker_context", ["events.core.vote_session.closed"], indirect=True),
     pytest.mark.usefixtures("discord_worker_context"),
 ]
-
-DELETE_TARGET = DeleteLogVoteTarget(message_id=7, channel_id=8, server_id=9)
 
 
 def _snapshot(
@@ -98,34 +91,3 @@ async def test_an_undecided_build_vote_leaves_the_build_alone(result: VoteSessio
 
     bot.application.builds.approve.assert_not_awaited()
     bot.application.builds.reject.assert_not_awaited()
-
-
-async def test_an_approved_delete_log_vote_deletes_its_target() -> None:
-    message = MessageHarness()
-    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(cast(discord.Message, message)))
-
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-    message.delete.assert_awaited_once()
-    bot.lookup_message.assert_awaited_once_with(8, 7)
-
-
-async def test_a_denied_delete_log_vote_deletes_nothing() -> None:
-    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, result=VoteSessionResult.DENIED, target=DELETE_TARGET))
-    bot.lookup_message = AsyncCallRecorder()
-
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-    bot.lookup_message.assert_not_awaited()
-
-
-async def test_an_inaccessible_delete_target_keeps_the_delivery_pending() -> None:
-    bot = _bot(_snapshot(kind=VoteKind.DELETE_LOG, target=DELETE_TARGET))
-    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(None))
-
-    with pytest.raises(RuntimeError, match="Cannot verify Discord message"):
-        await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)
-
-    bot.lookup_message = AsyncCallRecorder(result=MessageLookup(None, gone=True))
-    await DeleteVotedMessageHandler(bot).handle(_event(), context=TEST_WORKER)

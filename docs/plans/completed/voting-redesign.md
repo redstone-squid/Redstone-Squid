@@ -6,7 +6,7 @@ ballots, and make ballot weight cheap to compute. This unblocked web voting
 
 ## Two kinds of session
 
-- **Discord-only sessions**: log deletion votes and server polls. They belong to one
+- **Discord-only sessions**: server polls. They belong to one
   guild, are voted on its cards, and are weighed by the roles a voter reacts with
   there. Recounts read those roles live, from the gateway in the bot and over REST in
   the worker.
@@ -32,7 +32,7 @@ ballots, and make ballot weight cheap to compute. This unblocked web voting
   stored by default; the privacy notice needs one line saying so.
 - **Anonymous polls use buttons.** A reaction shows who voted until the bot removes it, and
   can be missed while the bot is offline. Polls that name voters keep reactions, as do
-  build reviews and log deletion votes, so only those need a recount before they close.
+  build reviews, so only those need a recount before they close.
 - **Only the owner guild's roles are stored**, for consented accounts, synced from
   its member cache and member events.
 
@@ -43,7 +43,7 @@ ballots, and make ballot weight cheap to compute. This unblocked web voting
    bot roles would make them visible in `/perm` and settable per account, but the
    settings screen edits them per Discord role, so that move needs a settings redesign.
 2. **Session composition.** The weighing authority is still chosen from `VoteKind`,
-   role weights are keyed by kind (server polls copy them), and build review and log deletion live in the
+   role weights are keyed by kind (server polls copy them), and build review lives in the
    voting package. Worth doing when another kind of session or authority appears.
 3. **Configuring a big approve.** The model supports `strong_approve` at 2x, but the
    emoji editor can only map emojis to `approve` and `deny`.

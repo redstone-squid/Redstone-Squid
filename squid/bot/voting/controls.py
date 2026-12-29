@@ -39,20 +39,10 @@ router = AppRoutes()
 votes = router.group("/votes")
 
 CHOICE_VERBS = {
-    "build": {
-        VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
-        VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
-    },
-    "build_edit": {
-        VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
-        VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
-    },
-    "delete_log": {
-        VoteChoice.APPROVE: tr(t"vote-card-choice-delete = delete"),
-        VoteChoice.DENY: tr(t"vote-card-choice-keep = keep"),
-    },
+    VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
+    VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
 }
-"""What approving and denying mean on each kind of threshold vote, as cards word them."""
+"""How cards word approving and denying a build review."""
 
 CHOICE_LABEL_LIMIT = 80
 """Characters Discord allows on a button. The card lists each choice in full."""
@@ -117,11 +107,11 @@ def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) ->
 
 
 def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> ui.TextLike:
-    """How cards name an option: its label, or what choosing it does on a threshold vote."""
+    """How cards name an option: its label, or what choosing it does on a build review."""
     option = snapshot.menu.option(option_id)
     if option is None:
         return option_id
-    return option.label or CHOICE_VERBS.get(snapshot.kind, {}).get(option.choice, option.id)
+    return option.label or CHOICE_VERBS.get(option.choice, option.id)
 
 
 @votes.route("/choices/{number}/cast")

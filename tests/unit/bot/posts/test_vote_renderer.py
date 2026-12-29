@@ -6,20 +6,15 @@ from typing import Any, cast, override
 from unittest.mock import Mock
 
 import discord
-import pytest
 
-from squid.bot.posts import vote_renderer
 from squid.bot.posts.vote_renderer import PollResultRenderer, VoteSessionRenderer
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import Account
-from squid.core.messages.application import MessageService
-from squid.core.messages.models import Message
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     PollScope,
-    VoteKind,
     VoteMessage,
     Voter,
     VoteSelection,
@@ -27,9 +22,9 @@ from squid.core.voting.domain import (
     VoteStatus,
 )
 from squid.runtime import BotApplication
-from tests.support.discord import make_layout_bot, serve
+from tests.support.discord import serve
 from tests.support.services import bot_application
-from tests.support.voting import DEFAULT_DELETE_LOG_TARGET, build_snapshot, poll_snapshot
+from tests.support.voting import poll_snapshot
 
 OWNER_GUILD_ID = 10
 OTHER_GUILD_ID = 999
@@ -186,38 +181,3 @@ async def test_a_closed_poll_announces_its_result_beside_each_card() -> None:
     assert f"/{OTHER_GUILD_ID}/201/101" in rendered[201]
     assert await announced(replace(poll, status=VoteStatus.OPEN)) == {}
     assert await announced(replace(poll, selections=())) == {}
-
-
-async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Voters still see the message they are judging after it disappears from Discord."""
-    snapshot = build_snapshot(kind=VoteKind.DELETE_LOG)
-    rendered: list[str] = []
-    fetched: list[tuple[int, int]] = []
-
-    async def fetch_stored_message(channel_id: int, message_id: int) -> None:
-        fetched.append((channel_id, message_id))
-
-    class StoredMessages(MessageService):
-        def __init__(self) -> None:
-            pass
-
-        @override
-        async def get(self, message_id: int) -> Message:
-            return Message(id=message_id, channel_id=1, author_id=2, content="the stored text")
-
-    def render(snapshot: VoteSessionSnapshot, content: str) -> object:
-        rendered.append(content)
-        return object()
-
-    bot = make_layout_bot(
-        fetch_stored_message=fetch_stored_message,
-        application=bot_application(messages=StoredMessages(), settings=SettingsRecorder({})),
-    )
-    renderer = VoteSessionRenderer(cast(Any, bot))
-
-    monkeypatch.setattr(vote_renderer, "render_delete_log", render)
-
-    await renderer._delete_log(snapshot, {})
-
-    assert fetched == [(DEFAULT_DELETE_LOG_TARGET.channel_id, DEFAULT_DELETE_LOG_TARGET.message_id)]
-    assert rendered == ["the stored text"]

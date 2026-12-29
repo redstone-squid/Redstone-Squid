@@ -36,7 +36,6 @@ from squid.core.voting.domain import (
     BallotChange,
     BuildEditVoteTarget,
     BuildVoteTarget,
-    DeleteLogVoteTarget,
     EmojiPreset,
     GenericPoll,
     PollScope,
@@ -64,7 +63,6 @@ from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import VoteSessionNotFoundError
 from squid.core.voting.models import (
     BuildVoteSession,
-    DeleteLogVoteSession,
     GenericVoteRoleWeight,
     GenericVoteSession,
     GuildVoteEmoji,
@@ -96,7 +94,7 @@ class PostgresVoteRepository:
     """Store voting sessions, their ballots, and the messages that display them in PostgreSQL.
 
     VoteService supplies eligibility decisions and ballot weights. This
-    repository records ballots and closes build or deletion votes once their
+    repository records ballots and closes build reviews once their
     quorum has voted and their net score reaches a threshold. Generic polls close
     through an explicit request or the service's deadline scheduler instead.
 
@@ -230,40 +228,6 @@ class PostgresVoteRepository:
                 .limit(1)
                 .scalar_subquery(),
                 reviewed_revision=select(Build.revision).where(Build.id == build_id).scalar_subquery(),
-            )
-        )
-        return session_id
-
-    async def create_delete_log_session(
-        self,
-        *,
-        author_account_id: int,
-        thresholds: Thresholds,
-        message_id: int,
-        channel_id: int,
-        server_id: int,
-        menu: VoteMenu = DEFAULT_VOTE_MENU,
-    ) -> int:
-        menu = menu.validated(VoteKind.DELETE_LOG)
-        session = self._active_session()
-        # Match build-review creation: keep this lock through the caller's commit.
-        lock_key = f"delete-log-vote:{message_id}"
-        await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
-        existing = await session.scalar(
-            select(DeleteLogVoteSession.vote_session_id)
-            .where(DeleteLogVoteSession.target_message_id == message_id)
-            .order_by(DeleteLogVoteSession.vote_session_id)
-            .limit(1)
-        )
-        if existing is not None:
-            return existing
-        session_id = await self._create_session(session, author_account_id, VoteKind.DELETE_LOG, thresholds, menu)
-        await session.execute(
-            insert(DeleteLogVoteSession).values(
-                vote_session_id=session_id,
-                target_message_id=message_id,
-                target_channel_id=channel_id,
-                target_server_id=server_id,
             )
         )
         return session_id
@@ -1112,13 +1076,6 @@ class PostgresVoteRepository:
                         public_suggestion=proposal.public_suggestion,
                         submission_id=proposal.submission_id,
                     )
-        if delete_ids := [key for key, kind in kinds.items() if kind is VoteKind.DELETE_LOG]:
-            for deletion in await session.scalars(
-                select(DeleteLogVoteSession).where(DeleteLogVoteSession.vote_session_id.in_(delete_ids))
-            ):
-                targets[deletion.vote_session_id] = DeleteLogVoteTarget(
-                    deletion.target_message_id, deletion.target_channel_id, deletion.target_server_id
-                )
         if poll_ids := [key for key, kind in kinds.items() if kind is VoteKind.GENERIC]:
             role_weights: dict[int, list[GenericVoteRoleWeight]] = defaultdict(list)
             for weight in await session.scalars(

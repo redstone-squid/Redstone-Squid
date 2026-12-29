@@ -7,7 +7,6 @@ DECLARE
     target_id bigint;
     session_kind text;
     build_count integer;
-    delete_log_count integer;
     generic_count integer;
 BEGIN
     IF TG_TABLE_NAME = 'vote_sessions' THEN
@@ -40,27 +39,24 @@ BEGIN
 
         SELECT
             (SELECT count(*) FROM public.build_vote_sessions WHERE vote_session_id = target_id),
-            (SELECT count(*) FROM public.delete_log_vote_sessions WHERE vote_session_id = target_id),
             (SELECT count(*) FROM public.generic_vote_sessions WHERE vote_session_id = target_id)
-        INTO build_count, delete_log_count, generic_count;
+        INTO build_count, generic_count;
 
         IF NOT (
-            (session_kind IN ('build', 'build_edit') AND build_count = 1 AND delete_log_count = 0 AND generic_count = 0
+            (session_kind IN ('build', 'build_edit') AND build_count = 1 AND generic_count = 0
                 AND (session_kind = 'build_edit') = EXISTS (
                     SELECT 1 FROM public.build_vote_sessions
                     WHERE vote_session_id = target_id AND proposal_revision IS NOT NULL
                 ))
-            OR (session_kind = 'delete_log' AND build_count = 0 AND delete_log_count = 1 AND generic_count = 0)
-            OR (session_kind = 'generic' AND build_count = 0 AND delete_log_count = 0 AND generic_count = 1)
+            OR (session_kind = 'generic' AND build_count = 0 AND generic_count = 1)
         ) THEN
             RAISE EXCEPTION USING
                 ERRCODE = 'check_violation',
                 MESSAGE = format(
-                    'vote session %s kind %s has subtype counts build=%s, delete_log=%s, generic=%s',
+                    'vote session %s kind %s has subtype counts build=%s, generic=%s',
                     target_id,
                     session_kind,
                     build_count,
-                    delete_log_count,
                     generic_count
                 ),
                 SCHEMA = 'public',

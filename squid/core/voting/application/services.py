@@ -15,7 +15,6 @@ from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_VIEW_PENDING,
     VOTE_BUILD_CAST,
-    VOTE_LOG_DELETE_CAST,
     VOTE_NETWORK_CLOSE_ANY,
     VOTE_NETWORK_CREATE,
     VOTE_NETWORK_RECOUNT,
@@ -62,7 +61,6 @@ logger = logging.getLogger(__name__)
 _CAST_NODES = {
     VoteKind.BUILD: VOTE_BUILD_CAST,
     VoteKind.BUILD_EDIT: VOTE_BUILD_CAST,
-    VoteKind.DELETE_LOG: VOTE_LOG_DELETE_CAST,
     VoteKind.GENERIC: VOTE_POLL_CAST,
 }
 """The permission a voter needs for each kind of vote."""
@@ -82,8 +80,8 @@ GUILD_POLL_LIMIT = 100
 class VoteService:
     """Check voter eligibility and manage voting sessions through the repository.
 
-    A ballot is weighed once, when it is cast. Discord-only sessions use the roles
-    the voter reacts with; build reviews use the voter's roles in the network's owner
+    A ballot is weighed once, when it is cast. Server polls use the roles
+    the voter has there; build reviews use the voter's roles in the network's owner
     guild, which `members` looks up for votes cast elsewhere, so every frontend
     weighs them alike and refuses people that guild has banned. Role changes
     afterwards do not move a ballot, so a result can be explained from the ballots
@@ -91,7 +89,7 @@ class VoteService:
     service commits the transaction.
 
     Results describe the resulting voting session. Publishing its Discord messages
-    and acting on an approved build or deletion vote happen outside this service.
+    and acting on an approved build happen outside this service.
     """
 
     def __init__(
@@ -146,7 +144,7 @@ class VoteService:
     ) -> UserActor | VoteRejection:
         """Return the actor as `member` of the guild that weighs the session, if they may vote in it.
 
-        A Discord-only session takes the roles the voter reacts with in its guild, so it
+        A server poll takes the roles the voter has in its guild, so it
         refuses votes from anywhere else. A build review takes the voter's roles in the
         network's owner guild; without an account they count only when the voter
         reacts there. A network poll belongs to no guild and takes the actor as they are.
@@ -239,32 +237,6 @@ class VoteService:
                 build_id=build_id,
                 changes=changes,
                 menu=menu.validated(VoteKind.BUILD),
-            )
-            await uow.commit()
-            return result
-
-    async def start_delete_log_vote(
-        self,
-        *,
-        thresholds: Thresholds,
-        message_id: int,
-        channel_id: int,
-        server_id: int,
-        menu: VoteMenu = DEFAULT_VOTE_MENU,
-    ) -> int:
-        """Create a message-deletion vote and its target atomically."""
-        author_account_id = self._actor.require_account_id()
-        if self._actor.require_user().guild_id != server_id:
-            raise AuthorizationError
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, VOTE_POLL_CREATE, uow=uow)
-            result = await uow.votes.create_delete_log_session(
-                author_account_id=author_account_id,
-                thresholds=thresholds,
-                message_id=message_id,
-                channel_id=channel_id,
-                server_id=server_id,
-                menu=menu.validated(VoteKind.DELETE_LOG),
             )
             await uow.commit()
             return result

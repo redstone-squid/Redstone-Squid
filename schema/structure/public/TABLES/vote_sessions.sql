@@ -11,7 +11,7 @@ CREATE TABLE public.vote_sessions (
     quorum smallint,
     staff_review_at timestamp with time zone,
     closed_at timestamp with time zone,
-    CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'delete_log'::text, 'generic'::text]))),
+    CONSTRAINT vote_sessions_kind_check CHECK ((kind = ANY (ARRAY['build'::text, 'build_edit'::text, 'generic'::text]))),
     CONSTRAINT vote_sessions_result_check CHECK ((result = ANY (ARRAY['approved'::text, 'denied'::text, 'cancelled'::text, 'pending'::text]))),
     CONSTRAINT vote_sessions_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'counting'::text, 'review'::text, 'void'::text]))),
     CONSTRAINT vote_sessions_threshold_kind_check CHECK (
@@ -21,7 +21,7 @@ CASE
 END)
 );
 
-COMMENT ON TABLE public.vote_sessions IS 'A voting session for builds, log deletions, or generic polls.';
+COMMENT ON TABLE public.vote_sessions IS 'A voting session for a build review or a generic poll.';
 
 COMMENT ON COLUMN public.vote_sessions.fail_threshold IS 'Negative net score required for denial, or None for a generic poll.';
 

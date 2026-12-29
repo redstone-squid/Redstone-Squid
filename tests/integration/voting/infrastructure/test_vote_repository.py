@@ -5,7 +5,6 @@ from functools import partial
 import pytest
 from alembic_utils.pg_function import PGFunction
 from alembic_utils.pg_trigger import PGTrigger
-from anyio import create_task_group
 from sqlalchemy import Table, insert, select, text, update
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -41,7 +40,6 @@ from squid.core.voting.domain import (
 )
 from squid.core.voting.models import (
     BuildVoteSession,
-    DeleteLogVoteSession,
     GenericVoteRoleWeight,
     GenericVoteSession,
     Vote,
@@ -56,12 +54,12 @@ from tests.support.unit_of_work import transact
 from tests.support.voting import (
     AUTHOR_ACCOUNT_IDS,
     BUILD_ID,
+    DEFAULT_THRESHOLDS,
     GUILD_ID,
     VOTER_ACCOUNT_IDS,
     attach_vote_message,
     generic_menu,
     record_vote_message,
-    seed_delete_log_vote,
 )
 
 _TABLES: tuple[Table, ...] = with_foreign_key_targets(
@@ -73,7 +71,6 @@ _TABLES: tuple[Table, ...] = with_foreign_key_targets(
         AccountIdentity,
         BuildVoteSession,
         BuildSubmission,
-        DeleteLogVoteSession,
         GenericVoteRoleWeight,
         GenericVoteSession,
         Vote,
@@ -89,7 +86,6 @@ _KIND_SUBTYPE_ENTITIES = {
     "enforce_vote_session_kind_subtype",
     "vote_sessions_kind_subtype_check",
     "build_vote_sessions_kind_subtype_check",
-    "delete_log_vote_sessions_kind_subtype_check",
     "generic_vote_sessions_kind_subtype_check",
 }
 
@@ -210,6 +206,22 @@ async def cast_ballot(
     )
 
 
+async def seed_build_review(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork], thresholds: Thresholds = DEFAULT_THRESHOLDS
+) -> int:
+    return await transact(
+        repository,
+        lambda uow: uow.votes.get_or_create_build_submission_session(
+            author_account_id=AUTHOR_ACCOUNT_IDS[0],
+            thresholds=thresholds,
+            staff_review_at=Instant.now(),
+            build_id=BUILD_ID,
+            changes=[],
+        ),
+        commit=True,
+    )
+
+
 async def test_initial_build_vote_creation_is_idempotent(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
@@ -298,9 +310,8 @@ async def test_target_failure_rolls_back_vote_root(
 
 async def test_cast_vote_replaces_then_toggles_the_same_choice(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=10, fail_threshold=-10)
+    session_id = await seed_build_review(repository, Thresholds(10, -10))
 
     inserted = await cast_ballot(repository, session_id, 7, "approve", "👍", 1.0)
     replaced = await cast_ballot(repository, session_id, 7, "deny", "👎", 1.0)
@@ -323,12 +334,11 @@ async def test_cast_vote_replaces_then_toggles_the_same_choice(
 )
 async def test_threshold_closure_freezes_the_deciding_ballot(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
     option_id: str,
     emoji: str,
     expected_result: VoteSessionResult,
 ) -> None:
-    session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=1, fail_threshold=-1)
+    session_id = await seed_build_review(repository, Thresholds(1, -1))
 
     mutation = await cast_ballot(repository, session_id, 7, option_id, emoji, 1.0)
 
@@ -343,10 +353,9 @@ async def test_threshold_closure_freezes_the_deciding_ballot(
 
 async def test_concurrent_votes_report_exactly_one_closure(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-    async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Both transactions target one row; only the vote that closes it may be recorded."""
-    session_id, _ = await seed_delete_log_vote(async_session_factory, pass_threshold=1, fail_threshold=-10)
+    session_id = await seed_build_review(repository, Thresholds(1, -10))
 
     results = await asyncio.gather(
         cast_ballot(repository, session_id, 7, "approve", "👍", 1.0),
@@ -572,11 +581,10 @@ async def test_deferred_kind_subtype_invariant_rejects_invalid_final_shapes(
             if invalid_shape in {"mismatched", "multiple"}:
                 await session.execute(
                     text(
-                        "INSERT INTO delete_log_vote_sessions "
-                        "(vote_session_id, target_message_id, target_channel_id, target_server_id) "
-                        "VALUES (:id, 501, 200, :guild_id)"
+                        "INSERT INTO generic_vote_sessions (vote_session_id, question, visibility, deadline) "
+                        "VALUES (:id, 'Question?', 'visible_live', now())"
                     ),
-                    {"id": vote_session_id, "guild_id": GUILD_ID},
+                    {"id": vote_session_id},
                 )
             if invalid_shape == "duplicate_build":
                 await session.execute(
@@ -599,9 +607,10 @@ async def test_deferred_kind_subtype_invariant_rejects_invalid_final_shapes(
 
 
 async def test_ballot_cannot_reference_an_option_its_session_lacks(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    session_id, _ = await seed_delete_log_vote(async_session_factory)
+    session_id = await seed_build_review(repository)
     with pytest.raises(IntegrityError):
         async with async_session_factory.begin() as session:
             await session.execute(
@@ -613,57 +622,14 @@ async def test_ballot_cannot_reference_an_option_its_session_lacks(
             )
 
 
-async def test_concurrent_deletion_requests_share_one_session(
-    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
-) -> None:
-    ids: list[int] = []
-
-    async def create() -> None:
-        ids.append(
-            await transact(
-                repository,
-                lambda uow: uow.votes.create_delete_log_session(
-                    author_account_id=AUTHOR_ACCOUNT_IDS[0],
-                    thresholds=Thresholds(10, -10),
-                    message_id=123456,
-                    channel_id=123,
-                    server_id=GUILD_ID,
-                ),
-                commit=True,
-            )
-        )
-
-    async with create_task_group() as tasks:
-        tasks.start_soon(create)
-        tasks.start_soon(create)
-    assert len(ids) == 2
-    assert ids[0] == ids[1]
-    await transact(repository, lambda uow: uow.votes.close(ids[0]), commit=True)
-    await create()
-    assert ids[2] == ids[0]
-
-
 async def test_review_listing_hides_sessions_the_account_voted_in(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
-    async def build_vote() -> int:
-        return await transact(
-            repository,
-            lambda uow: uow.votes.get_or_create_build_submission_session(
-                author_account_id=99,
-                thresholds=Thresholds(3, -3),
-                staff_review_at=Instant.now(),
-                build_id=BUILD_ID,
-                changes=[],
-            ),
-            commit=True,
-        )
-
-    voted = await build_vote()
+    voted = await seed_build_review(repository)
     async with async_session_factory.begin() as session:
         await session.execute(update(Build).where(Build.id == BUILD_ID).values(revision=Build.revision + 1))
-    unvoted = await build_vote()
+    unvoted = await seed_build_review(repository)
     snapshot = await transact(repository, lambda uow: uow.votes.get(voted))
     assert snapshot is not None
     option = snapshot.menu.option("approve")

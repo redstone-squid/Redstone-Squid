@@ -6,10 +6,8 @@ The post reconciler and vote renderer own subsequent publication and updates.
 import logging
 from typing import TYPE_CHECKING
 
-import discord
 from whenever import Instant
 
-from squid.core.actors import ActingContext
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.voting.domain import VoteKind, VoteMenu
@@ -66,31 +64,6 @@ async def ensure_build_review(
         build_id=build.id,
         changes=[("submission_status", BuildStatus.PENDING, BuildStatus.APPROVED)],
         menu=menu,
-    )
-    await bot.refresh_posts("vote_session", str(session_id))
-    return session_id
-
-
-async def start_delete_log_vote(
-    bot: squid.bot.app.RedstoneSquid,
-    *,
-    context: ActingContext,
-    target_message: discord.Message,
-) -> int:
-    """Open a deletion vote whose card belongs in the target channel."""
-    if target_message.guild is None:
-        msg = "Delete-log votes require a guild message."
-        raise ValueError(msg)
-
-    application = bot.open(context)
-    preset = await application.votes.emoji_preset(target_message.guild.id, VoteKind.DELETE_LOG)
-    settings = await application.settings.get_runtime()
-    session_id = await application.votes.start_delete_log_vote(
-        thresholds=settings.delete_vote_thresholds,
-        message_id=target_message.id,
-        channel_id=target_message.channel.id,
-        server_id=target_message.guild.id,
-        menu=preset.menu,
     )
     await bot.refresh_posts("vote_session", str(session_id))
     return session_id

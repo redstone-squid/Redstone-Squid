@@ -56,11 +56,8 @@ class RuntimeSettings(BaseModel):
     redstoner_enabled: Annotated[bool, SettingGroup.REDSTONER] = True
     build_vote_pass_threshold: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 3
     build_vote_fail_threshold: Annotated[int, Field(ge=-32768, le=-1), SettingGroup.VOTING] = -3
-    delete_vote_pass_threshold: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 3
-    delete_vote_fail_threshold: Annotated[int, Field(ge=-32768, le=-1), SettingGroup.VOTING] = -3
     build_vote_quorum: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 5
     """People who must vote on a build review before its score can decide it."""
-    delete_vote_quorum: Annotated[int, Field(ge=1, le=32767), SettingGroup.VOTING] = 3
     build_vote_staff_days: Annotated[int, Field(ge=1, le=365), SettingGroup.VOTING] = 7
     """Days a build review may stay undecided before staff are asked to decide it."""
     notification_retention_days: Annotated[int, Field(ge=1, le=3650), SettingGroup.NOTIFICATIONS] = 90
@@ -99,10 +96,6 @@ class RuntimeSettings(BaseModel):
     @property
     def build_vote_thresholds(self) -> Thresholds:
         return Thresholds(self.build_vote_pass_threshold, self.build_vote_fail_threshold, self.build_vote_quorum)
-
-    @property
-    def delete_vote_thresholds(self) -> Thresholds:
-        return Thresholds(self.delete_vote_pass_threshold, self.delete_vote_fail_threshold, self.delete_vote_quorum)
 
     def build_vote_staff_review_at(self, opened_at: Instant) -> Instant:
         """When a build review opened at `opened_at` goes to staff if its vote has not decided it."""

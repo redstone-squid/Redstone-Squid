@@ -46,10 +46,7 @@ class RuntimeSettingsDetail(BaseModel):
     redstoner_enabled: bool
     build_vote_pass_threshold: int
     build_vote_fail_threshold: int
-    delete_vote_pass_threshold: int
-    delete_vote_fail_threshold: int
     build_vote_quorum: int
-    delete_vote_quorum: int
     build_vote_staff_days: int
     notification_retention_days: int
     redstoner_starboard_author_id: DiscordReference
@@ -92,10 +89,7 @@ class RuntimeSettingsPatch(BaseModel):
     redstoner_enabled: bool | None = None
     build_vote_pass_threshold: int | None = None
     build_vote_fail_threshold: int | None = None
-    delete_vote_pass_threshold: int | None = None
-    delete_vote_fail_threshold: int | None = None
     build_vote_quorum: int | None = None
-    delete_vote_quorum: int | None = None
     build_vote_staff_days: int | None = None
     notification_retention_days: int | None = None
     redstoner_starboard_author_id: str | None = None
