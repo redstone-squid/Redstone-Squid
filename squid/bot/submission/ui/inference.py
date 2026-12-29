@@ -1,5 +1,6 @@
 """Private recovery and explicit category selection for retained inferred candidates."""
 
+from dataclasses import KW_ONLY
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
@@ -25,6 +26,14 @@ if TYPE_CHECKING:
 class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     """Review retained candidates and choose missing categories before opening a draft."""
 
+    run_id: UUID
+    initial_candidates: tuple[InferenceCandidate, ...]
+    _: KW_ONLY
+    needs_review: bool = False
+    """Whether staff still had to review the candidates when the screen opened."""
+    finished: bool = True
+    """Whether inference had finished when the screen opened."""
+
     policy = ResponseSpec(audience="personal", timeout=600)
     options = ui.ref()
     selected: UUID | None = ui.state(None)
@@ -35,18 +44,11 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     candidates: tuple[InferenceCandidate, ...] = ui.state(())
     awaiting_review: bool = ui.state(False)
 
-    def __init__(
-        self,
-        run_id: UUID,
-        candidates: tuple[InferenceCandidate, ...],
-        *,
-        awaiting_review: bool = False,
-        completed: bool = True,
-    ) -> None:
-        self.run_id = run_id
-        self._show(candidates)
-        self.awaiting_review = awaiting_review
-        self.completed = completed
+    @override
+    def setup(self) -> None:
+        self._show(self.initial_candidates)
+        self.awaiting_review = self.needs_review
+        self.completed = self.finished
 
     def _show(self, candidates: tuple[InferenceCandidate, ...]) -> None:
         """List the candidates, choosing the only one for the reader."""
@@ -204,5 +206,5 @@ async def reopen_inference(request: AppRequest, run_id: UUID) -> InferenceCandid
     actor = await request.client.actors.resolve(request)
     retained = await request.client.application_for(actor).submission_inference.get(run_id)
     return InferenceCandidatesScreen(
-        run_id, retained.candidates, awaiting_review=retained.awaiting_review, completed=retained.completed
+        run_id, retained.candidates, needs_review=retained.awaiting_review, finished=retained.completed
     )

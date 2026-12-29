@@ -24,13 +24,16 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
     changed, so a correction cannot silently overwrite an intervening edit.
     """
 
+    initial_proposal: RecalculationProposal
+    targets: tuple[int, ...]
+
     policy = ResponseSpec(audience="personal", timeout=600)
     proposal: RecalculationProposal = ui.state()
     notice: ui.TextLike = ui.state("")
 
-    def __init__(self, proposal: RecalculationProposal, targets: tuple[int, ...]) -> None:
-        self.proposal = proposal
-        self.targets = targets
+    @override
+    def setup(self) -> None:
+        self.proposal = self.initial_proposal
 
     @classmethod
     async def load(cls, proposal_id: UUID, request: Request[Any, RedstoneSquid]) -> Self:

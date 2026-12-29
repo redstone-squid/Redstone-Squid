@@ -31,19 +31,18 @@ router = AppRoutes()
 class BuildCategoryEditor(Screen[int]):
     """Choose a destination, enter any known subtype facts, then confirm."""
 
+    build: Build
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    refresh: Callable[[], Awaitable[None]]
+
     policy = ResponseSpec(audience="personal", timeout=600, session=SessionSpec("build-category"))
     change: BuildCategoryChange | None = ui.state(None)
     conflict: bool = ui.state(False)
 
-    def __init__(
-        self,
-        build: Build,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        refresh: Callable[[], Awaitable[None]],
-    ) -> None:
-        self.build = build
-        self.controller = EditController(client, actor, refresh)
+    @override
+    def setup(self) -> None:
+        self.controller = EditController(self.client, self.actor, self.refresh)
 
     @router.route("/builds/{build_id}/category")
     @classmethod

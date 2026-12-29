@@ -31,9 +31,11 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
     /add puts catalogue choices and credits into the editor while `takes_additions` holds.
     """
 
-    def __init__(self, workspace: WorkspaceT) -> None:
-        self.workspace = workspace
-        self.additions = EditorAdditions(workspace)
+    workspace: WorkspaceT
+
+    @override
+    def setup(self) -> None:
+        self.additions = EditorAdditions(self.workspace)
 
     @override
     def resume_at(self) -> RouteRef | None:

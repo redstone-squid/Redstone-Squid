@@ -1,6 +1,7 @@
 """Explore approved design relationships and confirm attribution."""
 
 from collections.abc import Awaitable, Iterator
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Self, override
 
@@ -61,16 +62,18 @@ class BuildLineage(ui.Reactive):
 class LineageScreen(Screen[None, Any, RedstoneSquid]):
     """Move one generation at a time, keeping source credits with each design."""
 
+    build: Build
+    relatives: tuple[PublicBuildSummary, ...]
+    _: KW_ONLY
+    initially_confirmed: bool
+    may_confirm: bool
+
     policy = ResponseSpec(audience="personal", timeout=600, max_messages=2)
     confirmed: bool = ui.state(False)
 
-    def __init__(
-        self, build: Build, relatives: tuple[PublicBuildSummary, ...], *, confirmed: bool, may_confirm: bool
-    ) -> None:
-        self.build = build
-        self.relatives = relatives
-        self.confirmed = confirmed
-        self.may_confirm = may_confirm
+    @override
+    def setup(self) -> None:
+        self.confirmed = self.initially_confirmed
 
     @router.route("/builds/{build_id}/lineage")
     @classmethod
@@ -85,7 +88,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         return cls(
             build,
             tuple(relatives),
-            confirmed=editor is not None and await editor.lineage_confirmed(build_id, build.revision),
+            initially_confirmed=editor is not None and await editor.lineage_confirmed(build_id, build.revision),
             may_confirm=editor is not None and actor.linked_account_id in build.credited_creator_account_ids,
         )
 

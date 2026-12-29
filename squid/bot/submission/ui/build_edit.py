@@ -21,6 +21,7 @@ proposals instead.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import KW_ONLY
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -313,6 +314,20 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     or the timeout does.
     """
 
+    loaded: Build
+    """The build as it was when the editor opened."""
+    client: RedstoneSquid
+    _: KW_ONLY
+    authorize: Callable[[], Awaitable[bool]]
+    actor: Callable[[], Awaitable[Actor]]
+    render_build: CardRenderer
+    refresh_posts: Callable[[int], Awaitable[None]]
+    changes: Topic | None = None
+    unsaved: StagedAnswers | None = None
+    staged_edits: StagedBuildEdits | None = None
+    session_id: UUID | None = None
+    can_reclassify: bool = False
+
     policy = ResponseSpec(timeout=900, live_updates=True, session=SessionSpec("build-edit"), max_messages=2)
 
     _base_revision: int = ui.state(0)
@@ -328,52 +343,33 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     """What came back from an earlier editor; shown until the next staged change."""
     _restored_revision: int = ui.state(0)
 
-    def __init__(
-        self,
-        build: Build,
-        client: RedstoneSquid,
-        workspace: BuildEditWorkspace,
-        *,
-        authorize: Callable[[], Awaitable[bool]],
-        actor: Callable[[], Awaitable[Actor]],
-        render_build: CardRenderer,
-        refresh_posts: Callable[[int], Awaitable[None]],
-        changes: Topic | None = None,
-        unsaved: StagedAnswers | None = None,
-        staged_edits: StagedBuildEdits | None = None,
-        session_id: UUID | None = None,
-        can_reclassify: bool = False,
-    ) -> None:
+    @override
+    def setup(self) -> None:
         # ORM identity columns may still be None before flush.
-        if build.id is None:  # pyright: ignore[reportUnnecessaryComparison]
+        if self.loaded.id is None:  # pyright: ignore[reportUnnecessaryComparison]
             message = "only saved builds can be edited"
             raise ValueError(message)
-        self._seed: Build | None = build
-        self._changes = changes
-        self._build_id: int = build.id
-        self._base_revision = build.revision
-        super().__init__(workspace)
-        self._authorize = authorize
-        self.controller = EditController(client, actor, self._refresh_saved)
-        self._render_build = render_build
-        self._refresh_posts = refresh_posts
-        self.restored = workspace.restore(unsaved or {})
-        self._restored_revision = workspace.revision
+        self._seed: Build | None = self.loaded
+        self._build_id: int = self.loaded.id
+        self._base_revision = self.loaded.revision
+        super().setup()
+        self.controller = EditController(self.client, self.actor, self._refresh_saved)
+        unsaved = self.unsaved or {}
+        self.restored = self.workspace.restore(unsaved)
+        self._restored_revision = self.workspace.revision
         self._keeper = (
             None
-            if staged_edits is None
-            else self.own(StagedEditKeeper(workspace, staged_edits, self._build_id, unsaved or {}))
+            if self.staged_edits is None
+            else self.own(StagedEditKeeper(self.workspace, self.staged_edits, self._build_id, unsaved))
         )
-        self.session_id = session_id
-        self._can_reclassify = can_reclassify
         self.card = LiveCard(self._draw_card)
         self.impact = RecordImpact(self._record_preview, self.open_tool, authorize=self._may_event)
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> Build:
         """Load the edited build and keep its card current with the build topic."""
-        if self._changes is not None:
-            self._changes.watch()
+        if self.changes is not None:
+            self.changes.watch()
         seed, self._seed = self._seed, None
         if seed is not None:
             return seed
@@ -391,7 +387,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
 
     async def may_edit(self) -> bool:
         """Recheck whether the actor may currently edit this build."""
-        return await self._authorize()
+        return await self.authorize()
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
@@ -524,7 +520,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                 available=has_changes and not self.conflict,
             ),
             # A kind change saves a new revision, which would strand staged answers.
-            self._can_reclassify
+            self.can_reclassify
             and not self.confirming
             and ui.action(
                 tr(t"build-editor-change-kind = Change kind"),
@@ -596,7 +592,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             preview.tags = list(ResolvedTags.of_answers(self.workspace.staged, definitions).assignments)
         if staged.compatibility != self.build.compatibility:
             preview.project_releases()
-        return self._render_build(preview)
+        return self.render_build(preview)
 
     async def _review(self, event: ui.ActionEventView) -> None:
         if not await self._may_event(event):
@@ -660,7 +656,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             self._seed = current
         else:
             self.projection.replace(current)
-        await self._refresh_posts(self._build_id)
+        await self.refresh_posts(self._build_id)
 
     async def _reload(self, event: ui.ActionEventView) -> None:
         await self.projection.reload()

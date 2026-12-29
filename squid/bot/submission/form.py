@@ -49,11 +49,10 @@ BUILD_KINDS: dict[BuildCategoryLiteral, Text] = {
 
 
 class VariationScreen(Screen[None, Any, RedstoneSquid]):
+    build: Build
+
     policy = ResponseSpec(audience="personal", timeout=600)
     created: bool = ui.state(False)
-
-    def __init__(self, build: Build) -> None:
-        self.build = build
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
@@ -122,16 +121,11 @@ async def start_variation(request: AppRequest, build_id: int) -> VariationScreen
 class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
     """Ask what a new build is, then open its draft with the options already given to the command."""
 
+    open_form: Callable[[AppRequest, BuildCategoryLiteral], Awaitable[SubmissionForm]]
+    kinds: Sequence[BuildCategoryLiteral]
+
     policy = ResponseSpec(audience="personal", timeout=600)
     opened: bool = ui.state(False)
-
-    def __init__(
-        self,
-        open_form: Callable[[AppRequest, BuildCategoryLiteral], Awaitable[SubmissionForm]],
-        kinds: Sequence[BuildCategoryLiteral],
-    ) -> None:
-        self._open_form = open_form
-        self.kinds = kinds
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
@@ -144,7 +138,7 @@ class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     async def _choose(self, kind: BuildCategoryLiteral, event: ui.PressEvent[AppRequest]) -> None:
-        form = await self._open_form(event.context, kind)
+        form = await self.open_form(event.context, kind)
         self.opened = isinstance(form, DraftEditorScreen)
         await event.context.respond(form, audience="personal")
 

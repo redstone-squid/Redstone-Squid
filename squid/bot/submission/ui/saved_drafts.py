@@ -1,6 +1,7 @@
 """List retained submission drafts and inferred build candidates."""
 
 from collections.abc import Callable
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Self, override
 
@@ -39,22 +40,19 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     Asking for help with a draft is a step with its own Back.
     """
 
+    account_id: int
+    _: KW_ONLY
+    inbox: bool
+    draft_pages: tuple[PageListing[StoredDraft], Page[StoredDraft]]
+    """The listing and its first page. A list without items gets no tab."""
+    run_pages: tuple[PageListing[RunListing], Page[RunListing]]
     helping: StoredDraft | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self,
-        account_id: int,
-        *,
-        inbox: bool,
-        drafts: tuple[PageListing[StoredDraft], Page[StoredDraft]],
-        runs: tuple[PageListing[RunListing], Page[RunListing]],
-    ) -> None:
-        """Each list is its listing and its first page. Only lists with items get a tab."""
-        self.account_id = account_id
-        self.inbox = inbox
+    @override
+    def setup(self) -> None:
         self.navigation = widgets.Navigation()
-        draft_listing, first_drafts = drafts
-        run_listing, first_runs = runs
+        draft_listing, first_drafts = self.draft_pages
+        run_listing, first_runs = self.run_pages
         pagination = ui.pages.auto(size=_PAGE_SIZE)
         self.drafts = widgets.BrowseSession[StoredDraft](
             PageSource(draft_listing),
@@ -108,8 +106,8 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
         screen = cls(
             actor.require_account_id(),
             inbox=inbox,
-            drafts=(draft_page, first_drafts.return_value),
-            runs=(run_page, first_runs.return_value),
+            draft_pages=(draft_page, first_drafts.return_value),
+            run_pages=(run_page, first_runs.return_value),
         )
         if screen.tabs is None:
             raise ScreenUnavailable(screen._empty(request.mention))

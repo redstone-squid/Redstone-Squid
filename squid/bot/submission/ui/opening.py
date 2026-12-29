@@ -86,9 +86,9 @@ async def prepare_build_editor(
     keeps_edits = session is None and opener_actor.linked_account_id is not None and scope is not EditAccess.NONE
     staged_edits = opener.staged_build_edits if keeps_edits else None
     prepared = BuildEditScreen(
+        workspace,
         build,
         client,
-        workspace,
         authorize=authorize,
         actor=actor,
         render_build=render_build,

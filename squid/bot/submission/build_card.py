@@ -8,6 +8,7 @@ own destination selection and wrap the card with their controls or message paylo
 import logging
 import mimetypes
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import KW_ONLY
 from functools import partial
 from itertools import batched
 from typing import TYPE_CHECKING, Self, override
@@ -177,24 +178,23 @@ class BuildCard(ui.Component[ComponentsV2Target, Request]):
     Until they load, or if loading them fails, it shows the card without them.
     """
 
-    def __init__(
-        self,
-        build: Build,
-        media_previews: MediaPreviewClient,
-        *,
-        schematic_summaries: BuildSchematicSummaryProvider | None = None,
-        published_media: PublishedBuildMedia | None = None,
-        web_url: str | None = None,
-    ) -> None:
-        self.build = build
-        text_only = build_card(build, web_url=web_url)
+    build: Build
+    media_previews: MediaPreviewClient
+    _: KW_ONLY
+    schematic_summaries: BuildSchematicSummaryProvider | None = None
+    published_media: PublishedBuildMedia | None = None
+    web_url: str | None = None
+
+    @override
+    def setup(self) -> None:
+        text_only = build_card(self.build, web_url=self.web_url)
         resolved = partial(
             render_build_card,
-            build,
-            media_previews,
-            schematic_summaries=schematic_summaries,
-            published_media=published_media,
-            web_url=web_url,
+            self.build,
+            self.media_previews,
+            schematic_summaries=self.schematic_summaries,
+            published_media=self.published_media,
+            web_url=self.web_url,
         )
         self._card = ui.ErrorBoundary(ui.Suspense.load(resolved, text_only), lambda _: text_only)
 

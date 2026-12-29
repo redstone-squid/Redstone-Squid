@@ -28,12 +28,11 @@ from squid_ui.ext.discord import (
 class DraftEditorsScreen(Screen[None]):
     """A private message listing who can edit the draft, where the owner invites and removes editors."""
 
+    workspace: DraftWorkspace
+
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     names: Mapping[int, TextLike] = ui.state({})
     left: bool = ui.state(False)
-
-    def __init__(self, workspace: DraftWorkspace) -> None:
-        self.workspace = workspace
 
     async def load_names(self) -> None:
         """Name each account by its Discord mention, or by another identity's display name."""

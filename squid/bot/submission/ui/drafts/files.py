@@ -43,12 +43,14 @@ MAX_FILES_PER_UPLOAD = 4
 class FilesEditorScreen(Screen[None]):
     """A private message for the draft's files and how its schematic is shared."""
 
+    workspace: DraftWorkspace
+
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     selected_file: UUID | None = ui.state(None)
 
-    def __init__(self, workspace: DraftWorkspace) -> None:
-        self.workspace = workspace
-        self.install(partial(DraftSchematics, workspace))
+    @override
+    def setup(self) -> None:
+        self.install(partial(DraftSchematics, self.workspace))
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:

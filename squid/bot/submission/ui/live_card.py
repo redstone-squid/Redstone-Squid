@@ -16,8 +16,7 @@ class LiveCard(ui.Component[ComponentsV2Target, AppRequest]):
     The previous card stays up while the next one is drawn, or if drawing it fails.
     """
 
-    def __init__(self, draw: Callable[[], Awaitable[ScreenNode]]) -> None:
-        self.draw = draw
+    draw: Callable[[], Awaitable[ScreenNode]]
 
     @ui.resource
     async def card(self) -> ScreenNode:

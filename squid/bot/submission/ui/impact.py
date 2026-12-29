@@ -1,6 +1,7 @@
 """Private, read-only record previews for build previews and reviews."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, override
 from uuid import UUID
@@ -26,19 +27,13 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
     Review cards instead link to their saved subject with `review_action`.
     """
 
+    load: Callable[[], Awaitable[RecordPreview]]
+    open_tool: Callable[[PressEvent, ImpactScreen], Awaitable[None]]
+    _: KW_ONLY
+    authorize: Callable[[PressEvent], Awaitable[bool]] | None = None
+
     label = tr(t"record-impact-action = Check record impact")
     LINES = 5
-
-    def __init__(
-        self,
-        load: Callable[[], Awaitable[RecordPreview]],
-        open_tool: Callable[[PressEvent, ImpactScreen], Awaitable[None]],
-        *,
-        authorize: Callable[[PressEvent], Awaitable[bool]] | None = None,
-    ) -> None:
-        self.load = load
-        self.open_tool = open_tool
-        self.authorize = authorize
 
     @ui.resource
     async def comparison(self) -> BuildRecords:
@@ -79,10 +74,9 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
 class ImpactScreen(Screen[None, Any, Any]):
     """Recompute while the associated draft or staged answers change."""
 
-    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, max_messages=2)
+    load: Callable[[], Awaitable[RecordPreview]]
 
-    def __init__(self, load: Callable[[], Awaitable[RecordPreview]]) -> None:
-        self.load = load
+    policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, max_messages=2)
 
     @ui.resource
     async def comparison(self) -> BuildRecords:

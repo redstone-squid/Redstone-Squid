@@ -131,11 +131,10 @@ def review_lines(ws: AnswerWorkspace, expansion: DoorParameterization) -> list[T
 class ExpansionScreen(Screen[None]):
     """Edit the expansion answer one layer at a time; every change saves at once."""
 
+    workspace: AnswerWorkspace
+
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=SessionSpec("expansion"))
     variant: int = ui.state(0)
-
-    def __init__(self, workspace: AnswerWorkspace) -> None:
-        self.workspace = workspace
 
     @property
     def expansion(self) -> DoorParameterization | None:

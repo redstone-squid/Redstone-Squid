@@ -151,7 +151,7 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
             retained = await application.submission_inference.get(run_id)
         except NotFoundError, AuthorizationError:
             return None
-        return None if retained.completed else InferenceCandidatesScreen(run_id, (), completed=False)
+        return None if retained.completed else InferenceCandidatesScreen(run_id, (), finished=False)
 
     async def propose_recalculation(
         self,

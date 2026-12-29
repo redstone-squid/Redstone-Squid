@@ -242,13 +242,12 @@ class SectionEditorScreen(Screen[None]):
     this message.
     """
 
+    workspace: AnswerWorkspace
+    section_id: str
+
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     picker_queries: Mapping[str, str] = ui.state({})
     form = ui.ref()
-
-    def __init__(self, workspace: AnswerWorkspace, section_id: str) -> None:
-        self.workspace = workspace
-        self.section_id = section_id
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:

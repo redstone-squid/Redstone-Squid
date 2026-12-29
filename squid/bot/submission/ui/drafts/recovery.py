@@ -90,13 +90,15 @@ def help_frame(name: str, draft_id: UUID, *actions: ui.semantic.Action) -> Scree
 class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
     """Offer recovery without loading the form or its attachments."""
 
+    draft_id: UUID
+    draft: StoredDraft | None
+    account_id: int
+
     policy = ResponseSpec(audience="personal")
     mode: Literal["retry", "help", "done"] = ui.state("retry")
 
-    def __init__(self, draft_id: UUID, draft: StoredDraft | None, account_id: int) -> None:
-        self.draft_id = draft_id
-        self.draft = draft
-        self.account_id = account_id
+    @override
+    def setup(self) -> None:
         self.deletion = DraftDeletion(self._deleted)
 
     @classmethod

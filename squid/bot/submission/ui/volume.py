@@ -13,12 +13,14 @@ if TYPE_CHECKING:
 
 
 class VolumeScreen(Screen[None]):
+    workspace: AnswerWorkspace
+
     policy = ResponseSpec(audience="personal", timeout=600)
     readings: Mapping[str, str] = ui.state({})
 
-    def __init__(self, workspace: AnswerWorkspace) -> None:
-        self.workspace = workspace
-        self.revision = workspace.revision
+    @override
+    def setup(self) -> None:
+        self.revision = self.workspace.revision
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:

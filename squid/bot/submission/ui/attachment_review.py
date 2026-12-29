@@ -61,13 +61,12 @@ async def original_preview(item: AttachmentFailureInfo, *, limit: int) -> ui.ass
 
 
 class AttachmentReview(Screen[None]):
+    request: AppRequest
+
     policy = ResponseSpec(audience="personal", timeout=900)
     build: Build | None = ui.state(None, opaque=True)
     preview: ui.assets.Asset | None = ui.state(None, opaque=True)
     index: int = ui.state(0)
-
-    def __init__(self, request: AppRequest) -> None:
-        self.request = request
 
     @classmethod
     async def open(cls, request: AppRequest, build_id: int) -> Self:

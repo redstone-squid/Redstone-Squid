@@ -61,9 +61,9 @@ class BuildEditor(BuildService):
             builds=self, edits=self.runner, record_previews=records or unconfigured(RecordPreviews)
         )
         self.screen = BuildEditScreen(
+            edit_workspace(build, showcase_only=showcase_only),
             build,
             FakeClient.serving(services),
-            edit_workspace(build, showcase_only=showcase_only),
             actor=build_edit_actor,
             authorize=AsyncCallRecorder(result=True),
             render_build=build_card,

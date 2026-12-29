@@ -24,11 +24,10 @@ from squid_ui.ext.discord import (
 class DraftCategoryScreen(Screen[None]):
     """A private message for moving the draft to another category, which names the answers that would go."""
 
+    workspace: DraftWorkspace
+
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     chosen: str | None = ui.state(None)
-
-    def __init__(self, workspace: DraftWorkspace) -> None:
-        self.workspace = workspace
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:

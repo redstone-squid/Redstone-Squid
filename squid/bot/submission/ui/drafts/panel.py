@@ -86,13 +86,15 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         max_messages=2,
     )
 
-    def __init__(self, workspace: DraftWorkspace) -> None:
-        self.session_id: UUID | None = None
-        super().__init__(workspace)
+    session_id: UUID | None = ui.state(None)
+
+    @override
+    def setup(self) -> None:
+        super().setup()
         self.contribute(draft.checks, self._date_checks)
         self.contribute(draft.checks, self._door_checks)
-        self.install(partial(DraftSchematics, workspace))
-        self.fill = self.own(SchematicFill(workspace))
+        self.install(partial(DraftSchematics, self.workspace))
+        self.fill = self.own(SchematicFill(self.workspace))
         self.card = LiveCard(self._draw_card)
         self.impact = RecordImpact(self._record_preview, self.open_tool)
 
