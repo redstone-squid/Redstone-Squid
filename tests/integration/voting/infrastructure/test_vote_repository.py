@@ -303,11 +303,10 @@ async def test_cast_vote_replaces_then_toggles_the_same_choice(
     removed = await cast_ballot(repository, session_id, 7, "deny", "👎", 1.0)
 
     assert inserted is not None
-    assert (inserted.previous_weight, inserted.current_weight) == (None, 1.0)
+    assert inserted.session.votes == {Voter.account(7): 1.0}
     assert replaced is not None
-    assert (replaced.previous_weight, replaced.current_weight) == (1.0, 1.0)
+    assert replaced.session.votes == {Voter.account(7): -1.0}
     assert removed is not None
-    assert (removed.previous_weight, removed.current_weight) == (1.0, None)
     assert removed.session.votes == {}
 
 

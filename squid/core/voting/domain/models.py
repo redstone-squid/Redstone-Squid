@@ -663,9 +663,7 @@ class StoredVoteMutation:
     """Result of the repository's atomic vote mutation."""
 
     session: VoteSessionSnapshot
-    previous_weight: float | None
-    current_weight: float | None
-    just_closed: bool
+    just_closed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -678,8 +676,6 @@ class CastVoteResult:
 
     session: VoteSessionSnapshot | None
     rejection: VoteRejection | None = None
-    previous_weight: float | None = None
-    current_weight: float | None = None
     just_closed: bool = False
 
     @property

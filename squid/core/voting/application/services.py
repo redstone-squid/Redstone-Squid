@@ -497,12 +497,7 @@ class VoteService:
             latest = await self.get_session(vote_session_id)
             rejection = VoteRejection.CLOSED if latest is not None else VoteRejection.NOT_FOUND
             return CastVoteResult(session=latest, rejection=rejection)
-        return CastVoteResult(
-            session=mutation.session,
-            previous_weight=mutation.previous_weight,
-            current_weight=mutation.current_weight,
-            just_closed=mutation.just_closed,
-        )
+        return CastVoteResult(mutation.session, just_closed=mutation.just_closed)
 
     async def void_ballots(self, voter: Voter, guild_id: int) -> tuple[VoteSessionSnapshot, ...]:
         """Void a voter's ballots in the open sessions `guild_id` weighs, after it bans them.

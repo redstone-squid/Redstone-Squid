@@ -603,8 +603,7 @@ class PostgresVoteRepository:
 
         `option` must be one of the session's options. `guild_id` and `emoji` record the
         card and alias the ballot was cast with, if any. Selecting the stored option
-        again removes the ballot unless `toggle` is false. Returned weights are
-        positive magnitudes; threshold scoring supplies the option's sign.
+        again removes the ballot unless `toggle` is false.
         """
         session = self._active_session()
         row = await self._lock_session_row(session, vote_session_id)
@@ -624,11 +623,9 @@ class PostgresVoteRepository:
         if guild_id is not None:
             await ensure_server_settings(session, (guild_id,))
         previous = await self._ballot(session, row.id, voter)
-        previous_weight = previous.weight if previous is not None else None
         # Aliases of the same option toggle the same ballot: ✅ after 👍 still means "approve".
         if toggle and previous is not None and previous.option_identifier == option.id:
             await session.delete(previous)
-            current_weight = None
             event = {"change": BallotChange.CLEAR, "guild_id": guild_id, "emoji": emoji}
         else:
             values = {"option_identifier": option.id, "guild_id": guild_id, "emoji": emoji, "weight": weight}
@@ -647,12 +644,11 @@ class PostgresVoteRepository:
             else:
                 for name, value in values.items():
                     setattr(previous, name, value)
-            current_weight = weight
             event = {"change": BallotChange.CAST, **values}
         await session.flush()
         await session.execute(insert(VoteBallotEvent).values(vote_session_id=row.id, **_voter_columns(voter), **event))
         just_closed = await self._close_at_threshold(session, row)
-        return StoredVoteMutation(await self._to_snapshot(session, row), previous_weight, current_weight, just_closed)
+        return StoredVoteMutation(await self._to_snapshot(session, row), just_closed)
 
     async def clear_vote(
         self, vote_session_id: int, voter: Voter, *, change: BallotChange = BallotChange.CLEAR
@@ -667,7 +663,6 @@ class PostgresVoteRepository:
         if row is None or row.status is not VoteStatus.OPEN:
             return None
         previous = await self._ballot(session, row.id, voter)
-        previous_weight = None if previous is None else previous.weight
         if previous is not None:
             await session.delete(previous)
             await session.flush()
@@ -675,7 +670,7 @@ class PostgresVoteRepository:
                 insert(VoteBallotEvent).values(vote_session_id=row.id, **_voter_columns(voter), change=change)
             )
         just_closed = await self._close_at_threshold(session, row)
-        return StoredVoteMutation(await self._to_snapshot(session, row), previous_weight, None, just_closed)
+        return StoredVoteMutation(await self._to_snapshot(session, row), just_closed)
 
     @staticmethod
     async def _ballot(session: AsyncSession, vote_session_id: int, voter: Voter) -> Vote | None:
@@ -756,12 +751,7 @@ class PostgresVoteRepository:
         row.closed_at = Instant.now().round("microsecond", mode="floor")
         row.result = result
         row.decided_by_staff = decided_by_staff
-        return StoredVoteMutation(
-            session=await self._to_snapshot(session, row),
-            previous_weight=None,
-            current_weight=None,
-            just_closed=True,
-        )
+        return StoredVoteMutation(await self._to_snapshot(session, row), just_closed=True)
 
     @staticmethod
     async def _close_at_threshold(session: AsyncSession, row: VoteSession) -> bool:

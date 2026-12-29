@@ -330,7 +330,7 @@ async def test_each_kind_of_vote_checks_its_own_permission_in_the_weighing_guild
 ) -> None:
     initial = snapshot(kind=kind)
     repository = FakeVoteRepository(initial)
-    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    repository.mutation = StoredVoteMutation(initial)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository, grants=() if grant is None else (grant,)),
@@ -357,16 +357,11 @@ async def test_initial_build_vote_creation_uses_idempotent_repository_operation(
     assert repository.build_create_calls == [(7, Thresholds(3, -3), 42, changes, DEFAULT_VOTE_MENU)]
 
 
-@pytest.mark.parametrize(("emoji", "expected_weight"), [("👍", 1.0), ("👎", -1.0)])
-async def test_cast_vote_applies_choice(emoji: str, expected_weight: float) -> None:
+@pytest.mark.parametrize("emoji", ["👍", "👎"])
+async def test_cast_vote_applies_choice(emoji: str) -> None:
     initial = snapshot()
     repository = FakeVoteRepository(initial)
-    repository.mutation = StoredVoteMutation(
-        session=initial,
-        previous_weight=None,
-        current_weight=expected_weight,
-        just_closed=False,
-    )
+    repository.mutation = StoredVoteMutation(initial)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
@@ -384,7 +379,7 @@ async def test_cast_vote_applies_choice(emoji: str, expected_weight: float) -> N
             guild_id=10,
             option_id=option_id,
             emoji=emoji,
-            desired_weight=abs(expected_weight),
+            desired_weight=1.0,
         )
     ]
 
@@ -406,7 +401,7 @@ async def test_a_review_refuses_votes_on_your_own_proposal(
     initial = build_snapshot(kind=kind, author_account_id=author, target=target)
     repository = FakeVoteRepository(initial)
     repository.maintainers = maintainers
-    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    repository.mutation = StoredVoteMutation(initial)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
@@ -491,8 +486,6 @@ async def test_closing_a_poll_requires_the_creator_or_the_close_any_capability()
     repository = FakeVoteRepository(poll)
     repository.mutation = StoredVoteMutation(
         session=replace(poll, status=VoteStatus.CLOSED, result=VoteSessionResult.CANCELLED),
-        previous_weight=None,
-        current_weight=None,
         just_closed=True,
     )
     service = partial(VoteService, uow_factory=lambda: VoteUnitOfWork(repository))
@@ -514,7 +507,7 @@ async def test_a_web_ballot_selects_the_option_and_weighs_the_voters_current_rol
     repository = FakeVoteRepository(initial)
     repository.role_weights = {(OWNER_GUILD_ID, VoteKind.BUILD): [RoleWeight(OWNER_GUILD_ID, VoteKind.BUILD, 5, 3.0)]}
     members = Mock(voter_member=AsyncMock(return_value=GuildMember(70, frozenset({5}))))
-    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    repository.mutation = StoredVoteMutation(initial)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
@@ -536,7 +529,7 @@ async def test_someone_outside_the_owner_guild_votes_unless_it_bans_them(
 ) -> None:
     initial = shared_snapshot()
     repository = FakeVoteRepository(initial)
-    repository.mutation = StoredVoteMutation(initial, None, 1.0, just_closed=False)
+    repository.mutation = StoredVoteMutation(initial)
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
@@ -556,7 +549,7 @@ async def test_a_ban_voids_ballots_only_in_the_sessions_that_guild_weighs(guild_
     )
     initial = replace(shared_snapshot(), selections=selections, votes={Voter.account(7): 4.0})
     repository = FakeVoteRepository(initial)
-    repository.mutation = StoredVoteMutation(replace(initial, selections=(), votes={}), 4.0, None, just_closed=False)
+    repository.mutation = StoredVoteMutation(replace(initial, selections=(), votes={}))
     service = VoteService(
         build_owner_guild_id=OWNER_GUILD_ID,
         uow_factory=lambda: VoteUnitOfWork(repository),
