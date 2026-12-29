@@ -15,7 +15,7 @@ from squid.bot.cases_cog import discuss_submission
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node, truncate_display_text
-from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
+from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.poll_display import poll_options
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
@@ -166,7 +166,7 @@ async def _choose(
         await _refuse(request, result.rejection or VoteRejection.NOT_FOUND)
         return None
     await request.client.refresh_posts("vote_session", str(snapshot.id))
-    return result.session, find_ballot(result.session, actor)[1]
+    return result.session, result.session.ballot_of(actor)
 
 
 @votes.route("/mine")
@@ -181,7 +181,7 @@ async def my_vote(request: AppRequest) -> None:
     if not snapshot.is_open:
         await _refuse(request, VoteRejection.CLOSED)
         return
-    await request.respond(_ballot_view(snapshot, find_ballot(snapshot, actor)[1]), audience="personal")
+    await request.respond(_ballot_view(snapshot, snapshot.ballot_of(actor)), audience="personal")
 
 
 def _ballot_view(
@@ -238,12 +238,8 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
     if snapshot is None:
         await _refuse(request, VoteRejection.NOT_FOUND)
         return
-    voter = await _voter(request)
-    if voter is None:
-        return
-    actor, ballot = find_ballot(snapshot, voter)
-    if not ballot:
-        await request.replace(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")))
+    actor = await _voter(request)
+    if actor is None:
         return
     result = await bot.application_for(actor).votes.clear_vote(snapshot.id)
     if result.rejection is not None:

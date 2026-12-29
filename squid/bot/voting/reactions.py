@@ -24,7 +24,7 @@ from squid.bot.reactions import (
     reaction_handler,
 )
 from squid.bot.ui import render_payload, text_node
-from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
+from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.members import ReactingMembers
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import UserActor
@@ -151,8 +151,7 @@ class VoteReactionHandler:
         )
         actor = await resolve_actor(self.bot, member, account_id=account_id)
         if not (recovering or snapshot.is_anonymous or snapshot.multiple_choice):
-            _, ballot = find_ballot(snapshot, actor)
-            for previous in ballot:
+            for previous in snapshot.ballot_of(actor):
                 if previous.option_id != option.id and previous.emoji is not None:
                     await self._remove_reaction(message, previous.emoji, member)
         try:
@@ -259,7 +258,6 @@ class VoteReactionHandler:
     ) -> tuple[CastVoteResult, bool]:
         """Make the stored ballot match whether this reaction is present.
 
-        A withdrawal toggles off the stored option, as the voter the ballot is stored under.
         The actor is a member of the guild the reaction was made in, which decides the alias.
         """
         if actor.guild_id is None:
@@ -267,11 +265,10 @@ class VoteReactionHandler:
         option = snapshot.menu.option_for_emoji(emoji, actor.guild_id)
         if option is None:
             return CastVoteResult(snapshot, VoteRejection.INVALID_OPTION), False
-        owner, ballot = find_ballot(snapshot, actor)
-        already_selected = any(current.option_id == option.id for current in ballot)
+        already_selected = any(current.option_id == option.id for current in snapshot.ballot_of(actor))
         if selected is already_selected:
             return CastVoteResult(snapshot), False
-        votes = self.bot.application_for(actor if selected else owner).votes
+        votes = self.bot.application_for(actor).votes
         return await votes.cast_vote(snapshot.id, option.id, emoji=emoji, toggle=not selected), True
 
     async def _restore_reactions(self, message_id: int) -> None:

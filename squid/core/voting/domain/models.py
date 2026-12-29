@@ -652,6 +652,16 @@ class VoteSessionSnapshot:
         """Return the options on the voter's ballot, or nothing if they have not voted."""
         return tuple(selection for selection in self.selections if selection.voter == voter)
 
+    def ballot_of(self, actor: UserActor) -> tuple[VoteSelection, ...]:
+        """Return the actor's ballot, including one cast under their Discord ID before they had an account.
+
+        Changing the ballot moves it to the account.
+        """
+        ballot = self.selections_for(Voter.of(actor))
+        if ballot or actor.discord_user_id is None:
+            return ballot
+        return self.selections_for(Voter.discord(actor.discord_user_id))
+
     @property
     def turnout(self) -> int:
         """How many people have voted."""
