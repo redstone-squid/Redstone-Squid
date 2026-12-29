@@ -114,22 +114,18 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
         if self._show_details is not None and not self._show_details():
             return ()
-        nodes = list(self._schematic_nodes())
-        if self._schematic_result is not None:
-            nodes.append(ui.note(self._schematic_result))
-        if self._asset is not None and self._asset.media_type.startswith("image/"):
-            nodes.append(ui.media(self._asset))
-        elif self._asset is not None:
-            nodes.append(
-                ui.download(
-                    self._asset,
-                    label=tr(t"bot-submission-build-browse-download-result = Download result"),
-                )
-            )
-        if self._conversion_version is not None:
-            label = self._conversion_version.label
-            nodes.append(ui.note(tr(t"schematic-convert-selected = Conversion release: {label}")))
-        return nodes
+        asset = self._asset
+        is_image = asset is not None and asset.media_type.startswith("image/")
+        label = self._conversion_version.label if self._conversion_version is not None else None
+        return (
+            *self._schematic_nodes(),
+            self._schematic_result is not None and ui.note(self._schematic_result),
+            asset is not None and is_image and ui.media(asset),
+            asset is not None
+            and not is_image
+            and ui.download(asset, label=tr(t"bot-submission-build-browse-download-result = Download result")),
+            label is not None and ui.note(tr(t"schematic-convert-selected = Conversion release: {label}")),
+        )
 
     def _schematic_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
         schematics = self._client.current_application().schematics

@@ -29,7 +29,7 @@ from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.follows import follow_control
-from squid.bot.routes import AppNode, AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.build_card import BuildCard, CardRenderer
 from squid.bot.submission.ui.lineage import BuildLineage
 from squid.bot.ui import tr, truncate_display_text
@@ -266,23 +266,19 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         review = ui.use(self.review)
         if review.decision is not None:
             return (view.card, review.decision)
-        nodes: list[AppNode] = [view.card]
-        if view.build.credits:
-            nodes.append(credit_choices(view.build.credits, view.owners))
-        actions = self._actions(build.main_row, view)
-        more: list[ui.semantic.ActionGroup[AppRequest]] = []
-        if view.approved:
-            more = [ui.action_group(*self._actions((point,), view)) for point in build.more]
-        else:
-            actions.extend(self._actions(build.more, view))
-        if actions or any(group.controls for group in more):
-            nodes.append(ui.actions(*actions, more=more, overflow=ui.semantic.ControlOverflow.WRAP))
-        # Approving or rejecting is the card's only reversible edit, so Undo appears after one.
+        # Only an approved build gets a menu. Others show every action as a button.
+        actions = self._actions(build.main_row if view.approved else (*build.main_row, *build.more), view)
+        more = [ui.action_group(*self._actions((point,), view)) for point in build.more] if view.approved else []
         edits = review.edits
-        if edits.undoable or edits.redoable or edits.refresh_failed:
-            nodes.extend(edits.controls())
-        nodes.extend(content for section in ui.use(build.sections) if (content := section(view)) is not None)
-        return nodes
+        return (
+            view.card,
+            bool(view.build.credits) and credit_choices(view.build.credits, view.owners),
+            (bool(actions) or any(group.controls for group in more))
+            and ui.actions(*actions, more=more, overflow=ui.semantic.ControlOverflow.WRAP),
+            # Approving or rejecting is the card's only reversible edit, so Undo appears after one.
+            *(edits.controls() if edits.undoable or edits.redoable or edits.refresh_failed else ()),
+            *(section(view) for section in ui.use(build.sections)),
+        )
 
     @staticmethod
     def _actions(points: Sequence[ui.ExtensionPoint[build.ActionGroup]], view: build.View) -> list[build.Action]:
@@ -693,31 +689,28 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     def render(self) -> tuple[AppNode, ...]:
         return (self._views,)
 
-    def _layout(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> tuple[AppNode, ...]:
+    def _layout(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> AppContent:
         return (self._workspace_controls(views), *views.content)
 
-    def _view_content(self) -> tuple[AppNode, ...]:
+    def _view_content(self) -> AppContent:
         if self._mode == "tools" and self._record_tools is not None:
             # A build opened from Record tools replaces them until its Back returns there.
             return (self._selected or self._record_tools,)
-        nodes = self._find_nodes()
-        if self._show_search_help:
-            nodes.append(self._help_panels[self._search_scope])
-            nodes.append(
-                ui.actions(
-                    ui.action(tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help),
-                    overflow="menu",
-                )
-            )
-        if self._selected is not None:
-            nodes.append(self._selected)
-        elif self._applied is not None:
-            nodes.append(self._applied.browser)
-        elif self._results is not None:
-            nodes.append(self._results)
-        else:
-            nodes.append(self._record_browser or self._browser)
-        return tuple(nodes)
+        applied = self._applied
+        return (
+            *self._find_nodes(),
+            self._show_search_help and self._help_panels[self._search_scope],
+            self._show_search_help
+            and ui.actions(
+                ui.action(tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help),
+                overflow="menu",
+            ),
+            self._selected
+            or (applied.browser if applied is not None else None)
+            or self._results
+            or self._record_browser
+            or self._browser,
+        )
 
     @property
     def _record_browser(self) -> widgets.Browser[PublicRecordSummary, ComponentsV2Target, AppRequest] | None:
@@ -796,36 +789,37 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         if not await self._select(build_id):
             await event.notice(tr(t"build-id-not-visible = No visible build has that ID."))
 
-    def _find_nodes(self) -> list[AppNode]:
-        nodes: list[AppNode] = []
+    def _find_nodes(self) -> AppContent:
         listed = [saved for saved in self._saved_filters.values() if saved.filter.listing == self._search_scope]
-        if listed and self._selected is None:
-            applied = self._applied
-            nodes.append(
-                ui.choices(
-                    *(ui.choice(saved.name, key=saved.id) for saved in listed),
-                    selection=() if applied is None else (applied.saved.id,),
-                    placeholder=tr(t"catalogue-saved-filters = Saved filters"),
-                    on_change=self._choose_saved_filter,
+        applied = self._applied
+        return (
+            bool(listed)
+            and self._selected is None
+            and ui.choices(
+                *(ui.choice(saved.name, key=saved.id) for saved in listed),
+                selection=() if applied is None else (applied.saved.id,),
+                placeholder=tr(t"catalogue-saved-filters = Saved filters"),
+                on_change=self._choose_saved_filter,
+            ),
+            # An applied saved filter replaces the search, so its controls would change nothing here.
+            *(self._search_nodes() if applied is None else (self._applied_filter(applied),)),
+        )
+
+    def _applied_filter(self, applied: _AppliedFilter) -> AppNode:
+        return ui.cluster(
+            ui.paragraph(applied.saved.name),
+            ui.action_row(
+                ui.action(
+                    tr(t"catalogue-saved-filter-clear = Clear filter"),
+                    self._clear_saved_filter,
                 )
-            )
-        if self._applied is not None:
-            # The saved filter replaces the search, so its controls would change nothing here.
-            nodes.append(
-                ui.cluster(
-                    ui.paragraph(self._applied.saved.name),
-                    ui.action_row(
-                        ui.action(
-                            tr(t"catalogue-saved-filter-clear = Clear filter"),
-                            self._clear_saved_filter,
-                        )
-                    ),
-                ).unbreakable()
-            )
-            return nodes
+            ),
+        ).unbreakable()
+
+    def _search_nodes(self) -> AppContent:
         query = _query_summary(self._search.query, records=self._mode == "records", creators=self._search.creators)
         sort = self._search_fields.sort_label(self._search.sort)
-        nodes.append(
+        return (
             ui.cluster(
                 ui.paragraph(
                     query
@@ -841,58 +835,48 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                         tone=ui.Tone.SUCCESS if self._guided is not None else ui.Tone.NEUTRAL,
                     )
                 ),
-            ).unbreakable()
+            ).unbreakable(),
+            self._guided,
+            self._mode == "records" and self._category_controls(),
+            self._mode == "records" and self._version_controls(),
         )
-        if self._guided is not None:
-            nodes.append(self._guided)
-        if self._mode == "records":
-            titles = self._search.query.record_titles
-            nodes.extend(
-                (
-                    ui.actions(
-                        *(
-                            # Buttons rather than toggles: a toggle labels itself "Smallest: Off".
-                            ui.action(
-                                label,
-                                partial(self._toggle_record_category, category),
-                                tone=ui.Tone.SUCCESS if titles and category in titles else ui.Tone.NEUTRAL,
-                                available=titles is not None,
-                            )
-                            for category, label in (
-                                (criterion, RECORD_CRITERIA[criterion])
-                                for criterion in (
-                                    RecordCriterion.SMALLEST,
-                                    RecordCriterion.FASTEST,
-                                    RecordCriterion.FIRST,
-                                )
-                            )
-                        ),
-                        ui.action(
-                            tr(t"record-browser-all = All criteria"),
-                            partial(self._toggle_record_category, None),
-                            tone=ui.Tone.SUCCESS if titles == frozenset() else ui.Tone.NEUTRAL,
-                            available=titles is not None,
-                        ),
-                        overflow=ui.semantic.ControlOverflow.WRAP,
-                    ),
+
+    def _category_controls(self) -> AppNode:
+        titles = self._search.query.record_titles
+        return ui.actions(
+            *(
+                # Buttons rather than toggles: a toggle labels itself "Smallest: Off".
+                ui.action(
+                    RECORD_CRITERIA[criterion],
+                    partial(self._toggle_record_category, criterion),
+                    tone=ui.Tone.SUCCESS if titles and criterion in titles else ui.Tone.NEUTRAL,
+                    available=titles is not None,
                 )
-            )
-            versions = self._search.query.record_versions
-            nodes.append(
-                ui.actions(
-                    *(
-                        ui.action(
-                            label,
-                            partial(self._select_record_version, version),
-                            tone=ui.Tone.SUCCESS if versions and version in versions else ui.Tone.NEUTRAL,
-                            available=versions is not None,
-                        )
-                        for version, label in VERSION_SCOPES.items()
-                    ),
-                    overflow=ui.semantic.ControlOverflow.WRAP,
+                for criterion in (RecordCriterion.SMALLEST, RecordCriterion.FASTEST, RecordCriterion.FIRST)
+            ),
+            ui.action(
+                tr(t"record-browser-all = All criteria"),
+                partial(self._toggle_record_category, None),
+                tone=ui.Tone.SUCCESS if titles == frozenset() else ui.Tone.NEUTRAL,
+                available=titles is not None,
+            ),
+            overflow=ui.semantic.ControlOverflow.WRAP,
+        )
+
+    def _version_controls(self) -> AppNode:
+        versions = self._search.query.record_versions
+        return ui.actions(
+            *(
+                ui.action(
+                    label,
+                    partial(self._select_record_version, version),
+                    tone=ui.Tone.SUCCESS if versions and version in versions else ui.Tone.NEUTRAL,
+                    available=versions is not None,
                 )
-            )
-        return nodes
+                for version, label in VERSION_SCOPES.items()
+            ),
+            overflow=ui.semantic.ControlOverflow.WRAP,
+        )
 
     async def _choose_saved_filter(self, event: ChoiceEvent[RedstoneSquid, UUID]) -> None:
         await self._apply_saved_filter(self._saved_filters[event.selected[0]])

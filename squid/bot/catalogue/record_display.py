@@ -87,24 +87,25 @@ class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
             title=ui.heading(self.render_line(self.heading.first_line)),
         )
 
-    def _holder_controls(self) -> list[AppNode]:
-        if not self.holders:
-            return [ui.note(tr(t"record-browse-no-holders = No build holds this record yet."))]
-
-        nodes: list[AppNode] = []
-        if len(self.holders) > 1 and self.criterion is not RecordCriterion.FRONTIER:
-            nodes.append(ui.note(tr(t"search-grouped-tied-holders = Builds sharing this record")))
-        actions = [
-            ui.action(
-                tr(t"record-browse-open-holder = Open build #{build_id!s}"),
-                partial(self.open_build, build_id),
-            )
-            for build_id in self.holders
-            if build_id != self.current_holder
-        ]
-        if actions:
-            nodes.append(ui.actions(*actions, overflow="menu"))
-        return nodes
+    def _holder_controls(self) -> AppContent:
+        others = [build_id for build_id in self.holders if build_id != self.current_holder]
+        return (
+            not self.holders and ui.note(tr(t"record-browse-no-holders = No build holds this record yet.")),
+            len(self.holders) > 1
+            and self.criterion is not RecordCriterion.FRONTIER
+            and ui.note(tr(t"search-grouped-tied-holders = Builds sharing this record")),
+            bool(others)
+            and ui.actions(
+                *(
+                    ui.action(
+                        tr(t"record-browse-open-holder = Open build #{build_id!s}"),
+                        partial(self.open_build, build_id),
+                    )
+                    for build_id in others
+                ),
+                overflow="menu",
+            ),
+        )
 
 
 def _comparison_rule(criterion: RecordCriterion) -> ui.TextLike:

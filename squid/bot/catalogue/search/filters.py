@@ -16,7 +16,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.labels import filter_label
 from squid.bot.lookup import suggestion_picker
-from squid.bot.routes import AppNode, AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.core.search.application.fields import FieldRegistry
 from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser
@@ -138,24 +138,22 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         await self._apply_expression(replace_clause(expression, path, replacement))
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
-        nodes: list[AppNode] = [self._controls()]
+    def render(self) -> AppContent:
         root = self.search.query.parsed.expression
-        if isinstance(root, BooleanExpression | NotExpression):
-            nodes.append(ui.paragraph(self.search.query.parsed.normalized))
-        if self.search.filters:
-            nodes.append(
-                ui.paginated(
-                    *(self._clause_row(filter_id).unbreakable() for filter_id in self.search.filters),
-                    title="",
-                    page_size=_CLAUSES_PER_PAGE,
-                    ref=self.filters,
-                )
-            )
-        nodes.extend(self._filter_panel())
-        if self.sort_picker is not None:
-            nodes.extend((ui.heading(tr(t"guided-search-sort = Sort by")), self.sort_picker))
-        return tuple(nodes)
+        return (
+            self._controls(),
+            isinstance(root, BooleanExpression | NotExpression) and ui.paragraph(self.search.query.parsed.normalized),
+            bool(self.search.filters)
+            and ui.paginated(
+                *(self._clause_row(filter_id).unbreakable() for filter_id in self.search.filters),
+                title="",
+                page_size=_CLAUSES_PER_PAGE,
+                ref=self.filters,
+            ),
+            *self._filter_panel(),
+            self.sort_picker is not None and ui.heading(tr(t"guided-search-sort = Sort by")),
+            self.sort_picker,
+        )
 
     def _controls(self) -> AppNode:
         return ui.actions(
@@ -246,18 +244,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             else:
                 assert isinstance(parent, BooleanExpression)
                 parent = parent.operands[step]
-        switch = []
-        if path and isinstance(parent, BooleanExpression):
-            replacement = parent.switched_selection(path[-1])
-            if replacement is not None:
-                switch.append(
-                    ui.action(
-                        tr(t"guided-search-use-all = Match all of these values")
-                        if parent.operator is BooleanOperator.OR
-                        else tr(t"guided-search-use-any = Match any of these values"),
-                        partial(self._switch_selection, path[:-1], replacement),
-                    )
-                )
+        replacement = parent.switched_selection(path[-1]) if path and isinstance(parent, BooleanExpression) else None
         return ui.actions(
             ui.form_trigger(
                 filter_label(item, self.search.creators),
@@ -268,7 +255,14 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                 tr(t"guided-search-remove-clause = Remove"),
                 partial(self._remove, filter_id),
             ),
-            *switch,
+            isinstance(parent, BooleanExpression)
+            and replacement is not None
+            and ui.action(
+                tr(t"guided-search-use-all = Match all of these values")
+                if parent.operator is BooleanOperator.OR
+                else tr(t"guided-search-use-any = Match any of these values"),
+                partial(self._switch_selection, path[:-1], replacement),
+            ),
             key=filter_id,
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
@@ -312,41 +306,35 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         label = field.display_name
         value = existing.value if existing is not None else None
         default = FieldRegistry.written(existing) if existing is not None else ""
-        fields: list[ui.forms.FormField[Any, Any]] = []
         choices = field.choices(self.scope)
+        entry: ui.forms.FormField[Any, Any]
         if choices and (not default or default in choices):
-            fields.append(
-                ui.forms.ChoiceField(
-                    key="value",
-                    label=label,
-                    default=default or None,
-                    options=tuple(
-                        ui.forms.ChoiceOption(item, item.replace("_", " ").capitalize(), item) for item in choices
-                    ),
-                )
+            entry = ui.forms.ChoiceField(
+                key="value",
+                label=label,
+                default=default or None,
+                options=tuple(
+                    ui.forms.ChoiceOption(item, item.replace("_", " ").capitalize(), item) for item in choices
+                ),
             )
         elif field.value_type is FieldType.BOOLEAN:
-            fields.append(ui.forms.BoolField(key="value", label=label, default=value is True))
+            entry = ui.forms.BoolField(key="value", label=label, default=value is True)
         else:
-            fields.append(
-                ui.forms.TextField(
-                    key="value",
-                    label=label,
-                    default=default,
-                    maximum=200,
-                    placeholder=tr(t"guided-search-range-placeholder = 5, <=5, >=3 or 3..7")
-                    if field.supports_range
-                    else None,
-                )
+            entry = ui.forms.TextField(
+                key="value",
+                label=label,
+                default=default,
+                maximum=200,
+                placeholder=tr(t"guided-search-range-placeholder = 5, <=5, >=3 or 3..7")
+                if field.supports_range
+                else None,
             )
-        fields.append(
-            ui.forms.BoolField(
-                key="negated",
-                label=tr(t"guided-search-negated = Exclude matches"),
-                default=negated,
-            )
+        exclude = ui.forms.BoolField(
+            key="negated",
+            label=tr(t"guided-search-negated = Exclude matches"),
+            default=negated,
         )
-        return ui.forms.FormSpec[AppRequest](label, tuple(fields))
+        return ui.forms.FormSpec[AppRequest](label, (entry, exclude))
 
     def _presence_form(self, field: FieldDefinition, *, is_set: bool = True) -> ui.forms.FormSpec[AppRequest]:
         return ui.forms.FormSpec[AppRequest](

@@ -91,14 +91,7 @@ def record_browser(
     scope = filters.version or filters.version_scope
 
     def detail(record: PublicRecordSummary) -> AppNode:
-        details: list[AppNode] = []
-        if record.metrics or record.holders:
-            details.append(ui.paragraph(Text.join("\n", record_result_line(record))).truncate())
-        if record.changed_at is not None:
-            changed_at = timestamp_text(record.changed_at, style="R")
-            details.append(ui.note(md_tr(t"record-browse-changed = Changed {changed_at}")))
-        if record.refresh_pending:
-            details.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
+        changed_at = timestamp_text(record.changed_at, style="R") if record.changed_at is not None else None
         return RecordResults(
             record.catalogue_name.formal,
             record.criterion,
@@ -107,7 +100,11 @@ def record_browser(
             build_kind=record.build_kind,
             release=record.release.name(record.edition) if record.release else None,
             details=(
-                *details,
+                bool(record.metrics or record.holders)
+                and ui.paragraph(Text.join("\n", record_result_line(record))).truncate(),
+                changed_at is not None and ui.note(md_tr(t"record-browse-changed = Changed {changed_at}")),
+                record.refresh_pending
+                and ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")),
                 ui.actions(
                     history_action(record.record_id, record.release),
                     follow_control(

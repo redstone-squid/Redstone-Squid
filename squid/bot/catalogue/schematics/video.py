@@ -55,8 +55,8 @@ class VideoEditor(Screen[VideoRenderRequest]):
         )
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
+        return (
             ui.heading(tr(t"video-editor-title = Video recipe")),
             ui.note(f"{self.seconds}s · {self.orbit:g}°"),
             ui.form_trigger(
@@ -85,31 +85,15 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 ),
                 on_submit=self._settings,
             ),
-        ]
-        activations: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
-        for activation, item in sorted(self.interactions.items(), key=lambda entry: entry[1].tick):
-            tick = item.tick
-            position = (
-                tr(t"video-automatic-input = Automatic input")
-                if item.position is None
-                else " ".join(map(str, item.position))
-            )
-            activations.append(
-                ui.stack(
-                    ui.paragraph(tr(t"video-activation-position = Tick {tick}: {position}")),
-                    ui.actions(
-                        ui.action(
-                            tr(t"video-remove-activation = Remove activation"),
-                            partial(self._remove, activation),
-                        ),
-                        overflow="menu",
-                    ),
-                    key=activation,
-                ).unbreakable()
-            )
-        if activations:
-            nodes.append(ui.paginated(*activations, title="", ref=self.activations))
-        nodes.append(
+            bool(self.interactions)
+            and ui.paginated(
+                *(
+                    self._activation(activation, item)
+                    for activation, item in sorted(self.interactions.items(), key=lambda entry: entry[1].tick)
+                ),
+                title="",
+                ref=self.activations,
+            ),
             ui.form_trigger(
                 tr(t"video-add-activation = Add activation"),
                 ui.forms.FormSpec[Request](
@@ -136,21 +120,35 @@ class VideoEditor(Screen[VideoRenderRequest]):
                     ),
                 ),
                 on_submit=self._add,
-            )
-        )
-        if self.candidates is not None:
-            nodes.append(
-                ui.note(tr(t"video-select-detected = Choose a detected input below to replace automatic activations."))
-            )
-            nodes.append(self.candidates)
-        nodes.append(
+            ),
+            self.candidates is not None
+            and ui.note(tr(t"video-select-detected = Choose a detected input below to replace automatic activations.")),
+            self.candidates,
             ui.actions(
                 ui.action(tr(t"video-render = Render video"), self._apply),
                 ui.action(tr(t"video-cancel = Cancel"), self._cancel),
                 overflow="menu",
-            )
+            ),
         )
-        return tuple(nodes)
+
+    def _activation(self, activation: str, item: VideoInteraction) -> ui.LayoutNode[ComponentsV2Target, Request]:
+        tick = item.tick
+        position = (
+            tr(t"video-automatic-input = Automatic input")
+            if item.position is None
+            else " ".join(map(str, item.position))
+        )
+        return ui.stack(
+            ui.paragraph(tr(t"video-activation-position = Tick {tick}: {position}")),
+            ui.actions(
+                ui.action(
+                    tr(t"video-remove-activation = Remove activation"),
+                    partial(self._remove, activation),
+                ),
+                overflow="menu",
+            ),
+            key=activation,
+        ).unbreakable()
 
     def _input_detail(self, position: VideoPosition) -> ui.LayoutNode[ComponentsV2Target, Request]:
         return ui.actions(

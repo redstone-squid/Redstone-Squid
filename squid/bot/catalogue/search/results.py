@@ -422,10 +422,6 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
             and self._open_holder is not None
             and (not hit.build_id or len(hit.holder_build_ids) > 1)
         ):
-            details: list[AppNode] = [ui.paragraph(line) for line in _holder_lines(hit)]
-            details.append(ui.action_row(history_action(hit.record_id, hit.release)))
-            if hit.matched_holder_id is not None and hit.metrics:
-                details.insert(0, ui.paragraph(_detail_text(hit)).truncate())
             return RecordResults(
                 hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
@@ -433,7 +429,13 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
                 self._open_holder,
                 release=hit.release.name(hit.edition) if hit.release else None,
                 render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
-                details=details,
+                details=(
+                    hit.matched_holder_id is not None
+                    and bool(hit.metrics)
+                    and ui.paragraph(_detail_text(hit)).truncate(),
+                    *(ui.paragraph(line) for line in _holder_lines(hit)),
+                    ui.action_row(history_action(hit.record_id, hit.release)),
+                ),
             )
         if self._build_detail is None and isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
             # The nested browser owns its state; reading it while constructing the

@@ -9,7 +9,7 @@ from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_reference
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildCategory, BuildStatus
@@ -209,7 +209,7 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @override
-    def render(self) -> tuple[_Node, ...]:
+    def render(self) -> AppContent:
         title = build_reference(self.build).resolve()
         catalogue = self.build.release_catalogue
         works = ", ".join(map(str, self.build.version_ranges))
@@ -228,34 +228,21 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
         ]
         if fails:
             lines.append(tr(t"build-versions-fails = Does not work in: {fails}"))
-        nodes: list[_Node] = [
+        return (
             ui.heading(tr(t"build-versions-heading = Versions of {title}")),
             ui.paragraph(Text.join("\n", lines)),
-        ]
-        if self.notice is not None:
-            nodes.append(ui.status(self.notice))
-        if self.deciding is not None:
-            selected = next((result for result in self.pending if result.version == self.deciding), None)
-            if selected is not None:
-                nodes.append(ui.paragraph(_tally(selected)))
-            nodes.append(self._decision(self.deciding))
-            return tuple(nodes)
-        if self.pending:
-            tallies = ui.bullets(
-                *(ui.bullet(_tally(result), key=result.version) for result in self.pending),
-            )
-            nodes.append(
-                ui.section(
-                    ui.choices(
-                        *(ui.choice(result.version, key=result.version) for result in self.pending),
-                        on_change=self._choose,
-                        placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
-                    ).windowed(tallies)
-                    if self.may_decide
-                    else tallies,
-                    title=ui.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
-                )
-            )
+            self.notice is not None and ui.status(self.notice),
+            *(self._deciding(self.deciding) if self.deciding is not None else self._results()),
+        )
+
+    def _deciding(self, version: str) -> AppContent:
+        selected = next((result for result in self.pending if result.version == version), None)
+        return (selected is not None and ui.paragraph(_tally(selected)), self._decision(version))
+
+    def _results(self) -> AppContent:
+        tallies = ui.bullets(
+            *(ui.bullet(_tally(result), key=result.version) for result in self.pending),
+        )
         result = ui.forms.FormSpec(
             tr(t"build-versions-add-title = Add a result"),
             (
@@ -275,7 +262,18 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
                 ),
             ),
         )
-        nodes.append(
+        return (
+            bool(self.pending)
+            and ui.section(
+                ui.choices(
+                    *(ui.choice(result.version, key=result.version) for result in self.pending),
+                    on_change=self._choose,
+                    placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
+                ).windowed(tallies)
+                if self.may_decide
+                else tallies,
+                title=ui.heading(tr(t"build-versions-waiting = Waiting for confirmation")),
+            ),
             ui.actions(
                 ui.form_trigger(
                     tr(t"build-versions-add = Add a result"),
@@ -284,9 +282,8 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 overflow="wrap",
-            )
+            ),
         )
-        return tuple(nodes)
 
     def _decision(self, version: str) -> _Node:
         def decide(*, compatible: bool | None) -> ui.semantic.Action:

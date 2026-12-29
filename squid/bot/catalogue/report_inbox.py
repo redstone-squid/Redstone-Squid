@@ -13,7 +13,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_reference
 from squid.bot.frame import ScreenFrame
-from squid.bot.routes import AppRequest, AppRoutes
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
@@ -28,11 +28,9 @@ from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid_i18n import Text, md_tr, timestamp_text, tree
 from squid_ui.content.text import mention
 from squid_ui.ext.discord import ResponseSpec, Screen
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
-type _Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 # Keep the case overview short. Longer notes and larger groups have a separate reader.
 _SHOWN_REPORTS = 4
@@ -125,41 +123,35 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         if (case := self.case) is None:
             return ScreenFrame(title=heading, body=ui.paragraph(tr(t"report-inbox-empty = No reports are waiting.")))
         group, build, record = case.group, case.build, case.record
-        nodes: list[_Node] = []
         if build is not None:
-            title = build_reference(build, formal=True).resolve()
-            nodes.append(ui.heading(tr(t"report-inbox-build = {title}"), level=3))
-            nodes.append(ui.paragraph(_summary(group)))
+            summary = _build_summary(group, build)
         else:
             assert record is not None
-            nodes += _record_summary(group, record)
+            summary = _record_summary(group, record)
         if self.reading_reports:
-            nodes.append(
-                ui.bullets(
-                    *(line for report in group.reports for line in self._full_report(report)),
-                    key=f"reports-{group.kind}-{group.build_id or group.record_id}",
-                )
+            reports = ui.bullets(
+                *(line for report in group.reports for line in self._full_report(report)),
+                key=f"reports-{group.kind}-{group.build_id or group.record_id}",
             )
-            return ScreenFrame(title=heading, body=nodes)
+            return ScreenFrame(title=heading, body=(*summary, reports))
         shown = group.reports[:_SHOWN_REPORTS]
-        nodes.append(
+        hidden = len(group.reports) - _SHOWN_REPORTS
+        content = ui.stack(
+            *summary,
             ui.paragraph(
                 Text.join(
                     "\n",
                     [self._line(report, truncate_display_text(report.note or "", _NOTE_LENGTH)) for report in shown],
                 )
-            )
+            ),
+            hidden > 0 and ui.paragraph(tr(t"report-inbox-more = …and {hidden} more.")),
+            (hidden > 0 or any(len(report.note or "") > _NOTE_LENGTH for report in shown))
+            and ui.action_row(ui.action(tr(t"report-inbox-read-reports = Read full reports"), self._read_reports)),
+            self._decisions(group, build) if build is not None else self._record_decisions(record),
         )
-        if (hidden := len(group.reports) - _SHOWN_REPORTS) > 0:
-            nodes.append(ui.paragraph(tr(t"report-inbox-more = …and {hidden} more.")))
-        if hidden > 0 or any(len(report.note or "") > _NOTE_LENGTH for report in shown):
-            nodes.append(
-                ui.action_row(ui.action(tr(t"report-inbox-read-reports = Read full reports"), self._read_reports))
-            )
-        nodes.append(self._decisions(group, build) if build is not None else self._record_decisions(record))
-        return ScreenFrame(title=heading, body=(controls.paginated(ui.stack(*nodes)), *controls.feedback()))
+        return ScreenFrame(title=heading, body=(controls.paginated(content), *controls.feedback()))
 
-    def _decisions(self, group: ReportGroup, build: Build) -> _Node:
+    def _decisions(self, group: ReportGroup, build: Build) -> AppNode:
         assert build.id is not None
         resolves = REPORT_RESOLVE in self.grants
         take_down = ui.forms.FormSpec(
@@ -200,7 +192,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             overflow="wrap",
         )
 
-    def _record_decisions(self, record: PublicRecordDetail | None) -> _Node:
+    def _record_decisions(self, record: PublicRecordDetail | None) -> AppNode:
         assert record is not None
         resolves = REPORT_RESOLVE in self.grants
         return ui.actions(
@@ -276,21 +268,28 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         )
 
 
-def _record_summary(group: ReportGroup, record: PublicRecordDetail) -> list[_Node]:
+def _build_summary(group: ReportGroup, build: Build) -> AppContent:
+    title = build_reference(build, formal=True).resolve()
+    return (
+        ui.heading(tr(t"report-inbox-build = {title}"), level=3),
+        ui.paragraph(_summary(group)),
+    )
+
+
+def _record_summary(group: ReportGroup, record: PublicRecordDetail) -> AppContent:
     """The record's formal name, how often it was reported, and who holds it now, one holder per line."""
     formal = record.catalogue_name.formal
-    title = formal.first_line
-    nodes: list[_Node] = [ui.heading(tr(t"report-inbox-record = {title}"), level=3)]
-    if (subtitle := formal.second_line) is not None:
-        nodes.append(ui.paragraph(tr(t"report-inbox-record-subtitle = {subtitle}")))
-    nodes.append(ui.paragraph(_summary(group)))
-    if record.holder_builds:
-        lines = []
-        for build in record.holder_builds:
-            holder = build.catalogue_name.reference
-            lines.append(tr(t"report-inbox-holder = Held by {holder}"))
-        nodes.append(ui.paragraph(Text.join("\n", lines)).truncate())
-    return nodes
+    title, subtitle = formal.first_line, formal.second_line
+    holders = [build.catalogue_name.reference for build in record.holder_builds]
+    return (
+        ui.heading(tr(t"report-inbox-record = {title}"), level=3),
+        subtitle is not None and ui.paragraph(tr(t"report-inbox-record-subtitle = {subtitle}")),
+        ui.paragraph(_summary(group)),
+        bool(holders)
+        and ui.paragraph(
+            Text.join("\n", [tr(t"report-inbox-holder = Held by {holder}") for holder in holders])
+        ).truncate(),
+    )
 
 
 def _summary(group: ReportGroup) -> Text:
