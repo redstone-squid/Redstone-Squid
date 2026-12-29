@@ -2416,6 +2416,10 @@ command-starboard-help = Configure this server's starboards
 
 command-starboard-name = starboard
 
+command-stars-help = See this server's top starred messages, or a random one
+
+command-stars-name = stars
+
 command-submit-name = submit
 
 command-suggestion-help = Suggest improvements to the bot. Your message will be public.
@@ -5612,6 +5616,34 @@ starboard-use-every-channel = Use every channel
 starboard-votes = Votes
 
 starboard-weights-help = Someone with several of these roles uses the highest multiplier.
+
+stars-another = Another one
+
+stars-empty = No messages here yet. React to a good one to help it get here.
+
+stars-hidden-message = Message that can't be shown
+
+stars-no-boards = This server has no starboard you can read here.
+
+stars-nothing-to-draw = There are no messages to pick from yet.
+
+stars-open-post = Starboard post
+
+stars-period-all = All time
+
+stars-period-month = Past month
+
+stars-period-week = Past week
+
+stars-period-year = Past year
+
+stars-random = Random
+
+stars-random-title = Random starred message
+
+stars-title = Top starred messages
+
+stars-unavailable = I can't show this message here, but its starboard post is still up.
 
 submissions-application-forms-build-depth = Build depth
 

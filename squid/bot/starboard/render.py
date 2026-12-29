@@ -9,15 +9,24 @@ from squid.bot.message_preview import message_preview
 from squid.bot.ui import render_payload
 from squid.core.i18n import tr
 from squid.core.starboard.application import EntryState
+from squid.core.starboard.models import StarboardConfig
 from squid_i18n import NUMBER, Text, discord_markup, emoji_text, md, md_tr, mention
+from squid_ui.ext.discord import Request
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 def starboard_layout(
     state: EntryState, message: discord.Message, *, locale: str | None = None
 ) -> sd.messages.payload.MessagePayload:
-    """Render one source message as a semantic Components V2 card."""
-    config = state.config
-    entry = state.entry
+    """Render the post for one starboard entry."""
+    card = starred_message(state.config, message, score=state.entry.score, raw_count=state.entry.raw_count)
+    return render_payload([card], localization=localization_for(locale))
+
+
+def starred_message(
+    config: StarboardConfig, message: discord.Message, *, score: float, raw_count: int
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
+    """Show a source message with its score, in the board's style."""
     author_name = getattr(message.author, "display_name", message.author.name)
     avatar_url = message.author.display_avatar.url
     heading = md(t"**{author_name}**")
@@ -43,9 +52,9 @@ def starboard_layout(
         jump_url=message.jump_url if config.jump_to_message else None,
         jump_label=tr(t"bot-starboard-render-original-message = Original message"),
     )
-    footer: list[ui.TextLike] = [Text(t"{emoji_text(config.display_emoji)} {entry.score:g}")]
-    if entry.raw_count != entry.score:
-        count = entry.raw_count
+    footer: list[ui.TextLike] = [Text(t"{emoji_text(config.display_emoji)} {score:g}")]
+    if raw_count != score:
+        count = raw_count
         footer.append(
             tr(t"""
             starboard-post-reactions = {{ {NUMBER(count)} ->
@@ -55,7 +64,4 @@ def starboard_layout(
             """)
         )
     footer.append(mention(message.channel.id, kind="channel"))
-    return render_payload(
-        [ui.section(*preview, ui.note(Text.join(" · ", footer)), accent=config.colour)],
-        localization=localization_for(locale),
-    )
+    return ui.section(*preview, ui.note(Text.join(" · ", footer)), accent=config.colour)

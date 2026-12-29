@@ -8,12 +8,15 @@ import discord
 from discord import app_commands
 from whenever import Instant
 
+import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid.bot._types import GuildMessageable
 from squid.bot.reactions import ReactionClearEvent, ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
 from squid.bot.starboard.mirrors import mirrored_origin
 from squid.bot.starboard.screen import StarboardScreen
 from squid.bot.starboard.spec import StarboardExports, extension
+from squid.bot.starboard.stars import ReadableBoard, StarsScreen
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
 from squid.core.actors import Actor, UserActor
 from squid.core.errors import ValidationError
@@ -31,7 +34,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.posts.domain import StarboardEntryKey
 from squid.core.starboard.models import OriginMessage
-from squid_ui.ext.discord import Cog, Request
+from squid_ui.ext.discord import Cog, CommandResult, Request
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
@@ -281,6 +284,25 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 else tr(t"starboard-unknown-role = Deleted role")
             ),
         )
+
+    @sd.command(
+        name=to_locale_str(tr(t"command-stars-name = stars")),
+        description=to_locale_str(tr(t"command-stars-help = See this server's top starred messages, or a random one")),
+        defer="private",
+    )
+    @app_commands.guild_only()
+    async def stars(self, request: Request[Self, BotT]) -> CommandResult:
+        """Browse the starboards whose channels the caller can read."""
+        if request.guild is None or not isinstance(request.user, discord.Member):
+            return None
+        boards = await self.bot.current_application().starboards.list_for_guild(request.guild.id)
+        here = request.channel
+        readable = ReadableBoard.among(
+            boards, request.user, allow_nsfw=isinstance(here, GuildMessageable) and here.is_nsfw()
+        )
+        if not readable:
+            return ui.status(tr(t"stars-no-boards = This server has no starboard you can read here."))
+        return StarsScreen(self.bot, readable)
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

@@ -4,7 +4,10 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from whenever import Instant
+
 from squid.core.edits.domain import Revision
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.domain import StarboardDirection
@@ -38,6 +41,22 @@ class EntryState:
     entry: StarboardEntry
 
 
+@dataclass(frozen=True, slots=True)
+class StarredPost:
+    """A message a board currently shows, and where its starboard post is.
+
+    `channel_id` is the source message's channel. The post is in the board's own channel.
+    """
+
+    origin_message_id: int
+    channel_id: int
+    author_id: int
+    written_at: Instant
+    score: float
+    raw_count: int
+    post_message_id: int
+
+
 class StarboardRepository(Protocol):
     """Starboard reads and writes within the caller's unit-of-work transaction."""
 
@@ -64,6 +83,12 @@ class StarboardRepository(Protocol):
     async def mark_origins_deleted(self, origin_message_ids: Sequence[int]) -> Sequence[EntryKey]: ...
 
     async def entry_state(self, starboard_id: int, origin_message_id: int) -> EntryState | None: ...
+
+    async def top_posts(
+        self, starboard_id: int, *, since: Instant | None, selector: PageSelector, page_size: int
+    ) -> Page[StarredPost]: ...
+
+    async def random_post(self, starboard_id: int, *, since: Instant | None) -> StarredPost | None: ...
 
     async def referenced_channels(self, guild_id: int) -> frozenset[int]: ...
 

@@ -2,8 +2,9 @@
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import batched
+from typing import Any
 
-from sqlalchemy import Text, case, delete, func, insert, literal, select, union
+from sqlalchemy import Select, Text, case, cast, delete, func, insert, literal, select, union
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,9 +15,12 @@ from squid.core.edits.domain import EditTarget, Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.messages.infrastructure.repository import PostgresMessageRepository
 from squid.core.messages.models import Message
+from squid.core.pagination import Page, PageSelector
+from squid.core.persistence.paging import KeysetOrder
+from squid.core.posts.models import DiscordPost
 from squid.core.scores import round_score
 from squid.core.settings.infrastructure.repository import ensure_server_settings
-from squid.core.starboard.application.ports import EntryKey, EntryState, PendingVote
+from squid.core.starboard.application.ports import EntryKey, EntryState, PendingVote, StarredPost
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.models import (
     OriginMessage,
@@ -238,6 +242,20 @@ class PostgresStarboardRepository:
             return None
         config = await self._with_emojis(session, starboard_row)
         return EntryState(config, origin_row, entry_row)
+
+    async def top_posts(
+        self, starboard_id: int, *, since: Instant | None, selector: PageSelector, page_size: int
+    ) -> Page[StarredPost]:
+        order = KeysetOrder("score", StarboardEntry.score, StarboardEntry.origin_message_id, descending=True)
+        page = await order.page(
+            self._active_session(), _shown_posts(starboard_id, since), selector, page_size=page_size
+        )
+        return page.with_items(tuple(StarredPost(*row) for row in page.items))
+
+    async def random_post(self, starboard_id: int, *, since: Instant | None) -> StarredPost | None:
+        statement = _shown_posts(starboard_id, since).order_by(func.random()).limit(1)
+        row = (await self._active_session().execute(statement)).one_or_none()
+        return None if row is None else StarredPost(*row)
 
     async def referenced_channels(self, guild_id: int) -> frozenset[int]:
         session = self._active_session()
@@ -575,3 +593,36 @@ class PostgresStarboardRepository:
                     for position, item in enumerate(emojis)
                 ],
             )
+
+
+def _shown_posts(starboard_id: int, since: Instant | None) -> Select[*tuple[Any, ...]]:
+    """Select `StarredPost` rows for the messages with a live post in the board's current channel."""
+    key = func.concat(cast(StarboardEntry.starboard_id, Text), ":", cast(StarboardEntry.origin_message_id, Text))
+    statement = (
+        select(
+            StarboardEntry.origin_message_id,
+            Message.channel_id,
+            Message.author_id,
+            Message.created_at,
+            StarboardEntry.score,
+            StarboardEntry.raw_count,
+            DiscordPost.message_id,
+        )
+        .join(StarboardConfig, StarboardConfig.id == StarboardEntry.starboard_id)
+        .join(Message, Message.id == StarboardEntry.origin_message_id)
+        .join(
+            DiscordPost,
+            (DiscordPost.resource_kind == "starboard_entry")
+            & (DiscordPost.resource_key == key)
+            & (DiscordPost.channel_id == StarboardConfig.channel_id)
+            & DiscordPost.suppressed_at.is_(None),
+        )
+        .where(
+            StarboardEntry.starboard_id == starboard_id,
+            ~StarboardConfig.archived,
+            Message.deleted_at.is_(None),
+            Message.channel_id.is_not(None),
+            Message.created_at.is_not(None),
+        )
+    )
+    return statement if since is None else statement.where(Message.created_at >= since)

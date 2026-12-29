@@ -4,8 +4,11 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from itertools import batched
 
+from whenever import Instant
+
 from squid.core.actors import Actor, UserActor
 from squid.core.errors import AuthorizationError
+from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import STARBOARD_BOARD_RECOUNT
 from squid.core.reactions.application import RoleWeightPolicy
@@ -16,6 +19,7 @@ from squid.core.starboard.application.ports import (
     PendingVote,
     StarboardRepository,
     StarboardUnitOfWork,
+    StarredPost,
 )
 from squid.core.starboard.application.snapshots import StarboardSnapshot
 from squid.core.starboard.domain import evaluate_vote
@@ -194,6 +198,22 @@ class StarboardService:
         """Return one entry's config, origin and score, for rendering."""
         async with self._uow_factory() as uow:
             return await uow.starboards.entry_state(starboard_id, origin_message_id)
+
+    async def top_posts(
+        self, starboard_id: int, *, since: Instant | None = None, selector: PageSelector, page_size: int
+    ) -> Page[StarredPost]:
+        """Page through what a board shows, highest score first.
+
+        `since` leaves out messages written before it. Callers check that the reader can open
+        the board's channel.
+        """
+        async with self._uow_factory() as uow:
+            return await uow.starboards.top_posts(starboard_id, since=since, selector=selector, page_size=page_size)
+
+    async def random_post(self, starboard_id: int, *, since: Instant | None = None) -> StarredPost | None:
+        """Pick one of the messages `top_posts` would list."""
+        async with self._uow_factory() as uow:
+            return await uow.starboards.random_post(starboard_id, since=since)
 
     async def referenced_channels(self, guild_id: int) -> frozenset[int]:
         """Return the guild's channels that enabled boards post to or read from.

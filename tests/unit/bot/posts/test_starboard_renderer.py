@@ -7,14 +7,15 @@ import pytest
 
 from squid.bot.app import MessageLookup
 from squid.bot.posts.renderer import KeptPost
-from squid.bot.posts.starboard_renderer import StarboardEntryRenderer, _hidden_from_readers, _unsafe_nsfw
+from squid.bot.posts.starboard_renderer import StarboardEntryRenderer
+from squid.bot.starboard.visibility import hidden_from_readers, unsafe_nsfw
 
 
 @pytest.mark.parametrize("destination_nsfw", [False, True])
 def test_mature_posts_only_reach_mature_channels(destination_nsfw: bool) -> None:
     source = Mock(spec=discord.TextChannel, is_nsfw=Mock(return_value=True))
     destination = Mock(spec=discord.TextChannel, is_nsfw=Mock(return_value=destination_nsfw))
-    assert _unsafe_nsfw(source, destination) is not destination_nsfw
+    assert unsafe_nsfw(source, destination) is not destination_nsfw
 
 
 @pytest.mark.parametrize(
@@ -37,7 +38,7 @@ def test_a_board_shows_private_messages_only_to_their_readers_or_when_chosen(
             permissions_for=lambda role: Mock(view_channel=role in readers),
         )
 
-    assert _hidden_from_readers(channel(30, source_readers), channel(20, destination_readers), sources) is hidden
+    assert hidden_from_readers(channel(30, source_readers), channel(20, destination_readers), sources) is hidden
 
 
 @pytest.mark.parametrize(

@@ -12,6 +12,8 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import AnonymousActor, UserActor
 from squid.core.errors import InvalidStateError
 from squid.core.messages.models import Message
+from squid.core.pagination import FIRST_PAGE, PageSelector
+from squid.core.posts.application import PostService
 from squid.core.starboard.application import PendingVote, StarboardService
 from squid.core.starboard.models import OriginMessage
 from tests.support.database import TEST_WORKER
@@ -122,3 +124,50 @@ async def test_shared_deletion_survives_reactions_and_recounts(
         assert after.origin.has_image
         assert not after.origin.present
         await uow.commit()
+
+
+async def test_browsing_lists_what_the_board_shows_by_score(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    service = StarboardService(uow_factory=factory, actor=AnonymousActor())
+    posts = PostService(uow_factory=factory)
+    config = await create_starboard(factory, 10, 20, required=1.0)
+    now = Instant.now()
+    # Origin ID: (score, days old, where its post is, whether that post is still up).
+    entries = {
+        100: (2.0, 1, 20, True),
+        101: (5.0, 40, 20, True),
+        102: (9.0, 1, 20, False),
+        103: (8.0, 1, 21, True),
+        104: (7.0, 1, None, False),
+    }
+    for origin_id, (score, days, channel_id, live) in entries.items():
+        written_at = now.subtract(hours=24 * days)
+        message = Message(id=origin_id, guild_id=10, channel_id=30, author_id=40, created_at=written_at)
+        async with factory() as uow:
+            origin = OriginMessage(id=origin_id, author_is_bot=False, message=message)
+            await uow.starboards.record_votes(origin, 50, [PendingVote(config, "⭐", "up", score)])
+            await uow.commit()
+        if channel_id is None:
+            continue
+        async with migrated_session_factory.begin() as session:
+            session.add(Message(id=1000 + origin_id, guild_id=10, channel_id=channel_id, author_id=1))
+        await posts.record(
+            message_id=1000 + origin_id,
+            channel_id=channel_id,
+            resource_kind="starboard_entry",
+            resource_key=f"{config.id}:{origin_id}",
+            surface="starboard_entry",
+            applied_revision=1,
+        )
+        if not live:
+            await posts.suppress(1000 + origin_id)
+
+    first = await service.top_posts(config.id, selector=FIRST_PAGE, page_size=1)
+    assert (first.total, [(post.origin_message_id, post.post_message_id) for post in first.items]) == (2, [(101, 1101)])
+    assert first.next is not None
+    second = await service.top_posts(config.id, selector=PageSelector(cursor=first.next.cursor), page_size=1)
+    assert [post.origin_message_id for post in second.items] == [100]
+    drawn = await service.random_post(config.id, since=now.subtract(hours=24 * 7))
+    assert drawn == second.items[0]

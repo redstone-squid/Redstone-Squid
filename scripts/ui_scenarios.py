@@ -29,7 +29,7 @@ from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
 from tests.support.draft_editor import Intake, open_editor, setup
-from tests.support.starboard_screen import starboard_settings
+from tests.support.starboard_screen import starboard_settings, stars
 from tests.support.tag_library import tag_library
 
 
@@ -165,6 +165,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "Read only": lambda: starboard_settings(staff=False),
         "No starboards": lambda: starboard_settings(empty=True),
     },
+    "StarsScreen": {"One board": stars, "Two boards": lambda: stars(boards=2)},
     "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
     "review": {"Alice": reviewer_panel},
