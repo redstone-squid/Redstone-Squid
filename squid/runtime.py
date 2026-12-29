@@ -91,6 +91,7 @@ from squid.core.reports.application import CatalogueReports
 from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
+from squid.core.search.application.positions import CataloguePositions
 from squid.core.settings.application import SettingsService
 from squid.core.starboard.application import StarboardService
 from squid.core.submissions.application import (
@@ -206,6 +207,7 @@ class BotApplication:
     build_compatibility: BuildCompatibilityService
     favourites: FavouriteService
     saved_filters: SavedFilterService
+    catalogue_positions: CataloguePositions
     collections: CollectionService
     record_previews: RecordPreviews
     builds: BuildService

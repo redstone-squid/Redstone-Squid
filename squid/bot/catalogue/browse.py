@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -35,7 +35,7 @@ from squid.bot.submission.ui.lineage import BuildLineage
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.models import CataloguePreference
-from squid.core.actors import Actor
+from squid.core.actors import ActingContext, Actor
 from squid.core.builds.application import BuildListSort
 from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit, CreditRole
@@ -61,6 +61,7 @@ from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.completion import render_value
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY, FieldRegistry
 from squid.core.search.application.parser import QuerySyntaxError, SearchQueryParser, tag_filter
+from squid.core.search.application.positions import CataloguePosition
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import RecordQuery, SearchMode, SearchRequest, SearchResultAnchor, SearchScope, SearchSort
 from squid.core.search.domain.query import (
@@ -75,8 +76,9 @@ from squid.core.search.domain.query import (
 from squid.core.vocabulary import CREDIT_ROLES, RECORD_CRITERIA, VERSION_SCOPES
 from squid_i18n import Text, inline_code
 from squid_reactivity.topics import Topic, TopicBus
-from squid_ui.ext.discord import ChoiceEvent, OutsiderPress, ResponseSpec, Screen, SessionSpec
+from squid_ui.ext.discord import Cancelled, ChoiceEvent, Completed, OutsiderPress, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 type RefreshPosts = Callable[[int], Awaitable[None]]
 
@@ -340,6 +342,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
         }
         self._client = client
+        self._position_id = uuid4()
         self._views = widgets.Tabs[ComponentsV2Target, AppRequest](
             (
                 widgets.Tab("builds", tr(t"build-browse-all-builds = Builds"), self._view_content),
@@ -560,6 +563,94 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             raise ScreenUnavailable(tr(t"navigation-build-unavailable = That build is unavailable."))
         screen._initial_build = build
         return screen
+
+    @router.route("/catalogue/{position_id}")
+    @classmethod
+    async def open_position(cls, request: AppRequest, position_id: UUID) -> Self:
+        """Open the catalogue where an expired one was, or at its start once that is forgotten."""
+        position = await request.client.current_application().catalogue_positions.get(position_id)
+        if position is None:
+            return await cls.create(request)
+        screen = await cls.create(request, restore_preferences=False, initial_records=position.tab == "records")
+        await screen._restore_position(position)
+        return screen
+
+    @override
+    def resume_at(self) -> RouteRef:
+        position = self._position
+        if position == CataloguePosition():
+            return BuildBrowseScreen.open_index.bind()
+        if position.build_id is not None and position == CataloguePosition(build_id=position.build_id):
+            return BuildBrowseScreen.open_detail.bind(build_id=position.build_id)
+        return BuildBrowseScreen.open_position.bind(position_id=self._position_id)
+
+    @override
+    async def on_close(self, outcome: Completed[None] | Cancelled) -> None:
+        if self.expired and self.resume_at() == BuildBrowseScreen.open_position.bind(position_id=self._position_id):
+            # Nobody's invocation is active when a screen expires.
+            application = self._client.open(ActingContext.worker("discord.catalogue-positions"))
+            await application.catalogue_positions.save(self._position_id, self._position)
+
+    @property
+    def _listing(self) -> widgets.BrowseSession[Any] | None:
+        """The list this view shows, under any build opened over it."""
+        if self._mode == "tools":
+            return None
+        if self._applied is not None:
+            return self._applied.browser.session
+        if self._results is not None:
+            return self._results.listing
+        return (self._record_browser or self._browser).session
+
+    @property
+    def _position(self) -> CataloguePosition:
+        opened = self._selected.opened if self._selected is not None else None
+        build_id = opened.id if opened is not None else None
+        if (listing := self._listing) is None:
+            return CataloguePosition(tab="tools", build_id=build_id)
+        applied = self._applied
+        search = self._search if applied is None else CatalogueSearch(CatalogueQuery())
+        return CataloguePosition(
+            tab=self._mode,
+            query=search.query.text,
+            typed=search.query.source is not None,
+            sort=search.sort,
+            mode=search.mode,
+            saved_filter_id=applied.saved.id if applied is not None else None,
+            page=listing.page or 1,
+            page_size=listing.page_size if listing.page_size != CATALOGUE_PAGE_SIZE else None,
+            item=listing.focus,
+            build_id=build_id,
+        )
+
+    async def _restore_position(self, position: CataloguePosition) -> None:
+        """Return to a position as far as the reader and the catalogue still allow."""
+        if position.tab == "tools":
+            if self._record_tools is not None:
+                self._views.focus("tools")
+        elif (saved := self._saved_filters.get(str(position.saved_filter_id))) is not None:
+            await self._apply_saved_filter(saved)
+        elif position.query or position.sort:
+            self._search_fields = await self._client.current_application().search.fields()
+            self._search.mode = position.mode
+            try:
+                query = CatalogueQuery.from_text(self._search_parser, position.query, typed=position.typed)
+            except QuerySyntaxError:
+                # A field may have been retired since.
+                return
+            await self._run_search(query, position.sort)
+        if (listing := self._listing) is not None and position.saved_filter_id == (
+            self._applied.saved.id if self._applied is not None else None
+        ):
+            size = position.page_size or CATALOGUE_PAGE_SIZE
+            if position.page > 1 or size != listing.page_size:
+                listing.go_to_page(position.page, size=size)
+            if listing.operation is not None:
+                await listing.operation.resolve()
+            if position.item is not None:
+                listing.open(position.item)
+        if position.build_id is not None:
+            await self._select(position.build_id)
 
     @override
     async def answer_outsider(self, request: AppRequest, press: OutsiderPress) -> Self:
@@ -822,7 +913,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         return nodes
 
     async def _choose_saved_filter(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        saved = self._saved_filters[event.selected[0]]
+        await self._apply_saved_filter(self._saved_filters[event.selected[0]])
+
+    async def _apply_saved_filter(self, saved: SavedFilterDetail) -> None:
         self._selected = None
         self._guided = None
         self._show_search_help = False

@@ -70,6 +70,7 @@ from squid.core.schematics.infrastructure.render_jobs import PostgresSchematicRe
 from squid.core.schematics.infrastructure.repository import PostgresSchematicRepository
 from squid.core.search.infrastructure.embeddings import PostgresSearchEmbeddingQueue
 from squid.core.search.infrastructure.fields import PostgresFieldRegistryProvider
+from squid.core.search.infrastructure.positions import PostgresCataloguePositionRepository
 from squid.core.search.infrastructure.projection import PostgresSearchProjection
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
 from squid.core.settings.infrastructure.repository import PostgresSettingsRepository
@@ -187,6 +188,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def favourites(self) -> PostgresFavouriteRepository:
         return PostgresFavouriteRepository(self._active_session)
+
+    @cached_property
+    def catalogue_positions(self) -> PostgresCataloguePositionRepository:
+        return PostgresCataloguePositionRepository(self._active_session)
 
     @cached_property
     def saved_filters(self) -> PostgresSavedFilterRepository:

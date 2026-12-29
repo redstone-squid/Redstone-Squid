@@ -13,6 +13,7 @@ import squid_ui as ui
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen
 from squid.bot.catalogue.records import RecordsScreen
+from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.core.accounts.application import AccountService
 from squid.core.actors import UserActor
 from squid.core.builds.application import BuildListSort, BuildQueryService
@@ -22,7 +23,7 @@ from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.collections.listing_filters import BuildsFilter
 from squid.core.collections.saved_filters import SavedFilterDetail
-from squid.core.pagination import Page
+from squid.core.pagination import Page, PageAnchor
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_APPROVE,
     BUILD_SUBMISSION_CREATE,
@@ -37,8 +38,10 @@ from squid.core.records.domain.models import RecordRelease
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
+from squid.core.search.application.parser import SearchQueryParser
+from squid.core.search.application.positions import CataloguePositions
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit, SearchPage
-from squid.core.search.domain import BuildQuery, RecordQuery, SearchMode, SearchScope
+from squid.core.search.domain import BuildQuery, RecordQuery, SearchMode, SearchRequest, SearchScope
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.native_items import OverflowItem
@@ -95,6 +98,7 @@ def _screen(
     accounts: AccountService | None = None,
     search: SearchService | None = None,
     saved_filters: Sequence[SavedFilterDetail] = (),
+    positions: CataloguePositions | None = None,
 ) -> BuildBrowseScreen:
     build = Door(id=7, submission_status=status, submitter_account_id=submitter_account_id)
     build.credits = credits or []
@@ -131,6 +135,7 @@ def _screen(
             schematics=schematics,
             public_records=records,
             accounts=accounts or AsyncMock(spec=AccountService),
+            catalogue_positions=positions or AsyncMock(spec=CataloguePositions),
         )
     )
     return BuildBrowseScreen(
@@ -284,3 +289,42 @@ async def test_saved_filter_lists_what_the_website_lists_and_gives_the_search_ba
         await staged.press("clear-saved-filter")
         assert staged.is_visible("guided-search")
         staged.assert_within_limits()
+
+
+async def test_an_expired_search_reopens_at_the_same_page_and_build() -> None:
+    hits = tuple(BuildSearchHit(str(n), catalogue_name(f"Door {n}"), "approved", "A door") for n in range(1, 31))
+
+    async def search(request: SearchRequest, **_: object) -> SearchPage:
+        start, end = request.offset, request.offset + request.page_size
+        return SearchPage(
+            hits=hits[start:end],
+            total=len(hits),
+            next=PageAnchor(offset=end) if end < len(hits) else None,
+            prev=PageAnchor(offset=start - request.page_size) if start else None,
+            offset=start,
+        )
+
+    service = AsyncMock(spec=SearchService)
+    service.fields.return_value = DEFAULT_FIELD_REGISTRY
+    service.search.side_effect = search
+    positions = AsyncMock(spec=CataloguePositions)
+    screen = _screen(initial_id=None, search=service, positions=positions)
+    parser = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=SearchScope.BUILDS)
+    await screen._run_search(CatalogueQuery.from_text(parser, "Door"), "-title")
+    async with stage(screen) as staged:
+        await staged.press("search.next")
+        await staged.select("search.open", ["build:20"])
+        root = screen._screen_flow.root
+        assert root is not None
+        await root.handle_timeout()
+    assert screen.resume_at() == BuildBrowseScreen.open_position.bind(position_id=screen._position_id)
+    position_id, position = positions.save.await_args.args
+    assert position_id == screen._position_id
+
+    reopened = _screen(initial_id=None, search=service)
+    await reopened._restore_position(position)
+    assert reopened._position == position
+    async with stage(reopened) as staged:
+        assert "Build #7" in staged.texts()
+        await staged.press("search.back")
+        assert staged.has_text("Door 20")

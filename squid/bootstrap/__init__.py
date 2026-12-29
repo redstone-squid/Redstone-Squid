@@ -149,6 +149,7 @@ from squid.core.reports.application import CatalogueReports
 from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicJobService, SchematicRenderJobService, SchematicService
 from squid.core.search.application import SearchEmbeddingService, SearchService
+from squid.core.search.application.positions import CataloguePositions
 from squid.core.search.application.projection import refresh_search_index
 from squid.core.settings.application import SettingsService
 from squid.core.settings.application.discord import RuntimeDiscordReferences
@@ -967,6 +968,7 @@ def create_bot_applications(
         return BotApplication(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
             saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
+            catalogue_positions=CataloguePositions(services.uow_factory),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             record_previews=services.records.previews,
             impersonation=services.impersonation,

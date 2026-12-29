@@ -102,6 +102,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_versions.sql
 \ir public/TABLES/build_vote_sessions.sql
 \ir public/TABLES/case_staff_role_holders.sql
+\ir public/TABLES/catalogue_positions.sql
 \ir public/TABLES/catalogue_preferences.sql
 \ir public/TABLES/catalogue_reports.sql
 \ir public/SEQUENCES/catalogue_reports_id_seq.sql

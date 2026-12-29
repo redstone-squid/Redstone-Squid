@@ -469,6 +469,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         LineageScreen.open,
         BuildBrowseScreen.open_index,
         BuildBrowseScreen.open_detail,
+        BuildBrowseScreen.open_position,
         BuildBrowseScreen.open_creator_builds,
         BuildCreatorsScreen.open,
         BuildReportScreen.open,

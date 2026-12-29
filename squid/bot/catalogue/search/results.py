@@ -367,6 +367,10 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @property
+    def listing(self) -> widgets.BrowseSession[SearchHit]:
+        return self._browser.session
+
+    @property
     def focus(self) -> SearchResultAnchor | None:
         """Return the opened build or record."""
         hit = self._browser.opened

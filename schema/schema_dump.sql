@@ -3429,6 +3429,24 @@ COMMENT ON TABLE public.case_staff_role_holders IS 'A Discord user the bot gave 
 
 
 --
+-- Name: catalogue_positions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.catalogue_positions (
+    id uuid NOT NULL,
+    "position" jsonb NOT NULL,
+    saved_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: TABLE catalogue_positions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.catalogue_positions IS 'Where an expired catalogue screen was, for its Continue button. Kept for a week.';
+
+
+--
 -- Name: catalogue_preferences; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8919,6 +8937,14 @@ ALTER TABLE ONLY public.case_staff_role_holders
 
 
 --
+-- Name: catalogue_positions catalogue_positions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalogue_positions
+    ADD CONSTRAINT catalogue_positions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: catalogue_preferences catalogue_preferences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10807,6 +10833,13 @@ CREATE INDEX builds_predecessor_idx ON public.builds USING btree (predecessor_id
 --
 
 CREATE INDEX builds_submitter_idx ON public.builds USING btree (submitter_account_id);
+
+
+--
+-- Name: catalogue_positions_saved_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX catalogue_positions_saved_at_idx ON public.catalogue_positions USING btree (saved_at);
 
 
 --

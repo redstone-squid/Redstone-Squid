@@ -2,6 +2,7 @@
 
 import uuid
 from decimal import Decimal
+from typing import Any
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
@@ -294,3 +295,14 @@ class SearchEmbeddingQueueItem(QueueColumns, DeadLetterColumns, Base, kw_only=Tr
         default=None,
         comment="Token generated for the current claim; stale workers cannot acknowledge a newer claim.",
     )
+
+
+class SavedCataloguePosition(Base, kw_only=True):
+    """Where an expired catalogue screen was, for its Continue button. Kept for a week."""
+
+    __tablename__ = "catalogue_positions"
+    __table_args__ = (Index("catalogue_positions_saved_at_idx", "saved_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    position: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    saved_at: Mapped[Instant] = mapped_column(InstantUTC)

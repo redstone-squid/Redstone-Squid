@@ -118,13 +118,24 @@ ui.action(tr(t"... = Edit"), edit_build.bind(build_id=12), key="edit")
 Pass a method when the press changes this screen. It can use the screen's state, and stops working
 with it. Pass an endpoint when the press goes somewhere else or the button must outlive the screen,
 as on posted cards. It knows only its arguments, so it checks permission on every press. When a
-screen times out, its endpoint buttons keep working and the rest are disabled.
+screen times out or the bot restarts, its endpoint buttons keep working and the rest are disabled.
 
 An endpoint opens its screen in a new message. When the reader is moving on rather than opening
 something to use alongside, such as **Account** in personal settings or **Reopen draft** on a closed
 panel, pass `in_place=True` to `ui.action`. The new screen then replaces the private message the
 button was on. On a message others can see it still opens separately, and text replies always do.
 The old screen's unsaved state is lost, so leave `in_place` off while there is any.
+
+## When a screen expires
+
+A screen opened from an address ends with **Continue** once it times out or the bot restarts. The
+button reopens that address. Override `resume_at()` to follow the reader to another tab or item, as
+the [account workspace](../squid/bot/accounts/workspace.py) does, or return `None` once there is
+nothing to go back to, such as after a report is sent. An editor that loses unsaved changes should
+say so instead: check `self.expired` in `render()` and offer its own way back.
+
+Button IDs are too short for a search, so the catalogue stores its
+[position](../squid/core/search/application/positions.py) for a week and links to that.
 
 ## Rows of controls
 
