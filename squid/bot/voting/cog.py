@@ -102,6 +102,24 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         description=to_locale_str(tr(t"command-poll-help = Create a poll.")),
         defer="private",
         options={
+            "starts": Option(
+                name=tr(t"poll-command-start-name = starts"),
+                description=tr(
+                    t"poll-command-start = When to open, e.g. in 2h, tomorrow 18:00 or 2027-01-05 18:00. Default: now."
+                ),
+            ),
+            "timezone": Option(
+                name=tr(t"poll-command-zone-name = timezone"),
+                description=tr(
+                    t"poll-command-zone = Time zone, e.g. Europe/Berlin. Defaults to your saved zone or UTC."
+                ),
+            ),
+            "edit": Option(
+                name=tr(t"poll-command-edit-name = edit"),
+                description=tr(
+                    t"poll-command-edit = Open a scheduled poll by ID from /polls in its original channel. Ignores other options."
+                ),
+            ),
             "question": Option(
                 name=tr(t"poll-command-question-name = question"),
                 description=tr(t"poll-command-question = The poll question. Leave blank to use the editor."),
@@ -161,6 +179,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
         preview: bool = True,
+        starts: app_commands.Range[str, 1, 64] | None = None,
+        timezone: app_commands.Range[str, 1, 64] | None = None,
+        edit: app_commands.Range[int, 1] | None = None,
     ) -> CommandResult:
         """Open the composer to check a poll and post it, or post a complete one that fits right away without a preview."""
         guild = request.guild
@@ -169,15 +190,14 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return None
         account_id = await ensure_account(request)
         permissions = self.bot.current_application().permissions
-        allowed = (
-            await permissions.check(await self.bot.actors.resolve(request), VOTE_POLL_CREATE, VOTE_NETWORK_CREATE)
-        ).allowed_nodes
+        creator = replace(await self.bot.actors.resolve(request), account_id=account_id)
+        allowed = (await permissions.check(creator, VOTE_POLL_CREATE, VOTE_NETWORK_CREATE)).allowed_nodes
         if VOTE_POLL_CREATE.name not in allowed:
             return Response(
                 text_node(tr(t"poll-command-denied = You can't create polls in this server.")),
                 audience="personal",
             )
-        if scope == PollScope.NETWORK and VOTE_NETWORK_CREATE.name not in allowed:
+        if edit is None and scope == PollScope.NETWORK and VOTE_NETWORK_CREATE.name not in allowed:
             return Response(
                 text_node(tr(t"poll-command-network-denied = You can't post polls to all servers.")),
                 audience="personal",
@@ -203,6 +223,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 actor=subject,
                 channel=channel,
                 question=draft.question,
+                starts=draft.starts,
+                timezone=draft.timezone,
+                replace_schedule=edit,
                 description=draft.description,
                 visibility=draft.visibility,
                 duration_seconds=duration_seconds,
@@ -222,21 +245,45 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             channel_id=channel.id,
             allow_network=VOTE_NETWORK_CREATE.name in allowed,
         )
-        draft = PollDraft(
-            question=question or "",
-            description=description or "",
-            duration=duration,
-            choices=choices,
-            visibility=VoteVisibility(visibility),
-            scope=PollScope(scope),
-            multiple_choice=multiple or winners > 1,
-            winner_count=winners,
-            role_weights=tuple(
-                await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
-            ),
-        )
+        votes = self.bot.application_for(creator).votes
+        zone = timezone if timezone and edit is None else await votes.poll_timezone()
+        if edit is not None:
+            rows = await votes.scheduled_polls()
+            row = next(
+                (
+                    item
+                    for item in rows
+                    if item.id == edit
+                    and item.channel_id == channel.id
+                    and item.discord_id == request.user.id
+                    and item.account_id == account_id
+                ),
+                None,
+            )
+            if row is None:
+                return Response(
+                    text_node(tr(t"poll-edit-missing = Open your own scheduled poll in its original channel.")),
+                    audience="personal",
+                )
+            draft = PollDraft.from_schedule(row, zone)
+        else:
+            draft = PollDraft(
+                question=question or "",
+                description=description or "",
+                duration=duration,
+                start_text=(starts or "").strip(),
+                timezone=zone,
+                choices=choices,
+                visibility=VoteVisibility(visibility),
+                scope=PollScope(scope),
+                multiple_choice=multiple or winners > 1,
+                winner_count=winners,
+                role_weights=tuple(
+                    await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
+                ),
+            )
         await composer.revise(draft)
-        if composer.ready and not composer.shortened and not preview:
+        if edit is None and composer.ready and not composer.shortened and not preview:
             await composer.post()
             if composer.posted:
                 return Response(composer.posted_notice(), audience="personal")
@@ -244,12 +291,28 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-polls-name = polls")),
-        description=to_locale_str(tr(t"command-polls-help = Browse open and recent polls.")),
+        description=to_locale_str(tr(t"command-polls-help = Browse scheduled, open and recent polls.")),
+        options={
+            "cancel": Option(
+                name=tr(t"polls-cancel-name = cancel"), description=tr(t"polls-cancel = Cancel a scheduled poll by ID.")
+            )
+        },
         defer="private",
     )
     @app_commands.guild_only()
-    async def polls(self, request: Request[Self, BotT]) -> CommandResult:
+    async def polls(
+        self, request: Request[Self, BotT], cancel: app_commands.Range[int, 1] | None = None
+    ) -> CommandResult:
         """List the polls the caller can see in this server."""
+        if cancel is not None:
+            actor = await self.bot.actors.resolve(request, refresh=True)
+            result = await self.bot.application_for(actor).votes.scheduled_polls(cancel=cancel)
+            notice = (
+                tr(t"poll-cancelled-schedule = Cancelled scheduled poll #{cancel}.")
+                if result
+                else tr(t"poll-cancel-unavailable = No matching scheduled poll you can cancel.")
+            )
+            return Response(text_node(notice), audience="personal")
         return await PollListScreen.open(request)
 
     @sd.command(

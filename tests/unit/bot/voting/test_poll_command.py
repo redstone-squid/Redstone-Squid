@@ -27,7 +27,10 @@ def poll_context() -> tuple[Any, Any]:
         actors=SimpleNamespace(resolve=AsyncMock(return_value=UserActor(account_id=7, guild_id=10))),
         application=SimpleNamespace(
             accounts=SimpleNamespace(get_or_create_identity=AsyncMock(return_value=account)),
-            votes=SimpleNamespace(list_role_weights=AsyncMock(return_value=[RoleWeight(10, VoteKind.GENERIC, 5, 3.0)])),
+            votes=SimpleNamespace(
+                poll_timezone=AsyncMock(return_value="UTC"),
+                list_role_weights=AsyncMock(return_value=[RoleWeight(10, VoteKind.GENERIC, 5, 3.0)]),
+            ),
             permissions=SimpleNamespace(
                 check=AsyncMock(
                     return_value=SimpleNamespace(
@@ -167,6 +170,9 @@ def test_slash_options_cover_every_draft_setting() -> None:
         "duration",
         "scope",
         "preview",
+        "starts",
+        "timezone",
+        "edit",
     }
     assert {choice.value for choice in parameters["visibility"].choices} == set(VoteVisibility)
     assert {choice.value for choice in parameters["scope"].choices} == set(PollScope)

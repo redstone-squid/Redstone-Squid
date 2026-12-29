@@ -159,6 +159,7 @@ class PostgresVoteRepository:
                 row.starts,
                 PollSettings.model_validate(row.settings),
                 row.failures,
+                row.next_attempt is None,
             )
             for row in rows
         ]

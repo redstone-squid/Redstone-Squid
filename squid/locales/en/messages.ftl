@@ -2302,7 +2302,7 @@ command-poll-review-help = Review polls with incomplete vote counts.
 
 command-poll-review-name = poll-review
 
-command-polls-help = Browse open and recent polls.
+command-polls-help = Browse scheduled, open and recent polls.
 
 command-polls-name = polls
 
@@ -4298,6 +4298,10 @@ poll-cancel-consequence = Voting stops and no results will be published. You can
 
 poll-cancel-question = Cancel this poll?
 
+poll-cancel-unavailable = No matching scheduled poll you can cancel.
+
+poll-cancelled-schedule = Cancelled scheduled poll #{ $cancel }.
+
 poll-channel-permissions = I need the following permissions to run this poll: { $missing }.
 
 poll-choice-emoji-inaccessible = I can't access { $shown }. Choose another emoji.
@@ -4332,6 +4336,10 @@ poll-command-duration = How long voting stays open, e.g. 30m, 2h15m or 2 days. D
 
 poll-command-duration-name = duration
 
+poll-command-edit = Open a scheduled poll by ID from /polls in its original channel. Ignores other options.
+
+poll-command-edit-name = edit
+
 poll-command-multiple = Allow voters to select multiple choices. Default: no.
 
 poll-command-multiple-name = multiple
@@ -4350,6 +4358,10 @@ poll-command-results = Who can see votes and when. Default: live, anonymous.
 
 poll-command-results-name = results
 
+poll-command-start = When to open, e.g. in 2h, tomorrow 18:00 or 2027-01-05 18:00. Default: now.
+
+poll-command-start-name = starts
+
 poll-command-where = Where to post. Default: this channel.
 
 poll-command-where-name = where
@@ -4357,6 +4369,10 @@ poll-command-where-name = where
 poll-command-winners = Number of winners. More than one allows multiple selections. Default: 1.
 
 poll-command-winners-name = winners
+
+poll-command-zone = Time zone, e.g. Europe/Berlin. Defaults to your saved zone or UTC.
+
+poll-command-zone-name = timezone
 
 poll-compose-edit = Edit
 
@@ -4368,6 +4384,8 @@ poll-compose-network = Posts to all servers.
 
 poll-compose-post = Post poll
 
+poll-compose-schedule = Schedule poll
+
 poll-compose-title = New poll
 
 poll-compose-weights = Vote weights
@@ -4377,6 +4395,10 @@ poll-compose-winners = Number of winners
 poll-compose-write = Write poll
 
 poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`.
+
+poll-edit-missing = Open your own scheduled poll in its original channel.
+
+poll-failed = Failed to open
 
 poll-final-count-pending = Voting closed. Counting votes…
 
@@ -4403,6 +4425,8 @@ poll-form-required-emoji = Enter 2 to 10 choices. Start each line with an emoji.
 poll-form-results = Results
 
 poll-form-title = New poll
+
+poll-invalid-start = Enter a unique local time like 2027-01-05 18:00 and a time zone like Europe/Berlin.
 
 poll-length-shortened = The description will be truncated. Shorten the poll to show it in full.
 
@@ -4443,6 +4467,8 @@ poll-manage-keep = Keep voting open
 poll-manage-question-help = Changes are marked as edited.
 
 poll-manage-title = Manage poll
+
+poll-opens = Opens { $when }
 
 poll-posted = Posting poll in { $channel }…
 
@@ -4510,7 +4536,27 @@ poll-review-voided = Cancelled **{ $question }**.
 
 poll-review-why = Some poll messages were deleted or are inaccessible.
 
+poll-schedule-stale = This schedule has changed or already opened.
+
+poll-scheduled = Scheduled for { $when } in { $channel }. Manage it in /polls.
+
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
+
+poll-start-button = Start time
+
+poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00. Clear to post now.
+
+poll-start-label = Start time
+
+poll-start-past = Choose a start time in the future.
+
+poll-start-preview = Opens { $when }
+
+poll-start-title = When should voting open?
+
+poll-upcoming = Scheduled
+
+poll-upcoming-hint = Use /poll edit in the original channel to change yours, or /polls cancel with the ID.
 
 poll-voters-continued = { $choice } (continued)
 
@@ -4541,6 +4587,14 @@ poll-winner-total =
         [one] 1 winner
        *[other] { $count } winners
     }
+
+poll-zone-hint = For local times, e.g. Europe/Berlin. Saved when you schedule.
+
+poll-zone-label = Time zone
+
+polls-cancel = Cancel a scheduled poll by ID.
+
+polls-cancel-name = cancel
 
 portfolio-best = Personal bests
 

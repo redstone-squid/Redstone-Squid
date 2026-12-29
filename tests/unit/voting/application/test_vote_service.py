@@ -86,6 +86,11 @@ class FakeVoteRepository:
     """Record service calls and return configured snapshots and mutations without applying votes."""
 
     def __init__(self, session: VoteSessionSnapshot | None):
+        self.poll_timezone = AsyncMock(return_value="UTC")
+        self.scheduled_polls = AsyncMock(return_value=[])
+        self.remove_schedule = AsyncMock()
+        self.retry_schedule = AsyncMock()
+        self.schedule_poll = AsyncMock()
         self.session = session
         self.cast_calls: list[CastVoteCall] = []
         self.clear_calls: list[tuple[int, Voter, BallotChange]] = []

@@ -34,12 +34,15 @@ class ScheduledPoll:
     starts: Instant
     settings: PollSettings
     failures: int = 0
+    failed: bool = False
 
 
-def local_start(value: str, timezone: str, now: Instant) -> Instant:
+def local_start(value: str, timezone: str, now: Instant, delay: int | None = None) -> Instant:
     """Reject skipped and repeated wall times around daylight saving changes."""
     try:
         zone = ZoneInfo(timezone)
+        if delay is not None:
+            return now.add(seconds=delay)
         if value.lower().startswith("tomorrow "):
             day = now.to_stdlib().astimezone(zone).date() + timedelta(days=1)
             value = f"{day} {value[9:]}"

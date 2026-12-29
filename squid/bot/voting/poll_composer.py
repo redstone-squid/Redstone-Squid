@@ -3,7 +3,8 @@
 import csv
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import KW_ONLY, dataclass, replace
-from typing import Any, cast, override
+from typing import Any, Self, cast, override
+from zoneinfo import ZoneInfo
 
 import discord
 import regex
@@ -39,6 +40,7 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
+from squid.core.voting.schedules import ScheduledPoll, local_start
 from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.form_fields import EntityField
@@ -176,6 +178,9 @@ class PollDraft:
     choices: str = DEFAULT_POLL_CHOICES
     visibility: VoteVisibility = VoteVisibility.ANONYMOUS_LIVE
     duration: str = "24h"
+    starts: Instant | None = None
+    start_text: str = ""
+    timezone: str = "UTC"
     scope: PollScope = PollScope.GUILD
     multiple_choice: bool = False
     winner_count: int = 1
@@ -185,6 +190,35 @@ class PollDraft:
     def __post_init__(self) -> None:
         for name in ("question", "description"):
             object.__setattr__(self, name, getattr(self, name).replace("\\n", "\n").strip())
+
+    def resolve_start(self) -> Self:
+        """Anchor relative times once so editing the question never moves the start."""
+        now = Instant.now()
+        starts = self.starts
+        if self.start_text and starts is None:
+            delay = parse_poll_duration(self.start_text[3:]) if self.start_text.lower().startswith("in ") else None
+            starts = local_start(self.start_text, self.timezone, now, delay)
+        if starts is not None and starts <= now:
+            raise InvalidVoteConfigurationError(tr(t"poll-start-past = Choose a start time in the future."))
+        return replace(self, starts=starts)
+
+    @classmethod
+    def from_schedule(cls, row: ScheduledPoll, timezone: str) -> Self:
+        settings = row.settings
+        return cls(
+            question=settings.question,
+            description=settings.description,
+            choices="\n".join(f"{alias.emoji} {option.label}" for option, alias in settings.menu.rows()),
+            duration=POLL_DURATION.formatter(settings.duration_seconds),
+            scope=settings.scope,
+            visibility=settings.visibility,
+            multiple_choice=settings.multiple_choice,
+            winner_count=settings.winner_count,
+            role_weights=settings.role_weights,
+            starts=row.starts,
+            timezone=timezone,
+            start_text=row.starts.to_stdlib().astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M"),
+        )
 
     def form(self, default_count: int) -> ui.forms.FormSpec[Request[Any, Any]]:
         """Describe the poll's one form, filled in with this draft."""
@@ -310,6 +344,7 @@ class PollComposer(Screen[None]):
         palette = await self.palette(self.guild_id)
         self.default_count = len(palette)
         try:
+            self.draft = draft = draft.resolve_start()
             self.duration_seconds = parse_poll_duration(draft.duration)
             menu = parse_option_lines(
                 parse_poll_choices(draft.choices),
@@ -332,7 +367,7 @@ class PollComposer(Screen[None]):
 
     def _drafted(self, draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> VoteSessionSnapshot:
         """The session this draft would create, for measuring its card."""
-        now = Instant.now()
+        now = draft.starts or Instant.now()
         local = draft.scope is PollScope.GUILD
         return VoteSessionSnapshot(
             id=0,
@@ -372,6 +407,11 @@ class PollComposer(Screen[None]):
     def posted_notice(self) -> ui.semantic.Status:
         """Confirm the poll. A worker sends its card, so there is no message to link yet."""
         channel = mention(self.channel_id, kind="channel")
+        if self.draft.starts:
+            when = ui.timestamp(self.draft.starts.to_stdlib())
+            return ui.status(
+                tr(t"poll-scheduled = Scheduled for {when} in {channel}. Manage it in /polls."), tone=ui.Tone.SUCCESS
+            )
         return ui.status(
             tr(t"poll-posted = Posting poll in {channel}…"),
             tone=ui.Tone.SUCCESS,
@@ -381,6 +421,7 @@ class PollComposer(Screen[None]):
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self.posted:
             return (self.posted_notice(),)
+        when = ui.timestamp(self.draft.starts.to_stdlib()) if self.draft.starts else None
         started = bool(self.draft.question)
         edit = ui.form_trigger(
             tr(t"poll-compose-edit = Edit") if started else tr(t"poll-compose-write = Write poll"),
@@ -393,8 +434,35 @@ class PollComposer(Screen[None]):
             _RoleWeightForm().spec(),
             on_submit=self._weight_edited,
         )
+        timing = ui.form_trigger(
+            tr(t"poll-start-button = Start time"),
+            ui.forms.FormSpec[Request[Any, Any]](
+                tr(t"poll-start-title = When should voting open?"),
+                (
+                    ui.forms.TextField(
+                        key="starts",
+                        label=tr(t"poll-start-label = Start time"),
+                        description=tr(
+                            t"poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00. Clear to post now."
+                        ),
+                        required=False,
+                        maximum=64,
+                    ),
+                    ui.forms.TextField(
+                        key="timezone",
+                        label=tr(t"poll-zone-label = Time zone"),
+                        description=tr(
+                            t"poll-zone-hint = For local times, e.g. Europe/Berlin. Saved when you schedule."
+                        ),
+                        maximum=64,
+                    ),
+                ),
+                prefill={"starts": self.draft.start_text, "timezone": self.draft.timezone},
+            ),
+            on_submit=self._start_changed,
+        )
         post = ui.action(
-            tr(t"poll-compose-post = Post poll"),
+            tr(t"poll-compose-schedule = Schedule poll") if self.draft.starts else tr(t"poll-compose-post = Post poll"),
             self._post,
             tone=ui.Tone.SUCCESS,
             available=self.ready,
@@ -413,12 +481,14 @@ class PollComposer(Screen[None]):
             ui.heading(tr(t"poll-compose-title = New poll")),
             self.problem is not None and ui.status(self.problem, tone=ui.Tone.DANGER),
             self.shortened and ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),
+            when is not None and ui.paragraph(tr(t"poll-start-preview = Opens {when}")),
             *(self._preview() if started else ()),
             *(self._winners() if started else ()),
             started and self.allow_network and scope,
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
+                timing,
                 started and multiple,
                 started and self.draft.scope is PollScope.GUILD and weights,
             ),
@@ -451,7 +521,8 @@ class PollComposer(Screen[None]):
                 None,
                 rows is not None
                 and poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows),
-                self.duration_seconds is not None and poll_deadline(Instant.now().add(seconds=self.duration_seconds)),
+                self.duration_seconds is not None
+                and poll_deadline((draft.starts or Instant.now()).add(seconds=self.duration_seconds)),
                 voting_instructions(
                     draft.visibility, multiple_choice=draft.multiple_choice, winner_count=draft.winner_count
                 ),
@@ -459,6 +530,16 @@ class PollComposer(Screen[None]):
             ),
             draft.scope is PollScope.NETWORK and ui.note(tr(t"poll-compose-network = Posts to all servers.")),
             ui.note(tr(t"poll-compose-final = Choices can't be changed after posting.")),
+        )
+
+    async def _start_changed(self, event: ui.SubmitEvent[Request]) -> None:
+        await self.revise(
+            replace(
+                self.draft,
+                start_text=str(event.values.get("starts") or "").strip(),
+                timezone=str(event.values.get("timezone") or "UTC").strip(),
+                starts=None,
+            )
         )
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
