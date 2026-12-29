@@ -13,6 +13,7 @@ import asyncio
 import weakref
 from collections.abc import Awaitable, Callable, Hashable, Sequence
 from contextlib import suppress
+from copy import copy
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Unpack, cast, overload
@@ -517,10 +518,43 @@ class Request(Generic[OwnerT, ClientT]):
             session_key=session_key,
         )
 
+    async def invoke_as(
+        self,
+        command: app_commands.Command[Any, ..., Any],
+        member: discord.Member,
+        permissions: discord.Permissions,
+        arguments: dict[str, object],
+    ) -> None:
+        """Run a slash command with resolved options and this request's private reply ledger."""
+        if self.interaction is None or self.deferred != "private":
+            message = "Nested commands require a privately deferred interaction"
+            raise RuntimeError(message)
+        # Keep the original interaction intact for error handling and gateway listeners.
+        interaction = copy(self.interaction)
+        interaction.extras = {}
+        interaction.user = member
+        namespace = app_commands.Namespace(interaction, {}, [])
+        vars(namespace).update(arguments)
+        # Mirror discord.py's command tree after it resolves the interaction payload.
+        native: Any = interaction
+        native._cs_command = command
+        native._cs_namespace = namespace
+        native._permissions = permissions.value
+        nested = replace(
+            self,
+            _source=replace(self._source, native=interaction, interaction=interaction, command=command),
+            _scope=_binding_scope(self.runtime, command.binding) if command.binding else self.runtime.app,
+            acting_user=member,
+        )
+        _RequestMemo.for_source(interaction).request = nested
+        await native.command._invoke_with_namespace(interaction, namespace)
+
     def _response_overrides(self, overrides: ResponseOverrides) -> ResponseOverrides:
         if self._ledger.form_opened:
             message = "a form response cannot be followed by message content in the same dispatch"
             raise RuntimeError(message)
+        if self.acting_user is not None and self.deferred == "private":
+            overrides = {**overrides, "audience": "personal"}
         explicit = overrides.get("audience")
         if self.deferred is not None:
             compatible = explicit in (None, "personal") or isinstance(explicit, Private)
