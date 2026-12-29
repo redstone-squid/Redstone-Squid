@@ -65,15 +65,19 @@ so this is the only way to preserve portable-component substitution.
 _COMPONENT_KEYS = count()
 
 
+@dataclass_transform(frozen_default=True)
 class StatelessComponent(Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
     """Inline layout that shares its enclosing component's context and control keys.
 
-    Construct it in render(). Keep state, resources and lifecycle hooks on the
-    enclosing Component and pass in values and callbacks. Inline layout
-    renders whenever its parent renders.
+    Annotate its arguments, as on a Component, and construct it in render(). Subclasses
+    are frozen dataclasses. Keep state, resources and lifecycle hooks on the enclosing
+    Component and pass in values and callbacks. Inline layout renders whenever its parent
+    renders.
     """
 
-    __slots__ = ()
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        dataclass(frozen=True)(cls)
 
     @abstractmethod
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

@@ -1,7 +1,7 @@
 """Shared record rows for catalogue browsing and search."""
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import KW_ONLY, dataclass
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import override
 
@@ -60,7 +60,6 @@ def record_result_line(record: PublicRecordSummary | RecordSearchHit) -> tuple[T
     return (Text.join(" · ", parts),)
 
 
-@dataclass(frozen=True, slots=True)
 class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
     """Record details shared by published records and search results."""
 

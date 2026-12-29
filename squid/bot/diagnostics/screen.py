@@ -134,7 +134,6 @@ class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
 type _ListAction = ui.semantic.Action | ui.semantic.Toggle
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
 class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
     """Show the same report from the browser or a reference lookup."""
 

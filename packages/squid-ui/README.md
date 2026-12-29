@@ -140,7 +140,6 @@ For shared layout, construct a `StatelessComponent` directly in `render()`, for 
 read reactive values and shared context. Keep state, resources and lifecycle hooks on the parent.
 
 ```python
-@dataclass(frozen=True)
 class Greeting(ui.StatelessComponent):
     name: str
 

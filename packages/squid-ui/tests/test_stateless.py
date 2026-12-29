@@ -1,6 +1,5 @@
 """Inline layout shares its parent's lifetime and subscriptions."""
 
-from dataclasses import dataclass
 from typing import override
 
 import squid_ui as ui
@@ -11,7 +10,6 @@ from squid_ui.runtime import ComponentRuntime
 def test_inline_layout_shares_context_and_subscriptions() -> None:
     prefix = ui.ContextKey[str]("prefix")
 
-    @dataclass(frozen=True, slots=True)
     class Label(ui.StatelessComponent):
         name: str
 

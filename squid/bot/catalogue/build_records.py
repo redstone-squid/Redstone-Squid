@@ -1,7 +1,6 @@
 """Build comparisons and the holders of a title over time."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from functools import partial
 from itertools import batched
 from typing import Any, Self, override
@@ -463,7 +462,6 @@ class BuildRecordsScreen(Screen[None, Any, Any]):
         )
 
 
-@dataclass(frozen=True, slots=True)
 class _BuildComparison(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
     left: PublicBuildSummary
     right: PublicBuildSummary

@@ -4,7 +4,7 @@ See [the screen guide](../../docs/bot-screens.md#screen-frame).
 """
 
 from collections.abc import Awaitable, Callable, Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY
 from typing import Any, override
 
 import squid_ui as ui
@@ -23,7 +23,6 @@ type _Content[ContextT] = (
 )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
 class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV2Target, ContextT]):
     """Lay out a screen: heading and intro, body, edit controls, a note, then the screen's actions.
 
@@ -40,6 +39,7 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     open items there instead of drawing its own Back.
     """
 
+    _: KW_ONLY
     body: (
         ui.LayoutNode[ComponentsV2Target, ContextT]
         | Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, ContextT]]]
