@@ -3667,7 +3667,7 @@ export type OpeningStep = {
  * OwnVoteSelection
  */
 export type OwnVoteSelection = {
-    option_id: string;
+    option_ids: Array<string>;
 };
 
 /**
@@ -7244,7 +7244,7 @@ export type VolumeRange = {
  * VoteInput
  */
 export type VoteInput = {
-    option_id: string;
+    option_ids: Array<string>;
 };
 
 /**
@@ -7272,6 +7272,7 @@ export type VotePollSummary = {
     question: string;
     visibility: VoteVisibility;
     scope: PollScope;
+    multiple_choice: boolean;
     deadline: string;
     voting_ended_at: string | null;
 };

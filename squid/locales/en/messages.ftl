@@ -4312,6 +4312,10 @@ poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h.
 
 poll-command-duration-name = duration
 
+poll-command-multiple = Let people pick more than one choice. Default: no.
+
+poll-command-multiple-name = multiple
+
 poll-command-network-denied = You don't have permission to post polls to every server.
 
 poll-command-preview = Edit the poll before posting it.
@@ -4333,6 +4337,8 @@ poll-command-where-name = where
 poll-compose-edit = Edit
 
 poll-compose-final = You can't edit a poll after posting it.
+
+poll-compose-multiple = Multiple choice
 
 poll-compose-network = This also posts in every server's vote channel.
 
@@ -6562,11 +6568,15 @@ vote-card-poll-due = { $closed } Scheduled for { $due }.
 
 vote-card-poll-ended = Closed { $ended }.
 
-vote-card-poll-how-anonymous = Press a button to vote. Votes are anonymous.
+vote-card-poll-how-pick = Press Vote to pick as many choices as you want.
 
-vote-card-poll-how-hidden = Press a button to vote. Votes are anonymous, and results appear when the poll closes.
+vote-card-poll-how-press = Press a button to vote.
 
-vote-card-poll-how-named = React to vote. Everyone can see who voted for what.
+vote-card-poll-how-react = React to vote.
+
+vote-card-poll-how-react-many = React with every choice you want.
+
+vote-card-poll-instructions = { $how } { $seen }
 
 vote-card-poll-more-voters = { $shown } and { $more } more
 
@@ -6578,6 +6588,12 @@ vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. St
 
 vote-card-poll-role-weights = Role weights: { $roles }
 
+vote-card-poll-seen-anonymous = Votes are anonymous.
+
+vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the poll closes.
+
+vote-card-poll-seen-named = Everyone can see who voted for what.
+
 vote-card-poll-tied = Poll closed. Tie between { $nominees }
 
 vote-card-poll-turnout = { $summary } in total.
@@ -6588,6 +6604,12 @@ vote-card-poll-vote-count =
     { $count ->
         [one] 1 vote
        *[other] { $count } votes
+    }
+
+vote-card-poll-voters =
+    { $count ->
+        [one] 1 person voted. They could pick more than one choice.
+       *[other] { $count } people voted. They could pick more than one choice.
     }
 
 vote-card-poll-won = Poll closed. Winner: { $winner }
@@ -6622,19 +6644,23 @@ vote-controls-mine = My vote
 
 vote-controls-review-poll = Review poll
 
+vote-controls-vote = Vote
+
 vote-controls-website = Open on website
 
 vote-message-guild-mismatch = The message is not from this guild.
 
 vote-message-not-open = That message is not an open vote.
 
-vote-mine-cast = You voted { $emoji } **{ $choice }**.
-
 vote-mine-change = React with another option to change your vote.
 
 vote-mine-change-button = Press another choice to change your vote.
 
+vote-mine-choices = You voted { $choices }.
+
 vote-mine-none = You haven't voted.
+
+vote-mine-pick = Pick as many as you want
 
 vote-mine-withdraw = Withdraw vote
 

@@ -4858,6 +4858,7 @@ CREATE TABLE public.generic_vote_sessions (
     review_history jsonb DEFAULT '[]'::jsonb NOT NULL,
     publication_channel_id bigint,
     publication_guild_id bigint,
+    multiple_choice boolean DEFAULT false NOT NULL,
     CONSTRAINT generic_vote_sessions_network_guild_check CHECK (((scope = 'guild'::text) OR (guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_publication_destination_check CHECK (((publication_channel_id IS NULL) = (publication_guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_scope_check CHECK ((scope = ANY (ARRAY['guild'::text, 'network'::text]))),
@@ -4884,6 +4885,13 @@ COMMENT ON COLUMN public.generic_vote_sessions.guild_id IS 'The guild a server p
 --
 
 COMMENT ON COLUMN public.generic_vote_sessions.scope IS 'Whether publication is limited to the owning guild or spans configured vote channels.';
+
+
+--
+-- Name: COLUMN generic_vote_sessions.multiple_choice; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.generic_vote_sessions.multiple_choice IS 'Whether a voter may select more than one option.';
 
 
 --
@@ -8318,7 +8326,7 @@ CREATE TABLE public.vote_ballot_events (
     discord_user_id bigint,
     CONSTRAINT vote_ballot_events_change_check CHECK ((change = ANY (ARRAY['cast'::text, 'clear'::text, 'void'::text]))),
     CONSTRAINT vote_ballot_events_one_voter_check CHECK ((num_nonnulls(account_id, discord_user_id) = 1)),
-    CONSTRAINT vote_ballot_events_selection_check CHECK (((change = 'cast'::text) = ((option_identifier IS NOT NULL) AND (weight IS NOT NULL))))
+    CONSTRAINT vote_ballot_events_selection_check CHECK ((((change = 'cast'::text) = (weight IS NOT NULL)) AND ((change <> 'cast'::text) OR (option_identifier IS NOT NULL))))
 );
 
 
@@ -8333,7 +8341,7 @@ COMMENT ON TABLE public.vote_ballot_events IS 'One change to an account''s ballo
 -- Name: COLUMN vote_ballot_events.option_identifier; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.vote_ballot_events.option_identifier IS 'The option the ballot selects after a cast, or None after a clear or void.';
+COMMENT ON COLUMN public.vote_ballot_events.option_identifier IS 'The option cast, or the one taken off a ballot that keeps others. None when the whole ballot was removed.';
 
 
 --
@@ -8537,7 +8545,10 @@ CREATE TABLE public.votes (
 -- Name: TABLE votes; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.votes IS 'One voter''s selected option and the positive weight it was cast with.';
+COMMENT ON TABLE public.votes IS 'One option on a voter''s ballot and the positive weight it was cast with.
+
+Only polls that allow multiple choices have several rows per voter. The repository
+enforces that while it holds the session''s lock.';
 
 
 --
@@ -12188,14 +12199,14 @@ CREATE INDEX votes_account_idx ON public.votes USING btree (account_id);
 -- Name: votes_session_account_key; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX votes_session_account_key ON public.votes USING btree (vote_session_id, account_id) WHERE (account_id IS NOT NULL);
+CREATE UNIQUE INDEX votes_session_account_key ON public.votes USING btree (vote_session_id, account_id, option_identifier) WHERE (account_id IS NOT NULL);
 
 
 --
 -- Name: votes_session_discord_user_key; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX votes_session_discord_user_key ON public.votes USING btree (vote_session_id, discord_user_id) WHERE (discord_user_id IS NOT NULL);
+CREATE UNIQUE INDEX votes_session_discord_user_key ON public.votes USING btree (vote_session_id, discord_user_id, option_identifier) WHERE (discord_user_id IS NOT NULL);
 
 
 --

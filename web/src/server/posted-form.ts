@@ -15,6 +15,13 @@ export class PostedForm {
     return typeof value === "string" ? value.trim() : "";
   }
 
+  /** The trimmed values of a field sent more than once, without blank ones. */
+  texts(name: string): string[] {
+    return this.data
+      .getAll(name)
+      .flatMap((value) => (typeof value === "string" && value.trim() !== "" ? [value.trim()] : []));
+  }
+
   /** The trimmed value, or null when it is blank, which the API reads as "clear". */
   optional(name: string): string | null {
     const value = this.text(name);

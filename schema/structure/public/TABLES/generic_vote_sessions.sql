@@ -13,6 +13,7 @@ CREATE TABLE public.generic_vote_sessions (
     review_history jsonb DEFAULT '[]'::jsonb NOT NULL,
     publication_channel_id bigint,
     publication_guild_id bigint,
+    multiple_choice boolean DEFAULT false NOT NULL,
     CONSTRAINT generic_vote_sessions_network_guild_check CHECK (((scope = 'guild'::text) OR (guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_publication_destination_check CHECK (((publication_channel_id IS NULL) = (publication_guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_scope_check CHECK ((scope = ANY (ARRAY['guild'::text, 'network'::text]))),
@@ -24,6 +25,8 @@ COMMENT ON TABLE public.generic_vote_sessions IS 'Metadata for a user-created ge
 COMMENT ON COLUMN public.generic_vote_sessions.guild_id IS 'The guild a server poll belongs to, whose roles weigh its ballots; network polls have none.';
 
 COMMENT ON COLUMN public.generic_vote_sessions.scope IS 'Whether publication is limited to the owning guild or spans configured vote channels.';
+
+COMMENT ON COLUMN public.generic_vote_sessions.multiple_choice IS 'Whether a voter may select more than one option.';
 
 ALTER TABLE ONLY public.generic_vote_sessions
     ADD CONSTRAINT generic_vote_sessions_pkey PRIMARY KEY (vote_session_id);

@@ -70,16 +70,15 @@ async def resolve_actor(
     return replace(subject, capabilities=capabilities)
 
 
-def find_ballot(snapshot: VoteSessionSnapshot, actor: UserActor) -> tuple[UserActor, VoteSelection | None]:
-    """Return the actor's ballot and the actor to withdraw it as.
+def find_ballot(snapshot: VoteSessionSnapshot, actor: UserActor) -> tuple[UserActor, tuple[VoteSelection, ...]]:
+    """Return the options on the actor's ballot and the actor to withdraw it as.
 
     A ballot cast before the account existed stays under the Discord ID until the
     account votes in the session, so that ballot is withdrawn without the account.
     """
-    selection = snapshot.selection_for(Voter.of(actor))
-    if selection is None and actor.account_id is not None and actor.discord_user_id is not None:
+    ballot = snapshot.selections_for(Voter.of(actor))
+    if not ballot and actor.account_id is not None and actor.discord_user_id is not None:
         discord_actor = replace(actor, account_id=None)
-        selection = snapshot.selection_for(Voter.of(discord_actor))
-        if selection is not None:
-            return discord_actor, selection
-    return actor, selection
+        if discord_ballot := snapshot.selections_for(Voter.of(discord_actor)):
+            return discord_actor, discord_ballot
+    return actor, ballot

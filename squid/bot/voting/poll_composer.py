@@ -158,6 +158,7 @@ class PollDraft:
     visibility: VoteVisibility = VoteVisibility.ANONYMOUS_LIVE
     duration: str = "24h"
     scope: PollScope = PollScope.GUILD
+    multiple_choice: bool = False
     role_weights: tuple[RoleWeight, ...] = ()
     """Starts as the server's defaults. A network poll ignores it."""
 
@@ -327,6 +328,12 @@ class PollComposer(Screen[None]):
             tone=ui.Tone.SUCCESS,
             available=self.ready,
         )
+        multiple = ui.toggle(
+            tr(t"poll-compose-multiple = Multiple choice"),
+            key="multiple",
+            on=self.draft.multiple_choice,
+            on_change=self._multiple_changed,
+        )
         discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard, key="cancel")
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
@@ -335,6 +342,7 @@ class PollComposer(Screen[None]):
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
+                *((multiple,) if started else ()),
                 *((weights,) if started and self.draft.scope is PollScope.GUILD else ()),
                 discard,
                 key="poll.actions",
@@ -346,7 +354,7 @@ class PollComposer(Screen[None]):
         body: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         if self.duration_seconds is not None:
             body.append(poll_deadline(Instant.now().add(seconds=self.duration_seconds)))
-        body.append(voting_instructions(draft.visibility))
+        body.append(voting_instructions(draft.visibility, multiple_choice=draft.multiple_choice))
         if self.menu is not None:
             rows = self.menu.rows()
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
@@ -369,6 +377,9 @@ class PollComposer(Screen[None]):
                 scope=cast(PollScope, values.get("scope", PollScope.GUILD)),
             )
         )
+
+    async def _multiple_changed(self, event: ui.ToggleEvent[Request]) -> None:
+        self.draft = replace(self.draft, multiple_choice=event.value)
 
     async def _weight_edited(self, event: ui.SubmitEvent[Request]) -> None:
         form = _RoleWeightForm.from_submission(event)

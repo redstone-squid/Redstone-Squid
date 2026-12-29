@@ -5820,7 +5820,7 @@ export const voteClear = <ThrowOnError extends boolean = false>(options: Options
  *
  * Cast the caller's vote, weighed from their roles in the session's owner guild.
  *
- * Repeating the call with the same option keeps the ballot.
+ * The options replace any the caller chose before, so repeating the call changes nothing.
  */
 export const voteCast = <ThrowOnError extends boolean = false>(options: Options<VoteCastData, ThrowOnError>): RequestResult<VoteCastResponses, VoteCastErrors, ThrowOnError> => (options.client ?? client).post<VoteCastResponses, VoteCastErrors, ThrowOnError>({
     security: [{

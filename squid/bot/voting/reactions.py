@@ -150,15 +150,11 @@ class VoteReactionHandler:
             IdentityProvider.DISCORD, str(member.id)
         )
         actor = await resolve_actor(self.bot, member, account_id=account_id)
-        _, previous = find_ballot(snapshot, actor)
-        if (
-            not recovering
-            and not snapshot.is_anonymous
-            and previous is not None
-            and previous.option_id != option.id
-            and previous.emoji is not None
-        ):
-            await self._remove_reaction(message, previous.emoji, member)
+        if not (recovering or snapshot.is_anonymous or snapshot.multiple_choice):
+            _, ballot = find_ballot(snapshot, actor)
+            for previous in ballot:
+                if previous.option_id != option.id and previous.emoji is not None:
+                    await self._remove_reaction(message, previous.emoji, member)
         try:
             result, changed = await self._set_reaction_selection(snapshot, actor, emoji, selected=True)
         except DiscordMemberServiceUnavailableError:
@@ -210,7 +206,7 @@ class VoteReactionHandler:
             account_id = await self.bot.account_ids.resolve(
                 lambda: self.bot.current_application().accounts, payload.user_id
             )
-            if account_id is not None and snapshot.selection_for(Voter.account(account_id)) is None:
+            if account_id is not None and not snapshot.selections_for(Voter.account(account_id)):
                 account_id = await self.bot.current_application().accounts.account_id_for_identity(
                     IdentityProvider.DISCORD, str(payload.user_id)
                 )
@@ -271,8 +267,8 @@ class VoteReactionHandler:
         option = snapshot.menu.option_for_emoji(emoji, actor.guild_id)
         if option is None:
             return CastVoteResult(snapshot, VoteRejection.INVALID_OPTION), False
-        owner, current = find_ballot(snapshot, actor)
-        already_selected = current is not None and current.option_id == option.id
+        owner, ballot = find_ballot(snapshot, actor)
+        already_selected = any(current.option_id == option.id for current in ballot)
         if selected is already_selected:
             return CastVoteResult(snapshot), False
         votes = self.bot.application_for(actor if selected else owner).votes

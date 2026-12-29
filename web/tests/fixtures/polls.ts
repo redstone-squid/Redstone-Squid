@@ -1,10 +1,11 @@
 import type { NetworkPollsListResponse, VoteSessionDetail } from "@/generated/types.gen";
 import { pollScenarios } from "@/workbench/poll-fixtures";
 
-const { open, closed } = pollScenarios();
-const ballots = new Map<string, string>();
+const { open, several, closed } = pollScenarios();
+// Keyed by poll and visitor.
+const ballots = new Map<string, string[]>();
 
-/** Network polls: one open, whose ballots last until the server stops, and one closed. */
+/** Network polls: two open, whose ballots last until the server stops, and one closed. */
 export async function routePolls(
   request: Request,
   url: URL,
@@ -15,14 +16,17 @@ export async function routePolls(
   if (segment === undefined) return undefined;
   if (own !== undefined) {
     if (signedIn === null) return problem(request, 401, "AUTHENTICATION_REQUIRED");
-    if (request.method === "DELETE") ballots.delete(signedIn);
-    else ballots.set(signedIn, ((await request.json()) as { option_id: string }).option_id);
+    if (request.method === "DELETE") ballots.delete(`${segment}:${signedIn}`);
+    else {
+      const { option_ids } = (await request.json()) as { option_ids: string[] };
+      ballots.set(`${segment}:${signedIn}`, option_ids);
+    }
   }
-  const option = signedIn === null ? undefined : ballots.get(signedIn);
-  const polls: VoteSessionDetail[] = [
-    { ...open, own_selection: option === undefined ? null : { option_id: option } },
-    closed,
-  ];
+  const voted = (poll: VoteSessionDetail): VoteSessionDetail => {
+    const options = signedIn === null ? undefined : ballots.get(`${poll.id}:${signedIn}`);
+    return { ...poll, own_selection: options === undefined ? null : { option_ids: options } };
+  };
+  const polls: VoteSessionDetail[] = [voted(open), voted(several), closed];
   if (segment === "polls") {
     const statuses = url.searchParams.getAll("status");
     const items = polls.filter(({ status }) => statuses.includes(status));

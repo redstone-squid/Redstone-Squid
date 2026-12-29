@@ -11,7 +11,10 @@ CREATE TABLE public.votes (
     CONSTRAINT votes_weight_check CHECK (((weight > (0)::double precision) AND (weight <> 'Infinity'::double precision) AND (weight <> 'NaN'::double precision)))
 );
 
-COMMENT ON TABLE public.votes IS 'One voter''s selected option and the positive weight it was cast with.';
+COMMENT ON TABLE public.votes IS 'One option on a voter''s ballot and the positive weight it was cast with.
+
+Only polls that allow multiple choices have several rows per voter. The repository
+enforces that while it holds the session''s lock.';
 
 COMMENT ON COLUMN public.votes.weight IS 'Positive magnitude fixed at cast; the option''s choice determines the sign used in threshold scoring.';
 
@@ -26,9 +29,9 @@ ALTER TABLE ONLY public.votes
 
 CREATE INDEX votes_account_idx ON public.votes USING btree (account_id);
 
-CREATE UNIQUE INDEX votes_session_account_key ON public.votes USING btree (vote_session_id, account_id) WHERE (account_id IS NOT NULL);
+CREATE UNIQUE INDEX votes_session_account_key ON public.votes USING btree (vote_session_id, account_id, option_identifier) WHERE (account_id IS NOT NULL);
 
-CREATE UNIQUE INDEX votes_session_discord_user_key ON public.votes USING btree (vote_session_id, discord_user_id) WHERE (discord_user_id IS NOT NULL);
+CREATE UNIQUE INDEX votes_session_discord_user_key ON public.votes USING btree (vote_session_id, discord_user_id, option_identifier) WHERE (discord_user_id IS NOT NULL);
 
 CREATE TRIGGER votes_enqueue_discord_sync AFTER INSERT OR DELETE OR UPDATE ON public.votes FOR EACH ROW EXECUTE FUNCTION public.enqueue_vote_session_sync();
 

@@ -1,5 +1,6 @@
 """Exercise message and reaction listeners through simulated Discord gateway events."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from types import SimpleNamespace
@@ -117,11 +118,11 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
 
         monkeypatch.setattr(votes, "get_session_for_message", session_for_message)
 
-        def cast(session_id: int, option_id: str, *, toggle: bool, emoji: str | None = None) -> CastVoteResult:
+        def cast(session_id: int, option_id: str, *, toggle: bool, emoji: str) -> CastVoteResult:
             nonlocal session
             assert session_id == session.id
             actor = votes.acting_actor().require_user()
-            previous = session.selection_for(Voter.of(actor))
+            previous = session.selections_for(Voter.of(actor))
             selections = (
                 () if toggle and previous else (VoteSelection(Voter.of(actor), actor.guild_id, option_id, emoji, 1),)
             )
@@ -136,11 +137,23 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
             AsyncCallRecorder(callback=lambda message_id: session.id if message_id == card.id else None),
         )
 
+        async def choose(session_id: int, option_ids: Sequence[str]) -> CastVoteResult:
+            nonlocal session
+            actor = votes.acting_actor().require_user()
+            session = replace(
+                session,
+                selections=tuple(
+                    VoteSelection(Voter.of(actor), actor.guild_id, option_id, None, 1) for option_id in option_ids
+                ),
+            )
+            return CastVoteResult(session)
+
         async def clear(session_id: int) -> CastVoteResult:
             nonlocal session
             session = replace(session, selections=())
             return CastVoteResult(session)
 
+        monkeypatch.setattr(votes, "choose", choose)
         monkeypatch.setattr(votes, "clear_vote", clear)
 
         confirmation = None
@@ -148,15 +161,14 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
             await voter.react(card, "👍")
         else:
             confirmation = (await voter.click(card, label="Yes")).response
-        selection = session.selection_for(Voter.account(18))
-        assert selection is not None
+        (selection,) = session.selections_for(Voter.account(18))
         assert (selection.guild_id, selection.option_id) == (env.guild.id, "1")
 
         if confirmation is None:
             await voter.unreact(card, "👍")
         else:
             await voter.click(confirmation.message, label="Withdraw vote")
-        assert session.selection_for(Voter.account(18)) is None
+        assert session.selections_for(Voter.account(18)) == ()
 
         async def close(session_id: int, **_: object) -> CastVoteResult:
             nonlocal session

@@ -16,6 +16,7 @@
 
 <Story name="PollPage" source="features/polls/PollPage.svelte">
   <Variant label={m.storyPollOpen()}><PollPage poll={polls.open} /></Variant>
+  <Variant label={m.storyPollSeveral()}><PollPage poll={polls.several} /></Variant>
   <Variant label={m.storyPollSignedOut()}>
     <PollPage poll={polls.hidden} signInHref={signInRoute.href()} />
   </Variant>

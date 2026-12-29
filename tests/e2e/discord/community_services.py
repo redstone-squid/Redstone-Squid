@@ -49,6 +49,7 @@ class CommunityVotes(ActorBound, VoteService):
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
         now: Instant | None = None,
     ) -> int:
         actor = self.acting_actor()

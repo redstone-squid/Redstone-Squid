@@ -63,6 +63,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     arguments = {
         "question": r"Best door?\nChoose one",
         "choices": "Red, 🔵 Blue",
+        "multiple": True,
         "duration": "2h15m",
         "visibility": "anonymous_hidden",
         "scope": "network",
@@ -82,6 +83,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert from_preview.kwargs["duration_seconds"] == 8100
     assert from_preview.kwargs["visibility"] is VoteVisibility.ANONYMOUS_HIDDEN
     assert from_preview.kwargs["scope"] is PollScope.NETWORK
+    assert from_preview.kwargs["multiple_choice"]
 
     await invoke(cog, request, **arguments)
     assert cog.publisher.create_and_publish.call_count == 2
@@ -154,7 +156,7 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
 
 def test_slash_options_cover_every_draft_setting() -> None:
     parameters = {parameter.name: parameter for parameter in cast(Any, VoteCog).poll.parameters}
-    assert set(parameters) == {"question", "choices", "visibility", "duration", "scope", "preview"}
+    assert set(parameters) == {"question", "choices", "multiple", "visibility", "duration", "scope", "preview"}
     assert {choice.value for choice in parameters["visibility"].choices} == set(VoteVisibility)
     assert {choice.value for choice in parameters["scope"].choices} == set(PollScope)
     assert all(not parameter.required for parameter in parameters.values())

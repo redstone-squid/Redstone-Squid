@@ -116,6 +116,7 @@ def poll_snapshot(
     menu: VoteMenu = GENERIC_MENU,
     selections: tuple[VoteSelection, ...] = (),
     deadline: Instant | None = None,
+    multiple_choice: bool = False,
 ) -> VoteSessionSnapshot:
     """Build a generic poll snapshot, which never carries thresholds."""
     return VoteSessionSnapshot(
@@ -131,7 +132,14 @@ def poll_snapshot(
         menu=menu,
         target=None,
         selections=selections,
-        poll=GenericPoll(question, visibility, deadline or Instant.now().add(hours=1), guild_id, scope),
+        poll=GenericPoll(
+            question,
+            visibility,
+            deadline or Instant.now().add(hours=1),
+            guild_id,
+            scope,
+            multiple_choice=multiple_choice,
+        ),
     )
 
 

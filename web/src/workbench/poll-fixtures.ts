@@ -32,6 +32,7 @@ const closed: Poll = {
     question: "Which door should we feature next?",
     visibility: "visible_live",
     scope: "network",
+    multiple_choice: false,
     deadline: "2026-01-15T18:00:00Z",
     voting_ended_at: "2026-01-15T18:00:00Z",
   },
@@ -43,8 +44,8 @@ const closed: Poll = {
   ],
 };
 
-/** An open poll the visitor voted in, one a signed-out visitor reads, and a finished one. */
-export function pollScenarios(): Record<"open" | "hidden" | "closed", Poll> {
+/** An open poll the visitor voted in, one that takes several choices, one a signed-out visitor reads, and a finished one. */
+export function pollScenarios(): Record<"open" | "several" | "hidden" | "closed", Poll> {
   const open = {
     status: "open",
     result: "pending",
@@ -56,7 +57,23 @@ export function pollScenarios(): Record<"open" | "hidden" | "closed", Poll> {
       ...closed,
       ...open,
       id: 2,
-      own_selection: { option_id: "2" },
+      own_selection: { option_ids: ["2"] },
+      viewer: { eligible: true, weight: 1, refusal: null },
+    },
+    several: {
+      ...closed,
+      ...open,
+      id: 4,
+      tallies: {
+        raw: { "1": 7, "2": 4, "3": 6 },
+        weighted: { "1": 7, "2": 4, "3": 6 },
+        upvotes: 17,
+        downvotes: 0,
+        net: 17,
+        ballots: 9,
+      },
+      poll: { ...open.poll, question: "Which doors should we feature?", multiple_choice: true },
+      own_selection: { option_ids: ["1", "3"] },
       viewer: { eligible: true, weight: 1, refusal: null },
     },
     hidden: {

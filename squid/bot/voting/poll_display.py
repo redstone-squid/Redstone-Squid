@@ -61,18 +61,25 @@ def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
     return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}"))
 
 
-def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:
+def voting_instructions(visibility: VoteVisibility, *, multiple_choice: bool = False) -> ui.semantic.Note:
     """Explain how to vote on an open poll and what others will see of it."""
-    match visibility:
-        case VoteVisibility.VISIBLE_LIVE:
-            how = tr(t"vote-card-poll-how-named = React to vote. Everyone can see who voted for what.")
-        case VoteVisibility.ANONYMOUS_LIVE:
-            how = tr(t"vote-card-poll-how-anonymous = Press a button to vote. Votes are anonymous.")
-        case VoteVisibility.ANONYMOUS_HIDDEN:
-            how = tr(
-                t"vote-card-poll-how-hidden = Press a button to vote. Votes are anonymous, and results appear when the poll closes."
-            )
-    return ui.note(how)
+    match visibility, multiple_choice:
+        case VoteVisibility.VISIBLE_LIVE, False:
+            how = tr(t"vote-card-poll-how-react = React to vote.")
+        case VoteVisibility.VISIBLE_LIVE, True:
+            how = tr(t"vote-card-poll-how-react-many = React with every choice you want.")
+        case _, False:
+            how = tr(t"vote-card-poll-how-press = Press a button to vote.")
+        case _:
+            how = tr(t"vote-card-poll-how-pick = Press Vote to pick as many choices as you want.")
+    seen = {
+        VoteVisibility.VISIBLE_LIVE: tr(t"vote-card-poll-seen-named = Everyone can see who voted for what."),
+        VoteVisibility.ANONYMOUS_LIVE: tr(t"vote-card-poll-seen-anonymous = Votes are anonymous."),
+        VoteVisibility.ANONYMOUS_HIDDEN: tr(
+            t"vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the poll closes."
+        ),
+    }[visibility]
+    return ui.note(tr(t"vote-card-poll-instructions = {how} {seen}"))
 
 
 def poll_options(snapshot: VoteSessionSnapshot) -> list[tuple[str, str, str]]:
@@ -102,14 +109,14 @@ def poll_tally(
     """The choices with each one's share, votes and visible voters, then the turnout."""
     choices = poll_options(snapshot)
     raw = snapshot.raw_tallies()
-    turnout = sum(raw.values())
     limit = VOTER_LIMIT // len(choices)
-    if not turnout:
+    if not snapshot.selections:
         # Rows of zeroes say nothing a closed card's outcome or this line does not.
         empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
         return [poll_choices(choices), *((empty,) if snapshot.is_open else ())]
     weighted = snapshot.weighted_tallies()
-    total = sum(weighted.values())
+    # Out of everyone who voted, so the shares of a multiple-choice poll can add up to more than 100%.
+    total = snapshot.weighted_turnout
     # Role weights only need explaining when they changed some option's total.
     show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
     voters: defaultdict[str, list[Text]] = defaultdict(list)
@@ -137,8 +144,23 @@ def poll_tally(
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
             detail = ui.md(t"{detail}{ui.subtext(shown)}")
         details[key] = detail
-    summary = vote_count(turnout)
-    return [poll_choices(choices, details), ui.note(tr(t"vote-card-poll-turnout = {summary} in total."))]
+    summary = vote_count(snapshot.turnout)
+    turnout = (
+        poll_voters(snapshot.turnout)
+        if snapshot.multiple_choice
+        else tr(t"vote-card-poll-turnout = {summary} in total.")
+    )
+    return [poll_choices(choices, details), ui.note(turnout)]
+
+
+def poll_voters(count: int) -> Text:
+    """Say how many people voted in a multiple-choice poll, whose votes for each choice add up to more."""
+    return tr(t"""
+        vote-card-poll-voters = {{ {count} ->
+            [one] 1 person voted. They could pick more than one choice.
+           *[other] {count} people voted. They could pick more than one choice.
+        }}
+        """)
 
 
 def vote_count(count: int) -> Text:

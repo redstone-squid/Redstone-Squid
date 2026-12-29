@@ -18,6 +18,12 @@ export function pollStatus({ status, poll }: Poll): string {
   return labels[status]();
 }
 
+/** How many people voted, said so when their votes for each option can add up to more. */
+export function pollTurnout({ poll, tallies }: Poll): string {
+  const count = tallies?.ballots ?? 0;
+  return poll.multiple_choice ? m.pollTurnoutSeveral({ count }) : m.pollTurnout({ count });
+}
+
 /** Each option's votes, in the poll's order, or null while the poll keeps its results hidden. */
 export function pollResults({ options, tallies, status, voters, own_selection }: Poll) {
   if (tallies === null) return null;
@@ -31,7 +37,7 @@ export function pollResults({ options, tallies, status, voters, own_selection }:
       label: label ?? id,
       notes: [
         ...(won ? [tied ? m.pollTied() : m.pollWinner()] : []),
-        ...(own_selection?.option_id === id ? [m.pollOwnOption()] : []),
+        ...(own_selection?.option_ids.includes(id) ? [m.pollOwnOption()] : []),
       ],
       votes,
       share: tallies.ballots === 0 ? 0 : votes / tallies.ballots,

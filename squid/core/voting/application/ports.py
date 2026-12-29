@@ -1,6 +1,6 @@
 """Voting application ports."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Literal, Protocol
 
 from whenever import Instant
@@ -52,7 +52,7 @@ class VoteRepository(Protocol):
 
     A voting session represents one build review, deletion vote, or poll. Several
     Discord messages can display the same voting session; they share its ballots
-    and result. A ballot records one voter's selected option and the weight it was cast with,
+    and result. A ballot records what one voter selected and the weight it was cast with,
     and every change to a ballot is also kept as a ballot event.
 
     Changes to one voting session must run one at a time. Updating ballots and
@@ -98,6 +98,7 @@ class VoteRepository(Protocol):
         publication_channel_id: int | None = None,
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
     ) -> int: ...
 
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:
@@ -136,11 +137,28 @@ class VoteRepository(Protocol):
         toggle: bool = True,
         count_revision: int | None = None,
     ) -> StoredVoteMutation | None:
-        """Toggle the same option off or replace the ballot, then check thresholds.
+        """Toggle a selected option off, or select it, then check thresholds.
 
-        `guild_id` and `emoji` record the card and alias used, if any. Return None if
+        A newly selected option replaces the previous one, or joins it in a multiple-choice
+        poll. `guild_id` and `emoji` record the card and alias used, if any. Return None if
         the session is missing or closed. With `toggle` false, selecting the stored
-        option again keeps the ballot instead of removing it.
+        option again keeps it.
+        """
+        ...
+
+    async def choose(
+        self,
+        vote_session_id: int,
+        voter: Voter,
+        options: Sequence[VoteOption],
+        weight: float,
+        *,
+        guild_id: int | None = None,
+        emojis: Mapping[str, str] = {},
+    ) -> StoredVoteMutation | None:
+        """Replace a ballot with exactly these options; None if the session is missing or closed.
+
+        `weight` is the voter's own, before each option's multiplier.
         """
         ...
 

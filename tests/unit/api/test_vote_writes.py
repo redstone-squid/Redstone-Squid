@@ -1,5 +1,6 @@
 """HTTP vote mutation tests."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import override
 
@@ -72,19 +73,9 @@ class VoteRecorder(ActorBound, VoteService):
         return self.session
 
     @override
-    async def cast_vote(
-        self,
-        vote_session_id: int,
-        option_id: str,
-        *,
-        emoji: str | None = None,
-        toggle: bool = True,
-        count_revision: int | None = None,
-    ) -> CastVoteResult:
+    async def choose(self, vote_session_id: int, option_ids: Collection[str]) -> CastVoteResult:
         actor = self.acting_actor()
-        assert emoji is None
-        assert not toggle
-        self.cast_calls.append(CastCall(vote_session_id, actor, option_id))
+        self.cast_calls.append(CastCall(vote_session_id, actor, *option_ids))
         return CastVoteResult(self.session, rejection=self.rejection)
 
     @override
@@ -99,7 +90,7 @@ async def test_a_web_vote_names_only_the_option() -> None:
     """No guild is involved: the service weighs the ballot from the owner guild's roles."""
     votes = VoteRecorder(snapshot())
 
-    response = await cast_vote.fn(12, VoteInput(option_id="approve"), votes, account())
+    response = await cast_vote.fn(12, VoteInput(option_ids=["approve"]), votes, account())
 
     assert votes.cast_calls == [CastCall(12, account().context().effective, "approve")]
     assert response.id == 12
@@ -110,7 +101,7 @@ async def test_service_credentials_cannot_cast_ballots() -> None:
     service = Caller(kind="service", subject="api-key:test", nodes=credential_nodes("vote.poll.cast"))
 
     with pytest.raises(AuthenticationError):
-        await cast_vote.fn(12, VoteInput(option_id="approve"), VoteRecorder(snapshot()), service)
+        await cast_vote.fn(12, VoteInput(option_ids=["approve"]), VoteRecorder(snapshot()), service)
 
 
 _REJECTION_ERRORS: dict[VoteRejection, type[Exception]] = {

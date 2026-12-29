@@ -68974,7 +68974,7 @@
           "vote sessions"
         ],
         "summary": "CastVote",
-        "description": "Cast the caller's vote, weighed from their roles in the session's owner guild.\n\nRepeating the call with the same option keeps the ballot.",
+        "description": "Cast the caller's vote, weighed from their roles in the session's owner guild.\n\nThe options replace any the caller chose before, so repeating the call changes nothing.",
         "operationId": "vote_cast",
         "parameters": [
           {
@@ -83388,13 +83388,16 @@
       },
       "OwnVoteSelection": {
         "properties": {
-          "option_id": {
-            "type": "string"
+          "option_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object",
         "required": [
-          "option_id"
+          "option_ids"
         ],
         "title": "OwnVoteSelection"
       },
@@ -96454,15 +96457,18 @@
       },
       "VoteInput": {
         "properties": {
-          "option_id": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1
+          "option_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1
           }
         },
         "type": "object",
         "required": [
-          "option_id"
+          "option_ids"
         ],
         "title": "VoteInput"
       },
@@ -96523,6 +96529,9 @@
           "scope": {
             "$ref": "#/components/schemas/PollScope"
           },
+          "multiple_choice": {
+            "type": "boolean"
+          },
           "deadline": {
             "type": "string",
             "format": "date-time"
@@ -96542,6 +96551,7 @@
         "type": "object",
         "required": [
           "deadline",
+          "multiple_choice",
           "question",
           "scope",
           "visibility",

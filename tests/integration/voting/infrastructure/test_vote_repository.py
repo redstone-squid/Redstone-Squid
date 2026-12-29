@@ -6,7 +6,7 @@ import pytest
 from alembic_utils.pg_function import PGFunction
 from alembic_utils.pg_trigger import PGTrigger
 from anyio import create_task_group
-from sqlalchemy import Table, insert, text, update
+from sqlalchemy import Table, insert, select, text, update
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from whenever import Instant
@@ -32,8 +32,10 @@ from squid.core.voting.domain import (
     Thresholds,
     VoteKind,
     VoteMenu,
+    VoteOption,
     Voter,
     VoteSessionResult,
+    VoteSessionSnapshot,
     VoteStatus,
     VoteVisibility,
 )
@@ -159,6 +161,7 @@ async def seed_generic_poll(
     menu: VoteMenu,
     guild_id: int | None = GUILD_ID,
     role_weights: Sequence[RoleWeight] = (),
+    multiple_choice: bool = False,
     attach: bool = True,
 ) -> tuple[int, int | None]:
     """Create a poll and return its session ID and optional attached message ID."""
@@ -172,6 +175,7 @@ async def seed_generic_poll(
             menu=menu,
             guild_id=guild_id,
             role_weights=role_weights,
+            multiple_choice=multiple_choice,
         ),
         commit=True,
     )
@@ -397,6 +401,59 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
     assert await transact(repository, lambda uow: uow.votes.list_due(Instant.now())) == []
     assert await cast_ballot(repository, session_id, 8, "one", "1️⃣", 4) is None
     assert await transact(repository, lambda uow: uow.votes.get(session_id)) == closed.session
+
+
+async def test_a_multiple_choice_ballot_logs_each_choice_added_or_taken_off(
+    repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],
+    async_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    menu = generic_menu(GUILD_ID)
+    session_id, _ = await seed_generic_poll(
+        async_session_factory,
+        repository,
+        question="Choose any",
+        visibility=VoteVisibility.VISIBLE_LIVE,
+        deadline=Instant.now().add(hours=1),
+        menu=menu,
+        multiple_choice=True,
+    )
+
+    async def choose(option: VoteOption) -> VoteSessionSnapshot:
+        mutation = await transact(
+            repository, lambda uow: uow.votes.choose(session_id, Voter.account(7), [option], 3), commit=True
+        )
+        assert mutation is not None
+        return mutation.session
+
+    one, two = menu.options
+    await cast_ballot(repository, session_id, 7, "one", "1️⃣", 1)
+    both = await cast_ballot(repository, session_id, 7, "two", "2️⃣", 3)
+    assert both is not None
+    # A ballot has the weight it was last cast with, whichever choice brought it.
+    assert both.session.weighted_tallies() == {"one": 3, "two": 3}
+    assert (both.session.turnout, both.session.weighted_turnout) == (1, 3)
+
+    assert (await choose(one)).raw_tallies() == {"one": 1}
+    assert (await choose(two)).raw_tallies() == {"two": 1}
+    removed = await transact(repository, lambda uow: uow.votes.clear_vote(session_id, Voter.account(7)), commit=True)
+    assert removed is not None
+    assert removed.session.selections == ()
+
+    async with async_session_factory() as session:
+        events = (
+            await session.execute(
+                select(VoteBallotEvent.change, VoteBallotEvent.option_identifier).order_by(VoteBallotEvent.id)
+            )
+        ).all()
+    assert [(change.value, option) for change, option in events] == [
+        ("cast", "one"),
+        ("cast", "two"),
+        ("clear", "two"),
+        ("cast", "one"),
+        ("clear", "one"),
+        ("cast", "two"),
+        ("clear", None),
+    ]
 
 
 async def test_a_poll_in_a_guild_without_settings_creates_the_settings_row(

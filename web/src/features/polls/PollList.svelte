@@ -22,7 +22,13 @@
       {#snippet meta()}
         {[
           pollStatus(poll),
-          ...(poll.tallies ? [m.pollVotes({ count: poll.tallies.ballots })] : []),
+          ...(poll.tallies
+            ? [
+                (poll.poll.multiple_choice ? m.pollPeople : m.pollVotes)({
+                  count: poll.tallies.ballots,
+                }),
+              ]
+            : []),
         ].join(" · ")}
       {/snippet}
     </ListItem>

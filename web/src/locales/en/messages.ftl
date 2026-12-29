@@ -3166,6 +3166,15 @@ poll-turnout = { $count ->
     [one] { NUMBER($count) } vote in total.
    *[other] { NUMBER($count) } votes in total.
 }
+poll-turnout-several = { $count ->
+    [0] Nobody has voted.
+    [one] { NUMBER($count) } person voted. They could pick more than one choice.
+   *[other] { NUMBER($count) } people voted. They could pick more than one choice.
+}
+poll-people = { $count ->
+    [one] { NUMBER($count) } person voted
+   *[other] { NUMBER($count) } people voted
+}
 poll-share = { $count ->
     [one] { NUMBER($share, style: "percent") } · { NUMBER($count) } vote
    *[other] { NUMBER($share, style: "percent") } · { NUMBER($count) } votes
@@ -3175,6 +3184,8 @@ poll-tied = Tied
 poll-own-option = Your pick
 poll-your-vote = Your vote
 poll-choose = Choose one
+poll-choose-several = Choose as many as you want
+poll-choose-none = Choose at least one option.
 poll-vote = Vote
 poll-change = Change vote
 poll-voters-visible = Everyone can see who voted for what.
@@ -3184,5 +3195,6 @@ poll-not-eligible = You can’t vote in this poll.
 poll-results = Results
 poll-results-hidden = Results appear when the poll closes.
 story-poll-open = Open, already voted
+story-poll-several = Open, several choices
 story-poll-signed-out = Signed out, results hidden
 story-poll-closed = Closed, with voters named

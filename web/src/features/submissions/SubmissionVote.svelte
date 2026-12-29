@@ -193,8 +193,10 @@
                 name="option"
                 value={option.id}
                 icon={choice?.icon}
-                variant={vote.own_selection?.option_id === option.id ? choice?.chosen : "secondary"}
-                aria-pressed={vote.own_selection?.option_id === option.id}
+                variant={vote.own_selection?.option_ids.includes(option.id)
+                  ? choice?.chosen
+                  : "secondary"}
+                aria-pressed={vote.own_selection?.option_ids.includes(option.id) ?? false}
               >
                 {option.label ?? choice?.label() ?? option.id}
               </Button>

@@ -49,6 +49,7 @@ class DiscordPollPublisher:
         menu: VoteMenu,
         scope: PollScope = PollScope.GUILD,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
     ) -> int:
         """Commit the poll and its requested channel, then wake the card publisher."""
         if scope is PollScope.NETWORK:
@@ -68,6 +69,7 @@ class DiscordPollPublisher:
             scope=scope,
             publication_channel_id=channel.id,
             role_weights=role_weights,
+            multiple_choice=multiple_choice,
         )
         await self._bot.refresh_posts("vote_session", str(session_id))
         return session_id

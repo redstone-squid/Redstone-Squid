@@ -5,6 +5,7 @@ import PollPage from "@/features/polls/PollPage.svelte";
 import { isPoll } from "@/features/polls/presentation";
 import { voteCast, voteClear, voteSessionGet } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
 import { pollRoute } from "@/navigation/polls";
 import { load } from "@/server/api";
 import { apiSessionCookie } from "@/server/cookies";
@@ -22,9 +23,14 @@ if (Astro.request.method === "POST") {
   const form = await PostedForm.read(Astro.request);
   try {
     if (form.text("withdraw") === "1") await load(voteClear({ client, headers, path }));
-    else
-      await load(voteCast({ client, headers, path, body: { option_id: form.required("option") } }));
-    return Astro.redirect(pollRoute({ id }).href(), 303);
+    else {
+      const options = form.texts("option");
+      // Browsers can't require one of several checkboxes.
+      if (options.length === 0) failure = m.pollChooseNone();
+      else await load(voteCast({ client, headers, path, body: { option_ids: options } }));
+    }
+    if (failure === undefined) return Astro.redirect(pollRoute({ id }).href(), 303);
+    Astro.response.status = 400;
   } catch (caught) {
     const error = ApiError.from(caught);
     if (error.status === 401) throw error;

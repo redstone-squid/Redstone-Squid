@@ -14,8 +14,8 @@ from squid.core.voting.domain import (
     PollScope,
     VoteKind,
     VoteOption,
+    Voter,
     VoteRejection,
-    VoteSelection,
     VoteSessionResult,
     VoteSessionSnapshot,
     VoteStatus,
@@ -69,20 +69,18 @@ class VotePollSummary(BaseModel):
     visibility: VoteVisibility
     scope: PollScope
     """Whether the poll accepts ballots from one server or from every server."""
+    multiple_choice: bool
+    """Whether a ballot may select more than one option."""
     deadline: datetime
     voting_ended_at: datetime | None
 
 
 class OwnVoteSelection(BaseModel):
-    """The authenticated caller's own ballot selection."""
+    """The options on the authenticated caller's own ballot."""
 
     model_config = ConfigDict(extra="forbid")
 
-    option_id: str
-
-    @classmethod
-    def from_domain(cls, selection: VoteSelection) -> OwnVoteSelection:
-        return cls(option_id=selection.option_id)
+    option_ids: list[str]
 
 
 class VoteViewer(BaseModel):
@@ -98,7 +96,7 @@ class VoteViewer(BaseModel):
 
 
 class VoteVoter(BaseModel):
-    """A ballot on a poll that shows who voted."""
+    """One option on a ballot in a poll that shows who voted. A voter who chose several has one entry for each."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -148,13 +146,11 @@ class VoteSessionDetail(BaseModel):
                 upvotes=session.upvotes,
                 downvotes=session.downvotes,
                 net=session.net_votes,
-                ballots=len(session.selections),
+                ballots=session.turnout,
             )
         poll = session.poll
         thresholds = session.thresholds
-        own_selection = next(
-            (selection for selection in session.selections if selection.voter.account_id == caller_account_id), None
-        )
+        own = () if caller_account_id is None else session.selections_for(Voter.account(caller_account_id))
         return cls(
             id=session.id,
             kind=session.kind,
@@ -180,11 +176,12 @@ class VoteSessionDetail(BaseModel):
                     question=poll.question,
                     visibility=poll.visibility,
                     scope=poll.scope,
+                    multiple_choice=poll.multiple_choice,
                     deadline=poll.deadline.to_stdlib(),
                     voting_ended_at=None if poll.voting_ended_at is None else poll.voting_ended_at.to_stdlib(),
                 )
             ),
-            own_selection=OwnVoteSelection.from_domain(own_selection) if own_selection is not None else None,
+            own_selection=OwnVoteSelection(option_ids=[selection.option_id for selection in own]) if own else None,
             voters=None
             if session.is_anonymous
             else [VoteVoter(name=selection.name, option_id=selection.option_id) for selection in session.selections],

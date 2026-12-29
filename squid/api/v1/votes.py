@@ -1,5 +1,7 @@
 """Ballot-safe vote-session routes."""
 
+from typing import Annotated
+
 from litestar import Router, delete, get, post
 from litestar.di import Provide
 from litestar.params import FromPath, FromQuery, JSONBody
@@ -30,11 +32,11 @@ UserVoter = CurrentCaller
 
 
 class VoteInput(BaseModel):
-    """A stable option selection."""
+    """Everything the caller's ballot should select. Only a multiple-choice poll takes several options."""
 
     model_config = ConfigDict(extra="forbid")
 
-    option_id: str = Field(min_length=1, max_length=200)
+    option_ids: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=10)
 
 
 @get(
@@ -182,10 +184,10 @@ async def cast_vote(
 ) -> VoteSessionDetail:
     """Cast the caller's vote, weighed from their roles in the session's owner guild.
 
-    Repeating the call with the same option keeps the ballot.
+    The options replace any the caller chose before, so repeating the call changes nothing.
     """
     account_id = caller.require_account_id()
-    result = await votes.cast_vote(vote_session_id, data.option_id, toggle=False)
+    result = await votes.choose(vote_session_id, data.option_ids)
     _raise_vote_rejection(vote_session_id, result)
     assert result.session is not None
     return VoteSessionDetail.from_domain(result.session, caller_account_id=account_id)
@@ -223,7 +225,7 @@ def _raise_vote_rejection(vote_session_id: int, result: CastVoteResult) -> None:
             msg = "The vote session is closed."
             raise ConflictError(msg, resource="vote_session")
         case VoteRejection.INVALID_OPTION:
-            msg = "The option is not one of this session's options."
+            msg = "Choose from this session's options, and only one unless it is a multiple-choice poll."
             raise ValidationError(msg, resource="vote")
         case VoteRejection.BANNED:
             msg = "You are banned from the Discord server that runs this vote."

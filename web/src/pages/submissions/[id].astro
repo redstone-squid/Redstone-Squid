@@ -122,7 +122,7 @@ if (Astro.request.method === "POST") {
     if (typeof option !== "string") throw new ApiError(400);
     if (option)
       await load(
-        voteCast({ client, headers: writes, path: votePath, body: { option_id: option } }),
+        voteCast({ client, headers: writes, path: votePath, body: { option_ids: [option] } }),
       );
     else await load(voteClear({ client, headers: writes, path: votePath }));
     return Astro.redirect(submissionRoute({ id: row.id }).from(Astro.url), 303);

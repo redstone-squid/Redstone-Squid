@@ -95,7 +95,7 @@ export function reviewVotes(): ReviewVoteSummary[] {
         id: 2,
         kind: "build_edit",
         build_id: noPreview.id,
-        own_selection: { option_id: "up" },
+        own_selection: { option_ids: ["up"] },
       }),
       build: noPreview,
       created_at,
@@ -206,7 +206,7 @@ export function submissionScenarios() {
           ],
         },
       ),
-      vote: vote({ kind: "build_edit", own_selection: { option_id: "up" } }),
+      vote: vote({ kind: "build_edit", own_selection: { option_ids: ["up"] } }),
     },
     submitter: { detail: submission(), vote: null },
     published: {

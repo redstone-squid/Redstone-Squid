@@ -1,7 +1,8 @@
 """SQLAlchemy voting repository."""
 
 from collections import defaultdict
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import batched
 from typing import Any
 
@@ -74,6 +75,15 @@ from squid.core.voting.models import (
     VoteSessionOption,
     VoteSessionOptionAlias,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _Pick:
+    """An option being selected, with the ballot's weight for it and the emoji it was selected with."""
+
+    weight: float
+    emoji: str | None
+
 
 _LOAD_MENU = (selectinload(VoteSession.options), selectinload(VoteSession.aliases))
 
@@ -271,6 +281,7 @@ class PostgresVoteRepository:
         publication_channel_id: int | None = None,
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
         session = self._active_session()
@@ -285,6 +296,7 @@ class PostgresVoteRepository:
                 question=question,
                 visibility=visibility,
                 scope=scope,
+                multiple_choice=multiple_choice,
                 deadline=deadline,
             )
         )
@@ -599,56 +611,46 @@ class PostgresVoteRepository:
         toggle: bool = True,
         count_revision: int | None = None,
     ) -> StoredVoteMutation | None:
-        """Toggle or replace a ballot in an open session, returning None if missing or closed.
+        """Select an option in an open session, returning None if missing or closed.
 
-        `option` must be one of the session's options. `guild_id` and `emoji` record the
-        card and alias the ballot was cast with, if any. Selecting the stored option
-        again removes the ballot unless `toggle` is false.
+        The option replaces the voter's previous one, or joins it in a multiple-choice poll.
+        `guild_id` and `emoji` record the card and alias it was selected with, if any.
+        Selecting an option already on the ballot takes it off unless `toggle` is false.
         """
         session = self._active_session()
-        row = await self._lock_session_row(session, vote_session_id)
+        row = await self._lock_ballots(session, vote_session_id, count_revision)
         if row is None:
             return None
-        if count_revision is not None:
-            poll = await session.get(GenericVoteSession, vote_session_id)
-            if row.status is not VoteStatus.COUNTING or poll is None or poll.count_revision != count_revision:
-                return None
-        elif row.status is not VoteStatus.OPEN:
-            return None
-        if all(stored.identifier != option.id for stored in row.options):
-            # Options are written once with the session, so the service cannot have resolved
-            # an option the session does not store.
-            msg = "Vote option is not one of the session's options."
-            raise DataIntegrityError(msg, context={"vote_session_id": vote_session_id, "option_id": option.id})
-        if guild_id is not None:
-            await ensure_server_settings(session, (guild_id,))
-        previous = await self._ballot(session, row.id, voter)
+        held = await self._ballot(session, row.id, voter)
+        wanted = dict.fromkeys(held) if await self._takes_multiple(session, row) else {}
         # Aliases of the same option toggle the same ballot: ✅ after 👍 still means "approve".
-        if toggle and previous is not None and previous.option_identifier == option.id:
-            await session.delete(previous)
-            event = {"change": BallotChange.CLEAR, "guild_id": guild_id, "emoji": emoji}
+        if toggle and option.id in held:
+            wanted.pop(option.id, None)
         else:
-            values = {"option_identifier": option.id, "guild_id": guild_id, "emoji": emoji, "weight": weight}
-            if previous is None:
-                session.add(
-                    Vote(
-                        vote_session_id=row.id,
-                        account_id=voter.account_id,
-                        discord_user_id=voter.discord_user_id,
-                        option_identifier=option.id,
-                        guild_id=guild_id,
-                        emoji=emoji,
-                        weight=weight,
-                    )
-                )
-            else:
-                for name, value in values.items():
-                    setattr(previous, name, value)
-            event = {"change": BallotChange.CAST, **values}
-        await session.flush()
-        await session.execute(insert(VoteBallotEvent).values(vote_session_id=row.id, **_voter_columns(voter), **event))
-        just_closed = await self._close_at_threshold(session, row)
-        return StoredVoteMutation(await self._to_snapshot(session, row), just_closed)
+            wanted[option.id] = _Pick(weight, emoji)
+        return await self._write_ballot(session, row, voter, held, wanted, guild_id)
+
+    async def choose(
+        self,
+        vote_session_id: int,
+        voter: Voter,
+        options: Sequence[VoteOption],
+        weight: float,
+        *,
+        guild_id: int | None = None,
+        emojis: Mapping[str, str] = {},
+    ) -> StoredVoteMutation | None:
+        """Make the voter's ballot select exactly `options`, returning None if the session is missing or closed.
+
+        `emojis` gives the alias of each option on the card in `guild_id`, by option ID.
+        """
+        session = self._active_session()
+        row = await self._lock_ballots(session, vote_session_id)
+        if row is None:
+            return None
+        held = await self._ballot(session, row.id, voter)
+        wanted = {option.id: _Pick(weight * option.multiplier, emojis.get(option.id)) for option in options}
+        return await self._write_ballot(session, row, voter, held, wanted, guild_id)
 
     async def clear_vote(
         self, vote_session_id: int, voter: Voter, *, change: BallotChange = BallotChange.CLEAR
@@ -659,48 +661,114 @@ class PostgresVoteRepository:
         ballot the voter does not have records nothing.
         """
         session = self._active_session()
-        row = await self._lock_session_row(session, vote_session_id)
-        if row is None or row.status is not VoteStatus.OPEN:
+        row = await self._lock_ballots(session, vote_session_id)
+        if row is None:
             return None
-        previous = await self._ballot(session, row.id, voter)
-        if previous is not None:
-            await session.delete(previous)
-            await session.flush()
+        held = await self._ballot(session, row.id, voter)
+        return await self._write_ballot(session, row, voter, held, {}, None, removal=change)
+
+    async def _lock_ballots(
+        self, session: AsyncSession, vote_session_id: int, count_revision: int | None = None
+    ) -> VoteSession | None:
+        """Lock a session whose ballots may change: an open one, or one still counting `count_revision`."""
+        row = await self._lock_session_row(session, vote_session_id)
+        if row is None or count_revision is None:
+            return row if row is not None and row.status is VoteStatus.OPEN else None
+        poll = await session.get(GenericVoteSession, vote_session_id)
+        counting = row.status is VoteStatus.COUNTING and poll is not None and poll.count_revision == count_revision
+        return row if counting else None
+
+    async def _write_ballot(
+        self,
+        session: AsyncSession,
+        row: VoteSession,
+        voter: Voter,
+        held: Mapping[str, Vote],
+        wanted: Mapping[str, _Pick | None],
+        guild_id: int | None,
+        *,
+        removal: BallotChange = BallotChange.CLEAR,
+    ) -> StoredVoteMutation:
+        """Change a locked session's ballot from `held` to `wanted`, record the changes and check thresholds.
+
+        A None pick stays as it is, apart from its weight: a ballot has the one it was last cast with.
+        """
+        if unknown := wanted.keys() - {stored.identifier for stored in row.options}:
+            # Options are written once with the session, so the service cannot have resolved
+            # an option the session does not store.
+            msg = "Vote option is not one of the session's options."
+            raise DataIntegrityError(msg, context={"vote_session_id": row.id, "option_ids": sorted(unknown)})
+        if guild_id is not None:
+            await ensure_server_settings(session, (guild_id,))
+        events: list[dict[str, object]] = []
+        freed = [vote for option_id, vote in held.items() if option_id not in wanted]
+        if held and not wanted:
+            events.append({"change": removal})
+        elif freed and await self._takes_multiple(session, row):
+            # Elsewhere the cast that follows says enough, because it replaces the option before it.
+            events += [{"change": removal, "option_identifier": vote.option_identifier} for vote in freed]
+        weight = max((pick.weight for pick in wanted.values() if pick is not None), default=None)
+        for option_id, pick in wanted.items():
+            vote = held.get(option_id)
+            if pick is None:
+                if vote is not None and weight is not None:
+                    vote.weight = weight
+                continue
+            values = {
+                "option_identifier": option_id,
+                "guild_id": guild_id,
+                "emoji": pick.emoji,
+                "weight": pick.weight,
+            }
+            if vote is not None and all(getattr(vote, name) == value for name, value in values.items()):
+                continue
+            if vote is None and not freed:
+                session.add(Vote(vote_session_id=row.id, **_voter_columns(voter), **values))
+            else:
+                vote = freed.pop() if vote is None else vote
+                for name, value in values.items():
+                    setattr(vote, name, value)
+            events.append({"change": BallotChange.CAST, **values})
+        for vote in freed:
+            await session.delete(vote)
+        await session.flush()
+        for event in events:
             await session.execute(
-                insert(VoteBallotEvent).values(vote_session_id=row.id, **_voter_columns(voter), change=change)
+                insert(VoteBallotEvent).values(vote_session_id=row.id, **_voter_columns(voter), **event)
             )
         just_closed = await self._close_at_threshold(session, row)
         return StoredVoteMutation(await self._to_snapshot(session, row), just_closed)
 
     @staticmethod
-    async def _ballot(session: AsyncSession, vote_session_id: int, voter: Voter) -> Vote | None:
-        """Return the voter's ballot in a locked session.
+    async def _takes_multiple(session: AsyncSession, row: VoteSession) -> bool:
+        poll = await session.get(GenericVoteSession, row.id) if row.kind is VoteKind.GENERIC else None
+        return poll is not None and poll.multiple_choice
 
-        An account first takes over any ballot one of its Discord identities cast
+    @staticmethod
+    async def _ballot(session: AsyncSession, vote_session_id: int, voter: Voter) -> dict[str, Vote]:
+        """Return the options on the voter's ballot in a locked session, by option ID.
+
+        An account first takes over the ballot one of its Discord identities cast
         before the account could vote, so one person never holds two ballots. The
         account's own ballot wins if it already has one.
         """
+        ballots = select(Vote).where(Vote.vote_session_id == vote_session_id).order_by(Vote.id)
         if voter.account_id is None:
-            return await session.scalar(
-                select(Vote).where(
-                    Vote.vote_session_id == vote_session_id, Vote.discord_user_id == voter.discord_user_id
-                )
-            )
-        own = await session.scalar(
-            select(Vote).where(Vote.vote_session_id == vote_session_id, Vote.account_id == voter.account_id)
-        )
+            votes = await session.scalars(ballots.where(Vote.discord_user_id == voter.discord_user_id))
+            return {vote.option_identifier: vote for vote in votes}
+        own = {
+            vote.option_identifier: vote
+            for vote in await session.scalars(ballots.where(Vote.account_id == voter.account_id))
+        }
         identities = select(cast_sql(AccountIdentity.subject, BigInteger)).where(
             AccountIdentity.account_id == voter.account_id, AccountIdentity.provider == IdentityProvider.DISCORD
         )
-        placeholders = (
-            await session.scalars(
-                select(Vote).where(Vote.vote_session_id == vote_session_id, Vote.discord_user_id.in_(identities))
-            )
-        ).all()
+        placeholders = (await session.scalars(ballots.where(Vote.discord_user_id.in_(identities)))).all()
+        adopted = None if own or not placeholders else placeholders[0].discord_user_id
         for placeholder in placeholders:
-            if own is None:
+            if placeholder.discord_user_id == adopted:
                 placeholder.account_id, placeholder.discord_user_id = voter.account_id, None
-                own = placeholder
+                own[placeholder.option_identifier] = placeholder
             else:
                 await session.delete(placeholder)
         if placeholders:
@@ -1054,6 +1122,7 @@ class PostgresVoteRepository:
                         RoleWeight(generic.guild_id, VoteKind.GENERIC, weight.role_id, weight.multiplier)
                         for weight in role_weights[generic.vote_session_id]
                     ),
+                    generic.multiple_choice,
                 )
         return targets, polls
 

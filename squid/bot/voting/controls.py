@@ -5,6 +5,7 @@ existing account without creating one. The shared card labels are fixed; persona
 replies use the caller's locale.
 """
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 import discord
@@ -28,8 +29,9 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteStatus,
 )
-from squid_i18n import md_tr
+from squid_i18n import Text
 from squid_ui.ext.discord import Request
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
@@ -57,7 +59,7 @@ CHOICE_VERBS = {
 }
 """What approving and denying mean on each kind of threshold vote, as cards word them."""
 
-BUTTON_LABEL_LIMIT = 80
+CHOICE_LABEL_LIMIT = 80
 """Characters Discord allows on a button. The card lists each choice in full."""
 
 
@@ -65,11 +67,16 @@ def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) ->
     """The control rows a vote card ends with, or nothing when it has none.
 
     Anonymous cards never show who voted, so My vote is where a voter can see or
-    withdraw their ballot. Visible polls keep reactions and skip it.
+    withdraw their ballot. In a multiple-choice poll it is also where they vote.
+    Visible polls keep reactions and skip it.
     """
     controls: list[ui.semantic.Action | ui.semantic.Link] = []
     if snapshot.is_open and snapshot.is_anonymous:
-        controls.append(ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine"))
+        controls.append(
+            ui.action(tr(t"vote-controls-vote = Vote"), my_vote.bind(), key="mine", tone=ui.Tone.INFO)
+            if snapshot.multiple_choice
+            else ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine")
+        )
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
@@ -100,10 +107,10 @@ def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) ->
             )
         )
     rows = (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
-    if snapshot.is_open and not snapshot.uses_reactions:
+    if snapshot.is_open and not snapshot.uses_reactions and not snapshot.multiple_choice:
         choices = (
             ui.action(
-                ui.plain(truncate_display_text(label, BUTTON_LABEL_LIMIT)),
+                ui.plain(truncate_display_text(label, CHOICE_LABEL_LIMIT)),
                 choose_option.bind(number=number),
                 key=f"choice.{option_id}",
                 emoji=emoji,
@@ -128,66 +135,103 @@ async def choose_option(request: AppRequest, number: int) -> None:
     snapshot = await _clicked_session(request)
     if snapshot is None:
         return
-    ballot = await _ballot(request, snapshot)
-    if ballot is None:
-        return
     choices = poll_options(snapshot) if snapshot.poll is not None else []
     if number > len(choices):
         await _refuse(request, VoteRejection.INVALID_OPTION)
         return
-    actor, _ = ballot
     # Pressing the same choice twice keeps the vote; Withdraw vote is the way to take it back.
-    result = await request.client.application_for(actor).votes.cast_vote(
-        snapshot.id, choices[number - 1][0], toggle=False
-    )
+    voted = await _choose(request, snapshot, (choices[number - 1][0],))
+    if voted is not None:
+        await request.respond(_ballot_view(*voted), audience="personal")
+
+
+@votes.route("/{vote_session_id}/choices")
+async def choose_options(request: AppRequest, vote_session_id: int) -> None:
+    """Replace the caller's ballot in a multiple-choice poll with what they left selected in its menu."""
+    interaction = request.interaction
+    assert interaction is not None
+    snapshot = await request.client.current_application().votes.get_session(vote_session_id)
+    if snapshot is None:
+        await _refuse(request, VoteRejection.NOT_FOUND)
+        return
+    voted = await _choose(request, snapshot, cast("dict[str, Any]", interaction.data or {}).get("values", ()))
+    if voted is not None:
+        await request.replace(_ballot_view(*voted))
+
+
+async def _choose(
+    request: AppRequest, snapshot: VoteSessionSnapshot, option_ids: Sequence[str]
+) -> tuple[VoteSessionSnapshot, tuple[VoteSelection, ...]] | None:
+    """Store the caller's choices and return the ballot they now have, or None once they are refused."""
+    actor = await _voter(request)
+    if actor is None:
+        return None
+    result = await request.client.application_for(actor).votes.choose(snapshot.id, option_ids)
     if result.rejection is not None or result.session is None:
         await _refuse(request, result.rejection or VoteRejection.NOT_FOUND)
-        return
+        return None
     await request.client.refresh_posts("vote_session", str(snapshot.id))
-    _, selection = find_ballot(result.session, actor)
-    assert selection is not None
-    await _show_ballot(request, result.session, selection)
+    return result.session, find_ballot(result.session, actor)[1]
 
 
 @votes.route("/mine")
 async def my_vote(request: AppRequest) -> None:
-    """Privately show the caller's ballot on the clicked card, with a way to withdraw it."""
+    """Privately show the caller's ballot on the clicked card, with ways to change or withdraw it."""
     snapshot = await _clicked_session(request)
     if snapshot is None:
         return
-    ballot = await _ballot(request, snapshot)
-    if ballot is None:
+    actor = await _voter(request)
+    if actor is None:
         return
-    _, selection = ballot
-    if selection is None:
-        await request.respond(
-            text_node(tr(t"vote-mine-none = You haven't voted.")),
-            audience="personal",
+    if not snapshot.is_open:
+        await _refuse(request, VoteRejection.CLOSED)
+        return
+    await request.respond(_ballot_view(snapshot, find_ballot(snapshot, actor)[1]), audience="personal")
+
+
+def _ballot_view(
+    snapshot: VoteSessionSnapshot, ballot: tuple[VoteSelection, ...]
+) -> ui.LayoutNode[ComponentsV2Target, Request]:
+    """What the caller voted and how to change it. A multiple-choice poll is voted on right here."""
+    picking = snapshot.multiple_choice and not snapshot.uses_reactions
+    if not ballot and not picking:
+        return text_node(tr(t"vote-mine-none = You haven't voted."))
+    emojis = {option_id: emoji for option_id, _, emoji in poll_options(snapshot)} if snapshot.poll is not None else {}
+    names: list[Text] = []
+    for selection in ballot:
+        name = option_name(snapshot, selection.option_id)
+        emoji = selection.emoji or emojis.get(selection.option_id)
+        names.append(ui.md(t"{ui.emoji_text(emoji)} **{name}**") if emoji else ui.md(t"**{name}**"))
+    choices = Text.join(", ", names)
+    if picking:
+        change = ui.choices(
+            *(
+                ui.choice(ui.plain(truncate_display_text(label, CHOICE_LABEL_LIMIT)), key=option_id, emoji=emoji)
+                for option_id, label, emoji in poll_options(snapshot)
+            ),
+            key="choices",
+            selection=tuple(selection.option_id for selection in ballot),
+            on_change=choose_options.bind(vote_session_id=snapshot.id),
+            minimum=0,
+            maximum=len(snapshot.menu.options),
+            placeholder=tr(t"vote-mine-pick = Pick as many as you want"),
         )
-        return
-    await _show_ballot(request, snapshot, selection)
-
-
-async def _show_ballot(request: AppRequest, snapshot: VoteSessionSnapshot, selection: VoteSelection) -> None:
-    emoji = ui.emoji_text(selection.emoji) if selection.emoji else ""
-    choice = option_name(snapshot, selection.option_id)
+    elif snapshot.uses_reactions:
+        change = ui.note(tr(t"vote-mine-change = React with another option to change your vote."))
+    else:
+        change = ui.note(tr(t"vote-mine-change-button = Press another choice to change your vote."))
     withdraw = ui.action(
         tr(t"vote-mine-withdraw = Withdraw vote"),
         withdraw_vote.bind(vote_session_id=snapshot.id),
         key="withdraw",
         tone=ui.Tone.DANGER,
     )
-    await request.respond(
-        ui.stack(
-            ui.paragraph(md_tr(t"vote-mine-cast = You voted {emoji} **{choice}**.")),
-            ui.note(
-                tr(t"vote-mine-change = React with another option to change your vote.")
-                if snapshot.uses_reactions
-                else tr(t"vote-mine-change-button = Press another choice to change your vote.")
-            ),
-            ui.actions(withdraw, key="actions", overflow="menu"),
+    return ui.stack(
+        ui.paragraph(
+            tr(t"vote-mine-choices = You voted {choices}.") if ballot else tr(t"vote-mine-none = You haven't voted.")
         ),
-        audience="personal",
+        change,
+        *((ui.actions(withdraw, key="actions", overflow="menu"),) if ballot else ()),
     )
 
 
@@ -199,11 +243,11 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
     if snapshot is None:
         await _refuse(request, VoteRejection.NOT_FOUND)
         return
-    ballot = await _ballot(request, snapshot)
-    if ballot is None:
+    voter = await _voter(request)
+    if voter is None:
         return
-    actor, selection = ballot
-    if selection is None:
+    actor, ballot = find_ballot(snapshot, voter)
+    if not ballot:
         await request.replace(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")))
         return
     result = await bot.application_for(actor).votes.clear_vote(snapshot.id)
@@ -307,12 +351,12 @@ async def _clicked_session(request: AppRequest) -> VoteSessionSnapshot | None:
     return snapshot
 
 
-async def _ballot(request: AppRequest, snapshot: VoteSessionSnapshot) -> tuple[UserActor, VoteSelection | None] | None:
-    """The caller as a voter and their ballot, or None once a caller outside a guild is refused."""
+async def _voter(request: AppRequest) -> UserActor | None:
+    """The caller as a voter, or None once a caller outside a guild is refused."""
     member = request.user
     if not isinstance(member, discord.Member):
         await _refuse(request, VoteRejection.WRONG_GUILD)
         return None
     bot = request.client
     account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, member.id)
-    return find_ballot(snapshot, await resolve_actor(bot, member, account_id=account_id))
+    return await resolve_actor(bot, member, account_id=account_id)

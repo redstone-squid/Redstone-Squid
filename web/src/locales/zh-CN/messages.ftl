@@ -3028,12 +3028,19 @@ poll-turnout = { $count ->
     [0] 还没有人投票。
    *[other] 共 { NUMBER($count) } 票。
 }
+poll-turnout-several = { $count ->
+    [0] 还没有人投票。
+   *[other] 共 { NUMBER($count) } 人投票，每人可选多项。
+}
+poll-people = { NUMBER($count) } 人已投票
 poll-share = { NUMBER($share, style: "percent") } · { NUMBER($count) } 票
 poll-winner = 获胜
 poll-tied = 平局
 poll-own-option = 你的选择
 poll-your-vote = 你的投票
 poll-choose = 选择一项
+poll-choose-several = 可选择多项
+poll-choose-none = 请至少选择一项。
 poll-vote = 投票
 poll-change = 更改投票
 poll-voters-visible = 所有人都能看到谁投了什么。
@@ -3043,5 +3050,6 @@ poll-not-eligible = 你无法参与此投票。
 poll-results = 结果
 poll-results-hidden = 结果将在投票结束后公布。
 story-poll-open = 进行中，已投票
+story-poll-several = 进行中，可多选
 story-poll-signed-out = 未登录，结果隐藏
 story-poll-closed = 已结束，显示投票者

@@ -11,12 +11,12 @@ CREATE TABLE public.vote_ballot_events (
     discord_user_id bigint,
     CONSTRAINT vote_ballot_events_change_check CHECK ((change = ANY (ARRAY['cast'::text, 'clear'::text, 'void'::text]))),
     CONSTRAINT vote_ballot_events_one_voter_check CHECK ((num_nonnulls(account_id, discord_user_id) = 1)),
-    CONSTRAINT vote_ballot_events_selection_check CHECK (((change = 'cast'::text) = ((option_identifier IS NOT NULL) AND (weight IS NOT NULL))))
+    CONSTRAINT vote_ballot_events_selection_check CHECK ((((change = 'cast'::text) = (weight IS NOT NULL)) AND ((change <> 'cast'::text) OR (option_identifier IS NOT NULL))))
 );
 
 COMMENT ON TABLE public.vote_ballot_events IS 'One change to an account''s ballot, kept after the ballot itself changes again.';
 
-COMMENT ON COLUMN public.vote_ballot_events.option_identifier IS 'The option the ballot selects after a cast, or None after a clear or void.';
+COMMENT ON COLUMN public.vote_ballot_events.option_identifier IS 'The option cast, or the one taken off a ballot that keeps others. None when the whole ballot was removed.';
 
 COMMENT ON COLUMN public.vote_ballot_events.guild_id IS 'The guild whose card the change came from, or None for a change made without Discord.';
 

@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from unittest.mock import AsyncMock, Mock
@@ -139,6 +139,7 @@ class FakeVoteRepository:
         publication_channel_id: int | None = None,
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))
         self.generic_scopes.append(scope)
@@ -211,6 +212,22 @@ class FakeVoteRepository:
                 desired_weight=weight,
             )
         )
+        return self.mutation
+
+    async def choose(
+        self,
+        vote_session_id: int,
+        voter: Voter,
+        options: Sequence[VoteOption],
+        weight: float,
+        *,
+        guild_id: int | None = None,
+        emojis: Mapping[str, str] = {},
+    ) -> StoredVoteMutation | None:
+        for option in options:
+            await self.cast_vote(
+                vote_session_id, voter, option, weight, guild_id=guild_id, emoji=emojis.get(option.id), toggle=False
+            )
         return self.mutation
 
     async def clear_vote(
@@ -515,9 +532,11 @@ async def test_a_web_ballot_selects_the_option_and_weighs_the_voters_current_rol
         actor=UserActor(account_id=7),
     )
 
-    result = await service.cast_vote(12, "deny")
+    result = await service.choose(12, ["deny"])
 
     assert result.accepted
+    # Only a multiple-choice poll takes several.
+    assert (await service.choose(12, ["approve", "deny"])).rejection is VoteRejection.INVALID_OPTION
     assert repository.cast_calls == [CastVoteCall(12, 7, None, "deny", None, 3.0)]
     members.voter_member.assert_awaited_once_with(OWNER_GUILD_ID, Voter.account(7), fresh=True)
 

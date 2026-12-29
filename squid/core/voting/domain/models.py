@@ -2,8 +2,8 @@
 
 A voting session is one build review, deletion vote, or generic poll. It may appear
 in several Discord messages, all sharing one set of ballots. Each account has at
-most one ballot in that voting session, identified by a stable option ID rather
-than by the emoji used to select it.
+most one ballot in that voting session. It selects one option, or several in a poll
+that allows it, by stable option ID rather than by the emoji used to select it.
 
 A ballot's weight is a positive magnitude. Build and deletion votes turn it into
 a signed score: approve adds weight and deny subtracts it. They close when the net
@@ -340,8 +340,9 @@ class Voter:
 
 @dataclass(frozen=True, slots=True)
 class VoteSelection:
-    """One voter's ballot, with the positive weight it was cast with.
+    """One option on a voter's ballot, with the positive weight it was cast with.
 
+    A ballot has several of these only in a poll that allows multiple choices.
     `guild_id` and `emoji` record the card and alias it was cast with, or None for a
     ballot cast without Discord. The session's owner guild decides weight separately.
     """
@@ -431,6 +432,8 @@ class GenericPoll:
     publication_channel_id: int | None = None
     publication_guild_id: int | None = None
     role_weights: tuple[RoleWeight, ...] = ()
+    multiple_choice: bool = False
+    """Whether a voter may select more than one option."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -601,6 +604,10 @@ class VoteSessionSnapshot:
         return self.poll is None or not self.is_anonymous
 
     @property
+    def multiple_choice(self) -> bool:
+        return self.poll is not None and self.poll.multiple_choice
+
+    @property
     def shows_tallies(self) -> bool:
         """Whether current totals may be disclosed to viewers."""
         return self.visibility is not VoteVisibility.ANONYMOUS_HIDDEN or self.status is VoteStatus.CLOSED
@@ -640,8 +647,19 @@ class VoteSessionSnapshot:
             recount_only and VOTE_POLL_RECOUNT.name in actor.capabilities
         )
 
-    def selection_for(self, voter: Voter) -> VoteSelection | None:
-        return next((selection for selection in self.selections if selection.voter == voter), None)
+    def selections_for(self, voter: Voter) -> tuple[VoteSelection, ...]:
+        """Return the options on the voter's ballot, or nothing if they have not voted."""
+        return tuple(selection for selection in self.selections if selection.voter == voter)
+
+    @property
+    def turnout(self) -> int:
+        """How many people have voted."""
+        return len({selection.voter for selection in self.selections})
+
+    @property
+    def weighted_turnout(self) -> float:
+        """The score an option would have if everyone who voted selected it."""
+        return sum({selection.voter: selection.weight for selection in self.selections}.values())
 
     def raw_tallies(self) -> Mapping[str, int]:
         """Return selection counts by stable option identifier."""

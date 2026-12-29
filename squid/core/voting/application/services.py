@@ -275,6 +275,7 @@ class VoteService:
         scope: PollScope = PollScope.GUILD,
         publication_channel_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
+        multiple_choice: bool = False,
         now: Instant | None = None,
     ) -> int:
         """Validate and persist a poll with a deadline derived from its duration.
@@ -328,6 +329,7 @@ class VoteService:
                 publication_channel_id=publication_channel_id,
                 publication_guild_id=actor.guild_id if publication_channel_id is not None else None,
                 role_weights=role_weights,
+                multiple_choice=multiple_choice,
             )
             await uow.commit()
             return result
@@ -392,7 +394,9 @@ class VoteService:
         toggle: bool = True,
         count_revision: int | None = None,
     ) -> CastVoteResult:
-        """Validate eligibility, weigh the ballot, and toggle or replace the actor's ballot.
+        """Validate eligibility, weigh the ballot, and toggle one option on the actor's ballot.
+
+        The option replaces the one selected before, or joins it in a multiple-choice poll.
 
         A ballot cast from Discord comes with `actor.guild_id`, which must be a guild the
         session is published in; that guild's aliases decide which emoji the option
@@ -400,9 +404,9 @@ class VoteService:
         otherwise the guild's first alias for the option is used. A ballot cast from
         the web has no guild and no alias.
 
-        Selecting the same option again removes the ballot, even with another alias.
-        Pass `toggle=False` to select instead: the ballot then stays on that option, which
-        makes repeating the call safe when the caller only knows the desired selection.
+        Selecting the same option again takes it off, even with another alias.
+        Pass `toggle=False` to select instead: the option then stays selected, which makes
+        repeating the call safe when the caller only knows the desired selection.
         The repository serializes the mutation and any threshold closure.
         """
         return await self._apply_ballot(
@@ -432,7 +436,6 @@ class VoteService:
         toggle: bool,
         count_revision: int | None,
     ) -> CastVoteResult:
-        voter = Voter.of(actor)
         snapshot = await self._ballot_session(actor, vote_session_id, count_revision)
         if isinstance(snapshot, CastVoteResult):
             return snapshot
@@ -441,6 +444,64 @@ class VoteService:
         if option is None or (actor.guild_id is not None and alias is None):
             return CastVoteResult(session=snapshot, rejection=VoteRejection.INVALID_OPTION)
 
+        return await self._write_ballot(
+            actor,
+            snapshot,
+            lambda uow, weight: uow.votes.cast_vote(
+                vote_session_id,
+                Voter.of(actor),
+                option,
+                weight * option.multiplier,
+                guild_id=actor.guild_id,
+                emoji=None if alias is None else alias.emoji,
+                toggle=toggle,
+                count_revision=count_revision,
+            ),
+        )
+
+    async def choose(self, vote_session_id: int, option_ids: Collection[str]) -> CastVoteResult:
+        """Make the actor's ballot select exactly these options. No options withdraws it.
+
+        Eligibility and weight work as in `cast_vote`. Repeating the call changes nothing.
+        """
+        if not option_ids:
+            return await self.clear_vote(vote_session_id)
+        actor = self._actor.require_user()
+        snapshot = await self._ballot_session(actor, vote_session_id)
+        if isinstance(snapshot, CastVoteResult):
+            return snapshot
+        chosen = set(option_ids)
+        options = [option for option in snapshot.menu.options if option.id in chosen]
+        aliases = (
+            {}
+            if actor.guild_id is None
+            else {
+                option.id: alias.emoji
+                for option in options
+                if (alias := snapshot.menu.alias_for(option.id, actor.guild_id)) is not None
+            }
+        )
+        if (
+            len(options) != len(chosen)
+            or (len(options) > 1 and not snapshot.multiple_choice)
+            or (actor.guild_id is not None and len(aliases) != len(options))
+        ):
+            return CastVoteResult(snapshot, VoteRejection.INVALID_OPTION)
+        return await self._write_ballot(
+            actor,
+            snapshot,
+            lambda uow, weight: uow.votes.choose(
+                vote_session_id, Voter.of(actor), options, weight, guild_id=actor.guild_id, emojis=aliases
+            ),
+        )
+
+    async def _write_ballot(
+        self,
+        actor: UserActor,
+        snapshot: VoteSessionSnapshot,
+        write: Callable[[VoteUnitOfWork, float], Awaitable[StoredVoteMutation | None]],
+    ) -> CastVoteResult:
+        """Run `write` with the actor's weight in the session, unless they may not vote."""
         member = await self._home_member(actor, snapshot, fresh=True)
         if isinstance(member, VoteRejection):
             return CastVoteResult(snapshot, member)
@@ -448,19 +509,9 @@ class VoteService:
             weight = await self._weigh(uow, actor, snapshot, member)
             if isinstance(weight, VoteRejection):
                 return CastVoteResult(snapshot, weight)
-            weight *= option.multiplier
-            mutation = await uow.votes.cast_vote(
-                vote_session_id,
-                voter,
-                option,
-                weight,
-                guild_id=actor.guild_id,
-                emoji=None if alias is None else alias.emoji,
-                toggle=toggle,
-                count_revision=count_revision,
-            )
+            mutation = await write(uow, weight)
             await uow.commit()
-        return await self._ballot_result(vote_session_id, mutation)
+        return await self._ballot_result(snapshot.id, mutation)
 
     async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
         """Remove the actor's ballot while the session is open, without toggling it back on."""
@@ -510,7 +561,7 @@ class VoteService:
         changed: list[VoteSessionSnapshot] = []
         for kind in VoteKind:
             for snapshot in await self.list_open(kind):
-                if self._owner_guild_id(snapshot) != guild_id or snapshot.selection_for(voter) is None:
+                if self._owner_guild_id(snapshot) != guild_id or not snapshot.selections_for(voter):
                     continue
                 async with self._uow_factory() as uow:
                     mutation = await uow.votes.clear_vote(snapshot.id, voter, change=BallotChange.VOID)

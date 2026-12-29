@@ -20,6 +20,7 @@ from squid.bot.voting.poll_display import (
     poll_deadline,
     poll_options,
     poll_tally,
+    poll_voters,
     poll_weights,
     vote_count,
     voting_instructions,
@@ -288,7 +289,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
         [
             ui.section(
                 ui.paragraph(_poll_outcome(snapshot)).truncate(),
-                ui.note(vote_count(len(snapshot.selections))),
+                ui.note((poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)),
                 ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url, key="card")),
                 title=ui.heading(ui.plain(poll.question)),
             )
@@ -326,7 +327,7 @@ def _poll_body(
         case VoteStatus.OPEN:
             closing: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 poll_deadline(poll.deadline),
-                voting_instructions(poll.visibility),
+                voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice),
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices), *closing]

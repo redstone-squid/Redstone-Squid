@@ -93,7 +93,7 @@ async def test_review_votes_carry_the_build_its_submitter_and_the_callers_ballot
     assert first.created_at == session.created_at.to_stdlib()
     assert (first.build.id, first.submitted_by) == (42, SUBMITTER)
     assert first.own_selection is not None
-    assert first.own_selection.option_id == "approve"
+    assert first.own_selection.option_ids == ["approve"]
     assert (deleted.build, deleted.submitted_by) == (None, None)
 
 

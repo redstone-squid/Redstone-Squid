@@ -9,18 +9,19 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
-  import { pollResults, pollStatus, type Poll } from "./presentation";
+  import { pollResults, pollStatus, pollTurnout, type Poll } from "./presentation";
 
   /**
    * One poll: the visitor's ballot while voting is open, then the results it shows. The form
-   * posts to the current page with `option`, which is empty to withdraw. `signInHref` is set
+   * posts to the current page with an `option` for each choice, or `withdraw`. `signInHref` is set
    * for anonymous visitors, who get a sign-in link instead of the form. `failure` says why the last
    * vote was refused.
    */
   type Props = { poll: Poll; signInHref?: string; failure?: string };
   let { poll, signInHref, failure }: Props = $props();
   const results = $derived(pollResults(poll));
-  const own = $derived(poll.own_selection?.option_id);
+  const own = $derived(poll.own_selection?.option_ids ?? []);
+  const several = $derived(poll.poll.multiple_choice);
   // Without an answer about the visitor, the form stays and the API decides.
   const refused = $derived(poll.viewer?.eligible === false);
   const breadcrumbs = $derived({
@@ -51,22 +52,23 @@
         <form method="post">
           <Layout pattern="stack" gap="md">
             <ChoiceGroup
+              type={several ? "checkbox" : "radio"}
               name="option"
-              label={m.pollChoose()}
-              labelVisibility="hidden"
+              label={several ? m.pollChooseSeveral() : m.pollChoose()}
+              labelVisibility={several ? "visible" : "hidden"}
               variant="cards"
               hint={poll.poll.visibility === "visible_live"
                 ? m.pollVotersVisible()
                 : m.pollAnonymous()}
               options={poll.options.map(({ id, label }) => ({ value: id, label: label ?? id }))}
-              value={own ?? ""}
+              value={several ? own : (own[0] ?? "")}
               required
             />
             <Layout pattern="cluster" gap="xs">
               <Button type="submit" variant="primary">
-                {own === undefined ? m.pollVote() : m.pollChange()}
+                {own.length === 0 ? m.pollVote() : m.pollChange()}
               </Button>
-              {#if own !== undefined}
+              {#if own.length > 0}
                 <Button type="submit" name="withdraw" value="1" variant="quiet" formnovalidate>
                   {m.submissionWithdraw()}
                 </Button>
@@ -98,7 +100,7 @@
               {/if}
             </Layout>
           {/each}
-          <Text size="sm" tone="muted">{m.pollTurnout({ count: poll.tallies?.ballots ?? 0 })}</Text>
+          <Text size="sm" tone="muted">{pollTurnout(poll)}</Text>
         </Layout>
       {/if}
     </Section>

@@ -117,6 +117,21 @@ async def test_conflicting_choices_without_a_ballot_remain_for_the_voter_to_reso
     assert cards.removed == []
 
 
+async def test_a_multiple_choice_recount_adds_the_choices_a_ballot_lacks() -> None:
+    poll = poll_snapshot(
+        visibility=VoteVisibility.VISIBLE_LIVE,
+        messages=(CARD,),
+        multiple_choice=True,
+        selections=(VoteSelection(Voter.account(1001), 10, "one", "1️⃣", 1),),
+    )
+    votes = Votes(poll)
+    cards = Cards({100: CardReactions({"1️⃣": [1], "2️⃣": [1]})})
+
+    assert (await _recounter(votes, cards).count_cards(1))[0]
+    assert votes.casts == [(Voter.account(1001), "two", "2️⃣", False)]
+    assert cards.removed == []
+
+
 async def test_anonymous_reactions_are_removed_after_casting_even_without_an_account() -> None:
     votes = Votes(_REVIEW)
     cards = Cards({100: CardReactions({"👍": [1, 99]}, own=frozenset({"👍", "👎"}))})

@@ -92,7 +92,7 @@ class _Ballot:
     """What a recount did with one voter's reactions."""
 
     option_id: str | None
-    """The option the voter's stored ballot now has, if any."""
+    """The option these reactions leave on the voter's stored ballot, if any."""
     changed: bool = False
     retry_cards: tuple[int, ...] = ()
     """Cards whose observed reactions still require a successful membership lookup."""
@@ -128,6 +128,7 @@ class BallotRecounter:
         - If one of its reactions is for its stored option, the ballot stays.
         - One distinct option becomes its ballot. Conflicting options preserve the stored
           ballot, or remain unresolved when the voter has no stored ballot.
+        - In a multiple-choice poll, every option seen joins the ballot.
         - Reactions for any other option are removed from public polls, and every reaction
           is removed from anonymous votes, whose cards must not show who voted.
 
@@ -172,15 +173,16 @@ class BallotRecounter:
                 )
 
         accounts = await self._voters.account_ids_for_discord_users({reaction.user_id for reaction in observations})
-        observed: dict[Voter, list[_ObservedReaction]] = {}
+        # Multiple choices cannot conflict, so each option is settled on its own.
+        observed: dict[tuple[Voter, str | None], list[_ObservedReaction]] = {}
         for reaction in observations:
             account_id = accounts.get(reaction.user_id)
             voter = Voter.discord(reaction.user_id) if account_id is None else Voter.account(account_id)
-            observed.setdefault(voter, []).append(reaction)
+            observed.setdefault((voter, reaction.option_id if snapshot.multiple_choice else None), []).append(reaction)
 
         # Cast one ballot per voter and tidy its reactions.
         changed = False
-        for voter, reactions_for_voter in observed.items():
+        for (voter, _), reactions_for_voter in observed.items():
             ballot = await self._apply(snapshot, voter, reactions_for_voter, count_revision)
             changed = changed or ballot.changed
             unreadable.update(ballot.retry_cards)
@@ -205,10 +207,12 @@ class BallotRecounter:
         count_revision: int | None,
     ) -> _Ballot:
         """Cast the ballot these reactions imply, unless the stored one already matches."""
-        selection = snapshot.selection_for(voter)
-        stored = None if selection is None else selection.option_id
-        if any(reaction.option_id == stored for reaction in reactions):
-            return _Ballot(stored)
+        held = [selection.option_id for selection in snapshot.selections_for(voter)]
+        if (
+            kept := next((reaction.option_id for reaction in reactions if reaction.option_id in held), None)
+        ) is not None:
+            return _Ballot(kept)
+        stored = held[0] if held and not snapshot.multiple_choice else None
         if len({reaction.option_id for reaction in reactions}) > 1:
             return _Ballot(stored, unresolved=stored is None)
         # Mirrored cards can show the same choice in several guilds or under

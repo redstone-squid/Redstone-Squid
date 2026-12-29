@@ -1,10 +1,10 @@
-"""Store voting sessions, their options, and one ballot per participating account.
+"""Store voting sessions, their options, and the ballots cast in them.
 
 A VoteSession holds the shared status and outcome. Its kind selects a build,
 deletion, or poll record for the question being decided. VoteSessionOption rows
 capture the options and their multipliers; VoteSessionOptionAlias rows map emojis
-to them on Discord cards. Vote rows hold each account's current ballot, and
-VoteBallotEvent rows record every change to it, in the same transaction.
+to them on Discord cards. Vote rows hold the options on each voter's current ballot,
+and VoteBallotEvent rows record every change to it, in the same transaction.
 
 Discord messages displaying a voting session are linked through DiscordPost in
 the messages package. Multiple messages therefore share the same ballots.
@@ -303,6 +303,8 @@ class GenericVoteSession(Base, kw_only=True):
         StrEnumText(PollScope), nullable=False, server_default=PollScope.GUILD.value
     )
     """Whether publication is limited to the owning guild or spans configured vote channels."""
+    multiple_choice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    """Whether a voter may select more than one option."""
     publication_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     publication_guild_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     voting_ended_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
@@ -317,7 +319,11 @@ class GenericVoteSession(Base, kw_only=True):
 
 
 class Vote(Base, kw_only=True):
-    """One voter's selected option and the positive weight it was cast with."""
+    """One option on a voter's ballot and the positive weight it was cast with.
+
+    Only polls that allow multiple choices have several rows per voter. The repository
+    enforces that while it holds the session's lock.
+    """
 
     __tablename__ = "votes"
     __table_args__ = (
@@ -331,6 +337,7 @@ class Vote(Base, kw_only=True):
             "votes_session_account_key",
             "vote_session_id",
             "account_id",
+            "option_identifier",
             unique=True,
             postgresql_where=text("account_id IS NOT NULL"),
         ),
@@ -338,6 +345,7 @@ class Vote(Base, kw_only=True):
             "votes_session_discord_user_key",
             "vote_session_id",
             "discord_user_id",
+            "option_identifier",
             unique=True,
             postgresql_where=text("discord_user_id IS NOT NULL"),
         ),
@@ -396,7 +404,7 @@ class VoteBallotEvent(Base, kw_only=True):
         Index("vote_ballot_events_account_idx", "account_id"),
         CheckConstraint(f"change IN ({_BALLOT_CHANGE_VALUES})", name="vote_ballot_events_change_check"),
         CheckConstraint(
-            "(change = 'cast') = (option_identifier IS NOT NULL AND weight IS NOT NULL)",
+            "(change = 'cast') = (weight IS NOT NULL) AND (change <> 'cast' OR option_identifier IS NOT NULL)",
             name="vote_ballot_events_selection_check",
         ),
         CheckConstraint("num_nonnulls(account_id, discord_user_id) = 1", name="vote_ballot_events_one_voter_check"),
@@ -415,7 +423,7 @@ class VoteBallotEvent(Base, kw_only=True):
     """The voter's Discord user ID when the change came from someone without a consented account."""
     change: Mapped[BallotChange] = mapped_column(StrEnumText(BallotChange), nullable=False)
     option_identifier: Mapped[str | None] = mapped_column(Text, nullable=True)
-    """The option the ballot selects after a cast, or None after a clear or void."""
+    """The option cast, or the one taken off a ballot that keeps others. None when the whole ballot was removed."""
     weight: Mapped[float | None] = mapped_column(Float, nullable=True)
     guild_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     """The guild whose card the change came from, or None for a change made without Discord."""

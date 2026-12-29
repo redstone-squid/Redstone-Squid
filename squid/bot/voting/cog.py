@@ -14,7 +14,14 @@ from squid.bot.actors import invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, text_node
-from squid.bot.voting.controls import choose_option, close_poll, confirm_close_poll, my_vote, withdraw_vote
+from squid.bot.voting.controls import (
+    choose_option,
+    choose_options,
+    close_poll,
+    confirm_close_poll,
+    my_vote,
+    withdraw_vote,
+)
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
@@ -98,6 +105,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                     t"poll-command-choices = 2 to 10 choices separated by commas, like: 🔴 Red, 🔵 Blue. Default: Yes, No."
                 ),
             ),
+            "multiple": Option(
+                name=tr(t"poll-command-multiple-name = multiple"),
+                description=tr(t"poll-command-multiple = Let people pick more than one choice. Default: no."),
+            ),
             "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
                 description=tr(t"poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h."),
@@ -124,6 +135,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         request: Request[Self, BotT],
         question: app_commands.Range[str, 1, 300] | None = None,
         choices: app_commands.Range[str, 1, 1000] = DEFAULT_POLL_CHOICES,
+        multiple: bool = False,
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
@@ -180,6 +192,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 menu=menu,
                 scope=draft.scope,
                 role_weights=draft.role_weights,
+                multiple_choice=draft.multiple_choice,
             )
 
         composer = PollComposer(
@@ -196,6 +209,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             choices=choices,
             visibility=VoteVisibility(visibility),
             scope=PollScope(scope),
+            multiple_choice=multiple,
             role_weights=tuple(
                 await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
             ),
@@ -243,7 +257,14 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     await bot.add_cog(cog)
     ctx.publish(VotingExports(recount=cog.reactions))
     bot.ui_router.mount(
-        __name__, choose_option, close_poll, confirm_close_poll, my_vote, withdraw_vote, PollReviewScreen.open
+        __name__,
+        choose_option,
+        choose_options,
+        close_poll,
+        confirm_close_poll,
+        my_vote,
+        withdraw_vote,
+        PollReviewScreen.open,
     )
 
 
