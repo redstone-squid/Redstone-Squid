@@ -28,6 +28,7 @@ from squid.bot.voting.poll_composer import (
     PollComposer,
     PollDraft,
 )
+from squid.bot.voting.poll_list import PollListScreen
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.bot.voting.publisher import DiscordPollPublisher
@@ -219,6 +220,16 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             if composer.posted:
                 return Response(composer.posted_notice(), audience="personal")
         return composer
+
+    @sd.command(
+        name=to_locale_str(tr(t"command-polls-name = polls")),
+        description=to_locale_str(tr(t"command-polls-help = Find this server's open and recent polls.")),
+        defer="private",
+    )
+    @app_commands.guild_only()
+    async def polls(self, request: Request[Self, BotT]) -> CommandResult:
+        """List the polls the caller can see in this server."""
+        return await PollListScreen.open(request)
 
     @sd.command(
         name=to_locale_str(tr(t"command-poll-review-name = poll-review")),

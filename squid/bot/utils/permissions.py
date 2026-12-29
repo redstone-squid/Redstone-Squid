@@ -2,7 +2,7 @@
 
 requires supplies checks for discord.py commands; enforce performs the same
 check from a command body, component callback, or context-menu handler. Grants carries
-a viewer's permissions into a screen.
+a viewer's permissions into a screen. member_can_view asks Discord's own permissions.
 """
 
 from collections.abc import Awaitable, Callable
@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any, Concatenate, Protocol, Self
 
+import discord
 from discord import app_commands
 from discord.ext.commands import CheckFailure, Context, NoPrivateMessage, check
 
 import squid_ui as ui
+from squid.bot._types import GuildMessageable
 from squid.core.actors import UserActor
 from squid.core.i18n import tr
 from squid.core.permissions.domain import CATALOGUE, CheckMode, PermissionNode
@@ -182,3 +184,19 @@ def hide_unless[CommandT](**permissions: bool) -> Callable[[CommandT], CommandT]
     it on subcommands.
     """
     return app_commands.default_permissions(**permissions)
+
+
+async def member_can_view(channel: discord.abc.Messageable | discord.abc.GuildChannel | None, member_id: int) -> bool:
+    """Whether a member can see a channel, including membership of a private thread. False when Discord won't say."""
+    if not isinstance(channel, GuildMessageable):
+        return False
+    try:
+        member = channel.guild.get_member(member_id) or await channel.guild.fetch_member(member_id)
+        permissions = channel.permissions_for(member)
+        if not permissions.view_channel:
+            return False
+        if isinstance(channel, discord.Thread) and channel.is_private() and not permissions.manage_threads:
+            await channel.fetch_member(member_id)
+    except discord.HTTPException, discord.ClientException:
+        return False
+    return True

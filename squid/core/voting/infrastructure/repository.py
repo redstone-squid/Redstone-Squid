@@ -7,7 +7,7 @@ from itertools import batched
 from typing import Any
 
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
-from sqlalchemy import BigInteger, Select, Text, delete, func, insert, select, update
+from sqlalchemy import BigInteger, ColumnElement, Select, Text, case, delete, func, insert, select, update
 from sqlalchemy import cast as cast_sql
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -569,12 +569,34 @@ class PostgresVoteRepository:
         await session.flush()
         return await self._to_snapshot(session, row)
 
-    async def pending_reviews(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
-        attached_in_guild = (
+    @staticmethod
+    def _has_card_in(guild_id: int) -> ColumnElement[bool]:
+        return cast_sql(VoteSession.id, Text).in_(
             select(DiscordPost.resource_key)
             .join(Message, Message.id == DiscordPost.message_id)
             .where(DiscordPost.resource_kind == "vote_session", Message.guild_id == guild_id)
         )
+
+    async def guild_polls(self, guild_id: int, *, ended_since: Instant, limit: int) -> Sequence[VoteSessionSnapshot]:
+        session = self._active_session()
+        is_open = VoteSession.status == VoteStatus.OPEN
+        # A poll still being counted has no end time yet.
+        ended_at = func.coalesce(GenericVoteSession.voting_ended_at, GenericVoteSession.deadline)
+        rows = await session.scalars(
+            select(VoteSession)
+            .options(*_LOAD_MENU)
+            .join(GenericVoteSession, GenericVoteSession.vote_session_id == VoteSession.id)
+            .where(
+                self._has_card_in(guild_id),
+                VoteSession.status != VoteStatus.VOID,
+                is_open | (ended_at >= ended_since),
+            )
+            .order_by(is_open.desc(), case((is_open, GenericVoteSession.deadline)), ended_at.desc(), VoteSession.id)
+            .limit(limit)
+        )
+        return await self._snapshots(session, rows.all())
+
+    async def pending_reviews(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
         session = self._active_session()
         rows = await session.scalars(
             select(VoteSession)
@@ -583,7 +605,7 @@ class PostgresVoteRepository:
             .where(
                 VoteSession.status == VoteStatus.REVIEW,
                 (GenericVoteSession.guild_id == guild_id)
-                | (GenericVoteSession.guild_id.is_(None) & cast_sql(VoteSession.id, Text).in_(attached_in_guild)),
+                | (GenericVoteSession.guild_id.is_(None) & self._has_card_in(guild_id)),
             )
             .order_by(VoteSession.id)
         )

@@ -10,6 +10,7 @@ import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.actors import user_install_only
 from squid.bot.ui import render_payload, text_node
+from squid.bot.utils.permissions import member_can_view
 from squid_i18n import Text, mention, tr
 from squid_ui.ext.discord import Cog, Option, Request
 
@@ -17,22 +18,6 @@ if TYPE_CHECKING:
     import squid.bot.app
 
 logger = logging.getLogger(__name__)
-
-
-async def owner_can_view(channel: discord.abc.Messageable | None, owner_id: int) -> bool:
-    """Check guild access, including membership for private threads; uncertainty uses DM."""
-    if not isinstance(channel, GuildMessageable):
-        return False
-    try:
-        member = channel.guild.get_member(owner_id) or await channel.guild.fetch_member(owner_id)
-        permissions = channel.permissions_for(member)
-        if not permissions.view_channel:
-            return False
-        if isinstance(channel, discord.Thread) and channel.is_private() and not permissions.manage_threads:
-            await channel.fetch_member(owner_id)
-    except discord.HTTPException, discord.ClientException:
-        return False
-    return True
 
 
 class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
@@ -100,7 +85,7 @@ class FeedbackCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             )
             return
 
-        owner_visible = await owner_can_view(channel, owner_id)
+        owner_visible = await member_can_view(channel, owner_id)
         content = mention(owner_id) + "\n" + report if owner_visible else report
         try:
             # Ordinary channel messages do not expose the invoking user through interaction metadata.

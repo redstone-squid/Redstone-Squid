@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 
-from squid.bot import feedback_cog as feedback
+from squid.bot.utils.permissions import member_can_view
 
 
 @pytest.mark.parametrize(
@@ -18,7 +18,7 @@ from squid.bot import feedback_cog as feedback
         (discord.Thread, True, True, True, True, True),
     ],
 )
-async def test_owner_access_includes_private_thread_membership(
+async def test_channel_access_includes_private_thread_membership(
     channel_type: type,
     visible: bool,
     private: bool,
@@ -39,6 +39,6 @@ async def test_owner_access_includes_private_thread_membership(
     if missing:
         lookup.side_effect = discord.NotFound(Mock(status=404, reason="Not Found"), "Unknown member")
 
-    assert await feedback.owner_can_view(channel, 42) is expected
+    assert await member_can_view(channel, 42) is expected
     if channel_type is discord.Thread and private and not manage_threads:
         channel.fetch_member.assert_awaited_once_with(42)

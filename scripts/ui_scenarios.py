@@ -23,6 +23,7 @@ from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
+from squid.bot.voting.poll_list import ListedPoll, PollListScreen
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import UserActor
@@ -223,6 +224,31 @@ def poll_review(*questions: str, may_settle: bool = True) -> PollReviewScreen:
     return PollReviewScreen(client, AsyncMock(return_value=actor), recount=AsyncMock())
 
 
+def poll_list(*, empty: bool = False) -> PollListScreen:
+    now = Instant.now()
+    polls = [
+        ListedPoll(
+            poll_snapshot(
+                id=number,
+                question=question,
+                deadline=now.add(hours=hours),
+                status=VoteStatus.OPEN if hours > 0 else VoteStatus.CLOSED,
+            ),
+            f"https://discord.com/channels/10/30/{number}",
+            voted=voted,
+        )
+        for number, (question, hours, voted) in enumerate(
+            (
+                ("Which door should we feature next?", 5, True),
+                ("Move build night to Saturday?", 50, False),
+                ("Best piston sound?", -30, True),
+            ),
+            1,
+        )
+    ]
+    return PollListScreen(() if empty else polls)
+
+
 def poll_manage() -> PollManageScreen:
     votes = AsyncMock(spec=VoteService)
 
@@ -300,6 +326,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "Can only recount": lambda: poll_review("Which door should we feature next?", may_settle=False),
         "Nothing waiting": poll_review,
     },
+    "PollListScreen": {"Polls": poll_list, "No polls": lambda: poll_list(empty=True)},
     "PollManageScreen": {"Author": poll_manage},
     "PollComposer": {"Member": poll_composer, "Network staff": lambda: poll_composer(allow_network=True)},
     "StarboardScreen": {

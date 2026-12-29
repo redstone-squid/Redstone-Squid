@@ -2298,6 +2298,10 @@ command-poll-review-help = Settle polls whose votes couldn't all be counted
 
 command-poll-review-name = poll-review
 
+command-polls-help = Find this server's open and recent polls.
+
+command-polls-name = polls
+
 command-random-help = Pick a random approved build
 
 command-random-name = random
@@ -4375,6 +4379,22 @@ poll-form-results = Results
 poll-form-title = Your poll
 
 poll-form-where = Post in
+
+poll-list-closes = Closes { $when }
+
+poll-list-empty = No open or recent polls. Start one with { $command }.
+
+poll-list-ended = Ended { $when }
+
+poll-list-open = Open
+
+poll-list-recent = Recently ended
+
+poll-list-server-required = Use this in a server.
+
+poll-list-title = Polls in this server
+
+poll-list-voted = ✅ You voted
 
 poll-manage-cancelled = Poll cancelled. It has no result.
 

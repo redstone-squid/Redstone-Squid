@@ -402,6 +402,25 @@ async def test_generic_poll_persists_choices_tallies_and_due_closure(
     assert await cast_ballot(repository, session_id, 8, "one", "1️⃣", 4) is None
     assert await transact(repository, lambda uow: uow.votes.get(session_id)) == closed.session
 
+    open_id, _ = await seed_generic_poll(
+        async_session_factory,
+        repository,
+        question="Still open",
+        visibility=VoteVisibility.ANONYMOUS_LIVE,
+        deadline=Instant.now().add(hours=1),
+        menu=generic_menu(GUILD_ID),
+    )
+
+    async def listed(guild_id: int, ended_since: Instant) -> list[int]:
+        polls = await transact(
+            repository, lambda uow: uow.votes.guild_polls(guild_id, ended_since=ended_since, limit=10)
+        )
+        return [poll.id for poll in polls]
+
+    assert await listed(GUILD_ID, Instant.now().subtract(hours=1)) == [open_id, session_id]
+    assert await listed(GUILD_ID, Instant.now().add(hours=1)) == [open_id]
+    assert await listed(GUILD_ID + 1, Instant.now().subtract(hours=1)) == []
+
 
 async def test_a_multiple_choice_ballot_logs_each_choice_added_or_taken_off(
     repository: UnitOfWorkFactory[SqlAlchemyUnitOfWork],

@@ -73,6 +73,11 @@ _POLL_STAFF_NODES = (VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT, VOTE_NETWORK_CLOSE_
 
 type FinalRecount = Callable[[int, int], Awaitable[tuple[bool, tuple[int, ...]]]]
 
+RECENT_POLL_DAYS = 30
+"""How long an ended poll stays in its servers' lists."""
+
+GUILD_POLL_LIMIT = 100
+
 
 class VoteService:
     """Check voter eligibility and manage voting sessions through the repository.
@@ -379,6 +384,19 @@ class VoteService:
         """
         async with self._uow_factory() as uow:
             return await uow.votes.list_network_polls(statuses, selector=selector, page_size=page_size)
+
+    async def guild_polls(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
+        """List the open and recently ended polls with a card in the actor's guild, open ones first.
+
+        Cancelled polls are left out. A card's channel may be private, so show a poll only to
+        someone who can see one of its cards.
+        """
+        if not isinstance(self._actor, UserActor) or self._actor.guild_id != guild_id:
+            raise AuthorizationError
+        async with self._uow_factory() as uow:
+            return await uow.votes.guild_polls(
+                guild_id, ended_since=Instant.now().subtract(hours=24 * RECENT_POLL_DAYS), limit=GUILD_POLL_LIMIT
+            )
 
     async def cast_vote(
         self,
