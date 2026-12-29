@@ -25,6 +25,7 @@ class ReconciliationResource(StrEnum):
 
     BUILD = "build"
     VOTE_SESSION = "vote_session"
+    POLL_RESULT = "poll_result"
     STARBOARD_ENTRY = "starboard_entry"
     INFERENCE_RUN = "inference_run"
     SUBMISSION_DRAFT = "submission_draft"
@@ -41,6 +42,8 @@ class ReconciliationResource(StrEnum):
                 return "build"
             case ReconciliationResource.VOTE_SESSION:
                 return "vote_session"
+            case ReconciliationResource.POLL_RESULT:
+                return "poll_result"
             case ReconciliationResource.STARBOARD_ENTRY:
                 return "starboard_entry"
             case ReconciliationResource.INFERENCE_RUN:

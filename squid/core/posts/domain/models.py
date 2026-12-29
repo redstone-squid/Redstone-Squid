@@ -5,10 +5,10 @@ from typing import Literal, override
 
 from squid.core.errors import ValidationError
 
-ResourceKind = Literal["build", "vote_session", "starboard_entry", "inference_run", "submission_draft"]
+ResourceKind = Literal["build", "vote_session", "poll_result", "starboard_entry", "inference_run", "submission_draft"]
 """Resource types supported by the post renderers."""
 
-Surface = Literal["build_card", "build_review", "vote_card", "starboard_entry", "submission_status"]
+Surface = Literal["build_card", "build_review", "vote_card", "poll_result", "starboard_entry", "submission_status"]
 """A resource's presentation, such as a build review or a standalone vote card."""
 
 

@@ -27,7 +27,13 @@ from squid.bot.extensions import Extension, ExtensionManager
 from squid.bot.i18n import SquidAppCommandTranslator, localization_resolver, personal_localization
 from squid.bot.interaction_metrics import InteractionMetrics
 from squid.bot.members import DiscordMembers
-from squid.bot.posts import BuildCardRenderer, PostReconciler, StarboardEntryRenderer, VoteSessionRenderer
+from squid.bot.posts import (
+    BuildCardRenderer,
+    PollResultRenderer,
+    PostReconciler,
+    StarboardEntryRenderer,
+    VoteSessionRenderer,
+)
 from squid.bot.posts.submission_renderer import SubmissionStatusRenderer
 from squid.bot.reactions import ReactionRouter, ReactionSubscription
 from squid.bot.recount.spec import extension as recount_extension
@@ -188,6 +194,7 @@ class RedstoneSquid(Bot):
             [
                 BuildCardRenderer(self),
                 VoteSessionRenderer(self),
+                PollResultRenderer(self),
                 StarboardEntryRenderer(self),
                 SubmissionStatusRenderer(self),
             ],

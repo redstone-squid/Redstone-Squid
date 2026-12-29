@@ -9,6 +9,11 @@ BEGIN
         PERFORM public.upsert_discord_sync_request(
             'vote_session', target_key::text, CASE WHEN TG_OP = 'DELETE' THEN 'delete' ELSE 'refresh' END
         );
+        IF TG_OP = 'DELETE' AND OLD.kind = 'generic' THEN
+            PERFORM public.upsert_discord_sync_request('poll_result', target_key::text, 'delete');
+        ELSIF TG_OP = 'UPDATE' AND NEW.kind = 'generic' AND NEW.status = 'closed' AND OLD.status <> 'closed' THEN
+            PERFORM public.upsert_discord_sync_request('poll_result', target_key::text, 'refresh');
+        END IF;
     ELSE
         -- When the vote is going away with its session, the session's own trigger queues the deletion.
         target_key := CASE WHEN TG_OP = 'DELETE' THEN OLD.vote_session_id ELSE NEW.vote_session_id END;

@@ -11,7 +11,13 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
-from squid.bot.voting.rendering import render_build_edit, render_build_review, render_delete_log, render_generic_poll
+from squid.bot.voting.rendering import (
+    render_build_edit,
+    render_build_review,
+    render_delete_log,
+    render_generic_poll,
+    render_poll_result,
+)
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.builds.domain.credits import read_credits
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
@@ -239,6 +245,43 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if identity is not None and identity.discord_id is not None:
                 resolved[Voter.account(account_id)] = identity.discord_id
         return resolved
+
+
+@final
+class PollResultRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
+    """Announce a closed poll's result in the channels that hold its card.
+
+    Editing the card notifies nobody, and by then it has usually scrolled away.
+    """
+
+    resource_kind: ResourceKind = "poll_result"
+    repost_if_deleted: bool = False
+
+    def __init__(self, bot: BotT) -> None:
+        self.bot = bot
+
+    @override
+    async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
+        application = self.bot.current_application()
+        snapshot = await application.votes.get_session(int(resource_key))
+        if snapshot is None:
+            return None
+        if snapshot.status is not VoteStatus.CLOSED or not snapshot.selections:
+            return ()
+        cards = {card.channel_id: card for card in snapshot.messages}
+        destinations = await application.settings.publication_channels(
+            (), "Vote", existing={channel_id: card.guild_id for channel_id, card in cards.items()}
+        )
+        posts: list[DesiredPost] = []
+        for channel_id, (guild_id, locale) in destinations.items():
+            with localization_scope(publication_localization(self.bot, guild_id, locale)):
+                payload = render_poll_result(snapshot, cards[channel_id])
+            posts.append(DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="poll_result", payload=payload))
+        return posts
+
+    @override
+    async def after_send(self, resource_key: str, message: discord.Message) -> None:
+        """Leave the announcement as sent."""
 
 
 def _add_reaction(message: discord.Message, emoji: str):

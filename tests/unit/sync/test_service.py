@@ -89,6 +89,7 @@ def test_every_resource_kind_maps_to_a_post_resource() -> None:
     assert {resource: resource.post_kind for resource in ReconciliationResource} == {
         ReconciliationResource.BUILD: "build",
         ReconciliationResource.VOTE_SESSION: "vote_session",
+        ReconciliationResource.POLL_RESULT: "poll_result",
         ReconciliationResource.STARBOARD_ENTRY: "starboard_entry",
         ReconciliationResource.INFERENCE_RUN: "inference_run",
         ReconciliationResource.SUBMISSION_DRAFT: "submission_draft",

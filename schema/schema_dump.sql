@@ -1161,6 +1161,11 @@ BEGIN
         PERFORM public.upsert_discord_sync_request(
             'vote_session', target_key::text, CASE WHEN TG_OP = 'DELETE' THEN 'delete' ELSE 'refresh' END
         );
+        IF TG_OP = 'DELETE' AND OLD.kind = 'generic' THEN
+            PERFORM public.upsert_discord_sync_request('poll_result', target_key::text, 'delete');
+        ELSIF TG_OP = 'UPDATE' AND NEW.kind = 'generic' AND NEW.status = 'closed' AND OLD.status <> 'closed' THEN
+            PERFORM public.upsert_discord_sync_request('poll_result', target_key::text, 'refresh');
+        END IF;
     ELSE
         -- When the vote is going away with its session, the session's own trigger queues the deletion.
         target_key := CASE WHEN TG_OP = 'DELETE' THEN OLD.vote_session_id ELSE NEW.vote_session_id END;
@@ -4028,8 +4033,8 @@ CREATE TABLE public.discord_posts (
     rendered_at timestamp with time zone,
     suppressed_at timestamp with time zone,
     CONSTRAINT discord_posts_applied_revision_check CHECK ((applied_revision >= 0)),
-    CONSTRAINT discord_posts_resource_kind_check CHECK ((resource_kind = ANY (ARRAY['build'::text, 'vote_session'::text, 'starboard_entry'::text, 'inference_run'::text, 'submission_draft'::text]))),
-    CONSTRAINT discord_posts_surface_check CHECK ((surface = ANY (ARRAY['build_card'::text, 'build_review'::text, 'vote_card'::text, 'starboard_entry'::text, 'submission_status'::text])))
+    CONSTRAINT discord_posts_resource_kind_check CHECK ((resource_kind = ANY (ARRAY['build'::text, 'vote_session'::text, 'starboard_entry'::text, 'inference_run'::text, 'submission_draft'::text, 'poll_result'::text]))),
+    CONSTRAINT discord_posts_surface_check CHECK ((surface = ANY (ARRAY['build_card'::text, 'build_review'::text, 'vote_card'::text, 'starboard_entry'::text, 'submission_status'::text, 'poll_result'::text])))
 );
 
 
@@ -4121,7 +4126,7 @@ CREATE TABLE public.discord_sync_queue (
     CONSTRAINT discord_sync_queue_action_check CHECK ((action = ANY (ARRAY['refresh'::text, 'delete'::text]))),
     CONSTRAINT discord_sync_queue_attempts_nonnegative CHECK ((attempts >= 0)),
     CONSTRAINT discord_sync_queue_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
-    CONSTRAINT discord_sync_queue_resource_kind_check CHECK ((resource_kind = ANY (ARRAY['build'::text, 'vote_session'::text, 'starboard_entry'::text, 'inference_run'::text, 'submission_draft'::text])))
+    CONSTRAINT discord_sync_queue_resource_kind_check CHECK ((resource_kind = ANY (ARRAY['build'::text, 'vote_session'::text, 'starboard_entry'::text, 'inference_run'::text, 'submission_draft'::text, 'poll_result'::text])))
 );
 
 

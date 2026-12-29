@@ -3461,3 +3461,4 @@ stars-random = 随机
 stars-random-title = 随机星标消息
 stars-title = 热门星标消息
 stars-unavailable = 我无法在这里显示这条消息，但它的星标墙帖子还在。
+vote-result-open = 完整结果

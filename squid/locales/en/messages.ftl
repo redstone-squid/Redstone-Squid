@@ -6780,6 +6780,8 @@ vote-own-review = You cannot vote on your own build or edit.
 
 vote-poll-action-permission-denied = Only the poll creator or staff can do that.
 
+vote-result-open = Full results
+
 vote-roles-unavailable = Your vote was not counted because Discord did not answer. Try again.
 
 vote-row-add = Add emoji

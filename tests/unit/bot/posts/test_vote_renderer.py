@@ -9,7 +9,7 @@ import discord
 import pytest
 
 from squid.bot.posts import vote_renderer
-from squid.bot.posts.vote_renderer import VoteSessionRenderer
+from squid.bot.posts.vote_renderer import PollResultRenderer, VoteSessionRenderer
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.models import Account
 from squid.core.messages.application import MessageService
@@ -17,7 +17,15 @@ from squid.core.messages.models import Message
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
-from squid.core.voting.domain import PollScope, VoteKind, VoteMessage, VoteSessionSnapshot, VoteStatus
+from squid.core.voting.domain import (
+    PollScope,
+    VoteKind,
+    VoteMessage,
+    Voter,
+    VoteSelection,
+    VoteSessionSnapshot,
+    VoteStatus,
+)
 from squid.runtime import BotApplication
 from tests.support.discord import make_layout_bot, serve
 from tests.support.services import bot_application
@@ -154,6 +162,29 @@ async def test_a_closed_network_poll_gains_no_new_cards() -> None:
 
     assert posts is not None
     assert [post.channel_id for post in posts] == [200]
+
+
+async def test_a_closed_poll_announces_its_result_beside_each_card() -> None:
+    poll = replace(
+        poll_snapshot(
+            status=VoteStatus.CLOSED,
+            messages=(VoteMessage(100, 200, OWNER_GUILD_ID), VoteMessage(101, 201, OTHER_GUILD_ID)),
+        ),
+        selections=(VoteSelection(Voter.discord(5), OWNER_GUILD_ID, "one", "1️⃣", 1.0),),
+    )
+    channels = {200: OWNER_GUILD_ID, 201: OTHER_GUILD_ID}
+
+    async def announced(snapshot: VoteSessionSnapshot) -> dict[int, str]:
+        posts = await PollResultRenderer(renderer_for(snapshot, channels).bot).desired(str(snapshot.id), set())
+        assert posts is not None
+        return {post.channel_id: str(post.payload.layout.to_components()) for post in posts}
+
+    rendered = await announced(poll)
+    assert "One" in rendered[200]
+    assert f"/{OWNER_GUILD_ID}/200/100" in rendered[200]
+    assert f"/{OTHER_GUILD_ID}/201/101" in rendered[201]
+    assert await announced(replace(poll, status=VoteStatus.OPEN)) == {}
+    assert await announced(replace(poll, selections=())) == {}
 
 
 async def test_a_deleted_vote_target_is_shown_from_its_stored_copy(monkeypatch: pytest.MonkeyPatch) -> None:

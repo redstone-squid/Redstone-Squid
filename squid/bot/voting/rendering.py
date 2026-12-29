@@ -30,6 +30,7 @@ from squid.core.i18n import tr
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     VoteChoice,
+    VoteMessage,
     VoteOption,
     Voter,
     VoteSessionResult,
@@ -288,6 +289,22 @@ def render_generic_poll(
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
     card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
     return render_payload([card, *vote_controls(snapshot)])
+
+
+def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:
+    """Announce who won a closed poll, linking to the card that holds the full tally."""
+    poll = snapshot.poll
+    assert poll is not None
+    return render_payload(
+        [
+            ui.section(
+                ui.paragraph(_poll_outcome(snapshot)).truncate(),
+                ui.note(_vote_count(len(snapshot.selections))),
+                ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url, key="card")),
+                title=ui.heading(ui.plain(poll.question)),
+            )
+        ]
+    )
 
 
 def _poll_body(

@@ -403,6 +403,10 @@ class VoteMessage:
     channel_id: int
     guild_id: int = 0
 
+    @property
+    def jump_url(self) -> str:
+        return f"https://discord.com/channels/{self.guild_id}/{self.channel_id}/{self.id}"
+
 
 @dataclass(frozen=True, slots=True)
 class GenericPoll:

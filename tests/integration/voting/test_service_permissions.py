@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
@@ -12,13 +12,14 @@ from squid.core.accounts.models import Account
 from squid.core.actors import UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.models import PermissionGrant
+from squid.core.sync.models import DiscordSyncQueueItem
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import PollScope, VoteRejection, VoteStatus, VoteVisibility
 from tests.support.database import TEST_WORKER
 from tests.support.voting import generic_menu
 
 
-async def test_poll_creation_and_closure_recheck_grants_and_credential_scope(
+async def test_polls_recheck_grants_and_queue_their_result_once_closed(
     migrated_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     sessions = migrated_session_factory
@@ -53,3 +54,10 @@ async def test_poll_creation_and_closure_recheck_grants_and_credential_scope(
     assert refusal.rejection is VoteRejection.NOT_AUTHORIZED
     assert refusal.session is not None
     assert refusal.session.status is VoteStatus.OPEN
+
+    result_jobs = select(DiscordSyncQueueItem.source_key).where(DiscordSyncQueueItem.resource_kind == "poll_result")
+    async with sessions() as session:
+        assert (await session.scalars(result_jobs)).all() == []
+    assert (await service(actor=replace(operator, capabilities=frozenset())).close(session_id)).just_closed
+    async with sessions() as session:
+        assert (await session.scalars(result_jobs)).all() == [str(session_id)]
