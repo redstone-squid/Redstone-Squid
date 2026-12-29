@@ -1,5 +1,6 @@
 """Pyrefly fixture for Screen construction and scoped presentation."""
 
+from dataclasses import KW_ONLY
 from typing import Any, assert_type, override
 
 import squid_ui as ui
@@ -19,9 +20,9 @@ from squid_ui.ext.discord import (
 
 
 class RequiredArguments(Screen):
-    def __init__(self, label: str, *, count: int) -> None:
-        self.label = label
-        self.count = count
+    label: str
+    _: KW_ONLY
+    count: int
 
     @override
     def render(self):

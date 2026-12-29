@@ -196,7 +196,8 @@ KEY = ContextKey[Recorder]("service")
 
 
 class Consumer(Component[ComponentsV2Target]):
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.borrowed: Recorder | None = None
 
     @override
@@ -206,10 +207,12 @@ class Consumer(Component[ComponentsV2Target]):
 
 
 class Panel(Component[ComponentsV2Target]):
+    borrowed: Recorder | None = None
     visible: bool = state(True)
 
-    def __init__(self, borrowed: Recorder | None = None) -> None:
-        self.service = borrowed if borrowed is not None else self.own(Recorder())
+    @override
+    def setup(self) -> None:
+        self.service = self.borrowed if self.borrowed is not None else self.own(Recorder())
         self.child = Consumer()
 
     @override
@@ -219,8 +222,11 @@ class Panel(Component[ComponentsV2Target]):
 
 
 class OwnedPanel(Component[ComponentsV2Target]):
-    def __init__(self, service: Recorder) -> None:
-        self.service = self.own(service)
+    recorder: Recorder
+
+    @override
+    def setup(self) -> None:
+        self.service = self.own(self.recorder)
 
     @override
     def render(self) -> Text:
@@ -254,7 +260,8 @@ async def test_installed_service_publishes_to_descendants_after_delivery() -> No
                 return Text("ready" if ready else "loading")
 
         class Owner(Component[ComponentsV2Target]):
-            def __init__(self) -> None:
+            @override
+            def setup(self) -> None:
                 self.install(Loading, Status)
                 self.reader = Reader()
 
@@ -489,9 +496,10 @@ async def test_shared_services_with_opposite_ancestry_still_drain() -> None:
     depth = ContextKey[int]("depth")
 
     class Shared(Component[ComponentsV2Target]):
-        peer: Shared
+        peer: Shared | None = state(None, opaque=True)
 
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.service = self.own(Recorder())
 
         @override
@@ -499,6 +507,7 @@ async def test_shared_services_with_opposite_ancestry_still_drain() -> None:
             if ui.use(depth, default=0):
                 return Text("leaf")
             ui.provide(depth, 1)
+            assert self.peer is not None
             return self.peer.keyed("nested")
 
     left, right = Shared(), Shared()

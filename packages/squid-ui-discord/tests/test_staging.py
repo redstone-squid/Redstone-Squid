@@ -177,7 +177,8 @@ async def test_long_semantic_keys_survive_native_id_shortening() -> None:
     namespace = "nested-component-" * 5
 
     class Parent(Screen):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.editor = Editor()
 
         @override

@@ -16,7 +16,8 @@ from squid_ui.ext.discord.testing import StagedUI
 class Choice(Screen[str]):
     policy = ResponseSpec(session=SessionSpec("choice"))
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.fail = False
         self.closed: list[Completed[str] | Cancelled] = []
 
@@ -50,7 +51,8 @@ class Selection(ui.Reactive):
 class Parent(Screen[str]):
     policy = ResponseSpec(session=SessionSpec("parent"))
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.child = Choice()
         self.presentations: list[Presented[Screen[str]]] = []
         self.cancelled: list[Cancelled] = []
@@ -210,7 +212,8 @@ class ReopeningParent(Screen[str]):
 
     policy = ResponseSpec(session=SessionSpec("reopening-parent"))
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.children: list[Choice] = []
         self.fail_open = False
 

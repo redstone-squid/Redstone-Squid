@@ -7,6 +7,7 @@ well as topics watched directly during render. `test_shared_follow.py` covers th
 subscription updates for `ui.Reactive` cells.
 """
 
+from dataclasses import KW_ONLY
 from typing import Any, override
 
 import discord
@@ -28,18 +29,18 @@ OTHER = TopicName("build", "2")
 class Watcher(Component[ComponentsV2Target]):
     """One resource, one watched topic, chosen by state so a branch can drop it."""
 
-    topic: TopicName = state(default=BUILD)
+    bus: LocalTopicBus
+    load: Any
+    _: KW_ONLY
+    topics: tuple[TopicName, ...] | None = None
 
-    def __init__(self, bus: LocalTopicBus, load, *, topics: tuple[TopicName, ...] | None = None) -> None:
-        self._bus = bus
-        self._load = load
-        self._topics = topics
+    topic: TopicName = state(default=BUILD)
 
     @resource(pending=PendingMode.ATOMIC)
     async def value(self) -> str:
-        for name in self._topics if self._topics is not None else (self.topic,):
-            self._bus.topic(name.kind, name.key).watch()
-        return await self._load()
+        for name in self.topics if self.topics is not None else (self.topic,):
+            self.bus.topic(name.kind, name.key).watch()
+        return await self.load()
 
     @override
     def render(self):

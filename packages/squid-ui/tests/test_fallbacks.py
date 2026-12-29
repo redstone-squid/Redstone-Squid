@@ -1,6 +1,7 @@
 """Error boundaries replace a failing subtree with a fallback instead of failing the render."""
 
 import logging
+from dataclasses import KW_ONLY
 from typing import Any, cast, override
 
 import pytest
@@ -12,11 +13,14 @@ from squid_ui.runtime.preparation import ComponentPreparation
 
 
 class Flaky(ui.Component):
+    label: str = "child"
+    _: KW_ONLY
+    starts_broken: bool = False
     broken: bool = ui.state(False)
 
-    def __init__(self, label: str = "child", *, broken: bool = False) -> None:
-        self.label = label
-        self.broken = broken
+    @override
+    def setup(self) -> None:
+        self.broken = self.starts_broken
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -27,8 +31,7 @@ class Flaky(ui.Component):
 
 
 class Root(ui.Component):
-    def __init__(self, *children: ui.Component) -> None:
-        self.children = children
+    children: tuple[ui.Component, ...]
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -46,8 +49,8 @@ def texts(runtime: ComponentRuntime) -> list[str]:
 
 
 def test_a_failing_child_renders_the_fallback_and_logs_the_error(caplog: pytest.LogCaptureFixture) -> None:
-    boundary = ui.ErrorBoundary(Flaky(broken=True), shown_error)
-    runtime = ComponentRuntime(Root(boundary, Flaky("sibling")))
+    boundary = ui.ErrorBoundary(Flaky(starts_broken=True), shown_error)
+    runtime = ComponentRuntime(Root((boundary, Flaky("sibling"))))
 
     with caplog.at_level(logging.ERROR):
         assert texts(runtime) == ["fallback: child failed", "sibling"]
@@ -58,7 +61,7 @@ def test_a_failing_child_renders_the_fallback_and_logs_the_error(caplog: pytest.
 
 def test_a_child_failing_after_it_rendered_is_caught_on_the_incremental_path() -> None:
     child = Flaky()
-    runtime = ComponentRuntime(Root(ui.ErrorBoundary(child, shown_error), Flaky("sibling")))
+    runtime = ComponentRuntime(Root((ui.ErrorBoundary(child, shown_error), Flaky("sibling"))))
     assert texts(runtime) == ["child", "sibling"]
 
     child.broken = True
@@ -80,7 +83,7 @@ def test_suspense_shows_its_fallback_for_an_unloaded_child_without_a_loading_fro
 
 
 async def test_retry_places_the_child_again() -> None:
-    child = Flaky(broken=True)
+    child = Flaky(starts_broken=True)
     boundary = ui.ErrorBoundary(child, shown_error)
     runtime = ComponentRuntime(boundary)
     assert texts(runtime) == ["fallback: child failed"]
@@ -95,7 +98,7 @@ def test_the_nearest_boundary_catches_and_its_fallback_errors_go_further_up() ->
     def broken_fallback(boundary: ui.ErrorBoundary[Any, Any]) -> ui.LayoutNode:
         raise RuntimeError("fallback failed")
 
-    inner = ui.ErrorBoundary(Flaky(broken=True), broken_fallback)
+    inner = ui.ErrorBoundary(Flaky(starts_broken=True), broken_fallback)
     outer = ui.ErrorBoundary(inner, shown_error)
     runtime = ComponentRuntime(outer)
 
@@ -104,7 +107,7 @@ def test_the_nearest_boundary_catches_and_its_fallback_errors_go_further_up() ->
 
 
 def test_an_error_outside_every_boundary_still_fails_the_render() -> None:
-    runtime = ComponentRuntime(Root(Flaky(broken=True)))
+    runtime = ComponentRuntime(Root((Flaky(starts_broken=True),)))
 
     with pytest.raises(ValueError, match="child failed"):
         runtime.prepare()
@@ -137,7 +140,7 @@ async def test_a_failed_load_outside_every_boundary_still_raises() -> None:
             raise ValueError("load failed")
 
     child = Broken()
-    runtime = ComponentRuntime(Root(child))
+    runtime = ComponentRuntime(Root((child,)))
     discovery = runtime.prepare(defer=lambda component: component is child)
 
     with pytest.raises(ValueError, match="load failed"):

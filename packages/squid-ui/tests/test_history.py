@@ -25,12 +25,11 @@ class Workspace(Reactive):
 
 
 class Panel(Component[DiscordTarget]):
+    workspace: Workspace
+
     history = history(limit=3)
     page: int = state(1)
     open: bool = state(False)
-
-    def __init__(self, workspace: Workspace) -> None:
-        self.workspace = workspace
 
     @override
     def render(self):

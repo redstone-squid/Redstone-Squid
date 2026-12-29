@@ -5,6 +5,7 @@ because the panels primarily display Python identifiers and diagnostic event cod
 """
 
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import KW_ONLY
 from enum import StrEnum
 from functools import partial
 from typing import override
@@ -76,6 +77,11 @@ class DevToolsSection(StrEnum):
 class OperationalInspector(ui.Component):
     """The process-wide operational dashboard for the development owner."""
 
+    runtime: DevToolsRuntime
+    _: KW_ONLY
+    client: discord.Client | None = None
+    action_ledger: EventLedger | None = None
+
     section: str = ui.state("overview")
     message_root_id: str | None = ui.state(None)
     session_id: str | None = ui.state(None)
@@ -91,34 +97,23 @@ class OperationalInspector(ui.Component):
     confirming_action: str | None = ui.state(None)
     selected_records: tuple[str, ...] = ui.state(())
 
-    def __init__(
-        self,
-        runtime: DevToolsRuntime,
-        *,
-        client: discord.Client | None = None,
-        action_ledger: EventLedger | None = None,
-    ) -> None:
-        self._devtools_runtime = runtime
-        self._client = client
-        self._action_ledger = action_ledger
-
     @ui.resource(pending=ui.resources.PendingMode.EXPLICIT)
     async def persistence_records(self) -> tuple[DurableRecordInspection, ...]:
         """Load persisted record metadata while the persistence section exists."""
-        return await self._devtools_runtime.records()
+        return await self.runtime.records()
 
     @ui.computed
     def list_snapshot(self) -> OperationalSnapshot:
         """Keep the live picker stable until its reader refreshes it."""
         _ = self.revision
-        return self._devtools_runtime.snapshot()
+        return self.runtime.snapshot()
 
     @override
     def render(self) -> ui.DocumentLike:
         snapshot = (
             self.list_snapshot
             if self.section in (DevToolsSection.ROOTS, DevToolsSection.OVERVIEW)
-            else self._devtools_runtime.snapshot()
+            else self.runtime.snapshot()
         )
         if self.message_root_id is not None:
             nodes = self._inspect(self.message_root_id)
@@ -223,7 +218,7 @@ class OperationalInspector(ui.Component):
                 self._controls(back=True),
             )
         actions = [ui.action("Refresh", self._refresh, key="refresh"), ui.action("Export", self._export, key="export")]
-        if self._devtools_runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
+        if self.runtime.policy.permits(DevToolsAction.REFRESH_MOUNT):
             actions.append(ui.action("Redraw message", self._refresh_selected_root, key="refresh-root"))
         actions.append(ui.action("Back", self._back, key="back"))
         selected = next(item for item in capture.components if item.path == path)
@@ -308,7 +303,7 @@ class OperationalInspector(ui.Component):
         )
 
     def _raw(self, root: squid_ui.ext.discord.MessageRoot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        detail = self._devtools_runtime.inspect_root(root.id)
+        detail = self.runtime.inspect_root(root.id)
         histories = (
             "\n".join(
                 f"{history.name}: undo={len(history.undo)} redo={len(history.redo)} limit={history.limit}"
@@ -379,7 +374,7 @@ class OperationalInspector(ui.Component):
         ]
         choices = [ui.choice(type(root.component).__name__, key=root.id, description=root.id) for root in live]
         actions: list[ui.semantic.Action] = []
-        if self._devtools_runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
+        if self.runtime.policy.permits(DevToolsAction.CLOSE_SESSION):
             if self.confirming_session == session.id:
                 actions = [
                     ui.action("Confirm close", self._confirm_close_session, key="confirm-close"),
@@ -423,7 +418,7 @@ class OperationalInspector(ui.Component):
                 bool(rows) and ui.bullets(*rows, key="topics", group_size=PAGE_SIZE),
                 title=ui.heading("Queues"),
             ),
-            self._devtools_runtime.policy.permits(DevToolsAction.WAIT_IDLE)
+            self.runtime.policy.permits(DevToolsAction.WAIT_IDLE)
             and ui.actions(
                 ui.action("Wait until idle", self._wait_idle, key="wait-idle"), key="queue-actions", overflow="menu"
             ),
@@ -457,7 +452,7 @@ class OperationalInspector(ui.Component):
                 else ui.paragraph("Nothing has been recorded yet."),
                 title=ui.heading("Latest operations"),
             ),
-            self._devtools_runtime.policy.permits(DevToolsAction.CLEAR_PROFILE)
+            self.runtime.policy.permits(DevToolsAction.CLEAR_PROFILE)
             and ui.actions(
                 ui.action("Clear", self._clear_profile, key="clear-profile"), key="profile-actions", overflow="menu"
             ),
@@ -507,9 +502,9 @@ class OperationalInspector(ui.Component):
             *record_nodes,
         ]
         actions: list[ui.semantic.Action] = []
-        if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
+        if durable is not None and self.runtime.policy.permits(DevToolsAction.FLUSH_PERSISTENCE):
             actions.append(ui.action("Save now", self._flush_persistence, key="flush"))
-        if durable is not None and self._devtools_runtime.policy.permits(DevToolsAction.RECOVER_PERSISTENCE):
+        if durable is not None and self.runtime.policy.permits(DevToolsAction.RECOVER_PERSISTENCE):
             if self.confirming_action == DevToolsAction.RECOVER_PERSISTENCE:
                 actions.extend(
                     (
@@ -522,7 +517,7 @@ class OperationalInspector(ui.Component):
         if (
             durable is not None
             and self.selected_records
-            and self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE)
+            and self.runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE)
         ):
             if self.confirming_action == DevToolsAction.PURGE_PERSISTENCE:
                 actions.extend(
@@ -539,7 +534,7 @@ class OperationalInspector(ui.Component):
 
     def _records(self, records: Sequence[DurableRecordInspection], rows: Sequence[ui.TextLike]) -> ui.LayoutNode:
         """Page the persisted records, with a multi-select under each page when purging is enabled."""
-        if not self._devtools_runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
+        if not self.runtime.policy.permits(DevToolsAction.PURGE_PERSISTENCE):
             return ui.bullets(*rows, key="records", group_size=PAGE_SIZE)
         groups = []
         for start in range(0, len(records), PAGE_SIZE):
@@ -562,20 +557,20 @@ class OperationalInspector(ui.Component):
         return ui.paginated(*groups, key="records", page_size=1)
 
     def _routes(self) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        if self._client is None:
+        if self.client is None:
             body = "Route inspection is unavailable because no Discord client was supplied."
         else:
             from squid_ui.ext.discord.lifetime import Lifetime
             from squid_ui.ext.discord.routing import routers
 
             lines: list[str] = []
-            runtime = Lifetime.installations.get(self._client)
+            runtime = Lifetime.installations.get(self.client)
             if runtime is not None and (ui_router := runtime.routes) is not None:
                 lines.append("UI endpoints:")
                 for endpoint in ui_router.endpoints():
                     handler = endpoint.function
                     lines.append(f"  {endpoint.path} -> {handler.__module__}.{handler.__qualname__}")
-            for index, router in enumerate(routers(self._client), start=1):
+            for index, router in enumerate(routers(self.client), start=1):
                 lines.append(f"router {index}: {type(router).__module__}.{type(router).__qualname__}")
                 for route in router.describe():
                     group = route.group_prefix or "ungrouped"
@@ -591,7 +586,7 @@ class OperationalInspector(ui.Component):
         return (diagnostic_section("Routed controls", body, key="routes"), self._controls(back=True))
 
     def _activity(self, snapshot: OperationalSnapshot) -> Sequence[ui.Conditional[ui.LayoutNode]]:
-        events = () if self._action_ledger is None else self._action_ledger.events[::-1]
+        events = () if self.action_ledger is None else self.action_ledger.events[::-1]
         retained = (
             *snapshot.profiler.recent,
             *snapshot.profiler.slow,
@@ -726,7 +721,7 @@ class OperationalInspector(ui.Component):
 
         async def close() -> None:
             try:
-                await self._devtools_runtime.close_session(session_id, confirmed=True)
+                await self.runtime.close_session(session_id, confirmed=True)
             except Exception as error:
                 with transaction():
                     self.notice = f"Close failed: {type(error).__name__}: {error}"
@@ -766,25 +761,25 @@ class OperationalInspector(ui.Component):
             return
 
         async def refresh() -> str:
-            return (await self._devtools_runtime.refresh_root(message_root_id)).detail
+            return (await self.runtime.refresh_root(message_root_id)).detail
 
         self._run_operation(event, refresh, name="Refresh")
 
     async def _wait_idle(self, event: ui.ActionEvent) -> None:
         async def wait() -> str:
-            return (await self._devtools_runtime.wait_idle()).detail
+            return (await self.runtime.wait_idle()).detail
 
         self._run_operation(event, wait, name="Wait")
 
     async def _clear_profile(self, event: ui.ActionEvent) -> None:
         async def clear() -> str:
-            return self._devtools_runtime.clear_profile().detail
+            return self.runtime.clear_profile().detail
 
         self._run_operation(event, clear, name="Clear")
 
     async def _flush_persistence(self, event: ui.ActionEvent) -> None:
         async def flush() -> str:
-            return (await self._devtools_runtime.flush_persistence()).detail
+            return (await self.runtime.flush_persistence()).detail
 
         self._run_operation(event, flush, name="Flush")
 
@@ -798,7 +793,7 @@ class OperationalInspector(ui.Component):
 
     async def _confirm_recovery(self, event: ui.ActionEvent) -> None:
         async def recover() -> str:
-            return (await self._devtools_runtime.recover_persistence(confirmed=True)).detail
+            return (await self.runtime.recover_persistence(confirmed=True)).detail
 
         self.confirming_action = None
         self._run_operation(event, recover, name="Recovery")
@@ -810,7 +805,7 @@ class OperationalInspector(ui.Component):
         record_keys = self.selected_records
 
         async def purge() -> str:
-            results = await self._devtools_runtime.purge_persistence(record_keys, confirmed=True)
+            results = await self.runtime.purge_persistence(record_keys, confirmed=True)
             with transaction():
                 self.selected_records = ()
             await self.persistence_records.reload()
@@ -845,6 +840,6 @@ class OperationalInspector(ui.Component):
 
     async def _refresh(self, event: ui.ActionEvent) -> None:
         del event
-        if self.section == DevToolsSection.PERSISTENCE and self._devtools_runtime.durable is not None:
+        if self.section == DevToolsSection.PERSISTENCE and self.runtime.durable is not None:
             await self.persistence_records.reload()
         self.revision += 1

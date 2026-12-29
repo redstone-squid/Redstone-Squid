@@ -24,15 +24,10 @@ class ErrorBoundary[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
     boundary up. Failures in action handlers and services are reported as before.
     """
 
-    error: Exception | None = state(None, opaque=True)
+    child: Component[RenderTargetT, ContextT]
+    fallback: Callable[[ErrorBoundary[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]]
 
-    def __init__(
-        self,
-        child: Component[RenderTargetT, ContextT],
-        fallback: Callable[[ErrorBoundary[RenderTargetT, ContextT]], DocumentLike[RenderTargetT, ContextT]],
-    ) -> None:
-        self.child = child
-        self.fallback = fallback
+    error: Exception | None = state(None, opaque=True)
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

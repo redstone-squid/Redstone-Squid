@@ -7,7 +7,7 @@ member's current roles and preserves roles outside that category when applying t
 
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Any, Protocol, override
 
 import discord
@@ -332,28 +332,23 @@ class RolePanel(Component[DiscordTarget, Any]):
     this process. Other processes or unrelated role writers do not share that lock.
     """
 
-    def __init__(
-        self,
-        routes: RouteGroup[discord.Client],
-        *,
-        title: TextLike,
-        categories: Sequence[RoleCategory],
-        notice: RoleNoticeHandler | None = None,
-        audit_reason: str = "Self-role panel",
-    ) -> None:
-        if not isinstance(routes, RouteGroup):
+    routes: RouteGroup[discord.Client]
+    _: KW_ONLY
+    title: TextLike
+    categories: Sequence[RoleCategory]
+    notice: RoleNoticeHandler | None = None
+    audit_reason: str = "Self-role panel"
+
+    @override
+    def setup(self) -> None:
+        if not isinstance(self.routes, RouteGroup):
             message = "RolePanel.routes must be a RouteGroup"
             raise TypeError(message)
-        self.routes = routes
-        self.title = title
-        self.categories = tuple(categories)
-        self.notice = notice
-        self.audit_reason = audit_reason
         self._categories = self._validate_categories(self.categories)
-        self._toggle_route, self._set_route = self._install_routes(routes)
+        self._toggle_route, self._set_route = self._install_routes(self.routes)
 
     @staticmethod
-    def _validate_categories(categories: tuple[RoleCategory, ...]) -> dict[str, RoleCategory]:
+    def _validate_categories(categories: Sequence[RoleCategory]) -> dict[str, RoleCategory]:
         """Validate panel-wide category and role uniqueness before touching the route group."""
         by_key: dict[str, RoleCategory] = {}
         role_owners: dict[int, str] = {}

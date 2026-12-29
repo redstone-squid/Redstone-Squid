@@ -71,8 +71,11 @@ class Activity(ManagedService):
 
 
 class Panel(Component[ComponentsV2Target]):
-    def __init__(self, service: Activity | None = None) -> None:
-        self.service = self.own(Activity() if service is None else service)
+    activity: Activity | None = None
+
+    @override
+    def setup(self) -> None:
+        self.service = self.own(Activity() if self.activity is None else self.activity)
 
     @override
     def render(self) -> Text:
@@ -244,11 +247,12 @@ async def test_multiple_cleanups_can_reenter_frontend_without_waiting_on_each_ot
                 await super().cleanup()
 
         class TwoServices(Panel):
-            def __init__(self) -> None:
-                super().__init__(Reentrant())
+            @override
+            def setup(self) -> None:
+                super().setup()
                 self.second = self.own(Reentrant())
 
-        panel = TwoServices()
+        panel = TwoServices(Reentrant())
         root = MessageRoot(panel, access=Everyone(), execution_host=host)
         panel.service.root = panel.second.root = root
         await root.send(delivered_to(message_harness()))

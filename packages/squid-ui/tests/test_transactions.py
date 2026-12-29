@@ -133,10 +133,12 @@ class TestStaging:
 class TestStateWithoutAnInitialValue:
     def test_it_round_trips_through_a_snapshot(self):
         class Late(Component[DiscordTarget]):
+            initial: int
             value: int = state(persist=True)
 
-            def __init__(self, value: int) -> None:
-                self.value = value
+            @override
+            def setup(self) -> None:
+                self.value = self.initial
 
             @override
             def render(self):
@@ -185,10 +187,7 @@ class TestTransactionCommitHooks:
 class Watched(Panel):
     """A panel that records the notifications a commit sends it."""
 
-    def __init__(self, service: Uncopyable) -> None:
-        # Before the base constructor: assigning declared state notifies straight away.
-        self.notified: list[frozenset[str]] = []
-        super().__init__(service)
+    notified: list[frozenset[str]] = state(factory=list, opaque=True)  # type: ignore
 
     @override
     def on_state_commit(self, names: frozenset[str]) -> None:

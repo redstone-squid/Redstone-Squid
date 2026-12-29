@@ -7,7 +7,7 @@ that both sets remain observed during delivery and that successful delivery reti
 import asyncio
 import gc
 import weakref
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Any, override
 
 import anyio
@@ -37,10 +37,8 @@ class Workspace(Reactive):
 
 
 class Panel(Component[ComponentsV2Target]):
+    workspace: Workspace
     show_detail: bool = state(False)
-
-    def __init__(self, workspace: Workspace) -> None:
-        self.workspace = workspace
 
     @override
     def render(self):
@@ -56,10 +54,10 @@ class Panel(Component[ComponentsV2Target]):
 class Writer(Component[ComponentsV2Target]):
     """Write a rendered shared cell so tests can check repainting within the same interaction."""
 
-    def __init__(self, workspace: Workspace, *, busy: ui.interactions.BusySpec | None = None, run=None) -> None:
-        self.workspace = workspace
-        self.run = run
-        self.busy = busy
+    workspace: Workspace
+    _: KW_ONLY
+    busy: ui.interactions.BusySpec | None = None
+    run: Any = None
 
     @override
     def render(self):
@@ -95,10 +93,9 @@ class Swapper(Component[ComponentsV2Target]):
     that the old read remains observed until the replacement has reached Discord.
     """
 
-    other: bool = state(False)
+    workspace: Workspace
 
-    def __init__(self, workspace: Workspace) -> None:
-        self.workspace = workspace
+    other: bool = state(False)
 
     @override
     def render(self):
@@ -161,7 +158,8 @@ async def test_backdated_scheduled_refresh_skips_render_planning_and_drawing(mon
     workspace = Workspace()
 
     class Parity(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.renders = 0
 
         @ui.computed
@@ -207,7 +205,8 @@ async def test_equal_computed_value_switches_the_mounts_followed_branch() -> Non
     values = Values()
 
     class Panel(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.renders = 0
 
         @ui.computed
@@ -251,7 +250,8 @@ async def test_explicit_scheduler_request_resamples_opaque_component_inputs() ->
     scheduler = MessageRootScheduler(bus)
 
     class Opaque(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.value = "first"
             self.renders = 0
 
@@ -283,6 +283,7 @@ async def test_a_dropped_conditional_read_stops_refreshing() -> None:
     await message_root.send(delivered_to(message_harness()))
     assert set(message_root.followed) == {
         CellAddress(panel, "show_detail"),
+        CellAddress(panel, "workspace"),
         address(workspace, "selected"),
         address(workspace, "detail"),
     }
@@ -306,6 +307,7 @@ async def test_a_discarded_staged_render_leaves_no_permanent_follow() -> None:
     candidate = message_root._presenter.stage()
     assert set(message_root.followed) == {
         CellAddress(panel, "show_detail"),
+        CellAddress(panel, "workspace"),
         address(workspace, "selected"),
         address(workspace, "detail"),
     }
@@ -360,7 +362,11 @@ async def test_a_delivered_render_retires_what_the_old_one_needed() -> None:
 
     panel.other = True
     await message_root.refresh()
-    assert message_root.followed == (CellAddress(panel, "other"), address(workspace, "detail"))
+    assert message_root.followed == (
+        CellAddress(panel, "other"),
+        CellAddress(panel, "workspace"),
+        address(workspace, "detail"),
+    )
     assert bus.snapshot().topics == ()
 
 
@@ -544,7 +550,11 @@ class TestSelfWrites:
         message_root = MessageRoot(panel, access=Everyone(), timeout=None, pending_after=30)
         message: Any = message_harness()
         await message_root.send(delivered_to(message))
-        assert message_root.observed == (CellAddress(panel, "other"), address(workspace, "selected"))
+        assert message_root.observed == (
+            CellAddress(panel, "other"),
+            CellAddress(panel, "workspace"),
+            address(workspace, "selected"),
+        )
 
         started = asyncio.Event()
         release = asyncio.Event()

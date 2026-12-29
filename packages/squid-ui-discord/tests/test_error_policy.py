@@ -13,10 +13,8 @@ from squid_ui.ext.discord.testing import press_label
 
 
 class FailingPanel(Screen):
+    defer: Deferral | None = None
     count: int = ui.state(0)
-
-    def __init__(self, defer: Deferral | None = None) -> None:
-        self.defer: Deferral | None = defer
 
     @override
     def render(self) -> ui.LayoutNode:

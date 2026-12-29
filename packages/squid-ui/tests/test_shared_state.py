@@ -158,8 +158,7 @@ def test_a_computed_recomputes_when_another_owner_writes(follow: Follow, here: M
     runs: list[int] = []
 
     class Detail(Component[DiscordTarget]):
-        def __init__(self, workspace: Workspace) -> None:
-            self.workspace = workspace
+        workspace: Workspace
 
         @computed
         def title(self) -> str:

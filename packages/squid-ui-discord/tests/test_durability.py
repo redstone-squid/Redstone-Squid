@@ -1,7 +1,7 @@
 """Versioned Discord component snapshots and migrations."""
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import KW_ONLY, replace
 from typing import override
 
 import pytest
@@ -35,7 +35,8 @@ class DurableRoot(Component[ComponentsV2Target]):
     count: int = state(0, persist=True)
     transient: object = state(factory=object)
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.child = DurableChild()
 
     @override
@@ -131,9 +132,13 @@ def test_failed_transform_cannot_mutate_the_input_snapshot() -> None:
 
 
 class SharedDurableRoot(Component[ComponentsV2Target]):
-    def __init__(self, *, shared: bool = True) -> None:
+    _: KW_ONLY
+    shared: bool = True
+
+    @override
+    def setup(self) -> None:
         self.left = DurableChild()
-        self.right = self.left if shared else DurableChild()
+        self.right = self.left if self.shared else DurableChild()
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target]:

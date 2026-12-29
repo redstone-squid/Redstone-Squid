@@ -115,7 +115,8 @@ def test_toggle_key_is_prefixed_through_embed() -> None:
             return ui.toggle("Web", key="web", on_change=_ignore)
 
     class Parent(ui.Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.child = Child()
 
         @override

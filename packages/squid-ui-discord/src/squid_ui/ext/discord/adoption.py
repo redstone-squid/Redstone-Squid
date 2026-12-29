@@ -13,12 +13,11 @@ the proxy's message and original-response methods raise AdoptionError.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Any, cast, overload, override
 from typing import Never as TypingNever
 
 import discord
-from squid_reactivity import state
 from squid_ui.authoring.semantic import Document
 from squid_ui.content.assets import Asset, StoredAsset, http_url
 from squid_ui.content.emoji import Emoji, normalize_emoji
@@ -190,18 +189,14 @@ def _validate_adoptable(view: discord.ui.View | discord.ui.LayoutView, *, discar
 class _AdoptedView(Component[Any, Any]):
     """A component whose whole model is one legacy view."""
 
-    _view: discord.ui.View | discord.ui.LayoutView = state(opaque=True)
+    view: discord.ui.View | discord.ui.LayoutView
+    _: KW_ONLY
+    keys: KeyFactory | None = None
+    assets: Sequence[Asset] = ()
 
-    def __init__(
-        self,
-        view: discord.ui.View | discord.ui.LayoutView,
-        *,
-        keys: KeyFactory | None = None,
-        assets: Sequence[Asset] = (),
-    ) -> None:
-        self._view = view
-        self._keys = keys
-        self._assets = tuple(assets)
+    @override
+    def setup(self) -> None:
+        self._assets = tuple(self.assets)
         self._asset_by_name, self._asset_by_reference = _index_assets(self._assets)
         self._render_keys: dict[int, str] | None = None
         self._callbacks: set[object] = set()
@@ -209,22 +204,22 @@ class _AdoptedView(Component[Any, Any]):
 
     @override
     def render(self) -> list[Node] | Document[ComponentsV2Target, Any]:
-        if isinstance(self._view, discord.ui.LayoutView):
+        if isinstance(self.view, discord.ui.LayoutView):
             key_map = self._layout_key_map()
             self._render_keys = {id(item): key for key, item in key_map.items()}
             try:
                 return Document[ComponentsV2Target, Any](
                     cast(
-                        Any, tuple(self._layout_node(item, (index,)) for index, item in enumerate(self._view.children))
+                        Any, tuple(self._layout_node(item, (index,)) for index, item in enumerate(self.view.children))
                     ),
                     assets=self._assets,
                 )
             finally:
                 self._render_keys = None
-        children = list(self._view.children)
+        children = list(self.view.children)
         keys = self._key_map(children)
         nodes: list[Node] = []
-        for row in classic_rows(self._view).values():
+        for row in classic_rows(self.view).values():
             pending: list[Button | LinkButton | PremiumButton] = []
             for index in row:
                 node = self._node(children[index], keys[index], index)
@@ -351,13 +346,13 @@ class _AdoptedView(Component[Any, Any]):
     def _key_for(self, item: Item, path: tuple[int, ...]) -> str:
         if self._render_keys is not None and (key := self._render_keys.get(id(item))) is not None:
             return key
-        if self._keys is not None:
-            return _escape_key(self._keys(item))
+        if self.keys is not None:
+            return _escape_key(self.keys(item))
         # Generated SDK ids are random; only author-provided ids define identity.
         custom_id = getattr(item, "custom_id", None)
         if getattr(item, "_provided_custom_id", False) and isinstance(custom_id, str) and custom_id:
             return _escape_key(custom_id)
-        return _layout_path(path) if isinstance(self._view, discord.ui.LayoutView) else f"adopted-{path[0]}"
+        return _layout_path(path) if isinstance(self.view, discord.ui.LayoutView) else f"adopted-{path[0]}"
 
     @staticmethod
     def _is_callback_button(item: Item) -> bool:
@@ -381,7 +376,7 @@ class _AdoptedView(Component[Any, Any]):
                 for index, child in enumerate(item.children):  # pyright: ignore[reportAttributeAccessIssue]
                     walk(child, (*path, index))
 
-        for index, child in enumerate(self._view.children):
+        for index, child in enumerate(self.view.children):
             walk(child, (index,))
         return found
 
@@ -528,7 +523,7 @@ class _AdoptedView(Component[Any, Any]):
 
     async def _invoke(self, key: str, event: Any, values: list[Any] | None) -> None:
         """Run one legacy callback behind the proxy, then report mutations to the runtime."""
-        view = self._view
+        view = self.view
         if isinstance(view, discord.ui.LayoutView):
             item = self._layout_key_map().get(key)
         else:
@@ -593,7 +588,7 @@ class _ModalSubmit:
 
     async def __call__(self, interaction: discord.Interaction) -> None:
         component = self.component
-        view = component._view
+        view = component.view
         proxy = _InteractionProxy(component, ActionResponder(interaction, self.message_root), view)
         try:
             async with watch_acknowledgement(interaction, latency=self.message_root.discord_latency):

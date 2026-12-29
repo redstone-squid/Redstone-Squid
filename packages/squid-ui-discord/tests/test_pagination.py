@@ -1,6 +1,6 @@
 """Engine pagination tests."""
 
-from dataclasses import replace
+from dataclasses import KW_ONLY, replace
 from typing import override
 
 import discord
@@ -31,7 +31,8 @@ class Browser(Component[ComponentsV2Target]):
 
 
 class TwoBrowsers(Component[ComponentsV2Target]):
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.left_version = "old"
 
     @override
@@ -47,11 +48,15 @@ class TwoBrowsers(Component[ComponentsV2Target]):
 class ControlledLog(Component[ComponentsV2Target]):
     """Keeps its own page, as a filtered list does so a new filter can return to page one."""
 
+    _: KW_ONLY
+    initial_page: int = 0
+    accept: bool = True
+
     page: int = ui.state(0)
 
-    def __init__(self, page: int = 0, *, accept: bool = True) -> None:
-        self.page = page
-        self.accept = accept
+    @override
+    def setup(self) -> None:
+        self.page = self.initial_page
         self.turns: list[int] = []
 
     async def _turn(self, event: ui.PageEvent) -> None:
@@ -70,7 +75,7 @@ class TestControlledPagination:
         return [child.label or "" for child in view.walk_children() if isinstance(child, discord.ui.Button)]
 
     async def test_a_turn_reaches_the_application(self):
-        log = ControlledLog(page=2)
+        log = ControlledLog(initial_page=2)
         message_root = MessageRoot(log, access=Everyone(), timeout=None)
         commit_render(message_root)
         interaction = interaction_harness()

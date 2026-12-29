@@ -21,15 +21,15 @@ class Suspense[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Co
     would be, so an enclosing ErrorBoundary can catch it.
     """
 
-    # Set by expansion: the child's loader needs the context the child renders in.
-    _reactive_internal_attributes = Component._reactive_internal_attributes | {"_settle"}
-    _settle: Callable[[], Awaitable[None]] | None = None
+    child: Component[RenderTargetT, ContextT]
+    fallback: DocumentLike[RenderTargetT, ContextT]
 
-    def __init__(
-        self, child: Component[RenderTargetT, ContextT], fallback: DocumentLike[RenderTargetT, ContextT]
-    ) -> None:
-        self.child = child
-        self.fallback = fallback
+    _reactive_internal_attributes = Component._reactive_internal_attributes | {"_settle"}
+
+    @override
+    def setup(self) -> None:
+        # Set by expansion: the child's loader needs the context the child renders in.
+        self._settle: Callable[[], Awaitable[None]] | None = None
 
     @staticmethod
     def load[TargetT: RenderTarget, LoadContextT](
@@ -63,14 +63,13 @@ class Suspense[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](Co
 class _Loaded[RenderTargetT: RenderTarget, ContextT](Component[RenderTargetT, ContextT]):
     """Render what an async function returned."""
 
-    _content: DocumentLike[RenderTargetT, ContextT] | None = state(None, opaque=True)
+    load: Callable[[], Awaitable[DocumentLike[RenderTargetT, ContextT]]]
 
-    def __init__(self, load: Callable[[], Awaitable[DocumentLike[RenderTargetT, ContextT]]]) -> None:
-        self._load = load
+    _content: DocumentLike[RenderTargetT, ContextT] | None = state(None, opaque=True)
 
     @override
     async def on_load(self) -> None:
-        self._content = await self._load()
+        self._content = await self.load()
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:

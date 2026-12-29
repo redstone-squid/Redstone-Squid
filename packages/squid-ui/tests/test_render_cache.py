@@ -24,10 +24,8 @@ class MountingCounter(Counter):
 
 
 class Switch(ui.Component):
+    child: ui.Component
     shown: bool = ui.state(False)
-
-    def __init__(self, child: ui.Component) -> None:
-        self.child = child
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -35,8 +33,7 @@ class Switch(ui.Component):
 
 
 class Root(ui.Component):
-    def __init__(self, *children: ui.Component) -> None:
-        self.children = children
+    children: tuple[ui.Component, ...]
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -53,7 +50,7 @@ def commit(runtime: ComponentRuntime, *, incremental: bool = True) -> None:
 def test_new_child_mount_writes_survive_cache_reconciliation(incremental: bool) -> None:
     child = MountingCounter()
     switch = Switch(child)
-    runtime = ComponentRuntime(Root(switch, Counter()))
+    runtime = ComponentRuntime(Root((switch, Counter())))
     commit(runtime)
 
     switch.shown = True
@@ -81,7 +78,7 @@ def test_failed_render_keeps_state_invalidation_until_retry() -> None:
             return ui.paragraph(f"{self.label}:{self.value}")
 
     child = Unstable()
-    runtime = ComponentRuntime(Root(child))
+    runtime = ComponentRuntime(Root((child,)))
     commit(runtime)
     child.fail = True
     child.label = "changed"
@@ -106,7 +103,7 @@ async def test_suspended_full_render_cannot_backdate_completed_siblings_to_old_c
 
     sibling = Counter()
     detail = Detail()
-    runtime = ComponentRuntime(Root(sibling, detail))
+    runtime = ComponentRuntime(Root((sibling, detail)))
     commit(runtime)
     sibling.value = 1
     detail.shown = True
@@ -149,10 +146,10 @@ async def test_shared_component_resolves_plugins_and_contributions_per_placement
             )
 
     shared = Reader()
-    nested = Root(shared)
+    nested = Root((shared,))
     nested.contribute(labels, "nested")
     nested.install(counter, Count)
-    screen = Root(shared, nested)
+    screen = Root((shared, nested))
     screen.contribute(labels, "root")
     screen.install(counter, Count)
     runtime = ComponentRuntime(screen)

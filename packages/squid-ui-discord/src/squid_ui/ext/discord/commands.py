@@ -11,7 +11,7 @@ import inspect
 import weakref
 from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial, wraps
 from typing import Any, Concatenate, Protocol, Unpack, cast, get_origin, overload, override
 
@@ -701,39 +701,34 @@ def autocomplete[OwnerT, ClientT: discord.Client, **P]() -> Callable[
 class _PendingCommand(Component[ComponentsV2Target, Request]):
     """Show a command result, retaining the pending card when the handler returns None."""
 
-    execution: OperationExecution[DocumentContent | None, None]
+    work: Callable[[], Awaitable[DocumentContent | None]]
+    _: KW_ONLY
+    initial: DocumentContent
+    render_error: Callable[[Exception], DocumentContent] | None
 
-    def __init__(
-        self,
-        work: Callable[[], Awaitable[DocumentContent | None]],
-        *,
-        initial: DocumentContent,
-        render_error: Callable[[Exception], DocumentContent] | None,
-    ) -> None:
-        self._work = work
-        self._initial = initial
-        self._render_error = render_error
-        self.execution = self._run.start()
+    @override
+    def setup(self) -> None:
+        self.execution: OperationExecution[DocumentContent | None, None] = self._run.start()
 
     @override
     def render(self) -> DocumentContent:
         """Render the pending or terminal result."""
         match self.execution.status:
             case Pending():
-                return self._initial
+                return self.initial
             case Succeeded(value=value):
-                return self._initial if value is None else value
+                return self.initial if value is None else value
             case Failed(error=error):
-                if self._render_error is None:
-                    return self._initial
-                return self._render_error(error)
+                if self.render_error is None:
+                    return self.initial
+                return self.render_error(error)
             case Cancelled():
-                return self._initial
+                return self.initial
 
     @operation(initial=None)
     async def _run(self, _progress: ProgressReporter[None]) -> DocumentContent | None:
         """Run the callback once the pending card has been delivered."""
-        return await self._work()
+        return await self.work()
 
 
 def to_locale_str(message: Text) -> app_commands.locale_str:

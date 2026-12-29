@@ -33,10 +33,8 @@ def address(preferences: Preferences, name: str) -> CellAddress:
 
 
 class Panel(Component[DiscordTarget]):
+    preferences: Preferences
     show_locale: bool = state(False)
-
-    def __init__(self, preferences: Preferences) -> None:
-        self.preferences = preferences
 
     @override
     def render(self) -> Text:
@@ -50,12 +48,14 @@ def test_a_dropped_conditional_read_stops_being_observed(preferences: Preference
     panel.show_locale = True
     assert set(render_component_tree(panel).observations) == {
         CellAddress(panel, "show_locale"),
+        CellAddress(panel, "preferences"),
         address(preferences, "theme"),
         address(preferences, "locale"),
     }
     panel.show_locale = False
     assert render_component_tree(panel).observations == (
         CellAddress(panel, "show_locale"),
+        CellAddress(panel, "preferences"),
         address(preferences, "theme"),
     )
 

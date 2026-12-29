@@ -17,7 +17,8 @@ class Counter(Component[DiscordTarget]):
     second: int = state(0)
     flag: bool = state(True)
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.runs: dict[str, int] = {}
 
     def _ran(self, name: str) -> None:
@@ -102,8 +103,10 @@ class TestReferences:
                 return Text("")
 
         class Reader(Component[DiscordTarget]):
-            def __init__(self, source: Source) -> None:
-                self.source = source
+            source: Source
+
+            @override
+            def setup(self) -> None:
                 self.runs = 0
 
             @computed

@@ -1,5 +1,6 @@
 """Page-number forms use the latest pager without bypassing normal dispatch."""
 
+from dataclasses import KW_ONLY
 from typing import override
 
 import discord
@@ -14,12 +15,14 @@ from squid_ui.planning.pagination.navigation import page_jump_nav
 
 
 class JumpPages(ui.Component[DiscordTarget]):
+    _: KW_ONLY
+    controlled: bool = False
     count: int = ui.state(12)
     visible: bool = ui.state(True)
     page: int = ui.state(0)
 
-    def __init__(self, *, controlled: bool = False) -> None:
-        self.controlled = controlled
+    @override
+    def setup(self) -> None:
         self.turns: list[int] = []
 
     async def turn(self, event: ui.PageEvent) -> None:

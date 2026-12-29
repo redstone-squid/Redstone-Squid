@@ -4,6 +4,7 @@ Approval resumes the original action through its guards again, with a fresh UI t
 The dialog must leave the original message root free to handle other interactions while waiting.
 """
 
+from dataclasses import KW_ONLY
 from typing import Any, override
 
 import anyio
@@ -22,12 +23,12 @@ from squid_ui.interactions import ActionMode
 class _Panel(Component[ComponentsV2Target]):
     """One guarded action that counts the presses it was actually allowed to run."""
 
+    _: KW_ONLY
+    guard: ui.guards.Guard
+    mode: ActionMode = ActionMode.EXCLUSIVE
+
     count: int = state(0)
     edits = ui.history()
-
-    def __init__(self, *, guard: ui.guards.Guard, mode: ActionMode = ActionMode.EXCLUSIVE) -> None:
-        self.guard = guard
-        self.mode = mode
 
     @override
     def render(self):

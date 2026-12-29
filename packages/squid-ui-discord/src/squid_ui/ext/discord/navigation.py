@@ -6,6 +6,7 @@ all but the root screen. Each visible child enters the component tree through
 direct child composition, so its controls and state use the normal parent-child lifecycle.
 """
 
+from dataclasses import KW_ONLY
 from typing import override
 
 import squid_ui as ui
@@ -23,11 +24,15 @@ class StackNavigator[RenderTargetT: ComponentsV2Target = ComponentsV2Target, Con
 ):
     """Show one child at a time. Set show_close to offer explicit presentation dismissal."""
 
+    root: Component[RenderTargetT, ContextT]
+    _: KW_ONLY
+    show_close: bool = False
+
     _stack: tuple[Component[RenderTargetT, ContextT], ...] = state(opaque=True)
 
-    def __init__(self, root: Component[RenderTargetT, ContextT], *, show_close: bool = False) -> None:
-        self.show_close = show_close
-        self._stack = (root,)
+    @override
+    def setup(self) -> None:
+        self._stack = (self.root,)
 
     @property
     def current(self) -> Component[RenderTargetT, ContextT]:

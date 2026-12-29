@@ -60,7 +60,8 @@ async def test_child_observes_one_parent_run_across_panel_remount(outcome: str) 
                 assert connection.connected
 
     class Child(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.borrower = self.own(Borrower())
 
         @override
@@ -68,7 +69,8 @@ async def test_child_observes_one_parent_run_across_panel_remount(outcome: str) 
             return Text("Connection view")
 
     class Parent(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.connection = self.own(connection)
             self.child = Child()
 

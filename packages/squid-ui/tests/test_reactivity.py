@@ -26,13 +26,10 @@ def cell_of(component: Component[Any, Any], name: str) -> CellReport:
 
 
 class Panel(Component[DiscordTarget]):
+    service: Service
     rows: Sequence[str] = state([], persist=True)
     channels: Mapping[str, int | None] = state({"log": None}, persist=True)
     filters: Filters = state(Filters(), persist=True)
-    service: Service = state(opaque=True)
-
-    def __init__(self, service: Service) -> None:
-        self.service = service
 
     @override
     def render(self):
@@ -74,11 +71,13 @@ class TestMutated:
 
     def test_an_object_held_twice_must_be_named(self):
         class Twice(Component[DiscordTarget]):
+            service: Service
             first: Service = state(opaque=True)
             second: Service = state(opaque=True)
 
-            def __init__(self, service: Service) -> None:
-                self.first = self.second = service
+            @override
+            def setup(self) -> None:
+                self.first = self.second = self.service
 
             @override
             def render(self):
@@ -115,10 +114,18 @@ class TestOpaqueFields:
 
             __hash__ = None  # type: ignore[bad-assignment]
 
-        panel = Panel(Loud())
+        class Holder(Component[DiscordTarget]):
+            service: Service | None = state(None, opaque=True)
+
+            @override
+            def render(self):
+                return Text("")
+
+        holder = Holder()
         replacement = Loud()
-        panel.service = replacement
-        assert panel.service is replacement
+        holder.service = Loud()
+        holder.service = replacement
+        assert holder.service is replacement
 
 
 class TestVersions:

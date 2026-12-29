@@ -7,6 +7,7 @@ loading, and shutdown, using recorded Discord calls instead of network requests.
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from datetime import UTC, datetime, timedelta
 from typing import Any, override
 
@@ -136,8 +137,7 @@ class TestEphemeralRenewal:
 
 
 class Child(Component[ComponentsV2Target]):
-    def __init__(self, mounted: list[str]) -> None:
-        self.mounted = mounted
+    mounted: list[str]
 
     @override
     def render(self):
@@ -151,11 +151,14 @@ class Child(Component[ComponentsV2Target]):
 class Panel(Component[ComponentsV2Target]):
     """A pager, a button and an optional child — one of each thing a commit publishes."""
 
+    mounted: list[str]
+
     entries: tuple[str, ...] = state(factory=lambda: tuple(f"entry {index}" for index in range(6)))
     show_child: bool = state(False)
 
-    def __init__(self, mounted: list[str]) -> None:
-        self.child = Child(mounted)
+    @override
+    def setup(self) -> None:
+        self.child = Child(self.mounted)
 
     @override
     def render(self):
@@ -763,14 +766,12 @@ class TestDestinations:
 
 
 class VisibleResourcePanel(Component[ComponentsV2Target]):
+    load: Callable[[str], Awaitable[str]]
     key: str = state("first")
-
-    def __init__(self, load: Callable[[str], Awaitable[str]]) -> None:
-        self._load = load
 
     @resource
     async def value(self) -> str:
-        return await self._load(self.key)
+        return await self.load(self.key)
 
     async def change(self, event: PressEvent) -> None:
         self.key = "second"
@@ -788,12 +789,11 @@ class VisibleResourcePanel(Component[ComponentsV2Target]):
 
 
 class AtomicResourcePanel(Component[ComponentsV2Target]):
-    def __init__(self, load: Callable[[], Awaitable[str]]) -> None:
-        self._load = load
+    load: Callable[[], Awaitable[str]]
 
     @resource(pending=PendingMode.ATOMIC)
     async def value(self) -> str:
-        return await self._load()
+        return await self.load()
 
     @override
     def render(self):
@@ -807,7 +807,8 @@ class AtomicResourcePanel(Component[ComponentsV2Target]):
 class CheckpointedResourcePanel(Component[ComponentsV2Target]):
     """A panel whose first load parks at a checkpoint, so it can be superseded mid-settle."""
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.attempts = 0
         self.finished: list[int] = []
         self.entered = asyncio.Event()
@@ -925,16 +926,10 @@ class Leaf(Component[ComponentsV2Target]):
 class Siblings(Component[ComponentsV2Target]):
     """Two children that enter the tree together, so their loads share one task group."""
 
-    def __init__(
-        self,
-        log: list[str],
-        *,
-        first: Component[ComponentsV2Target],
-        second: Component[ComponentsV2Target],
-    ) -> None:
-        self.log = log
-        self.first = first
-        self.second = second
+    log: list[str]
+    _: KW_ONLY
+    first: Component[ComponentsV2Target]
+    second: Component[ComponentsV2Target]
 
     @override
     def render(self):
@@ -1009,20 +1004,13 @@ class TestLoading:
 class _GuardedPanel(Component[ComponentsV2Target]):
     """One semantic action whose admission and busy policy the test supplies."""
 
-    count: int = state(0)
+    _: KW_ONLY
+    guard: ui.guards.Guard | None = None
+    busy: ui.interactions.BusySpec | None = None
+    mode: ActionMode = ActionMode.EXCLUSIVE
+    run: Callable[[], Awaitable[Any]] | None = None
 
-    def __init__(
-        self,
-        *,
-        guard: ui.guards.Guard | None = None,
-        busy: ui.interactions.BusySpec | None = None,
-        mode: ActionMode = ActionMode.EXCLUSIVE,
-        run: Callable[[], Awaitable[Any]] | None = None,
-    ) -> None:
-        self.guard = guard
-        self.busy = busy
-        self.mode = mode
-        self.run = run
+    count: int = state(0)
 
     @override
     def render(self):

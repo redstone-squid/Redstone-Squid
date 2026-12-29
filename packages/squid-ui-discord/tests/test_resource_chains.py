@@ -12,7 +12,7 @@ import discord
 import squid_ui as ui
 import squid_ui.ext.discord
 from squid_reactivity import ReactiveCycleError
-from squid_reactivity.topics import LocalTopicBus, Topic
+from squid_reactivity.topics import LocalTopicBus
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.ext.discord.testing import message_harness
@@ -21,9 +21,10 @@ from squid_ui.ext.discord.testing import message_harness
 class Chain(ui.Component[ComponentsV2Target]):
     """`node` derives from `build`, which watches a topic."""
 
-    def __init__(self, source: str = "v1", *, changes: Topic | None = None) -> None:
-        self.changes = changes if changes is not None else LocalTopicBus().topic("build", "1")
-        self.source = source
+    @override
+    def setup(self) -> None:
+        self.changes = LocalTopicBus().topic("build", "1")
+        self.source = "v1"
         self.build_loads = 0
         self.node_loads = 0
         self.seen: list[str] = []

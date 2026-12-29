@@ -23,8 +23,7 @@ async def _submit(_event: ui.SubmitEvent) -> None:
 
 
 class _Panel(ui.Component[ComponentsV2Target]):
-    def __init__(self, spec: FormSpec) -> None:
-        self.spec = spec
+    spec: FormSpec
 
     @override
     def render(self) -> ui.LayoutNode:

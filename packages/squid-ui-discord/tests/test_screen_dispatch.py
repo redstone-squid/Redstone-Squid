@@ -19,10 +19,8 @@ from squid_ui.routing import RouteRef
 
 
 class Panel(Component[ComponentsV2Target]):
+    handler: Callable[[ActionEventView], Awaitable[None]] | None = None
     value: int = state(0)
-
-    def __init__(self, handler: Callable[[ActionEventView], Awaitable[None]] | None = None) -> None:
-        self.handler = handler
 
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:

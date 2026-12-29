@@ -26,8 +26,10 @@ class Search(ui.Reactive):
 
 
 class Reader(ui.Component[ComponentsV2Target]):
-    def __init__(self, search: Search) -> None:
-        self.search = search
+    search: Search
+
+    @override
+    def setup(self) -> None:
         self.renders = 0
 
     @override
@@ -78,7 +80,8 @@ def test_a_sibling_reading_component_state_is_invalidated_with_its_owner() -> No
             return Text(f"also {source.count}")
 
     class Parent(ui.Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.sibling = Sibling()
 
         @override
@@ -98,7 +101,8 @@ def test_discard_preserves_old_reads_and_releases_prospective_reads() -> None:
     class Switch(ui.Component[ComponentsV2Target]):
         search: Search = ui.state(opaque=True)
 
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.search = first
 
         @override

@@ -27,18 +27,16 @@ from squid_ui.runtime import (
 
 
 class Panel(Component[ComponentsV2Target]):
+    handler: Callable[[Panel, ActionEvent], Awaitable[None]]
     value: int = state(0)
     history = history()
-
-    def __init__(self, handler: Callable[[Panel, ActionEvent], Awaitable[None]]) -> None:
-        self._handler = handler
 
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:
         return [Text(str(self.value)), Row((Button(label="Save", key="save", on_click=self.save),))]
 
     async def save(self, event: ActionEvent) -> None:
-        await self._handler(self, event)
+        await self.handler(self, event)
 
 
 async def mount(handler: Callable[[Panel, ActionEvent], Awaitable[None]]) -> tuple[Panel, MessageRoot]:

@@ -62,7 +62,8 @@ def test_mounted_collapsible_serializes_and_registers_nested_controls() -> None:
 
 
 class _Menu(ui.Component[ComponentsV2Target]):
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.pressed: list[str] = []
 
     async def _archive(self, event: ui.PressEvent) -> None:

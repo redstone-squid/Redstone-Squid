@@ -43,8 +43,7 @@ def test_discord_renderer_draws_an_attachment_file_or_url_link() -> None:
 
 
 class _DownloadComponent(Component[ComponentsV2Target]):
-    def __init__(self, asset: ui.assets.Asset) -> None:
-        self.asset = asset
+    asset: ui.assets.Asset
 
     @override
     def render(self) -> DocumentLike[ComponentsV2Target]:

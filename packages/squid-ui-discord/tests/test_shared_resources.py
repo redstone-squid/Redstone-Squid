@@ -43,8 +43,7 @@ class Catalog(ui.Reactive):
 
 
 class Reader(ui.Component[ComponentsV2Target]):
-    def __init__(self, catalog: Catalog) -> None:
-        self.catalog = catalog
+    catalog: Catalog
 
     @override
     def render(self):
@@ -136,14 +135,15 @@ async def test_one_namespace_resource_loads_once_for_every_message_root_holding_
 async def test_a_namespace_resource_is_followed_by_its_own_address(bus: LocalTopicBus) -> None:
     scheduler = MessageRootScheduler(bus)
     catalog = Catalog()
-    message_root = MessageRoot(Reader(catalog), access=Everyone(), scheduler=scheduler, timeout=None)
+    reader = Reader(catalog)
+    message_root = MessageRoot(reader, access=Everyone(), scheduler=scheduler, timeout=None)
     await message_root.send(delivered_to(message_harness()))
 
     followed = set(message_root.followed)
 
     # Both routes: the resource can be reloaded out of band, and it can be re-pended by the
     # cell its loader read. A reader depends on each of them.
-    assert followed == {CellAddress(catalog, "entries"), CellAddress(catalog, "key")}
+    assert followed == {CellAddress(reader, "catalog"), CellAddress(catalog, "entries"), CellAddress(catalog, "key")}
 
 
 async def test_an_out_of_band_reload_redraws_every_root(bus: LocalTopicBus) -> None:
@@ -269,7 +269,8 @@ async def test_failed_discovery_releases_new_model_reads() -> None:
     class Switch(ui.Component[ComponentsV2Target]):
         changed: bool = ui.state(False)
 
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.child = BrokenChild()
 
         @override

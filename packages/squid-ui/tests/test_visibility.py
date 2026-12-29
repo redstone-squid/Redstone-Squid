@@ -13,8 +13,7 @@ from squid_ui.runtime import ComponentRuntime
 
 
 class Editor(ui.Component):
-    def __init__(self, events: list[str]) -> None:
-        self.events = events
+    events: list[str]
 
     @override
     def render(self) -> ui.LayoutNode:

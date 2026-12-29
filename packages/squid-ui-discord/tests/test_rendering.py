@@ -37,10 +37,8 @@ from squid_ui.runtime.owner import ComponentRuntime
 
 
 class Counter(Component[ComponentsV2Target]):
+    name: str
     count: int = state(0)
-
-    def __init__(self, name: str) -> None:
-        self.name = name
 
     @override
     def render(self):
@@ -63,7 +61,8 @@ class Counter(Component[ComponentsV2Target]):
 class Pair(Component[ComponentsV2Target]):
     """Two instances with identical local control keys must receive separate namespaces."""
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.left = Counter("left")
         self.right = Counter("right")
 
@@ -124,7 +123,8 @@ class TestRenderCaching:
             wrapped: bool = state(False)
             child_visible: bool = state(False)
 
-            def __init__(self) -> None:
+            @override
+            def setup(self) -> None:
                 self.child = Child()
 
             async def press(self, _event: PressEvent) -> None:
@@ -138,7 +138,8 @@ class TestRenderCaching:
                 return (body, *child, Row((Button("Run", self.press, "run"),)))
 
         class Root(Component[ComponentsV2Target]):
-            def __init__(self) -> None:
+            @override
+            def setup(self) -> None:
                 self.leaves = tuple(Leaf() for _ in range(4))
                 self.asset = Asset("evidence", "evidence.txt", "text/plain", InlineAsset(b"evidence"))
 
@@ -178,10 +179,11 @@ class TestRenderCaching:
 
     def test_one_changed_leaf_does_not_render_its_parent_or_sibling(self) -> None:
         class Counting(Component[ComponentsV2Target]):
+            label: str
             value: int = state(0)
 
-            def __init__(self, label: str) -> None:
-                self.label = label
+            @override
+            def setup(self) -> None:
                 self.renders = 0
 
             @override
@@ -190,7 +192,8 @@ class TestRenderCaching:
                 return Text(f"{self.label}:{self.value}")
 
         class Root(Component[ComponentsV2Target]):
-            def __init__(self) -> None:
+            @override
+            def setup(self) -> None:
                 self.left = Counting("left")
                 self.right = Counting("right")
                 self.renders = 0
@@ -216,9 +219,11 @@ class TestRenderCaching:
 class Nest(Component[ComponentsV2Target]):
     """A chain of child components with long boundary keys, exercising custom-ID shortening."""
 
-    def __init__(self, depth: int) -> None:
-        self.depth = depth
-        self.child = Nest(depth - 1) if depth else None
+    depth: int
+
+    @override
+    def setup(self) -> None:
+        self.child = Nest(self.depth - 1) if self.depth else None
 
     @override
     def render(self) -> ui.LayoutNode[ComponentsV2Target]:
@@ -232,7 +237,8 @@ class Nest(Component[ComponentsV2Target]):
 
 def test_duplicate_sibling_embed_keys_are_rejected() -> None:
     class Duplicate(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.one = Counter("one")
             self.two = Counter("two")
 
@@ -245,9 +251,8 @@ def test_duplicate_sibling_embed_keys_are_rejected() -> None:
 
 
 class Tracked(Component[ComponentsV2Target]):
-    def __init__(self, name: str, events: list[str]) -> None:
-        self.name = name
-        self.events = events
+    name: str
+    events: list[str]
 
     @override
     def render(self) -> Text | Boundary[ComponentsV2Target]:
@@ -266,15 +271,15 @@ async def test_keyed_component_lifecycle_tracks_replacement_and_finish() -> None
     events: list[str] = []
 
     class Parent(Tracked):
-        def __init__(self) -> None:
-            super().__init__("parent", events)
+        @override
+        def setup(self) -> None:
             self.child = Tracked("first", events)
 
         @override
         def render(self):
             return self.child.keyed("child")
 
-    parent = Parent()
+    parent = Parent("parent", events)
     message_root = MessageRoot(parent, access=Everyone(), timeout=None)
     commit_render(message_root)
     assert events == ["mount:parent", "mount:first"]
@@ -297,7 +302,8 @@ def test_typed_context_flows_to_descendants_without_entering_component_state() -
             return Text(ui.use(greeting))
 
     class Parent(Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.child = Child()
 
         @override

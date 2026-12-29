@@ -18,10 +18,12 @@ class Model(ui.Reactive):
 
 
 class Panel(ui.Component[ComponentsV2Target]):
+    initial: Model
     model: Model = ui.state(opaque=True)
 
-    def __init__(self, model: Model) -> None:
-        self.model = model
+    @override
+    def setup(self) -> None:
+        self.model = self.initial
 
     @override
     def render(self) -> Text:
@@ -106,7 +108,8 @@ def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
 
 def test_discovery_candidate_must_be_discarded_instead_of_committed() -> None:
     class Parent(ui.Component[ComponentsV2Target]):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.child = Panel(Model())
 
         @override

@@ -21,8 +21,7 @@ from squid_ui.runtime.owner import ComponentRuntime
 
 
 class Reader(ui.Component[ComponentsV2Target]):
-    def __init__(self, read: Callable[[], str]) -> None:
-        self.read = read
+    read: Callable[[], str]
 
     @override
     def render(self) -> Text:

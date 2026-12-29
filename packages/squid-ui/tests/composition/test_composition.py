@@ -14,7 +14,8 @@ from squid_ui.testing import keys, texts
 class Counter(ui.Component):
     value: int = ui.state(0)
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.events: list[str] = []
 
     @override
@@ -37,10 +38,12 @@ class Counter(ui.Component):
 
 
 class Parent(ui.Component):
+    initial: tuple[ui.LayoutNode, ...]
     children: tuple[ui.LayoutNode, ...] = ui.state((), opaque=True)
 
-    def __init__(self, *children: ui.LayoutNode) -> None:
-        self.children = children
+    @override
+    def setup(self) -> None:
+        self.children = self.initial
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -55,7 +58,7 @@ def _commit(runtime: ComponentRuntime) -> None:
 def test_reordering_retains_namespaces_state_and_mounts(explicit: bool) -> None:
     first, second = Counter(), Counter()
     children = (first.keyed("first"), second.keyed("second")) if explicit else (first, second)
-    parent = Parent(*children)
+    parent = Parent(children)
     runtime = ComponentRuntime(parent)
     before_render = runtime.prepare()
     before = before_render.tree
@@ -89,7 +92,7 @@ def test_reordering_retains_namespaces_state_and_mounts(explicit: bool) -> None:
 def test_a_new_instance_at_the_same_key_gets_its_own_state_and_lifecycle() -> None:
     old, new = Counter(), Counter()
     old.value = 7
-    parent = Parent(old.keyed("editor"))
+    parent = Parent((old.keyed("editor"),))
     runtime = ComponentRuntime(parent)
     _commit(runtime)
 
@@ -105,13 +108,13 @@ def test_a_new_instance_at_the_same_key_gets_its_own_state_and_lifecycle() -> No
 
 
 def test_duplicate_keys_are_rejected_across_nested_containers() -> None:
-    parent = Parent(Counter().keyed("same"), ui.section(Counter().keyed("same")))
+    parent = Parent((Counter().keyed("same"), ui.section(Counter().keyed("same"))))
     with pytest.raises(ui.LayoutInvariantError, match="duplicate Boundary key"):
         render_component_tree(parent)
 
 
 def test_direct_cycles_are_rejected() -> None:
-    parent = Parent()
+    parent = Parent(())
     parent.children = (parent,)
     with pytest.raises(ui.LayoutInvariantError, match="embedding cycle"):
         render_component_tree(parent)
@@ -119,7 +122,7 @@ def test_direct_cycles_are_rejected() -> None:
 
 def test_shared_placements_update_together_and_mount_once() -> None:
     child = Counter()
-    parent = Parent(child.keyed("first"), child.keyed("second"))
+    parent = Parent((child.keyed("first"), child.keyed("second")))
     runtime = ComponentRuntime(parent)
     _commit(runtime)
     assert child.events == ["mount"]
@@ -140,8 +143,8 @@ def test_shared_placements_update_together_and_mount_once() -> None:
 
 def test_instances_cannot_be_claimed_by_two_runtimes() -> None:
     child = Counter()
-    first = ComponentRuntime(Parent(child))
-    second = ComponentRuntime(Parent(child))
+    first = ComponentRuntime(Parent((child,)))
+    second = ComponentRuntime(Parent((child,)))
     candidate = first.prepare()
     with pytest.raises(ui.LayoutInvariantError, match="multiple runtimes"):
         second.prepare()
@@ -155,10 +158,10 @@ def test_instances_cannot_be_claimed_by_two_runtimes() -> None:
 
 def test_failed_prepare_preserves_previous_candidate_and_releases_new_claims() -> None:
     existing, available, foreign = Counter(), Counter(), Counter()
-    parent = Parent(existing)
+    parent = Parent((existing,))
     runtime = ComponentRuntime(parent)
     candidate = runtime.prepare()
-    other = ComponentRuntime(Parent(foreign))
+    other = ComponentRuntime(Parent((foreign,)))
     _commit(other)
     parent.children = (available, foreign)
     with pytest.raises(ui.LayoutInvariantError, match="multiple runtimes"):

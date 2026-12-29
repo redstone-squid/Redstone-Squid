@@ -1,6 +1,7 @@
 """Discord form presentation, submission funnel, and validation retry."""
 
 import asyncio
+from dataclasses import KW_ONLY
 from typing import cast, override
 from unittest.mock import AsyncMock, Mock
 
@@ -100,15 +101,18 @@ async def test_file_reader_wraps_discord_attachments_in_portable_values() -> Non
 
 
 class DurationPanel(ui.Component[ComponentsV2Target]):
+    _: KW_ONLY
+    validation: ui.forms.FormValidationMode = ui.forms.FormValidationMode.RETRY
     seconds: int = ui.state(0)
     edits = ui.history()
 
-    def __init__(self, *, validation: ui.forms.FormValidationMode = ui.forms.FormValidationMode.RETRY) -> None:
+    @override
+    def setup(self) -> None:
         self.events: list[ui.SubmitEvent] = []
         self.spec = ui.forms.FormSpec(
             "Duration",
             (ui.forms.DurationField(key="duration", label="Duration"),),
-            validation=validation,
+            validation=self.validation,
         )
 
     @override

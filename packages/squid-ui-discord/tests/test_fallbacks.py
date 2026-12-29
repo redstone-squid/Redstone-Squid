@@ -1,6 +1,7 @@
 """Suspense and error boundaries keep the rest of a message usable while one part loads or fails."""
 
 import asyncio
+from dataclasses import KW_ONLY
 from typing import Any, override
 
 import squid_ui as ui
@@ -11,9 +12,12 @@ from squid_ui.ext.discord.testing import message_harness
 
 
 class Slow(ui.Component[ComponentsV2Target]):
-    def __init__(self, gate: asyncio.Event | None = None, *, fail: bool = False) -> None:
-        self.gate = gate
-        self.fail = fail
+    gate: asyncio.Event | None = None
+    _: KW_ONLY
+    fail: bool = False
+
+    @override
+    def setup(self) -> None:
         self.loads = 0
         self.text = "pending"
 
@@ -35,8 +39,7 @@ class Slow(ui.Component[ComponentsV2Target]):
 
 
 class Page(ui.Component[ComponentsV2Target]):
-    def __init__(self, part: ui.Component[ComponentsV2Target]) -> None:
-        self.part = part
+    part: ui.Component[ComponentsV2Target]
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target]:
