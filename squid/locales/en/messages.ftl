@@ -1298,7 +1298,6 @@ bot-voting-controls-close-poll = Close poll
 
 bot-voting-controls-poll-closed = Poll closed.
 
-
 bot-voting-poll-wizard-question = Question
 
 bot-voting-vote-you-may-no-longer-publish-a-poll = You can no longer post polls to all servers.
@@ -4376,7 +4375,6 @@ poll-compose-weights = Vote weights
 poll-compose-winners = Number of winners
 
 poll-compose-write = Write poll
-
 
 poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`.
 
