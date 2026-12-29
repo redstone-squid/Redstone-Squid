@@ -15,11 +15,13 @@ from squid.bot.catalogue.rows import RECORD_MARKER, build_row, catalogue_row
 from squid.bot.catalogue.search.clauses import CatalogueQuery
 from squid.bot.catalogue.search.help import baseline_search_hint
 from squid.bot.catalogue.span_display import span_lines
+from squid.bot.follows import follow_control
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import CardRenderer
 from squid.bot.ui import tr, truncate_display_text
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
+from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import MAX_PAGE_OFFSET
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.fields import DEFAULT_FIELD_REGISTRY
@@ -289,7 +291,7 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             current_holder=int(self.hit.source_id),
             details=(
                 bool(record.metrics) and ui.paragraph(measurements_text(record.metrics)),
-                ui.action_row(history_action(record.record_id, record.release)),
+                ui.action_row(*_record_actions(record)),
             ),
         )
 
@@ -502,11 +504,17 @@ def _build_id(hit: SearchHit) -> int | None:
     return None
 
 
+def _record_actions(hit: RecordSearchHit) -> tuple[ui.semantic.Action[AppRequest] | None, ...]:
+    scope = str(hit.release.version_id) if hit.release else RecordVersionShortcut.ALL_TIME.value
+    target = SubscriptionTarget(SubscriptionKind.RECORD, record_id=hit.record_id, record_scope=scope)
+    return history_action(hit.record_id, hit.release), None if hit.retired else follow_control(target)
+
+
 def _record_heading(hit: RecordSearchHit) -> AppNode:
     """Name the record a result matched above the holder build that it opens."""
     return ui.section(
         ui.note(hit.catalogue_name.formal.second_line) if hit.catalogue_name.formal.second_line else None,
-        ui.action_row(history_action(hit.record_id, hit.release)),
+        ui.action_row(*_record_actions(hit)),
         title=ui.heading(hit.catalogue_name.formal.first_line),
         accent=ui.Tone.SUCCESS,
     )
