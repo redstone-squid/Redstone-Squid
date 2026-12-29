@@ -68,7 +68,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
         "visibility": "anonymous_hidden",
         "scope": "network",
     }
-    screen = await invoke(cog, request, **arguments, preview=True)
+    screen = await invoke(cog, request, **arguments)
     assert isinstance(screen, PollComposer)
     # Opening the form and submitting it unchanged must not lose anything either.
     prefill = screen.draft.form(allow_network=True).prefill
@@ -85,7 +85,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert from_preview.kwargs["scope"] is PollScope.NETWORK
     assert from_preview.kwargs["multiple_choice"]
 
-    await invoke(cog, request, **arguments)
+    await invoke(cog, request, **arguments, preview=False)
     assert cog.publisher.create_and_publish.call_count == 2
     assert cog.publisher.create_and_publish.call_args == from_preview
 
@@ -102,7 +102,7 @@ async def test_an_unfinished_or_invalid_poll_opens_the_composer_with_what_was_ty
     poll_context: tuple[Any, Any], arguments: dict[str, str]
 ) -> None:
     cog, request = poll_context
-    screen = await invoke(cog, request, visibility="visible_live", **arguments)
+    screen = await invoke(cog, request, visibility="visible_live", preview=False, **arguments)
     assert isinstance(screen, PollComposer)
     assert screen.draft.question == arguments.get("question", "")
     assert screen.draft.visibility is VoteVisibility.VISIBLE_LIVE
@@ -143,7 +143,7 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
 
 async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[Any, Any]) -> None:
     cog, request = poll_context
-    screen = await invoke(cog, request, question="Ready?", scope="network", preview=True)
+    screen = await invoke(cog, request, question="Ready?", scope="network")
     assert isinstance(screen, PollComposer)
     cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 

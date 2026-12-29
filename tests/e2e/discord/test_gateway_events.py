@@ -85,7 +85,9 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
         accounts.seed_account(author.id, account_id=17, consent=PrivacyNoticeReceipt.grant_current())
         accounts.seed_account(voter.id, account_id=18, consent=PrivacyNoticeReceipt.grant_current())
 
-        await author.slash(channel, "poll", question="Ready?", results=visibility.value)
+        composer = await author.slash(channel, "poll", question="Ready?", results=visibility.value)
+        assert composer.response is not None
+        await author.click(composer.response.message, label="Post poll")
         (creation,) = votes.poll_creations.records
         assert creation.kwargs["visibility"] is visibility
         session = poll_snapshot(

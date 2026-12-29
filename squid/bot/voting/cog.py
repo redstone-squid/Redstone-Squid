@@ -125,7 +125,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             ),
             "preview": Option(
                 name=tr(t"poll-command-preview-name = preview"),
-                description=tr(t"poll-command-preview = Edit the poll before posting it."),
+                description=tr(t"poll-command-preview = Check the poll before posting it. Default: yes."),
             ),
         },
     )
@@ -139,9 +139,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
-        preview: bool = False,
+        preview: bool = True,
     ) -> CommandResult:
-        """Post a complete poll, or open the composer to finish, fix or preview it."""
+        """Open the composer to check a poll and post it, or post a complete one right away without a preview."""
         guild = request.guild
         channel = request.channel
         if guild is None or not isinstance(channel, GuildMessageable):

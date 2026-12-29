@@ -4324,7 +4324,7 @@ poll-command-multiple-name = multiple
 
 poll-command-network-denied = You don't have permission to post polls to every server.
 
-poll-command-preview = Edit the poll before posting it.
+poll-command-preview = Check the poll before posting it. Default: yes.
 
 poll-command-preview-name = preview
 
