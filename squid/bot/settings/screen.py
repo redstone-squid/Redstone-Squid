@@ -1,7 +1,8 @@
 """Interactive Components V2 rendering for server settings."""
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, cast, override
 
 import discord
@@ -257,7 +258,7 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
         return getattr(self._settings.snapshot, CHANNEL_FIELDS[setting])
 
     @override
-    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         description = (
             tr(
                 t"bot-settings-view-change-as-many-as-you-like-an = Change as many as you like; an emptied "
@@ -266,47 +267,38 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
             if self._editable
             else None
         )
-        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+        return (
             ui.section(
                 description and ui.paragraph(description).truncate(),
                 ui.fields(*self._server_fields()),
                 title=ui.heading(tr(t"bot-settings-view-server-settings = Server settings")),
-            )
-        ]
-        if self._editable:
-            for setting in CHANNEL_SETTINGS:
-                selected = self.channel_id(setting)
-
-                async def change(event: ui.EntityEvent, current: ScalarChannelSetting = setting) -> None:
-                    await self._channel_changed(event, current)
-
-                children.append(
-                    ui.entity_picker(
-                        entity_type=ui.entity.EntityType.CONVERSATION,
-                        selection=()
-                        if selected is None
-                        else (ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, selected),),
-                        on_change=change,
-                        minimum=0,
-                        maximum=1,
-                        conversation_types=CONVERSATION_TYPES,
-                        placeholder=SETTING_LABELS[setting],
+            ),
+            *(self._channel_picker(setting) for setting in CHANNEL_SETTINGS if self._editable),
+            self._editable
+            and ui.choices(
+                *(
+                    ui.choice(
+                        tr(t"bot-settings-view-follow-discord = Follow Discord") if tag == FOLLOW_DISCORD else tag,
+                        key=tag,
                     )
-                )
-            children.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            tr(t"bot-settings-view-follow-discord = Follow Discord") if tag == FOLLOW_DISCORD else tag,
-                            key=tag,
-                        )
-                        for tag in (FOLLOW_DISCORD, *sorted(SUPPORTED_LOCALES))
-                    ),
-                    selection=(self.locale_override or FOLLOW_DISCORD,),
-                    on_change=self._locale_changed,
-                )
-            )
-        return children
+                    for tag in (FOLLOW_DISCORD, *sorted(SUPPORTED_LOCALES))
+                ),
+                selection=(self.locale_override or FOLLOW_DISCORD,),
+                on_change=self._locale_changed,
+            ),
+        )
+
+    def _channel_picker(self, setting: ScalarChannelSetting) -> ui.LayoutNode[ComponentsV2Target, Request]:
+        selected = self.channel_id(setting)
+        return ui.entity_picker(
+            entity_type=ui.entity.EntityType.CONVERSATION,
+            selection=() if selected is None else (ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, selected),),
+            on_change=partial(self._channel_changed, setting=setting),
+            minimum=0,
+            maximum=1,
+            conversation_types=CONVERSATION_TYPES,
+            placeholder=SETTING_LABELS[setting],
+        )
 
     @requires_grant(SETTINGS_SERVER_EDIT)
     async def _channel_changed(self, event: ui.EntityEvent, setting: ScalarChannelSetting) -> None:
@@ -342,17 +334,18 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
         )
 
     def _server_fields(self) -> list[ui.semantic.Field]:
-        fields = [
-            ui.field(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
-            for setting in CHANNEL_SETTINGS
-        ]
         language = (
             self.locale_override
             if self.locale_override is not None
             else tr(t"settings-follow-server-language = Following this server's Discord language")
         )
-        fields.append(ui.field(tr(t"bot-settings-view-bot-language = Bot language"), language))
-        return fields
+        return [
+            *(
+                ui.field(SETTING_LABELS[setting], self._channel_display(self.channel_id(setting)))
+                for setting in CHANNEL_SETTINGS
+            ),
+            ui.field(tr(t"bot-settings-view-bot-language = Bot language"), language),
+        ]
 
     def _channel_display(self, channel_id: int | None) -> ui.TextLike:
         if channel_id is None:
@@ -393,10 +386,10 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         return self._settings.snapshot.voting[self.kind]
 
     @override
-    def render(self) -> Sequence[ui.LayoutNode[ComponentsV2Target, Request]]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         scope_note = self._scope_note()
         kind_label = KIND_LABELS[self.kind]
-        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+        return (
             ui.section(
                 ui.fields(*self._voting_fields()),
                 scope_note and ui.note(scope_note),
@@ -408,31 +401,25 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 selection=(self.kind.value,),
                 on_change=self._kind_changed,
             ),
-        ]
-        if self._editable:
-            children.append(
-                ui.entity_picker(
-                    entity_type=ui.entity.EntityType.ROLE,
-                    on_change=self._role_changed,
-                    minimum=1,
-                    maximum=1,
-                    placeholder=tr(t"bot-settings-view-choose-a-role = Choose a role"),
-                )
-            )
-        actions: list[ui.semantic.Action] = []
-        if self._editable:
-            actions.extend(
-                (
-                    ui.action(
-                        tr(t"bot-settings-view-edit-emojis = Edit emojis"),
-                        self._edit_emojis,
-                        emphasis=ui.semantic.Emphasis.STRONG,
-                    ),
-                    ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset),
-                )
-            )
-        children.append(ui.actions(*actions, overflow="menu"))
-        return children
+            self._editable
+            and ui.entity_picker(
+                entity_type=ui.entity.EntityType.ROLE,
+                on_change=self._role_changed,
+                minimum=1,
+                maximum=1,
+                placeholder=tr(t"bot-settings-view-choose-a-role = Choose a role"),
+            ),
+            ui.actions(
+                self._editable
+                and ui.action(
+                    tr(t"bot-settings-view-edit-emojis = Edit emojis"),
+                    self._edit_emojis,
+                    emphasis=ui.semantic.Emphasis.STRONG,
+                ),
+                self._editable and ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset),
+                overflow="menu",
+            ),
+        )
 
     def weight_for(self, role_id: int) -> float | None:
         return next((weight.multiplier for weight in self.configuration.weights if weight.role_id == role_id), None)

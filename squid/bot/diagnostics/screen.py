@@ -103,26 +103,25 @@ class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
         return tuple(report.id for report in page.items) != self._shown
 
     @override
-    def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         status = self._monitor.changes.status
         changed = (
             status.value
             if isinstance(status, ui.resources.Ready)
             else (status.previous.value if status.previous is not None else False)
         )
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
-        if isinstance(status, ui.resources.Failed):
-            nodes.append(
-                ui.note(
-                    tr(t"diagnostics-update-check-failed = Could not check for updates. You can still refresh reports.")
-                )
-            )
-        elif changed:
-            nodes.append(
-                ui.note(tr(t"diagnostics-report-list-stale = The report list has changed. Refresh when you are ready."))
-            )
-        # Keep manual refresh available even when the automatic check failed.
-        nodes.append(
+        failed = isinstance(status, ui.resources.Failed)
+        return [
+            failed
+            and ui.note(
+                tr(t"diagnostics-update-check-failed = Could not check for updates. You can still refresh reports.")
+            ),
+            not failed
+            and changed
+            and ui.note(
+                tr(t"diagnostics-report-list-stale = The report list has changed. Refresh when you are ready.")
+            ),
+            # Keep manual refresh available even when the automatic check failed.
             ui.actions(
                 ui.action(
                     tr(t"diagnostics-view-refresh-reports = Refresh reports"),
@@ -131,9 +130,8 @@ class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
                 ),
                 *self._list_actions(),
                 overflow="menu",
-            )
-        )
-        return nodes
+            ),
+        ]
 
 
 type _ListAction = ui.semantic.Action | ui.semantic.Toggle
@@ -159,36 +157,35 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
             if traceback
             else tr(t"diagnostics-view-no-traceback-was-recorded = No traceback was recorded.")
         )
-        children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+        return ui.stack(
             ui.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
             # Opens at the end because the failing frame is the last one.
             ui.code(traceback_text).paged(page=-1, footer=_traceback_footer),
-        ]
-        if report.log_tail:
+            bool(report.log_tail)
+            and ui.heading(
+                tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=ui.adaptations.Importance.NORMAL
+            ),
             # The run-up to the failure: its last lines matter most, so it trims from the
             # front; the attachment carries all of it. Colouring and fitting a tail of hundreds
             # of kilobytes would fail, so only as much as a message could hold is passed on.
-            children.append(
-                ui.heading(
-                    tr(t"diagnostics-view-log-tail = Log tail"), level=3, importance=ui.adaptations.Importance.NORMAL
-                )
+            bool(report.log_tail)
+            and ui.code(
+                _color_problems("\n".join(report.log_tail)[-_LOG_CHARACTERS:], _PROBLEM_LINE),
+                importance=ui.adaptations.Importance.LOW,
             )
-            children.append(
-                ui.code(
-                    _color_problems("\n".join(report.log_tail)[-_LOG_CHARACTERS:], _PROBLEM_LINE),
-                    importance=ui.adaptations.Importance.LOW,
-                )
-                .truncate(keep="tail")
-                # The log repeats on every traceback page, so leave most of the message to the traceback.
-                .budget(prefer=1000)
-            )
-        children.append(ui.fields(*self._summary_fields()))
-        children.append(ui.download(report_asset(report), label=""))
-        return ui.stack(*children)
+            .truncate(keep="tail")
+            # The log repeats on every traceback page, so leave most of the message to the traceback.
+            .budget(prefer=1000),
+            self._summary(),
+            ui.download(report_asset(report), label=""),
+        )
 
-    def _summary_fields(self) -> list[ui.semantic.Field]:
+    def _summary(self) -> ui.semantic.Fields:
         report = self.report
-        entries = [
+        control = report.context.get("control")
+        link = _discord_link(report)
+        count = self.matches
+        return ui.fields(
             ui.field(
                 tr(t"diagnostics-view-when = When"),
                 ui.text.Text(t"{report.occurred_at.to_stdlib()}"),
@@ -197,36 +194,25 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
                 tr(t"diagnostics-view-trigger = Trigger"),
                 ui.text.Text(t"{report.origin} ({report.surface})" if report.origin else report.surface),
             ),
-        ]
-        if control := report.context.get("control"):
-            entries.append(ui.field(tr(t"diagnostics-view-control = Control"), ui.text.Text(str(control))))
-        if (link := _discord_link(report)) is not None:
-            entries.append(ui.field(tr(t"diagnostics-view-message = Message"), ui.text.Text(link)))
-        if report.failed_at:
-            entries.append(
-                ui.field(tr(t"diagnostics-view-failed-at = Failed at"), ui.inline_code(report.failed_at)),
-            )
-        entries.append(ui.field(tr(t"diagnostics-view-exception = Exception"), ui.md(t"{report.exception_type}")))
-        if report.release:
-            entries.append(ui.field(tr(t"diagnostics-view-release = Release"), ui.inline_code(report.release[:9])))
-        if report.work_lost:
-            entries.append(
-                ui.field(
-                    tr(t"diagnostics-view-work-lost = Work lost"),
-                    tr(t"diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it."),
-                )
-            )
-        if self.matches > 1:
-            count = self.matches
-            entries.append(
-                ui.field(
-                    tr(t"diagnostics-view-ambiguous = Ambiguous"),
-                    md_tr(
-                        t"diagnostics-shared-reference-note = {count} reports match this reference; this is the newest.",
-                    ),
-                )
-            )
-        return entries
+            bool(control) and ui.field(tr(t"diagnostics-view-control = Control"), ui.text.Text(str(control))),
+            link is not None and ui.field(tr(t"diagnostics-view-message = Message"), ui.text.Text(link)),
+            report.failed_at
+            and ui.field(tr(t"diagnostics-view-failed-at = Failed at"), ui.inline_code(report.failed_at)),
+            ui.field(tr(t"diagnostics-view-exception = Exception"), ui.md(t"{report.exception_type}")),
+            report.release and ui.field(tr(t"diagnostics-view-release = Release"), ui.inline_code(report.release[:9])),
+            report.work_lost
+            and ui.field(
+                tr(t"diagnostics-view-work-lost = Work lost"),
+                tr(t"diagnostics-abandoned-job-note = This job was abandoned; nothing will retry it."),
+            ),
+            count > 1
+            and ui.field(
+                tr(t"diagnostics-view-ambiguous = Ambiguous"),
+                md_tr(
+                    t"diagnostics-shared-reference-note = {count} reports match this reference; this is the newest.",
+                ),
+            ),
+        )
 
 
 class ErrorReportScreen(Screen[int]):

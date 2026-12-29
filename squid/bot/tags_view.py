@@ -227,31 +227,29 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         aliases = ", ".join(tag.alias_names)
         broader = ", ".join(broader.display_name for broader in tag.broader_tags)
         value = _VALUE_TYPES.get(tag.value_type)
-        body: list[_Node] = []
-        if tag.description:
-            body.append(ui.paragraph(tag.description))
-        body.append(
-            ui.fields(
-                ui.field(tr(t"bot-tags-view-builds = Builds"), str(tag.build_count)),
-                bool(aliases)
-                and ui.field(
-                    tr(t"bot-tags-view-aliases = Also called"),
-                    aliases,
-                    fallbacks=(truncate_display_text(aliases, 500),),
-                ),
-                bool(broader) and ui.field(tr(t"bot-tags-view-broader = Broader tags"), broader),
-                tag.edition is not None and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
-                value is not None and ui.field(tr(t"bot-tags-view-value = Value"), value),
-                ui.field(
-                    tr(t"bot-tags-view-search = Search"),
-                    inline_code(tag_filter(tag.semantic_kind, tag.authority, tag.display_name)),
-                ),
-            )
-        )
         can_alias = tag.semantic_kind is TagSemanticKind.RESTRICTION and RESTRICTION_ALIAS_CREATE in self.grants
         can_archive = tag.authority is TagAuthority.USER and TAG_PROPOSAL_ARCHIVE in self.grants
         return (
-            ui.section(*body, title=ui.heading(tag.display_name, level=3)),
+            ui.section(
+                tag.description and ui.paragraph(tag.description),
+                ui.fields(
+                    ui.field(tr(t"bot-tags-view-builds = Builds"), str(tag.build_count)),
+                    bool(aliases)
+                    and ui.field(
+                        tr(t"bot-tags-view-aliases = Also called"),
+                        aliases,
+                        fallbacks=(truncate_display_text(aliases, 500),),
+                    ),
+                    bool(broader) and ui.field(tr(t"bot-tags-view-broader = Broader tags"), broader),
+                    tag.edition is not None and ui.field(tr(t"bot-version-tracking-edition = Edition"), tag.edition),
+                    value is not None and ui.field(tr(t"bot-tags-view-value = Value"), value),
+                    ui.field(
+                        tr(t"bot-tags-view-search = Search"),
+                        inline_code(tag_filter(tag.semantic_kind, tag.authority, tag.display_name)),
+                    ),
+                ),
+                title=ui.heading(tag.display_name, level=3),
+            ),
             ui.actions(
                 ui.action(
                     tr(t"bot-tags-view-show-builds = Show builds"),

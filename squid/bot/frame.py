@@ -57,11 +57,10 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     def render(self) -> ui.DocumentLike[ComponentsV2Target, ContextT]:
         if self.interrupt is not None:
             return (self.interrupt,)
-        header: list[ui.LayoutNode[ComponentsV2Target, ContextT]] = []
-        if self.title is not None:
-            header.append(ui.heading(self.title).keep_with_next())
-        if self.intro is not None:
-            header.append(ui.paragraph(self.intro))
+        header = (
+            self.title is not None and ui.heading(self.title).keep_with_next(),
+            self.intro is not None and ui.paragraph(self.intro),
+        )
         if self.body is None:
             return (*header, ui.status(CHROME.loading))
         edits: tuple[_Node, ...] = ()

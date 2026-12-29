@@ -117,14 +117,8 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
             return ()
         default = self.titles.resolve(None)
         names = ", ".join(item.name for item in default.restrictions) if default else ""
-        options = [
-            ui.choice(tr(t"personal-title-default = Use catalogue default"), key="default"),
-            ui.choice(tr(t"personal-title-full = Show all restrictions"), key="full"),
-        ]
-        selected = "default" if self.titles.selection is None else "full"
-        if self.titles.selection:
-            selected = "custom"
-            options.append(ui.choice(tr(t"personal-title-custom = Custom selection"), key=selected))
+        custom = bool(self.titles.selection)
+        selected = "custom" if custom else "default" if self.titles.selection is None else "full"
         return (
             ui.heading(tr(t"personal-language = Language for private replies")),
             ui.choices(
@@ -144,7 +138,13 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
                     t"personal-title-ordinary = The catalogue currently shows all restrictions. This choice applies to private searches."
                 )
             ),
-            ui.choices(*options, selection=(selected,), on_change=self._titles),
+            ui.choices(
+                ui.choice(tr(t"personal-title-default = Use catalogue default"), key="default"),
+                ui.choice(tr(t"personal-title-full = Show all restrictions"), key="full"),
+                custom and ui.choice(tr(t"personal-title-custom = Custom selection"), key="custom"),
+                selection=(selected,),
+                on_change=self._titles,
+            ),
         )
 
     async def _language(self, event: ChoiceEvent[RedstoneSquid]) -> None:

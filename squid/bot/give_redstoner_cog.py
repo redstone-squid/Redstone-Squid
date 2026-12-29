@@ -120,9 +120,6 @@ class RedstonerScreen(Screen):
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         role_mention = ui.mention(self._role_id, kind="role")
         source_channel_mention = ui.mention(self._source_channel_id, kind="channel")
-        actions: list[ui.semantic.Action] = []
-        if REDSTONER_PANEL_MANAGE in self.grants:
-            actions.append(ui.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy))
         return (
             ui.section(
                 ui.fields(
@@ -138,7 +135,11 @@ class RedstonerScreen(Screen):
                 ),
                 title=ui.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
-            ui.actions(*actions, overflow="menu"),
+            ui.actions(
+                REDSTONER_PANEL_MANAGE in self.grants
+                and ui.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy),
+                overflow="menu",
+            ),
         )
 
     @requires_grant(

@@ -28,36 +28,31 @@ class VoteEmojiEditor(Screen[VoteMenu]):
 
     def _form(self, row: tuple[VoteOption, VoteAlias] | None = None) -> ui.forms.FormSpec[Request]:
         option, alias = (None, None) if row is None else row
-        fields: list[ui.forms.FormField[Any, Any]] = [
+        emoji = ui.forms.TextField(
+            key="emoji",
+            label=tr(t"vote-row-emoji = Emoji"),
+            default=None if alias is None else alias.emoji,
+            maximum=100,
+        )
+        meaning: ui.forms.FormField[Any, Any] = (
             ui.forms.TextField(
-                key="emoji",
-                label=tr(t"vote-row-emoji = Emoji"),
-                default=None if alias is None else alias.emoji,
+                key="label",
+                label=tr(t"vote-row-label = Option label"),
+                default=None if option is None else option.label,
                 maximum=100,
             )
-        ]
-        if self.kind is VoteKind.GENERIC:
-            fields.append(
-                ui.forms.TextField(
-                    key="label",
-                    label=tr(t"vote-row-label = Option label"),
-                    default=None if option is None else option.label,
-                    maximum=100,
-                )
+            if self.kind is VoteKind.GENERIC
+            else ui.forms.ChoiceField(
+                key="choice",
+                label=tr(t"vote-row-choice = Choice"),
+                default=VoteChoice.APPROVE if option is None else option.choice,
+                options=(
+                    ui.forms.ChoiceOption("approve", tr(t"vote-row-approve = Approve"), VoteChoice.APPROVE),
+                    ui.forms.ChoiceOption("deny", tr(t"vote-row-deny = Deny"), VoteChoice.DENY),
+                ),
             )
-        else:
-            fields.append(
-                ui.forms.ChoiceField(
-                    key="choice",
-                    label=tr(t"vote-row-choice = Choice"),
-                    default=VoteChoice.APPROVE if option is None else option.choice,
-                    options=(
-                        ui.forms.ChoiceOption("approve", tr(t"vote-row-approve = Approve"), VoteChoice.APPROVE),
-                        ui.forms.ChoiceOption("deny", tr(t"vote-row-deny = Deny"), VoteChoice.DENY),
-                    ),
-                )
-            )
-        return ui.forms.FormSpec[Request[Any, Any]](tr(t"vote-row-title = Vote emoji"), tuple(fields))
+        )
+        return ui.forms.FormSpec[Request[Any, Any]](tr(t"vote-row-title = Vote emoji"), (emoji, meaning))
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:

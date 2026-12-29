@@ -158,23 +158,25 @@ def render_delivery(
         name = "notifications"
         notifications = sd.CommandTree.unknown(name) if commands is None else commands.mention(name)
         # A direct message outlives any screen, so its buttons only go to routes and links.
-        buttons: list[ui.semantic.Link | ui.semantic.Action] = []
-        if action := notification_action(message):
-            buttons.append(action)
-        if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
-            buttons.append(
-                ui.link(tr(t"notifications-view-on-site = View on the website"), f"{site_url.rstrip('/')}{href}")
-            )
+        buttons = (
+            notification_action(message),
+            site_url
+            and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED
+            and message.href
+            and ui.link(
+                tr(t"notifications-view-on-site = View on the website"), f"{site_url.rstrip('/')}{message.href}"
+            ),
+        )
         return render_payload(
             [
                 ui.section(
-                    ui.paragraph(Text.join("\n", details)).truncate() if details else None,
+                    bool(details) and ui.paragraph(Text.join("\n", details)).truncate(),
                     ui.note(tr(t"notifications-manage-hint = Manage with {notifications}")),
                     title=ui.heading(headline),
                     accent=_TONES.get(message.kind, ui.Tone.INFO),
                     thumbnail=thumbnail,
                 ),
-                ui.actions(*buttons, overflow="menu") if buttons else None,
+                any(buttons) and ui.actions(*buttons, overflow="menu"),
             ]
         )
 
