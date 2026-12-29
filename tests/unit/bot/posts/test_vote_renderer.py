@@ -141,8 +141,8 @@ async def test_an_open_network_poll_reaches_every_configured_vote_channel() -> N
     assert sorted(post.channel_id for post in posts) == [200, 201]
     assert {post.channel_id: post.guild_id for post in posts}[201] == OTHER_GUILD_ID
     rendered = {post.channel_id: str(post.payload.layout.to_components()) for post in posts}
-    assert "Press a button to vote" in rendered[200]
-    assert "按下按钮来投票" in rendered[201]
+    assert "Votes are anonymous" in rendered[200]
+    assert "投票是匿名的" in rendered[201]
 
 
 async def test_a_closed_network_poll_gains_no_new_cards() -> None:

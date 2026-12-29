@@ -297,21 +297,17 @@ def _poll_body(
     match snapshot.status:
         case VoteStatus.VOID:
             return [
-                ui.status(tr(t"vote-card-poll-void = This poll was cancelled. It has no result.")),
+                ui.status(tr(t"vote-card-poll-void = Poll cancelled.")),
                 poll_choices(choices, ref=listed),
             ]
         case VoteStatus.REVIEW:
             return [
-                ui.status(
-                    tr(
-                        t"vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result."
-                    )
-                ),
+                ui.status(tr(t"vote-card-poll-paused = Awaiting staff review. Some votes couldn't be counted.")),
                 poll_choices(choices, ref=listed),
             ]
         case VoteStatus.COUNTING:
             return [
-                ui.status(tr(t"vote-card-poll-counting = Voting has ended. Counting the last votes…")),
+                ui.status(tr(t"vote-card-poll-counting = Counting votes…")),
                 poll_choices(choices, ref=listed),
             ]
         case VoteStatus.OPEN:
@@ -335,11 +331,11 @@ def _poll_body(
 def _closing_time(ended_at: Instant, deadline: Instant) -> Text:
     """When a poll closed. One that closed well after its deadline, such as after a review, says when it was due."""
     ended = ui.timestamp(ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-    closed = tr(t"vote-card-poll-ended = Closed {ended}.")
+    closed = tr(t"vote-card-poll-ended = Closed {ended}")
     if (ended_at - deadline).total("minutes") < 15:
         return closed
     due = ui.timestamp(deadline.to_stdlib())
-    return tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
+    return tr(t"vote-card-poll-due = {closed} · Originally scheduled for {due}")
 
 
 def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
@@ -349,21 +345,21 @@ def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
     leading = snapshot.leading_options()
     count = len(leading)
     if not leading:
-        return tr(t"vote-card-poll-nobody = Poll closed. Nobody voted.")
+        return tr(t"vote-card-poll-nobody = No votes cast.")
     if poll.winner_count == 1 and count > 3:
-        return tr(t"vote-card-poll-tied-many = Poll closed. Tie between {count} choices")
+        return tr(t"vote-card-poll-tied-many = {count}-way tie")
     # Long lists get shorter names, so ten winners take no more room than three.
     limit = 300 // max(count, 3)
     names = [ui.md(t"**{truncate_display_text(option.label or option.id, limit)}**") for option in leading]
     nominees = Text.join(", ", names)
     if count == 1:
         winner = names[0]
-        return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
+        return tr(t"vote-card-poll-won = Winner: {winner}")
     if poll.winner_count == 1:
-        return tr(t"vote-card-poll-tied = Poll closed. Tie between {nominees}")
+        return tr(t"vote-card-poll-tied = Tie: {nominees}")
     if count > poll.winner_count:
         expected = poll.winner_count
         return tr(
-            t"vote-card-poll-won-shared = Poll closed. Winners: {nominees}. The last place was tied, so {count} choices won instead of {expected}."
+            t"vote-card-poll-won-shared = Winners: {nominees}. A tie for the final spot means {count} winners instead of {expected}."
         )
-    return tr(t"vote-card-poll-won-several = Poll closed. Winners: {nominees}")
+    return tr(t"vote-card-poll-won-several = Winners: {nominees}")

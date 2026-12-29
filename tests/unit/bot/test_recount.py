@@ -152,12 +152,12 @@ async def test_a_vote_already_being_recounted_or_closed_is_refused_without_using
     harness = Harness(snapshot=_open_poll())
     harness.reactions.running.add(1)
 
-    assert "already being recounted" in await harness.run()
+    assert "already in progress" in await harness.run()
     harness.reactions.running.clear()
     assert "Votes recounted" in await harness.run()
 
     closed = Harness(snapshot=poll_snapshot(status=VoteStatus.CLOSED))
-    assert "already closed" in await closed.run()
+    assert "Voting is closed" in await closed.run()
 
 
 @pytest.mark.parametrize(("mirror_of", "origin_id"), [(None, 100), (555, 555)])

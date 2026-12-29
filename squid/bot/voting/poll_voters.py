@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 router = AppRoutes()
 
-SEE_VOTERS = tr(t"vote-controls-see-voters = See all voters")
+SEE_VOTERS = tr(t"vote-controls-see-voters = See voters")
 
 NAMES_PER_BLOCK = 100
 """How many names stay together when a long list is split. This many, with the longest question
@@ -63,7 +63,7 @@ class PollVotersScreen(Screen[None]):
         application = request.client.current_application()
         snapshot = await application.votes.get_session(poll_id)
         if snapshot is None or not snapshot.names_voters or not snapshot.selections:
-            raise ScreenUnavailable(tr(t"poll-voters-none = There are no votes to show on this poll right now."))
+            raise ScreenUnavailable(tr(t"poll-voters-none = No votes to show."))
         return cls(snapshot, await poll_discord_ids(application.accounts, snapshot))
 
     @override
@@ -83,8 +83,8 @@ class PollVotersScreen(Screen[None]):
                 names.append(
                     tr(t"""
                         poll-voters-unnamed = {{ {unnamed} ->
-                            [one] 1 person whose name isn't public
-                           *[other] {unnamed} people whose names aren't public
+                            [one] 1 unnamed voter
+                           *[other] {unnamed} unnamed voters
                         }}
                         """)
                 )

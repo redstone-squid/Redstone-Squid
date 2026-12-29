@@ -136,25 +136,20 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
         if snapshot is not None:
             if not snapshot.is_open:
-                return tr(t"bot-recount-that-vote-is-already-closed = That vote is already closed.")
+                return tr(t"bot-recount-that-vote-is-already-closed = Voting is closed.")
             if not snapshot.uses_reactions:
-                return tr(
-                    t"recount-votes-by-button = Votes in this poll are cast with buttons, so there is nothing to recount."
-                )
+                return tr(t"recount-votes-by-button = Button votes are recorded automatically.")
             if self._votes.is_recounting(snapshot.id):
-                return tr(t"bot-recount-that-vote-is-already-being-recounted = That vote is already being recounted.")
+                return tr(t"bot-recount-that-vote-is-already-being-recounted = A recount is already in progress.")
             if (wait := self._start(guild_id)) is not None:
                 return _cooldown(wait)
             changed, incomplete = await self._votes.recount(snapshot.id)
             if incomplete:
-                return tr(
-                    t"recount-votes-incomplete = Some votes could not be checked, so the count may be incomplete. "
-                    t"Try again later."
-                )
+                return tr(t"recount-votes-incomplete = Some votes couldn't be verified. Try again later.")
             return (
                 tr(t"bot-recount-votes-recounted = Votes recounted.")
                 if changed
-                else tr(t"recount-votes-already-current = Votes recounted; nothing had been missed.")
+                else tr(t"recount-votes-already-current = Recount complete. The totals are unchanged.")
             )
 
         # A starboard post or the source message it mirrors.
@@ -169,7 +164,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if origin is None or origin.guild is None or origin.guild.id != guild_id:
             return tr(t"bot-recount-i-cannot-read-that-message = I cannot read that message.")
         if origin_id in self._origins_in_progress:
-            return tr(t"recount-already-running = That message is already being recounted.")
+            return tr(t"recount-already-running = A recount is already in progress.")
         if (wait := self._start(guild_id)) is not None:
             return _cooldown(wait)
         self._origins_in_progress.add(origin_id)
@@ -194,7 +189,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 def _cooldown(seconds: float) -> Text:
     whole = max(1, ceil(seconds))
     return md_tr(
-        t"recount-server-rate-limited = This server ran a recount recently. Try again in {whole} seconds.",
+        t"recount-server-rate-limited = Try again in {whole} seconds.",
     )
 
 

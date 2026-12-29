@@ -82,7 +82,7 @@ def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
         ", ",
         (ui.md(t"{mention(weight.role_id, kind='role')} {format(weight.multiplier, 'g')}x") for weight in ordered),
     )
-    return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}"))
+    return ui.note(tr(t"vote-card-poll-role-weights = Vote weights · {roles}"))
 
 
 def voting_instructions(
@@ -93,24 +93,22 @@ def voting_instructions(
         case VoteVisibility.VISIBLE_LIVE, False:
             how = tr(t"vote-card-poll-how-react = React to vote.")
         case VoteVisibility.VISIBLE_LIVE, True:
-            how = tr(t"vote-card-poll-how-react-many = React with every choice you want.")
+            how = tr(t"vote-card-poll-how-react-many = React to select one or more choices.")
         case _, False:
-            how = tr(t"vote-card-poll-how-press = Press a button to vote.")
+            how = None
         case _:
-            how = tr(t"vote-card-poll-how-pick = Press Vote to pick as many choices as you want.")
+            how = tr(t"vote-card-poll-how-pick = Select one or more choices.")
     seen = {
-        VoteVisibility.VISIBLE_LIVE: tr(t"vote-card-poll-seen-named = Everyone can see who voted for what."),
+        VoteVisibility.VISIBLE_LIVE: tr(t"vote-card-poll-seen-named = Votes are public."),
         VoteVisibility.ANONYMOUS_LIVE: tr(t"vote-card-poll-seen-anonymous = Votes are anonymous."),
         VoteVisibility.ANONYMOUS_HIDDEN: tr(
-            t"vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the poll closes."
+            t"vote-card-poll-seen-hidden = Votes are anonymous. Results appear when voting closes."
         ),
     }[visibility]
+    if how is None:
+        return ui.note(seen)
     if winner_count > 1:
-        return ui.note(
-            tr(
-                t"vote-card-poll-instructions-winners = {how} The {winner_count} choices with the most votes win. {seen}"
-            )
-        )
+        return ui.note(tr(t"vote-card-poll-instructions-winners = {how} Top {winner_count} choices win. {seen}"))
     return ui.note(tr(t"vote-card-poll-instructions = {how} {seen}"))
 
 
@@ -188,7 +186,7 @@ def poll_tally(
         worth = format(score, "g")
         detail = ui.md(t"{bar} **{percent}** · {votes}")
         if show_weight and score:
-            detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
+            detail = tr(t"vote-card-poll-worth = {detail} · weighted score {worth}")
         details[key] = []
         named = voters.get(key, ())[:CHOICE_VOTER_LIMIT]
         for count in range(len(named), 0, -1):
@@ -197,12 +195,7 @@ def poll_tally(
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
             details[key].append(ui.md(t"{detail}{ui.subtext(shown)}"))
         details[key].append(detail)
-    summary = vote_count(snapshot.turnout)
-    turnout = (
-        poll_voters(snapshot.turnout)
-        if snapshot.multiple_choice
-        else tr(t"vote-card-poll-turnout = {summary} in total.")
-    )
+    turnout = (poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)
     return [poll_choices(choices, details, ref=ref), ui.note(turnout)]
 
 
@@ -210,8 +203,8 @@ def poll_voters(count: int) -> Text:
     """Say how many people voted in a multiple-choice poll, whose votes for each choice add up to more."""
     return tr(t"""
         vote-card-poll-voters = {{ {count} ->
-            [one] 1 person voted. They could pick more than one choice.
-           *[other] {count} people voted. They could pick more than one choice.
+            [one] 1 voter
+           *[other] {count} voters
         }}
         """)
 

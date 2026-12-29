@@ -170,7 +170,7 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
         actions = await voter.context_menu(channel, "Squid actions", card)
         assert actions.response is not None
         if visibility is VoteVisibility.VISIBLE_LIVE:
-            voters = await voter.click(actions.response.message, label="See all voters")
+            voters = await voter.click(actions.response.message, label="See voters")
             assert voters.response is not None
             assert any(f"<@{voter.id}>" in line for line in displayed_text(voters.response.message))
         else:

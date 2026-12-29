@@ -190,6 +190,12 @@ def _ballot_view(
         emoji = selection.emoji or emojis.get(selection.option_id)
         names.append(ui.md(t"{ui.emoji_text(emoji)} **{name}**") if emoji else ui.md(t"**{name}**"))
     choices = Text.join(", ", names)
+    if not ballot:
+        summary = tr(t"vote-mine-none = You haven't voted.")
+    elif len(ballot) == 1:
+        summary = tr(t"vote-mine-single = Your vote · {choices}")
+    else:
+        summary = tr(t"vote-mine-choices = Your votes · {choices}")
     if picking:
         change = ui.choices(
             *(
@@ -200,21 +206,19 @@ def _ballot_view(
             on_change=choose_options.bind(vote_session_id=snapshot.id),
             minimum=0,
             maximum=len(snapshot.menu.options),
-            placeholder=tr(t"vote-mine-pick = Pick as many as you want"),
+            placeholder=tr(t"vote-mine-pick = Select one or more choices"),
         )
     elif snapshot.uses_reactions:
-        change = ui.note(tr(t"vote-mine-change = React with another option to change your vote."))
+        change = ui.note(tr(t"vote-mine-change = React with a different choice to change your vote."))
     else:
-        change = ui.note(tr(t"vote-mine-change-button = Press another choice to change your vote."))
+        change = ui.note(tr(t"vote-mine-change-button = Select a different choice to change your vote."))
     withdraw = ui.action(
         tr(t"vote-mine-withdraw = Withdraw vote"),
         withdraw_vote.bind(vote_session_id=snapshot.id),
         tone=ui.Tone.DANGER,
     )
     return ui.stack(
-        ui.paragraph(
-            tr(t"vote-mine-choices = You voted {choices}.") if ballot else tr(t"vote-mine-none = You haven't voted.")
-        ),
+        ui.paragraph(summary),
         change,
         bool(ballot) and ui.actions(withdraw, overflow="menu"),
     )
@@ -236,7 +240,7 @@ async def withdraw_vote(request: AppRequest, vote_session_id: int) -> None:
         await _refuse(request, result.rejection)
         return
     await bot.refresh_posts("vote_session", str(snapshot.id))
-    await request.replace(text_node(tr(t"vote-mine-withdrawn = Your vote was withdrawn.")))
+    await request.replace(text_node(tr(t"vote-mine-withdrawn = Vote withdrawn.")))
 
 
 async def _refuse(request: Request[Any, Any], rejection: VoteRejection) -> None:

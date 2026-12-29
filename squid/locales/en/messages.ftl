@@ -854,9 +854,9 @@ bot-recount-i-cannot-read-that-message = I cannot read that message.
 
 bot-recount-starboard-reactions-recounted = Starboard reactions recounted.
 
-bot-recount-that-vote-is-already-being-recounted = That vote is already being recounted.
+bot-recount-that-vote-is-already-being-recounted = A recount is already in progress.
 
-bot-recount-that-vote-is-already-closed = That vote is already closed.
+bot-recount-that-vote-is-already-closed = Voting is closed.
 
 bot-recount-votes-recounted = Votes recounted.
 
@@ -1292,7 +1292,7 @@ bot-version-tracking-java = Java
 
 bot-version-tracking-version-added-successfully = Version added successfully: { $version }
 
-bot-voting-actors-that-vote-is-already-closed = That vote is already closed.
+bot-voting-actors-that-vote-is-already-closed = Voting is closed.
 
 bot-voting-controls-close-poll = Close poll
 
@@ -4516,14 +4516,14 @@ poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days
 
 poll-voters-continued = { $choice } (continued)
 
-poll-voters-none = There are no votes to show on this poll right now.
+poll-voters-none = No votes to show.
 
 poll-voters-title = Who voted
 
 poll-voters-unnamed =
     { $unnamed ->
-        [one] 1 person whose name isn't public
-       *[other] { $unnamed } people whose names aren't public
+        [one] 1 unnamed voter
+       *[other] { $unnamed } unnamed voters
     }
 
 poll-weight-form-help = Leave blank to remove this weight.
@@ -4888,17 +4888,17 @@ records-titles-purpose = These record titles contain unrecognized tags. Correct 
 
 records-utility-no-size = Leave size blank for utilities.
 
-recount-already-running = That message is already being recounted.
+recount-already-running = A recount is already in progress.
 
 recount-message-has-no-starboard = No starboard counts reactions on that message.
 
-recount-server-rate-limited = This server ran a recount recently. Try again in { $whole } seconds.
+recount-server-rate-limited = Try again in { $whole } seconds.
 
-recount-votes-already-current = Votes recounted; nothing had been missed.
+recount-votes-already-current = Recount complete. The totals are unchanged.
 
-recount-votes-by-button = Votes in this poll are cast with buttons, so there is nothing to recount.
+recount-votes-by-button = Button votes are recorded automatically.
 
-recount-votes-incomplete = Some votes could not be checked, so the count may be incomplete. Try again later.
+recount-votes-incomplete = Some votes couldn't be verified. Try again later.
 
 redstoner-control-bot-only = This is only available in the bot's home server.
 
@@ -6643,49 +6643,45 @@ vote-card-poll-author = Poll by { $author }
 
 vote-card-poll-closes = Closes { $relative } ({ $exact })
 
-vote-card-poll-counting = Voting has ended. Counting the last votes…
+vote-card-poll-counting = Counting votes…
 
-vote-card-poll-due = { $closed } Scheduled for { $due }.
+vote-card-poll-due = { $closed } · Originally scheduled for { $due }
 
 vote-card-poll-edited = Edited { $when }
 
-vote-card-poll-ended = Closed { $ended }.
+vote-card-poll-ended = Closed { $ended }
 
-vote-card-poll-how-pick = Press Vote to pick as many choices as you want.
-
-vote-card-poll-how-press = Press a button to vote.
+vote-card-poll-how-pick = Select one or more choices.
 
 vote-card-poll-how-react = React to vote.
 
-vote-card-poll-how-react-many = React with every choice you want.
+vote-card-poll-how-react-many = React to select one or more choices.
 
 vote-card-poll-instructions = { $how } { $seen }
 
-vote-card-poll-instructions-winners = { $how } The { $winner_count } choices with the most votes win. { $seen }
+vote-card-poll-instructions-winners = { $how } Top { $winner_count } choices win. { $seen }
 
 vote-card-poll-more-voters = { $shown } and { $more } more
 
 vote-card-poll-no-votes = No votes yet.
 
-vote-card-poll-nobody = Poll closed. Nobody voted.
+vote-card-poll-nobody = No votes cast.
 
-vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result.
+vote-card-poll-paused = Awaiting staff review. Some votes couldn't be counted.
 
-vote-card-poll-role-weights = Role weights: { $roles }
+vote-card-poll-role-weights = Vote weights · { $roles }
 
 vote-card-poll-seen-anonymous = Votes are anonymous.
 
-vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the poll closes.
+vote-card-poll-seen-hidden = Votes are anonymous. Results appear when voting closes.
 
-vote-card-poll-seen-named = Everyone can see who voted for what.
+vote-card-poll-seen-named = Votes are public.
 
-vote-card-poll-tied = Poll closed. Tie between { $nominees }
+vote-card-poll-tied = Tie: { $nominees }
 
-vote-card-poll-tied-many = Poll closed. Tie between { $count } choices
+vote-card-poll-tied-many = { $count }-way tie
 
-vote-card-poll-turnout = { $summary } in total.
-
-vote-card-poll-void = This poll was cancelled. It has no result.
+vote-card-poll-void = Poll cancelled.
 
 vote-card-poll-vote-count =
     { $count ->
@@ -6695,17 +6691,17 @@ vote-card-poll-vote-count =
 
 vote-card-poll-voters =
     { $count ->
-        [one] 1 person voted. They could pick more than one choice.
-       *[other] { $count } people voted. They could pick more than one choice.
+        [one] 1 voter
+       *[other] { $count } voters
     }
 
-vote-card-poll-won = Poll closed. Winner: { $winner }
+vote-card-poll-won = Winner: { $winner }
 
-vote-card-poll-won-several = Poll closed. Winners: { $nominees }
+vote-card-poll-won-several = Winners: { $nominees }
 
-vote-card-poll-won-shared = Poll closed. Winners: { $nominees }. The last place was tied, so { $count } choices won instead of { $expected }.
+vote-card-poll-won-shared = Winners: { $nominees }. A tie for the final spot means { $count } winners instead of { $expected }.
 
-vote-card-poll-worth = { $detail }, worth { $worth }
+vote-card-poll-worth = { $detail } · weighted score { $worth }
 
 vote-card-quorum =
     { NUMBER($missing) ->
@@ -6737,7 +6733,7 @@ vote-controls-mine = My vote
 
 vote-controls-review-poll = Review poll
 
-vote-controls-see-voters = See all voters
+vote-controls-see-voters = See voters
 
 vote-controls-vote = Vote
 
@@ -6745,23 +6741,25 @@ vote-controls-website = Open on website
 
 vote-message-not-open = That message is not an open vote.
 
-vote-mine-change = React with another option to change your vote.
+vote-mine-change = React with a different choice to change your vote.
 
-vote-mine-change-button = Press another choice to change your vote.
+vote-mine-change-button = Select a different choice to change your vote.
 
-vote-mine-choices = You voted { $choices }.
+vote-mine-choices = Your votes · { $choices }
 
 vote-mine-none = You haven't voted.
 
-vote-mine-pick = Pick as many as you want
+vote-mine-pick = Select one or more choices
+
+vote-mine-single = Your vote · { $choices }
 
 vote-mine-withdraw = Withdraw vote
 
-vote-mine-withdrawn = Your vote was withdrawn.
+vote-mine-withdrawn = Vote withdrawn.
 
-vote-not-eligible = You cannot vote on this.
+vote-not-eligible = You're not eligible to vote.
 
-vote-option-unavailable = That option is not available on this vote.
+vote-option-unavailable = That choice is unavailable.
 
 vote-own-review = You cannot vote on your own build or edit.
 
@@ -6769,7 +6767,7 @@ vote-poll-action-permission-denied = Only the poll creator or staff can do that.
 
 vote-result-open = Full results
 
-vote-roles-unavailable = Your vote was not counted because Discord did not answer. Try again.
+vote-roles-unavailable = Discord didn't respond. Your vote wasn't counted. Try again.
 
 vote-row-add = Add emoji
 

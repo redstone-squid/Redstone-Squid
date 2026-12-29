@@ -163,7 +163,7 @@ class VoteReactionHandler:
             await self._remove_reaction(message, payload.emoji, member)
             await self._explain(
                 message,
-                tr(t"vote-roles-unavailable = Your vote was not counted because Discord did not answer. Try again."),
+                tr(t"vote-roles-unavailable = Discord didn't respond. Your vote wasn't counted. Try again."),
             )
             return
         if result.rejection is VoteRejection.CLOSED:
