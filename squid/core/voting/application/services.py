@@ -10,6 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import Actor, UserActor, WorkerActor
 from squid.core.errors import AuthorizationError
+from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
@@ -55,6 +56,7 @@ from squid.core.voting.domain import (
 )
 from squid.core.voting.domain.models import VoteConfiguration
 from squid.core.voting.errors import InvalidVoteConfigurationError
+from squid.core.voting.schedules import PollSettings, ScheduledPoll
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +243,47 @@ class VoteService:
             await uow.commit()
             return result
 
+    async def poll_timezone(self) -> str:
+        async with self._uow_factory() as uow:
+            return await uow.votes.poll_timezone(self._actor.require_account_id())
+
+    async def scheduled_polls(self, *, cancel: int | None = None) -> Sequence[ScheduledPoll]:
+        """Authors and staff with close permission may inspect or cancel drafts."""
+        actor = self._actor.require_user()
+        if actor.guild_id is None:
+            raise AuthorizationError
+        async with self._uow_factory() as uow:
+            rows = await uow.votes.scheduled_polls(guild_id=actor.guild_id, schedule_id=cancel)
+            allowed = (
+                await self._permissions.check(actor, VOTE_POLL_CLOSE_ANY, VOTE_NETWORK_CLOSE_ANY, uow=uow)
+            ).allowed_nodes
+            visible = []
+            for row in rows:
+                permission = VOTE_NETWORK_CLOSE_ANY if row.settings.scope is PollScope.NETWORK else VOTE_POLL_CLOSE_ANY
+                if (
+                    row.account_id == actor.account_id and row.discord_id == actor.discord_user_id
+                ) or permission.name in allowed:
+                    visible.append(row)
+            if cancel is not None:
+                if not visible or not await uow.votes.remove_schedule(cancel):
+                    return []
+                await uow.commit()
+            return visible
+
+    async def due_polls(self) -> Sequence[ScheduledPoll]:
+        self._actor.require_worker()
+        async with self._uow_factory() as uow:
+            return await uow.votes.scheduled_polls(due=Instant.now())
+
+    async def publication_failed(self, draft: ScheduledPoll, *, transient: bool) -> bool:
+        """Return whether this worker should notify the author of a final failure."""
+        self._actor.require_worker()
+        retry = Instant.now().add(seconds=30 * 2**draft.failures) if transient and draft.failures < 4 else None
+        async with self._uow_factory() as uow:
+            changed = await uow.votes.retry_schedule(draft, retry)
+            await uow.commit()
+            return changed and retry is None
+
     async def create_generic_poll(
         self,
         *,
@@ -255,6 +298,9 @@ class VoteService:
         multiple_choice: bool = False,
         winner_count: int = 1,
         description: str = "",
+        starts: Instant | None = None,
+        timezone: str | None = None,
+        replace_schedule: int | None = None,
         now: Instant | None = None,
     ) -> int:
         """Validate and persist a poll with a deadline derived from its duration.
@@ -295,6 +341,47 @@ class VoteService:
                     raise InvalidVoteConfigurationError(msg)
                 await self._permissions.require(actor, VOTE_NETWORK_CREATE, uow=uow)
             await self._permissions.require(actor, VOTE_POLL_CREATE, uow=uow)
+            if replace_schedule is not None:
+                rows = await uow.votes.scheduled_polls(schedule_id=replace_schedule)
+                if (
+                    not rows
+                    or rows[0].account_id != author_account_id
+                    or rows[0].discord_id != actor.discord_user_id
+                    or rows[0].guild_id != actor.guild_id
+                    or rows[0].channel_id != publication_channel_id
+                    or not await uow.votes.remove_schedule(replace_schedule)
+                ):
+                    raise InvalidVoteConfigurationError(
+                        tr(t"poll-schedule-stale = This schedule has changed or already opened.")
+                    )
+            if starts is not None:
+                if starts <= Instant.now():
+                    raise InvalidVoteConfigurationError(tr(t"poll-start-past = Choose a start time in the future."))
+                if actor.discord_user_id is None or actor.guild_id is None or publication_channel_id is None:
+                    raise AuthorizationError
+                settings = PollSettings(
+                    question=question.strip(),
+                    description=description.strip(),
+                    duration_seconds=duration_seconds,
+                    visibility=visibility,
+                    menu=menu,
+                    scope=scope,
+                    role_weights=tuple(role_weights),
+                    multiple_choice=multiple_choice,
+                    winner_count=winner_count,
+                )
+                draft = ScheduledPoll(
+                    0,
+                    author_account_id,
+                    actor.discord_user_id,
+                    actor.guild_id,
+                    publication_channel_id,
+                    starts,
+                    settings,
+                )
+                result = await uow.votes.schedule_poll(draft, timezone)
+                await uow.commit()
+                return result
             result = await uow.votes.create_generic_session(
                 author_account_id=author_account_id,
                 question=question.strip(),

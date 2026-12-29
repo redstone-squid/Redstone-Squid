@@ -1,20 +1,28 @@
 """Create a poll with the destination used by the Discord reconciliation worker."""
 
+import logging
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import discord
+from whenever import Instant
 
 from squid.bot._types import GuildMessageable
 from squid.bot.diagnostics.permissions import PERMISSION_LABELS
-from squid.core.actors import Actor
+from squid.core.accounts.domain import IdentityProvider
+from squid.core.actors import ActingContext, Actor
+from squid.core.errors import AuthorizationError
 from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteMenu, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
+from squid.core.voting.schedules import ScheduledPoll
 from squid_i18n import Text, tr
 
 if TYPE_CHECKING:
     import squid.bot.app
+
+
+logger = logging.getLogger(__name__)
 
 
 class DiscordPollPublisher:
@@ -42,6 +50,9 @@ class DiscordPollPublisher:
         multiple_choice: bool = False,
         winner_count: int = 1,
         description: str = "",
+        starts: Instant | None = None,
+        timezone: str | None = None,
+        replace_schedule: int | None = None,
     ) -> int:
         """Commit the poll and its requested channel, then wake the card publisher."""
         if scope is PollScope.NETWORK:
@@ -64,9 +75,74 @@ class DiscordPollPublisher:
             multiple_choice=multiple_choice,
             winner_count=winner_count,
             description=description,
+            starts=starts,
+            timezone=timezone,
+            replace_schedule=replace_schedule,
         )
-        await self._bot.refresh_posts("vote_session", str(session_id))
+        if starts is None:
+            await self._bot.refresh_posts("vote_session", str(session_id))
         return session_id
+
+    async def publish_due(self, context: ActingContext) -> None:
+        if not self._bot.is_ready():
+            return
+        app = self._bot.open(context)
+        for draft in await app.votes.due_polls():
+            try:
+                session_id = await self._open_schedule(context, draft)
+            except Exception as error:
+                transient = not isinstance(
+                    error, (AuthorizationError, InvalidVoteConfigurationError, discord.NotFound, discord.Forbidden)
+                )
+                logger.exception("Could not open scheduled poll %s", draft.id)
+                if await app.votes.publication_failed(draft, transient=transient):
+                    try:
+                        user = await self._bot.fetch_user(draft.discord_id)
+                        await user.send(
+                            f"I couldn't open scheduled poll #{draft.id}. Check /polls in the original server to reschedule it."
+                        )
+                    except discord.HTTPException:
+                        logger.warning("Could not notify author of scheduled poll %s", draft.id)
+            else:
+                await self._bot.refresh_posts("vote_session", str(session_id))
+
+    async def _open_schedule(self, context: ActingContext, draft: ScheduledPoll) -> int:
+        channel = await self._bot.fetch_channel(draft.channel_id)
+        if not isinstance(channel, GuildMessageable) or channel.guild.id != draft.guild_id:
+            raise AuthorizationError
+        member = await channel.guild.fetch_member(draft.discord_id)
+        account = await self._bot.open(context).accounts.account_id_for_identity(
+            IdentityProvider.DISCORD, str(member.id)
+        )
+        if account != draft.account_id or not channel.permissions_for(member).view_channel:
+            raise AuthorizationError
+        if (
+            isinstance(channel, discord.Thread)
+            and channel.is_private()
+            and not channel.permissions_for(member).manage_threads
+        ):
+            await channel.fetch_member(member.id)
+        actor = await self._bot.actors.resolve(member, account_id=account)
+        settings = draft.settings
+        if any(not self.emoji_is_usable(alias.emoji) for alias in settings.menu.aliases):
+            raise InvalidVoteConfigurationError
+        self._require_access(channel, by_reaction=settings.visibility is VoteVisibility.VISIBLE_LIVE)
+        # Re-evaluate the author's grants in the transaction consuming the draft.
+        votes = self._bot.open(ActingContext(context.operator, actor)).votes
+        return await votes.create_generic_poll(
+            question=settings.question,
+            description=settings.description,
+            menu=settings.menu,
+            visibility=settings.visibility,
+            duration_seconds=settings.duration_seconds,
+            scope=settings.scope,
+            guild_id=draft.guild_id if settings.scope is PollScope.GUILD else None,
+            publication_channel_id=draft.channel_id,
+            role_weights=settings.role_weights,
+            multiple_choice=settings.multiple_choice,
+            winner_count=settings.winner_count,
+            replace_schedule=draft.id,
+        )
 
     @staticmethod
     def _require_access(channel: GuildMessageable, *, by_reaction: bool) -> None:

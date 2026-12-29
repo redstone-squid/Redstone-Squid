@@ -67,6 +67,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @override
     async def cog_load(self) -> None:
         self.reactions.start()
+        self._schedule_job = self.bot.background_tasks.start_periodic(
+            self.publisher.publish_due, name="scheduled-polls", interval=10
+        )
         self._detach_domain_events = self._domain_events.subscribe(
             {
                 "build.review_requested": PostSubmittedBuildHandler(self.bot).handle,
@@ -79,6 +82,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if self._detach_domain_events is not None:
             await self._detach_domain_events()
             self._detach_domain_events = None
+        await self.bot.background_tasks.cancel(self._schedule_job)
         await self.reactions.close()
 
     @Cog.listener()
