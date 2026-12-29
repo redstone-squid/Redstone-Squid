@@ -60,14 +60,16 @@ async def test_polls_recheck_grants_and_queue_their_result_once_closed(
     assert (await service(actor=reviewer).cancel_poll(posted)).rejection is VoteRejection.NOT_AUTHORIZED
 
     author = service(actor=replace(operator, capabilities=frozenset()))
-    edited = (await author.edit_poll(posted, question="Ready yet?", duration_seconds=7200)).session
+    edited = (
+        await author.edit_poll(posted, question="Ready?", description="For Saturday", duration_seconds=7200)
+    ).session
     assert edited is not None
     assert posted.poll is not None
     assert edited.poll is not None
-    assert edited.poll.question == "Ready yet?"
-    assert edited.poll.question_edited_at is not None
+    assert edited.poll.description == "For Saturday"
+    assert edited.poll.edited_at is not None
     assert edited.poll.deadline > posted.poll.deadline
-    # The author last saw the old question.
+    # The author last saw the poll without its description.
     assert (await author.cancel_poll(posted)).rejection is VoteRejection.CLOSED
     unwanted = await author.get_session(await create(operator, PollScope.GUILD))
     assert unwanted is not None

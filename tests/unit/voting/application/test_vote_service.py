@@ -129,6 +129,7 @@ class FakeVoteRepository:
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        description: str = "",
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))
         self.generic_scopes.append(scope)
@@ -224,6 +225,7 @@ class FakeVoteRepository:
         unreadable: Sequence[int] = (),
         deadline: Instant | None = None,
         question: str | None = None,
+        description: str | None = None,
         actor_id: int | None = None,
         reason: str = "",
         claim: bool = False,

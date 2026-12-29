@@ -96474,6 +96474,9 @@
           "question": {
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
           "visibility": {
             "$ref": "#/components/schemas/VoteVisibility"
           },
@@ -96483,7 +96486,7 @@
           "multiple_choice": {
             "type": "boolean"
           },
-          "question_edited_at": {
+          "edited_at": {
             "oneOf": [
               {
                 "type": "string",
@@ -96513,9 +96516,10 @@
         "type": "object",
         "required": [
           "deadline",
+          "description",
+          "edited_at",
           "multiple_choice",
           "question",
-          "question_edited_at",
           "scope",
           "visibility",
           "voting_ended_at"

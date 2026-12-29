@@ -254,7 +254,12 @@ def poll_manage() -> PollManageScreen:
 
     async def change(snapshot: VoteSessionSnapshot, **changes: Any) -> CastVoteResult:
         assert snapshot.poll is not None
-        poll = replace(snapshot.poll, question=changes["question"], question_edited_at=Instant.now())
+        poll = replace(
+            snapshot.poll,
+            question=changes["question"],
+            description=changes["description"],
+            edited_at=Instant.now(),
+        )
         if (seconds := changes["duration_seconds"]) is not None:
             poll = replace(poll, deadline=Instant.now().add(seconds=seconds))
         return CastVoteResult(replace(snapshot, poll=poll))

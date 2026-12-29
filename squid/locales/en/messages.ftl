@@ -4312,6 +4312,10 @@ poll-command-choices-name = choices
 
 poll-command-denied = You don't have permission to create polls in this server.
 
+poll-command-description = Details to show under the question. Default: none.
+
+poll-command-description-name = description
+
 poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h.
 
 poll-command-duration-name = duration
@@ -4340,7 +4344,7 @@ poll-command-where-name = where
 
 poll-compose-edit = Edit
 
-poll-compose-final = After posting, you can still correct the question and closing time, but not the choices.
+poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices.
 
 poll-compose-multiple = Multiple choice
 
@@ -4368,6 +4372,10 @@ poll-form-choices-example =
 
 poll-form-choices-help = 2 to 10. Start a line with an emoji to use it.
 
+poll-form-description = Description
+
+poll-form-description-help = Shown under the question. You can use Discord formatting.
+
 poll-form-duration = Voting time
 
 poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days.
@@ -4375,8 +4383,6 @@ poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days.
 poll-form-results = Results
 
 poll-form-title = Your poll
-
-poll-form-where = Post in
 
 poll-list-closes = Closes { $when }
 
@@ -4410,7 +4416,7 @@ poll-manage-edit-title = Edit poll
 
 poll-manage-keep = Keep voting open
 
-poll-manage-question-help = The poll will say its question was edited. Choices can't change.
+poll-manage-question-help = The poll will say it was edited. Choices can't change.
 
 poll-manage-title = Manage poll
 
@@ -6601,7 +6607,7 @@ vote-card-poll-counting = Voting has ended. Counting the last votes…
 
 vote-card-poll-due = { $closed } Scheduled for { $due }.
 
-vote-card-poll-edited = Question edited { $when }
+vote-card-poll-edited = Edited { $when }
 
 vote-card-poll-ended = Closed { $ended }.
 

@@ -27,6 +27,7 @@ from squid.bot.voting.controls import (
 from squid.bot.voting.event_handlers import PostSubmittedBuildHandler
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
+    MAX_POLL_DESCRIPTION_LENGTH,
     SCOPE_CHOICES,
     VISIBILITY_CHOICES,
     PollComposer,
@@ -103,6 +104,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 name=tr(t"poll-command-question-name = question"),
                 description=tr(t"poll-command-question = What to ask. Leave empty to open a form."),
             ),
+            "description": Option(
+                name=tr(t"poll-command-description-name = description"),
+                description=tr(t"poll-command-description = Details to show under the question. Default: none."),
+            ),
             "choices": Option(
                 name=tr(t"poll-command-choices-name = choices"),
                 description=tr(
@@ -138,6 +143,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self,
         request: Request[Self, BotT],
         question: app_commands.Range[str, 1, 300] | None = None,
+        description: app_commands.Range[str, 1, MAX_POLL_DESCRIPTION_LENGTH] | None = None,
         choices: app_commands.Range[str, 1, 1000] = DEFAULT_POLL_CHOICES,
         multiple: bool = False,
         duration: str = "24h",
@@ -191,6 +197,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 actor=subject,
                 channel=channel,
                 question=draft.question,
+                description=draft.description,
                 visibility=draft.visibility,
                 duration_seconds=duration_seconds,
                 menu=menu,
@@ -209,6 +216,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         )
         draft = PollDraft(
             question=question or "",
+            description=description or "",
             duration=duration,
             choices=choices,
             visibility=VoteVisibility(visibility),

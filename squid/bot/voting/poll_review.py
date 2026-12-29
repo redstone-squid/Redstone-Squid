@@ -159,6 +159,8 @@ class PollReviewScreen(Screen[None]):
             *((ui.lines(*cards),) if cards else ()),
             poll_card(
                 poll.question,
+                poll.description,
+                None,
                 None,
                 ui.note(tr(t"poll-review-so-far = Counted so far")),
                 *(

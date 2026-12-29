@@ -401,7 +401,7 @@ class VoteMessage:
 
 @dataclass(frozen=True, slots=True)
 class GenericPoll:
-    """Question, deadline, and publication settings for a generic poll.
+    """Wording, deadline, and publication settings for a generic poll.
 
     A server poll's `guild_id` is the guild whose roles weigh its ballots and whose
     members alone may vote. A network poll belongs to no guild: every ballot weighs
@@ -424,7 +424,10 @@ class GenericPoll:
     role_weights: tuple[RoleWeight, ...] = ()
     multiple_choice: bool = False
     """Whether a voter may select more than one option."""
-    question_edited_at: Instant | None = None
+    edited_at: Instant | None = None
+    """When the question or description last changed after posting."""
+    description: str = ""
+    """Markdown shown under the question. Empty when the author wrote none."""
 
 
 @dataclass(frozen=True, slots=True)

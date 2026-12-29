@@ -3156,7 +3156,7 @@ poll-closed = Closed { DATETIME($date, dateStyle: "medium") }
 poll-counting = Voting has ended. Counting the last votes.
 poll-in-review = Voting has ended, but some votes couldn’t be counted. Staff are reviewing the result.
 poll-void = This poll was cancelled. It has no result.
-poll-question-edited = Question edited { DATETIME($date, dateStyle: "medium") }
+poll-edited = Edited { DATETIME($date, dateStyle: "medium") }
 poll-voted = Voted
 poll-votes = { $count ->
     [one] { NUMBER($count) } vote

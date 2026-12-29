@@ -50,6 +50,7 @@ class CommunityVotes(ActorBound, VoteService):
         publication_channel_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        description: str = "",
         now: Instant | None = None,
     ) -> int:
         actor = self.acting_actor()

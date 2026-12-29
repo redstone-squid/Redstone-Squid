@@ -39,6 +39,8 @@ _LEADING_EMOJI = regex.compile(
 )
 """A custom or Unicode emoji. Characters that display as text by default, such as © or 2, do not count."""
 
+MAX_POLL_DESCRIPTION_LENGTH = 1000
+
 DEFAULT_POLL_CHOICES = "👍 Yes\n👎 No"
 
 VISIBILITY_CHOICES: tuple[tuple[VoteVisibility, Text], ...] = (
@@ -149,11 +151,21 @@ def parse_option_lines(
     return VoteMenu.of(rows)
 
 
+DESCRIPTION_FIELD = ui.forms.TextAreaField(
+    key="description",
+    label=tr(t"poll-form-description = Description"),
+    description=tr(t"poll-form-description-help = Shown under the question. You can use Discord formatting."),
+    maximum=MAX_POLL_DESCRIPTION_LENGTH,
+    required=False,
+)
+
+
 @dataclass(frozen=True, slots=True)
 class PollDraft:
     """What the author wrote. Keep invalid choices and voting times available for correction."""
 
     question: str = ""
+    description: str = ""
     choices: str = DEFAULT_POLL_CHOICES
     visibility: VoteVisibility = VoteVisibility.ANONYMOUS_LIVE
     duration: str = "24h"
@@ -163,20 +175,23 @@ class PollDraft:
     """Starts as the server's defaults. A network poll ignores it."""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "question", self.question.replace("\\n", "\n").strip())
+        for name in ("question", "description"):
+            object.__setattr__(self, name, getattr(self, name).replace("\\n", "\n").strip())
 
-    def form(self, *, allow_network: bool) -> ui.forms.FormSpec[Request[Any, Any]]:
+    def form(self) -> ui.forms.FormSpec[Request[Any, Any]]:
         """Describe the poll's one form, filled in with this draft."""
         try:
             choices = "\n".join(parse_poll_choices(self.choices))
         except InvalidVoteConfigurationError:
             choices = self.choices
-        fields: list[ui.forms.FormField[Any, Any]] = [
+        # Discord allows five fields, so where to post is chosen beside the form.
+        fields: tuple[ui.forms.FormField[Any, Any], ...] = (
             ui.forms.TextAreaField(
                 key="question",
                 label=tr(t"bot-voting-poll-wizard-question = Question"),
                 maximum=300,
             ),
+            DESCRIPTION_FIELD,
             ui.forms.TextAreaField(
                 key="choices",
                 label=tr(t"poll-form-choices = Choices, one per line"),
@@ -190,24 +205,15 @@ class PollDraft:
                 label=tr(t"poll-form-results = Results"),
                 options=tuple(ui.forms.ChoiceOption(value.value, label, value) for value, label in VISIBILITY_CHOICES),
             ),
-        ]
-        if allow_network:
-            fields.append(
-                ui.forms.ChoiceField(
-                    key="scope",
-                    label=tr(t"poll-form-where = Post in"),
-                    options=tuple(ui.forms.ChoiceOption(value.value, label, value) for value, label in SCOPE_CHOICES),
-                )
-            )
+        )
         prefill = {
             "question": self.question,
+            "description": self.description,
             "choices": choices,
             "duration": self.duration,
             "visibility": self.visibility,
         }
-        if allow_network:
-            prefill["scope"] = self.scope
-        return ui.forms.FormSpec[Request[Any, Any]](tr(t"poll-form-title = Your poll"), tuple(fields), prefill=prefill)
+        return ui.forms.FormSpec[Request[Any, Any]](tr(t"poll-form-title = Your poll"), fields, prefill=prefill)
 
 
 class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
@@ -310,7 +316,7 @@ class PollComposer(Screen[None]):
         started = bool(self.draft.question)
         edit = ui.form_trigger(
             tr(t"poll-compose-edit = Edit") if started else tr(t"poll-compose-write = Write poll"),
-            self.draft.form(allow_network=self._allow_network),
+            self.draft.form(),
             key="edit",
             on_submit=self._edited,
             tone=ui.Tone.NEUTRAL if self.ready else ui.Tone.INFO,
@@ -334,11 +340,18 @@ class PollComposer(Screen[None]):
             on=self.draft.multiple_choice,
             on_change=self._multiple_changed,
         )
+        scope = ui.choices(
+            *(ui.choice(label, key=value.value) for value, label in SCOPE_CHOICES),
+            key="scope",
+            selection=(self.draft.scope.value,),
+            on_change=self._scope_changed,
+        )
         discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard, key="cancel")
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
             *(self._preview() if started else ()),
+            *((scope,) if started and self._allow_network else ()),
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
@@ -362,12 +375,13 @@ class PollComposer(Screen[None]):
             body.append(weights)
         notes = [
             tr(
-                t"poll-compose-final = After posting, you can still correct the question and closing time, but not the choices."
+                t"poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices."
             )
         ]
         if draft.scope is PollScope.NETWORK:
             notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
-        return (poll_card(draft.question, self._author_discord_id, *body), *map(ui.note, notes))
+        card = poll_card(draft.question, draft.description, self._author_discord_id, None, *body)
+        return (card, *map(ui.note, notes))
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
         values = event.values
@@ -375,12 +389,15 @@ class PollComposer(Screen[None]):
             replace(
                 self.draft,
                 question=cast(str, values["question"]),
+                description=cast("str | None", values.get("description")) or "",
                 choices=cast(str, values["choices"]),
                 visibility=cast(VoteVisibility, values["visibility"]),
                 duration=cast(str, event.attempted["duration"]),
-                scope=cast(PollScope, values.get("scope", PollScope.GUILD)),
             )
         )
+
+    async def _scope_changed(self, event: ui.ChoiceEvent[Request]) -> None:
+        self.draft = replace(self.draft, scope=PollScope(event.selected[0]))
 
     async def _multiple_changed(self, event: ui.ToggleEvent[Request]) -> None:
         self.draft = replace(self.draft, multiple_choice=event.value)

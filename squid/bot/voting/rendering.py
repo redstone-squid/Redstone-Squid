@@ -246,10 +246,17 @@ def render_generic_poll(
     assert poll is not None
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
     edited = None
-    if poll.question_edited_at is not None:
-        when = ui.timestamp(poll.question_edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-        edited = ui.note(tr(t"vote-card-poll-edited = Question edited {when}"))
-    card = poll_card(poll.question, author, edited, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
+    if poll.edited_at is not None:
+        when = ui.timestamp(poll.edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
+        edited = ui.note(tr(t"vote-card-poll-edited = Edited {when}"))
+    card = poll_card(
+        poll.question,
+        poll.description,
+        author,
+        edited,
+        *_poll_body(snapshot, discord_ids),
+        poll_weights(poll.role_weights),
+    )
     return render_payload([card, *vote_controls(snapshot, poll_url)])
 
 

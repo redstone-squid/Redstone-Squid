@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from whenever import Instant
 
 import squid_ui as ui
-from squid.bot.ui import truncate_display_text
+from squid.bot.ui import truncate_display_text, user_markdown_paragraph
 from squid.core.i18n import tr
 from squid.core.voting.domain import RoleWeight, Voter, VoteSessionSnapshot, VoteVisibility
 from squid_i18n import Text, mention
@@ -18,12 +18,18 @@ ANONYMOUS_REACTIONS = tr(t"vote-card-anonymous-reactions = Votes are anonymous. 
 
 
 def poll_card(
-    question: str, author_discord_id: int | None, *body: ui.LayoutNode[ComponentsV2Target, Request] | None
+    question: str,
+    description: str,
+    author_discord_id: int | None,
+    edited: ui.LayoutNode[ComponentsV2Target, Request] | None,
+    *body: ui.LayoutNode[ComponentsV2Target, Request] | None,
 ) -> ui.semantic.Section[ComponentsV2Target, Request]:
-    """Frame a poll's question, its author if they have a Discord identity, and the parts that apply to it."""
+    """Frame a poll's wording, its author if they have a Discord identity, and the parts that apply to it."""
     author = None if author_discord_id is None else ui.mention(author_discord_id)
     return ui.section(
         author is not None and ui.note(tr(t"vote-card-poll-author = Poll by {author}")),
+        edited,
+        bool(description) and user_markdown_paragraph(description),
         *body,
         title=ui.heading(ui.plain(question)),
     )

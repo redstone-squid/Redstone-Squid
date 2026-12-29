@@ -9,9 +9,9 @@ import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.ui import tr
+from squid.bot.ui import tr, user_markdown_paragraph
 from squid.bot.voting.actors import describe_rejection, resolve_actor
-from squid.bot.voting.poll_composer import POLL_DURATION
+from squid.bot.voting.poll_composer import DESCRIPTION_FIELD, POLL_DURATION
 from squid.bot.voting.poll_display import poll_deadline
 from squid.core.actors import UserActor
 from squid.core.voting.application import VoteService
@@ -108,20 +108,25 @@ class PollManageScreen(Screen[None]):
                         key="question",
                         label=tr(t"bot-voting-poll-wizard-question = Question"),
                         description=tr(
-                            t"poll-manage-question-help = The poll will say its question was edited. Choices can't change."
+                            t"poll-manage-question-help = The poll will say it was edited. Choices can't change."
                         ),
                         maximum=300,
                     ),
+                    DESCRIPTION_FIELD,
                     _NEW_DURATION,
                 ),
-                prefill={"question": poll.question},
+                prefill={"question": poll.question, "description": poll.description},
             ),
             key="edit",
             on_submit=self._edit,
         )
         return ScreenFrame(
             title=title,
-            body=(question, poll_deadline(poll.deadline)),
+            body=(
+                question,
+                bool(poll.description) and user_markdown_paragraph(poll.description),
+                poll_deadline(poll.deadline),
+            ),
             interrupt=self.confirmation.pending,
             actions=(
                 edit,
@@ -136,6 +141,7 @@ class PollManageScreen(Screen[None]):
             await (await self._votes()).edit_poll(
                 self.snapshot,
                 question=cast(str, event.values["question"]),
+                description=cast("str | None", event.values.get("description")) or "",
                 duration_seconds=cast("int | None", event.values.get("duration")),
             ),
         )

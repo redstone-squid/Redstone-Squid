@@ -66,13 +66,15 @@ class VotePollSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question: str
+    description: str
+    """Markdown shown under the question. Empty when the author wrote none."""
     visibility: VoteVisibility
     scope: PollScope
     """Whether the poll accepts ballots from one server or from every server."""
     multiple_choice: bool
     """Whether a ballot may select more than one option."""
-    question_edited_at: datetime | None
-    """When the question was last reworded after voting began."""
+    edited_at: datetime | None
+    """When the question or description last changed after voting began."""
     deadline: datetime
     voting_ended_at: datetime | None
 
@@ -176,10 +178,11 @@ class VoteSessionDetail(BaseModel):
                 if poll is None
                 else VotePollSummary(
                     question=poll.question,
+                    description=poll.description,
                     visibility=poll.visibility,
                     scope=poll.scope,
                     multiple_choice=poll.multiple_choice,
-                    question_edited_at=poll.question_edited_at.to_stdlib() if poll.question_edited_at else None,
+                    edited_at=poll.edited_at.to_stdlib() if poll.edited_at else None,
                     deadline=poll.deadline.to_stdlib(),
                     voting_ended_at=None if poll.voting_ended_at is None else poll.voting_ended_at.to_stdlib(),
                 )

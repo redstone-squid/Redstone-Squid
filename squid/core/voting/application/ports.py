@@ -88,6 +88,7 @@ class VoteRepository(Protocol):
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        description: str = "",
     ) -> int: ...
 
     async def attach_message(self, vote_session_id: int, message_id: int) -> None:
@@ -170,6 +171,7 @@ class VoteRepository(Protocol):
         unreadable: Sequence[int] = (),
         deadline: Instant | None = None,
         question: str | None = None,
+        description: str | None = None,
         actor_id: int | None = None,
         reason: str = "",
         claim: bool = False,

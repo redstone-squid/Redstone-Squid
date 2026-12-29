@@ -30,10 +30,11 @@ const closed: Poll = {
   },
   poll: {
     question: "Which door should we feature next?",
+    description: "The winner goes on the home page for a month.\nPick on looks, not speed.",
     visibility: "visible_live",
     scope: "network",
     multiple_choice: false,
-    question_edited_at: null,
+    edited_at: null,
     deadline: "2026-01-15T18:00:00Z",
     voting_ended_at: "2026-01-15T18:00:00Z",
   },
@@ -76,8 +77,9 @@ export function pollScenarios(): Record<"open" | "several" | "hidden" | "closed"
       poll: {
         ...open.poll,
         question: "Which doors should we feature?",
+        description: "",
         multiple_choice: true,
-        question_edited_at: "2026-01-14T09:30:00Z",
+        edited_at: "2026-01-14T09:30:00Z",
       },
       own_selection: { option_ids: ["1", "3"] },
       viewer: { eligible: true, weight: 1, refusal: null },

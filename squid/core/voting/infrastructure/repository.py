@@ -246,6 +246,7 @@ class PostgresVoteRepository:
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        description: str = "",
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
         session = self._active_session()
@@ -258,6 +259,7 @@ class PostgresVoteRepository:
                 publication_channel_id=publication_channel_id,
                 publication_guild_id=publication_guild_id,
                 question=question,
+                description=description,
                 visibility=visibility,
                 scope=scope,
                 multiple_choice=multiple_choice,
@@ -482,6 +484,7 @@ class PostgresVoteRepository:
         unreadable: Sequence[int] = (),
         deadline: Instant | None = None,
         question: str | None = None,
+        description: str | None = None,
         actor_id: int | None = None,
         reason: str = "",
         claim: bool = False,
@@ -514,7 +517,10 @@ class PostgresVoteRepository:
             poll.voting_ended_at = None
         if question is not None:
             poll.question = question
-            poll.question_edited_at = now
+        if description is not None:
+            poll.description = description
+        if question is not None or description is not None:
+            poll.edited_at = now
         if status in (VoteStatus.CLOSED, VoteStatus.VOID):
             row.result = VoteSessionResult.CANCELLED
         if actor_id is not None:
@@ -527,6 +533,7 @@ class PostgresVoteRepository:
                     reason=reason,
                     prior_deadline=str(snapshot.poll.deadline),
                     prior_question=snapshot.poll.question,
+                    prior_description=snapshot.poll.description,
                     unreadable=list(snapshot.poll.unreadable_cards),
                 ),
             ]
@@ -1107,7 +1114,8 @@ class PostgresVoteRepository:
                         for weight in role_weights[generic.vote_session_id]
                     ),
                     generic.multiple_choice,
-                    generic.question_edited_at,
+                    generic.edited_at,
+                    generic.description,
                 )
         return targets, polls
 

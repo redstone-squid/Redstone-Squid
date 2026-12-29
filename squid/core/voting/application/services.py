@@ -253,6 +253,7 @@ class VoteService:
         publication_channel_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        description: str = "",
         now: Instant | None = None,
     ) -> int:
         """Validate and persist a poll with a deadline derived from its duration.
@@ -302,6 +303,7 @@ class VoteService:
                 publication_guild_id=actor.guild_id if publication_channel_id is not None else None,
                 role_weights=role_weights,
                 multiple_choice=multiple_choice,
+                description=description.strip(),
             )
             await uow.commit()
             return result
@@ -567,9 +569,9 @@ class VoteService:
         return await self._count_and_close(snapshot, recount)
 
     async def edit_poll(
-        self, snapshot: VoteSessionSnapshot, *, question: str, duration_seconds: int | None = None
+        self, snapshot: VoteSessionSnapshot, *, question: str, description: str, duration_seconds: int | None = None
     ) -> CastVoteResult:
-        """Reword an open poll's question and, given a duration, close it that long from now.
+        """Reword an open poll and, given a duration, close it that long from now.
 
         The choices stay as posted, because people have already voted for them. Rejects with
         `CLOSED` if the poll has changed since `snapshot`, like the other changes to a poll.
@@ -578,13 +580,14 @@ class VoteService:
         if poll is None:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
         self._check_poll(question, duration_seconds)
-        question = question.strip()
-        if question == poll.question and duration_seconds is None:
+        question, description = question.strip(), description.strip()
+        if (question, description) == (poll.question, poll.description) and duration_seconds is None:
             return CastVoteResult(snapshot)
         return await self._change_open_poll(
             snapshot,
             VoteStatus.OPEN,
             question=None if question == poll.question else question,
+            description=None if description == poll.description else description,
             deadline=None if duration_seconds is None else Instant.now().add(seconds=duration_seconds),
         )
 
@@ -598,6 +601,7 @@ class VoteService:
         status: VoteStatus,
         *,
         question: str | None = None,
+        description: str | None = None,
         deadline: Instant | None = None,
     ) -> CastVoteResult:
         """Move an open poll to `status` for its author or staff."""
@@ -609,7 +613,7 @@ class VoteService:
             if rejection is not None:
                 return CastVoteResult(snapshot, rejection)
             updated = await uow.votes.transition_poll(
-                snapshot, status, actor_id=account, question=question, deadline=deadline
+                snapshot, status, actor_id=account, question=question, description=description, deadline=deadline
             )
             await uow.commit()
         if updated is None:

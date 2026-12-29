@@ -61,7 +61,8 @@ async def invoke(cog: Any, request: Any, **kwargs: object) -> CommandResult:
 async def test_preview_and_direct_publication_have_identical_settings(poll_context: tuple[Any, Any]) -> None:
     cog, request = poll_context
     arguments = {
-        "question": r"Best door?\nChoose one",
+        "question": "Best door?",
+        "description": r"Pick on looks\nnot speed",
         "choices": "Red, 🔵 Blue",
         "multiple": True,
         "duration": "2h15m",
@@ -71,15 +72,16 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     screen = await invoke(cog, request, **arguments)
     assert isinstance(screen, PollComposer)
     # Opening the form and submitting it unchanged must not lose anything either.
-    prefill = screen.draft.form(allow_network=True).prefill
+    prefill = screen.draft.form().prefill
     assert (prefill["choices"], prefill["duration"]) == ("Red\n🔵 Blue", "2h15m")
+    assert prefill["description"] == "Pick on looks\nnot speed"
     cog.publisher.create_and_publish.assert_not_awaited()
 
     async with sd.testing.stage(screen) as staged:
         await staged.press("post")
         assert isinstance(screen.outcome, Completed)
     from_preview = cog.publisher.create_and_publish.call_args
-    assert from_preview.kwargs["question"] == "Best door?\nChoose one"
+    assert from_preview.kwargs["description"] == "Pick on looks\nnot speed"
     assert from_preview.kwargs["duration_seconds"] == 8100
     assert from_preview.kwargs["visibility"] is VoteVisibility.ANONYMOUS_HIDDEN
     assert from_preview.kwargs["scope"] is PollScope.NETWORK
@@ -124,7 +126,6 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
                 "choices": "Red\nBlue",
                 "duration": "30m",
                 "visibility": "visible_live",
-                "scope": "guild",
             }
         )
         assert screen.problem is None
@@ -156,7 +157,16 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
 
 def test_slash_options_cover_every_draft_setting() -> None:
     parameters = {parameter.name: parameter for parameter in cast(Any, VoteCog).poll.parameters}
-    assert set(parameters) == {"question", "choices", "multiple", "visibility", "duration", "scope", "preview"}
+    assert set(parameters) == {
+        "question",
+        "description",
+        "choices",
+        "multiple",
+        "visibility",
+        "duration",
+        "scope",
+        "preview",
+    }
     assert {choice.value for choice in parameters["visibility"].choices} == set(VoteVisibility)
     assert {choice.value for choice in parameters["scope"].choices} == set(PollScope)
     assert all(not parameter.required for parameter in parameters.values())

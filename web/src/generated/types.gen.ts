@@ -7264,10 +7264,11 @@ export type VoteOptionSummary = {
  */
 export type VotePollSummary = {
     question: string;
+    description: string;
     visibility: VoteVisibility;
     scope: PollScope;
     multiple_choice: boolean;
-    question_edited_at: string | null;
+    edited_at: string | null;
     deadline: string;
     voting_ended_at: string | null;
 };
