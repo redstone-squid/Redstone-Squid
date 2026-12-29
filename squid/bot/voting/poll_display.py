@@ -102,6 +102,9 @@ BAR_WIDTH = 20
 VOTER_LIMIT = 50
 """How many voters a card names, shared between its choices so a popular poll still fits in one message."""
 
+CHOICE_VOTER_LIMIT = 10
+"""How many voters a card names under one choice, to keep the results close together."""
+
 
 def poll_tally(
     snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}
@@ -109,7 +112,7 @@ def poll_tally(
     """The choices with each one's share, votes and visible voters, then the turnout."""
     choices = poll_options(snapshot)
     raw = snapshot.raw_tallies()
-    limit = VOTER_LIMIT // len(choices)
+    limit = min(CHOICE_VOTER_LIMIT, VOTER_LIMIT // len(choices))
     if not snapshot.selections:
         # Rows of zeroes say nothing a closed card's outcome or this line does not.
         empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
