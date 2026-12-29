@@ -29,7 +29,7 @@ from squid.core.voting.domain import (
 from squid.core.worker_context import worker_execution
 from squid_ui.ext.discord.testing import AsyncCallRecorder
 from tests.e2e.discord.community_services import Boards, CommunityVotes, EmptyDomainEvents, ObservedMessages
-from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment
+from tests.e2e.discord.environment import allow_idle_reaction_workers, command_environment, displayed_text
 from tests.e2e.discord.workspace_services import staff_permissions
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.posts import FakePosts
@@ -167,6 +167,14 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
             confirmation = (await voter.click(card, label="Yes")).response
         (selection,) = session.selections_for(Voter.account(18))
         assert (selection.guild_id, selection.option_id) == (env.guild.id, "1")
+        actions = await voter.context_menu(channel, "Squid actions", card)
+        assert actions.response is not None
+        if visibility is VoteVisibility.VISIBLE_LIVE:
+            voters = await voter.click(actions.response.message, label="Who voted")
+            assert voters.response is not None
+            assert any(f"<@{voter.id}>" in line for line in displayed_text(voters.response.message))
+        else:
+            assert any("nothing you can do" in line for line in displayed_text(actions.response.message))
 
         if confirmation is None:
             await voter.unreact(card, "👍")

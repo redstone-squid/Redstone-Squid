@@ -581,6 +581,11 @@ class VoteSessionSnapshot:
         return self.visibility is not VoteVisibility.VISIBLE_LIVE
 
     @property
+    def names_voters(self) -> bool:
+        """Whether anyone who can see this poll may see who voted for what."""
+        return self.poll is not None and not self.is_anonymous and self.status in {VoteStatus.OPEN, VoteStatus.CLOSED}
+
+    @property
     def uses_reactions(self) -> bool:
         """Whether Discord members vote by reacting to a card.
 

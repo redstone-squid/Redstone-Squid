@@ -4482,6 +4482,18 @@ poll-review-why = I couldn't count every vote, because these poll messages were 
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
+poll-voters-continued = { $choice } (continued)
+
+poll-voters-none = There are no votes to show on this poll right now.
+
+poll-voters-title = Who voted
+
+poll-voters-unlinked =
+    { $unnamed ->
+        [one] 1 person without a linked Discord account
+       *[other] { $unnamed } people without a linked Discord account
+    }
+
 poll-weight-form-help = Leave empty to remove.
 
 poll-weight-form-multiplier = Multiplier
@@ -6674,6 +6686,8 @@ vote-controls-review-poll = Review poll
 vote-controls-vote = Vote
 
 vote-controls-website = Open on website
+
+vote-controls-who-voted = Who voted
 
 vote-message-not-open = That message is not an open vote.
 

@@ -11,13 +11,13 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
+from squid.bot.voting.poll_voters import poll_discord_ids
 from squid.bot.voting.rendering import (
     render_build_edit,
     render_build_review,
     render_generic_poll,
     render_poll_result,
 )
-from squid.core.accounts.domain import IdentityProvider
 from squid.core.builds.domain.credits import read_credits
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
 from squid.core.errors import JSONValue
@@ -27,7 +27,6 @@ from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
     PollScope,
-    Voter,
     VoteSessionSnapshot,
     VoteStatus,
 )
@@ -185,7 +184,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         )
         if not destinations:
             return ()
-        discord_ids = await self._poll_discord_ids(snapshot)
+        discord_ids = await poll_discord_ids(self.bot.current_application().accounts, snapshot)
         site = self.bot.notification_site_url if snapshot.poll.scope is PollScope.NETWORK else None
         poll_url = f"{site}/polls/{snapshot.id}" if site else None
         payloads: dict[Localization, MessagePayload] = {}
@@ -201,24 +200,6 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 )
             )
         return posts
-
-    async def _poll_discord_ids(self, snapshot: VoteSessionSnapshot) -> dict[Voter, int]:
-        """Snowflakes to mention the poll's author by, and its voters when the card shows them."""
-        resolved: dict[Voter, int] = {}
-        account_ids = {snapshot.author_account_id}
-        if not snapshot.is_anonymous and snapshot.status in {VoteStatus.OPEN, VoteStatus.CLOSED}:
-            for selection in snapshot.selections:
-                voter = selection.voter
-                if voter.discord_user_id is not None:
-                    resolved[voter] = voter.discord_user_id
-                elif voter.account_id is not None:
-                    account_ids.add(voter.account_id)
-        accounts = await self.bot.current_application().accounts.get_accounts(tuple(account_ids))
-        for account_id, account in accounts.items():
-            identity = account.most_recent_identity_for(IdentityProvider.DISCORD)
-            if identity is not None and identity.discord_id is not None:
-                resolved[Voter.account(account_id)] = identity.discord_id
-        return resolved
 
 
 @final
