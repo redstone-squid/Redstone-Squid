@@ -16,7 +16,7 @@ from squid_ui.authoring.semantic import ComponentPlacement, LayoutNode
 from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.content.assets import Asset
 from squid_ui.context_keys import ContextKey
-from squid_ui.paths import ROOT, ComponentPath
+from squid_ui.paths import ROOT, ComponentPath, Key
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
 from squid_ui.scene.model import QueryIndexOwner
@@ -35,7 +35,7 @@ class ComponentTree(QueryIndexOwner, Generic[RenderTargetT, ContextT]):  # noqa:
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     components: Mapping[ComponentPath, AnyComponent]
     assets: tuple[Asset, ...] = ()
-    document_key: str | None = None
+    document_key: Key | None = None
     deferred: tuple[AnyComponent, ...] = ()
     """Children deferred for loading. A tree with deferred children is incomplete: do not plan, draw, or commit it."""
     async_bindings: tuple[AsyncBinding[object], ...] = ()
@@ -112,7 +112,7 @@ class _ComponentRender[RenderTargetT: RenderTarget, ContextT = object]:
     child_context: dict[ContextKey[Any], object]
     nodes: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     assets: tuple[Asset, ...]
-    document_key: str | None
+    document_key: Key | None
     observation: Dependencies
     addresses: tuple[DependencyAddress, ...]
     async_bindings: tuple[AsyncBinding[object], ...]

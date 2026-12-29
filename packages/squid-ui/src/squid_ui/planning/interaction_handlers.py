@@ -39,7 +39,7 @@ from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormSpec
 from squid_ui.interactions.handlers import _HandlerBinder, _HandlerComposition
 from squid_ui.interactions.ownership import bind_ownership
-from squid_ui.paths import Path
+from squid_ui.paths import Key, Path
 from squid_ui.planning.structure import disclosure_state
 from squid_ui.presentation_state import PresentationState
 
@@ -86,15 +86,15 @@ class ChoiceCommit[ContextT = object](_HandlerComposition):
         ownership = bind_ownership(self.ownership, binder)
         return replace(self, ownership=ownership) if ownership is not self.ownership else self
 
-    async def commit(self, event: ActionEvent[ContextT], selected: tuple[str, ...]) -> None:
-        await self.ownership.on_change(ChoiceEvent[ContextT].from_selection(event, self.ownership.value, selected))
+    async def commit(self, event: ActionEvent[ContextT], selected: tuple[Key, ...]) -> None:
+        await self.ownership.on_change(ChoiceEvent[ContextT, Key].from_selection(event, self.ownership.value, selected))
 
 
 @dataclass(frozen=True, slots=True)
 class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
     """Toggle one choice from a button. A single-choice press replaces the selection."""
 
-    key: str
+    key: Key
     maximum: int
     owner: Path
     selected: bool | None
@@ -111,6 +111,8 @@ class ChooseChoice[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
 
 @dataclass(frozen=True, slots=True)
 class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
+    options: Mapping[str, Key]
+    """The key of each option, by the text a frontend submits for it."""
     window: SelectionWindow
     minimum: int
     maximum: int
@@ -121,13 +123,15 @@ class SelectChoices[ContextT = object](_CommitHandler[ChoiceCommit[ContextT]]):
         if not self.available:
             return
         previous = self.commit.ownership.value if self.preserve_hidden else ()
+        keys = {str(key): key for key in previous}
         if self.maximum == 1:
-            if not event.values and not self.window.visible.issuperset(previous):
+            if not event.values and not self.window.visible.issuperset(keys):
                 return
-            previous = ()
-        selected = self.window.replace(previous, event.values)
+            keys.clear()
+        selected = self.window.replace(tuple(keys), event.values)
         if selected is not None and self.minimum <= len(selected) <= self.maximum:
-            await self.commit.commit(event, selected)
+            keys |= self.options
+            await self.commit.commit(event, tuple(keys[name] for name in selected))
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,9 +277,9 @@ class PickScalePoint[ContextT = object](_HandlerComposition):
         on_change = binder.callback(self.on_change)
         return replace(self, on_change=on_change) if on_change is not self.on_change else self
 
-    async def __call__(self, event: ChoiceEvent[ContextT]) -> None:
+    async def __call__(self, event: ChoiceEvent[ContextT, int]) -> None:
         if event.selected:
-            await self.on_change(event.recast(ScaleEvent, int(event.selected[0])))
+            await self.on_change(event.recast(ScaleEvent, event.selected[0]))
 
 
 @dataclass(frozen=True, slots=True)

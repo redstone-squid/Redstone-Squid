@@ -177,6 +177,7 @@ from squid_ui.layout import (
 )
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, Role
+from squid_ui.paths import Key
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
 from squid_ui.refs import Ref, ref
@@ -222,6 +223,7 @@ __all__ = [
     "HistoryControls",
     "HistoryEvent",
     "InvalidSubmitEvent",
+    "Key",
     "Known",
     "LayoutContext",
     "LayoutDegradedError",

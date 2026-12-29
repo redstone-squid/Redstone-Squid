@@ -12,6 +12,7 @@ import discord
 from squid_ui import interactions
 from squid_ui.ext.discord.request import Request
 from squid_ui.interactions.handlers import FrontendHandler
+from squid_ui.paths import Key
 
 type ActionEvent[ClientT: discord.Client = discord.Client] = interactions.ActionEvent[Request[Any, ClientT]]
 type PressEvent[ClientT: discord.Client = discord.Client] = interactions.PressEvent[Request[Any, ClientT]]
@@ -23,7 +24,9 @@ type SubmitEvent[ClientT: discord.Client = discord.Client] = interactions.Submit
 type InvalidSubmitEvent[ClientT: discord.Client = discord.Client] = interactions.InvalidSubmitEvent[
     Request[Any, ClientT]
 ]
-type ChoiceEvent[ClientT: discord.Client = discord.Client] = interactions.ChoiceEvent[Request[Any, ClientT]]
+type ChoiceEvent[ClientT: discord.Client = discord.Client, KeyT: Key = str] = interactions.ChoiceEvent[
+    Request[Any, ClientT], KeyT
+]
 type EntityEvent[ClientT: discord.Client = discord.Client] = interactions.EntityEvent[Request[Any, ClientT]]
 type ToggleEvent[ClientT: discord.Client = discord.Client] = interactions.ToggleEvent[Request[Any, ClientT]]
 type NavigateEvent[ClientT: discord.Client = discord.Client] = interactions.NavigateEvent[Request[Any, ClientT]]

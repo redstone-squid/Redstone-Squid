@@ -14,7 +14,7 @@ from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.context_keys import ExtensionPoint
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.paths import ComponentPath, Position
+from squid_ui.paths import ComponentPath, Key, Position
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -134,7 +134,7 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Return the current layout synchronously, without changing state."""
 
-    def keyed(self, key: str | int) -> Boundary[RenderTargetT, ContextT]:
+    def keyed(self, key: Key) -> Boundary[RenderTargetT, ContextT]:
         """Place this instance under a key of your choice.
 
         Return an immutable reference without modifying or cloning the component.
@@ -143,7 +143,7 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
         Replacing an instance at a key mounts the replacement;
         its state is not copied from the previous component.
         """
-        return Boundary(self, str(key))
+        return Boundary(self, key)
 
     async def on_load(self) -> None:
         """Prepare the first useful render, once per successfully loaded instance.

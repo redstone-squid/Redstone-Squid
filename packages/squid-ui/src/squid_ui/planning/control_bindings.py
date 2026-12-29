@@ -7,7 +7,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.interactions import ActionBinding
 from squid_ui.interactions.choices import SelectionWindow
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.paths import Path
+from squid_ui.paths import Key, Path
 from squid_ui.planning.interaction_handlers import (
     ChoiceCommit,
     ChooseChoice,
@@ -64,12 +64,13 @@ def choice_binding(
     *,
     guard_path: Path | None = None,
 ) -> ActionBinding:
-    visible = window or SelectionWindow(frozenset(choice.key for choice in control.choices if choice.available))
+    options: dict[str, Key] = {str(choice.key): choice.key for choice in control.choices if choice.available}
     return selection.policy.bind(
         key,
         SelectChoices(
             ChoiceCommit(selection),
-            visible,
+            options,
+            window or SelectionWindow(frozenset(options)),
             control.minimum,
             control.maximum,
             available=control.available,

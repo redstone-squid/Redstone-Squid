@@ -119,6 +119,11 @@ def _flatten(node: AnyLayoutNode) -> Nodes:
     return (node,)
 
 
+def _name(node: AnyLayoutNode, position: str) -> Step:
+    """The node's key, or where it is when it has none."""
+    return Position(position) if (key := _key(node)) is None else key
+
+
 @dataclass(frozen=True, slots=True)
 class _OfferScope:
     """The offer rules of one `Styled` node, with the matches each one found."""
@@ -170,7 +175,7 @@ class _Lowering:
         target = cast(Any, node)
         if not (names := target.unset & rule.values.keys()):
             return node
-        self.uses.append(RuleUse(rule.name, _key(node) or Position(path)))
+        self.uses.append(RuleUse(rule.name, _name(node, path)))
         return replace(target, unset=target.unset - names, **{name: rule.values[name] for name in names})
 
     def _replaced(self, rule: ShowRule, nodes: Nodes, path: str) -> Nodes:
@@ -186,7 +191,7 @@ class _Lowering:
             if index not in matched or (shown := rule.build(node)) is None:
                 return [node]
             _check_behavior(rule, node, shown)
-            self.uses.append(RuleUse(rule.name, _key(node) or Position(node_path)))
+            self.uses.append(RuleUse(rule.name, _name(node, node_path)))
             return [shown]
 
         return tuple(result for i, node in enumerate(nodes) for result in visit(node, f"{path}.{i}", None))
@@ -228,7 +233,7 @@ class _Lowering:
         below = tuple(inside)
         original = map_layout_children(node, path, lambda child, child_path: self._offers(child, child_path, below))
         choices: list[Alternative[Any, Any]] = []
-        key = _key(node) or Position(f"offer:{self.scope}{path}")
+        key = _name(node, f"offer:{self.scope}{path}")
         for choice_key, rule in forms:
             if (form := rule.build(node)) is not None:
                 choices.append(self._form(rule, original, form, choice_key, len(choices) + 1, path))

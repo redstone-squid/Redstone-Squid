@@ -47,9 +47,9 @@ class SeekPageSelection(_HandlerComposition):
         seek = binder.composition(self.seek)
         return replace(self, seek=seek) if seek is not self.seek else self
 
-    async def __call__(self, event: ChoiceEvent) -> None:
+    async def __call__(self, event: ChoiceEvent[object, int]) -> None:
         if event.selected:
-            await self.seek(event, int(event.selected[0]) + 1)
+            await self.seek(event, event.selected[0] + 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,9 +148,9 @@ class NavigationContext:
         if seek is None or state.index is None or state.extent is None or state.extent < 2 or state.page_option is None:
             return None
         label = state.page_option
-        choices = tuple(sem.Choice(str(page), label(page + 1)) for page in seek_pages(state.index, state.extent))
+        choices = tuple(sem.Choice(page, label(page + 1)) for page in seek_pages(state.index, state.extent))
         placeholder = state.seek_label or None
-        current = (str(state.index),)
+        current = (state.index,)
         return sem.Choices(
             "seek",
             choices,

@@ -196,8 +196,8 @@ class _Parser:
                 case _:
                     return result.attr_contains(name, value)
         if name == "key":
-            if not isinstance(value, str):
-                self.fail("key predicates require strings")
+            if type(value) not in (str, int):
+                self.fail("key predicates require strings or whole numbers")
             return result.key(value)
         return result.attr(name, value)
 

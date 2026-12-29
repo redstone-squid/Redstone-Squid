@@ -16,7 +16,7 @@ from squid_ui.authoring.presentations import (
     SemanticRef,
     Shortening,
 )
-from squid_ui.authoring.semantic import Contextual, FallbackContent, List
+from squid_ui.authoring.semantic import Choices, Contextual, FallbackContent, List
 from squid_ui.layout import (
     DocumentScope,
     ElementTarget,
@@ -135,7 +135,12 @@ def _represented(part: CandidateComposition[Any, Any], graph: SemanticGraph[Any,
         # Individual options are addressable without being separate graph units.
         if isinstance(offer.payload, SelectRealization):
             menu = occurrence.reference.keys
-            found.update(SemanticRef((*menu, option.value)) for option in offer.payload.node.options)
+            unit = graph.units.get(occurrence.reference)
+            choices = unit.value.choices if unit is not None and isinstance(unit.value, Choices) else ()
+            keys = {str(choice.key): choice.key for choice in choices}
+            found.update(
+                SemanticRef((*menu, keys.get(option.value, option.value))) for option in offer.payload.node.options
+            )
         if offer.fragments is not None:
             span = occurrence.fragment
             anchors = offer.fragments.anchors

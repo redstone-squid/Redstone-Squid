@@ -8,25 +8,25 @@ from squid_ui.target_types import RenderTarget
 
 
 @dataclass(frozen=True, slots=True)
-class CollectionRow:
+class CollectionRow[KeyT: ui.Key]:
     """One visible item and the commands that belong to it."""
 
     item: ui.semantic.ListItem
-    choices: tuple[ui.semantic.Choice, ...]
+    choices: tuple[ui.semantic.Choice[KeyT], ...]
 
     @classmethod
-    def from_choice(cls, choice: ui.semantic.Choice, *, summary: ui.TextLike | None = None) -> Self:
+    def from_choice(cls, choice: ui.semantic.Choice[KeyT], *, summary: ui.TextLike | None = None) -> Self:
         """Use the same identity for the visible row and its picker option."""
         return cls(ui.bullet(choice.label if summary is None else summary, key=choice.key), (choice,))
 
 
-def collection_view[R: RenderTarget, C](
-    *rows: CollectionRow,
+def collection_view[R: RenderTarget, C, KeyT: ui.Key](
+    *rows: CollectionRow[KeyT],
     key: str,
-    on_change: ui.CommandLike[ui.ChoiceEvent[C]],
+    on_change: ui.CommandLike[ui.ChoiceEvent[C, KeyT]],
     placeholder: ui.TextLike,
     page_size: int | None = None,
-    selected: str | None = None,
+    selected: KeyT | None = None,
     detail: ui.LayoutNode[R, C] | None = None,
 ) -> ui.LayoutNode[R, C]:
     """Show commands for the visible rows, with optional detail for a selected item.
@@ -34,7 +34,7 @@ def collection_view[R: RenderTarget, C](
     For selection, give each row a choice keyed by its item ID. For commands,
     leave selected unset and give each command its own key.
     """
-    active = next((row.item.key for row in rows if row.item.key == selected), None)
+    active = selected if any(row.item.key == selected for row in rows) else None
     opened = ui.ref()
     listing = ui.bullets(
         *(replace(row.item, ref=opened) if row.item.key == active else row.item for row in rows),

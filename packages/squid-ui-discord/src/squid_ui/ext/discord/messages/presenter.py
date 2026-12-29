@@ -58,6 +58,7 @@ from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.factories.controls import action, action_row
 from squid_ui.interactions import ActionBinding, PressEvent
+from squid_ui.paths import Path
 from squid_ui.planning.explain import Explanation, explain
 from squid_ui.planning.planner import plan as plan_document
 from squid_ui.planning.planner import plan_request
@@ -294,7 +295,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
                 message = f"{type(component).__name__} requires frontend {component.event_frontend!r}, got {frontend!r}"
                 raise TypeError(message)
         later: tuple[PlanResult, ...] = ()
-        anchors: tuple[str | None, ...] = ()
+        anchors: tuple[Path | None, ...] = ()
         with profile.span("planner") as planner_span:
             try:
                 if root.max_messages > 1:

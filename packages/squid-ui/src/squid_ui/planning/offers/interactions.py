@@ -391,7 +391,7 @@ class _ChoiceMenu:
         # A single pick always replaces the previous pick, even on a different page.
         selected = self.selection.value if self.menu.retained and self.menu.maximum > 1 else ()
         window = SelectionWindow(frozenset(option.value for option in options))
-        low, high = window.bounds(selected, self.menu.minimum, self.menu.maximum)
+        low, high = window.bounds(map(str, selected), self.menu.minimum, self.menu.maximum)
         blocked = high < max(1, low)
         placeholder = self.select.node.placeholder
         if blocked and self.menu.available:
@@ -499,7 +499,7 @@ def _choice_window_offers[R](scope: OfferScope[R], window: sem.ChoiceWindow[Any]
                     ends,
                     fitted.fragment,
                     continuations=True,
-                    anchors=tuple(SemanticRef((*refs[-1].keys, option.value)) for option in payload.node.options),
+                    anchors=tuple(SemanticRef((*refs[-1].keys, choice.key)) for choice in menu.choices),
                 ),
                 region=replace(region, required_ends=ends),
             ),

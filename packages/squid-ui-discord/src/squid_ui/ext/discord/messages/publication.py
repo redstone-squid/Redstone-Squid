@@ -36,7 +36,7 @@ from squid_ui.ext.discord.messages.wiring import AnyMountedView
 from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, ActionMode
 from squid_ui.interactions.forms import FormBinding
-from squid_ui.paths import ROOT
+from squid_ui.paths import ROOT, Path
 from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.result import PlanResult
 from squid_ui.profiling import NOOP_OPERATION, GenerationDecision, OperationRecorder
@@ -278,7 +278,7 @@ class _MessagePublication[RenderTargetT: DiscordTarget]:
         return () if confirmed is None else confirmed.assets
 
     @property
-    def anchors(self) -> tuple[str | None, ...]:
+    def anchors(self) -> tuple[Path | None, ...]:
         return () if self._adopted is None else self._adopted.planned.anchors
 
     def index_of(self, message_id: int | None) -> int:

@@ -128,7 +128,7 @@ class TimeStyle(StrEnum):
 
 
 # The application owns the value of these controls.
-type ChoiceOwnership[ContextT = object] = Controlled[tuple[str, ...], ChoiceEvent[ContextT]]
+type ChoiceOwnership[ContextT = object] = Controlled[tuple[Key, ...], ChoiceEvent[ContextT, Any]]
 type EntityOwnership[ContextT = object] = Controlled[tuple[EntityRef, ...], EntityEvent[ContextT]]
 type ToggleOwnership[ContextT = object] = Controlled[bool, ToggleEvent[ContextT]]
 
@@ -185,7 +185,7 @@ class Boundary[RenderTargetT = RenderTarget, ContextT = object](Adaptable[Render
     key: Step
 
     def __post_init__(self) -> None:
-        if not self.key:
+        if self.key == "":
             message = "Boundary key must not be empty"
             raise ValueError(message)
 
@@ -791,8 +791,8 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class Choice:
-    key: Key
+class Choice[KeyT: Key = str]:
+    key: KeyT
     label: TextLike
     description: TextLike | None = None
     available: bool = True
@@ -802,10 +802,10 @@ class Choice:
 
 
 @dataclass(frozen=True, slots=True)
-class ChoiceRow:
+class ChoiceRow[KeyT: Key = str]:
     """Choices that sit side by side, like one row of seats. ``label`` names the row."""
 
-    choices: tuple[Choice, ...]
+    choices: tuple[Choice[KeyT], ...]
     label: TextLike | None = None
 
 
@@ -817,7 +817,7 @@ class EntityChoice:
     available: bool = True
 
 
-def _validate_selection(selected: tuple[str | EntityRef, ...], minimum: int, maximum: int) -> None:
+def _validate_selection(selected: tuple[Key | EntityRef, ...], minimum: int, maximum: int) -> None:
     if any(isinstance(bound, bool) or not isinstance(bound, int) for bound in (minimum, maximum)):
         message = "choice bounds must be integers"
         raise TypeError(message)
@@ -833,7 +833,7 @@ def _validate_selection(selected: tuple[str | EntityRef, ...], minimum: int, max
 class RoutedSelection:
     """Submit the picked keys to a route. ``value`` marks the options shown as selected."""
 
-    value: tuple[str, ...]
+    value: tuple[Key, ...]
     route: RouteRef
 
 
@@ -852,14 +852,14 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(query=("choices",))
 
     key: Key | None
-    choices: tuple[Choice, ...]
+    choices: tuple[Choice[Key], ...]
     selection: ChoiceOwnership[ContextT] | RoutedSelection
     minimum: int = 1
     maximum: int = 1
     flexibility: Flexibility = Flexibility.NORMAL
     available: bool = field(default=True, kw_only=True)
     retained: bool = field(default=True, kw_only=True)
-    rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
+    rows: tuple[ChoiceRow[Key], ...] = field(default=(), kw_only=True)
     placeholder: TextLike | None = field(default=None, kw_only=True)
     """Shown in a menu while nothing is selected."""
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
@@ -871,8 +871,8 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
         if self.rows and isinstance(self.selection, RoutedSelection):
             message = "choices that submit to a route cannot be arranged in rows"
             raise ValueError(message)
-        if len({choice.key for choice in self.choices}) != len(self.choices):
-            message = "choice keys must be unique"
+        if len({str(choice.key) for choice in self.choices}) != len(self.choices):
+            message = "choice keys must be unique, also when written as text"
             raise ValueError(message)
         _validate_selection(self.selection.value, self.minimum, self.maximum)
 
@@ -881,7 +881,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
         listing: List | Truncated | None = None,
         *,
         continuation: Continuation | None = None,
-        initial: str | None = None,
+        initial: Key | None = None,
         footer: TextLike | None = None,
     ) -> ChoiceWindow[ContextT]:
         """Page the menu and an optional matching bullet list together.
@@ -918,7 +918,7 @@ class ChoiceWindow[ContextT = object](Group[RenderTarget, ContextT]):
     children: tuple[Choices[ContextT]] | tuple[List | Truncated, Choices[ContextT]]
     option_counts: tuple[int, ...] = field(default=(), kw_only=True)
     continuation: Continuation | None = field(default=None, kw_only=True)
-    initial: str | None = field(default=None, kw_only=True)
+    initial: Key | None = field(default=None, kw_only=True)
     footer: TextLike | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
@@ -1004,7 +1004,7 @@ class ItemLabel:
 class Item[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTargetT, ContextT]):
     STRUCTURE: ClassVar[Structure] = Structure(layout=("children",), query=("label", "children"))
 
-    key: Key
+    key: str
     label: ItemLabel
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     summary: TextLike | None = None
@@ -1025,7 +1025,7 @@ class Items[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTar
 
 @dataclass(frozen=True, slots=True)
 class NavOption:
-    key: Key
+    key: str
     label: TextLike
     available: bool = True
 

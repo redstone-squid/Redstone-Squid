@@ -349,32 +349,32 @@ def actions[ContextT](
     )
 
 
-def choice(
+def choice[KeyT: Key](
     label: TextLike,
     *,
-    key: str,
+    key: KeyT,
     description: TextLike | None = None,
     available: bool = True,
     tone: Tone | Role = Tone.NEUTRAL,
     emoji: EmojiLike | None = None,
     ref: Ref | None = None,
-) -> Choice:
+) -> Choice[KeyT]:
     """One option of a `choices` control; ``key`` is the value it submits."""
     label = Text(label)
     description = None if description is None else Text(description)
     return Choice(key, label, description, available, tone, emoji=normalize_emoji(emoji), ref=ref)
 
 
-def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> ChoiceRow:
+def choice_row[KeyT: Key](*entries: Conditional[Choice[KeyT]], label: TextLike | None = None) -> ChoiceRow[KeyT]:
     """Choices that sit side by side in `choices`, like one row of seats named ``label``."""
     return ChoiceRow(_collect(entries, (Choice,)), None if label is None else Text(label))
 
 
-def choices[ContextT = object](
-    *entries: Conditional[Choice] | Conditional[ChoiceRow],
+def choices[ContextT = object, KeyT: Key = str](
+    *entries: Conditional[Choice[KeyT]] | Conditional[ChoiceRow[KeyT]],
     key: Key | None = None,
-    selection: tuple[str, ...] | None = None,
-    on_change: CommandLike[ChoiceEvent[ContextT]] | RouteRef,
+    selection: tuple[KeyT, ...] | None = None,
+    on_change: CommandLike[ChoiceEvent[ContextT, KeyT]] | RouteRef,
     minimum: int = 1,
     maximum: int = 1,
     flexibility: Flexibility = Flexibility.NORMAL,
@@ -396,7 +396,7 @@ def choices[ContextT = object](
     if rows and len(rows) != len(collected):
         message = "Cannot mix Choice and ChoiceRow entries"
         raise TypeError(message)
-    flat = tuple(choice for row in rows for choice in row.choices) if rows else cast(tuple[Choice, ...], collected)
+    flat = tuple(choice for row in rows for choice in row.choices) if rows else cast(tuple[Choice[Key], ...], collected)
     return Choices(
         key,
         flat,
@@ -475,10 +475,8 @@ def rating[ContextT = object](
         raise ValueError(message)
     points = range(1, maximum + 1)
     named = {} if labels is None else labels
-    entries = tuple(
-        choice(named[point] if point in named else _stars(point, maximum), key=str(point)) for point in points
-    )
-    selected = () if value is None else (str(value),)
+    entries = tuple(choice(named[point] if point in named else _stars(point, maximum), key=point) for point in points)
+    selected = () if value is None else (value,)
     if isinstance(on_change, Command):
         selection = Controlled(selected, PickScalePoint(on_change.handler), on_change.policy)
     else:

@@ -27,6 +27,7 @@ from squid_ui.ext.discord.target_types import DiscordTarget
 from squid_ui.interactions import ActionBinding, BusySpec
 from squid_ui.interactions.forms import FormBinding, FormSpec
 from squid_ui.palette import Palette
+from squid_ui.paths import Path
 from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.result import PlanResult
 from squid_ui.planning.target import AnyTarget
@@ -153,7 +154,7 @@ class _PlannedRender[RenderTargetT: DiscordTarget]:
     form_bindings: Mapping[str, FormBinding] = field(default_factory=dict)
     # Presentation writes this render earned; a failed delivery simply drops them.
     session_updates: tuple[SessionUpdate, ...] = ()
-    anchors: tuple[str | None, ...] = ()
+    anchors: tuple[Path | None, ...] = ()
     """What starts each message after the first; see `squid_ui.planning.spread`."""
 
     @property

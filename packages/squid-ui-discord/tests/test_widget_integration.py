@@ -112,7 +112,7 @@ async def test_one_interaction_through_the_real_funnel_reaches_a_handler(
             continue
         key = name
         if isinstance(node, Choices):
-            values = [node.choices[0].key]
+            values = [str(node.choices[0].key)]
         break
     if key is None:
         # A widget that pages through the planner draws no keyed control of its own.

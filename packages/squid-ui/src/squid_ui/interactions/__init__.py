@@ -305,8 +305,8 @@ class _SelectionChange[ValueT: Hashable, ContextT](ActionEvent[ContextT]):
 
 
 @dataclass(frozen=True, slots=True)
-class ChoiceEvent[ContextT = object](_SelectionChange[str, ContextT]):
-    """A change to the selected option keys."""
+class ChoiceEvent[ContextT = object, KeyT: Key = str](_SelectionChange[KeyT, ContextT]):
+    """A change to the selected option keys, which have the type they were drawn with."""
 
 
 @dataclass(frozen=True, slots=True)

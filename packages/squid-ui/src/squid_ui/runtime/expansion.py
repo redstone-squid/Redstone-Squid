@@ -36,7 +36,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.paths import ROOT, ComponentPath, Step
+from squid_ui.paths import ROOT, ComponentPath, Key, encode
 from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable
@@ -188,7 +188,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         # Depth-first expansion keeps each subtree contiguous, even on a cache hit.
         self.components: list[tuple[ComponentPath, AnyComponent]] = []
         self.assets: list[Asset] = []
-        self.document_key: str | None = None
+        self.document_key: Key | None = None
         self.active: set[int] = set()
         self.deferred: list[tuple[ComponentPath, AnyComponent]] = []
         self.observed_addresses: list[DependencyAddress] = []
@@ -376,7 +376,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
         if self.runtime is not None:
             self.runtime.claim(component)
         self.active.add(identity)
-        embed_keys: set[Step] = set()
+        embed_keys: set[str] = set()
         snapshot = self.rendered(component, path, inherited_context)
         context = snapshot.child_context
         # A boundary that rendered its fallback no longer catches: fallback errors go further up.
@@ -397,10 +397,11 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             if isinstance(item, Component):
                 item = Boundary(item, item._composition_key)
             if isinstance(item, Boundary):
-                if item.key in embed_keys:
+                # Saved state names a placement by its path as text.
+                if (name := encode(item.key)) in embed_keys:
                     message = f"{item_path}: duplicate Boundary key {item.key!r}"
                     raise LayoutInvariantError(message)
-                embed_keys.add(item.key)
+                embed_keys.add(name)
                 if not isinstance(item.component, Component):
                     message = f"{item_path}: Boundary does not contain a Component"
                     raise LayoutInvariantError(message)

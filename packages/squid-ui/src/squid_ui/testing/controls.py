@@ -7,6 +7,7 @@ from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import Action, Choices, FormTrigger, RoutedSelection
 from squid_ui.interactions import ActionResponder, ChoiceEvent
 from squid_ui.interactions.scope import InteractionScope
+from squid_ui.paths import Key
 from squid_ui.runtime.definition import AnyComponent
 from squid_ui.runtime.expansion import render_component_tree
 from squid_ui.selectors import query, select
@@ -60,7 +61,7 @@ async def press(
 async def choose(
     component: AnyComponent,
     name: str,
-    *values: str,
+    *values: Key,
     actor: str = "1",
     responder: ActionResponder | None = None,
 ) -> None:
@@ -69,8 +70,10 @@ async def choose(
     if isinstance(picker.selection, RoutedSelection):
         message = f"choices {name!r} submit to a route and have no callback"
         raise TypeError(message)
-    event = selection_event(*values, actor=actor, responder=responder)
-    await scope.invoke(picker.selection.on_change, ChoiceEvent.from_selection(event, picker.selection.value, values))
+    event = selection_event(*map(str, values), actor=actor, responder=responder)
+    await scope.invoke(
+        picker.selection.on_change, ChoiceEvent[object, Key].from_selection(event, picker.selection.value, values)
+    )
 
 
 async def submit(

@@ -166,7 +166,7 @@ Create and retain stateful children during setup or actions. Rendering places th
 directly: `return self.child` or `ui.stack(self.first, self.second)`. It cannot construct
 a new `Component` or write reactive state. Each instance gets an automatic control namespace that
 survives reordering under the same parent. For a namespace stable across new instances or
-process restarts, use `child.keyed("editor")` (integer keys are also accepted).
+process restarts, use `child.keyed("editor")`.
 
 `keyed()` returns an immutable placement reference; it neither modifies the child nor copies
 its state. Keys are unique within a parent's render. To place the same instance twice under
@@ -188,14 +188,17 @@ first section, so a menu keeps its page and a pager its place when text is added
 
 - an element can move, or one of its kind can appear above it, and it must keep its page or open entry;
 - a pager or menu changes what it lists and should start again at the first page, as with
-  `key=f"collection-{collection.id}"`;
+  `key=collection.id`;
 - `event.reveal(ref, key)` or `ctx.plan[ref, key]` looks the element up. More keys go further in, as in
   `ctx.plan[self.rows, row.id, "price"]`, without counting elements that have no key;
 - it is a menu option or form field, where the key is the submitted value's name;
 - a control uses `NAVIGATION_MODE` or another mode that accepts presses made before a redraw. Rendering
   one without a key raises `LayoutError`, because its place may since belong to another control.
 
-Use an ID from the data for a row's key, or one generated when the row is created.
+A key is a string, an integer or a `UUID`. Use an ID from the data as it is, such as `key=build.id`, or one
+generated when the row is created. A menu's callback gets back the same values it was drawn with, so
+`event.selected[0]` is then an integer. A menu that submits to a route sends text, which the types of the
+route's parameters convert. Two keys in one place must also differ as text: `1` and `"1"` do not.
 
 Keys only need to differ within one component. A function that draws controls and may be used twice in
 a component can wrap them in `ui.scope(key, ...)`, which keeps their keys separate too. Page buttons

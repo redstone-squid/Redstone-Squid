@@ -39,7 +39,7 @@ def test_an_oversized_document_uses_the_fewest_messages_and_balances_them() -> N
 
     # Filling the first message would give 4 and 2; the balanced cut leaves both room.
     assert components(spread) == [3, 3]
-    assert spread.anchors == ("p3",)
+    assert spread.anchors == (("p3",),)
 
 
 def test_the_single_message_error_is_raised_when_no_spread_is_allowed_or_possible() -> None:
@@ -54,7 +54,7 @@ def test_no_cut_follows_a_child_kept_with_its_successor() -> None:
 
     spread = plan_spread((first, second, third.keep_with_next(), *rest), REQUEST, max_messages=3)
 
-    assert spread.anchors != ("p3",)
+    assert spread.anchors != (("p3",),)
     assert components(spread) in ([4, 2], [2, 4])
 
 
@@ -100,14 +100,14 @@ def test_a_top_level_cut_is_preferred_to_one_inside_a_stack() -> None:
 
     spread = plan_spread((ui.stack(first, second, third), *rest), REQUEST, max_messages=3)
 
-    assert spread.anchors == ("p3",)
+    assert spread.anchors == (("p3",),)
     assert components(spread) == [3, 2]
 
 
 def test_a_stack_too_big_for_one_message_is_cut_inside_and_kept_in_each_part() -> None:
     spread = plan_spread((ui.stack(*parts(6), key="group"),), REQUEST, max_messages=3)
 
-    assert spread.anchors == ("group/p3",)
+    assert spread.anchors == (("group", "p3"),)
     assert components(spread) == [3, 3]
 
 
@@ -128,7 +128,7 @@ def test_a_fixed_group_too_big_for_one_message_continues_without_paging() -> Non
     spread = plan_spread(items(8), TEXT, max_messages=3)
 
     assert len(spread.messages) == 2
-    assert spread.anchors[0] is not None and spread.anchors[0].startswith("items/")
+    assert spread.anchors[0] is not None and spread.anchors[0][0] == "items"
     assert not any(message.effects for message in spread.messages)
 
 
@@ -138,7 +138,7 @@ def test_spreading_is_preferred_to_shortening_text() -> None:
     spread = plan_spread(nodes, TEXT, max_messages=2)
     single = plan_spread(nodes, TEXT, max_messages=1)
 
-    assert spread.anchors == ("short",)
+    assert spread.anchors == (("short",),)
     assert not any(message.effects for message in spread.messages)
     assert single.messages[0].effects
 

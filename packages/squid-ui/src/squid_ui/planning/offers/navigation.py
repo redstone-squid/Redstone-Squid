@@ -143,7 +143,7 @@ def navigation_id(key: Key | None, occurrence: SemanticOccurrence[Any], context:
     """Make the ID of a page button from its key, so that every pager can call its buttons "next"."""
     if key is None:
         return _hashed_id([occurrence.identity.path])
-    return key if context.pager is None else f"{context.pager}.{encode(key)}"
+    return str(key) if context.pager is None else f"{context.pager}.{encode(key)}"
 
 
 def navigation_candidate[R](

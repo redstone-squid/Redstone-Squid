@@ -142,9 +142,8 @@ class InputPreparation:
                 self.variant_index += 1
                 # Conditional trees charge assignment copying and independent sibling probes.
                 self.combinations = max(self.combinations, 8 * self.variant_index * self.variant_index)
-                return self.visit(
-                    replace(group, key=NativeTraits.of(node).key or Position("variants", self.variant_index))
-                )
+                key = NativeTraits.of(node).key
+                return self.visit(replace(group, key=Position("variants", self.variant_index) if key is None else key))
             case Alternatives():
                 # Canonical content describes identity; it need not render on this target.
                 semantic_graph(node.content)

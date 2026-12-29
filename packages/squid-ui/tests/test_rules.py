@@ -31,7 +31,7 @@ def compact(stack: Stack) -> ui.Offered:
     return ui.offered(ui.paragraph(text, key="compact"), fidelity=ui.presentations.equivalent())
 
 
-CARDS = select(Stack).where(lambda stack: (stack.key or "").startswith("card"))
+CARDS = select(Stack).where(lambda stack: str(stack.key).startswith("card"))
 COMPACT = ui.offer(CARDS)(compact)
 
 

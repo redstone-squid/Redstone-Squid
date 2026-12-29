@@ -40,6 +40,7 @@ from squid_ui.authoring.semantic import (
     Stack,
 )
 from squid_ui.errors import LayoutSearchExhaustedError, UnsolvableLayoutError
+from squid_ui.paths import Key, Path, Position, Step, authored
 from squid_ui.planning.caches import ExactPlanCache
 from squid_ui.planning.errors import CompositionUnsupportedError
 from squid_ui.planning.planner import plan_request
@@ -81,14 +82,14 @@ class MessageSpread[BodyT: scene.Body = Any]:
     """
 
     messages: tuple[PlanResult[BodyT], ...]
-    anchors: tuple[str | None, ...] = ()
+    anchors: tuple[Path | None, ...] = ()
     session_updates: tuple[SessionUpdate, ...] = ()
 
 
-def _anchor(node: object) -> str | None:
+def _anchor(node: object) -> Key | None:
     """The first key found in a node, searching the node before its descendants."""
     key = getattr(node, "key", None)
-    if isinstance(key, str) and key:
+    if key is not None and authored(key):
         return key
     for _, child in Structure.children(node):
         if (found := _anchor(child)) is not None:
@@ -171,15 +172,15 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
             children = _parts(node, self.select_capacity) or ()
         return node
 
-    def anchor(self, cut: int) -> str | None:
+    def anchor(self, cut: int) -> Path | None:
         """Name the part a cut starts: the keys of its containers, then its own first key."""
         path = self.pieces[cut][: self.depths[cut] + 1]
-        names = []
+        steps: list[Step] = []
         for end in range(1, len(path)):
             key = getattr(self._node(path[:end]), "key", None)
-            names.append(f"#{path[end - 1]}" if key is None else str(key))
+            steps.append(Position("part", path[end - 1]) if key is None else key)
         anchor = _anchor(self._node(path))
-        return None if anchor is None else "/".join((*names, anchor))
+        return None if anchor is None else (*steps, anchor)
 
     def allow(self, depth: int) -> None:
         self.legal = tuple(cut for cut, cut_depth in self.depths.items() if cut_depth <= depth)
@@ -330,10 +331,10 @@ class _MessageSpreadSearch[BodyT: scene.Body, RenderTargetT, AdapterT]:
                     fullest = max(fullest, result.cost.get(axis) / capacity)
         return fullest
 
-    def retained(self, anchors: Sequence[str | None]) -> tuple[int, ...] | None:
+    def retained(self, anchors: Sequence[Path | None]) -> tuple[int, ...] | None:
         """The cuts these anchors name in this document, if they all still apply and fit."""
         # A repeated key path no longer uniquely identifies the previous cut.
-        positions: dict[str, int | None] = {}
+        positions: dict[Path, int | None] = {}
         for index in self.depths:
             if (name := self.anchor(index)) is not None:
                 positions[name] = None if name in positions else index
@@ -390,7 +391,7 @@ def plan_spread[RenderTargetT: RenderTarget, AdapterT, BodyT: scene.Body](
     request: PlanRequest[BodyT, RenderTargetT, AdapterT],
     *,
     max_messages: int,
-    retained: Sequence[str | None] = (),
+    retained: Sequence[Path | None] = (),
     snapshot: ExactPlanCache[BodyT] | None = None,
 ) -> MessageSpread[BodyT]:
     """Plan a document as one message, or as up to `max_messages` when one cannot hold it.

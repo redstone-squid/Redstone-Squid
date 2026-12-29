@@ -83,7 +83,7 @@ MACHINES: tuple[tuple[str, MachineFactory], ...] = (
 machine = pytest.mark.parametrize("build", [build for _name, build in MACHINES], ids=[name for name, _ in MACHINES])
 
 
-def _control_keys(nodes: tuple[object, ...]) -> list[str | None]:
+def _control_keys(nodes: tuple[object, ...]) -> list[ui.Key | None]:
     return [node.key for node in engine.walk(nodes) if isinstance(node, KEYED_CONTROLS)]
 
 

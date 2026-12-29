@@ -3,10 +3,11 @@
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import NamedTuple, Self, override
+from typing import NamedTuple, Self, TypeIs, override
+from uuid import UUID
 
-type Key = str
-"""A name the author gave an element."""
+type Key = str | int | UUID
+"""A name the author gave an element, such as the ID of the record it shows."""
 
 
 class Position(NamedTuple):
@@ -34,7 +35,7 @@ type Step = Key | Position | Wrapped
 type Path = tuple[Step, ...]
 
 
-def authored(step: Step) -> bool:
+def authored(step: Step) -> TypeIs[Key]:
     """Whether the author wrote this step."""
     return not isinstance(step, Position | Wrapped)
 
@@ -50,7 +51,7 @@ def sort_key(path: Path) -> tuple[str, ...]:
 
 
 def encode(step: Step) -> str:
-    """Write a step for use in an ID, so that different paths make different IDs."""
+    """Write a step for use in an ID. Steps that read differently make different IDs."""
     if not authored(step):
         return str(step)
     return re.sub(r"[%./@]", lambda found: f"%{ord(found[0]):02X}", str(step))

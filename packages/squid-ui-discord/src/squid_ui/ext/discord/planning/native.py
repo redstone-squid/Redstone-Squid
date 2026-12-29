@@ -46,7 +46,7 @@ def variant_alternatives(value: primitive.Variants[Any]) -> Alternatives[Any, An
     return Alternatives(
         value.content or sem.Group[Any, Any](value.variants[0].nodes, key=primitive.VARIANT),
         tuple(choices),
-        key=value.key or Position("variants"),
+        key=Position("variants") if value.key is None else value.key,
         priority=value.priority,
     )
 
