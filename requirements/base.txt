@@ -687,7 +687,6 @@ pydantic==2.14.4 \
     #   openai
     #   pydantic-settings
     #   redstone-squid
-    #   squid-replication
     #   squid-ui
     #   squid-ui-discord
 pydantic-core==2.50.5 \

@@ -16,7 +16,6 @@
     #   squid-ui-discord
     #   squid-ui-widgets
 -e ./packages/squid-replication
-    # via redstone-squid
 -e ./packages/squid-storage
     # via redstone-squid
 -e ./packages/squid-ui

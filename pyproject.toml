@@ -31,7 +31,6 @@ dependencies = [
     "squid-ui",
     "squid-i18n",
     "squid-ui-widgets",
-    "squid-replication",
     # Resource refresh notifications use the PostgreSQL LISTEN/NOTIFY bridge.
     "squid-storage[postgres]",
     "sqlalchemy[postgresql-asyncpg,postgresql-psycopg2binary]>=2.0.41",
@@ -96,7 +95,8 @@ dev = [
     "prek>=0.2.28",
     "types-psycopg2>=2.9",
     "redstone-squid[schematics,observability]",
-    # The default test and type-check suites include the Slack workspace member.
+    # The default test and type-check suites include these workspace members.
+    "squid-replication",
     "squid-ui-slack",
     # UI galleries and scripts/ui_preview.py draw Discord scenes as HTML.
     "squid-ui-discord[preview]",
