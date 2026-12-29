@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from whenever import Instant
 
 import squid_ui as ui
+from squid.bot.ui import truncate_display_text
 from squid.core.i18n import tr
 from squid.core.voting.domain import RoleWeight, Voter, VoteSessionSnapshot, VoteVisibility
 from squid_i18n import Text, mention
@@ -106,6 +107,24 @@ CHOICE_VOTER_LIMIT = 10
 """How many voters a card names under one choice, to keep the results close together."""
 
 
+_VOTER_NAME_LIMIT = 22
+"""A name takes no more room than the mention it stands in for."""
+
+
+def voter_names(snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]) -> Mapping[str, list[Text]]:
+    """Name the voters under each choice, as a mention or else by their public name.
+
+    Someone with neither, such as a voter with a hidden profile, is left out.
+    """
+    names: defaultdict[str, list[Text]] = defaultdict(list)
+    for vote in snapshot.selections:
+        if (discord_id := discord_ids.get(vote.voter)) is not None:
+            names[vote.option_id].append(ui.mention(discord_id))
+        elif vote.name:
+            names[vote.option_id].append(Text(ui.plain(truncate_display_text(vote.name, _VOTER_NAME_LIMIT))))
+    return names
+
+
 def poll_tally(
     snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
@@ -122,11 +141,7 @@ def poll_tally(
     total = snapshot.weighted_turnout
     # Role weights only need explaining when they changed some option's total.
     show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
-    voters: defaultdict[str, list[Text]] = defaultdict(list)
-    if not snapshot.is_anonymous:
-        for vote in snapshot.selections:
-            if (discord_id := discord_ids.get(vote.voter)) is not None:
-                voters[vote.option_id].append(ui.mention(discord_id))
+    voters = {} if snapshot.is_anonymous else voter_names(snapshot, discord_ids)
     details: dict[str, ui.TextLike] = {}
     for key, _, _ in choices:
         score = weighted.get(key, 0)
@@ -143,7 +158,7 @@ def poll_tally(
             detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
         if named := voters.get(key):
             shown = Text.join(", ", named[:limit])
-            if (more := len(named) - limit) > 0:
+            if (more := raw[key] - len(named[:limit])) > 0:
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
             detail = ui.md(t"{detail}{ui.subtext(shown)}")
         details[key] = detail

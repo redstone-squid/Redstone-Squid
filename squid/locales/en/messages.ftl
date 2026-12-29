@@ -4488,10 +4488,10 @@ poll-voters-none = There are no votes to show on this poll right now.
 
 poll-voters-title = Who voted
 
-poll-voters-unlinked =
+poll-voters-unnamed =
     { $unnamed ->
-        [one] 1 person without a linked Discord account
-       *[other] { $unnamed } people without a linked Discord account
+        [one] 1 person whose name isn't public
+       *[other] { $unnamed } people whose names aren't public
     }
 
 poll-weight-form-help = Leave empty to remove.

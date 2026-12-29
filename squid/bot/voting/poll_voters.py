@@ -1,13 +1,12 @@
 """Show who voted for what in a poll that names its voters."""
 
-from collections import defaultdict
 from collections.abc import Mapping
 from itertools import batched
 from typing import TYPE_CHECKING, Self, override
 
 import squid_ui as ui
 from squid.bot.frame import ScreenFrame
-from squid.bot.voting.poll_display import poll_options, vote_count
+from squid.bot.voting.poll_display import poll_options, vote_count, voter_names
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.i18n import tr
 from squid.core.voting.domain import Voter, VoteSessionSnapshot
@@ -61,22 +60,21 @@ class PollVotersScreen(Screen[None]):
     def render(self) -> ScreenFrame:
         poll = self._snapshot.poll
         assert poll is not None
-        voters: defaultdict[str, list[Voter]] = defaultdict(list)
-        for selection in self._snapshot.selections:
-            voters[selection.option_id].append(selection.voter)
+        votes = self._snapshot.raw_tallies()
+        voters = voter_names(self._snapshot, self._discord_ids)
         blocks: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         for option_id, label, emoji in poll_options(self._snapshot):
-            if not (chosen := voters[option_id]):
+            if not (count := votes.get(option_id, 0)):
                 continue
             choice = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
-            heading = ui.md(t"{choice} · {vote_count(len(chosen))}")
-            names = [ui.mention(self._discord_ids[voter]) for voter in chosen if voter in self._discord_ids]
-            if (unnamed := len(chosen) - len(names)) > 0:
+            heading = ui.md(t"{choice} · {vote_count(count)}")
+            names = [*voters.get(option_id, ())]
+            if (unnamed := count - len(names)) > 0:
                 names.append(
                     tr(t"""
-                        poll-voters-unlinked = {{ {unnamed} ->
-                            [one] 1 person without a linked Discord account
-                           *[other] {unnamed} people without a linked Discord account
+                        poll-voters-unnamed = {{ {unnamed} ->
+                            [one] 1 person whose name isn't public
+                           *[other] {unnamed} people whose names aren't public
                         }}
                         """)
                 )
