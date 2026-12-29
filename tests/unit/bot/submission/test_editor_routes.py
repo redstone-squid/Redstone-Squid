@@ -11,13 +11,14 @@ import discord
 
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.build_edit import BuildEditScreen
-from squid.bot.submission.ui.controls import edit_build, recover_build_editor
+from squid.bot.submission.ui.controls import edit_build
 from squid.bot.utils.web import MediaPreviewClient
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.staged_edits import StagedAnswers, StagedBuildEdits
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import FormManifest, build_edit_manifest
 from squid.core.builds.models import Door
@@ -27,6 +28,7 @@ from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, 
 from squid.core.permissions.domain.models import RolePermissionSubject
 from squid.core.settings.application import SettingsService
 from squid.core.submissions.application import FormOptionSet, SubmissionFormService
+from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import InteractionHarness
 from tests.support.build_edit_runner import EDIT_OPTIONS
 from tests.support.discord import make_layout_bot
@@ -54,6 +56,19 @@ class StubBuilds(BuildService):
     async def get(self, build_id: int) -> Any:
         self.gets += 1
         return self._build
+
+
+class StagedEdits(StagedBuildEdits):
+    def __init__(self) -> None:
+        self.answers: StagedAnswers = {}
+
+    @override
+    async def get(self, build_id: int) -> StagedAnswers:
+        return self.answers
+
+    @override
+    async def save(self, build_id: int, answers: StagedAnswers) -> None:
+        self.answers = answers
 
 
 class Forms(SubmissionFormService):
@@ -129,6 +144,7 @@ async def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) 
             accounts=AccountRecorder(account_id),
             permissions=PermissionRecorder(allowed),
             builds=StubBuilds(build),
+            staged_build_edits=StagedEdits(),
             submission_forms=Forms(),
             published_build_media=None,
         ),
@@ -177,21 +193,27 @@ async def test_someone_else_without_the_node_is_denied() -> None:
         assert _component(_sent_view(await _run(bot))) is None
 
 
-async def test_recovery_route_reloads_current_state_before_authorizing() -> None:
-    latest = Door(
+async def test_reopening_an_expired_editor_restores_changes_to_fields_nobody_else_changed() -> None:
+    build = Door(
         id=1,
-        revision=4,
         submission_status=BuildStatus.PENDING,
         submitter_account_id=1,
-        version_spec="1.21.4",
+        description="Old",
+        display_name="Old name",
     )
-    async with _bot(latest, allowed=False, account_id=1) as bot:
-        interaction = _interaction(bot)
+    async with _bot(build, allowed=False, account_id=1) as bot:
+        view = _sent_view(await _run(bot))
+        editor = _component(view)
+        assert editor is not None
+        with transaction() as tx:
+            await editor.workspace.save_values(tx, {"description": "Mine", "display_name": "My name"})
+        await view.on_timeout()
+        assert "kept for a week" in str(editor.render())
 
-        await recover_build_editor(await sd.request(interaction), 1)
+        build.display_name = "Their name"
+        build.revision += 1
+        reopened = _component(_sent_view(await _run(bot)))
 
-        component = _component(_sent_view(interaction))
-        assert component is not None
-        assert component.build is latest
-        assert cast(StubBuilds, bot.application.builds).gets == 1
-        assert "Unsaved changes from the previous editor were discarded" in str(component.render())
+        assert reopened is not None
+        assert reopened.workspace.changes() == {"description": "Mine"}
+        assert "except for fields that changed since" in str(reopened.render())

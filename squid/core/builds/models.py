@@ -1409,6 +1409,25 @@ BUILD_CLASS_BY_CATEGORY: Mapping[BuildCategory, type[Build]] = {
 }
 
 
+class StagedBuildEdit(Base, kw_only=True):
+    """Unsaved changes from a build editor, restored when its owner reopens it. Kept for a week."""
+
+    __tablename__ = "staged_build_edits"
+    __table_args__ = (
+        Index("staged_build_edits_build_id_idx", "build_id"),
+        Index("staged_build_edits_saved_at_idx", "saved_at"),
+    )
+
+    account_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
+    build_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, autoincrement=False
+    )
+    answers: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    saved_at: Mapped[Instant] = mapped_column(InstantUTC)
+
+
 class BuildLineageConfirmation(Base, kw_only=True):
     """A credited creator confirmed the source and change note on this build revision."""
 

@@ -242,6 +242,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/search_terms.sql
 \ir public/TABLES/search_values.sql
 \ir public/TABLES/server_settings.sql
+\ir public/TABLES/staged_build_edits.sql
 \ir public/TABLES/starboard_emojis.sql
 \ir public/TABLES/starboard_entries.sql
 \ir public/TABLES/starboard_origin_messages.sql

@@ -41,6 +41,7 @@ from squid.core.builds.application import (
 )
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.ports import BuildSchematicSummaryProvider
+from squid.core.builds.application.staged_edits import StagedBuildEdits
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.catalogue_exports import CatalogueExports
@@ -208,6 +209,7 @@ class BotApplication:
     favourites: FavouriteService
     saved_filters: SavedFilterService
     catalogue_positions: CataloguePositions
+    staged_build_edits: StagedBuildEdits
     collections: CollectionService
     record_previews: RecordPreviews
     builds: BuildService

@@ -131,8 +131,9 @@ The old screen's unsaved state is lost, so leave `in_place` off while there is a
 A screen opened from an address ends with **Continue** once it times out or the bot restarts. The
 button reopens that address. Override `resume_at()` to follow the reader to another tab or item, as
 the [account workspace](../squid/bot/accounts/workspace.py) does, or return `None` once there is
-nothing to go back to, such as after a report is sent. An editor that loses unsaved changes should
-say so instead: check `self.expired` in `render()` and offer its own way back.
+nothing to go back to, such as after a report is sent. An editor should say what happened to unsaved
+changes instead: check `self.expired` in `render()` and offer its own way back. The build editor
+[stores its changes](../squid/bot/submission/ui/staged_edits.py) for a week and restores them when reopened.
 
 Button IDs are too short for a search, so the catalogue stores its
 [position](../squid/core/search/application/positions.py) for a week and links to that.

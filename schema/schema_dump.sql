@@ -7230,6 +7230,25 @@ COMMENT ON COLUMN public.server_settings.locale IS 'Admin-configured language ov
 
 
 --
+-- Name: staged_build_edits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.staged_build_edits (
+    account_id integer NOT NULL,
+    build_id bigint NOT NULL,
+    answers jsonb NOT NULL,
+    saved_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: TABLE staged_build_edits; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.staged_build_edits IS 'Unsaved changes from a build editor, restored when its owner reopens it. Kept for a week.';
+
+
+--
 -- Name: starboard_emojis; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10145,6 +10164,14 @@ ALTER TABLE ONLY public.server_settings
 
 
 --
+-- Name: staged_build_edits staged_build_edits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.staged_build_edits
+    ADD CONSTRAINT staged_build_edits_pkey PRIMARY KEY (account_id, build_id);
+
+
+--
 -- Name: starboard_emojis starboard_emojis_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11792,6 +11819,20 @@ CREATE INDEX search_values_text_prefix_idx ON public.search_values USING btree (
 --
 
 CREATE INDEX search_values_timestamp_idx ON public.search_values USING btree (field_name, timestamp_value) WHERE (timestamp_value IS NOT NULL);
+
+
+--
+-- Name: staged_build_edits_build_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX staged_build_edits_build_id_idx ON public.staged_build_edits USING btree (build_id);
+
+
+--
+-- Name: staged_build_edits_saved_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX staged_build_edits_saved_at_idx ON public.staged_build_edits USING btree (saved_at);
 
 
 --
@@ -14358,6 +14399,22 @@ ALTER TABLE ONLY public.search_embedding_queue
 
 ALTER TABLE ONLY public.search_values
     ADD CONSTRAINT search_values_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.search_documents(id) ON DELETE CASCADE;
+
+
+--
+-- Name: staged_build_edits staged_build_edits_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.staged_build_edits
+    ADD CONSTRAINT staged_build_edits_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: staged_build_edits staged_build_edits_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.staged_build_edits
+    ADD CONSTRAINT staged_build_edits_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

@@ -1634,7 +1634,7 @@ build-editor-category-changed = This build's kind changed. Open a new editor.
 
 build-editor-change-kind = Change kind
 
-build-editor-concurrent-change = This build changed while you were editing. Reload the latest version; your staged changes will be discarded.
+build-editor-concurrent-change = This build changed while you were editing. Reload the latest version. Your changes stay, except to fields that someone else changed.
 
 build-editor-discard = Discard changes
 
@@ -1646,9 +1646,17 @@ build-editor-edit-tags = Edit tags
 
 build-editor-expired = This editor expired. Unsaved changes were discarded.
 
+build-editor-expired-kept = This editor expired. Your unsaved changes are kept for a week, and come back when you edit this build again.
+
+build-editor-expired-unchanged = This editor expired.
+
 build-editor-open-new-editor = Open new editor
 
-build-editor-reloaded-discarded-changes = Fresh editor loaded. Unsaved changes from the previous editor were discarded.
+build-editor-restore-failed = Your unsaved changes no longer fit this build, so they were dropped.
+
+build-editor-restored = Your unsaved changes are back. Review them to save.
+
+build-editor-restored-some = Your unsaved changes are back, except for fields that changed since: { $names }.
 
 build-editor-review-hint = Review the changed values below.
 

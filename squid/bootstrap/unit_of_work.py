@@ -24,6 +24,7 @@ from squid.core.builds.infrastructure.moderation import PostgresModeration
 from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
 from squid.core.builds.infrastructure.restrictions import PostgresRestrictionRepository
+from squid.core.builds.infrastructure.staged_edits import PostgresStagedBuildEditRepository
 from squid.core.builds.infrastructure.tags import PostgresBuildTags
 from squid.core.cli_auth.repository import PostgresCliAuthorizationRepository
 from squid.core.collections.infrastructure.favourites import PostgresFavouriteRepository
@@ -192,6 +193,10 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def catalogue_positions(self) -> PostgresCataloguePositionRepository:
         return PostgresCataloguePositionRepository(self._active_session)
+
+    @cached_property
+    def staged_build_edits(self) -> PostgresStagedBuildEditRepository:
+        return PostgresStagedBuildEditRepository(self._active_session)
 
     @cached_property
     def saved_filters(self) -> PostgresSavedFilterRepository:

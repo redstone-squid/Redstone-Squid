@@ -31,6 +31,7 @@ ERASED_REFERENCES = (
     AccountReference("build_favourites", "account_id"),
     AccountReference("collections", "owner_account_id"),
     AccountReference("saved_filters", "account_id"),
+    AccountReference("staged_build_edits", "account_id"),
     AccountReference("account_profiles", "account_id"),
     AccountReference("account_identities", "account_id"),
     AccountReference("account_merge_tickets", "account_id"),

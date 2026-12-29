@@ -65,6 +65,7 @@ from squid.core.builds.application.locks import BuildLockService, BuildLockTrack
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import BuildChoiceCache
 from squid.core.builds.application.restrictions import RestrictionDefinition
+from squid.core.builds.application.staged_edits import StagedBuildEdits
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.infrastructure.embeddings import OpenAIEmbeddingModel
@@ -969,6 +970,7 @@ def create_bot_applications(
             favourites=FavouriteService(services.uow_factory, services.build_queries, actor=context.effective),
             saved_filters=SavedFilterService(services.uow_factory, actor=context.effective),
             catalogue_positions=CataloguePositions(services.uow_factory),
+            staged_build_edits=StagedBuildEdits(services.uow_factory, actor=context.effective),
             collections=CollectionService(services.uow_factory, actor=context.effective),
             record_previews=services.records.previews,
             impersonation=services.impersonation,

@@ -2,8 +2,8 @@
 
 It edits a build through the same form, sections, and pickers as a submission draft (see
 `squid.bot.submission.ui.sections`), using the edit view of the build form
-(`squid.core.builds.form.build_edit_manifest`). Unlike a draft, nothing is saved
-until the user asks:
+(`squid.core.builds.form.build_edit_manifest`). Unlike a draft, the build
+changes only when the user asks:
 
 1. Opening the editor turns the build into form answers (`BuildAnswers.of`).
 2. Edits change those answers in a `BuildEditWorkspace`; Undo and Redo step through them.
@@ -11,6 +11,9 @@ until the user asks:
    changed fields (`BuildAnswers.edited`) through the versioned build edit, which checks the
    revision the editor loaded so a concurrent change is reported instead of overwritten.
    A save is final for this editor: Undo and Redo start over from the saved build.
+
+Unsaved changes are stored for a week (`StagedEditKeeper`), and opening an editor for the same
+build brings them back. A field that someone else changed meanwhile keeps their value.
 
 Restriction and pattern names that match no catalogue entry cannot be shown in a picker. The
 editor lists them under their section and lets the user remove them; new names go through tag
@@ -33,11 +36,13 @@ from squid.bot.submission.ui.editor import BuildEditorScreen
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.submission.ui.live_card import LiveCard
 from squid.bot.submission.ui.sections import EditorSection, SectionAnswers, editor_sections, problem_text
+from squid.bot.submission.ui.staged_edits import StagedEditKeeper
 from squid.bot.ui import tr
 from squid.core.actors import Actor
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT
+from squid.core.builds.application.staged_edits import StagedAnswer, StagedAnswers, StagedBuildEdits
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.edit_policy import BuildEditDecision, decide_build_edit
@@ -45,7 +50,7 @@ from squid.core.builds.errors import BuildEditValidationError, InvalidBuildError
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
-from squid.core.errors import JSONValue
+from squid.core.errors import JSONValue, ValidationError
 from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.records.domain.models import BuildKind
 from squid.core.submissions.application.build_target import ResolvedTags
@@ -220,6 +225,49 @@ class BuildEditWorkspace(ui.Reactive):
         self._replace_answers({**self.staged, **values})
         return None
 
+    @ui.computed
+    def unsaved(self) -> StagedAnswers:
+        """Every staged answer that differs from the saved one, for `restore`."""
+        saved, staged = self.saved.answers, self.staged
+        return {
+            key: StagedAnswer(saved.get(key), staged.get(key))
+            for key in sorted(saved.keys() | staged.keys())
+            if saved.get(key) != staged.get(key)
+        }
+
+    def restore(self, unsaved: StagedAnswers) -> TextLike | None:
+        """Stage changes made in an earlier editor, outside history, and describe what came back.
+
+        Fields whose saved answer changed since, or that this editor can't change, are left alone.
+        """
+        if not unsaved:
+            return None
+        available = {field.id: field.label for field in self.manifest.fields_for(self.category)}
+        if not self.may_edit_credits:
+            available.pop("credits", None)
+        kept = {
+            key: answer.after
+            for key, answer in unsaved.items()
+            if key in available and self.saved.answers.get(key) == answer.before
+        }
+        previous = self.staged
+        try:
+            restored = bool(kept) and self.prefill(kept) is None and bool(self.changes())
+        except ValidationError:  # A chosen catalogue option is gone.
+            restored = False
+        if not restored:
+            self._replace_answers(previous)
+            return tr(
+                t"build-editor-restore-failed = Your unsaved changes no longer fit this build, so they were dropped."
+            )
+        if dropped := [available.get(key, key) for key in unsaved if key not in kept]:
+            names = Text.join(", ", dropped)
+            return tr(
+                t"build-editor-restored-some = Your unsaved changes are back, except for fields "
+                t"that changed since: {names}."
+            )
+        return tr(t"build-editor-restored = Your unsaved changes are back. Review them to save.")
+
     def _problem(self, values: Mapping[str, JSONValue]) -> TextLike | None:
         """Describe issues the candidate adds or changes relative to the saved build."""
         errors = self.manifest.validate_transition(
@@ -260,8 +308,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
 
     The loaded build follows its topic so the card preview stays current, while staged answers
     keep the revision they were loaded at. Saving checks current authority and that revision; on
-    a conflict the user can reload, which discards staged answers. The editor stays open after a
-    save for further edits. It never closes itself; Discord's Dismiss or the timeout does.
+    a conflict the user can reload, which keeps their changes to fields nobody else changed. The
+    editor stays open after a save for further edits. It never closes itself; Discord's Dismiss
+    or the timeout does.
     """
 
     policy = ResponseSpec(timeout=900, live_updates=True, session=SessionSpec("build-edit"), max_messages=2)
@@ -275,6 +324,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     """The vote deciding the last save, when it needed review instead of applying at once."""
     conflict: bool = ui.state(False)
     """The build changed after the staged answers were loaded, so they cannot be saved."""
+    restored: TextLike | None = ui.state(None)
+    """What came back from an earlier editor; shown until the next staged change."""
+    _restored_revision: int = ui.state(0)
 
     def __init__(
         self,
@@ -287,7 +339,8 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         render_build: CardRenderer,
         refresh_posts: Callable[[int], Awaitable[None]],
         changes: Topic | None = None,
-        recovered: bool = False,
+        unsaved: StagedAnswers | None = None,
+        staged_edits: StagedBuildEdits | None = None,
         session_id: UUID | None = None,
         can_reclassify: bool = False,
     ) -> None:
@@ -304,7 +357,13 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self.controller = EditController(client, actor, self._refresh_saved)
         self._render_build = render_build
         self._refresh_posts = refresh_posts
-        self._recovered = recovered
+        self.restored = workspace.restore(unsaved or {})
+        self._restored_revision = workspace.revision
+        self._keeper = (
+            None
+            if staged_edits is None
+            else self.own(StagedEditKeeper(workspace, staged_edits, self._build_id, unsaved or {}))
+        )
         self.session_id = session_id
         self._can_reclassify = can_reclassify
         self.card = LiveCard(self._draw_card)
@@ -337,29 +396,19 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self.expired:
-            return self._restart(tr(t"build-editor-expired = This editor expired. Unsaved changes were discarded."))
+            return self._restart(self._expired_text())
         if self.projection.latest_ready is None and self._seed is None:
             return self._restart(tr(t"search-build-load-failed = Could not load this build."))
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)
         nodes: list[Any] = []
-        if self._recovered:
-            nodes.append(
-                ui.status(
-                    tr(
-                        t"build-editor-reloaded-discarded-changes = Fresh "
-                        t"editor loaded. Unsaved changes from the previous editor were discarded."
-                    ),
-                    tone=ui.Tone.WARNING,
-                )
-            )
         has_changes = bool(ws.changes())
         if self.conflict:
             description: TextLike = tr(
                 t"build-editor-concurrent-change = This build "
-                t"changed while you were editing. Reload the latest version; your staged changes will "
-                t"be discarded."
+                t"changed while you were editing. Reload the latest version. Your changes stay, except to "
+                t"fields that someone else changed."
             )
         elif ws.notice:
             description = ws.notice
@@ -371,6 +420,8 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             description = tr(t"build-edit-review-queued = Submitted for review as vote #{vote_id}.")
         elif self.saved and not has_changes:
             description = tr(t"build-editor-saved = Changes saved.")
+        elif self.restored is not None and ws.revision == self._restored_revision:
+            description = self.restored
         else:
             description = tr(t"build-editor-staging-hint = Changes appear on the card above. Review them to save.")
         children: list[Any] = [
@@ -430,6 +481,16 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             return ui.Tone.SUCCESS
         return ui.Tone.NEUTRAL
 
+    def _expired_text(self) -> TextLike:
+        if not self.workspace.unsaved:
+            return tr(t"build-editor-expired-unchanged = This editor expired.")
+        if self._keeper is not None and self._keeper.up_to_date:
+            return tr(
+                t"build-editor-expired-kept = This editor expired. Your unsaved changes are kept for a week, "
+                t"and come back when you edit this build again."
+            )
+        return tr(t"build-editor-expired = This editor expired. Unsaved changes were discarded.")
+
     def _restart(self, reason: TextLike) -> tuple[ScreenNode, ...]:
         # Route registration imports the editor through opening.py, so resolve the route here.
         from squid.bot.submission.ui import controls as build_controls
@@ -439,7 +500,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ui.actions(
                 ui.action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
-                    build_controls.recover_build_editor.bind(build_id=self._build_id, session=self.session_id),
+                    build_controls.edit_build.bind(build_id=self._build_id, session=self.session_id),
                     key="restart",
                     in_place=True,
                 ),
@@ -633,7 +694,10 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             return
         await event.acknowledge()
         self.controller.forget({EditTarget.build(self._build_id).identity})
+        unsaved = self.workspace.unsaved
         await self.controller.refresh()
+        self.restored = self.workspace.restore(unsaved)
+        self._restored_revision = self.workspace.revision
 
     async def _may_event(self, event: ui.interactions.ActionResponder) -> bool:
         if self.build.category.value.lower() != self.workspace.category:

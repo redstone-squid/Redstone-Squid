@@ -23,7 +23,6 @@ async def prepare_build_editor(
     request: Request[Any, RedstoneSquid],
     build: Build,
     *,
-    recovered: bool = False,
     session: UUID | None = None,
 ) -> BuildEditScreen:
     """Construct an editor and its callbacks without presenting or authorizing it yet.
@@ -83,6 +82,9 @@ async def prepare_build_editor(
         load_options=load_options,
         is_moderator=is_moderator,
     )
+    # Staff debugging someone's account shouldn't leave changes in it.
+    keeps_edits = session is None and opener_actor.linked_account_id is not None and scope is not EditAccess.NONE
+    staged_edits = opener.staged_build_edits if keeps_edits else None
     prepared = BuildEditScreen(
         build,
         client,
@@ -92,7 +94,8 @@ async def prepare_build_editor(
         render_build=render_build,
         refresh_posts=refresh_posts,
         changes=client.topic_bus.topic("build", str(build.id)),
-        recovered=recovered,
+        unsaved=None if staged_edits is None else await staged_edits.get(build.id),
+        staged_edits=staged_edits,
         session_id=session,
         can_reclassify=BUILD_SUBMISSION_RECLASSIFY.name in allowed,
     )
@@ -125,13 +128,12 @@ async def open_build_editor(
     request: Request[Any, RedstoneSquid],
     build: Build,
     *,
-    recovered: bool = False,
     session: UUID | None = None,
 ) -> BuildEditScreen | None:
     """Prepare and show a build editor in one call."""
     return await show_build_editor(
         request,
-        await prepare_build_editor(request, build, recovered=recovered, session=session),
+        await prepare_build_editor(request, build, session=session),
     )
 
 

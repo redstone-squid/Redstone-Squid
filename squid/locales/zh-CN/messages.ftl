@@ -897,13 +897,21 @@ build-edit-volume = { $value }区块
 build-edit-vote-title = 拟议编辑
 build-editor-build-deleted = 这种作品已经不复存在。
 build-editor-category-changed = 这个作品的种类改变了，打开一个新的编辑器。
-build-editor-concurrent-change = 此构建在您编辑时已更改。 重新装入最新版本;您已设置的更改将被丢弃。
+build-editor-concurrent-change = 您编辑期间此构建已被更改。请重新装入最新版本。除他人已更改的字段外，您的更改都会保留。
 build-editor-edit-access-required = 只有作品的提交者或受信任的工作人员才能编辑它。
 build-editor-edit-access-required-views = 只有作品的提交者或受信任的工作人员才能编辑它。
 build-editor-edit-tags = 编辑标签
 build-editor-expired = 此编辑器已过期。未保存的更改已被丢弃。
 build-editor-open-new-editor = 打开新编辑器
-build-editor-reloaded-discarded-changes = 已装入新编辑器。 丢弃了上一个编辑器的未保存的更改。
+build-editor-expired-kept = 此编辑器已过期。未保存的更改会保留一周，再次编辑此构建时即可恢复。
+
+build-editor-expired-unchanged = 此编辑器已过期。
+
+build-editor-restore-failed = 未保存的更改已不再适用于此构建，因此已被丢弃。
+
+build-editor-restored = 已恢复未保存的更改。检查后即可保存。
+
+build-editor-restored-some = 已恢复未保存的更改，但以下字段在此期间已被更改，未予恢复：{ $names }。
 build-editor-review-hint = 审查以下变动的数值。
 build-editor-staging-hint = 修改会显示在上方的卡片上。审查后即可保存。
 build-editor-stale-form = 这些答案在窗体打开时有所改变，再次打开。

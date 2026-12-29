@@ -31,7 +31,7 @@ from squid.bot.submission.ui.attachment_review import (
     warn_if_attachment_archive_unavailable,
 )
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
-from squid.bot.submission.ui.controls import edit_build, recover_build_editor, reopen_revision
+from squid.bot.submission.ui.controls import edit_build, reopen_revision
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.submission.ui.impact import review_impact
 from squid.bot.submission.ui.inference import reopen_inference
@@ -479,7 +479,6 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         review_attachments,
         preview_build_source,
         edit_build,
-        recover_build_editor,
         reopen_revision,
         DraftEditorScreen.open,
         reopen_inference,
