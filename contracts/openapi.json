@@ -75848,16 +75848,13 @@
             "default": false
           },
           "orientation": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "enum": [
               "Door",
               "Skydoor",
-              "Trapdoor",
-              null
-            ]
+              "Trapdoor"
+            ],
+            "default": "Door"
           },
           "parameterization": {
             "oneOf": [
@@ -75964,13 +75961,10 @@
             ]
           },
           "orientation": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "Door",
+              "Skydoor"
             ]
           },
           "patterns": {
@@ -77091,16 +77085,13 @@
             "default": false
           },
           "orientation": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "enum": [
               "Door",
               "Skydoor",
-              "Trapdoor",
-              null
-            ]
+              "Trapdoor"
+            ],
+            "default": "Door"
           },
           "parameterization": {
             "oneOf": [

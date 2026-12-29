@@ -1653,7 +1653,7 @@ export type DoorChanges = {
     visible_closing_time_approximate?: boolean;
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
     parameterization?: DoorParameterization | null;
     tile?: DoorMeasurements | null;
 };
@@ -1673,7 +1673,7 @@ export type DoorDetails = {
     closing_reset_time_approximate?: boolean;
     category?: 'Door';
     form: FixedForm | ExpandableForm | TileableForm;
-    orientation: string | null;
+    orientation: 'Door' | 'Skydoor';
     patterns: Array<string>;
 };
 
@@ -1950,7 +1950,7 @@ export type DoorSpec = {
     visible_closing_time_approximate?: boolean;
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
-    orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
+    orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
     parameterization?: DoorParameterization | null;
     tile?: DoorMeasurements | null;
 };
