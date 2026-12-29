@@ -194,6 +194,11 @@ SECTIONS = (
         "SELECT id, schema_id, schema_revision, category, status, answers, created_at, updated_at FROM submission_drafts WHERE owner_account_id = :account ORDER BY id",
     ),
     Section(
+        "unsaved_build_edits",
+        {"build_id": "id", "answers": "json", "saved_at": "timestamp"},
+        "SELECT build_id, answers, saved_at FROM staged_build_edits WHERE account_id = :account ORDER BY build_id",
+    ),
+    Section(
         "draft_media",
         {"draft_id": "id", "upload_id": "id", "discarded": "boolean"},
         "SELECT m.draft_id, m.upload_id, m.discarded FROM media_draft_references m JOIN submission_drafts d ON d.id = m.draft_id WHERE d.owner_account_id = :account ORDER BY m.draft_id,m.upload_id",
@@ -287,11 +292,12 @@ SECTIONS = (
             "kind": "string",
             "creator_id": "id?",
             "record_id": "id?",
+            "record_scope": "string?",
             "filter": "json?",
             "search_query": "string?",
             "enabled": "boolean",
         },
-        "SELECT id, kind, creator_id, record_id, filter, search_query, enabled FROM notification_subscriptions "
+        "SELECT id, kind, creator_id, record_id, record_scope, filter, search_query, enabled FROM notification_subscriptions "
         "WHERE account_id = :account ORDER BY id",
     ),
     Section(
