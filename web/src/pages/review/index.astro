@@ -37,6 +37,7 @@ const { tab, listing } = page;
 const tabs: Record<ReviewTab, { label: () => string; description?: () => string }> = {
   issues: { label: m.reviewTabIssues },
   builds: { label: m.reviewTabBuilds },
+  submissions: { label: m.reviewTabSubmissions, description: m.reviewSubmissionsDescription },
   cases: { label: m.reviewTabCases, description: m.reviewCasesDescription },
   attention: { label: m.reviewTabAttention, description: m.reviewAttentionDescription },
   corrections: { label: m.reviewTabCorrections, description: m.reviewCorrectionsDescription },
@@ -47,7 +48,7 @@ const tabs: Record<ReviewTab, { label: () => string; description?: () => string 
   sizes: { label: m.reviewTabSizes, description: m.reviewSizesDescription },
 };
 const groups: { heading: string; keys: ReviewTab[] }[] = [
-  { heading: m.reviewGroupSubmissions(), keys: ["builds", "cases", "attention"] },
+  { heading: m.reviewGroupSubmissions(), keys: ["builds", "submissions", "cases", "attention"] },
   {
     heading: m.reviewGroupCatalogue(),
     keys: ["reports", "issues", "corrections", "versions", "sizes"],
@@ -228,7 +229,7 @@ const title = m.submissionReviewQueue();
             />
           ) : listing.tab === "reports" ? (
             <ReportList groups={listing.items} />
-          ) : listing.tab === "cases" ? (
+          ) : listing.tab === "submissions" || listing.tab === "cases" ? (
             <CaseList items={listing.items} {label} />
           ) : listing.tab === "versions" ? (
             <VersionResultList items={listing.items} {label} />

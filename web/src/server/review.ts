@@ -52,6 +52,7 @@ type Address = { offset: number; page_size: number };
 type Items = {
   issues: CatalogueIssue;
   builds: ReviewVoteSummary;
+  submissions: ReviewItem;
   cases: ReviewItem;
   attention: DraftSummaryResponse;
   corrections: RecalculationProposalResponse;
@@ -288,6 +289,7 @@ async function loadListing(
         )),
       };
     }
+    case "submissions":
     case "cases":
     case "sizes":
     case "versions": {

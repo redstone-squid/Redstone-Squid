@@ -4,6 +4,7 @@ import { defineRoute } from "@/navigation/route";
 /** The queues `/review` can show, in the order the first with work opens. Keys match the API's review queues. */
 export const REVIEW_TABS = [
   "builds",
+  "submissions",
   "cases",
   "attention",
   "issues",
@@ -18,7 +19,8 @@ export const REVIEW_TABS = [
 export type ReviewTab = (typeof REVIEW_TABS)[number];
 
 /** Work lists whose items leave once fixed, with no decisions to look back on. */
-export const hasReviewHistory = (tab: ReviewTab) => tab !== "attention" && tab !== "sizes";
+export const hasReviewHistory = (tab: ReviewTab) =>
+  tab !== "attention" && tab !== "sizes" && tab !== "submissions";
 
 export const reviewRoute = defineRoute("/review", {
   tab: oneOf(REVIEW_TABS),

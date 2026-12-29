@@ -6,7 +6,7 @@
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
 
-  /** Cases waiting on a staff reply; each opens its submission's conversation. */
+  /** Pending submissions and cases awaiting a staff reply. */
   let { items, label }: { items: ReviewItem[]; label: string } = $props();
 </script>
 
