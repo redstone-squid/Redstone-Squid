@@ -1,6 +1,6 @@
 """Settle polls that ended while some of their votes could not be counted."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, Self, cast, override
@@ -137,7 +137,7 @@ class PollReviewScreen(Screen[None]):
             return ui.paragraph(tr(t"poll-review-empty = No polls are waiting for review."))
         return ui.stack(*self._detail(polls[0])) if len(polls) == 1 else self._browser
 
-    def _detail(self, snapshot: VoteSessionSnapshot) -> tuple[_Node, ...]:
+    def _detail(self, snapshot: VoteSessionSnapshot) -> Sequence[ui.Conditional[_Node]]:
         poll = snapshot.poll
         assert poll is not None
         locations = {card.id: card for card in snapshot.messages}
@@ -156,7 +156,7 @@ class PollReviewScreen(Screen[None]):
                 if cards
                 else tr(t"poll-review-interrupted = Counting the votes was interrupted, so some may be missing.")
             ),
-            *((ui.lines(*cards),) if cards else ()),
+            bool(cards) and ui.lines(*cards),
             poll_card(
                 poll.question,
                 poll.description,

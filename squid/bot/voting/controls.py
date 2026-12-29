@@ -59,42 +59,42 @@ def vote_controls(
     Visible polls keep reactions and skip it. *see_voters* adds a button that lists every voter,
     for a card that cannot name them all.
     """
-    controls: list[ui.semantic.Action | ui.semantic.Link] = []
-    if snapshot.is_open and snapshot.is_anonymous:
-        controls.append(
+    target = snapshot.target
+    submission_id = target.submission_id if isinstance(target, BuildVoteTarget | BuildEditVoteTarget) else None
+    controls = (
+        snapshot.is_open
+        and snapshot.is_anonymous
+        and (
             ui.action(tr(t"vote-controls-vote = Vote"), my_vote.bind(), tone=ui.Tone.INFO)
             if snapshot.multiple_choice
             else ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind())
-        )
-    if see_voters:
-        controls.append(ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id)))
-    target = snapshot.target
-    if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
-        controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
+        ),
+        see_voters and ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id)),
+        snapshot.is_open
+        and isinstance(target, BuildVoteTarget | BuildEditVoteTarget)
+        and submission_id is not None
+        and RecordImpact.review_action(target.build_id, submission=submission_id, vote=snapshot.id),
         # Everyone sees the card, so Discuss tells anyone but staff where they can write instead.
-        controls.append(
-            ui.action(
-                tr(t"vote-controls-discuss = Discuss"),
-                discuss_submission.bind(submission_id=target.submission_id),
-            )
-        )
-    if snapshot.is_open and snapshot.poll is not None:
-        controls.append(
-            ui.action(
-                tr(t"vote-controls-manage-poll = Manage poll"),
-                PollManageScreen.open.bind(poll_id=snapshot.id),
-            )
-        )
-    if poll_url is not None:
-        controls.append(ui.link(tr(t"vote-controls-website = Open on website"), poll_url))
-    if snapshot.status is VoteStatus.REVIEW:
-        controls.append(
-            ui.action(
-                tr(t"vote-controls-review-poll = Review poll"),
-                PollReviewScreen.open.bind(poll_id=snapshot.id),
-            )
-        )
-    rows = (ui.actions(*controls, overflow="menu"),) if controls else ()
+        snapshot.is_open
+        and submission_id is not None
+        and ui.action(
+            tr(t"vote-controls-discuss = Discuss"),
+            discuss_submission.bind(submission_id=submission_id),
+        ),
+        snapshot.is_open
+        and snapshot.poll is not None
+        and ui.action(
+            tr(t"vote-controls-manage-poll = Manage poll"),
+            PollManageScreen.open.bind(poll_id=snapshot.id),
+        ),
+        poll_url is not None and ui.link(tr(t"vote-controls-website = Open on website"), poll_url),
+        snapshot.status is VoteStatus.REVIEW
+        and ui.action(
+            tr(t"vote-controls-review-poll = Review poll"),
+            PollReviewScreen.open.bind(poll_id=snapshot.id),
+        ),
+    )
+    rows = (ui.actions(*controls, overflow="menu"),) if any(controls) else ()
     if snapshot.is_open and not snapshot.uses_reactions and not snapshot.multiple_choice:
         choices = (
             ui.action(
@@ -216,7 +216,7 @@ def _ballot_view(
             tr(t"vote-mine-choices = You voted {choices}.") if ballot else tr(t"vote-mine-none = You haven't voted.")
         ),
         change,
-        *((ui.actions(withdraw, overflow="menu"),) if ballot else ()),
+        bool(ballot) and ui.actions(withdraw, overflow="menu"),
     )
 
 

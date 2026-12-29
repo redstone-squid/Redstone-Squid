@@ -266,33 +266,28 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         snapshot = await application.votes.get_session_for_message(message.id)
         if snapshot is None or snapshot.poll is None or not isinstance(request.user, discord.Member):
             return ()
-        actions: list[MessageAction] = []
-        if snapshot.names_voters and snapshot.selections:
-            actions.append(
-                ui.action(
-                    SEE_VOTERS,
-                    PollVotersScreen.open.bind(poll_id=snapshot.id),
-                )
-            )
         account_id = await self.bot.account_ids.resolve(lambda: application.accounts, request.user.id)
         actor = await resolve_actor(self.bot, request.user, account_id=account_id)
-        if snapshot.is_open and snapshot.can_close(actor) is None:
-            actions.append(
-                ui.action(
-                    tr(t"vote-controls-manage-poll = Manage poll"),
-                    PollManageScreen.open.bind(poll_id=snapshot.id),
-                    in_place=True,
-                )
-            )
-        elif snapshot.status is VoteStatus.REVIEW and snapshot.can_review_poll(actor, recount_only=True):
-            actions.append(
-                ui.action(
-                    tr(t"vote-controls-review-poll = Review poll"),
-                    PollReviewScreen.open.bind(poll_id=snapshot.id),
-                    in_place=True,
-                )
-            )
-        return actions
+        actions = (
+            snapshot.names_voters
+            and bool(snapshot.selections)
+            and ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id)),
+            snapshot.is_open
+            and snapshot.can_close(actor) is None
+            and ui.action(
+                tr(t"vote-controls-manage-poll = Manage poll"),
+                PollManageScreen.open.bind(poll_id=snapshot.id),
+                in_place=True,
+            ),
+            snapshot.status is VoteStatus.REVIEW
+            and snapshot.can_review_poll(actor, recount_only=True)
+            and ui.action(
+                tr(t"vote-controls-review-poll = Review poll"),
+                PollReviewScreen.open.bind(poll_id=snapshot.id),
+                in_place=True,
+            ),
+        )
+        return [action for action in actions if action]
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

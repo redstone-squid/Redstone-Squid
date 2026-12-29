@@ -5,6 +5,7 @@ import json
 from collections.abc import Mapping, Sequence
 
 from pydantic import TypeAdapter
+from whenever import Instant
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
@@ -288,7 +289,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
 
 def _poll_body(
     snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int], listed: ui.Ref
-) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
+) -> Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]:
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
     assert poll is not None
@@ -324,19 +325,21 @@ def _poll_body(
                 return [poll_choices(choices, ref=listed), *closing]
             return [*poll_tally(snapshot, discord_ids, ref=listed), *closing]
         case VoteStatus.CLOSED:
-            nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+            return [
                 ui.paragraph(_poll_outcome(snapshot)),
                 *poll_tally(snapshot, discord_ids, ref=listed),
+                poll.voting_ended_at is not None and ui.note(_closing_time(poll.voting_ended_at, poll.deadline)),
             ]
-            if poll.voting_ended_at is not None:
-                ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-                closed = tr(t"vote-card-poll-ended = Closed {ended}.")
-                # A poll that closed well after its deadline, such as after a review, says when it was due.
-                if (poll.voting_ended_at - poll.deadline).total("minutes") >= 15:
-                    due = ui.timestamp(poll.deadline.to_stdlib())
-                    closed = tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
-                nodes.append(ui.note(closed))
-            return nodes
+
+
+def _closing_time(ended_at: Instant, deadline: Instant) -> Text:
+    """When a poll closed. One that closed well after its deadline, such as after a review, says when it was due."""
+    ended = ui.timestamp(ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
+    closed = tr(t"vote-card-poll-ended = Closed {ended}.")
+    if (ended_at - deadline).total("minutes") < 15:
+        return closed
+    due = ui.timestamp(deadline.to_stdlib())
+    return tr(t"vote-card-poll-due = {closed} Scheduled for {due}.")
 
 
 def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:

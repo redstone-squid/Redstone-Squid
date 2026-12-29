@@ -34,7 +34,7 @@ def poll_card(
     description: str,
     author_discord_id: int | None,
     edited: ui.LayoutNode[ComponentsV2Target, Request] | None,
-    *body: ui.LayoutNode[ComponentsV2Target, Request] | None,
+    *body: ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]],
 ) -> ui.semantic.Section[ComponentsV2Target, Request]:
     """Frame a poll's wording, its author if they have a Discord identity, and the parts that apply to it."""
     author = None if author_discord_id is None else ui.mention(author_discord_id)

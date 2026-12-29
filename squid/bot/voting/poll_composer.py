@@ -378,7 +378,7 @@ class PollComposer(Screen[None]):
         )
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self.posted:
             return (self.posted_notice(),)
         if self.discarded:
@@ -414,16 +414,16 @@ class PollComposer(Screen[None]):
         discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard)
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
-            *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
-            *((ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),) if self.shortened else ()),
+            self.problem is not None and ui.status(self.problem, tone=ui.Tone.DANGER),
+            self.shortened and ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),
             *(self._preview() if started else ()),
             *(self._winners() if started else ()),
-            *((scope,) if started and self._allow_network else ()),
+            started and self._allow_network and scope,
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
-                *((multiple,) if started else ()),
-                *((weights,) if started and self.draft.scope is PollScope.GUILD else ()),
+                started and multiple,
+                started and self.draft.scope is PollScope.GUILD and weights,
                 discard,
             ),
         )
@@ -444,30 +444,31 @@ class PollComposer(Screen[None]):
             ),
         )
 
-    def _preview(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+    def _preview(self) -> Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]:
         draft = self.draft
-        body: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
-        if self.duration_seconds is not None:
-            body.append(poll_deadline(Instant.now().add(seconds=self.duration_seconds)))
-        body.append(
-            voting_instructions(
-                draft.visibility, multiple_choice=draft.multiple_choice, winner_count=draft.winner_count
-            )
+        rows = self.menu.rows() if self.menu is not None else None
+        return (
+            poll_card(
+                draft.question,
+                draft.description,
+                self._author_discord_id,
+                None,
+                rows is not None
+                and poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows),
+                self.duration_seconds is not None and poll_deadline(Instant.now().add(seconds=self.duration_seconds)),
+                voting_instructions(
+                    draft.visibility, multiple_choice=draft.multiple_choice, winner_count=draft.winner_count
+                ),
+                draft.scope is PollScope.GUILD and poll_weights(draft.role_weights),
+            ),
+            draft.scope is PollScope.NETWORK
+            and ui.note(tr(t"poll-compose-network = This also posts in every server's vote channel.")),
+            ui.note(
+                tr(
+                    t"poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices."
+                )
+            ),
         )
-        if self.menu is not None:
-            rows = self.menu.rows()
-            body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
-        if draft.scope is PollScope.GUILD and (weights := poll_weights(draft.role_weights)) is not None:
-            body.append(weights)
-        notes = [
-            tr(
-                t"poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices."
-            )
-        ]
-        if draft.scope is PollScope.NETWORK:
-            notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
-        card = poll_card(draft.question, draft.description, self._author_discord_id, None, *body)
-        return (card, *map(ui.note, notes))
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
         values = event.values
