@@ -354,6 +354,8 @@ def _list_offers[RenderTargetT](
         payload,
         fragments=fragments,
         region=None if value.flows else contract,
+        # Like a field, a list with fallbacks yields according to their importance.
+        preference_priority=max((item.importance for item in value.items if item.fallbacks), default=None),
     )
     # Like field fallbacks, item fallbacks need no permission: the author wrote them.
     stepped = [complete]

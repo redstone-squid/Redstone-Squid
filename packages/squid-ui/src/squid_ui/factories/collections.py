@@ -96,11 +96,13 @@ def bullets(
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     split_footer: Callable[[int, int], TextLike] | None = None,
     flows: bool = False,
+    markers: bool = True,
 ) -> List:
     """Show a bullet list, or set ``ordered=True`` for numbered steps.
 
     ``page`` is where it opens; with ``on_change`` the application keeps the page.
     With ``flows=True`` the list has no pager and continues in the enclosing region instead.
+    ``markers=False`` leaves out the bullets, for lines that need `bullet` fallbacks.
     """
     collected = _collect(entries, (ListItem, str, Text, Template))
     return List(
@@ -112,6 +114,7 @@ def bullets(
         group_size=group_size,
         split_footer=split_footer,
         flows=flows,
+        markers=markers,
         # A maximum page size does not apply to lists with fixed groups or no pager.
         unset=frozenset({"page_size"} if page_size is UNSET and group_size is None and not flows else ()),
     )
