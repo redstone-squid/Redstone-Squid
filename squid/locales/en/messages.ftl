@@ -684,25 +684,17 @@ accounts-verification-code-invalid = The verification code is invalid or expired
 
 add-no-target = Nothing open in this channel takes additions. Open a draft or build editor first.
 
+admin-archive-bad-link = Give a link to a message in this server.
+
 admin-archive-delete-hint = If you are the author, you may delete this message by reacting with ❌.
+
+admin-archive-done = Message archived.
+
+admin-archive-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: { $url }
 
 admin-archive-see-file = See message.txt
 
-admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
-
-admin-paste-empty = Select a message with Apps → Squid actions → Archive Message first.
-
-admin-paste-in-server = Use { $paste } in a server channel.
-
-admin-paste-original-remains = The message was copied, but I could not delete the original. Delete it yourself to finish the move: { $url }
-
-admin-paste-same-channel = Run { $paste } in a different channel to move this message.
-
-admin-paste-source-deleted = The selected message has been deleted.
-
-admin-paste-source-hidden = You no longer have access to the source message.
-
-admin-paste-source-unavailable = The source channel is unavailable.
+admin-archive-unreadable = You or I cannot read that message.
 
 admin-sync-needs-server = `{ $spec }` changes one server's commands. Run it in that server.
 
@@ -2138,7 +2130,17 @@ command-add-value-help = What to add. Pick a suggestion or type a name.
 
 command-add-value-name = value
 
-command-archive-message-name = Archive Message
+command-archive-delete-original-help = Delete the original after copying it (default: True)
+
+command-archive-delete-original-name = delete_original
+
+command-archive-help = Move a message into this channel
+
+command-archive-message-option-help = Link to the message to archive
+
+command-archive-message-option-name = message
+
+command-archive-name = archive
 
 command-bug-help = Report a bug with the bot. Your message will be public.
 
@@ -2289,10 +2291,6 @@ command-open-address-name = address
 command-open-help = Open a screen, such as your drafts or a build by name.
 
 command-open-name = open
-
-command-paste-help = Move your selected archive message into this channel
-
-command-paste-name = paste
 
 command-poll-help = Create a poll.
 

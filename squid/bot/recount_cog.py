@@ -10,7 +10,6 @@ closes) and this command is limited in two ways:
 - Each guild may start one recount every `GUILD_COOLDOWN_SECONDS`.
 """
 
-import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -24,6 +23,7 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
 from squid.bot.message_actions import MessageAction
+from squid.bot.message_link import MessageLink
 from squid.bot.recount.spec import extension
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.starboard.mirrors import mirrored_origin
@@ -46,10 +46,6 @@ if TYPE_CHECKING:
 
 GUILD_COOLDOWN_SECONDS = 30.0
 """How long a guild waits after starting a recount before it may start another."""
-
-_MESSAGE_LINK = re.compile(
-    r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/channels/(?P<guild>\d+)/(?P<channel>\d+)/(?P<message>\d+)"
-)
 
 
 class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
@@ -123,10 +119,10 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         Anyone may recount a vote card. A starboard recount calls `authorize_starboard`
         first, which raises if the requester may not recount starboards.
         """
-        match = _MESSAGE_LINK.fullmatch(link.strip())
-        if match is None or int(match["guild"]) != guild_id:
+        target = MessageLink.from_url(link)
+        if target is None or target.guild_id != guild_id:
             return tr(t"bot-recount-give-a-link-to-a-message-in = Give a link to a message in this server.")
-        channel_id, message_id = int(match["channel"]), int(match["message"])
+        channel_id, message_id = target.channel_id, target.message_id
 
         linked = await self.bot.get_or_fetch_message(channel_id, message_id)
         if linked is None or linked.guild is None or linked.guild.id != guild_id:

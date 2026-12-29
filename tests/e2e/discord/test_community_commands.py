@@ -14,7 +14,6 @@ from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.services import bot_application
 
 ADMIN = "squid.bot.admin_cog"
-MESSAGE_ACTIONS = "squid.bot.message_actions"
 
 
 def community_moderator(env: simcord.Env, accounts: FakeAccountRepository) -> simcord.MemberActor:
@@ -26,7 +25,7 @@ def community_moderator(env: simcord.Env, accounts: FakeAccountRepository) -> si
     return moderator
 
 
-async def test_archive_then_paste_moves_the_selected_message_with_its_attachment(
+async def test_archive_moves_the_linked_message_with_its_attachment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     accounts = FakeAccountRepository()
@@ -34,7 +33,7 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE),
     )
-    async with command_environment(ADMIN, MESSAGE_ACTIONS, application=application) as (bot, env):
+    async with command_environment(ADMIN, application=application) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         source = env.guild.create_text_channel("source")
         destination = env.guild.create_text_channel("archive")
@@ -42,30 +41,22 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
         builder = env.guild.add_member(env.create_user("builder"))
         message = await builder.send(source, "The original design", attachments=[("notes.txt", b"repeater notes")])
 
-        actions = await moderator.context_menu(source, "Squid actions", message)
-        assert actions.response is not None
-        selected = await moderator.click(actions.response.message, label="Archive Message")
-        assert selected.response is not None
-        assert selected.response.ephemeral
-        assert any("Run </paste:" in text for text in displayed_text(selected.response.message))
-        assert message.id in [item.id for item in source.history()]
-
-        pasted = await moderator.slash(destination, "paste")
-        assert pasted.response is not None
-        copy = pasted.response.message
-        assert not copy.flags.ephemeral
+        archived = await moderator.slash(destination, "archive", message=message.jump_url)
+        assert archived.response is not None
+        assert archived.response.ephemeral
+        (copy,) = destination.history()
         assert "The original design" in copy.content
         (attachment,) = copy.attachments
         assert await attachment.read() == b"repeater notes"
         assert message.id not in [item.id for item in source.history()]
 
 
-async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
+async def test_archive_refuses_a_message_the_moderator_cannot_read() -> None:
     accounts = FakeAccountRepository()
     application = bot_application(
         accounts=InMemoryAccountService(accounts), permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE)
     )
-    async with command_environment(ADMIN, MESSAGE_ACTIONS, application=application) as (_, env):
+    async with command_environment(ADMIN, application=application) as (_, env):
         guild = env.guild
         moderator_role = guild.create_role(
             "Moderators", permissions=discord.Permissions(manage_guild=True, manage_messages=True)
@@ -80,22 +71,12 @@ async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
         )
         destination = guild.create_text_channel("archive")
         user = env.create_user("moderator")
-        moderator = guild.add_member(user, roles=[moderator_role, reader_role])
+        moderator = guild.add_member(user, roles=[moderator_role])
         accounts.seed_account(user.id, account_id=17, consent=PrivacyNoticeReceipt.grant_current())
         builder = guild.add_member(env.create_user("builder"), roles=[reader_role])
         original = await builder.send(source, "The original design")
-        actions = await moderator.context_menu(source, "Squid actions", original)
-        assert actions.response is not None
-        selected = await moderator.click(actions.response.message, label="Archive Message")
-        assert selected.response is not None
-        assert any("Run </paste:" in line for line in displayed_text(selected.response.message))
 
-        guild.remove_member(user)
-        moderator = guild.add_member(user, roles=[moderator_role])
-        denied = await moderator.slash(destination, "paste")
+        denied = await moderator.slash(destination, "archive", message=original.jump_url)
         assert denied.response is not None
-        assert any(
-            "You no longer have access to the source message" in line
-            for line in displayed_text(denied.response.message)
-        )
+        assert any("cannot read that message" in line for line in displayed_text(denied.response.message))
         assert original.id in [item.id for item in source.history()]

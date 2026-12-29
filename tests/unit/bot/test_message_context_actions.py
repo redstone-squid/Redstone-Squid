@@ -25,11 +25,11 @@ async def test_archive_includes_reactions_and_sticker_links_in_the_copy() -> Non
         attachments=(),
         stickers=(SimpleNamespace(url="https://cdn.discordapp.com/stickers/123.png"),),
     )
-    interaction = Mock(spec=discord.Interaction)
-    interaction.edit_original_response = AsyncCallRecorder()
-    await Admin._copy_message(cast(discord.Message, message), interaction)
+    destination = Mock(spec=discord.abc.Messageable)
+    destination.send = AsyncCallRecorder()
+    await Admin._copy_message(cast(discord.Message, message), destination)
 
-    call = interaction.edit_original_response.await_args
+    call = destination.send.await_args
     assert call is not None
     assert "⭐:3 🔥:2" in call.kwargs["content"]
     assert "A useful old message" in call.kwargs["content"]

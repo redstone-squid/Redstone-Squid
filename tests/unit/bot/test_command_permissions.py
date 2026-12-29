@@ -39,7 +39,7 @@ PICKER_VISIBILITY: dict[str, frozenset[str]] = {
     "errors": frozenset({"manage_guild"}),
     "connection": frozenset({"manage_guild"}),
     "access": frozenset({"manage_guild"}),
-    "paste": frozenset({"manage_messages"}),
+    "archive": frozenset({"manage_messages"}),
     "redstoner": frozenset({"manage_roles"}),
     "server-settings": frozenset({"manage_guild"}),
     "starboard": frozenset({"manage_guild"}),
