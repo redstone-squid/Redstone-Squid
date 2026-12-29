@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
+from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.export import AccountExports
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.models.sessions import WebSession
 from squid.core.builds.application.queries import BuildListSort
@@ -42,6 +43,7 @@ from squid.core.records.application.read_models import ALL_RECORDS, RecordListSo
 from squid.core.reports.domain import ReportKind
 from squid.core.reports.models import CatalogueReport
 from squid.core.search.domain import SearchRequest, SearchScope
+from squid.core.settings.models import DiscordLocalePreference
 from squid.core.submissions.models.entities import SubmissionDraft, SubmissionDraftChange, SubmissionDraftEditor
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.voting.domain.models import (
@@ -77,6 +79,8 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         submission = await session.scalar(select(BuildSubmission).where(BuildSubmission.build_id == first.build_id))
         assert submission is not None
         submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
+        session.add(AccountIdentity(account_id=owner, provider=IdentityProvider.DISCORD, subject="1001"))
+        session.add_all(DiscordLocalePreference(discord_id=id_, locale="zh-CN") for id_ in (1001, 9999))
         now = Instant.now()
         source_id = uuid4()
         draft = SubmissionDraft(
@@ -238,6 +242,7 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     (notification,) = owner_json["notifications"]
     assert notification["payload"] == {"draft_id": draft_id}
     assert notification["read_at"]
+    assert owner_json["discord_language_preferences"] == [{"discord_id": "1001", "locale": "zh-CN"}]
     (browser_session,) = owner_json["browser_sessions"]
     assert browser_session["user_agent"] == "Test browser"
     assert "token_hash" not in browser_session

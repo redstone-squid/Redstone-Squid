@@ -130,6 +130,12 @@ SECTIONS = (
         "SELECT id, provider, subject, display_name, username, verified_at, is_public FROM account_identities WHERE account_id = :account ORDER BY id",
     ),
     Section(
+        "discord_language_preferences",
+        {"discord_id": "id", "locale": "string"},
+        "SELECT p.discord_id, p.locale FROM discord_locale_preferences p JOIN account_identities i "
+        "ON i.provider = 'discord' AND i.subject = p.discord_id::text WHERE i.account_id = :account ORDER BY p.discord_id",
+    ),
+    Section(
         "claims",
         {
             "id": "id",
