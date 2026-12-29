@@ -42,7 +42,7 @@ from squid_ui.ext.discord.testing import MessageHarness
 from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot, make_reaction_payload
 from tests.support.services import bot_application
-from tests.support.voting import poll_snapshot
+from tests.support.voting import build_snapshot, poll_snapshot
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -356,7 +356,7 @@ class ReactionHarness:
         )
 
     def anonymous(self) -> None:
-        self.votes.snapshot = poll_snapshot(messages=(VoteMessage(100, 200, 10),))
+        self.votes.snapshot = build_snapshot(id=1, messages=(VoteMessage(100, 200, 10),))
 
 
 @pytest.fixture
@@ -369,16 +369,18 @@ async def test_anonymous_reaction_is_removed_only_after_commit(reactions: Reacti
     reactions.votes.failure = RuntimeError("database unavailable")
     async with reactions.running():
         with pytest.raises(RuntimeError, match="database unavailable"):
-            await reactions.cog.reactions.on_reaction_add(reactions.event())
+            await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍"))
         assert reactions.messages[100].removed == []
         reactions.votes.failure = None
-        await reactions.cog.reactions.on_reaction_add(reactions.event())
+        await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍"))
         with anyio.fail_after(1):
             while not reactions.messages[100].removed:
                 await anyio.lowlevel.checkpoint()
-        reactions.selected()
-        await reactions.cog.reactions.on_reaction_add(reactions.event(recovering=True))
-        assert reactions.messages[100].removed == [("1️⃣", 70)] * 2
+        reactions.votes.snapshot = replace(
+            reactions.votes.snapshot, selections=(VoteSelection(Voter.account(7), 10, "approve", "👍", 1),)
+        )
+        await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍", recovering=True))
+        assert reactions.messages[100].removed == [("👍", 70)] * 2
         assert len(reactions.votes.casts) == 1
 
     assert reactions.trace == ["committed", "removed", "removed"]

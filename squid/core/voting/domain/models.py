@@ -593,6 +593,14 @@ class VoteSessionSnapshot:
         return self.visibility is not VoteVisibility.VISIBLE_LIVE
 
     @property
+    def uses_reactions(self) -> bool:
+        """Whether Discord members vote by reacting to a card.
+
+        Anonymous polls use buttons, because a reaction shows who chose what until the bot removes it.
+        """
+        return self.poll is None or not self.is_anonymous
+
+    @property
     def shows_tallies(self) -> bool:
         """Whether current totals may be disclosed to viewers."""
         return self.visibility is not VoteVisibility.ANONYMOUS_HIDDEN or self.status is VoteStatus.CLOSED

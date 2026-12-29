@@ -1,6 +1,6 @@
-"""The controls that end vote cards: My vote on anonymous cards, then Close poll or Review poll on polls.
+"""The controls that end vote cards: a button per choice on anonymous polls, then My vote, Close poll and so on.
 
-The message containing the clicked control identifies the session. Both read an
+The message containing the clicked control identifies the session. All read an
 existing account without creating one. The shared card labels are fixed; personal
 replies use the caller's locale.
 """
@@ -13,8 +13,9 @@ import squid_ui as ui
 from squid.bot.cases_cog import discuss_submission
 from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
-from squid.bot.ui import text_node
+from squid.bot.ui import text_node, truncate_display_text
 from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
+from squid.bot.voting.poll_display import poll_options
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import Actor, UserActor
 from squid.core.i18n import tr
@@ -56,12 +57,15 @@ CHOICE_VERBS = {
 }
 """What approving and denying mean on each kind of threshold vote, as cards word them."""
 
+BUTTON_LABEL_LIMIT = 80
+"""Characters Discord allows on a button. The card lists each choice in full."""
+
 
 def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) -> tuple[ui.semantic.Actions, ...]:
-    """The control row a vote card ends with, or nothing when it has none.
+    """The control rows a vote card ends with, or nothing when it has none.
 
-    Anonymous cards remove each reaction once counted, so My vote is the only place a
-    voter can see or withdraw their ballot. Visible polls keep reactions and skip it.
+    Anonymous cards never show who voted, so My vote is where a voter can see or
+    withdraw their ballot. Visible polls keep reactions and skip it.
     """
     controls: list[ui.semantic.Action | ui.semantic.Link] = []
     if snapshot.is_open and snapshot.is_anonymous:
@@ -95,7 +99,19 @@ def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) ->
                 key="review",
             )
         )
-    return (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
+    rows = (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
+    if snapshot.is_open and not snapshot.uses_reactions:
+        choices = (
+            ui.action(
+                ui.plain(truncate_display_text(label, BUTTON_LABEL_LIMIT)),
+                choose_option.bind(number=number),
+                key=f"choice.{option_id}",
+                emoji=emoji,
+            )
+            for number, (option_id, label, emoji) in enumerate(poll_options(snapshot), 1)
+        )
+        return (ui.actions(*choices, key="vote.choices", overflow="wrap"), *rows)
+    return rows
 
 
 def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> ui.TextLike:
@@ -104,6 +120,33 @@ def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> ui.TextLike:
     if option is None:
         return option_id
     return option.label or CHOICE_VERBS.get(snapshot.kind, {}).get(option.choice, option.id)
+
+
+@votes.route("/choices/{number}/cast")
+async def choose_option(request: AppRequest, number: int) -> None:
+    """Vote for the clicked poll's choice at this place in its list, and privately confirm it."""
+    snapshot = await _clicked_session(request)
+    if snapshot is None:
+        return
+    ballot = await _ballot(request, snapshot)
+    if ballot is None:
+        return
+    choices = poll_options(snapshot) if snapshot.poll is not None else []
+    if number > len(choices):
+        await _refuse(request, VoteRejection.INVALID_OPTION)
+        return
+    actor, _ = ballot
+    # Pressing the same choice twice keeps the vote; Withdraw vote is the way to take it back.
+    result = await request.client.application_for(actor).votes.cast_vote(
+        snapshot.id, choices[number - 1][0], toggle=False
+    )
+    if result.rejection is not None or result.session is None:
+        await _refuse(request, result.rejection or VoteRejection.NOT_FOUND)
+        return
+    await request.client.refresh_posts("vote_session", str(snapshot.id))
+    _, selection = find_ballot(result.session, actor)
+    assert selection is not None
+    await _show_ballot(request, result.session, selection)
 
 
 @votes.route("/mine")
@@ -122,6 +165,10 @@ async def my_vote(request: AppRequest) -> None:
             audience="personal",
         )
         return
+    await _show_ballot(request, snapshot, selection)
+
+
+async def _show_ballot(request: AppRequest, snapshot: VoteSessionSnapshot, selection: VoteSelection) -> None:
     emoji = ui.emoji_text(selection.emoji) if selection.emoji else ""
     choice = option_name(snapshot, selection.option_id)
     withdraw = ui.action(
@@ -133,7 +180,11 @@ async def my_vote(request: AppRequest) -> None:
     await request.respond(
         ui.stack(
             ui.paragraph(md_tr(t"vote-mine-cast = You voted {emoji} **{choice}**.")),
-            ui.note(tr(t"vote-mine-change = React with another option to change your vote.")),
+            ui.note(
+                tr(t"vote-mine-change = React with another option to change your vote.")
+                if snapshot.uses_reactions
+                else tr(t"vote-mine-change-button = Press another choice to change your vote.")
+            ),
             ui.actions(withdraw, key="actions", overflow="menu"),
         ),
         audience="personal",

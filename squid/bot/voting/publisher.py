@@ -57,7 +57,7 @@ class DiscordPollPublisher:
             menu = replace(menu, aliases=tuple(replace(alias, guild_id=None) for alias in menu.aliases))
             # One server's roles mean nothing in the others.
             role_weights = ()
-        self._require_access(channel, visibility)
+        self._require_access(channel, by_reaction=visibility is VoteVisibility.VISIBLE_LIVE)
         application = self._bot.application_for(actor)
         session_id = await application.votes.create_generic_poll(
             question=question,
@@ -73,17 +73,15 @@ class DiscordPollPublisher:
         return session_id
 
     @staticmethod
-    def _require_access(channel: GuildMessageable, visibility: VoteVisibility) -> None:
-        """Refuse a channel where the card could not be posted or its votes kept as promised."""
+    def _require_access(channel: GuildMessageable, *, by_reaction: bool) -> None:
+        """Refuse a channel where the card could not be posted or voted on."""
         required = [
             "view_channel",
             "send_messages_in_threads" if isinstance(channel, discord.Thread) else "send_messages",
             "read_message_history",
-            "add_reactions",
         ]
-        if visibility is not VoteVisibility.VISIBLE_LIVE:
-            # An anonymous vote stays public unless its reaction can be removed.
-            required.append("manage_messages")
+        if by_reaction:
+            required.append("add_reactions")
         permissions = channel.permissions_for(channel.guild.me)
         missing = Text.join(", ", (PERMISSION_LABELS[name] for name in required if not getattr(permissions, name)))
         if missing:

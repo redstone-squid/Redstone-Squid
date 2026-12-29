@@ -79,9 +79,9 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     @override
     async def after_send(self, resource_key: str, message: discord.Message) -> None:
-        """Seed the reactions the session is voted on with."""
+        """Seed the reactions the session is voted on with, if it takes any."""
         snapshot = await self.bot.current_application().votes.get_session(int(resource_key))
-        if snapshot is None or not snapshot.is_open:
+        if snapshot is None or not snapshot.is_open or not snapshot.uses_reactions:
             return
         guild_id = message.guild.id if message.guild is not None else 0
         # Attempt every option even if one reaction fails, then report the failures.

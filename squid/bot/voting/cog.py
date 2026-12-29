@@ -14,7 +14,7 @@ from squid.bot.actors import invocation_context
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
 from squid.bot.ui import error_node, text_node
-from squid.bot.voting.controls import close_poll, confirm_close_poll, my_vote, withdraw_vote
+from squid.bot.voting.controls import choose_option, close_poll, confirm_close_poll, my_vote, withdraw_vote
 from squid.bot.voting.event_handlers import DeleteVotedMessageHandler, PostSubmittedBuildHandler
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
@@ -85,7 +85,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-poll-name = poll")),
-        description=to_locale_str(tr(t"command-poll-help = Ask a question that people answer by reacting.")),
+        description=to_locale_str(tr(t"command-poll-help = Ask people a question and let them vote.")),
         defer="private",
         options={
             "question": Option(
@@ -242,7 +242,9 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     cog = VoteCog(bot, ctx.require(domain_events_extension))
     await bot.add_cog(cog)
     ctx.publish(VotingExports(recount=cog.reactions))
-    bot.ui_router.mount(__name__, close_poll, confirm_close_poll, my_vote, withdraw_vote, PollReviewScreen.open)
+    bot.ui_router.mount(
+        __name__, choose_option, close_poll, confirm_close_poll, my_vote, withdraw_vote, PollReviewScreen.open
+    )
 
 
 async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:

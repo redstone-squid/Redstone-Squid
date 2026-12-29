@@ -138,6 +138,13 @@ class VoteReactionHandler:
         member = await event.member(humans_only=True)
         if message is None or member is None:
             return
+        if not snapshot.uses_reactions:
+            # It counts for nothing here and would show what someone chose. A card posted before polls had
+            # buttons still carries the bot's own reactions: clear those too, and redraw it with buttons.
+            with contextlib.suppress(discord.NotFound, discord.Forbidden):
+                await message.clear_reaction(payload.emoji)
+            await self.bot.refresh_posts("vote_session", str(snapshot.id))
+            return
         # Without an account the member votes under their Discord ID.
         account_id = await self.bot.current_application().accounts.account_id_for_identity(
             IdentityProvider.DISCORD, str(member.id)
@@ -278,7 +285,7 @@ class VoteReactionHandler:
         selections. Anonymous ballots cannot be reconstructed from reaction lists.
         """
         snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
-        if snapshot is None or not snapshot.is_open:
+        if snapshot is None or not snapshot.is_open or not snapshot.uses_reactions:
             return
         location = next((item for item in snapshot.messages if item.id == message_id), None)
         if location is None:

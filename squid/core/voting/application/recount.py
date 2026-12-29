@@ -11,7 +11,7 @@ can retry or request staff review before publishing a result.
 
 The recount never withdraws a ballot. A missing reaction does not show that the voter changed
 their mind: the card may be unreachable, the reactions may have been cleared, or an anonymous
-poll may have removed the reaction on purpose after storing the ballot.
+vote may have removed the reaction on purpose after storing the ballot.
 """
 
 import logging
@@ -129,7 +129,7 @@ class BallotRecounter:
         - One distinct option becomes its ballot. Conflicting options preserve the stored
           ballot, or remain unresolved when the voter has no stored ballot.
         - Reactions for any other option are removed from public polls, and every reaction
-          is removed from anonymous polls, whose cards must not show who voted.
+          is removed from anonymous votes, whose cards must not show who voted.
 
         People without an account vote under their Discord ID. Voters with no
         reactions keep their stored ballots. Finally the bot adds back any
@@ -137,10 +137,11 @@ class BallotRecounter:
 
         Returns:
             Whether any ballot changed, and the cards whose reactions could not be read or
-            whose voters could not be checked. Closed and unknown sessions are left alone.
+            whose voters could not be checked. Sessions that are closed, unknown or voted
+            on with buttons are left alone.
         """
         snapshot = await self._votes.get_session(vote_session_id)
-        if snapshot is None:
+        if snapshot is None or not snapshot.uses_reactions:
             return False, ()
         can_recount = snapshot.is_open if count_revision is None else snapshot.is_counting(count_revision)
         if not can_recount:

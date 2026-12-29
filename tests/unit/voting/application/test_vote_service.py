@@ -591,7 +591,7 @@ def test_only_the_author_or_network_staff_close_a_network_poll(
 @pytest.mark.parametrize("recount_fails", [False, True])
 async def test_a_due_poll_is_recounted_before_it_closes_only_if_the_recount_succeeds(recount_fails: bool) -> None:
     selections = (VoteSelection(voter=Voter.account(7), guild_id=77, option_id="one", emoji="1️⃣", weight=9.0),)
-    poll = replace(poll_snapshot(guild_id=77), selections=selections)
+    poll = replace(poll_snapshot(guild_id=77, visibility=VoteVisibility.VISIBLE_LIVE), selections=selections)
     repository = FakeVoteRepository(poll)
     repository.due = [poll]
     service = VoteService(uow_factory=lambda: VoteUnitOfWork(repository), actor=WorkerActor(worker_name="test-worker"))
@@ -611,7 +611,7 @@ async def test_a_due_poll_is_recounted_before_it_closes_only_if_the_recount_succ
 
 
 async def test_failed_final_counts_pause_for_review_and_finalize_uses_collected_ballots() -> None:
-    poll = poll_snapshot(messages=(VoteMessage(100, 200, 10),))
+    poll = poll_snapshot(visibility=VoteVisibility.VISIBLE_LIVE, messages=(VoteMessage(100, 200, 10),))
     repository = FakeVoteRepository(poll)
     service = partial(
         VoteService,

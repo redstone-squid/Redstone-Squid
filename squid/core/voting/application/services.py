@@ -571,6 +571,7 @@ class VoteService:
         )
 
     async def _count_and_close(self, snapshot: VoteSessionSnapshot, recount: FinalRecount | None) -> CastVoteResult:
+        """Close a poll, first counting its reactions if it takes any. Button votes are stored as they are cast."""
         actor_id = None if isinstance(self._actor, WorkerActor) else self._actor.require_account_id()
         # A worker can reclaim an interrupted count after the lease. The revision fences
         # every ballot write and the final transition against a superseded attempt.
@@ -583,6 +584,12 @@ class VoteService:
                 )
                 if rejection is not None:
                     return CastVoteResult(snapshot, rejection)
+            if not snapshot.uses_reactions:
+                closed = await uow.votes.transition_poll(snapshot, VoteStatus.CLOSED, actor_id=actor_id)
+                await uow.commit()
+                if closed is None:
+                    return CastVoteResult(snapshot, VoteRejection.CLOSED)
+                return CastVoteResult(closed, just_closed=True)
             counting = await uow.votes.transition_poll(
                 snapshot, VoteStatus.COUNTING, claim=True, retry_at=Instant.now().add(minutes=10), actor_id=actor_id
             )

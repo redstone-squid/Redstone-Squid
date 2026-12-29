@@ -14,7 +14,7 @@ from squid.core.starboard.application import StarboardService
 from squid.core.starboard.application.ports import EntryState
 from squid.core.starboard.models import OriginMessage, StarboardConfig, StarboardEntry
 from squid.core.voting.application import VoteService
-from squid.core.voting.domain import VoteMessage, VoteSessionSnapshot, VoteStatus
+from squid.core.voting.domain import VoteMessage, VoteSessionSnapshot, VoteStatus, VoteVisibility
 from squid_ui.content.text import NEUTRAL, Text
 from squid_ui.ext.discord.testing import AsyncCallRecorder, MessageHarness
 from tests.support.discord import make_layout_bot
@@ -114,7 +114,7 @@ class Harness:
 
 
 def _open_poll() -> VoteSessionSnapshot:
-    return poll_snapshot(messages=(VoteMessage(100, 200, GUILD_ID),))
+    return poll_snapshot(visibility=VoteVisibility.VISIBLE_LIVE, messages=(VoteMessage(100, 200, GUILD_ID),))
 
 
 @pytest.mark.parametrize("link", ["not a link", f"https://discord.com/channels/{GUILD_ID + 1}/200/100"])

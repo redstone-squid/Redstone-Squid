@@ -39,18 +39,18 @@ async def test_commit_poll_and_destination_then_wake_worker(scope: PollScope) ->
     bot.refresh_posts.assert_awaited_once_with("vote_session", "41")
 
 
-async def test_an_anonymous_poll_needs_permission_to_remove_reactions() -> None:
+async def test_a_poll_with_named_voters_needs_permission_to_add_reactions() -> None:
     bot = Mock(refresh_posts=AsyncMock())
     channel = MagicMock(spec=discord.TextChannel, id=20, guild=SimpleNamespace(id=10, me=None))
     channel.permissions_for.return_value = discord.Permissions(
-        view_channel=True, send_messages=True, read_message_history=True, add_reactions=True
+        view_channel=True, send_messages=True, read_message_history=True
     )
-    with pytest.raises(InvalidVoteConfigurationError, match="Manage Messages"):
+    with pytest.raises(InvalidVoteConfigurationError, match="Add Reactions"):
         await DiscordPollPublisher(bot).create_and_publish(
             actor=UserActor(account_id=1, guild_id=10),
             channel=channel,
             question="Which?",
-            visibility=VoteVisibility.ANONYMOUS_LIVE,
+            visibility=VoteVisibility.VISIBLE_LIVE,
             duration_seconds=3600,
             menu=GENERIC_MENU,
         )

@@ -2290,7 +2290,7 @@ command-paste-help = Move your selected archive message into this channel
 
 command-paste-name = paste
 
-command-poll-help = Ask a question that people answer by reacting.
+command-poll-help = Ask people a question and let them vote.
 
 command-poll-name = poll
 
@@ -4798,6 +4798,8 @@ recount-server-rate-limited = This server ran a recount recently. Try again in {
 
 recount-votes-already-current = Votes recounted; nothing had been missed.
 
+recount-votes-by-button = Votes in this poll are cast with buttons, so there is nothing to recount.
+
 recount-votes-incomplete = Some votes could not be checked, so the count may be incomplete. Try again later.
 
 redstoner-control-bot-only = This is only available in the bot's home server.
@@ -6560,7 +6562,11 @@ vote-card-poll-due = { $closed } Scheduled for { $due }.
 
 vote-card-poll-ended = Closed { $ended }.
 
-vote-card-poll-how = React to vote. { $seen }
+vote-card-poll-how-anonymous = Press a button to vote. Votes are anonymous.
+
+vote-card-poll-how-hidden = Press a button to vote. Votes are anonymous, and results appear when the poll closes.
+
+vote-card-poll-how-named = React to vote. Everyone can see who voted for what.
 
 vote-card-poll-more-voters = { $shown } and { $more } more
 
@@ -6569,8 +6575,6 @@ vote-card-poll-no-votes = No votes yet.
 vote-card-poll-nobody = Poll closed. Nobody voted.
 
 vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result.
-
-vote-card-poll-reveal = Results appear when the poll closes. { $anonymous }
 
 vote-card-poll-role-weights = Role weights: { $roles }
 
@@ -6585,8 +6589,6 @@ vote-card-poll-vote-count =
         [one] 1 vote
        *[other] { $count } votes
     }
-
-vote-card-poll-voters-visible = Everyone can see who voted for what.
 
 vote-card-poll-won = Poll closed. Winner: { $winner }
 
@@ -6629,6 +6631,8 @@ vote-message-not-open = That message is not an open vote.
 vote-mine-cast = You voted { $emoji } **{ $choice }**.
 
 vote-mine-change = React with another option to change your vote.
+
+vote-mine-change-button = Press another choice to change your vote.
 
 vote-mine-none = You haven't voted.
 

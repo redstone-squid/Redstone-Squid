@@ -61,9 +61,11 @@ async def test_message_edit_and_delete_reach_tracking_and_starboard(monkeypatch:
         delete_origin.assert_awaited_once_with(message.id)
 
 
-async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_it(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("visibility", [VoteVisibility.VISIBLE_LIVE, VoteVisibility.ANONYMOUS_LIVE])
+async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
+    monkeypatch: pytest.MonkeyPatch, visibility: VoteVisibility
 ) -> None:
+    """Members react to a poll that names its voters, and press buttons on an anonymous one."""
     accounts, votes, posts = FakeAccountRepository(), CommunityVotes(), FakePosts()
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
@@ -82,14 +84,14 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
         accounts.seed_account(author.id, account_id=17, consent=PrivacyNoticeReceipt.grant_current())
         accounts.seed_account(voter.id, account_id=18, consent=PrivacyNoticeReceipt.grant_current())
 
-        await author.slash(channel, "poll", question="Ready?", results=VoteVisibility.VISIBLE_LIVE.value)
+        await author.slash(channel, "poll", question="Ready?", results=visibility.value)
         (creation,) = votes.poll_creations.records
-        assert creation.kwargs["visibility"] is VoteVisibility.VISIBLE_LIVE
+        assert creation.kwargs["visibility"] is visibility
         session = poll_snapshot(
             id=42,
             author_account_id=17,
             guild_id=env.guild.id,
-            visibility=VoteVisibility.VISIBLE_LIVE,
+            visibility=visibility,
             menu=creation.kwargs["menu"],
             messages=(),
         )
@@ -110,7 +112,12 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
         assert posts.posts[card.id].channel_id == channel.id
         session = replace(session, messages=(VoteMessage(card.id, channel.id, env.guild.id),))
 
-        def cast(session_id: int, option_id: str, *, emoji: str, toggle: bool) -> CastVoteResult:
+        async def session_for_message(message_id: int) -> VoteSessionSnapshot | None:
+            return session if message_id == card.id else None
+
+        monkeypatch.setattr(votes, "get_session_for_message", session_for_message)
+
+        def cast(session_id: int, option_id: str, *, toggle: bool, emoji: str | None = None) -> CastVoteResult:
             nonlocal session
             assert session_id == session.id
             actor = votes.acting_actor().require_user()
@@ -129,12 +136,26 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
             AsyncCallRecorder(callback=lambda message_id: session.id if message_id == card.id else None),
         )
 
-        await voter.react(card, "👍")
+        async def clear(session_id: int) -> CastVoteResult:
+            nonlocal session
+            session = replace(session, selections=())
+            return CastVoteResult(session)
+
+        monkeypatch.setattr(votes, "clear_vote", clear)
+
+        confirmation = None
+        if visibility is VoteVisibility.VISIBLE_LIVE:
+            await voter.react(card, "👍")
+        else:
+            confirmation = (await voter.click(card, label="Yes")).response
         selection = session.selection_for(Voter.account(18))
         assert selection is not None
-        assert (selection.guild_id, selection.emoji) == (env.guild.id, "👍")
+        assert (selection.guild_id, selection.option_id) == (env.guild.id, "1")
 
-        await voter.unreact(card, "👍")
+        if confirmation is None:
+            await voter.unreact(card, "👍")
+        else:
+            await voter.click(confirmation.message, label="Withdraw vote")
         assert session.selection_for(Voter.account(18)) is None
 
         async def close(session_id: int, **_: object) -> CastVoteResult:
@@ -143,11 +164,7 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
             session = replace(session, status=VoteStatus.CLOSED)
             return CastVoteResult(session, just_closed=True)
 
-        async def session_for_message(message_id: int) -> VoteSessionSnapshot | None:
-            return session if message_id == card.id else None
-
         monkeypatch.setattr(votes, "close", close)
-        monkeypatch.setattr(votes, "get_session_for_message", session_for_message)
         await voter.click(card, label="Close poll")
         prompt = await author.click(card, label="Close poll")
         assert session.is_open

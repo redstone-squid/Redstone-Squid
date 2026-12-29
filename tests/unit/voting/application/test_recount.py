@@ -21,7 +21,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteVisibility,
 )
-from tests.support.voting import generic_menu, poll_snapshot
+from tests.support.voting import build_snapshot, generic_menu, poll_snapshot
 
 CARD = VoteMessage(100, 200, 10)
 
@@ -73,9 +73,12 @@ class Voters:
         return {user_id: user_id + 1000 for user_id in user_ids if user_id != 99}
 
 
-def _snapshot(*, anonymous: bool = False, selections: tuple[VoteSelection, ...] = ()) -> VoteSessionSnapshot:
-    visibility = VoteVisibility.ANONYMOUS_LIVE if anonymous else VoteVisibility.VISIBLE_LIVE
-    return poll_snapshot(visibility=visibility, messages=(CARD,), selections=selections)
+def _snapshot(*, selections: tuple[VoteSelection, ...] = ()) -> VoteSessionSnapshot:
+    return poll_snapshot(visibility=VoteVisibility.VISIBLE_LIVE, messages=(CARD,), selections=selections)
+
+
+_REVIEW = build_snapshot(id=1, messages=(CARD,))
+"""An anonymous vote taken by reaction, unlike anonymous polls."""
 
 
 class Members:
@@ -115,23 +118,31 @@ async def test_conflicting_choices_without_a_ballot_remain_for_the_voter_to_reso
 
 
 async def test_anonymous_reactions_are_removed_after_casting_even_without_an_account() -> None:
-    votes = Votes(_snapshot(anonymous=True))
-    cards = Cards({100: CardReactions({"1️⃣": [1, 99]}, own=frozenset({"1️⃣", "2️⃣"}))})
+    votes = Votes(_REVIEW)
+    cards = Cards({100: CardReactions({"👍": [1, 99]}, own=frozenset({"👍", "👎"}))})
 
     await _recounter(votes, cards).count_cards(1)
 
-    assert votes.casts == [(Voter.account(1001), "one", "1️⃣", False), (Voter.discord(99), "one", "1️⃣", False)]
-    assert sorted(cards.removed) == [("1️⃣", 1), ("1️⃣", 99)]
+    assert votes.casts == [(Voter.account(1001), "approve", "👍", False), (Voter.discord(99), "approve", "👍", False)]
+    assert sorted(cards.removed) == [("👍", 1), ("👍", 99)]
 
 
-_NETWORK_POLL = poll_snapshot(guild_id=None, scope=PollScope.NETWORK, messages=(CARD,), menu=generic_menu(None))
+_NETWORK_POLL = poll_snapshot(
+    guild_id=None,
+    scope=PollScope.NETWORK,
+    visibility=VoteVisibility.VISIBLE_LIVE,
+    messages=(CARD,),
+    menu=generic_menu(None),
+)
 
 
-@pytest.mark.parametrize("snapshot", [_snapshot(anonymous=True), _NETWORK_POLL])
-async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions(snapshot: VoteSessionSnapshot) -> None:
+@pytest.mark.parametrize(("snapshot", "emoji"), [(_REVIEW, "👍"), (_NETWORK_POLL, "1️⃣")])
+async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions(
+    snapshot: VoteSessionSnapshot, emoji: str
+) -> None:
     """The reacting member's roles decide their vote, so an unreadable member stays uncounted."""
     votes = Votes(snapshot)
-    cards = Cards({100: CardReactions({"1️⃣": [1]}, own=frozenset({"1️⃣", "2️⃣"}))})
+    cards = Cards({100: CardReactions({emoji: [1]})})
 
     assert not (await _recounter(votes, cards, Members(frozenset({1}))).count_cards(1))[0]
 

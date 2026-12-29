@@ -8,12 +8,12 @@ from whenever import Instant
 import squid_ui as ui
 from squid.core.i18n import tr
 from squid.core.voting.domain import RoleWeight, Voter, VoteSessionSnapshot, VoteVisibility
-from squid_i18n import Text, md_tr, mention
+from squid_i18n import Text, mention
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 ANONYMOUS_REACTIONS = tr(t"vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.")
-"""Explains why an anonymous vote's reaction vanishes, so voters do not assume it failed."""
+"""Explains why the reaction on a review or deletion vote vanishes, so voters do not assume it failed."""
 
 
 def poll_card(
@@ -65,13 +65,14 @@ def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:
     """Explain how to vote on an open poll and what others will see of it."""
     match visibility:
         case VoteVisibility.VISIBLE_LIVE:
-            seen = tr(t"vote-card-poll-voters-visible = Everyone can see who voted for what.")
+            how = tr(t"vote-card-poll-how-named = React to vote. Everyone can see who voted for what.")
         case VoteVisibility.ANONYMOUS_LIVE:
-            seen = ANONYMOUS_REACTIONS
+            how = tr(t"vote-card-poll-how-anonymous = Press a button to vote. Votes are anonymous.")
         case VoteVisibility.ANONYMOUS_HIDDEN:
-            anonymous = ANONYMOUS_REACTIONS
-            seen = tr(t"vote-card-poll-reveal = Results appear when the poll closes. {anonymous}")
-    return ui.note(md_tr(t"vote-card-poll-how = React to vote. {seen}"))
+            how = tr(
+                t"vote-card-poll-how-hidden = Press a button to vote. Votes are anonymous, and results appear when the poll closes."
+            )
+    return ui.note(how)
 
 
 def poll_options(snapshot: VoteSessionSnapshot) -> list[tuple[str, str, str]]:

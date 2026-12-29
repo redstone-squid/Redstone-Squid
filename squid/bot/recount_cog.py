@@ -116,6 +116,10 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if snapshot is not None:
             if not snapshot.is_open:
                 return tr(t"bot-recount-that-vote-is-already-closed = That vote is already closed.")
+            if not snapshot.uses_reactions:
+                return tr(
+                    t"recount-votes-by-button = Votes in this poll are cast with buttons, so there is nothing to recount."
+                )
             if self._votes.is_recounting(snapshot.id):
                 return tr(t"bot-recount-that-vote-is-already-being-recounted = That vote is already being recounted.")
             if (wait := self._start(guild_id)) is not None:
