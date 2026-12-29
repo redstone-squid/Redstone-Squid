@@ -8,16 +8,16 @@ import squid_ui as ui
 import squid_ui.ext.html as html
 from squid_reactivity import ReactiveWriteError
 from squid_ui.authoring.semantic import Heading
+from squid_ui.ext.discord import testing as discord_testing
 from squid_ui.planning import plan
 from squid_ui.selectors import select
 
 
 def test_footer_resolves_materialized_count_and_generated_queries() -> None:
-    results = ui.region_ref("results")
     calls: list[int] = []
 
     def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-        total = ctx.region(results).page_count.require()
+        total = ctx.plan["results"].region.page_count.require()
         calls.append(total)
         assert ctx.authored.query(select(Heading)).count() == 0
         return ui.heading(f"{total} pages")
@@ -66,3 +66,29 @@ def test_nonconverging_branch_uses_a_declared_fallback() -> None:
     result = plan(ui.fallback(ui.context(oscillate, key="switch"), ui.paragraph("safe")), target=html.target())
     assert "safe" in ui.scene.Codec.dumps(result.scene)
     assert any(event.code == "context.rejected" for event in result.report.events)
+
+
+@pytest.mark.parametrize("crowded", [False, True])
+def test_content_elsewhere_can_read_what_the_planner_decided(crowded: bool) -> None:
+    def summary(ctx: ui.LayoutContext) -> ui.LayoutNode:
+        assert not ctx.plan["row"].shortened
+        cut, stepped, dropped = ctx.plan["cut"], ctx.plan["body", "stepped"], ctx.plan["dropped"]
+        return ui.note(f"{cut.shortened} {stepped.form} {dropped.shown} {ctx.plan['body'].shortened}")
+
+    long = "x" * (1600 if crowded else 100)
+    result = plan(
+        ui.stack(
+            ui.context(summary, key="summary"),
+            ui.stack(
+                ui.paragraph("row", key="row"),
+                ui.paragraph(long, key="cut").truncate(),
+                ui.fallback(ui.paragraph(long), ui.paragraph("short"), key="stepped"),
+                ui.paragraph(long, key="dropped").optional(),
+                ui.paragraph("y" * 3000 if crowded else "y").intact(),
+                key="body",
+            ),
+        ),
+        target=discord_testing.target_profile("planner-decisions"),
+    )
+    expected = "True 1 False True" if crowded else "False 0 True False"
+    assert expected in ui.scene.Codec.dumps(result.scene)

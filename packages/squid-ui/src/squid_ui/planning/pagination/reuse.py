@@ -141,7 +141,8 @@ class AllocationMatch:
             case sem.FallbackContent(), sem.FallbackContent():
                 comparison = AllocationMatch()
                 compatible = (
-                    comparison.same_node(left.primary, right.primary)
+                    left.key == right.key
+                    and comparison.same_node(left.primary, right.primary)
                     and comparison.same_children(left.alternates, right.alternates)
                     and not comparison.rebind
                 )

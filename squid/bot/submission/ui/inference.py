@@ -111,8 +111,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
             if selected is None:
                 return ()
-            locations = ctx.locate(ui.element_ref(ui.semantic.Choice, "candidate", selected))
-            return tuple(details) if any(fragment.visible for fragment in locations.fragments) else ()
+            return tuple(details) if ctx.plan.page["candidate", selected].shown else ()
 
         nodes.append(ui.context(visible_details, key="candidate-details"))
         if self.opened:

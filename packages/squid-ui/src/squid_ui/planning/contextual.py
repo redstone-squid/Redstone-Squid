@@ -10,14 +10,12 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import (
     DocumentScope,
-    ElementRef,
+    ElementLookup,
     FactUnavailableError,
-    LocationQuery,
-    Locations,
-    RegionRef,
+    PlannedElement,
 )
 from squid_ui.planning.composition import CertificateScope, OccurrenceId, WorkBudget
-from squid_ui.planning.errors import CompositionInfeasibleError
+from squid_ui.planning.errors import CompositionInfeasibleError, CompositionSearchExhaustedError
 from squid_ui.planning.identity import stable_fingerprint
 from squid_ui.planning.request import CompositionOptions
 from squid_ui.planning.result import PlanEvent, PlanResult
@@ -56,27 +54,28 @@ class ContextResolutionError(LayoutError):
 
 
 @dataclass(frozen=True, slots=True)
-class _AuthoredLocations:
+class _AuthoredLookup:
+    """Find elements as the author wrote them, including those missing from the current attempt."""
+
     authored: SemanticCapture
-    reader: LocationQuery
+    reader: ElementLookup
     owner: str | None = None
     namespace: str | None = None
 
-    def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
-        if isinstance(target, Match) and target._token is self.authored.index._token:
-            reference = self.authored.references[self.authored.index.index(target)]
-            return self.reader(ElementRef(type(target.node), reference.keys), within)
-        if isinstance(target, ElementRef) and self.owner is not None and within is None:
-            candidates = self.authored.elements(target, owner=self.owner)
-            if len(candidates) > 1:
-                message = f"ambiguous element reference in placement {self.owner}: {target.keys!r}"
-                raise LayoutError(message)
-            if candidates:
-                return self.reader(ElementRef(target.kind, candidates[0].keys), within)
+    def __call__(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
+        if isinstance(target, Match):
+            if target._token is not self.authored.index._token:
+                return self.reader(target)
+            keys = self.authored.references[self.authored.index.index(target)].keys
+            return self.reader(keys) or PlannedElement(keys)
+        if self.owner is not None:
+            if (reference := self.authored.element(target, owner=self.owner)) is not None:
+                return self.reader(reference.keys) or PlannedElement(reference.keys)
             if self.namespace is not None:
-                scoped = (*target.keys[:-1], f"{self.namespace}.{target.keys[-1]}")
-                return self.reader(ElementRef(target.kind, scoped), within)
-        return self.reader(target, within)
+                generated = self.reader((*target[:-1], f"{self.namespace}.{target[-1]}"))
+                if generated is not None:
+                    return generated
+        return self.reader(target)
 
 
 class ContextualResolution[R, BodyT: scene.Body]:
@@ -209,7 +208,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 self.generated_assets.clear()
                 self.certificate_scope = scope
                 self.view_dependent = False
-            except CompositionInfeasibleError as error:
+            except (CompositionInfeasibleError, CompositionSearchExhaustedError) as error:
                 if not self.rejected:
                     raise
                 reason = "has no convergent declared alternative"
@@ -220,6 +219,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
         seen: set[str] = set()
         previous: str | None = None
         observations: list[tuple[object, object]] = []
+        changed: list[str] = []
         for round_number in range(1, self.max_rounds + 1):
             self.work.consume()
             query_document = self._document(logical=True)
@@ -239,7 +239,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 raise LayoutError(message)
             pending: list[str] = []
             unresolved_offscreen = False
-            changed = False
+            changed = []
             observations = []
             for identity, containing, required in layout._invocations:
                 self.work.consume()
@@ -251,7 +251,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     partial=self.certificate_scope is CertificateScope.VIEW,
                     authored=self.authored,
                 )
-                ctx._locate = _AuthoredLocations(self.authored_capture, ctx._locate, block._scope, block.key)
+                ctx._find = _AuthoredLookup(self.authored_capture, ctx._find, block._scope, block.key)
                 try:
                     output = block.evaluate(ctx)
                     old_assets = self.generated_assets.get(identity, ())
@@ -259,7 +259,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     if stable_fingerprint(old_assets, consume=self.work.consume) != stable_fingerprint(
                         self.generated_assets.get(identity, ()), consume=self.work.consume
                     ):
-                        changed = True
+                        changed.append(block.key or identity)
                 except FactUnavailableError:
                     if required:
                         pending.append(block.key or identity)
@@ -272,7 +272,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 after = stable_fingerprint(nodes, consume=self.work.consume)
                 self.working[identity] = nodes
                 if after != before:
-                    changed = True
+                    changed.append(block.key or identity)
             signature = stable_fingerprint(
                 (self.working, self.certificate_scope, observations, result.report.regions),
                 consume=self.work.consume,
@@ -293,7 +293,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 final_layout = result.layout._evaluating(
                     None, partial=self.certificate_scope is CertificateScope.VIEW, authored=self.authored
                 )
-                final_layout._locate = _AuthoredLocations(self.authored_capture, final_layout._locate)
+                final_layout._find = _AuthoredLookup(self.authored_capture, final_layout._find)
                 return replace(
                     result,
                     layout=final_layout,
@@ -318,12 +318,12 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 )
             if signature in seen and signature != previous:
                 reason = "oscillates"
-                raise ContextResolutionError(
-                    reason, tuple(block.key or identity for identity, block in self.blocks.items()), round_number
-                )
+                raise ContextResolutionError(reason, self._unstable(changed), round_number)
             seen.add(signature)
             previous = signature
         reason = "did not converge"
-        raise ContextResolutionError(
-            reason, tuple(block.key or identity for identity, block in self.blocks.items()), self.max_rounds
-        )
+        raise ContextResolutionError(reason, self._unstable(changed), self.max_rounds)
+
+    def _unstable(self, changed: list[str]) -> tuple[str, ...]:
+        """Name the content that kept changing, or all of it if only the facts it read did."""
+        return tuple(dict.fromkeys(changed)) or tuple(block.key or identity for identity, block in self.blocks.items())

@@ -47,9 +47,8 @@ def collection_view[R: RenderTarget, C](
     ).windowed(listing, initial=active)
     if active is None or detail is None:
         return menu
-    target = ui.element_ref(ui.semantic.ListItem, listing.key, active)
 
     def visible(ctx: ui.LayoutContext) -> tuple[ui.LayoutNode[R, C], ...]:
-        return (detail,) if any(loc.visible for loc in ctx.locate(target).fragments) else ()
+        return (detail,) if ctx.plan.page[listing.key, active].shown else ()
 
     return ui.stack(menu, ui.context(visible, key=f"{key}-detail"))

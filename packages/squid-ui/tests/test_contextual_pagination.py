@@ -23,7 +23,7 @@ def test_builtin_footer_uses_each_candidate_view_without_outer_feedback() -> Non
         inspect_layout=True,
     )
     assert result.layout is not None
-    region = result.layout.region(ui.region_ref("results"))
+    region = result.layout.plan["results"].region
     assert region.navigation is not None
     assert region.navigation.index == 0 and region.navigation.extent == 3
     assert "Page 1 of 3" in html.Renderer().draw(result.scene)
@@ -46,8 +46,8 @@ def test_custom_footer_can_query_and_locate_the_current_candidate() -> None:
         assert ctx.authored.query(select(Paragraph)).count() == 3
         visible = ctx.visible.query(select(Paragraph))
         assert visible.count() > 0
-        locations = ctx.locate(visible.all()[0])
-        assert locations.complete and any(fragment.visible for fragment in locations.fragments)
+        shown = ctx.plan.page[visible.all()[0]]
+        assert shown.shown and page in shown.pages.require()
         return f"Position {page} ({visible.count()})"
 
     result = plan(
@@ -58,7 +58,7 @@ def test_custom_footer_can_query_and_locate_the_current_candidate() -> None:
         inspect_layout=True,
     )
     assert result.layout is not None
-    region = result.layout.region(ui.region_ref("body"))
+    region = result.layout.plan["body"].region
     assert region.page_count == ui.Known(3)
     assert observed == {1, 2, 3}
     assert "Position 1 (1)" in ui.scene.Codec.dumps(result.scene)
@@ -113,7 +113,7 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
     )
     assert result.certificate is ui.planning.CertificateScope.VIEW
     assert result.layout is not None
-    region = result.layout.region(ui.region_ref("results"))
+    region = result.layout.plan["results"].region
     assert region.group_count == ui.Known(3)
     assert isinstance(region.page_count, ui.Unknown)
     assert region.navigation is not None and region.navigation.extent is None
@@ -123,7 +123,7 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
     later = result.for_page({region.identity: 2})
     assert "c" * 2100 in ui.scene.Codec.dumps(later.scene)
     assert later.layout is not None
-    selected = later.layout.region(ui.region_ref("results")).selection.require()
+    selected = later.layout.plan["results"].region.selection.require()
     assert selected is not None and isinstance(selected.number, ui.Unknown)
     with pytest.raises(ui.planning.CompositionInfeasibleError):
         result.for_page({region.identity: 1})

@@ -48,11 +48,8 @@ groups, and rendered pages.
 ## Contextual API
 
 ```python
-results = ui.region_ref("results")
-
-
 def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-    region = ctx.region(results)
+    region = ctx.plan["results"].region
     selection = region.selection.require()
     if selection is None:
         return ui.paragraph("No results")
@@ -105,8 +102,7 @@ certification. `Known(None)` means established absence, rather than unknown.
 A region exposes `page_count`, `selection`, `group_count`, and `navigation`. `page_count` is the rendered total
 for this capture; `group_count` is an authored fixed-group count. Neither claims knowledge
 of unseen source items. `PageCoordinate.number` is a fact rather than a magic integer.
-`Locations.fragments` carries fragment and repetition provenance, page coordinates,
-and visibility; `complete=False` leaves unexamined content unclaimed.
+`PlannedElement.pages` is unknown when only the open page was planned.
 
 Contextual queries use canonical semantic occurrences, counting an item once even
 when it splits into several fragments:
@@ -117,10 +113,25 @@ when it splits into several fragments:
 | `ctx.placed` | Content represented by the current resolved plan |
 | `ctx.visible` | Content represented in the selected view |
 
-`ctx.locate(match_or_element_ref, within=region_ref)` resolves known fragments.
-References inside a component resolve relative to its placement. Ambiguous references
-fail. Matches are pinned to their capture; they do not silently retarget another tree.
-Atomic target payloads remain opaque.
+`ctx.plan[key]` says what the planner decided about one element: whether it is `shown`, which
+`form` it takes, whether it was `shortened` and by which `effects`, the `pages` it is on, and
+its own `region`. This puts a button anywhere in a message when a list elsewhere was cut:
+
+```python
+ui.context(lambda ctx: see_all if ctx.plan["choices"].shortened else (), key="more")
+```
+
+If several elements share a key, add the keys around it: `ctx.plan["choices", "alice"]`. A key
+inside a component is looked up in that component first. Unknown and ambiguous keys fail. A
+match from a query also works, and stays pinned to its capture.
+
+These answers cover the whole document, so they are the same on every page.
+`ctx.plan.page[key].shown` asks about the open page only. Content that depends on it can differ
+in height between pages. Beside the pager it asks about, that shifts the page breaks, so some
+items can appear on no page.
+
+Add content because something was shortened, not because everything fit: adding it can then
+shorten the thing it asked about, and planning fails with an error that names the callback.
 
 `plan(..., inspect_layout=True)` exposes these facts without authored contextual generation.
 Documents with authored contexts expose them automatically through `PlanResult.layout`. Geometric

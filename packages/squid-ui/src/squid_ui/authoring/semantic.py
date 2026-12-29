@@ -1018,6 +1018,7 @@ class FallbackContent[RenderTargetT = RenderTarget, ContextT = object](Adaptable
 
     primary: LayoutNode[RenderTargetT, ContextT]
     alternates: tuple[LayoutNode[RenderTargetT, ContextT], ...]
+    key: str | None = None
 
     def __post_init__(self) -> None:
         if not self.alternates:
@@ -1264,13 +1265,18 @@ def is_portable_node(value: object) -> TypeIs[PortableNode[Any]]:
 # accept, and the two signatures would not agree.
 @overload
 def fallback[FirstT, SecondT](
-    primary: LayoutNode[FirstT], alternate: LayoutNode[SecondT], /
+    primary: LayoutNode[FirstT], alternate: LayoutNode[SecondT], /, *, key: str | None = None
 ) -> FallbackContent[FirstT | SecondT]: ...
 
 
 @overload
 def fallback[FirstT, SecondT, ThirdT](
-    primary: LayoutNode[FirstT], first: LayoutNode[SecondT], second: LayoutNode[ThirdT], /
+    primary: LayoutNode[FirstT],
+    first: LayoutNode[SecondT],
+    second: LayoutNode[ThirdT],
+    /,
+    *,
+    key: str | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT]: ...
 
 
@@ -1281,6 +1287,8 @@ def fallback[FirstT, SecondT, ThirdT, FourthT](
     second: LayoutNode[ThirdT],
     third: LayoutNode[FourthT],
     /,
+    *,
+    key: str | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT | FourthT]: ...
 
 
@@ -1292,25 +1300,28 @@ def fallback[FirstT, SecondT, ThirdT, FourthT, FifthT](
     third: LayoutNode[FourthT],
     fourth: LayoutNode[FifthT],
     /,
+    *,
+    key: str | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT | FourthT | FifthT]: ...
 
 
 @overload
-def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackContent[Any]: ...
+def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, key: str | None = None) -> FallbackContent[Any]: ...
 
 
-def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode) -> FallbackContent[Any]:
+def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, key: str | None = None) -> FallbackContent[Any]:
     """Replace a region with the first of ``alternates`` that fits when ``primary`` does not.
 
     Each alternate is independent content with its own keys, controls, and layout scopes;
     nothing relates it to ``primary``. The planner reports every rung after the first as a
-    replacement, which strict mode rejects. To show the same content another way, with keys
+    replacement, which strict mode rejects. Content elsewhere can find out which one was used by
+    its ``key``, as ``ctx.plan[key].form`` in a `context`. To show the same content another way, with keys
     and behavior checked against it, use `presentations.alternatives` instead.
     """
     if not alternates:
         message = "Provide at least one alternate"
         raise ValueError(message)
-    return FallbackContent(primary, alternates)
+    return FallbackContent(primary, alternates, key)
 
 
 __all__ = [

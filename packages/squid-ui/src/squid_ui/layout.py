@@ -4,12 +4,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import count
-from typing import TYPE_CHECKING, Never, Protocol
+from typing import TYPE_CHECKING, Any, Never, Protocol
 
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 
 if TYPE_CHECKING:
+    from squid_ui.authoring.presentations import FidelityEffect
     from squid_ui.planning.composition import OccurrenceId
     from squid_ui.planning.pagination.navigation import NavigationContext
     from squid_ui.selectors import Match, Query, Selector
@@ -65,14 +66,6 @@ class ElementRef[T]:
     keys: tuple[str, ...]
 
 
-def region_ref(*keys: str) -> RegionRef:
-    """Refer to a region by its path of authored keys."""
-    if not keys or any(not key for key in keys):
-        message = "a region reference needs nonempty keys"
-        raise ValueError(message)
-    return RegionRef(keys)
-
-
 def element_ref[T](kind: type[T], *keys: str) -> ElementRef[T]:
     """Refer to an authored element by its type and key path."""
     if not keys or any(not key for key in keys):
@@ -89,35 +82,6 @@ class PageCoordinate:
     @property
     def number(self) -> Fact[int]:
         return Known(self.index.value + 1) if isinstance(self.index, Known) else self.index
-
-
-@dataclass(frozen=True, slots=True)
-class PageAddress:
-    coordinates: tuple[PageCoordinate, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class FragmentLocation:
-    occurrence: OccurrenceId
-    page: PageAddress
-    fragment: int
-    repeated: bool
-    _visible: bool
-    _observe: Callable[[str, object], None] | None = field(default=None, compare=False, repr=False)
-
-    @property
-    def visible(self) -> bool:
-        if self._observe is not None:
-            self._observe("visibility", self._visible)
-        return self._visible
-
-
-@dataclass(frozen=True, slots=True)
-class Locations:
-    """Known fragments; complete=False leaves unexamined content unclaimed."""
-
-    fragments: tuple[FragmentLocation, ...]
-    complete: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,8 +122,107 @@ class ScopeQuery(Protocol):
     def __call__[T](self, selector: Selector[T]) -> Query[T]: ...
 
 
-class LocationQuery(Protocol):
-    def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations: ...
+type ElementKey = str | tuple[str, ...] | Match[Any]
+
+type Observe = Callable[[str, object], None]
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedElement:
+    """What the planner decided about one authored element.
+
+    Everything except `shown` and `pages` describes the whole document, so it is the same
+    whichever page is open.
+    """
+
+    keys: tuple[str, ...]
+    _shown: bool = False
+    _visible: bool = False
+    _form: int | str = 0
+    _shortened: bool = False
+    _effects: tuple[FidelityEffect, ...] = ()
+    _pages: Fact[tuple[int, ...]] = Known(())
+    _region: RegionFacts | None = None
+    _here: bool = field(default=False, kw_only=True)
+    _observe: Observe | None = field(default=None, compare=False, repr=False, kw_only=True)
+
+    def _read[T](self, name: str, value: T) -> T:
+        if self._observe is not None:
+            self._observe(name, value)
+        return value
+
+    @property
+    def shown(self) -> bool:
+        """Whether any of it is in the message, on any page. From `Plan.page`, on the open page."""
+        return self._read("visibility", self._visible) if self._here else self._read("shown", self._shown)
+
+    @property
+    def form(self) -> int | str:
+        """The version in use: 0 for the full one, 1 for its first fallback, or an alternative's key."""
+        return self._read("form", self._form)
+
+    @property
+    def shortened(self) -> bool:
+        """Whether any of it was cut, dropped, or replaced with a fallback."""
+        return self._read("shortened", self._shortened)
+
+    @property
+    def effects(self) -> tuple[FidelityEffect, ...]:
+        """Each change to it, or to something it contains or is part of."""
+        return self._read("effects", self._effects)
+
+    @property
+    def pages(self) -> Fact[tuple[int, ...]]:
+        """The numbers of the pages it is on, in the innermost pager around it.
+
+        Outside a pager this is page 1. It is unknown when only the open page was planned.
+        """
+        return self._read("pages", self._pages)
+
+    @property
+    def region(self) -> RegionFacts:
+        """Its own pager. Raises `FactUnavailableError` if it has none."""
+        if self._region is None:
+            detail = f"{'/'.join(self.keys)} is not a pager in this layout"
+            raise FactUnavailableError(Unknown(UnknownReason.INCOMPLETE, detail))
+        return replace(self._region, _observe=self._observe)
+
+
+class ElementLookup(Protocol):
+    def __call__(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PagePlan:
+    """The planner's decisions, with `PlannedElement.shown` answered for the open page only."""
+
+    _find: Callable[[ElementKey], PlannedElement]
+
+    def __getitem__(self, key: ElementKey) -> PlannedElement:
+        return replace(self._find(key), _here=True)
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """The planner's decisions about each element of the document, looked up by key.
+
+    ``plan["choices"]`` finds the element with that key. If several have it, add the keys of
+    elements around it: ``plan["choices", "alice"]``. A match from a query also works.
+    """
+
+    _find: Callable[[ElementKey], PlannedElement]
+
+    def __getitem__(self, key: ElementKey) -> PlannedElement:
+        return self._find(key)
+
+    @property
+    def page(self) -> PagePlan:
+        """The same lookup for the page that is open.
+
+        Content that depends on this can differ in height between pages. Do not put it beside
+        the pager it asks about: the pages would no longer line up, which can hide items.
+        """
+        return PagePlan(self._find)
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,13 +251,18 @@ class _ObservedScope:
         return result
 
 
-@dataclass(frozen=True, slots=True)
-class _PartialLocations:
-    reader: LocationQuery
+def partial_lookup(find: ElementLookup) -> ElementLookup:
+    """Leave out what planning only the open page cannot establish."""
+    unknown = Unknown(UnknownReason.INCOMPLETE, "other pages have not been planned")
 
-    def __call__[T](self, target: ElementRef[T] | Match[T], within: RegionRef | None) -> Locations:
-        result = self.reader(target, within)
-        return Locations(tuple(loc for loc in result.fragments if loc._visible), complete=False)
+    def lookup(target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
+        found = find(target)
+        if found is None:
+            return None
+        region = replace(found._region, _count=unknown) if found._region is not None else None
+        return replace(found, _pages=unknown, _region=region)
+
+    return lookup
 
 
 class LayoutContext:
@@ -207,7 +275,7 @@ class LayoutContext:
         placed: DocumentScope,
         visible: DocumentScope,
         regions: Mapping[RegionRef, RegionFacts],
-        locate: LocationQuery,
+        find: ElementLookup,
         containing: OccurrenceId | None = None,
         capabilities: frozenset[str] = frozenset(),
         localization: Localization = NEUTRAL,
@@ -229,7 +297,7 @@ class LayoutContext:
             _ObservedScope(visible._query, self.observations, "visible", None, visible._size), visible._size
         )
         self._regions = regions
-        self._locate = locate
+        self._find = find
         self._containing = containing
         self._owner = "$"
 
@@ -251,7 +319,7 @@ class LayoutContext:
             placed=self._scopes[2] if partial else self._scopes[1],
             visible=self._scopes[2],
             regions=regions,
-            locate=_PartialLocations(self._locate) if partial else self._locate,
+            find=partial_lookup(self._find) if partial else self._find,
             containing=containing,
             capabilities=self.capabilities,
             localization=self.localization,
@@ -274,46 +342,30 @@ class LayoutContext:
                     return True
         return False
 
-    def find_region(self, reference: RegionRef) -> RegionFacts | None:
-        if self._consume is not None:
-            self._consume(1 + len(self._regions))
-        keys = reference.keys
-        scoped = (*keys[:-1], f"{self._owner}.{keys[-1]}") if self._owner != "$" else keys
-        found = [facts for key, facts in self._regions.items() if key.keys[-len(keys) :] == scoped]
-        if not found:
-            found = [facts for key, facts in self._regions.items() if key.keys[-len(keys) :] == keys]
-        if len(found) > 1:
-            message = f"ambiguous region reference: {reference.keys!r}"
-            raise LayoutError(message)
-        value = found[0] if found else None
-        self.observations.append((("region", reference.keys), value is not None))
-        if value is None:
-            return None
-        return replace(value, _observe=lambda name, answer: self.observations.append(((reference.keys, name), answer)))
+    @property
+    def plan(self) -> Plan:
+        """The planner's decisions about each element, such as whether it was shortened."""
+        return Plan(self._element)
 
-    def region(self, reference: RegionRef | None = None) -> RegionFacts:
-        if reference is None:
-            reference = next((key for key, value in self._regions.items() if value.identity == self._containing), None)
-        found = self.find_region(reference) if reference is not None else None
-        if found is None:
-            Unknown(
-                UnknownReason.INCOMPLETE, f"required region {reference or 'containing region'} is unavailable"
-            ).require()
-        return found
-
-    def locate[T](self, target: ElementRef[T] | Match[T], *, within: RegionRef | None = None) -> Locations:
+    def _element(self, key: ElementKey) -> PlannedElement:
         if self._consume is not None:
             self._consume(1)
-        if within is not None:
-            identity = self.region(within).identity
-            within = next(ref for ref, facts in self._regions.items() if facts.identity == identity)
-        result = self._locate(target, within)
-        result = replace(
-            result,
-            fragments=tuple(
-                replace(loc, _observe=lambda name, answer: self.observations.append((("location", name), answer)))
-                for loc in result.fragments
-            ),
-        )
-        self.observations.append((("locate", target, within), result))
-        return result
+        target = (key,) if isinstance(key, str) else key
+        found = self._find(target)
+        if found is None:
+            message = f"no element has the key {'/'.join(target) if isinstance(target, tuple) else target.path!r}"
+            raise LayoutError(message)
+        return replace(found, _observe=self._recorder(found.keys))
+
+    def _recorder(self, keys: tuple[str, ...]) -> Observe:
+        """Record what the content read about an element, to replan when an answer changes."""
+        return lambda name, answer: self.observations.append(((keys, name), answer))
+
+    def region(self) -> RegionFacts:
+        """The pager around this content."""
+        if self._consume is not None:
+            self._consume(1 + len(self._regions))
+        for reference, facts in self._regions.items():
+            if facts.identity == self._containing:
+                return replace(facts, _observe=self._recorder(reference.keys))
+        raise FactUnavailableError(Unknown(UnknownReason.INCOMPLETE, "this content is not in a pager"))

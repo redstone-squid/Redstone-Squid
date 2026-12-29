@@ -89,7 +89,7 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
         @override
         def render(self) -> ui.LayoutNode:
             def controls(ctx: ui.LayoutContext) -> ui.LayoutNode:
-                selected = ctx.region(ui.region_ref("results")).selection.require()
+                selected = ctx.plan["results"].region.selection.require()
                 assert selected is not None
                 number = selected.number.require()
 

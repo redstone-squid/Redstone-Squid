@@ -26,7 +26,7 @@ def test_region_can_page_atomic_control_windows() -> None:
     )
     result = plan(document, target=html.target(), inspect_layout=True)
     assert result.layout is not None
-    region = result.layout.region(ui.region_ref("windows"))
+    region = result.layout.plan["windows"].region
     assert region.page_count == ui.Known(3)
     assert "Choice 0" in html.Renderer().draw(result.scene)
     assert "Choice 2" not in html.Renderer().draw(result.scene)
@@ -79,7 +79,7 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
     assert not session.cursors
     session.apply_updates(first.session_updates)
     assert first.layout is not None
-    region = first.layout.region(ui.region_ref("nested.rows"))
+    region = first.layout.plan["nested.rows"].region
     previous = first.for_page({region.identity: 0})
     session.apply_updates(previous.session_updates)
     assert plan(document, target=html.target(), session=session).scene.pagers[0].page == 0

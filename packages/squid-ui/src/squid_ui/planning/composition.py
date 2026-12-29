@@ -263,6 +263,8 @@ class RealizationOffer[RenderTargetT, PayloadT]:
     region: RegionContract[RenderTargetT, PayloadT] | None = None
     preference_priority: int | None = None
     """Compare this subtree as a sibling preference scope, even without a pager."""
+    forms: tuple[tuple[SemanticRef, int | str], ...] = ()
+    """Elements this shows in a version other than their first, as `PlannedElement.form` reports it."""
     rejections: tuple[CandidateViolation, ...] = ()
     """Intrinsic failures that rule out this offer for every partition."""
 

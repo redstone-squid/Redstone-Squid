@@ -10,7 +10,7 @@ from squid_ui.target_types import RenderTarget
 
 
 def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-    count = ctx.region(ui.region_ref("results")).page_count
+    count = ctx.plan["results"].region.page_count
     match count:
         case ui.Known(value=n):
             assert_type(n, int)

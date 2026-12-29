@@ -107,6 +107,7 @@ def _fallback_content_offers[RenderTargetT](
             effects=effects if index else (),
             preference=index,
             flow=True,
+            forms=((occurrence.reference, index),) if index else (),
         )
         for index, ref in enumerate(refs)
     )
@@ -184,6 +185,7 @@ def _alternatives_offers[RenderTargetT](
                 choice.preference,
                 flow=True,
                 preference_priority=value.priority,
+                forms=((occurrence.reference, choice.key),),
             )
         )
     return tuple(choices)
@@ -378,6 +380,7 @@ def _list_offers[RenderTargetT](
                 effects=occurrence.scope_effects(
                     tuple(Replacement(item.reference) for index, item in enumerate(items) if levels[index])
                 ),
+                forms=tuple((item.reference, levels[index]) for index, item in enumerate(items) if levels[index]),
             )
         )
     full = stepped[-1]
@@ -620,6 +623,7 @@ def _field_offers[RenderTargetT](scope: OfferScope[RenderTargetT], value: sem.Fi
             effects=effects if index else (),
             preference=index,
             preference_priority=value.importance if value.fallbacks else None,
+            forms=((occurrence.reference, index),) if index else (),
         )
         for index, content in enumerate((value.value, *value.fallbacks))
         for nodes in (content.document(context.localization).nodes,)

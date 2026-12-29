@@ -8,6 +8,7 @@ from typing import Any
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choice, Choices, ComponentPlacement
 from squid_ui.content.text import NEUTRAL, Localization
+from squid_ui.errors import LayoutError
 from squid_ui.layout import ElementRef, RegionRef
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, query, select
@@ -83,6 +84,28 @@ class SemanticCapture:
             ):
                 found.append(reference)
         return tuple(found)
+
+    def element(self, target: tuple[str, ...] | Match[Any], *, owner: str | None = None) -> SemanticRef | None:
+        """Find the one element with these keys, or None. A menu option counts if nothing else has its key."""
+        if isinstance(target, Match):
+            return self.references[self.index.index(target)]
+        if (exact := SemanticRef(target)) in self._graph.units:
+            return exact
+        *around, key = target
+
+        def nested(reference: SemanticRef) -> bool:
+            # Skip levels without a key, such as `.truncate()`. Placements qualify some keys.
+            parents = iter(reference.keys[:-1])
+            return all(any(part in (name, f"{owner}.{name}") for part in parents) for name in around)
+
+        found = tuple(filter(nested, self.elements(ElementRef(object, (key,)), owner=owner))) or tuple(
+            filter(nested, self.elements(ElementRef(Choice, (key,)), owner=owner))
+        )
+        if len(found) > 1:
+            paths = ", ".join("/".join(reference.keys) for reference in found)
+            message = f"several elements have the key {'/'.join(target)}; add the key of one around it: {paths}"
+            raise LayoutError(message)
+        return found[0] if found else None
 
 
 @dataclass(frozen=True, slots=True)
