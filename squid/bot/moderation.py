@@ -177,7 +177,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             *controls.feedback(),
         )
 
-    def _item(self, queue: Queue, item: ReviewItem) -> tuple[Node, ...]:
+    def _item(self, queue: Queue, item: ReviewItem) -> AppContent:
         build = item.build
         key = build.id
         label = truncate_display_text(build_label(build).resolve(), 155)
@@ -189,7 +189,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         return (
             ui.paragraph(f"#{key} · {label}"),
             ui.note(issues(item)),
-            *((ui.media(preview),) if preview else ()),
+            preview is not None and ui.media(preview),
             ui.action_row(
                 ui.action(
                     tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),

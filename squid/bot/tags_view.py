@@ -3,7 +3,7 @@
 Tags are put on a build from the build's own editor, not here.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, Self, override
@@ -180,15 +180,17 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             empty=tr(t"bot-tags-view-empty = No tags of this kind are published yet."),
         )
 
-    def _kind_tabs(self) -> list[_Tab]:
-        tabs: list[_Tab] = [
-            widgets.Tab(str(kind), label, partial(self._kind_content, kind)) for kind, label in _KINDS.items()
-        ]
+    def _kind_tabs(self) -> Sequence[ui.Conditional[_Tab]]:
         library = self.library.latest_value
-        if library.proposals is not None:
-            review = self._proposals if library.unofficial is None else self._review
-            tabs.append(widgets.Tab("review", tr(t"bot-tags-view-review = Review"), review))
-        return tabs
+        return (
+            *(widgets.Tab(str(kind), label, partial(self._kind_content, kind)) for kind, label in _KINDS.items()),
+            library.proposals is not None
+            and widgets.Tab(
+                "review",
+                tr(t"bot-tags-view-review = Review"),
+                self._proposals if library.unofficial is None else self._review,
+            ),
+        )
 
     def _listed_groups(self, kind: TagSemanticKind) -> tuple[str, ...]:
         """The groups with tags, or one empty group to say that there are none."""
