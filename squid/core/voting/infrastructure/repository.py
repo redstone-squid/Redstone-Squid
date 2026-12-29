@@ -67,12 +67,15 @@ from squid.core.voting.models import (
     GenericVoteSession,
     GuildVoteEmoji,
     GuildVoteRoleWeight,
+    PollSchedule,
+    PollTimeZone,
     Vote,
     VoteBallotEvent,
     VoteSession,
     VoteSessionOption,
     VoteSessionOptionAlias,
 )
+from squid.core.voting.schedules import PollSettings, ScheduledPoll
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +110,77 @@ class PostgresVoteRepository:
 
     def __init__(self, active_session: Callable[[], AsyncSession]):
         self._active_session = active_session
+
+    async def poll_timezone(self, account_id: int) -> str:
+        return (
+            await self._active_session().scalar(select(PollTimeZone.zone).where(PollTimeZone.account_id == account_id))
+            or "UTC"
+        )
+
+    async def schedule_poll(self, draft: ScheduledPoll, zone: str | None) -> int:
+        session = self._active_session()
+        if zone:
+            await session.execute(
+                pg_insert(PollTimeZone)
+                .values(account_id=draft.account_id, zone=zone)
+                .on_conflict_do_update(index_elements=["account_id"], set_={"zone": zone})
+            )
+        row = PollSchedule(
+            account_id=draft.account_id,
+            discord_id=draft.discord_id,
+            guild_id=draft.guild_id,
+            channel_id=draft.channel_id,
+            starts=draft.starts,
+            next_attempt=draft.starts,
+            settings=draft.settings.model_dump(mode="json"),
+        )
+        session.add(row)
+        await session.flush()
+        return row.id
+
+    async def scheduled_polls(
+        self, *, guild_id: int | None = None, schedule_id: int | None = None, due: Instant | None = None
+    ) -> Sequence[ScheduledPoll]:
+        query = select(PollSchedule)
+        if guild_id is not None:
+            query = query.where(PollSchedule.guild_id == guild_id)
+        if schedule_id is not None:
+            query = query.where(PollSchedule.id == schedule_id)
+        if due is not None:
+            query = query.where(PollSchedule.next_attempt <= due).order_by(PollSchedule.next_attempt).limit(25)
+        rows = await self._active_session().scalars(query.order_by(PollSchedule.starts, PollSchedule.id))
+        return [
+            ScheduledPoll(
+                row.id,
+                row.account_id,
+                row.discord_id,
+                row.guild_id,
+                row.channel_id,
+                row.starts,
+                PollSettings.model_validate(row.settings),
+                row.failures,
+            )
+            for row in rows
+        ]
+
+    async def remove_schedule(self, schedule_id: int) -> bool:
+        return (
+            await self._active_session().scalar(
+                delete(PollSchedule).where(PollSchedule.id == schedule_id).returning(PollSchedule.id)
+            )
+            is not None
+        )
+
+    async def retry_schedule(self, draft: ScheduledPoll, when: Instant | None) -> bool:
+        return (
+            await self._active_session().scalar(
+                update(PollSchedule)
+                .where(PollSchedule.id == draft.id, PollSchedule.failures == draft.failures)
+                .values(failures=draft.failures + 1, next_attempt=when)
+                .returning(PollSchedule.id)
+            )
+            is not None
+        )
 
     async def create_build_edit_session(
         self,

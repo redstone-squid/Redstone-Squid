@@ -477,3 +477,26 @@ class GuildVoteRoleWeight(Base, kw_only=True):
     kind: Mapped[VoteKind] = mapped_column(StrEnumText(VoteKind), primary_key=True)
     role_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     multiplier: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class PollTimeZone(Base, kw_only=True):
+    """The author's preferred time zone for poll scheduling."""
+
+    __tablename__ = "poll_time_zones"
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    zone: Mapped[str] = mapped_column(Text)
+
+
+class PollSchedule(Base, kw_only=True):
+    """Private poll drafts awaiting publication."""
+
+    __tablename__ = "poll_schedules"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    discord_id: Mapped[int] = mapped_column(BigInteger)
+    guild_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger)
+    starts: Mapped[Instant] = mapped_column(InstantUTC)
+    next_attempt: Mapped[Instant | None] = mapped_column(InstantUTC, index=True)
+    failures: Mapped[int] = mapped_column(default=0)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB)

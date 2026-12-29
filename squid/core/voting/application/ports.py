@@ -28,6 +28,7 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.core.voting.domain.models import VoteConfiguration
+from squid.core.voting.schedules import ScheduledPoll
 
 
 class VoterGuildMembers(Protocol):
@@ -62,6 +63,18 @@ class VoteRepository(Protocol):
     VoteService determines voter eligibility and ballot weights. Repository methods
     store the supplied changes; the surrounding VoteUnitOfWork commits them.
     """
+
+    async def poll_timezone(self, account_id: int) -> str: ...
+
+    async def schedule_poll(self, draft: ScheduledPoll, zone: str | None) -> int: ...
+
+    async def scheduled_polls(
+        self, *, guild_id: int | None = None, schedule_id: int | None = None, due: Instant | None = None
+    ) -> Sequence[ScheduledPoll]: ...
+
+    async def remove_schedule(self, schedule_id: int) -> bool: ...
+
+    async def retry_schedule(self, draft: ScheduledPoll, when: Instant | None) -> bool: ...
 
     async def get_or_create_build_submission_session(
         self,
