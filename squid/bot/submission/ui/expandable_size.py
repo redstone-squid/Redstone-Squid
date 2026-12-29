@@ -158,12 +158,7 @@ class ExpansionScreen(Screen[None]):
         if expansion is not None and (lines := review_lines(ws, expansion)):
             children.append(ui.paragraph(Text.join("\n", lines)))
         children.append(
-            ui.action_row(
-                *(
-                    ui.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis), key=f"axis_{axis}")
-                    for axis in OPENING_AXES
-                )
-            )
+            ui.action_row(*(ui.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis)) for axis in OPENING_AXES))
         )
         if expansion is not None:
             children.extend(self._variant_nodes(expansion))
@@ -177,17 +172,13 @@ class ExpansionScreen(Screen[None]):
             ui.actions(
                 None
                 if expansion is None
-                else ui.action(
-                    tr(t"expansion-clear = Build at one size only"), self._clear, key="clear", tone=ui.Tone.DANGER
-                ),
+                else ui.action(tr(t"expansion-clear = Build at one size only"), self._clear, tone=ui.Tone.DANGER),
                 *ws.history_actions(),
                 ui.action(
                     tr(t"draft-editor-done = Done"),
                     sd.on_press(self._done),
-                    key="done",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                key="expansion-actions",
                 overflow="menu",
             )
         )
@@ -205,7 +196,6 @@ class ExpansionScreen(Screen[None]):
                         for number, branch in enumerate(branches)
                     ),
                     selection=(str(index),),
-                    key="variant",
                     placeholder=tr(t"expansion-pick-variant = Variant to edit"),
                     on_change=self._pick_variant,
                 ).windowed(initial=str(index))
@@ -214,16 +204,15 @@ class ExpansionScreen(Screen[None]):
         nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)).truncate())
         nodes.append(
             ui.action_row(
-                ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index), key="formulas"),
-                ui.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index), key="size"),
-                ui.action(tr(t"expansion-timings = Timings"), partial(self._edit_timings, index), key="timings"),
-                ui.action(tr(t"expansion-add-variant = Add variant"), partial(self._add_variant, index), key="add"),
+                ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index)),
+                ui.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index)),
+                ui.action(tr(t"expansion-timings = Timings"), partial(self._edit_timings, index)),
+                ui.action(tr(t"expansion-add-variant = Add variant"), partial(self._add_variant, index)),
                 None
                 if len(branches) < 2
                 else ui.action(
                     tr(t"expansion-remove-variant = Remove variant"),
                     partial(self._remove_variant, index),
-                    key="remove",
                     tone=ui.Tone.DANGER,
                 ),
             )
@@ -249,11 +238,7 @@ class ExpansionScreen(Screen[None]):
                     on_change=self._pick_parameter,
                 ).windowed()
             )
-        nodes.append(
-            ui.action_row(
-                ui.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter, key="add_parameter")
-            )
-        )
+        nodes.append(ui.action_row(ui.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter)))
         return nodes
 
     async def _save(

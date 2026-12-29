@@ -432,11 +432,9 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ),
             ui.status(description, tone=self._tone(has_changes)),
             (hint := self.add_hint()) is not None and ui.note(hint),
-            ui.paginated(*self._review_rows(), key="edit-sections", title="")
+            ui.paginated(*self._review_rows(), title="")
             if self.confirming
-            else ui.action_row(
-                *(self.edit_action(section.id, section.title) for section in ws.sections), key="edit-parts"
-            ),
+            else ui.action_row(*(self.edit_action(section.id, section.title) for section in ws.sections)),
         ]
         if self.confirming:
             label = tr(t"build-edit-comment = Public edit comment (optional)")
@@ -453,14 +451,13 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                             ),
                         ),
                     ),
-                    key="comment",
                     on_submit=self._set_comment,
                 )
             )
         children.extend(
             (
                 ui.divider().keep_with_next(),
-                ui.action_row(*self._actions(has_changes), key="build-edit-actions"),
+                ui.action_row(*self._actions(has_changes)),
             )
         )
         if not self.confirming:
@@ -501,10 +498,8 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                 ui.action(
                     tr(t"build-editor-open-new-editor = Open new editor"),
                     build_controls.edit_build.bind(build_id=self._build_id, session=self.session_id),
-                    key="restart",
                     in_place=True,
                 ),
-                key="build-edit-recovery",
                 overflow="menu",
             ),
         )
@@ -518,7 +513,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             ui.cluster(
                 ui.paragraph(answers.text(section, fields)),
                 ui.action_row(self.edit_action(section.id, tr(t"draft-editor-edit = Edit"))),
-                scope=section.id,
+                key=section.id,
             ).unbreakable()
             for section in ws.sections
             if (fields := [field for field in section.fields if field.id in changed])
@@ -542,7 +537,6 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                         if decision is BuildEditDecision.REVIEW
                         else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
                         sd.on_press(self._apply),
-                        key="apply",
                         available=has_changes and decision is not BuildEditDecision.DENY,
                         tone=ui.Tone.SUCCESS,
                     ),
@@ -553,7 +547,6 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                 ui.action(
                     tr(t"bot-submission-ui-views-review-changes = Review changes"),
                     self._review,
-                    key="review",
                     tone=ui.Tone.SUCCESS,
                     available=has_changes and not self.conflict,
                 )
@@ -564,22 +557,18 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
                 ui.action(
                     tr(t"build-editor-change-kind = Change kind"),
                     BuildCategoryEditor.open.bind(build_id=self._build_id),
-                    key="change-kind",
                     available=not has_changes,
                 )
             )
         if self.confirming:
-            actions.append(ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm, key="unconfirm"))
+            actions.append(ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm))
         if self.conflict:
-            actions.append(
-                ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload, key="reload")
-            )
+            actions.append(ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload))
         elif not self.confirming:
             actions.append(
                 ui.action(
                     tr(t"build-editor-discard = Discard changes"),
                     sd.on_press(self._discard),
-                    key="discard",
                     available=has_changes,
                 )
             )

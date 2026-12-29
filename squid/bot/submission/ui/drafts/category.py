@@ -43,7 +43,6 @@ class DraftCategoryScreen(Screen[None]):
                 *(ui.choice(category.label, key=category.code) for category in ws.manifest.categories),
                 on_change=self._choose,
                 selection=(target or ws.category,),
-                key="category",
             )
         )
         if target is not None:
@@ -66,11 +65,9 @@ class DraftCategoryScreen(Screen[None]):
                     ui.action(
                         tr(t"draft-category-confirm = Change build kind"),
                         self._change,
-                        key="change",
                         emphasis=ui.semantic.Emphasis.STRONG,
                     ),
-                    ui.action(tr(t"draft-category-cancel = Cancel"), self._done, key="cancel"),
-                    key="change-row",
+                    ui.action(tr(t"draft-category-cancel = Cancel"), self._done),
                     overflow="menu",
                 ),
             )

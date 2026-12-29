@@ -263,7 +263,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 ui.action(
                     SEE_VOTERS,
                     PollVotersScreen.open.bind(poll_id=snapshot.id),
-                    key="see-voters",
                 )
             )
         account_id = await self.bot.account_ids.resolve(lambda: application.accounts, request.user.id)
@@ -273,7 +272,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 ui.action(
                     tr(t"vote-controls-manage-poll = Manage poll"),
                     PollManageScreen.open.bind(poll_id=snapshot.id),
-                    key="manage-poll",
                     in_place=True,
                 )
             )
@@ -282,7 +280,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 ui.action(
                     tr(t"vote-controls-review-poll = Review poll"),
                     PollReviewScreen.open.bind(poll_id=snapshot.id),
-                    key="review-poll",
                     in_place=True,
                 )
             )

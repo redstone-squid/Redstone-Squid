@@ -80,9 +80,9 @@ class VolumeScreen(Screen[None]):
         nodes.append(
             ui.action_row(
                 bool(self.readings)
-                and ui.action(tr(t"volume-apply = Apply measurement"), self._apply, key="apply", tone=ui.Tone.SUCCESS),
-                ui.form_trigger(title, form, key="measure", on_submit=self._measure),
-                ui.action(tr(t"bot-submission-ui-views-cancel = Cancel"), self._cancel, key="cancel"),
+                and ui.action(tr(t"volume-apply = Apply measurement"), self._apply, tone=ui.Tone.SUCCESS),
+                ui.form_trigger(title, form, on_submit=self._measure),
+                ui.action(tr(t"bot-submission-ui-views-cancel = Cancel"), self._cancel),
             )
         )
         return tuple(nodes)

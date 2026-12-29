@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import squid_ui as ui
 from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.drafts.category import DraftCategoryScreen
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
@@ -24,7 +23,7 @@ from squid.core.submissions.errors import DraftAccessDeniedError
 from squid_reactivity import transaction
 from squid_reactivity.topics import LocalTopicBus
 from squid_ui.content.text import source_text
-from squid_ui.testing import find, find_all, render_tree, texts
+from squid_ui.testing import labels, render_tree, texts
 from tests.support.discord import FakeClient
 from tests.support.draft_editor import open_editor, setup
 
@@ -150,6 +149,6 @@ async def test_editors_change_answers_but_cannot_submit() -> None:
 
     overview = render_tree(editor)
     assert "The owner submits it." in "\n".join(texts(overview))
-    assert find(render_tree(owner), ui.semantic.Action, key="submit")
-    assert not find_all(overview, ui.semantic.Action, key="submit")
-    assert find(overview, ui.semantic.Action, key="editors")
+    assert "Submit draft" in labels(render_tree(owner))
+    assert "Submit draft" not in labels(overview)
+    assert "Editors" in labels(overview)

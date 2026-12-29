@@ -118,7 +118,6 @@ class PollManageScreen(Screen[None]):
                 ),
                 prefill={"question": poll.question, "description": poll.description},
             ),
-            key="edit",
             on_submit=self._edit,
         )
         return ScreenFrame(
@@ -132,8 +131,8 @@ class PollManageScreen(Screen[None]):
             interrupt=self.confirmation.pending,
             actions=(
                 edit,
-                ui.action(tr(t"poll-manage-close = Close now"), self._ask_close, key="close"),
-                ui.action(tr(t"poll-review-void = Cancel poll"), self._ask_cancel, key="cancel", tone=ui.Tone.DANGER),
+                ui.action(tr(t"poll-manage-close = Close now"), self._ask_close),
+                ui.action(tr(t"poll-review-void = Cancel poll"), self._ask_cancel, tone=ui.Tone.DANGER),
             ),
         )
 

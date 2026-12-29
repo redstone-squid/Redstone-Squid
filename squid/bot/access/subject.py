@@ -270,8 +270,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             not self._access.may_grant
             and PERM_SUBJECT_INSPECT in self.grants
             and ui.actions(
-                ui.action(tr(t"access-find = Find a bot action"), self._choose_permission, key="action"),
-                key="find-action",
+                ui.action(tr(t"access-find = Find a bot action"), self._choose_permission),
                 overflow="menu",
             ),
         )
@@ -306,7 +305,6 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 md_tr(t"access-target = {subject} in {server}") if chosen else tr(t"access-who = Whose access?")
             ),
             ui.entity_picker(
-                key="access-target",
                 entity_type=ui.entity.EntityType.MENTIONABLE if in_guild else ui.entity.EntityType.USER,
                 on_change=self._change_subject,
                 placeholder=tr(t"access-change-subject = Change member or Discord role")
@@ -319,7 +317,6 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             and ui.choices(
                 ui.choice(tr(t"access-view-this-server = This server"), key="guild"),
                 ui.choice(tr(t"access-all-servers = All servers"), key="global"),
-                key="access-scope",
                 selection=(self._scope_key,),
                 on_change=self._change_scope,
             ),
@@ -397,20 +394,15 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 and ui.action(
                     tr(t"access-choose-permission = Change one action"),
                     self._choose_permission,
-                    key="choose-permission",
                 ),
                 may_manage_roles
-                and ui.action(
-                    tr(t"access-choose-role = Assign or remove a bot role"), self._choose_role, key="choose-role"
-                ),
+                and ui.action(tr(t"access-choose-role = Assign or remove a bot role"), self._choose_role),
                 may_grant
                 and ui.form_trigger(
                     tr(t"access-custom-pattern = Advanced permission pattern"),
                     _RuleForm().spec(),
-                    key="custom-pattern",
                     on_submit=partial(self._change_rule, target=self._access_target(current)),
                 ),
-                key="subject-forms",
                 overflow="menu",
             ),
         ]
@@ -422,7 +414,6 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                     ui.form_trigger(
                         tr(t"access-view-change-direct-rule = Set or remove this permission"),
                         without_fields(_RuleForm().spec(), "pattern"),
-                        key="rule",
                         on_submit=partial(self._change_rule, target=self._access_target(revision), pattern=pattern),
                     ),
                 )
@@ -435,7 +426,6 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                     ui.form_trigger(
                         tr(t"access-view-change-role-assignment = Assign or remove this role"),
                         AssignmentForm().spec(),
-                        key="assignment",
                         on_submit=partial(self._change_assignment, target=self._access_target(revision), role=role),
                     ),
                 )

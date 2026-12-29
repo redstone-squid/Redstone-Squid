@@ -62,12 +62,12 @@ def vote_controls(
     controls: list[ui.semantic.Action | ui.semantic.Link] = []
     if snapshot.is_open and snapshot.is_anonymous:
         controls.append(
-            ui.action(tr(t"vote-controls-vote = Vote"), my_vote.bind(), key="mine", tone=ui.Tone.INFO)
+            ui.action(tr(t"vote-controls-vote = Vote"), my_vote.bind(), tone=ui.Tone.INFO)
             if snapshot.multiple_choice
-            else ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine")
+            else ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind())
         )
     if see_voters:
-        controls.append(ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id), key="voters"))
+        controls.append(ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id)))
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))
@@ -76,7 +76,6 @@ def vote_controls(
             ui.action(
                 tr(t"vote-controls-discuss = Discuss"),
                 discuss_submission.bind(submission_id=target.submission_id),
-                key="discuss",
             )
         )
     if snapshot.is_open and snapshot.poll is not None:
@@ -84,31 +83,28 @@ def vote_controls(
             ui.action(
                 tr(t"vote-controls-manage-poll = Manage poll"),
                 PollManageScreen.open.bind(poll_id=snapshot.id),
-                key="manage",
             )
         )
     if poll_url is not None:
-        controls.append(ui.link(tr(t"vote-controls-website = Open on website"), poll_url, key="website"))
+        controls.append(ui.link(tr(t"vote-controls-website = Open on website"), poll_url))
     if snapshot.status is VoteStatus.REVIEW:
         controls.append(
             ui.action(
                 tr(t"vote-controls-review-poll = Review poll"),
                 PollReviewScreen.open.bind(poll_id=snapshot.id),
-                key="review",
             )
         )
-    rows = (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()
+    rows = (ui.actions(*controls, overflow="menu"),) if controls else ()
     if snapshot.is_open and not snapshot.uses_reactions and not snapshot.multiple_choice:
         choices = (
             ui.action(
                 ui.plain(truncate_display_text(label, CHOICE_LABEL_LIMIT)),
                 choose_option.bind(number=number),
-                key=f"choice.{option_id}",
                 emoji=emoji,
             )
-            for number, (option_id, label, emoji) in enumerate(poll_options(snapshot), 1)
+            for number, (_, label, emoji) in enumerate(poll_options(snapshot), 1)
         )
-        return (ui.actions(*choices, key="vote.choices", overflow="wrap"), *rows)
+        return (ui.actions(*choices, overflow="wrap"), *rows)
     return rows
 
 
@@ -200,7 +196,6 @@ def _ballot_view(
                 ui.choice(ui.plain(truncate_display_text(label, CHOICE_LABEL_LIMIT)), key=option_id, emoji=emoji)
                 for option_id, label, emoji in poll_options(snapshot)
             ),
-            key="choices",
             selection=tuple(selection.option_id for selection in ballot),
             on_change=choose_options.bind(vote_session_id=snapshot.id),
             minimum=0,
@@ -214,7 +209,6 @@ def _ballot_view(
     withdraw = ui.action(
         tr(t"vote-mine-withdraw = Withdraw vote"),
         withdraw_vote.bind(vote_session_id=snapshot.id),
-        key="withdraw",
         tone=ui.Tone.DANGER,
     )
     return ui.stack(
@@ -222,7 +216,7 @@ def _ballot_view(
             tr(t"vote-mine-choices = You voted {choices}.") if ballot else tr(t"vote-mine-none = You haven't voted.")
         ),
         change,
-        *((ui.actions(withdraw, key="actions", overflow="menu"),) if ballot else ()),
+        *((ui.actions(withdraw, overflow="menu"),) if ballot else ()),
     )
 
 

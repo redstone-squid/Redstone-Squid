@@ -122,9 +122,7 @@ class RedstonerScreen(Screen):
         source_channel_mention = ui.mention(self._source_channel_id, kind="channel")
         actions: list[ui.semantic.Action] = []
         if REDSTONER_PANEL_MANAGE in self.grants:
-            actions.append(
-                ui.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy, key="deploy")
-            )
+            actions.append(ui.action(tr(t"give-redstoner-deploy-role-controls = Deploy role controls"), self._deploy))
         return (
             ui.section(
                 ui.fields(
@@ -140,7 +138,7 @@ class RedstonerScreen(Screen):
                 ),
                 title=ui.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
-            ui.actions(*actions, key="redstoner-admin-actions", overflow="menu"),
+            ui.actions(*actions, overflow="menu"),
         )
 
     @requires_grant(
@@ -188,10 +186,8 @@ class GiveRedstoner[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                         ui.action(
                             tr(t"redstoner-panel-remove = I'm not a redstoner"),
                             remove_own_redstoner_role.bind(),
-                            key="remove-redstoner",
                             tone=ui.Tone.DANGER,
                         ),
-                        key="redstoner-actions",
                         overflow="menu",
                     ),
                 ],

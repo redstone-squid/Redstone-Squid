@@ -94,7 +94,6 @@ class BuildCategoryEditor(Screen[int]):
                 ),
                 on_change=self._choose,
                 selection=(change.category.value,) if change is not None else (),
-                key="category",
                 placeholder=tr(t"build-category-choose = Choose the new build kind"),
             )
         )
@@ -123,27 +122,23 @@ class BuildCategoryEditor(Screen[int]):
             controls = []
             if isinstance(staged, Door | Extender):
                 controls.append(
-                    ui.action(
-                        tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details), key="details"
-                    )
+                    ui.action(tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details))
                 )
             if isinstance(staged, Door):
                 controls.append(
                     ui.action(
                         tr(t"build-category-edit-timings = Edit door timings"),
                         sd.on_press(self._timings),
-                        key="timings",
                     )
                 )
             controls.append(
                 ui.action(
                     tr(t"build-category-confirm = Change build kind"),
                     sd.on_press(self._apply),
-                    key="confirm",
                     tone=ui.Tone.WARNING,
                 )
             )
-            nodes.append(ui.actions(*controls, key="category-actions", overflow="menu"))
+            nodes.append(ui.actions(*controls, overflow="menu"))
         return (ui.section(*nodes, accent=None),)
 
     async def _choose(self, event: ui.ChoiceEvent) -> None:

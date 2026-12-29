@@ -27,7 +27,7 @@ def message_preview(
     if reply is not None:
         children.append(ui.note(reply).truncate())
     if media:
-        children.append(ui.media(*media[:10], key="preview-attachments", display=ui.semantic.MediaDisplay.COLLECTION))
+        children.append(ui.media(*media[:10], display=ui.semantic.MediaDisplay.COLLECTION))
     if jump_url is not None:
-        children.append(ui.action_row(ui.link(jump_label, jump_url, key="preview-jump")))
+        children.append(ui.action_row(ui.link(jump_label, jump_url)))
     return tuple(children)

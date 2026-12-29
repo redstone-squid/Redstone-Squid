@@ -180,17 +180,14 @@ def _catalogue_actions(view: build.View) -> Iterator[build.Action]:
     yield ui.action(
         tr(t"build-records-action = Records"),
         BuildRecordsScreen.open.bind(build_id=view.id),
-        key="records",
     )
     yield ui.action(
         tr(t"build-save-action = Save"),
         SaveBuildScreen.open.bind(build_id=view.id),
-        key="save",
     )
     yield ui.action(
         tr(t"build-similar-action = Similar builds"),
         similar_builds.bind(build_id=view.id),
-        key="similar",
     )
 
 
@@ -279,9 +276,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
         else:
             actions.extend(self._actions(build.more, view))
         if actions or any(group.controls for group in more):
-            nodes.append(
-                ui.actions(*actions, more=more, key="build-actions", overflow=ui.semantic.ControlOverflow.WRAP)
-            )
+            nodes.append(ui.actions(*actions, more=more, overflow=ui.semantic.ControlOverflow.WRAP))
         # Approving or rejecting is the card's only reversible edit, so Undo appears after one.
         edits = review.edits
         if edits.undoable or edits.redoable or edits.refresh_failed:
@@ -710,10 +705,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             nodes.append(self._help_panels[self._search_scope])
             nodes.append(
                 ui.actions(
-                    ui.action(
-                        tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help, key="close-help"
-                    ),
-                    key="help-actions",
+                    ui.action(tr(t"catalogue-search-help-close = Close help"), self._toggle_search_help),
                     overflow="menu",
                 )
             )
@@ -758,7 +750,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             ui.form_trigger(
                 tr(t"bot-submission-build-browse-open-by-id = Open by ID"),
                 _OpenBuildForm().spec(),
-                key="open-id",
                 on_submit=self._open_id,
             ),
             self._mode == "builds"
@@ -771,8 +762,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             ),
             browse_url is not None
             and len(browse_url) <= 512
-            and ui.link(tr(t"build-browse-web = Browse on web"), browse_url, key="browse-web"),
-            key="catalogue-views",
+            and ui.link(tr(t"build-browse-web = Browse on web"), browse_url),
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
@@ -814,7 +804,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             nodes.append(
                 ui.choices(
                     *(ui.choice(saved.name, key=str(saved.id)) for saved in listed),
-                    key="saved-filters",
                     selection=() if applied is None else (str(applied.saved.id),),
                     placeholder=tr(t"catalogue-saved-filters = Saved filters"),
                     on_change=self._choose_saved_filter,
@@ -829,7 +818,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                         ui.action(
                             tr(t"catalogue-saved-filter-clear = Clear filter"),
                             self._clear_saved_filter,
-                            key="clear-saved-filter",
                         )
                     ),
                 ).unbreakable()
@@ -850,7 +838,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                         if self._guided is not None
                         else tr(t"build-browser-edit-search = Edit search"),
                         self._guided_search,
-                        key="guided-search",
                         tone=ui.Tone.SUCCESS if self._guided is not None else ui.Tone.NEUTRAL,
                     )
                 ),
@@ -868,7 +855,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                             ui.action(
                                 label,
                                 partial(self._toggle_record_category, category),
-                                key=category,
                                 tone=ui.Tone.SUCCESS if titles and category in titles else ui.Tone.NEUTRAL,
                                 available=titles is not None,
                             )
@@ -884,11 +870,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                         ui.action(
                             tr(t"record-browser-all = All criteria"),
                             partial(self._toggle_record_category, None),
-                            key="all-criteria",
                             tone=ui.Tone.SUCCESS if titles == frozenset() else ui.Tone.NEUTRAL,
                             available=titles is not None,
                         ),
-                        key="record-categories",
                         overflow=ui.semantic.ControlOverflow.WRAP,
                     ),
                 )
@@ -900,13 +884,11 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                         ui.action(
                             label,
                             partial(self._select_record_version, version),
-                            key=version.value,
                             tone=ui.Tone.SUCCESS if versions and version in versions else ui.Tone.NEUTRAL,
                             available=versions is not None,
                         )
                         for version, label in VERSION_SCOPES.items()
                     ),
-                    key="record-versions",
                     overflow=ui.semantic.ControlOverflow.WRAP,
                 )
             )
@@ -967,13 +949,11 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             ui.action(
                 tr(t"catalogue-search-help = Search help"),
                 self._toggle_search_help,
-                key="search-help",
                 tone=ui.Tone.SUCCESS if self._show_search_help else ui.Tone.NEUTRAL,
             ),
             ui.action(
                 tr(t"guided-search-reset = Reset"),
                 self._reset_search,
-                key="reset",
                 available=bool(self._search.query.text or self._search.sort),
             ),
         )
@@ -1215,7 +1195,6 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                     key=f"{controls.key}.back",
                     mode=ui.NAVIGATION_MODE,
                 ),
-                key=f"{controls.key}.detail-navigation",
             ),
             *view.feedback(),
         )
@@ -1279,7 +1258,6 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
             )
             for position, credit in enumerate(credits)
         ),
-        key="creators",
         placeholder=tr(t"build-credit-choice = Explore creators"),
         on_change=partial(_open_credit, credits, owners),
     ).windowed()

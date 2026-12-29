@@ -147,7 +147,6 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             nodes.append(
                 ui.paginated(
                     *(self._clause_row(filter_id).unbreakable() for filter_id in self.search.filters),
-                    key="clauses",
                     title="",
                     page_size=_CLAUSES_PER_PAGE,
                     ref=self.filters,
@@ -163,17 +162,14 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             ui.form_trigger(
                 tr(t"guided-search-edit-query = Type a query"),
                 self._query_form(self.search.query.text),
-                key="advanced",
                 on_submit=self._advanced,
             ),
             ui.action(
                 tr(t"guided-search-sorting = Sort"),
                 self._toggle_sort,
-                key="sort",
                 tone=ui.Tone.SUCCESS if self.sort_picker is not None else ui.Tone.NEUTRAL,
             ),
             *(self.actions() if self.actions is not None else ()),
-            key="search-controls",
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
@@ -196,16 +192,14 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
             if total > 1
             else tr(t"guided-search-change-field = Choose another field"),
             self._change_field,
-            key="change-field",
         )
         presence = ui.form_trigger(
             tr(t"guided-search-check-presence = Check presence"),
             self._presence_form(field),
-            key=f"{field.name}.presence",
             on_submit=partial(self._add_presence, field),
         )
         if self.value_picker is not None:
-            return (heading, self.value_picker, ui.actions(presence, change, key="filter-step", overflow="menu"))
+            return (heading, self.value_picker, ui.actions(presence, change, overflow="menu"))
         values = _menu_values(field, self.scope)
         if values:
             return (
@@ -217,7 +211,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                     on_change=partial(self._choose_menu_value, field),
                     placeholder=tr(t"guided-search-value-placeholder = Choose {name}"),
                 ),
-                ui.actions(presence, change, key="filter-step", overflow="menu"),
+                ui.actions(presence, change, overflow="menu"),
             )
         return (
             heading,
@@ -225,12 +219,10 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.form_trigger(
                     tr(t"guided-search-selected-field = Set {name} filter"),
                     self._field_form(field),
-                    key=f"{field.name}.value",
                     on_submit=partial(self._add, field),
                 ),
                 presence,
                 change,
-                key="filter-step",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )
@@ -264,23 +256,20 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                         if parent.operator is BooleanOperator.OR
                         else tr(t"guided-search-use-any = Match any of these values"),
                         partial(self._switch_selection, path[:-1], replacement),
-                        key=f"switch-{filter_id}",
                     )
                 )
         return ui.actions(
             ui.form_trigger(
                 filter_label(item, self.search.creators),
                 form,
-                key=f"edit-{filter_id}",
                 on_submit=partial(self._edit_clause, filter_id),
             ),
             ui.action(
                 tr(t"guided-search-remove-clause = Remove"),
                 partial(self._remove, filter_id),
-                key=f"remove-{filter_id}",
             ),
             *switch,
-            key=f"filter-{filter_id}",
+            key=filter_id,
             overflow=ui.semantic.ControlOverflow.WRAP,
         )
 
@@ -535,7 +524,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
 
     def _reveal_filter(self, position: int, event: ui.ActionEvent[AppRequest]) -> None:
         if self.search.filters:
-            event.reveal(self.filters, f"filter-{list(self.search.filters)[position]}")
+            event.reveal(self.filters, list(self.search.filters)[position])
 
     async def _remove(self, filter_id: str, _event: PressEvent[RedstoneSquid]) -> None:
         await self._replace(filter_id, None)

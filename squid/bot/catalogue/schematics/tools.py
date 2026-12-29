@@ -72,7 +72,6 @@ class BuildSchematics(ui.Reactive):
                 if self.expanded
                 else tr(t"build-schematic-tools-show = Schematic"),
                 self.toggle,
-                key="schematic-tools",
             )
 
     def section(self, view: build.View) -> SchematicTools | None:
@@ -119,13 +118,12 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         if self._schematic_result is not None:
             nodes.append(ui.note(self._schematic_result))
         if self._asset is not None and self._asset.media_type.startswith("image/"):
-            nodes.append(ui.media(self._asset, key="schematic-preview"))
+            nodes.append(ui.media(self._asset))
         elif self._asset is not None:
             nodes.append(
                 ui.download(
                     self._asset,
                     label=tr(t"bot-submission-build-browse-download-result = Download result"),
-                    key="build-download",
                 )
             )
         if self._conversion_version is not None:
@@ -143,54 +141,43 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.action(
                     tr(t"bot-submission-build-browse-download-schematic = Download"),
                     self._schematic_download,
-                    key="schematic-download",
                     emoji="📥",
                 ),
                 ui.form_trigger(
                     tr(t"bot-submission-build-browse-convert-schematic = Other format or version"),
                     _ConvertForm().spec(),
-                    key="convert",
                     on_submit=self._convert,
                 ),
                 ui.action(
                     tr(t"schematic-convert-release = Choose conversion release"),
                     sd.on_press(self._choose_conversion_version),
-                    key="convert-version",
                 ),
                 self._conversion_version is not None
                 and ui.action(
                     tr(t"schematic-convert-original = Keep original version"),
                     self._reset_conversion_version,
-                    key="source-version",
                 ),
                 ui.form_trigger(
                     tr(t"schematic-conversion-maintenance = Conversion maintenance"),
                     _ConversionMaintenanceForm().spec(),
-                    key="conversion-maintenance",
                     on_submit=self._convert_maintenance,
                 ),
                 ui.action(
                     tr(t"bot-submission-build-browse-render-schematic = Preview image"),
                     self._schematic_render,
-                    key="schematic-render",
                 ),
                 videos_enabled
-                and ui.action(
-                    tr(t"schematic-video-action = Render video"), sd.on_press(self._open_video), key="guided-video"
-                ),
+                and ui.action(tr(t"schematic-video-action = Render video"), sd.on_press(self._open_video)),
                 videos_enabled
                 and self._video_job_id is not None
                 and ui.action(
                     tr(t"schematic-video-refresh = Check video"),
                     sd.on_press(self._refresh_video),
-                    key="video-refresh",
                 ),
                 ui.action(
                     tr(t"bot-submission-build-browse-schematic-info = Details"),
                     self._schematic_info,
-                    key="schematic-info",
                 ),
-                key="schematic-actions",
                 overflow="menu",
             ),
         )
@@ -362,7 +349,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         await request.respond(
             (
                 ui.paragraph(tr(t"schematic-video-ready = Your schematic video is ready.")),
-                ui.media(content, filename=f"build-{self._build_id}-simulation.mp4", key="schematic-video-preview"),
+                ui.media(content, filename=f"build-{self._build_id}-simulation.mp4"),
             ),
             audience="personal",
         )

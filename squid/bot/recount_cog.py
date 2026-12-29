@@ -97,7 +97,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if not await self._can_recount(request, message):
             return ()
         label = tr(t"command-recount-context = Recount reactions")
-        return (ui.action(label, partial(self._recount_pressed, message), key="recount"),)
+        return (ui.action(label, partial(self._recount_pressed, message)),)
 
     async def _can_recount(self, request: AppRequest, message: discord.Message) -> bool:
         application = self.bot.current_application()

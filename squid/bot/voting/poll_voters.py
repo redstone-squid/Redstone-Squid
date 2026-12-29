@@ -95,5 +95,5 @@ class PollVotersScreen(Screen[None]):
         return ScreenFrame(
             title=tr(t"poll-voters-title = Who voted"),
             intro=ui.md(t"**{poll.question}**"),
-            body=ui.paginated(*blocks, key="voters", page_size=10),
+            body=ui.paginated(*blocks, page_size=10),
         )

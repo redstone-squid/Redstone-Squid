@@ -105,7 +105,7 @@ async def suggestion_picker(
             ui.paragraph(view.query).truncate() if view.query else None,
             *view.picks(),
             None if initial.enumerable and view.complete else view.search_form,
-            ui.bullets(*map(label, view.selection.visible.values()), key=f"{key}.listed")
+            ui.bullets(*map(label, view.selection.visible.values()))
             if listed and view.selection.visible and not view.full
             else None,
             *view.results(),
@@ -158,10 +158,8 @@ class LookupScreen(Screen[Suggestion, Any, RedstoneSquid]):
             ui.heading(self.title),
             self.picker,
             ui.actions(
-                self.confirm is not None
-                and ui.action(self.confirm, self._confirm, key="confirm", available=bool(self.picker.picked)),
-                ui.action(tr(t"lookup-cancel = Cancel"), self._cancel, key="cancel"),
-                key="lookup-actions",
+                self.confirm is not None and ui.action(self.confirm, self._confirm, available=bool(self.picker.picked)),
+                ui.action(tr(t"lookup-cancel = Cancel"), self._cancel),
                 overflow="menu",
             ),
         )

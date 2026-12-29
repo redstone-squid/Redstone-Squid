@@ -34,9 +34,9 @@ def build_entry(build: PublicBuildSummary) -> AppNode:
             ui.action(
                 tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                 partial(open_build, build.id),
-                key=f"build-{build.id}",
             )
         ),
+        key=f"build-{build.id}",
     ).unbreakable()
 
 

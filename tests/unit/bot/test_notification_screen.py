@@ -31,7 +31,7 @@ from squid.core.suggestions.domain import Suggestion
 from squid_reactivity import transaction
 from squid_ui.ext.discord import ActionEvent
 from squid_ui.ext.discord.testing import stage
-from squid_ui.testing import RecordingResponder, choose, press
+from squid_ui.testing import RecordingResponder, press
 from tests.support.acting import ActorBound
 from tests.support.discord import FakeClient
 from tests.support.notification_edits import NotificationEditRecorder, NotificationWrites
@@ -182,12 +182,10 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
     screen = harness.screen
     await screen.on_load()
 
-    await choose(screen.inbox, "inbox", "3")
-    with transaction():
-        await press(screen.inbox, "mark_selected_read")
-    await choose(screen.inbox, "inbox", "3")
-    with transaction():
-        await press(screen.inbox, "mark_selected_unread")
+    for change in ("Mark selected read", "Mark selected unread"):
+        screen.inbox.selected_inbox_ids = ("3",)
+        with transaction():
+            await press(screen.inbox, change)
 
     assert harness.notifications.inbox_reads == [UserActor(account_id=7, discord_user_id=42)] * 3
     assert harness.notifications.read_changes == [(7, 3, True, visibility), (7, 3, False, visibility)]

@@ -158,11 +158,7 @@ def search_help(
             )
         ),
         ui.actions(
-            *(
-                ui.action(title, partial(apply_example, query), key=f"example-{index}")
-                for index, (title, query) in enumerate(examples)
-            ),
-            key="example-actions",
+            *(ui.action(title, partial(apply_example, query)) for title, query in examples),
             overflow="menu",
         ),
     )

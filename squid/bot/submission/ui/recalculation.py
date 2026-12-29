@@ -57,7 +57,7 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
         if self.notice:
             nodes.append(ui.status(self.notice))
         if changes:
-            nodes.append(ui.paginated(*(ui.paragraph(change) for change in changes), key="changes"))
+            nodes.append(ui.paginated(*(ui.paragraph(change) for change in changes)))
         elif proposal.build_id is not None:
             nodes.append(ui.note(tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")))
         if proposal.build_id is None:
@@ -71,7 +71,6 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
                             ui.choice(md_tr(t"recalculation-target = Build #{target}"), key=str(target))
                             for target in self.targets
                         ),
-                        key="target",
                         on_change=self._match,
                     ).windowed()
                 )
@@ -82,9 +81,8 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
             nodes.append(ui.note(md_tr(t"recalculation-reviewed = Build #{build_id}, reviewed revision {revision}.")))
             nodes.append(
                 ui.actions(
-                    ui.action(tr(t"recalculation-approve = Approve changes"), self._approve, key="approve"),
-                    ui.action(tr(t"recalculation-renew = Renew review"), self._renew, key="renew"),
-                    key="review",
+                    ui.action(tr(t"recalculation-approve = Approve changes"), self._approve),
+                    ui.action(tr(t"recalculation-renew = Renew review"), self._renew),
                     overflow="menu",
                 )
             )

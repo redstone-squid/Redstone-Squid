@@ -243,7 +243,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                     tr(t"personal-settings = Personal settings"),
                     # Settings open beside a profile being edited, so unsaved answers survive.
                     PersonalSettings.open.bind(),
-                    key="settings",
                     in_place=not editing_profile,
                 ),
                 # Export, deletion and sign-ins need a recent browser sign-in, so they live on the site.
@@ -251,7 +250,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 and ui.link(
                     tr(t"account-web-settings = Account on the web"),
                     f"{self._client.notification_site_url}/settings/account",
-                    key="web",
                 ),
             ),
         )
@@ -272,7 +270,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"account-workspace-create-with-discord = Use Discord only"),
                     self._create_account,
-                    key="create-account",
                 ),
             ),
         )
@@ -283,7 +280,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         return ui.form_trigger(
             tr(t"account-workspace-link-minecraft-account = Link Minecraft account"),
             _LinkForm().spec(),
-            key="link",
             on_submit=self._link,
             emphasis=emphasis,
         )
@@ -306,7 +302,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"account-workspace-refresh-minecraft = Refresh Minecraft"),
                     self._refresh_identity,
-                    key="refresh",
                 )
             )
         if ACCOUNT_IDENTITY_REFRESH_ANY in self.grants:
@@ -314,7 +309,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.form_trigger(
                     tr(t"account-refresh-member-action = Refresh member"),
                     _RefreshMemberForm().spec(),
-                    key="staff-refresh",
                     on_submit=self._refresh_member_identity,
                 )
             )
@@ -333,7 +327,7 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ),
                 title=ui.heading(tr(t"account-link-heading = Connect Minecraft")),
             ),
-            ui.actions(*controls, key="identity-tools", overflow=ui.semantic.ControlOverflow.WRAP),
+            ui.actions(*controls, overflow=ui.semantic.ControlOverflow.WRAP),
             *self._merge_nodes(),
         ]
 
@@ -352,15 +346,12 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"account-workspace-create-merge-code = Create merge code"),
                     self._create_merge_code,
-                    key="merge-code",
                 ),
                 ui.form_trigger(
                     tr(t"account-merge-preview-action = Enter merge code"),
                     _MergeForm().spec(),
-                    key="merge",
                     on_submit=self._request_merge,
                 ),
-                key="merge-code-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )

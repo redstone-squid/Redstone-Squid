@@ -101,9 +101,8 @@ class FilesEditorScreen(Screen[None]):
                 ui.cluster(
                     ui.paragraph(Text.join("\n", lines)),
                     SectionModals(ws, modal_chunks(sharing)[0]).controls(
-                        label=tr(t"draft-editor-edit-sharing = Edit sharing"), key="edit_sharing"
+                        label=tr(t"draft-editor-edit-sharing = Edit sharing")
                     ),
-                    key="sharing",
                 ).unbreakable()
             )
         children.extend(
@@ -111,7 +110,7 @@ class FilesEditorScreen(Screen[None]):
                 ui.divider().keep_with_next(),
                 done_row(
                     self._done,
-                    ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files, key="add_files"),
+                    ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files),
                     *ws.history_actions(),
                 ),
             )
@@ -122,16 +121,11 @@ class FilesEditorScreen(Screen[None]):
         return ui.actions(
             selected.source is not None
             and selected.status is IntakeStatus.PENDING
-            and ui.action(
-                tr(t"draft-editor-use-file = Use this file"), partial(self._use_file, selected.id), key="use_file"
-            ),
-            ui.action(
-                tr(t"draft-editor-replace-file = Replace"), partial(self._replace_file, selected.id), key="replace_file"
-            ),
+            and ui.action(tr(t"draft-editor-use-file = Use this file"), partial(self._use_file, selected.id)),
+            ui.action(tr(t"draft-editor-replace-file = Replace"), partial(self._replace_file, selected.id)),
             ui.action(
                 tr(t"draft-editor-remove-file = Remove"),
                 partial(self._remove_file, selected.id),
-                key="remove_file",
                 tone=ui.Tone.DANGER,
             ),
             selected.kind == "schematic"
@@ -140,9 +134,7 @@ class FilesEditorScreen(Screen[None]):
             and ui.action(
                 tr(t"draft-editor-main-schematic = Use as main schematic"),
                 partial(self._make_main_schematic, selected.id),
-                key="main_schematic",
             ),
-            key="file-actions",
             overflow="menu",
         )
 

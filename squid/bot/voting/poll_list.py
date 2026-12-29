@@ -92,4 +92,4 @@ class PollListScreen(Screen[None]):
         ):
             if group := [poll.row() for poll in self._polls if poll.snapshot.is_open is is_open]:
                 rows += [ui.heading(heading, level=3).keep_with_next(), *group]
-        return ScreenFrame(title=title, body=ui.paginated(*rows, key="polls", page_size=12))
+        return ScreenFrame(title=title, body=ui.paginated(*rows, page_size=12))

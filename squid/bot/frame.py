@@ -75,7 +75,7 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
             *((node for node in self.body if node) if isinstance(self.body, Sequence) else (self.body,)),
             *edits,
             self.note is not None and ui.note(self.note),
-            any(actions) and ui.actions(*actions, key="screen-actions", overflow="menu"),
+            any(actions) and ui.actions(*actions, overflow="menu"),
         )
 
 
@@ -147,7 +147,7 @@ class Confirmation(ui.Reactive):
             layout=lambda controls: (
                 ui.section(*controls.prompt, title=ui.heading(title)),
                 note is not None and ui.note(note),
-                ui.action_row(controls.choose("confirm"), controls.choose("cancel"), key=f"{key}-actions"),
+                ui.action_row(controls.choose("confirm"), controls.choose("cancel")),
             ),
         )
         self.pending = question

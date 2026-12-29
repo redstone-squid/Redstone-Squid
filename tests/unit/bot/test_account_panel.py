@@ -35,7 +35,7 @@ from squid_ui.content.text import source_text
 from squid_ui.ext.discord import Everyone, MessageRoot, SubmitEvent
 from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.interactions import Visibility
-from squid_ui.testing import RecordingResponder, keys, submit_event
+from squid_ui.testing import RecordingResponder, labels, submit_event
 from tests.support.account_edits import AccountEditRecorder
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.discord import FakeClient
@@ -242,10 +242,9 @@ class MergeAccountService(InMemoryAccountService):
 def test_a_hidden_creator_page_still_opens_their_builds_but_cannot_be_followed() -> None:
     profile = PublicCreatorProfile(public_id=UUID(int=7), hidden=True, aliases=(CreditedAlias("Notch", 3),))
 
-    tree_keys = set(keys(CreatorPage(profile, "Someone").render()))
+    shown = labels(CreatorPage(profile, "Someone").render())
 
-    assert "builds" in tree_keys
-    assert not {"follow", "credited-as"} & tree_keys
+    assert shown == ["Builds"]
 
 
 async def test_linking_runs_inside_the_workspace_and_refreshes_it() -> None:

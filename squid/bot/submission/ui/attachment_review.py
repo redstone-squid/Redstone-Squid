@@ -110,7 +110,7 @@ class AttachmentReview(Screen[None]):
             issue = attachment_issue_line(item)
             nodes.append(ui.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
             if self.preview:
-                nodes.append(ui.media(self.preview, key="original"))
+                nodes.append(ui.media(self.preview))
             links = []
             for message in build.source_messages:
                 if link := message.link:
@@ -119,31 +119,26 @@ class AttachmentReview(Screen[None]):
                         ui.link(
                             tr(t"attachment-review-source = Source {message_id!s}"),
                             link,
-                            key=f"source-{message_id}",
                         )
                     )
             if links:
-                nodes.append(ui.actions(*links, key="sources", overflow="menu"))
+                nodes.append(ui.actions(*links, overflow="menu"))
             nodes.append(
                 ui.actions(
                     ui.action(
                         tr(t"attachment-review-preview = Preview original"),
                         partial(self._review, build, self.index, "preview", ""),
-                        key="preview",
                     ),
                     ui.form_trigger(
                         tr(t"attachment-review-exclude = Exclude from this build"),
                         ExcludeAttachment(self, build, self.index),
-                        key="exclude",
                     ),
                     ui.action(
                         tr(t"attachment-review-other = Other candidate"),
                         partial(self._candidate, item["attachment_id"]),
-                        key="candidate",
                     ),
                     len(failures) > 1
-                    and ui.action(tr(t"attachment-review-next-item = Next attachment"), self._advance, key="advance"),
-                    key="review-actions",
+                    and ui.action(tr(t"attachment-review-next-item = Next attachment"), self._advance),
                     overflow="menu",
                 )
             )
@@ -160,17 +155,14 @@ class AttachmentReview(Screen[None]):
                         ui.action(
                             tr(t"attachment-review-reopen = Reopen last decision"),
                             partial(self._review, build, -1, "reopen", ""),
-                            key="reopen",
                         ),
-                        key="history",
                         overflow="menu",
                     ),
                 )
             )
         nodes.append(
             ui.actions(
-                ui.action(tr(t"attachment-review-next-build = Next build"), self._next, key="next"),
-                key="queue",
+                ui.action(tr(t"attachment-review-next-build = Next build"), self._next),
                 overflow="menu",
             )
         )

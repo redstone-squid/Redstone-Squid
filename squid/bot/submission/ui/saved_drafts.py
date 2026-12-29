@@ -126,7 +126,7 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
     ) -> AppContent:
         controls = session.controls(key=key)
         return (
-            controls.paginated(*map(row, controls.items), key=f"{key}-items", empty=self._empty(self.mention)),
+            controls.paginated(*map(row, controls.items), empty=self._empty(self.mention)),
             *controls.feedback(),
         )
 
@@ -162,20 +162,18 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"build-drafts-open = Open"),
                     DraftEditorScreen.open.bind(draft_id=draft.snapshot.id),
-                    key=f"open-draft-{draft.snapshot.id}",
                 ),
                 ui.action(
                     tr(t"draft-recovery-help = Get help"),
                     partial(self._help, draft),
-                    key=f"help-{draft.snapshot.id}",
                 ),
                 draft.viewer(self.account_id).can_discard
                 and ui.action(
                     tr(t"draft-recovery-delete = Delete draft"),
                     partial(self._ask_delete, draft),
-                    key=f"delete-{draft.snapshot.id}",
                 ),
             ),
+            key=f"draft-{draft.snapshot.id}",
         ).unbreakable()
 
     def _candidate(self, run: RunListing) -> ScreenNode[RedstoneSquid]:
@@ -191,13 +189,11 @@ class SavedDraftsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"build-drafts-review = Review"),
                     reopen_inference.bind(run_id=run.id),
-                    key=f"review-inference-{run.id}",
                 ),
                 run.source_url is not None
-                and ui.link(
-                    tr(t"build-source-link = Original Discord message"), run.source_url, key=f"original-{run.id}"
-                ),
+                and ui.link(tr(t"build-source-link = Original Discord message"), run.source_url),
             ),
+            key=f"inference-{run.id}",
         ).unbreakable()
 
 

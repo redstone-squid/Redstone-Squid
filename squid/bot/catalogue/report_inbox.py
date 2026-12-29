@@ -154,14 +154,10 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             nodes.append(ui.paragraph(tr(t"report-inbox-more = …and {hidden} more.")))
         if hidden > 0 or any(len(report.note or "") > _NOTE_LENGTH for report in shown):
             nodes.append(
-                ui.action_row(
-                    ui.action(
-                        tr(t"report-inbox-read-reports = Read full reports"), self._read_reports, key="read-reports"
-                    )
-                )
+                ui.action_row(ui.action(tr(t"report-inbox-read-reports = Read full reports"), self._read_reports))
             )
         nodes.append(self._decisions(group, build) if build is not None else self._record_decisions(record))
-        return ScreenFrame(title=heading, body=(controls.paginated(ui.stack(*nodes), key="case"), *controls.feedback()))
+        return ScreenFrame(title=heading, body=(controls.paginated(ui.stack(*nodes)), *controls.feedback()))
 
     def _decisions(self, group: ReportGroup, build: Build) -> _Node:
         assert build.id is not None
@@ -183,7 +179,6 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             and ui.form_trigger(
                 tr(t"report-inbox-take-down = Take down"),
                 take_down,
-                key="take-down",
                 on_submit=self._take_down,
                 tone=ui.Tone.DANGER,
             ),
@@ -193,18 +188,15 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             and ui.action(
                 tr(t"report-inbox-change-category = Change build kind"),
                 BuildCategoryEditor.open.bind(build_id=build.id),
-                key="change-category",
             ),
             resolves
             and group.kind is not ReportKind.INVALID
-            and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=ui.Tone.SUCCESS),
-            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
+            and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, tone=ui.Tone.SUCCESS),
+            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss),
             ui.action(
                 tr(t"report-inbox-open-build = Open build"),
                 BuildBrowseScreen.open_detail.bind(build_id=build.id),
-                key="open-build",
             ),
-            key="decisions",
             overflow="wrap",
         )
 
@@ -212,16 +204,13 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         assert record is not None
         resolves = REPORT_RESOLVE in self.grants
         return ui.actions(
-            resolves
-            and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, key="fixed", tone=ui.Tone.SUCCESS),
-            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss, key="dismiss"),
+            resolves and ui.action(tr(t"report-inbox-fixed = Mark fixed"), self._fixed, tone=ui.Tone.SUCCESS),
+            resolves and ui.action(tr(t"report-inbox-dismiss = Dismiss"), self._dismiss),
             self.site_url is not None
             and ui.link(
                 tr(t"report-inbox-open-record = Open record"),
                 f"{self.site_url}/records/{record.edition.lower()}/{record.record_id}",
-                key="open-record",
             ),
-            key="decisions",
             overflow="wrap",
         )
 

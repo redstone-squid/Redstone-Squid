@@ -270,10 +270,7 @@ def build_card(
         _field_section(tags, ui.field(tags, ", ".join(showcase))) if showcase else None,
         _field_section(tr(t"build-card-credits = Credits"), *_credits(build)),
         _field_section(tr(t"build-card-resources = Resources"), *_resources(build, schematic)),
-        *(
-            ui.media(*items, key=f"media-{index}")
-            for index, items in enumerate(batched(media, V2Limits().gallery_items, strict=False))
-        ),
+        *(ui.media(*items) for items in batched(media, V2Limits().gallery_items, strict=False)),
         ui.note(
             tr(
                 t"build-import-needs-verification = 🤖 A language model imported these build details. Verification is pending."
@@ -490,9 +487,7 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
             ui.action(
                 tr(t"attachment-review-open = Review attachments"),
                 review_attachments.bind(build_id=build.id),
-                key="review",
             ),
-            key="attachment-review",
             overflow="menu",
         )
     return None
@@ -512,7 +507,7 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
     note = ui.note(footer)
     actions: list[ui.semantic.Link | ui.semantic.Action] = []
     if web_url:
-        actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url, key="view-web"))
+        actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url))
     for source in build.source_messages:
         if source.channel_id is not None and (jump_url := source.link):
             if not web_url:
@@ -520,12 +515,11 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
                     ui.action(
                         tr(t"build-source-open = Preview original"),
                         preview_build_source.bind(channel_id=source.channel_id, message_id=source.id),
-                        key="preview",
                     )
                 )
-            actions.append(ui.link(tr(t"build-source-link = Original Discord message"), jump_url, key="jump"))
+            actions.append(ui.link(tr(t"build-source-link = Original Discord message"), jump_url))
             break
-    return (note, ui.actions(*actions, key="source-actions", overflow="menu")) if actions else (note,)
+    return (note, ui.actions(*actions, overflow="menu")) if actions else (note,)
 
 
 async def _get_media_urls(

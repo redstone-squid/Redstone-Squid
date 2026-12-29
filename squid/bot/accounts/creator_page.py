@@ -89,7 +89,6 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                         )
                         for index, alias in enumerate(profile.aliases)
                     ),
-                    key="credited-as",
                     placeholder=tr(t"creator-name-portfolio = Explore a credited name"),
                     on_change=self._open_name,
                 ).windowed()
@@ -100,17 +99,14 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                 and ui.action(
                     tr(t"creator-portfolio = Portfolio"),
                     PortfolioScreen.open.bind(public_id=self.public_id),
-                    key="portfolio",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.action(
                     tr(t"creator-page-builds = Builds"),
                     BuildBrowseScreen.open_creator_builds.bind(public_id=self.public_id),
-                    key="builds",
                 ),
                 not profile.hidden
                 and follow_control(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=self.public_id)),
-                key="creator-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             )
         )
@@ -148,7 +144,6 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                         )
                         for owner in self.owners
                     ),
-                    key="owners",
                     placeholder=tr(t"credit-profiles = Creators credited under this name"),
                     on_change=self._profile,
                 ).windowed()
@@ -158,10 +153,9 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
                     PortfolioScreen.credited.bind(alias_id=self.alias_id),
-                    key="portfolio",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
+                ui.action(tr(t"creator-page-builds = Builds"), self._builds),
             )
         )
         return tuple(nodes)

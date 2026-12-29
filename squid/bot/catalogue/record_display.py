@@ -98,13 +98,12 @@ class RecordResults(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
             ui.action(
                 tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                 partial(self.open_build, build_id),
-                key=f"holder-{build_id}",
             )
             for build_id in self.holders
             if build_id != self.current_holder
         ]
         if actions:
-            nodes.append(ui.actions(*actions, key="record-holders", overflow="menu"))
+            nodes.append(ui.actions(*actions, overflow="menu"))
         return nodes
 
 

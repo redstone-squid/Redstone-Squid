@@ -45,7 +45,6 @@ def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic
     return ui.action(
         tr(t"record-history-action = Record history"),
         HistoryScreen.open.bind(record_id=record_id, release_id=release.version_id if release else None),
-        key=f"record-history-{record_id}",
     )
 
 
@@ -87,11 +86,11 @@ class HistoryScreen(Screen[None, Any, Any]):
             nodes.append(ui.note(tr(t"record-browse-pending = Newer inputs are waiting to be checked.")))
         if not self.periods:
             return (*nodes, ui.note(tr(t"record-history-empty = No holder history is available.")))
-        units = [unit for index, period in enumerate(self.periods) for unit in self._period(index, period)]
-        nodes.append(units[0] if len(units) == 1 else ui.paginated(*units, key="periods", title=""))
+        units = [unit for period in self.periods for unit in self._period(period)]
+        nodes.append(units[0] if len(units) == 1 else ui.paginated(*units, title=""))
         return tuple(nodes)
 
-    def _period(self, index: int, period: RecordHolderPeriod | None) -> list[Node]:
+    def _period(self, period: RecordHolderPeriod | None) -> list[Node]:
         """A period's dates and measurements, then its holders in groups that keep their buttons."""
         record = self.record
         if period is None:
@@ -126,11 +125,9 @@ class HistoryScreen(Screen[None, Any, Any]):
                     ui.action(
                         tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                         partial(open_build, build_id),
-                        key=f"history-{index}-holder-{build_id}",
                     )
                     for build_id in (holder.build_id for holder in group)
                 ),
-                key=f"open-holders-{index}-{offset}",
                 overflow="wrap",
             )
             # The dates stay with the first holders; a long list continues on the next page.
@@ -318,11 +315,10 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                     ui.action(
                         tr(t"record-result-compare = Compare builds"),
                         partial(self.compare, build_id),
-                        key=f"compare-{build_id}",
                     )
                     if self.build_id
                     else None,
-                    ui.action(open_label, partial(open_build, build_id), key=f"holder-{build_id}"),
+                    ui.action(open_label, partial(open_build, build_id)),
                 )
             commands = []
             if not same:
@@ -352,7 +348,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         self._navigation = ui.use(widgets.navigation.current, default=None)
         self._scope = ui.use(widgets.navigation.scope, default=())
         compare = (
-            ui.form_trigger(_CompareForm.title, _CompareForm().spec(), key="compare-id", on_submit=self._submit)
+            ui.form_trigger(_CompareForm.title, _CompareForm().spec(), on_submit=self._submit)
             if self.build_id is not None
             else None
         )
@@ -365,7 +361,6 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                     ui.action(
                         tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                         partial(open_build, build_id),
-                        key="other",
                     ),
                     compare,
                     None
@@ -402,7 +397,6 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                         )
                         for i, row in enumerate(self.records)
                     ),
-                    key="category",
                     selection=(str(self.index),),
                     on_change=self._select,
                 ).windowed(initial=str(self.index))

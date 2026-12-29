@@ -221,7 +221,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
 
     def _propose_control(self) -> ui.semantic.FormTrigger[_Context]:
         label = tr(t"bot-tags-view-propose-tag = Request measurement")
-        return ui.form_trigger(label, _ProposalForm().spec(), key="propose", on_submit=self._propose)
+        return ui.form_trigger(label, _ProposalForm().spec(), on_submit=self._propose)
 
     def _tag_detail(self, tag: TagDefinition) -> tuple[_Node, ...]:
         aliases = ", ".join(tag.alias_names)
@@ -256,7 +256,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"bot-tags-view-show-builds = Show builds"),
                     BuildBrowseScreen.open_tag_builds.bind(tag_id=tag.id),
-                    key="tag-builds",
                 ),
                 can_alias
                 and ui.form_trigger(
@@ -269,7 +268,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                             ),
                         ),
                     ),
-                    key="tag-alias",
                     on_submit=partial(self._add_alias, tag),
                 ),
                 tag.is_community
@@ -300,11 +298,9 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                             ),
                         ),
                     ),
-                    key="tag-meaning",
                     on_submit=partial(self._revise, tag),
                 ),
                 can_archive and self._moderation_action(tag, "archive"),
-                key="tag-actions",
                 overflow="menu",
             ),
         )
@@ -325,7 +321,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             ui.actions(
                 TAG_PROPOSAL_APPROVE in self.grants and self._moderation_action(tag, "approve"),
                 TAG_PROPOSAL_REJECT in self.grants and self._moderation_action(tag, "reject"),
-                key="proposal-actions",
                 overflow="menu",
             ),
         )
@@ -334,7 +329,6 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         return ui.action(
             _action_label(action),
             lambda _event: self._request_moderation(tag, action),
-            key=action,
             tone=ui.Tone.SUCCESS if action == "approve" else ui.Tone.DANGER,
         )
 
@@ -353,16 +347,13 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"bot-tags-view-map-unofficial = Map to official tag…"),
                     partial(self._choose_mapping, item),
-                    key="map-unofficial",
                 ),
                 TAG_PROPOSAL_REJECT in self.grants
                 and ui.action(
                     tr(t"bot-tags-view-drop-unofficial = Remove from builds"),
                     lambda _event: self._request_drop(item),
-                    key="drop-unofficial",
                     tone=ui.Tone.DANGER,
                 ),
-                key="unofficial-actions",
                 overflow="menu",
             ),
         )

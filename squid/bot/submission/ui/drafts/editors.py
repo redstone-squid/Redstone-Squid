@@ -80,7 +80,6 @@ class DraftEditorsScreen(Screen[None]):
                         ui.action(
                             tr(t"draft-editors-remove = Remove"),
                             partial(self._remove, account_id),
-                            key=f"remove-{account_id}",
                         )
                     ),
                 ).unbreakable()
@@ -90,7 +89,6 @@ class DraftEditorsScreen(Screen[None]):
         if manages and len(editors) < MAX_DRAFT_EDITORS:
             children.append(
                 ui.entity_picker(
-                    key="draft-editor-invite",
                     entity_type=ui.entity.EntityType.USER,
                     on_change=self._invite,
                     placeholder=tr(t"draft-editors-invite = Invite a Discord user to edit…"),
@@ -102,9 +100,7 @@ class DraftEditorsScreen(Screen[None]):
                 done_row(
                     self._done,
                     not manages
-                    and ui.action(
-                        tr(t"draft-editors-leave = Leave draft"), self._leave, key="leave", tone=ui.Tone.DANGER
-                    ),
+                    and ui.action(tr(t"draft-editors-leave = Leave draft"), self._leave, tone=ui.Tone.DANGER),
                 ),
             )
         )

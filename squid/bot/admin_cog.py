@@ -74,7 +74,6 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             ui.action(
                 tr(t"command-archive-message-name = Archive Message"),
                 partial(self._select_for_archive, message),
-                key="archive",
             ),
         )
 

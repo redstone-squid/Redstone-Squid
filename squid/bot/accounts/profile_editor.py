@@ -59,8 +59,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
                 view.save(),
                 view.back(),
                 *history_actions(self.history),
-                ui.action(tr(t"account-view-cancel = Cancel"), self._cancel, key="cancel-profile-edit"),
-                key="profile-editor-actions",
+                ui.action(tr(t"account-view-cancel = Cancel"), self._cancel),
             )
         )
 

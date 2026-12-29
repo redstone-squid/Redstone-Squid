@@ -195,10 +195,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     ui.action(
                         tr(t"draft-editor-reopen = Reopen draft"),
                         DraftEditorScreen.open.bind(draft_id=ws.draft_id, session=self.session_id),
-                        key="reopen",
                         in_place=True,
                     ),
-                    key="draft-reopen",
                     overflow="menu",
                 ),
             )
@@ -274,13 +272,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         edit = ui.action_row(
             *(self.edit_action(section.id, section.title) for section in ws.sections if section.id != FILES_SECTION),
             self.edit_action(FILES_SECTION, tr(t"editor-section-files = Files and sharing")),
-            key="draft-edit-actions",
         )
         site_url = ws.client.notification_site_url
         web_link = site_url is not None and ui.link(
             tr(t"draft-editor-web = Continue draft on web"),
             f"{site_url}/drafts/{ws.draft.snapshot.id}",
-            key="continue-web",
         )
         if phase is Phase.WAITING_FOR_FILES:
             children.extend(
@@ -288,9 +284,8 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     edit,
                     ui.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
                     ui.actions(
-                        ui.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh), key="refresh"),
+                        ui.action(tr(t"draft-editor-refresh = Refresh"), sd.on_press(self._refresh)),
                         web_link,
-                        key="draft-waiting-actions",
                         overflow="menu",
                     ),
                 )
@@ -321,7 +316,6 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     and ui.action(
                         tr(t"draft-editor-submit = Submit draft"),
                         sd.on_press(self._submit),
-                        key="submit",
                         tone=ui.Tone.SUCCESS,
                         available=not missing,
                     ),
@@ -330,14 +324,10 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                     and ui.action(
                         tr(t"draft-editor-category = Change build kind"),
                         sd.on_press(self._open_category),
-                        key="category",
                     ),
                     ws.draft.edit_source is None
-                    and ui.action(
-                        tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors), key="editors"
-                    ),
+                    and ui.action(tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors)),
                     web_link,
-                    key="draft-submit-actions",
                     overflow="menu",
                 ),
             )
@@ -355,8 +345,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 (
                     ui.divider().keep_with_next(),
                     ui.actions(
-                        ui.action(tr(t"draft-editor-refresh = Refresh"), self._refresh, key="refresh"),
-                        key="draft-creating-actions",
+                        ui.action(tr(t"draft-editor-refresh = Refresh"), self._refresh),
                         overflow="menu",
                     ),
                 )
@@ -369,9 +358,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         ui.action(
                             tr(t"draft-editor-edit-build = Edit build"),
                             build_controls.edit_build.bind(build_id=ws.result.result.build_id, session=self.session_id),
-                            key="edit_build",
                         ),
-                        key="draft-done-actions",
                         overflow="menu",
                     ),
                 )

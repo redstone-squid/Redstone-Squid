@@ -287,11 +287,7 @@ class SectionEditorScreen(Screen[None]):
                 groups.append(
                     ui.cluster(
                         ui.paragraph(Text.join("\n", lines)),
-                        ui.action_row(
-                            ui.action(
-                                tr(t"expansion-edit = Edit other sizes"), self._edit_expansion, key="edit_expansion"
-                            )
-                        ),
+                        ui.action_row(ui.action(tr(t"expansion-edit = Edit other sizes"), self._edit_expansion)),
                         key="expansion",
                     ).unbreakable()
                 )
@@ -318,10 +314,9 @@ class SectionEditorScreen(Screen[None]):
                             ui.action(
                                 tr(t"community-remove = Remove tag"),
                                 partial(self._remove_tag, tags, tag, ws.revision),
-                                key="remove",
                             )
                         ),
-                        scope=f"tag-{tag.name}",
+                        key=f"tag-{tag.name}",
                     ).unbreakable()
                     for tag in tags
                 )
@@ -343,7 +338,6 @@ class SectionEditorScreen(Screen[None]):
                                         ),
                                     ),
                                 ),
-                                key="create-tag",
                                 on_submit=partial(self._create_tag, tags, ws.revision),
                             )
                         )
@@ -364,11 +358,9 @@ class SectionEditorScreen(Screen[None]):
             # The credit list already pages to fit the space its section leaves.
             children.extend(groups)
         else:
-            children.append(ui.paginated(*groups, key="fields", title=""))
+            children.append(ui.paginated(*groups, title=""))
         if measures_volume(ws, section):
-            children.append(
-                ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure, key="volume"))
-            )
+            children.append(ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure)))
         children.extend((ui.divider().keep_with_next(), done_row(self._done, *ws.history_actions())))
         return (ui.section(*children, accent=ui.AccentRole.BRAND, ref=self.form),)
 
@@ -396,11 +388,7 @@ class SectionEditorScreen(Screen[None]):
             )
         ):
             header.append(
-                ui.action_row(
-                    ui.action(
-                        tr(t"draft-options-remove-server = Remove server"), self._remove_server, key="remove_server"
-                    )
-                )
+                ui.action_row(ui.action(tr(t"draft-options-remove-server = Remove server"), self._remove_server))
             )
         query = self.picker_queries.get(field.id, "")
         search = ui.form_trigger(
@@ -417,7 +405,6 @@ class SectionEditorScreen(Screen[None]):
                     ),
                 ),
             ),
-            key=f"search_{field.id}",
             on_submit=partial(self._search_options, field.id),
         )
         options = self._matching_options(field, selected)
@@ -427,7 +414,6 @@ class SectionEditorScreen(Screen[None]):
             and ui.action(
                 tr(t"draft-options-clear = Clear search"),
                 partial(self._clear_search, field.id),
-                key=f"clear_{field.id}",
             ),
         )
         searchable = bool(query) or len(options) > _MENU_OPTIONS
@@ -567,8 +553,7 @@ def done_row(
     """The closing controls of an editor message: any `before` actions, then a highlighted Done."""
     return ui.actions(
         *before,
-        ui.action(tr(t"draft-editor-done = Done"), on_done, key="done", emphasis=ui.semantic.Emphasis.STRONG),
-        key="done-row",
+        ui.action(tr(t"draft-editor-done = Done"), on_done, emphasis=ui.semantic.Emphasis.STRONG),
         overflow="menu",
     )
 
@@ -742,22 +727,18 @@ class SectionModals:
             )
             self.pages.append(ui.forms.FormSpec[Request](ordinary_title, tuple(entries), on_submit=self.submit))
 
-    def controls(self, *, label: TextLike | None = None, key: str | None = None) -> ScreenNode:
-        key = key or f"form_{self.chunk.id}"
+    def controls(self, *, label: TextLike | None = None) -> ScreenNode:
         if len(self.pages) == 1:
             return ui.action_row(
-                ui.form_trigger(label if label is not None else tr(t"draft-editor-edit = Edit"), self.pages[0], key=key)
+                ui.form_trigger(label if label is not None else tr(t"draft-editor-edit = Edit"), self.pages[0])
             )
         if len(self.pages) > COMPONENT_LIMITS.row_buttons:
             return ui.choices(
                 *(ui.choice(page.title, key=str(i)) for i, page in enumerate(self.pages)),
                 on_change=self._choose,
-                key=key,
                 placeholder=tr(t"draft-editor-choose-part = Choose what to edit…"),
             ).windowed()
-        return ui.action_row(
-            *(ui.form_trigger(page.title, page, key=f"{key}_{i}") for i, page in enumerate(self.pages))
-        )
+        return ui.action_row(*(ui.form_trigger(page.title, page) for page in self.pages))
 
     async def _choose(self, event: ui.ChoiceEvent[Request]) -> None:
         index = event.selected[0]

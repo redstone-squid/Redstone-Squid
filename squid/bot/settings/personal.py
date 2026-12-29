@@ -84,17 +84,14 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"account-workspace-account = Account"),
                     AccountWorkspace.open.bind(),
-                    key="account",
                     in_place=True,
                 ),
                 self.show_server
                 and ui.action(
                     tr(t"bot-settings-view-server-settings = Server settings"),
                     open_server_settings.bind(),
-                    key="server-settings",
                     in_place=True,
                 ),
-                key="switch-settings",
                 overflow="menu",
             ),
         )
@@ -134,7 +131,6 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.choice(tr(t"bot-settings-view-follow-discord = Follow Discord"), key=FOLLOW_DISCORD),
                 ui.choice("English", key="en"),
                 ui.choice("简体中文", key="zh-CN"),
-                key="language",
                 selection=(self.locale or FOLLOW_DISCORD,),
                 on_change=self._language,
             ),
@@ -148,7 +144,7 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
                     t"personal-title-ordinary = The catalogue currently shows all restrictions. This choice applies to private searches."
                 )
             ),
-            ui.choices(*options, key="titles", selection=(selected,), on_change=self._titles),
+            ui.choices(*options, selection=(selected,), on_change=self._titles),
         )
 
     async def _language(self, event: ChoiceEvent[RedstoneSquid]) -> None:
@@ -192,7 +188,6 @@ class IndexingPreference(ui.Component[ComponentsV2Target, AppRequest]):
             ui.choices(
                 ui.choice(tr(t"personal-indexing-on = On"), key="on"),
                 ui.choice(tr(t"personal-indexing-off = Off"), key="off"),
-                key="indexing",
                 selection=("on" if self.enabled else "off",),
                 on_change=self._changed,
             ),
@@ -226,10 +221,7 @@ class PersonalNotifications(ui.Component[ComponentsV2Target, AppRequest]):
                 )
             ),
             ui.actions(
-                ui.action(
-                    tr(t"account-workspace-review-privacy-notice = Create account"), self._create, key="create-account"
-                ),
-                key="account-setup",
+                ui.action(tr(t"account-workspace-review-privacy-notice = Create account"), self._create),
                 overflow="menu",
             ),
         )

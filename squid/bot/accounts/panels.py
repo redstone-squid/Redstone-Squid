@@ -107,7 +107,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 # Shorten the bio before the fields or notes.
                 profile.bio and ui.paragraph(profile.bio).truncate(),
                 ui.fields(*fields),
-                len(media) > 1 and ui.media(*media[1:], key="media"),
+                len(media) > 1 and ui.media(*media[1:]),
                 empty
                 and ui.note(
                     tr(t"account-profile-empty = Add a display name, pronouns, a bio or links with Edit profile.")
@@ -127,12 +127,10 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 ui.action(
                     tr(t"account-view-edit-page = Edit profile"),
                     self._edit,
-                    key="edit_page",
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.toggle(
                     tr(t"account-view-creator-page = Profile"),
-                    key="page_visibility",
                     on=not profile.hidden,
                     on_change=self._toggle_hidden,
                     on_label=tr(t"account-view-shown = Public"),
@@ -143,9 +141,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                 and ui.action(
                     tr(t"account-view-public-page = View public page"),
                     CreatorPage.open.bind(public_id=self.editor.account.public_account_id),
-                    key="public_page",
                 ),
-                key="profile-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )
@@ -209,7 +205,6 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             ui.section(
                 ui.paginated(
                     *(ui.fields(ui.field(_identity_label(linked), self._detail(linked))) for linked in identities),
-                    key="identities",
                     title="",
                     page_size=10,
                 ),
@@ -222,7 +217,6 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
                     # ORM identity columns may still be None before flush.
                     if linked.id is not None  # pyright: ignore[reportUnnecessaryComparison]
                 ),
-                key="identity",
                 placeholder=tr(t"account-view-choose-linked-account = Choose an account to show, hide or unlink"),
                 selection=(str(self.selected_id),) if identity is not None else (),
                 on_change=self._select,
@@ -236,7 +230,6 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
         return ui.action_row(
             ui.toggle(
                 tr(t"account-view-on-profile = On profile"),
-                key="identity_visibility",
                 on=identity.is_public,
                 on_change=partial(self._toggle_public, identity),
                 on_label=tr(t"account-view-shown-on-page = Shown"),
@@ -248,7 +241,6 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
                     partial(self._unlink, identity, self.editor.account.revision),
                     guard=widgets.guards.confirm(self._unlink_warning(identity)),
                 ),
-                key="unlink",
                 tone=ui.Tone.DANGER,
             ),
         )

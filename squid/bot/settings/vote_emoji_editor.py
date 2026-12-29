@@ -71,30 +71,22 @@ class VoteEmojiEditor(Screen[VoteMenu]):
                             ui.form_trigger(
                                 tr(t"vote-row-edit = Edit"),
                                 self._form((option, alias)),
-                                key=f"edit-{row_id}",
                                 on_submit=partial(self._edit, row_id),
                             ),
-                            ui.action(
-                                tr(t"vote-row-remove = Remove"), partial(self._remove, row_id), key=f"remove-{row_id}"
-                            ),
-                            key=f"row-{row_id}",
+                            ui.action(tr(t"vote-row-remove = Remove"), partial(self._remove, row_id)),
                             overflow="menu",
                         ),
                         key=row_id,
                     ).unbreakable()
                     for row_id, (option, alias) in self.rows.items()
                 ),
-                key="rows",
                 title="",
                 ref=self.listing,
             ),
             ui.actions(
-                ui.form_trigger(
-                    tr(t"vote-row-add = Add emoji"), self._form(), key="add", on_submit=partial(self._edit, None)
-                ),
-                ui.action(tr(t"vote-rows-save = Save emojis"), self._save, key="save"),
-                ui.action(tr(t"vote-rows-cancel = Cancel"), self._cancel, key="cancel"),
-                key="actions",
+                ui.form_trigger(tr(t"vote-row-add = Add emoji"), self._form(), on_submit=partial(self._edit, None)),
+                ui.action(tr(t"vote-rows-save = Save emojis"), self._save),
+                ui.action(tr(t"vote-rows-cancel = Cancel"), self._cancel),
                 overflow="menu",
             ),
         )

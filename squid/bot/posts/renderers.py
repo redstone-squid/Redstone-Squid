@@ -54,19 +54,15 @@ class BuildCardRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             and ui.action(
                 tr(t"build-post-creators = Creators"),
                 BuildCreatorsScreen.open.bind(build_id=build.id),
-                key="creators",
             ),
             ui.action(
                 tr(t"build-post-versions = Works in"),
                 BuildVersionsScreen.open.bind(build_id=build.id),
-                key="versions",
             ),
             ui.action(
                 tr(t"build-post-report = Report"),
                 BuildReportScreen.open.bind(build_id=build.id),
-                key="report",
             ),
-            key="build-post-actions",
             overflow="menu",
         )
         channels = await application.settings.publication_channels((guild.id for guild in self.bot.guilds), "Builds")

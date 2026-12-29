@@ -106,7 +106,7 @@ async def test_redstoner_deploys_after_permission_recheck() -> None:
     screen, authorize, publish = make_redstoner_screen()
     responder = RecordingResponder()
 
-    await press(screen, "deploy", responder=responder)
+    await press(screen, "Deploy role controls", responder=responder)
 
     assert authorize.calls == 1
     assert publish.calls == 1

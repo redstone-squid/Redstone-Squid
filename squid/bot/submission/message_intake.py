@@ -201,7 +201,6 @@ class BuildMessageIntake[BotT: squid.bot.app.RedstoneSquid]:
                     ui.action(
                         tr(t"build-recalculation-review = Review changes"),
                         build_controls.reopen_revision.bind(proposal_id=proposal.id),
-                        key=f"review-{proposal.id}",
                     )
                 ),
             ).unbreakable()

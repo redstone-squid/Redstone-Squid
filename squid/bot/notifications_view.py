@@ -148,19 +148,16 @@ class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[A
             ui.actions(
                 ui.toggle(
                     tr(t"bot-notifications-view-web-inbox = Web inbox"),
-                    key="web",
                     on=self.web_enabled,
                     on_change=ui.command(self._toggle_web, busy=ui.interactions.BusySpec()),
                     tone=ui.Tone.SUCCESS if self.web_enabled else ui.Tone.NEUTRAL,
                 ),
                 ui.toggle(
                     tr(t"bot-notifications-view-discord-dms = Discord DMs"),
-                    key="dm",
                     on=self.dm_enabled,
                     on_change=ui.command(self._toggle_dm, busy=ui.interactions.BusySpec()),
                     tone=ui.Tone.SUCCESS if self.dm_enabled else ui.Tone.NEUTRAL,
                 ),
-                key="delivery",
                 overflow="menu",
             ),
         )
@@ -216,7 +213,6 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                     ui.choice(self.describe(follow), key=str(follow.subscription.id), description=self.detail(follow))
                     for follow in follows
                 ),
-                key="unfollow",
                 selection=self.selected_ids,
                 on_change=self._selection_changed,
                 minimum=0,
@@ -229,28 +225,23 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             ui.action(
                 tr(t"bot-notifications-view-follow-creator = Follow creator"),
                 self._follow_creator,
-                key="follow-creator",
             ),
             ui.action(
                 tr(t"bot-notifications-view-follow-record = Follow record"),
                 self._follow_record,
-                key="follow-record",
             ),
             ui.form_trigger(
                 tr(t"bot-notifications-view-follow-matching-records = Follow matching records"),
                 self._filter_form(),
-                key="follow-filter",
                 on_submit=partial(self._follow_filter, tag=self.filter_tag),
             ),
             bool(follows)
             and ui.action(
                 tr(t"bot-notifications-view-unfollow-selected = Unfollow selected"),
                 self._unfollow,
-                key="unfollow_selected",
                 tone=ui.Tone.DANGER,
                 available=bool(self.selected_ids),
             ),
-            key="subscription-actions",
             overflow="menu",
         )
         return (
@@ -270,15 +261,12 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                 ui.action(
                     tr(t"notification-choose-tag = Choose filter tag"),
                     self._choose_filter_tag,
-                    key="filter-tag",
                 ),
                 ui.action(
                     tr(t"notification-clear-tag = Clear filter tag"),
                     self._clear_filter_tag,
-                    key="clear-filter-tag",
                     available=self.filter_tag is not None,
                 ),
-                key="filter-tag-actions",
                 overflow="menu",
             ),
             actions,
@@ -506,13 +494,11 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                         )
                         for notification in entries
                     ),
-                    key="inbox",
                     selection=selected,
                     on_change=self._inbox_selection_changed,
                     minimum=0,
                     maximum=len(entries),
                 ),
-                key="inbox-items",
             ),
             *feedback,
             *self._selected_details(),
@@ -520,16 +506,13 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                 ui.action(
                     tr(t"bot-notifications-view-mark-selected-read = Mark selected read"),
                     self._mark_selected_read,
-                    key="mark_selected_read",
                     available=bool(selected),
                 ),
                 ui.action(
                     tr(t"bot-notifications-view-mark-selected-unread = Mark selected unread"),
                     self._mark_selected_unread,
-                    key="mark_selected_unread",
                     available=bool(selected),
                 ),
-                key="inbox-actions",
                 overflow="menu",
             ),
         )
@@ -579,18 +562,15 @@ def notification_action(message: NotificationMessage) -> ui.semantic.Action | No
         return ui.action(
             tr(t"notifications-case-reply-button = Reply"),
             reply.bind(submission_id=message.submission_id),
-            key="case-reply",
         )
     if message.draft is not None:
         return ui.action(
             tr(t"notifications-open-draft-button = Open draft"),
             DraftEditorScreen.open.bind(draft_id=message.draft.id),
-            key="open-draft",
         )
     if message.build is not None:
         return ui.action(
             tr(t"notifications-open-build = Open build"),
             BuildBrowseScreen.open_detail.bind(build_id=message.build.id),
-            key="open-build",
         )
     return None

@@ -84,9 +84,7 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                     tr(t"library-collections = Collections"),
                     (
                         self.collections,
-                        ui.action_row(
-                            ui.form_trigger(NEW_COLLECTION.title, NEW_COLLECTION, key="new", on_submit=self._create)
-                        ),
+                        ui.action_row(ui.form_trigger(NEW_COLLECTION.title, NEW_COLLECTION, on_submit=self._create)),
                     ),
                 ),
             ),
@@ -132,7 +130,6 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
         return (
             controls.paginated(
                 *map(build_entry, controls.items),
-                key="bookmark-items",
                 empty=tr(t"library-empty = No builds saved here yet."),
             ),
             *controls.feedback(),
@@ -143,8 +140,8 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                         ui.action(
                             truncate_display_text(query, 75),
                             open_saved_search.bind(identifier=identifier),
-                            key=f"search-{identifier}",
-                        )
+                        ),
+                        key=str(identifier),
                     )
                     for identifier, query in self.searches
                 ),
@@ -200,9 +197,7 @@ class _CollectionView(ui.Component[Any, AppRequest]):
         sharing: AppNode | None = None
         if detail.visibility != CollectionVisibility.PRIVATE:
             sharing = (
-                ui.action_row(
-                    ui.link(tr(t"library-share = Share link"), f"{self.site}/collections/{detail.id}", key="share")
-                )
+                ui.action_row(ui.link(tr(t"library-share = Share link"), f"{self.site}/collections/{detail.id}"))
                 if self.site
                 else ui.paragraph(tr(t"library-code = Collection ID · {collection_id!s}"))
             )
@@ -232,9 +227,10 @@ def _entry(item: CollectionItem) -> AppNode:
     if not item.note:
         return entry
     note = ui.paragraph(Text(item.note))
+    key = f"noted-{item.id}"
     if len(item.note) <= _WHOLE_NOTE_LIMIT:
-        return ui.cluster(entry, note).unbreakable()
-    return ui.cluster(ui.cluster(entry).keep_with_next(), note)
+        return ui.cluster(entry, note, key=key).unbreakable()
+    return ui.cluster(ui.cluster(entry).keep_with_next(), note, key=key)
 
 
 def _record_entry(record_id: int, record: CollectionRecord) -> AppNode:
@@ -259,14 +255,13 @@ def _record_entry(record_id: int, record: CollectionRecord) -> AppNode:
                 ui.action(
                     tr(t"record-browse-open-holder = Open build #{build_id!s}"),
                     partial(open_build, build_id),
-                    key=f"record-{record_id}-build-{build_id}",
                 )
                 for build_id in (holder.build_id for holder in shown)
             ),
             history_action(record_id, None),
-            key=f"record-{record_id}",
             overflow="menu",
         ),
+        key=f"record-{record_id}",
     ).unbreakable()
 
 
@@ -281,9 +276,9 @@ def _tag_entry(tag_id: int, tag: CollectionTag) -> AppNode:
             ui.action(
                 tr(t"library-tag-builds = Browse builds"),
                 BuildBrowseScreen.open_tag_builds.bind(tag_id=tag_id),
-                key=f"tag-{tag_id}",
             )
         ),
+        key=f"tag-{tag_id}",
     ).unbreakable()
 
 
@@ -295,7 +290,7 @@ def _creator_entry(person: CollectionPerson) -> AppNode:
             ui.action(
                 tr(t"library-open-creator = Creator page"),
                 CreatorPage.open.bind(public_id=person.id),
-                key=f"creator-{person.id}",
             )
         ),
+        key=f"creator-{person.id}",
     ).unbreakable()

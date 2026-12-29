@@ -13,13 +13,12 @@ from squid.core.notifications.edits import SUBSCRIPTIONS_EDIT, SubscriptionTarge
 
 def follow_control(target: SubscriptionTarget) -> ui.semantic.Action[AppRequest]:
     if target.kind is SubscriptionKind.BUILD_SEARCH:
-        return ui.action(tr(t"catalogue-save-search = Save search"), partial(_follow, target), key="save-search")
+        return ui.action(tr(t"catalogue-save-search = Save search"), partial(_follow, target))
     return ui.action(
         tr(t"context-follow-creator = Follow creator")
         if target.kind is SubscriptionKind.CREATOR
         else tr(t"context-follow-record = Follow record"),
         partial(_follow, target),
-        key="follow",
     )
 
 

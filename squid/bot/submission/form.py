@@ -84,7 +84,6 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
                         ),
                     ),
                 ),
-                key="describe",
                 on_submit=self._create,
             ),
         )
@@ -141,9 +140,7 @@ class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
             return (ui.note(tr(t"submit-kind-opened = Draft created. Reopen it from the Builds tab of {account}.")),)
         return (
             ui.heading(tr(t"submit-kind-heading = What are you submitting?")),
-            ui.action_row(
-                *(ui.action(BUILD_KINDS[kind], partial(self._choose, kind), key=kind.lower()) for kind in self.kinds)
-            ),
+            ui.action_row(*(ui.action(BUILD_KINDS[kind], partial(self._choose, kind)) for kind in self.kinds)),
         )
 
     async def _choose(self, kind: BuildCategoryLiteral, event: ui.PressEvent[AppRequest]) -> None:

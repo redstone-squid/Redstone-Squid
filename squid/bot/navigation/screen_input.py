@@ -69,12 +69,10 @@ class _Matches(Screen[object]):
                     for index, (label, _) in enumerate(self.matches)
                 ),
                 on_change=self._pick,
-                key="match",
                 placeholder=tr(t"screen-command-pick = Select a match"),
             ),
             ui.actions(
-                ui.action(tr(t"screen-command-cancel = Cancel"), self._cancel, key="cancel"),
-                key="match-actions",
+                ui.action(tr(t"screen-command-cancel = Cancel"), self._cancel),
                 overflow="menu",
             ),
         )

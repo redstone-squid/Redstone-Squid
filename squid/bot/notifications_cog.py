@@ -163,9 +163,7 @@ def render_delivery(
             buttons.append(action)
         if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
             buttons.append(
-                ui.link(
-                    tr(t"notifications-view-on-site = View on the website"), f"{site_url.rstrip('/')}{href}", key="site"
-                )
+                ui.link(tr(t"notifications-view-on-site = View on the website"), f"{site_url.rstrip('/')}{href}")
             )
         return render_payload(
             [
@@ -176,7 +174,7 @@ def render_delivery(
                     accent=_TONES.get(message.kind, ui.Tone.INFO),
                     thumbnail=thumbnail,
                 ),
-                ui.actions(*buttons, key="open", overflow="menu") if buttons else None,
+                ui.actions(*buttons, overflow="menu") if buttons else None,
             ]
         )
 

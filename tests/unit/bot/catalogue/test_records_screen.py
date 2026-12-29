@@ -140,7 +140,7 @@ async def test_lookup_requests_a_structured_opening() -> None:
 
     await submit(
         screen._tabs,
-        "lookup",
+        "Look up exact category",
         {"edition": "Bedrock", "orientation": "Trapdoor", "size": "3x3x1", "patterns": "20"},
         responder=responder,
     )
@@ -159,7 +159,7 @@ async def test_rebuild_includes_every_record_kind() -> None:
 
     context = ActingContext.direct(UserActor(discord_user_id=10))
     with current_acting_context.set(context):
-        await submit(screen._tabs, "rebuild", {"kind": None})
+        await submit(screen._tabs, "Rebuild all records", {"kind": None})
     assert harness.computation.actors == [context.effective]
 
     assert harness.computation.rebuild_calls == [tuple(BuildKind)]

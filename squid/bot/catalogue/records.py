@@ -142,11 +142,9 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                     ui.action(
                         tr(t"records-gap-open-build = Open build #{build_id!s}"),
                         partial(self.open_build, build_id),
-                        key=f"gap-build-{build_id}",
                     )
                     for build_id in builds
                 ),
-                key="gap-builds",
                 overflow="menu_first" if len(builds) > 5 else "menu",
             ),
         )
@@ -159,9 +157,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"records-recompute-category = Recompute category"),
                     partial(self._queue_category, record_id),
-                    key=f"recompute-{record_id}",
                 ),
-                key="diagnostic-actions",
                 overflow="menu",
             ),
             title=ui.heading(title),
@@ -191,16 +187,13 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                 and ui.action(
                     tr(t"records-choose-definition = Recompute a category"),
                     self._choose_record,
-                    key="definition",
                 ),
                 RECORD_ENTRY_REBUILD in self.grants
                 and ui.form_trigger(
                     tr(t"bot-submission-records-rebuild-records = Rebuild all records"),
                     _RebuildForm().spec(),
-                    key="rebuild",
                     on_submit=self._rebuild,
                 ),
-                key="maintenance-forms",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
             *(
@@ -215,29 +208,24 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
                         ui.action(
                             tr(t"records-choose-restriction = Add restriction"),
                             self._choose_restriction,
-                            key="restriction",
                         ),
                         bool(self._restrictions)
                         and ui.action(
                             tr(t"records-apply-restrictions = Apply to existing category"),
                             self._choose_restricted_record,
-                            key="restrict-record",
                         ),
                         ui.form_trigger(
                             tr(t"records-exact-category = Look up exact category"),
                             _LookupForm().spec(),
-                            key="lookup",
                             on_submit=self._lookup,
                         ),
                         *(
                             ui.action(
                                 _remove_label(item.label),
                                 partial(self._remove_restriction, item.value),
-                                key=f"restriction-{item.value}",
                             )
                             for item in self._restrictions
                         ),
-                        key="exact-category",
                         overflow=ui.semantic.ControlOverflow.WRAP,
                     ),
                 )

@@ -73,7 +73,7 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
 
     def edit_action(self, section_id: str, label: ui.TextLike) -> ui.semantic.Action[Request]:
         """The button that opens one part of the form."""
-        return ui.action(label, partial(self._edit_section, section_id), key=f"edit-{section_id}")
+        return ui.action(label, partial(self._edit_section, section_id))
 
     async def _edit_section(self, section_id: str, event: PressEvent) -> None:
         """Open the part's modal, or its own editor message if a modal cannot hold it."""

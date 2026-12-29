@@ -47,5 +47,4 @@ def history_controls(
     stack: ui.History, *, perform: _Perform | None = None, describe: bool = False
 ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
     actions = history_actions(stack, perform=perform, describe=describe)
-    key = "edit-history" if perform is None else "saved-edit-history"
-    return (ui.actions(*actions, key=key, overflow="menu"),) if actions else ()
+    return (ui.actions(*actions, overflow="menu"),) if actions else ()

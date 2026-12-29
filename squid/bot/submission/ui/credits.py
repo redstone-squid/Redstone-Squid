@@ -122,22 +122,19 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                                     ),
                                 ),
                             ),
-                            key=f"edit-{index}",
                             on_submit=partial(self._edit, credits, index, revision),
                         ),
                         ui.action(
                             tr(t"credits-remove = Remove credit"),
                             partial(self._remove, credits, index, revision),
-                            key=f"remove-{index}",
                         ),
-                        key=f"credit-{index}",
                         overflow="menu",
                     ),
                 ).unbreakable()
             )
         if rows:
             # Three fit beside the rest of the section. Asking for more makes a long list search every division.
-            nodes.append(ui.paginated(*rows, key="credits", title="", page_size=3))
+            nodes.append(ui.paginated(*rows, title="", page_size=3))
         nodes.append(
             ui.actions(
                 ui.form_trigger(
@@ -171,7 +168,6 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             role_field(),
                         ),
                     ),
-                    key="add-name",
                     on_submit=partial(self._add, credits, revision),
                 ),
                 ui.form_trigger(
@@ -187,26 +183,21 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                             role_field(),
                         ),
                     ),
-                    key="add-discord",
                     on_submit=partial(self._add_discord, credits, revision),
                 ),
                 ui.form_trigger(
                     tr(t"credits-add-reference = Add identity reference"),
                     _IdentityReferenceForm().spec(),
-                    key="identity-reference",
                     on_submit=partial(self._add_reference, credits, revision),
                 ),
                 ui.action(
                     tr(t"credits-add-unknown = Creator unknown"),
                     partial(self._add_no_one, credits, revision, CreditKind.UNKNOWN),
-                    key="add-unknown",
                 ),
                 ui.action(
                     tr(t"credits-add-common = Common design"),
                     partial(self._add_no_one, credits, revision, CreditKind.COMMON),
-                    key="add-common",
                 ),
-                key="add-credit",
                 overflow="menu",
             )
         )
@@ -226,7 +217,6 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                         for index, (match, label) in enumerate(self.matches)
                     ),
                     on_change=self._pick,
-                    key="credit-match",
                     placeholder=tr(t"credits-select = Select a name or public profile"),
                 )
             )

@@ -83,7 +83,6 @@ class VideoEditor(Screen[VideoRenderRequest]):
                         ),
                     ),
                 ),
-                key="settings",
                 on_submit=self._settings,
             ),
         ]
@@ -102,16 +101,14 @@ class VideoEditor(Screen[VideoRenderRequest]):
                         ui.action(
                             tr(t"video-remove-activation = Remove activation"),
                             partial(self._remove, activation),
-                            key=f"remove-{activation}",
                         ),
-                        key=f"activation-{activation}",
                         overflow="menu",
                     ),
                     key=activation,
                 ).unbreakable()
             )
         if activations:
-            nodes.append(ui.paginated(*activations, key="activations", title="", ref=self.activations))
+            nodes.append(ui.paginated(*activations, title="", ref=self.activations))
         nodes.append(
             ui.form_trigger(
                 tr(t"video-add-activation = Add activation"),
@@ -138,7 +135,6 @@ class VideoEditor(Screen[VideoRenderRequest]):
                         ),
                     ),
                 ),
-                key="activation",
                 on_submit=self._add,
             )
         )
@@ -149,9 +145,8 @@ class VideoEditor(Screen[VideoRenderRequest]):
             nodes.append(self.candidates)
         nodes.append(
             ui.actions(
-                ui.action(tr(t"video-render = Render video"), self._apply, key="render"),
-                ui.action(tr(t"video-cancel = Cancel"), self._cancel, key="cancel"),
-                key="video-actions",
+                ui.action(tr(t"video-render = Render video"), self._apply),
+                ui.action(tr(t"video-cancel = Cancel"), self._cancel),
                 overflow="menu",
             )
         )
@@ -159,8 +154,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
 
     def _input_detail(self, position: VideoPosition) -> ui.LayoutNode[ComponentsV2Target, Request]:
         return ui.actions(
-            ui.action(tr(t"video-use-input = Use this input"), partial(self._use_input, position), key="use-input"),
-            key="input-actions",
+            ui.action(tr(t"video-use-input = Use this input"), partial(self._use_input, position)),
             overflow="menu",
         )
 

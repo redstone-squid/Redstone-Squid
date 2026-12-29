@@ -48,7 +48,6 @@ class BuildReview(ui.Reactive):
             yield ui.action(
                 tr(t"bot-submission-build-browse-edit = Edit"),
                 build_controls.edit_build.bind(build_id=view.id),
-                key="edit",
             )
 
     def decisions(self, view: build.View) -> Iterator[build.Action]:
@@ -59,25 +58,22 @@ class BuildReview(ui.Reactive):
             yield ui.action(
                 tr(t"bot-submission-build-browse-approve = Approve"),
                 partial(self._request, view.id, view.build.revision),
-                key="approve",
                 tone=ui.Tone.SUCCESS,
             )
         if BUILD_SUBMISSION_REJECT in self.grants:
             yield ui.form_trigger(
                 tr(t"build-review-ask-changes = Ask for changes"),
                 ChangesForm(reasons=suggested_reasons(view.build, has_schematic=view.has_schematic)).spec(),
-                key="request-changes",
                 on_submit=partial(self._request_changes, view.id, view.build.revision),
             )
             yield ui.form_trigger(
                 tr(t"bot-submission-build-browse-reject = Reject"),
                 RejectForm().spec(),
-                key="reject",
                 tone=ui.Tone.DANGER,
                 on_submit=partial(self._reject, view.id, view.build.revision),
             )
         if BUILD_SUBMISSION_DISCUSS in self.grants:
-            yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.bind(build_id=view.id), key="discuss")
+            yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.bind(build_id=view.id))
 
     async def _request(self, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
         prompt = ui.section(

@@ -118,7 +118,7 @@ async def test_cancel_and_privacy_never_record_consent() -> None:
 
     privacy_prompt = LinkConfirmation.from_preview(user_id=USER_ID, preview=LinkPreview(JAVA_UUID, "Notch"))
     privacy_responder = RecordingResponder()
-    await press(privacy_prompt, "privacy", responder=privacy_responder)
+    await press(privacy_prompt, "Privacy notice", responder=privacy_responder)
 
     assert privacy_prompt.consent is None
     assert privacy_prompt.outcome is None

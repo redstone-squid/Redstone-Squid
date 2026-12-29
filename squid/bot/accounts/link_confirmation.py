@@ -138,12 +138,10 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
                 ui.action(
                     self._accept_label,
                     self._accept,
-                    key="accept",
                     tone=ui.Tone.SUCCESS,
                 ),
-                ui.action(tr(t"consent-cancel = Cancel"), self._cancel, key="cancel"),
-                ui.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy, key="privacy"),
-                key="consent-actions",
+                ui.action(tr(t"consent-cancel = Cancel"), self._cancel),
+                ui.action(tr(t"consent-privacy-notice = Privacy notice"), self._privacy),
                 overflow="menu",
             ),
         )

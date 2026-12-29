@@ -90,7 +90,6 @@ class ShowcaseTagEditor(ui.Component[ComponentsV2Target, Request]):
                         for tag in valued
                     ),
                     on_change=self._open_value_form,
-                    key=f"values_{self.field.id}",
                     placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
                 ).windowed()
             )

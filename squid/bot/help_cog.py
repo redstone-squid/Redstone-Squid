@@ -165,15 +165,13 @@ class HelpScreen(Screen):
                 and ui.link(
                     tr(t"help-invite = Invite"),
                     f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
-                    key="invite",
                 ),
-                ui.link(tr(t"help-source = Source"), project_url, key="source"),
+                ui.link(tr(t"help-source = Source"), project_url),
                 ui.link(
                     tr(t"help-documentation = Documentation"),
                     f"{project_url}/blob/master/docs/public/index.md",
-                    key="docs",
                 ),
-                ui.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL, key="regulations"),
+                ui.link(tr(t"help-regulations = Regulations"), REGULATIONS_URL),
             ),
         )
 

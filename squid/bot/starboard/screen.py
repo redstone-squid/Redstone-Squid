@@ -167,7 +167,6 @@ class StarboardScreen(Screen):
         return STARBOARD_BOARD_CREATE in self.grants and ui.form_trigger(
             tr(t"bot-starboard-screen-create-starboard = Create starboard"),
             _CreateBoardForm().spec(),
-            key="create-board",
             on_submit=self._create,
         )
 
@@ -270,16 +269,13 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             and ui.action(
                 tr(t"starboard-turn-off = Turn off") if board.enabled else tr(t"starboard-turn-on = Turn on"),
                 partial(self._set_enabled, snapshot, not board.enabled),
-                key="toggle-board",
                 tone=ui.Tone.NEUTRAL if board.enabled else ui.Tone.SUCCESS,
             ),
-            self._editable
-            and self._settings_form(tr(t"starboard-rename = Rename"), _RenameForm.of(board), key="rename-board"),
+            self._editable and self._settings_form(tr(t"starboard-rename = Rename"), _RenameForm.of(board)),
             STARBOARD_BOARD_DELETE in self.grants
             and ui.action(
                 tr(t"bot-starboard-screen-delete = Delete"),
                 partial(self._request_delete, snapshot),
-                key="delete-board",
                 tone=ui.Tone.DANGER,
             ),
         )
@@ -310,7 +306,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             explanation is not None and ui.note(explanation),
             self._editable
             and ui.entity_picker(
-                key="destination",
                 entity_type=ui.entity.EntityType.CONVERSATION,
                 selection=(ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, board.channel_id),),
                 on_change=partial(self._set_destination, snapshot),
@@ -319,7 +314,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             ),
             self._editable
             and ui.entity_picker(
-                key="sources",
                 entity_type=ui.entity.EntityType.CONVERSATION,
                 selection=tuple(
                     ui.entity.EntityRef(ui.entity.EntityKind.CONVERSATION, channel_id)
@@ -337,7 +331,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.action(
                     tr(t"starboard-use-every-channel = Use every channel"),
                     partial(self._use_every_channel, snapshot),
-                    key="every-channel",
                 )
             ),
         )
@@ -374,9 +367,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             ),
             _checklist(board, RULE_SWITCHES),
             self._editable
-            and ui.action_row(
-                self._settings_form(tr(t"starboard-edit-rules = Edit rules"), _RulesForm.of(board), key="edit-rules")
-            ),
+            and ui.action_row(self._settings_form(tr(t"starboard-edit-rules = Edit rules"), _RulesForm.of(board))),
         )
 
     def _posts(self) -> tuple[ui.Conditional[_Node], ...]:
@@ -389,9 +380,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             ),
             _checklist(board, POST_SWITCHES),
             self._editable
-            and ui.action_row(
-                self._settings_form(tr(t"starboard-edit-posts = Edit posts"), _PostsForm.of(board), key="edit-posts")
-            ),
+            and ui.action_row(self._settings_form(tr(t"starboard-edit-posts = Edit posts"), _PostsForm.of(board))),
         )
 
     def _emoji_tab(self) -> tuple[ui.Conditional[_Node], ...]:
@@ -403,7 +392,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.form_trigger(
                     tr(t"starboard-add-emoji = Add emoji"),
                     _AddEmojiForm().spec(),
-                    key="add-emoji",
                     on_submit=partial(self._add_emoji, self._snapshot),
                 )
             ),
@@ -418,13 +406,11 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.form_trigger(
                     tr(t"starboard-edit = Edit"),
                     _EmojiForm(direction=item.direction, multiplier=item.multiplier).spec(),
-                    key="edit-emoji",
                     on_submit=partial(self._edit_emoji, snapshot, item.emoji),
                 ),
                 ui.action(
                     tr(t"starboard-remove = Remove"),
                     partial(self._remove_emoji, snapshot, item.emoji),
-                    key="remove-emoji",
                     tone=ui.Tone.DANGER,
                 ),
             ),
@@ -444,7 +430,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.form_trigger(
                     tr(t"starboard-add-weight = Add role weight"),
                     _AddWeightForm().spec(),
-                    key="add-weight",
                     on_submit=partial(self._add_weight, self._snapshot),
                 )
             ),
@@ -460,19 +445,17 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
                 ui.form_trigger(
                     tr(t"starboard-edit = Edit"),
                     _WeightForm(multiplier=multiplier).spec(),
-                    key="edit-weight",
                     on_submit=partial(self._edit_weight, snapshot, role_id),
                 ),
                 ui.action(
                     tr(t"starboard-remove = Remove"),
                     partial(self._remove_weight, snapshot, role_id),
-                    key="remove-weight",
                     tone=ui.Tone.DANGER,
                 ),
             ),
         )
 
-    def _settings_form(self, label: ui.TextLike, form: _SettingsForm, *, key: str) -> ui.semantic.FormTrigger[Request]:
+    def _settings_form(self, label: ui.TextLike, form: _SettingsForm) -> ui.semantic.FormTrigger[Request]:
         """Edit some of the board's settings. A combination the board refuses reopens the form."""
         snapshot = self._snapshot
 
@@ -486,7 +469,6 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
         return ui.form_trigger(
             label,
             replace(form.spec(), validator=problems),
-            key=key,
             on_submit=partial(self._save_settings, snapshot, form),
         )
 

@@ -81,9 +81,7 @@ def help_frame(name: str, draft_id: UUID, *actions: ui.semantic.Action) -> Scree
             md_tr(t"draft-recovery-request = I need help with {name} on Discord. Draft ID: {identifier}")
         ),
         actions=(
-            ui.link(
-                tr(t"draft-recovery-community = Open community Discord"), "https://discord.gg/Khj8MyA", key="community"
-            ),
+            ui.link(tr(t"draft-recovery-community = Open community Discord"), "https://discord.gg/Khj8MyA"),
             *actions,
         ),
     )
@@ -122,9 +120,7 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
         from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 
         name = draft_name(self.draft) if self.draft is not None else str(self.draft_id)
-        drafts = ui.action(
-            tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open.bind(), key="drafts", in_place=True
-        )
+        drafts = ui.action(tr(t"draft-recovery-list = My drafts"), SavedDraftsScreen.open.bind(), in_place=True)
         if self.mode == "done":
             return ScreenFrame(body=ui.status(tr(t"draft-recovery-deleted = Draft deleted.")), actions=(drafts,))
         if self.mode == "help":
@@ -139,15 +135,12 @@ class DraftRecoveryScreen(Screen[None, Any, "RedstoneSquid"]):
                 ui.action(
                     tr(t"draft-recovery-retry = Try again"),
                     DraftEditorScreen.open.bind(draft_id=self.draft_id),
-                    key="retry",
                     in_place=True,
                 ),
-                ui.action(tr(t"draft-recovery-help = Get help"), self._help, key="help"),
+                ui.action(tr(t"draft-recovery-help = Get help"), self._help),
                 self.draft is not None
                 and self.draft.viewer(self.account_id).can_discard
-                and ui.action(
-                    tr(t"draft-recovery-delete = Delete draft"), partial(self._ask_delete, self.draft), key="delete"
-                ),
+                and ui.action(tr(t"draft-recovery-delete = Delete draft"), partial(self._ask_delete, self.draft)),
                 drafts,
             ),
         )

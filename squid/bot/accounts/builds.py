@@ -99,7 +99,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         if not drafts:
             return (section,)
         drafts_screen = SavedDraftsScreen.open.bind()
-        open_drafts = ui.action(tr(t"account-builds-open-drafts = Open drafts"), drafts_screen, key="drafts")
+        open_drafts = ui.action(tr(t"account-builds-open-drafts = Open drafts"), drafts_screen)
         return (section, ui.action_row(open_drafts))
 
     def _published(self, published: Page[PortfolioBuild]) -> tuple[Node, ...]:
@@ -118,7 +118,6 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                     ui.choice(build_label(build), key=str(build.build_id), description=build_subtitle(build))
                     for build in published.items
                 ),
-                key="open-build",
                 placeholder=tr(t"account-builds-open = Open a build"),
                 on_change=self._open_build,
             ),
@@ -126,12 +125,10 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
                     PortfolioScreen.open.bind(public_id=self._public_id),
-                    key="portfolio",
                 ),
                 ui.action(
                     tr(t"account-builds-catalogue = Browse in catalogue"),
                     BuildBrowseScreen.open_creator_builds.bind(public_id=self._public_id),
-                    key="builds",
                 ),
             ),
         )
@@ -158,21 +155,17 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.action(
                     tr(t"account-search-credit-names = Search credited names"),
                     self._choose_claim,
-                    key="search-claims",
                 ),
                 ui.form_trigger(
                     tr(t"account-workspace-claim-creator-credit = Enter a name manually"),
                     _ClaimForm().spec(),
-                    key="claim",
                     on_submit=self._claim,
                 ),
                 bool(self._client.notification_site_url)
                 and ui.link(
                     tr(t"account-my-requests = My requests"),
                     f"{self._client.notification_site_url}/me/requests",
-                    key="my-requests",
                 ),
-                key="claim-actions",
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
         )

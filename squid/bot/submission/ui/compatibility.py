@@ -35,7 +35,6 @@ class CompatibilityEditor:
                 ui.choice("Java", key="Java"),
                 ui.choice("Bedrock", key="Bedrock"),
                 selection=tuple(entry.edition for entry in editions),
-                key="editions",
                 minimum=1,
                 maximum=2,
                 placeholder=tr(t"build-edit-editions = Editions"),
@@ -50,7 +49,6 @@ class CompatibilityEditor:
                     ui.action(
                         tr(t"build-edit-change-version = Change {edition} version"),
                         partial(self._change, entry),
-                        key=f"change_{edition}",
                     )
                 )
             )

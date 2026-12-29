@@ -366,36 +366,31 @@ class PollComposer(Screen[None]):
         edit = ui.form_trigger(
             tr(t"poll-compose-edit = Edit") if started else tr(t"poll-compose-write = Write poll"),
             self.draft.form(),
-            key="edit",
             on_submit=self._edited,
             tone=ui.Tone.NEUTRAL if self.ready else ui.Tone.INFO,
         )
         weights = ui.form_trigger(
             tr(t"poll-compose-weights = Role weights"),
             _RoleWeightForm().spec(),
-            key="weights",
             on_submit=self._weight_edited,
         )
         post = ui.action(
             tr(t"poll-compose-post = Post poll"),
             self._post,
-            key="post",
             tone=ui.Tone.SUCCESS,
             available=self.ready,
         )
         multiple = ui.toggle(
             tr(t"poll-compose-multiple = Multiple choice"),
-            key="multiple",
             on=self.draft.multiple_choice,
             on_change=self._multiple_changed,
         )
         scope = ui.choices(
             *(ui.choice(label, key=value.value) for value, label in SCOPE_CHOICES),
-            key="scope",
             selection=(self.draft.scope.value,),
             on_change=self._scope_changed,
         )
-        discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard, key="cancel")
+        discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard)
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
@@ -408,7 +403,6 @@ class PollComposer(Screen[None]):
                 *((multiple,) if started else ()),
                 *((weights,) if started and self.draft.scope is PollScope.GUILD else ()),
                 discard,
-                key="poll.actions",
             ),
         )
 

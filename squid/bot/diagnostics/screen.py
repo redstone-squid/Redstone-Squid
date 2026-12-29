@@ -127,11 +127,9 @@ class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
                 ui.action(
                     tr(t"diagnostics-view-refresh-reports = Refresh reports"),
                     self._refresh,
-                    key="refresh",
                     tone=ui.Tone.INFO if isinstance(status, ui.resources.Ready) and changed else ui.Tone.NEUTRAL,
                 ),
                 *self._list_actions(),
-                key="report-updates",
                 overflow="menu",
             )
         )
@@ -164,7 +162,7 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
         children: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
             ui.heading(md_tr(t"diagnostics-view-error = Error {identifier}")),
             # Opens at the end because the failing frame is the last one.
-            ui.code(traceback_text).paged(key="traceback", page=-1, footer=_traceback_footer),
+            ui.code(traceback_text).paged(page=-1, footer=_traceback_footer),
         ]
         if report.log_tail:
             # The run-up to the failure: its last lines matter most, so it trims from the
@@ -185,7 +183,7 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
                 .budget(prefer=1000)
             )
         children.append(ui.fields(*self._summary_fields()))
-        children.append(ui.download(report_asset(report), label="", key="full-report"))
+        children.append(ui.download(report_asset(report), label=""))
         return ui.stack(*children)
 
     def _summary_fields(self) -> list[ui.semantic.Field]:
@@ -342,7 +340,6 @@ class ErrorReportScreen(Screen[int]):
     def _list_actions(self) -> tuple[_ListAction, ...]:
         filter_toggle = ui.toggle(
             tr(t"diagnostics-view-work-lost-only = Work lost only"),
-            key="filter",
             on=self.work_lost_only,
             on_change=self._toggle_filter,
         )
@@ -350,9 +347,7 @@ class ErrorReportScreen(Screen[int]):
             return (filter_toggle,)
         return (
             filter_toggle,
-            ui.action(
-                tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, key="clear", tone=ui.Tone.DANGER
-            ),
+            ui.action(tr(t"diagnostics-view-clear-all = Clear all"), self._confirm_clear, tone=ui.Tone.DANGER),
         )
 
     async def _refresh_reports(self, event: ui.PressEvent) -> None:

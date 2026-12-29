@@ -115,7 +115,7 @@ def card_node(
         # Shorten the description before reducing fields or the footer.
         description and ui.paragraph(description).truncate(),
         bool(fields) and ui.fields(*fields),
-        bool(extra_media) and ui.media(*extra_media, key="media"),
+        bool(extra_media) and ui.media(*extra_media),
         footer and ui.note(footer),
         title=ui.heading(title),
         accent=accent_colour,

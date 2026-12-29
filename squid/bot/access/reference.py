@@ -28,8 +28,7 @@ class ReferenceTab(ui.Component[ComponentsV2Target, AppRequest]):
     def render(self) -> AppContent:
         return (
             ui.actions(
-                ui.action(tr(t"access-find = Find a bot action"), self._choose, key="find"),
-                key="find-controls",
+                ui.action(tr(t"access-find = Find a bot action"), self._choose),
                 overflow="menu",
             ),
             self._action and ui.note(CATALOGUE[self._action].description),

@@ -36,7 +36,6 @@ def versions_action(view: build.View) -> Iterator[ui.semantic.Action]:
         yield ui.action(
             tr(t"build-post-versions = Works in"),
             BuildVersionsScreen.open.bind(build_id=view.id),
-            key="versions",
         )
 
 
@@ -45,7 +44,6 @@ def report_action(view: build.View) -> Iterator[ui.semantic.Action]:
         yield ui.action(
             tr(t"build-post-report = Report"),
             BuildReportScreen.open.bind(build_id=view.id),
-            key="report",
         )
 
 
@@ -139,23 +137,19 @@ class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
                 ui.form_trigger(
                     tr(t"build-report-incorrect-data = Incorrect data"),
                     data,
-                    key="incorrect-data",
                     on_submit=self._incorrect_data,
                 ),
                 ui.form_trigger(
                     tr(t"build-report-wrong-category = Wrong build kind"),
                     category,
-                    key="wrong-category",
                     on_submit=self._wrong_category,
                 ),
                 ui.form_trigger(
                     tr(t"build-report-invalid = Not a real build"),
                     invalid,
-                    key="invalid",
                     on_submit=self._invalid,
                     tone=ui.Tone.DANGER,
                 ),
-                key="report-kinds",
                 overflow="wrap",
             ),
         )
@@ -249,14 +243,12 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
         if self.pending:
             tallies = ui.bullets(
                 *(ui.bullet(_tally(result), key=result.version) for result in self.pending),
-                key="pending",
             )
             nodes.append(
                 ui.section(
                     ui.choices(
                         *(ui.choice(result.version, key=result.version) for result in self.pending),
                         on_change=self._choose,
-                        key="decide",
                         placeholder=tr(t"build-versions-choose = Confirm or reject results for a release"),
                     ).windowed(tallies)
                     if self.may_decide
@@ -288,11 +280,9 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.form_trigger(
                     tr(t"build-versions-add = Add a result"),
                     result,
-                    key="add",
                     on_submit=self._add,
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                key="version-actions",
                 overflow="wrap",
             )
         )
@@ -305,12 +295,12 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
 
             match compatible:
                 case True:
-                    label, key, tone = tr(t"build-versions-confirm-works = It works"), "works", ui.Tone.SUCCESS
+                    label, tone = tr(t"build-versions-confirm-works = It works"), ui.Tone.SUCCESS
                 case False:
-                    label, key, tone = tr(t"build-versions-confirm-fails = It does not work"), "fails", ui.Tone.DANGER
+                    label, tone = tr(t"build-versions-confirm-fails = It does not work"), ui.Tone.DANGER
                 case None:
-                    label, key, tone = tr(t"build-versions-reject = Reject all"), "reject", ui.Tone.NEUTRAL
-            return ui.action(label, sd.on_press(pressed), key=key, tone=tone)
+                    label, tone = tr(t"build-versions-reject = Reject all"), ui.Tone.NEUTRAL
+            return ui.action(label, sd.on_press(pressed), tone=tone)
 
         return ui.stack(
             ui.paragraph(
@@ -323,8 +313,7 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
                 decide(compatible=True),
                 decide(compatible=False),
                 decide(compatible=None),
-                ui.action(tr(t"build-versions-cancel = Cancel"), self._cancel, key="cancel"),
-                key="decision",
+                ui.action(tr(t"build-versions-cancel = Cancel"), self._cancel),
                 overflow="wrap",
             ),
         )

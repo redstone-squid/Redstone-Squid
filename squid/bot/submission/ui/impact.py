@@ -58,7 +58,7 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
         summary = records.summary(self.LINES)
         if not records.records:
             return ui.stack(*summary)
-        details = ui.action(tr(t"draft-preview-records = Record details"), self._details, key="records")
+        details = ui.action(tr(t"draft-preview-records = Record details"), self._details)
         return ui.stack(*summary, ui.action_row(details))
 
     async def _details(self, event: PressEvent) -> None:
@@ -73,7 +73,6 @@ class RecordImpact(ui.Component[ComponentsV2Target, AppRequest]):
         return ui.action(
             cls.label,
             review_impact.bind(build_id=build_id, submission=submission, vote=vote),
-            key="impact",
         )
 
 

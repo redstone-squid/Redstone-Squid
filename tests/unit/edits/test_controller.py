@@ -9,7 +9,7 @@ from squid.bot.edit_controller import EditController
 from squid.core.actors import ActingContext, Actor
 from squid.core.edits.application import EditExecutor
 from squid.core.edits.domain import EditCommitUncertainError, EditValues, RevisionConflictError
-from squid_ui.testing import RecordingResponder, control, keys, press_event
+from squid_ui.testing import RecordingResponder, control, labels, press_event
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application
 from tests.support.unit_of_work import CommittedState
@@ -139,8 +139,9 @@ async def test_settings_screens_get_refresh_without_undo() -> None:
 
     await controller.execute(command(), "Edit")
 
-    assert keys(controller.refresh_controls()) == ["edit-refresh", "refresh-saved"]
-    assert {"edit-undo", "refresh-saved"} <= set(keys(controller.controls()))
+    assert labels(controller.refresh_controls()) == ["Refresh saved values"]
+    assert labels(controller.controls())[-1] == "Refresh saved values"
+    assert control(controller.controls(), "edit-undo")
 
 
 async def test_a_stale_form_fails_without_dropping_history() -> None:

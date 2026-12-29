@@ -118,10 +118,8 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.form_trigger(
                     tr(t"access-view-create-internal-role = Create a bot role"),
                     self._create_role_form(rank),
-                    key="create-role",
                     on_submit=partial(self._create_role, revision=data.revision),
                 ),
-                key="role-forms",
                 overflow="menu",
             ),
             self._browser,
@@ -258,27 +256,23 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
                             ),
                         ),
                     ),
-                    key="rank",
                     on_submit=partial(self._rank_selected, revision),
                 ),
                 *(
-                    ui.action(label, partial(self._pick_role_value, role, operation, revision), key=operation)
+                    ui.action(label, partial(self._pick_role_value, role, operation, revision))
                     for operation, label in _ROLE_ACTIONS
                     if operation not in {"rank", "delete"}
                 ),
                 ui.action(
                     tr(t"access-view-delete-role = Delete role"),
                     partial(self._delete_selected, role, revision),
-                    key="delete",
                     tone=ui.Tone.DANGER,
                 ),
-                key="role-actions",
                 overflow="menu",
             ),
             ui.form_trigger(
                 tr(t"access-custom-pattern = Advanced permission pattern"),
                 _RolePatternForm().spec(),
-                key="custom-pattern",
                 on_submit=partial(self._custom_role_pattern, revision),
             ),
         )
@@ -386,7 +380,6 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
             return ()
         nodes: list[AppNode] = [
             ui.entity_picker(
-                key="recipients",
                 entity_type=ui.entity.EntityType.MENTIONABLE
                 if self._roles.access.guild_id is not None
                 else ui.entity.EntityType.USER,
@@ -403,7 +396,6 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.form_trigger(
                     tr(t"access-apply-role = Apply role assignment"),
                     self._form(role, names),
-                    key="apply-role",
                     on_submit=partial(self._apply, role, data.revision, self._recipients),
                 )
             )

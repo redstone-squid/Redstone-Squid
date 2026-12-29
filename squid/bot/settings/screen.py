@@ -151,7 +151,6 @@ class SettingsPanel(Screen):
                 ui.action(
                     tr(t"personal-settings = Personal settings"),
                     self._personal_settings,
-                    key="personal-settings",
                     in_place=True,
                 ),
             ),
@@ -170,9 +169,7 @@ class SettingsPanel(Screen):
     def _diagnostics_tab(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
             self.diagnostics.render(),
-            ui.action_row(
-                ui.action(tr(t"settings-diagnostics-rerun = Run checks again"), self._rerun_checks, key="rerun-checks")
-            ),
+            ui.action_row(ui.action(tr(t"settings-diagnostics-rerun = Run checks again"), self._rerun_checks)),
         )
 
     async def _rerun_checks(self, event: ui.PressEvent) -> None:
@@ -285,7 +282,6 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
 
                 children.append(
                     ui.entity_picker(
-                        key=f"channel-{setting}",
                         entity_type=ui.entity.EntityType.CONVERSATION,
                         selection=()
                         if selected is None
@@ -306,7 +302,6 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
                         )
                         for tag in (FOLLOW_DISCORD, *sorted(SUPPORTED_LOCALES))
                     ),
-                    key="locale",
                     selection=(self.locale_override or FOLLOW_DISCORD,),
                     on_change=self._locale_changed,
                 )
@@ -410,7 +405,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             *self._role_multipliers(),
             ui.choices(
                 *(ui.choice(label, key=kind.value) for kind, label in KIND_LABELS.items()),
-                key="vote-kind",
                 selection=(self.kind.value,),
                 on_change=self._kind_changed,
             ),
@@ -418,7 +412,6 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         if self._editable:
             children.append(
                 ui.entity_picker(
-                    key="role-weight",
                     entity_type=ui.entity.EntityType.ROLE,
                     on_change=self._role_changed,
                     minimum=1,
@@ -433,13 +426,12 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                     ui.action(
                         tr(t"bot-settings-view-edit-emojis = Edit emojis"),
                         self._edit_emojis,
-                        key="edit-emojis",
                         emphasis=ui.semantic.Emphasis.STRONG,
                     ),
-                    ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset, key="reset"),
+                    ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset),
                 )
             )
-        children.append(ui.actions(*actions, key="voting-actions", overflow="menu"))
+        children.append(ui.actions(*actions, overflow="menu"))
         return children
 
     def weight_for(self, role_id: int) -> float | None:
@@ -577,7 +569,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             return (ui.fields(ui.field(title, md_tr(t"bot-settings-view-none = _None_"))),)
         return (
             ui.heading(title, level=3).keep_with_next(),
-            ui.paginated(*rows, key="role-multipliers", title="", page_size=10),
+            ui.paginated(*rows, title="", page_size=10),
         )
 
     def _role_display(self, role_id: int) -> ui.TextLike:

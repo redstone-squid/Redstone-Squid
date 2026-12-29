@@ -139,8 +139,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
                 self.tabs,
             ),
             actions=(
-                bool(portfolio.builds.build_ids)
-                and ui.action(tr(t"creator-page-builds = Builds"), self._builds, key="builds"),
+                bool(portfolio.builds.build_ids) and ui.action(tr(t"creator-page-builds = Builds"), self._builds),
             ),
         )
 
@@ -177,7 +176,6 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
                         on_change=ui.command(partial(self._open, tab), mode=ui.NAVIGATION_MODE),
                     ),
                 ),
-                key=f"{tab}-items",
             ),
             *controls.feedback(),
         )

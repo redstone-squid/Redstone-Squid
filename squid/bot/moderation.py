@@ -170,8 +170,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
         return (
             controls.paginated(
-                *(ui.stack(*self._item(queue, item)) for item in controls.items),
-                key=f"{queue.value}-items",
+                *(ui.stack(*self._item(queue, item), key=str(item.build.id)) for item in controls.items),
                 empty=ui.note(tr(t"moderation-empty = Nothing to review here.")),
             ),
             *controls.footer(),
@@ -190,34 +189,30 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         return (
             ui.paragraph(f"#{key} · {label}"),
             ui.note(issues(item)),
-            *((ui.media(preview, key=f"preview-{key}"),) if preview else ()),
+            *((ui.media(preview),) if preview else ()),
             ui.action_row(
                 ui.action(
                     tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
                     BuildBrowseScreen.open_detail.bind(build_id=key),
-                    key=f"view-{key}",
                 ),
-                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.bind(build_id=key), key=f"edit-{key}"),
+                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.bind(build_id=key)),
                 can_edit
                 and self.site is not None
                 and (queue in {Queue.NOTES, Queue.CONFLICT} or bool(build.extra_info.get("attachment_failures")))
                 and ui.link(
                     tr(t"moderation-web = Review on web"),
                     f"{self.site}/review?tab=issues&build={key}",
-                    key=f"web-{key}",
                 ),
                 can_edit
                 and bool(build.extra_info.get("attachment_failures"))
                 and ui.action(
                     tr(t"moderation-media-fix = Fix attachments"),
                     review_attachments.bind(build_id=key),
-                    key=f"files-{key}",
                 ),
                 *(
                     ui.action(
                         tr(t"moderation-compare = Compare #{other}"),
                         partial(self._compare, other, key),
-                        key=f"compare-{key}-{other}",
                     )
                     for other in item.matches[:2]
                     if queue == Queue.DUPLICATE and BUILD_SUBMISSION_REJECT in self.grants
@@ -230,14 +225,13 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         return ScreenFrame(
             body=self.tabs,
             actions=(
-                ui.action(tr(t"moderation-refresh = Refresh"), self._refresh, key="refresh"),
+                ui.action(tr(t"moderation-refresh = Refresh"), self._refresh),
                 REPORT_LIST in self.grants
-                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.bind(), key="reports"),
+                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.bind()),
                 BUILD_SUBMISSION_EDIT in self.grants
                 and ui.action(
                     tr(t"moderation-drafts = Drafts to correct"),
                     SavedDraftsScreen.open.bind(inbox=True),
-                    key="drafts",
                 ),
             ),
         )
@@ -308,7 +302,6 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
         view = ui.action(
             tr(t"moderation-inspect = Open #{keep}"),
             BuildBrowseScreen.open_detail.bind(build_id=keep),
-            key="inspect",
         )
         if self.done:
             return (
@@ -324,7 +317,6 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"moderation-duplicate-open = Open #{duplicate}"),
                     BuildBrowseScreen.open_detail.bind(build_id=duplicate),
-                    key="inspect-duplicate",
                 ),
             ),
             ui.note(
@@ -333,11 +325,9 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
                 )
             ),
             ui.action_row(
-                ui.action(
-                    tr(t"moderation-confirm = Merge into #{keep}"), self._merge, tone=ui.Tone.DANGER, key="merge"
-                ),
-                ui.action(tr(t"moderation-swap = Swap builds"), self._swap, key="swap"),
-                ui.action(tr(t"moderation-cancel = Cancel"), self._cancel, key="cancel"),
+                ui.action(tr(t"moderation-confirm = Merge into #{keep}"), self._merge, tone=ui.Tone.DANGER),
+                ui.action(tr(t"moderation-swap = Swap builds"), self._swap),
+                ui.action(tr(t"moderation-cancel = Cancel"), self._cancel),
             ),
         )
 

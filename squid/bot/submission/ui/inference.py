@@ -64,12 +64,10 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                 title=ui.heading(tr(t"inference-candidates-heading = Inferred candidates")),
             )
         ]
-        recovery = [ui.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry, key="retry")]
+        recovery = [ui.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry)]
         if self.awaiting_review:
-            recovery.append(
-                ui.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review, key="reviewed")
-            )
-        nodes.append(ui.actions(*recovery, key="recovery", overflow="menu"))
+            recovery.append(ui.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review))
+        nodes.append(ui.actions(*recovery, overflow="menu"))
         if not self.candidates:
             return nodes
         selected = self.selected
@@ -79,7 +77,6 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                     ui.choice(_candidate_label(index, item), key=str(item.id))
                     for index, item in enumerate(self.candidates, 1)
                 ),
-                key="candidate",
                 ref=self.options,
                 selection=(selected,) if selected is not None else (),
                 on_change=self._select,
@@ -95,15 +92,13 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                             ui.choice(item.value, key=item.value, emoji=BUILD_CATEGORY_EMOJI[item])
                             for item in BuildCategory
                         ),
-                        key="category",
                         selection=(self.category,) if self.category else (),
                         on_change=self._category,
                     )
                 )
             details.append(
                 ui.actions(
-                    ui.action(tr(t"inference-candidates-open = Open candidate draft"), self._open, key="open"),
-                    key="actions",
+                    ui.action(tr(t"inference-candidates-open = Open candidate draft"), self._open),
                     overflow="menu",
                 )
             )
@@ -115,7 +110,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                 return ()
             return tuple(details) if ctx.plan.page[self.options, selected].shown else ()
 
-        nodes.append(ui.context(visible_details, key="candidate-details"))
+        nodes.append(ui.context(visible_details))
         if self.opened:
             nodes.append(
                 ui.cluster(
@@ -126,7 +121,6 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                         ui.action(
                             tr(t"inference-candidates-open-draft = Open draft"),
                             DraftEditorScreen.open.bind(draft_id=UUID(self.opened)),
-                            key="open-draft",
                         )
                     ),
                 ).unbreakable()

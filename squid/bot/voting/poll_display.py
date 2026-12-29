@@ -62,7 +62,7 @@ def poll_choices(
         entry = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
         full, *shorter = [ui.md(t"{entry}\n{detail}") for detail in details.get(key, ())] or [entry]
         entries.append(ui.bullet(full, key=key, fallbacks=shorter))
-    return ui.bullets(*entries, key="choices", flows=True, markers=False, ref=ref)
+    return ui.bullets(*entries, flows=True, markers=False, ref=ref)
 
 
 def poll_deadline(deadline: Instant) -> ui.semantic.Paragraph:

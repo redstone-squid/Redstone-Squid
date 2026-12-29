@@ -121,13 +121,12 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                     if approved
                     else tr(t"message-actions-edit-build = Edit {name}"),
                     (BuildBrowseScreen.open_detail if approved else edit_build).bind(build_id=build_id),
-                    key=f"build-{build_id}",
                     in_place=True,
                 )
             )
         if await self.intake.can_recalculate(request, message):
             scan = tr(t"command-recalculate-build-name = Scan Build Message")
-            actions.append(ui.action(scan, partial(self._scan_pressed, message), key="scan"))
+            actions.append(ui.action(scan, partial(self._scan_pressed, message)))
         return actions
 
     async def _scan_pressed(self, message: discord.Message, event: PressEvent[RedstoneSquid]) -> None:

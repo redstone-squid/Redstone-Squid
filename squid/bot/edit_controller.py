@@ -243,7 +243,7 @@ class EditController:
 
     def controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """`actions` as a row of their own."""
-        return (ui.actions(*self.actions(), key="saved-edit-history", overflow="menu"),)
+        return (ui.actions(*self.actions(), overflow="menu"),)
 
     def refresh_controls(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         """Render a refresh button if reloading saved values after a save failed.
@@ -253,7 +253,7 @@ class EditController:
         values from before the save.
         """
         refresh = self._refresh_action()
-        return (ui.actions(*refresh, key="edit-refresh", overflow="menu"),) if refresh else ()
+        return (ui.actions(*refresh, overflow="menu"),) if refresh else ()
 
     def _refresh_action(self) -> tuple[ui.semantic.Action[Request], ...]:
         if not self.refresh_failed:
@@ -262,7 +262,7 @@ class EditController:
         async def refresh(event: ui.PressEvent) -> None:
             await self.refresh()
 
-        return (ui.action(tr(t"edits-refresh = Refresh saved values"), refresh, key="refresh-saved"),)
+        return (ui.action(tr(t"edits-refresh = Refresh saved values"), refresh),)
 
 
 def _require_writable_action() -> None:

@@ -117,6 +117,5 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
             ui.heading(tr(t"permission-diagnostics-heading = Discord permissions")),
             ui.bullets(
                 *(Text.join(" — ", (finding.title, finding.detail)) for finding in self.findings),
-                key="permission-findings",
             ),
         )

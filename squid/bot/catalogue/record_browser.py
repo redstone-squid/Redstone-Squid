@@ -118,7 +118,6 @@ def record_browser(
                             record_scope=str(record.release.version_id) if record.release and "." in scope else scope,
                         )
                     ),
-                    key="record-follow",
                     overflow="menu",
                 ),
             ),

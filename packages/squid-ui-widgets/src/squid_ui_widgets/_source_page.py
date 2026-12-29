@@ -243,7 +243,6 @@ class BrowseControls[ItemT]:
     def paginated[RenderTargetT: RenderTarget, ContextT](
         self,
         *rows: ChildLike[RenderTargetT, ContextT],
-        key: str,
         empty: ChildLike[RenderTargetT, ContextT] = None,
     ) -> LayoutNode[RenderTargetT, ContextT] | None:
         """Page rows you drew yourself, such as rows with their own buttons, like a Browser list.
@@ -257,7 +256,7 @@ class BrowseControls[ItemT]:
         children = _children(rows)
         if not children:
             return next(iter(_children((empty,), parameter="empty")), None)
-        return paginated(*map(Unbreakable, children), key=key, title="", page=self.continuation())
+        return paginated(*map(Unbreakable, children), key=f"{self.key}.rows", title="", page=self.continuation())
 
     def footer(self) -> tuple[Note, ...]:
         """Report counts only when the pagination policy and source support them."""

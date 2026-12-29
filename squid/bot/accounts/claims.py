@@ -73,7 +73,6 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
         history = ui.link(
             tr(t"claims-review-history = Claim history"),
             f"{site}/review?tab=claims&status=history",
-            key="claim-history",
         )
         return self.browser, ui.action_row(history)
 
@@ -160,7 +159,6 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                     )
                     for credit in credits
                 ),
-                key="selected-credits",
                 selection=tuple(str(credit.credit_id) for credit in credits)
                 if self.included is None
                 else self.included,
@@ -173,7 +171,6 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                 and ui.action(
                     tr(t"claims-view-approve = Approve"),
                     partial(self.queue.decide, claim, approve=True, credits=self.included),
-                    key="approve",
                     tone=ui.Tone.SUCCESS,
                     available=self.included != (),
                 ),
@@ -181,9 +178,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                 and ui.action(
                     tr(t"claims-view-reject = Reject"),
                     partial(self.queue.decide, claim, approve=False, credits=None),
-                    key="reject",
                 ),
-                key="claim-actions",
                 overflow="menu",
             ),
         )

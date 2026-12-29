@@ -149,14 +149,12 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
                 and len(self._boards) > 1
                 and ui.choices(
                     *(ui.choice(board.config.name, key=key) for key, board in self._boards.items()),
-                    key="board",
                     selection=(str(self.board.config.id),),
                     on_change=self._choose_board,
                 ),
                 listing
                 and ui.choices(
                     *(ui.choice(label, key=period) for period, label in _PERIOD_LABELS.items()),
-                    key="period",
                     selection=(self.period,),
                     on_change=self._choose_period,
                 ),
@@ -166,7 +164,6 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
                 ui.action(
                     tr(t"stars-random = Random") if self.drawn is None else tr(t"stars-another = Another one"),
                     self._draw,
-                    key="random",
                 ),
             ),
         )
@@ -192,7 +189,7 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
             else starred_message(config, item.message, score=post.score, raw_count=post.raw_count)
         )
         url = f"https://discord.com/channels/{config.guild_id}/{config.channel_id}/{post.post_message_id}"
-        return body, ui.action_row(ui.link(tr(t"stars-open-post = Starboard post"), url, key="starboard-post"))
+        return body, ui.action_row(ui.link(tr(t"stars-open-post = Starboard post"), url))
 
     async def _choose_board(self, event: ui.ChoiceEvent) -> None:
         self.board = self._boards[event.selected[0]]

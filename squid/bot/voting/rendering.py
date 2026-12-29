@@ -267,7 +267,7 @@ def render_generic_poll(
         see_voters = crowded or ctx.plan[choices].shortened
         return vote_controls(snapshot, poll_url, see_voters=see_voters)
 
-    return render_payload([card, ui.context(controls, key="controls")])
+    return render_payload([card, ui.context(controls)])
 
 
 def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:
@@ -279,7 +279,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
             ui.section(
                 ui.paragraph(_poll_outcome(snapshot)),
                 ui.note((poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)),
-                ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url, key="card")),
+                ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url)),
                 title=ui.heading(ui.plain(poll.question)),
             )
         ]

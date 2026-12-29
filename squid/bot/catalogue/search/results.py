@@ -159,9 +159,7 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.link(
                     tr(t"record-span-open = Open on the website"),
                     f"{self._site_url}/records/{self.hit.edition.lower()}/spans/{self.hit.record_id}",
-                    key="open-span",
                 ),
-                key="span-actions",
                 overflow="menu",
             ),
             build_id is not None
@@ -172,7 +170,6 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
                     key="open-build",
                     mode=ui.NAVIGATION_MODE,
                 ),
-                key="build-actions",
                 overflow="menu",
             ),
         )
@@ -240,7 +237,6 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                         key="search-build-details",
                         mode=ui.NAVIGATION_MODE,
                     ),
-                    key="search-build-detail-actions",
                     overflow="menu",
                 ),
             )
@@ -260,7 +256,6 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                         key="search-back-records",
                         mode=ui.NAVIGATION_MODE,
                     ),
-                    key="search-holder-actions",
                     overflow="menu",
                 ),
             )
@@ -274,7 +269,6 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
                         key="search-show-records",
                         mode=ui.NAVIGATION_MODE,
                     ),
-                    key="search-record-actions",
                     overflow="menu",
                 ),
             )

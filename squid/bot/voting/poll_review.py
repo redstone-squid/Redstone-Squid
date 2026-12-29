@@ -176,7 +176,7 @@ class PollReviewScreen(Screen[None]):
         self, snapshot: VoteSessionSnapshot
     ) -> tuple[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request], ...]:
         again = ui.action(
-            tr(t"poll-review-retry = Count again"), partial(self._count_again, snapshot), key="retry", tone=ui.Tone.INFO
+            tr(t"poll-review-retry = Count again"), partial(self._count_again, snapshot), tone=ui.Tone.INFO
         )
         if not snapshot.can_review_poll(self.queue.latest_value.actor, recount_only=False):
             return (again,)
@@ -201,7 +201,6 @@ class PollReviewScreen(Screen[None]):
                     tr(t"poll-review-publish-title = Publish the votes counted so far"),
                     tr(t"poll-review-publish-help = Missing votes stay out. This cannot be undone."),
                 ),
-                key="publish",
                 on_submit=partial(
                     self._decide, publish, md_tr(t"poll-review-published = Published the result of **{question}**.")
                 ),
@@ -213,7 +212,6 @@ class PollReviewScreen(Screen[None]):
                     tr(t"poll-review-reopen-help = Votes counted so far are kept."),
                     POLL_DURATION,
                 ),
-                key="reopen",
                 on_submit=partial(
                     self._decide, reopen, md_tr(t"poll-review-reopened = Voting is open again on **{question}**.")
                 ),
@@ -224,7 +222,6 @@ class PollReviewScreen(Screen[None]):
                     tr(t"poll-review-void-title = Cancel this poll"),
                     tr(t"poll-review-void-help = It ends without a result. This cannot be undone."),
                 ),
-                key="void",
                 on_submit=partial(
                     self._decide, void, md_tr(t"poll-review-voided = Cancelled **{question}**. It has no result.")
                 ),

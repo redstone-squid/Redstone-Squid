@@ -50,7 +50,6 @@ class BuildLineage(ui.Reactive):
             yield ui.action(
                 tr(t"build-lineage-action = Iterations"),
                 LineageScreen.open.bind(build_id=view.id),
-                key="lineage",
             )
 
     def variation(self, view: build.View) -> Iterator[ui.semantic.Action]:
@@ -58,7 +57,6 @@ class BuildLineage(ui.Reactive):
             yield ui.action(
                 tr(t"build-variation-action = Submit a variation"),
                 start_variation.bind(build_id=view.id),
-                key="variation",
             )
 
 
@@ -124,10 +122,10 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                     ui.action(
                         tr(t"lineage-explore = Explore lineage"),
                         self.open.bind(build_id=relative.id),
-                        key=f"lineage-{relative.id}",
                         in_place=True,
                     ),
                 ),
+                key=f"relative-{relative.id}",
             ).unbreakable()
             if source:
                 nodes.extend((ui.heading(tr(t"lineage-source = Based on")), row))
@@ -137,9 +135,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
                     nodes.append(ui.note(tr(t"lineage-confirmed = A creator of this variation confirmed the source.")))
                 elif self.may_confirm:
                     nodes.append(
-                        ui.action_row(
-                            ui.action(tr(t"lineage-confirm = Confirm source as creator"), self._confirm, key="confirm")
-                        )
+                        ui.action_row(ui.action(tr(t"lineage-confirm = Confirm source as creator"), self._confirm))
                     )
                 else:
                     nodes.append(
@@ -148,7 +144,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
             else:
                 children.append(row)
         if children:
-            nodes.append(ui.paginated(*children, key="variations", title=tr(t"lineage-variations = Variations")))
+            nodes.append(ui.paginated(*children, title=tr(t"lineage-variations = Variations")))
         return tuple(nodes)
 
     async def _confirm(self, event: ui.ActionEvent[AppRequest]) -> None:

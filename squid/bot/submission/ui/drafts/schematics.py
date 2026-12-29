@@ -105,16 +105,13 @@ class DraftSchematics:
                 ui.action(
                     tr(t"draft-inference-action = Infer from schematic"),
                     self.infer,
-                    key="infer_schematic",
                 ),
-                key="draft-inference-actions",
                 overflow="menu",
             )
         if ws.notice and ws.hallway_report is not None:
             yield ui.download(
                 ws.hallway_report,
                 label=tr(t"draft-hallway-download = Hallway candidates and block coordinates"),
-                key="hallway-report",
             )
 
     async def infer(self, event: PressEvent) -> None:
