@@ -26,6 +26,7 @@ from squid_ui.authoring.semantic import Contextual
 from squid_ui.content.text import Text
 from squid_ui.native import NativeValue
 from squid_ui.pages import RoutedPage
+from squid_ui.refs import Ref
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,7 +141,8 @@ _NONE_DIGEST = _Digest(_scalar_digest(None), sys.getsizeof(None) + 128, immutabl
 def _digest(value: object, consume: Callable[[], None] | None, cache: FingerprintCache | None) -> _Digest:
     if consume is not None:
         consume()
-    if value is None:
+    # A ref only names an element. Attaching one does not change the content.
+    if value is None or type(value) is Ref:
         return _NONE_DIGEST
     cls = type(value)
     weight = sys.getsizeof(value) + 128

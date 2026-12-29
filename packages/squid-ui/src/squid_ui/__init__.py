@@ -163,7 +163,6 @@ from squid_ui.interactions.handlers import handlers
 from squid_ui.interactions.history import HistoryControls, HistoryEvent
 from squid_ui.layout import (
     DocumentScope,
-    ElementRef,
     Fact,
     FactUnavailableError,
     Known,
@@ -174,12 +173,12 @@ from squid_ui.layout import (
     RegionFacts,
     Unknown,
     UnknownReason,
-    element_ref,
 )
 from squid_ui.pages import PageEvent, RoutedPage
 from squid_ui.palette import INHERIT, Accent, AccentRole, Palette, Role
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.presentation_state import Focusable
+from squid_ui.refs import Ref, ref
 from squid_ui.resources import resource
 from squid_ui.rules import Offered, Rule, defaults, offer, offered, show, show_text, styled
 from squid_ui.runtime.definition import Component, StatelessComponent
@@ -209,7 +208,6 @@ __all__ = [
     "DocumentLike",
     "DocumentScope",
     "DrawInvariantError",
-    "ElementRef",
     "EntityEvent",
     "EntitySelectionEvent",
     "ErrorBoundary",
@@ -243,6 +241,7 @@ __all__ = [
     "PressEvent",
     "Reactive",
     "Recording",
+    "Ref",
     "RegionFacts",
     "RenderTarget",
     "Renderable",
@@ -290,7 +289,6 @@ __all__ = [
     "details",
     "divider",
     "download",
-    "element_ref",
     "emoji",
     "emoji_text",
     "emphasis",
@@ -341,6 +339,7 @@ __all__ = [
     "provide",
     "quote",
     "rating",
+    "ref",
     "resource",
     "resources",
     "routing",

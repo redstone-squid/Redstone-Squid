@@ -8,6 +8,7 @@ import pytest
 import squid_ui as ui
 import squid_ui.ext.html as html
 from squid_reactivity import ReactiveWriteError
+from squid_ui.authoring.adaptations import Paged
 from squid_ui.authoring.semantic import Paragraph
 from squid_ui.ext.discord import testing as discord_testing
 from squid_ui.planning import plan
@@ -17,13 +18,14 @@ from squid_ui.selectors import select
 
 
 def test_builtin_footer_uses_each_candidate_view_without_outer_feedback() -> None:
+    results = ui.ref()
     result = plan(
-        ui.bullets(*(ui.bullet(str(i), key=str(i)) for i in range(5)), key="results", group_size=2),
+        ui.bullets(*(ui.bullet(str(i), key=str(i)) for i in range(5)), key="results", group_size=2, ref=results),
         target=html.target(),
         inspect_layout=True,
     )
     assert result.layout is not None
-    region = result.layout.plan["results"].region
+    region = result.layout.plan[results].region
     assert region.navigation is not None
     assert region.navigation.index == 0 and region.navigation.extent == 3
     assert "Page 1 of 3" in html.Renderer().draw(result.scene)
@@ -58,7 +60,7 @@ def test_custom_footer_can_query_and_locate_the_current_candidate() -> None:
         inspect_layout=True,
     )
     assert result.layout is not None
-    region = result.layout.plan["body"].region
+    region = result.layout.plan[result.layout.authored.query(select(Paged)).one()].region
     assert region.page_count == ui.Known(3)
     assert observed == {1, 2, 3}
     assert "Position 1 (1)" in ui.scene.Codec.dumps(result.scene)
@@ -101,6 +103,7 @@ def test_builtin_chrome_applies_the_contextual_effect_guard() -> None:
 
 
 def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> None:
+    results = ui.ref()
     result = plan(
         ui.bullets(
             ui.bullet("a" * 2100, key="first"),
@@ -108,12 +111,13 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
             ui.bullet("c" * 2100, key="last"),
             key="results",
             group_size=1,
+            ref=results,
         ),
         target=discord_testing.target_profile("builtin-partial"),
     )
     assert result.certificate is ui.planning.CertificateScope.VIEW
     assert result.layout is not None
-    region = result.layout.plan["results"].region
+    region = result.layout.plan[results].region
     assert region.group_count == ui.Known(3)
     assert isinstance(region.page_count, ui.Unknown)
     assert region.navigation is not None and region.navigation.extent is None
@@ -123,7 +127,7 @@ def test_builtin_pagination_certifies_a_view_without_an_authored_context() -> No
     later = result.for_page({region.identity: 2})
     assert "c" * 2100 in ui.scene.Codec.dumps(later.scene)
     assert later.layout is not None
-    selected = later.layout.plan["results"].region.selection.require()
+    selected = later.layout.plan[results].region.selection.require()
     assert selected is not None and isinstance(selected.number, ui.Unknown)
     with pytest.raises(ui.planning.CompositionInfeasibleError):
         result.for_page({region.identity: 1})

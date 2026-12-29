@@ -47,7 +47,10 @@ def poll_card(
 
 
 def poll_choices(
-    choices: Iterable[tuple[str, str, str]], details: Mapping[str, Sequence[Text]] = {}
+    choices: Iterable[tuple[str, str, str]],
+    details: Mapping[str, Sequence[Text]] = {},
+    *,
+    ref: ui.Ref | None = None,
 ) -> ui.semantic.List:
     """List choices in order from their keys, labels, and emojis.
 
@@ -59,7 +62,7 @@ def poll_choices(
         entry = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
         full, *shorter = [ui.md(t"{entry}\n{detail}") for detail in details.get(key, ())] or [entry]
         entries.append(ui.bullet(full, key=key, fallbacks=shorter))
-    return ui.bullets(*entries, key="choices", flows=True, markers=False)
+    return ui.bullets(*entries, key="choices", flows=True, markers=False, ref=ref)
 
 
 def poll_deadline(deadline: Instant) -> ui.semantic.Paragraph:
@@ -142,7 +145,7 @@ def voter_names(snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int])
 
 
 def poll_tally(
-    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}, *, ref: ui.Ref | None = None
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The choices with each one's share, votes and as many visible voters as fit, then the turnout."""
     choices = poll_options(snapshot)
@@ -150,7 +153,7 @@ def poll_tally(
     if not snapshot.selections:
         # Rows of zeroes say nothing a closed card's outcome or this line does not.
         empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
-        return [poll_choices(choices), *((empty,) if snapshot.is_open else ())]
+        return [poll_choices(choices, ref=ref), *((empty,) if snapshot.is_open else ())]
     weighted = snapshot.weighted_tallies()
     # Out of everyone who voted, so the shares of a multiple-choice poll can add up to more than 100%.
     total = snapshot.weighted_turnout
@@ -185,7 +188,7 @@ def poll_tally(
         if snapshot.multiple_choice
         else tr(t"vote-card-poll-turnout = {summary} in total.")
     )
-    return [poll_choices(choices, details), ui.note(turnout)]
+    return [poll_choices(choices, details, ref=ref), ui.note(turnout)]
 
 
 def poll_voters(count: int) -> Text:

@@ -19,6 +19,7 @@ from squid_ui.authoring.presentations import (
 from squid_ui.authoring.semantic import Contextual, FallbackContent, List
 from squid_ui.layout import (
     DocumentScope,
+    ElementTarget,
     Known,
     LayoutContext,
     PageCoordinate,
@@ -42,7 +43,7 @@ from squid_ui.planning.pagination.materialized import materialized_navigation
 from squid_ui.planning.realizations import SelectRealization
 from squid_ui.planning.semantic_capture import ScopeReader, SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph, semantic_graph
-from squid_ui.selectors import Match, Query, Selector
+from squid_ui.selectors import Query, Selector
 
 type _Pages = tuple[tuple[OccurrenceId, int], ...]
 """The page of each pager around some content, outermost first."""
@@ -66,11 +67,11 @@ class _ElementReader:
     regions: Mapping[RegionRef, RegionFacts]
     consume: Callable[[int], None] | None
 
-    def __call__(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
+    def __call__(self, target: ElementTarget | SemanticRef) -> PlannedElement | None:
         if self.consume is not None:
             self.consume(len(self.capture.references) + len(self.fragments) + len(self.decisions.effects))
-        reference = self.capture.element(target)
-        if reference is None:
+        reference = target if isinstance(target, SemanticRef) else self.capture.element(target)
+        if reference is None or not self.capture.has(reference):
             return None
         keys = reference.keys
 
@@ -108,7 +109,7 @@ class _FamilyView:
             consume=self.layout.context.work.consume,
         )
 
-    def find(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
+    def find(self, target: ElementTarget | SemanticRef) -> PlannedElement | None:
         return self.context._find(target)
 
 

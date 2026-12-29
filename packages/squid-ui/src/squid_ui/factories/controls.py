@@ -54,6 +54,7 @@ from squid_ui.interactions.history import HistoryControls
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.palette import Role
 from squid_ui.planning.interaction_handlers import PickScalePoint
+from squid_ui.refs import Ref
 from squid_ui.routing import RouteRef
 
 if TYPE_CHECKING:
@@ -73,6 +74,7 @@ def form_trigger[ContextT](
     record: HistoryRecorder | None = None,
     available: bool = True,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> FormTrigger[ContextT]:
     """Show a control such as “Edit details” that opens the form when pressed.
 
@@ -96,7 +98,7 @@ def form_trigger[ContextT](
         message = "a parallel-read form submission changes nothing, so it has nothing to record"
         raise ValueError(message)
     return FormTrigger(
-        key, label, resolved, tone, emphasis, guard, record, available=available, emoji=normalize_emoji(emoji)
+        key, label, resolved, tone, emphasis, guard, record, available=available, emoji=normalize_emoji(emoji), ref=ref
     )
 
 
@@ -115,6 +117,7 @@ def action[ContextT = object](
     busy: BusySpec | None = None,
     record: HistoryRecorder | None = None,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Action[ContextT]: ...
 
 
@@ -129,6 +132,7 @@ def action(
     available: bool = True,
     in_place: bool = False,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Action: ...
 
 
@@ -147,6 +151,7 @@ def action[ContextT = object](
     record: HistoryRecorder | None = None,
     in_place: bool = False,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Action[ContextT]:
     """Show a command such as Save that runs a callback or goes to an endpoint.
 
@@ -185,16 +190,7 @@ def action[ContextT = object](
             message = "a parallel-read action changes nothing, so it has nothing to record"
             raise ValueError(message)
         target = Press(destination, CommandPolicy(mode or ActionMode.EXCLUSIVE, guard, busy), record)
-    return Action(
-        key,
-        label,
-        target,
-        tone,
-        emphasis,
-        available,
-        allow_grouping,
-        emoji=normalize_emoji(emoji),
-    )
+    return Action(key, label, target, tone, emphasis, available, allow_grouping, emoji=normalize_emoji(emoji), ref=ref)
 
 
 def history_actions[ContextT = object](
@@ -232,13 +228,22 @@ def toggle[ContextT = object](
     tone: Tone | Role = Tone.NEUTRAL,
     available: bool = True,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Toggle[ContextT]:
     """Show an on/off control such as Alerts. Render the current value in ``on``."""
     label = Text(label)
     on_label = None if on_label is None else Text(on_label)
     off_label = None if off_label is None else Text(off_label)
     return Toggle(
-        key, label, Controlled.bind(on, on_change), on_label, off_label, tone, available, emoji=normalize_emoji(emoji)
+        key,
+        label,
+        Controlled.bind(on, on_change),
+        on_label,
+        off_label,
+        tone,
+        available,
+        emoji=normalize_emoji(emoji),
+        ref=ref,
     )
 
 
@@ -252,6 +257,7 @@ def download(
     description: TextLike | None = None,
     emphasis: Emphasis = Emphasis.NORMAL,
     spoiler: bool = False,
+    ref: Ref | None = None,
 ) -> Download:
     """Offer a path, bytes, binary stream, or URL as a downloadable file.
 
@@ -261,12 +267,7 @@ def download(
     label = None if label is None else Text(label)
     description = None if description is None else Text(description)
     return Download(
-        key,
-        label,
-        file(source, filename=filename, media_type=media_type),
-        description,
-        emphasis,
-        spoiler,
+        key, label, file(source, filename=filename, media_type=media_type), description, emphasis, spoiler, ref=ref
     )
 
 
@@ -277,22 +278,24 @@ def link(
     key: str,
     emphasis: Emphasis = Emphasis.NORMAL,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Link:
     """Show a link control such as “View documentation” that opens an absolute HTTP(S) URL."""
     label = Text(label)
-    return Link(key, label, url, emphasis, emoji=normalize_emoji(emoji))
+    return Link(key, label, url, emphasis, emoji=normalize_emoji(emoji), ref=ref)
 
 
 def action_row[ContextT = object](
     *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
     key: str | None = None,
+    ref: Ref | None = None,
 ) -> ActionRow[ContextT]:
     """Show controls side by side, such as Save and Cancel.
 
     Each control stays visible. On Discord, a row can hold up to five buttons.
     Use separate rows for separate steps. An empty row uses no space.
     """
-    return ActionRow(key, _collect(entries, (Action, Link, Toggle, FormTrigger)))
+    return ActionRow(key, _collect(entries, (Action, Link, Toggle, FormTrigger)), ref=ref)
 
 
 def action_group[ContextT](
@@ -311,6 +314,7 @@ def actions[ContextT](
     more: Iterable[
         Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT] | ActionGroup[ContextT]]
     ] = (),
+    ref: Ref | None = None,
 ) -> Actions[ContextT]:
     """Lay out a set of commands that can use more than one row.
 
@@ -340,6 +344,7 @@ def actions[ContextT](
         ControlOverflow(overflow),
         flexibility,
         tuple(MoreGroup(len(group.controls), group.label) for group in groups),
+        ref=ref,
     )
 
 
@@ -351,11 +356,12 @@ def choice(
     available: bool = True,
     tone: Tone | Role = Tone.NEUTRAL,
     emoji: EmojiLike | None = None,
+    ref: Ref | None = None,
 ) -> Choice:
     """One option of a `choices` control; ``key`` is the value it submits."""
     label = Text(label)
     description = None if description is None else Text(description)
-    return Choice(key, label, description, available, tone, emoji=normalize_emoji(emoji))
+    return Choice(key, label, description, available, tone, emoji=normalize_emoji(emoji), ref=ref)
 
 
 def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> ChoiceRow:
@@ -373,6 +379,7 @@ def choices[ContextT = object](
     flexibility: Flexibility = Flexibility.NORMAL,
     placeholder: TextLike | None = None,
     available: bool = True,
+    ref: Ref | None = None,
 ) -> Choices[ContextT]:
     """Offer named options, such as sort order. Targets usually show a select menu.
 
@@ -402,6 +409,7 @@ def choices[ContextT = object](
         retained=selection is not None,
         rows=rows,
         placeholder=Text(placeholder) if placeholder is not None else None,
+        ref=ref,
     )
 
 
@@ -429,6 +437,7 @@ def entity_picker[ContextT = object](
     conversation_types: tuple[ConversationType, ...] = (),
     placeholder: TextLike | None = None,
     flexibility: Flexibility = Flexibility.NORMAL,
+    ref: Ref | None = None,
 ) -> EntityPicker[ContextT]:
     """Let readers choose an entity, such as a Discord channel, using the target's picker."""
     placeholder = None if placeholder is None else Text(placeholder)
@@ -442,6 +451,7 @@ def entity_picker[ContextT = object](
         conversation_types,
         placeholder,
         flexibility,
+        ref=ref,
     )
 
 
@@ -497,15 +507,12 @@ def navigation[ContextT = object](
     on_change: CommandLike[NavigateEvent[ContextT]] | None = None,
     display: NavigationDisplay = NavigationDisplay.AUTO,
     flexibility: Flexibility = Flexibility.STABLE,
+    ref: Ref | None = None,
 ) -> Navigation[ContextT]:
     """Offer named views, such as Server and Voting. Open on ``current`` or the first view.
 
     Without ``on_change``, the runtime remembers where the reader went.
     """
     return Navigation(
-        key,
-        _collect(entries, (NavOption,)),
-        layout_owner(current, on_change),
-        display,
-        flexibility,
+        key, _collect(entries, (NavOption,)), layout_owner(current, on_change), display, flexibility, ref=ref
     )

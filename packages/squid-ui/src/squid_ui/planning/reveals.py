@@ -13,6 +13,7 @@ from squid_ui.planning.composition import OccurrenceId
 from squid_ui.planning.semantic_capture import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.presentation_state import PresentationState, RevealRequest, RevealsConsumed
+from squid_ui.refs import Ref
 
 
 class _Region(Protocol):
@@ -92,49 +93,43 @@ class RevealResolver:
         for request in sorted(requests, key=lambda item: item.sequence):
             scope = request.scope
             coordinates: dict[OccurrenceId, int] = {}
+            target = None
+            reference = request.reference
             if isinstance(scope, RegionRef):
-                matches = self.capture.elements(request.reference, within=scope)
-                coordinates = self.coordinates(request.reference, matches, regions)
+                assert isinstance(reference, ElementRef)
+                target = self.capture.row(reference, scope)
             elif scope.active and scope.placements.selected.get(scope.path) is scope:
-                reference = request.reference
-                matches = ()
-                for ancestor in scope.lineage(scope.placements.selected):
-                    self.consume(1 + len(self.capture.references))
-                    matches = self.capture.elements(reference, owner=ancestor.path)
-                    if matches:
-                        break
-                coordinates = self.coordinates(reference, matches, regions)
+                assert isinstance(reference, Ref)
+                self.consume(1 + len(self.capture.references))
+                target = self.capture.element(
+                    reference, owners=(ancestor.path for ancestor in scope.lineage(scope.placements.selected))
+                )
+            if target is not None:
+                coordinates = self.coordinates(target.keys, regions)
             if any(position_sequence.get(regions[region].cursor_key, 0) > request.sequence for region in coordinates):
                 coordinates.clear()
             resolutions.append(RevealResolution(request, coordinates))
         return tuple(resolutions)
 
-    def coordinates(
-        self, reference: ElementRef[object], matches: tuple[SemanticRef, ...], regions: Mapping[OccurrenceId, _Region]
-    ) -> dict[OccurrenceId, int]:
-        """Resolve both collection and event destinations through every enclosing region."""
+    def coordinates(self, target: tuple[str, ...], regions: Mapping[OccurrenceId, _Region]) -> dict[OccurrenceId, int]:
+        """Find the page with this content in every region around it."""
         coordinates: dict[OccurrenceId, int] = {}
-        if len(matches) > 1:
-            message = f"ambiguous reveal reference: {reference.keys!r}"
-            raise LayoutError(message)
-        if matches:
-            target = matches[0].keys
-            for identity, region in regions.items():
-                self.consume(1)
-                if target[: len(region.source_prefix)] != region.source_prefix:
-                    continue
-                for page, sources in enumerate(region.anchors):
-                    self.consume(1 + len(sources))
-                    if any(
-                        source.keys[: len(target)] == target or target[: len(source.keys)] == source.keys
-                        for source in sources
+        for identity, region in regions.items():
+            self.consume(1)
+            if target[: len(region.source_prefix)] != region.source_prefix:
+                continue
+            for page, sources in enumerate(region.anchors):
+                self.consume(1 + len(sources))
+                if any(
+                    source.keys[: len(target)] == target or target[: len(source.keys)] == source.keys
+                    for source in sources
+                ):
+                    if (
+                        isinstance(region.owner, Controlled | RoutedPage)
+                        and resolve_page(region.owner.value, len(region.anchors)) != page
                     ):
-                        if (
-                            isinstance(region.owner, Controlled | RoutedPage)
-                            and resolve_page(region.owner.value, len(region.anchors)) != page
-                        ):
-                            message = "event.reveal() cannot move application-owned pagination"
-                            raise LayoutError(message)
-                        coordinates[identity] = page
-                        break
+                        message = "event.reveal() cannot move application-owned pagination"
+                        raise LayoutError(message)
+                    coordinates[identity] = page
+                    break
         return coordinates

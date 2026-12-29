@@ -18,11 +18,13 @@ from squid_ui.testing import RecordingResponder
 
 
 class Rows(ui.Component):
+    rows = ui.ref()
+
     async def _noop(self, event: ui.PressEvent) -> None:
         await event.acknowledge()
 
     async def _reveal(self, event: ui.PressEvent) -> None:
-        event.reveal(ui.element_ref(ui.semantic.Action, "row-2"))
+        event.reveal(self.rows[2])
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -31,7 +33,9 @@ class Rows(ui.Component):
             ui.paginated(
                 *(
                     ui.actions(
-                        ui.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                        ui.action(str(i), self._noop, key=f"row-{i}", ref=self.rows[i]),
+                        key=f"actions-{i}",
+                        overflow="menu",
                     ).unbreakable()
                     for i in range(3)
                 ),
@@ -83,7 +87,7 @@ async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
     scope = InteractionScope.at("$", runtime.placements.selected)
 
     async def fail(event: ui.PressEvent) -> None:
-        event.reveal(ui.element_ref(ui.semantic.Action, "row-2"))
+        event.reveal(ui.ref())
         if cancel:
             raise anyio.get_cancelled_exc_class()()
         raise ValueError("action failed")
@@ -96,8 +100,8 @@ async def test_rollback_discards_reveal_commands(cancel: bool) -> None:
 
 
 async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> None:
-    def target() -> ui.ElementRef[object]:
-        return ui.element_ref(ui.semantic.Action, "row-2")
+    def target() -> int:
+        return 2
 
     presses: list[ui.PressEvent] = []
 
@@ -105,7 +109,7 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
             presses.append(event)
-            event.reveal(event.use(target))
+            event.reveal(self.rows[event.use(target)])
 
     class Screen(ui.Component):
         def __init__(self) -> None:
@@ -126,12 +130,13 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
 
 
 async def test_older_candidate_does_not_consume_a_newer_request_for_the_same_target() -> None:
-    root = MessageRoot(Rows(), access=Everyone(), timeout=None)
+    rows = Rows()
+    root = MessageRoot(rows, access=Everyone(), timeout=None)
     message = testing.message_harness()
     await root.send(testing.delivered_to(message))
     scope = root.runtime.placements.selected.get("$")
     assert scope is not None
-    reference = ui.ElementRef[object](ui.semantic.Action, ("row-2",))
+    reference = rows.rows[2]
     root.presentation.request_reveal(scope, reference)
     candidate = root._presenter.stage()
     root.presentation.request_reveal(scope, reference)
@@ -146,9 +151,9 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
     class Pair(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(ui.element_ref(ui.semantic.Action, "left-2"))
-            event.reveal(ui.element_ref(ui.semantic.Action, "right-1"))
-            event.reveal(ui.element_ref(ui.semantic.Action, "left-0"))
+            event.reveal(self.rows["left", 2])
+            event.reveal(self.rows["right", 1])
+            event.reveal(self.rows["left", 0])
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -158,7 +163,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                     ui.paginated(
                         *(
                             ui.actions(
-                                ui.action(str(i), self._noop, key=f"{name}-{i}"),
+                                ui.action(str(i), self._noop, key=f"{name}-{i}", ref=self.rows[name, i]),
                                 key=f"{name}-actions-{i}",
                                 overflow="menu",
                             ).unbreakable()
@@ -193,7 +198,9 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
                     ui.paginated(
                         *(
                             ui.actions(
-                                ui.action(str(i), self._noop, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                                ui.action(str(i), self._noop, key=f"row-{i}", ref=self.rows[i]),
+                                key=f"actions-{i}",
+                                overflow="menu",
                             ).unbreakable()
                             for i in range(3)
                         ),
@@ -236,7 +243,7 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
     class Missing(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(ui.element_ref(ui.semantic.Action, "absent"))
+            event.reveal(self.rows["absent"])
 
     async with stage(Missing()) as staged:
         await staged.press("reveal")
@@ -248,7 +255,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
     class Partial(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(ui.element_ref(ui.semantic.ListItem, "last"))
+            event.reveal(self.rows["last"])
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -257,7 +264,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
                 ui.bullets(
                     ui.bullet("a" * 2100, key="first"),
                     ui.bullet("b" * 5000, key="middle"),
-                    ui.bullet("c" * 2100, key="last"),
+                    ui.bullet("c" * 2100, key="last", ref=self.rows["last"]),
                     key="items",
                     group_size=1,
                 ),

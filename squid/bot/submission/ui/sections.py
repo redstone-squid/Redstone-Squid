@@ -244,6 +244,9 @@ class SectionEditorScreen(Screen[None]):
 
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
     picker_queries: Mapping[str, str] = ui.state({})
+    pickers = ui.ref()
+    """The menu of each field, or the text saying that it has no choices."""
+    tags = ui.ref()
 
     def __init__(self, workspace: AnswerWorkspace, section_id: str) -> None:
         self.workspace = workspace
@@ -317,6 +320,7 @@ class SectionEditorScreen(Screen[None]):
                                     tr(t"community-remove = Remove tag"),
                                     partial(self._remove_tag, tags, index, ws.revision),
                                     key=f"remove-tag-{index}",
+                                    ref=self.tags[index],
                                 )
                             ),
                         ).unbreakable()
@@ -433,7 +437,7 @@ class SectionEditorScreen(Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, ui.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
+            return [*header, ui.paragraph(message, ref=self.pickers[field.id]), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
         label = field.label
@@ -456,6 +460,7 @@ class SectionEditorScreen(Screen[None]):
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
                 key=f"pick_{field.id}",
+                ref=self.pickers[field.id],
                 placeholder=tr(t"draft-editor-choose-field = Choose {label}…"),
                 minimum=1 if field.required and not multiple else 0,
                 maximum=len(set(selected).union(option.value for option in options)) if multiple else 1,
@@ -488,7 +493,7 @@ class SectionEditorScreen(Screen[None]):
         )
         await self.workspace.save_values(event.transaction, {"new_community_tags": values}, base_revision=revision)
         if not self.workspace.notice:
-            event.reveal(ui.element_ref(ui.semantic.Action, f"remove-tag-{len(tags)}"))
+            event.reveal(self.tags[len(tags)])
 
     async def _remove_tag(self, tags: tuple[CommunityTag, ...], index: int, revision: int, event: PressEvent) -> None:
         await self.workspace.save_values(
@@ -502,12 +507,11 @@ class SectionEditorScreen(Screen[None]):
 
     async def _search_options(self, field_id: str, event: SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
-        # The first result is either a menu or the empty-state paragraph.
-        event.reveal(ui.element_ref(object, f"pick_{field_id}"))
+        event.reveal(self.pickers[field_id])
 
     async def _clear_search(self, field_id: str, event: ui.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
-        event.reveal(ui.element_ref(object, f"pick_{field_id}"))
+        event.reveal(self.pickers[field_id])
 
     async def _select_value(self, field_id: str, event: ui.ChoiceEvent) -> None:
         ws = self.workspace

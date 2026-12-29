@@ -250,12 +250,13 @@ def render_generic_poll(
     if poll.edited_at is not None:
         when = ui.timestamp(poll.edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
         edited = ui.note(tr(t"vote-card-poll-edited = Edited {when}"))
+    choices = ui.ref()
     card = poll_card(
         poll.question,
         poll.description,
         author,
         edited,
-        *_poll_body(snapshot, discord_ids),
+        *_poll_body(snapshot, discord_ids, choices),
         poll_weights(poll.role_weights),
     )
     if not (snapshot.names_voters and snapshot.selections):
@@ -263,7 +264,7 @@ def render_generic_poll(
     crowded = max(snapshot.raw_tallies().values()) > CHOICE_VOTER_LIMIT
 
     def controls(ctx: ui.LayoutContext) -> Sequence[ui.semantic.Actions]:
-        see_voters = crowded or ctx.plan["choices"].shortened
+        see_voters = crowded or ctx.plan[choices].shortened
         return vote_controls(snapshot, poll_url, see_voters=see_voters)
 
     return render_payload([card, ui.context(controls, key="controls")])
@@ -286,7 +287,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
 
 
 def _poll_body(
-    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int], listed: ui.Ref
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
@@ -296,7 +297,7 @@ def _poll_body(
         case VoteStatus.VOID:
             return [
                 ui.status(tr(t"vote-card-poll-void = This poll was cancelled. It has no result.")),
-                poll_choices(choices),
+                poll_choices(choices, ref=listed),
             ]
         case VoteStatus.REVIEW:
             return [
@@ -305,12 +306,12 @@ def _poll_body(
                         t"vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result."
                     )
                 ),
-                poll_choices(choices),
+                poll_choices(choices, ref=listed),
             ]
         case VoteStatus.COUNTING:
             return [
                 ui.status(tr(t"vote-card-poll-counting = Voting has ended. Counting the last votes…")),
-                poll_choices(choices),
+                poll_choices(choices, ref=listed),
             ]
         case VoteStatus.OPEN:
             closing: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
@@ -318,12 +319,12 @@ def _poll_body(
                 voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice),
             ]
             if not snapshot.shows_tallies:
-                return [poll_choices(choices), *closing]
-            return [*poll_tally(snapshot, discord_ids), *closing]
+                return [poll_choices(choices, ref=listed), *closing]
+            return [*poll_tally(snapshot, discord_ids, ref=listed), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 ui.paragraph(_poll_outcome(snapshot)),
-                *poll_tally(snapshot, discord_ids),
+                *poll_tally(snapshot, discord_ids, ref=listed),
             ]
             if poll.voting_ended_at is not None:
                 ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)

@@ -212,7 +212,6 @@ def _key(value: object) -> str | None:
             | sem.Items()
             | sem.Toggle()
             | sem.Paginated()
-            | sem.FallbackContent()
             | adaptations.Paged()
             | sem.Download()
             | sem.Media()

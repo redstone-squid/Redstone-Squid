@@ -17,6 +17,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 class VoteEmojiEditor(Screen[VoteMenu]):
     policy = ResponseSpec(timeout=300, session=SessionSpec("vote-emoji-editor"))
     rows: tuple[tuple[VoteOption, VoteAlias], ...] = ui.state(())
+    edits = ui.ref()
     """One row per emoji, paired with the option it selects."""
 
     def __init__(self, guild: discord.Guild, kind: VoteKind, menu: VoteMenu | None) -> None:
@@ -70,6 +71,7 @@ class VoteEmojiEditor(Screen[VoteMenu]):
                                 tr(t"vote-row-edit = Edit"),
                                 self._form((option, alias)),
                                 key=f"edit-{index}",
+                                ref=self.edits[index],
                                 on_submit=partial(self._edit, index),
                             ),
                             ui.action(
@@ -113,7 +115,7 @@ class VoteEmojiEditor(Screen[VoteMenu]):
         row = (option, VoteAlias(option_id, emoji, self.guild.id))
         if index is None:
             self.rows = (*self.rows, row)
-            event.reveal(ui.element_ref(ui.semantic.FormTrigger, f"edit-{len(self.rows) - 1}"))
+            event.reveal(self.edits[len(self.rows) - 1])
         else:
             self.rows = (*self.rows[:index], row, *self.rows[index + 1 :])
 

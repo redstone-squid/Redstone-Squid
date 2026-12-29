@@ -201,7 +201,7 @@ async def test_last_reveal_wins_across_event_and_navigator(event_last: bool) -> 
     async def reveal(event: ui.PressEvent) -> None:
         if event_last:
             browser.session.reveal("29")
-        event.reveal(ui.element_ref(ui.semantic.ListItem, "0"))
+        event.reveal(browser.rows["0"])
         if not event_last:
             browser.session.reveal("29")
 

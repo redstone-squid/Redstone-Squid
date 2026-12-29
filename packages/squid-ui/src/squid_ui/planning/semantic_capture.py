@@ -1,6 +1,7 @@
 """Index authored element references and their placement-local selector keys."""
 
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
@@ -11,7 +12,8 @@ from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
 from squid_ui.layout import ElementRef, RegionRef
 from squid_ui.planning.semantic_index import SemanticGraph
-from squid_ui.selectors import Match, Query, Selector, TreeIndex, query, select
+from squid_ui.refs import Ref
+from squid_ui.selectors import Match, Query, Selector, TreeIndex, query
 
 
 class SemanticCapture:
@@ -57,53 +59,67 @@ class SemanticCapture:
                 ends[parent] = max(ends[parent], ends[i])
         return TreeIndex.capture(tuple(matches), tuple(parents), tuple(ends), self._token)
 
-    def elements[T](
-        self, target: ElementRef[T], *, owner: str | None = None, within: RegionRef | None = None
-    ) -> tuple[SemanticRef, ...]:
-        """Resolve authored keys in a component placement or beneath a region."""
-        # A menu is a single semantic node even when its options span several parts.
-        matches = query(self.index, select(Choices if target.kind is Choice else target.kind)).all()
-        found: list[SemanticRef] = []
-        for match in matches:
-            reference = self.references[match._index]
-            if owner is not None and owner != match.owner:
-                continue
-            if within is not None and reference.keys[: len(within.keys)] != within.keys:
-                continue
-            # Placements qualify a list or menu key, leaving the item key alone.
-            qualified = (f"{owner}.{target.keys[0]}", *target.keys[1:])
-            suffixes = (target.keys, qualified) if owner and owner != "$" else (target.keys,)
-            if target.kind is Choice and isinstance(match.node, Choices):
+    @cached_property
+    def _referenced(self) -> Mapping[Ref, tuple[tuple[SemanticRef, str], ...]]:
+        """Each element drawn with a ref, and the component placement it is in."""
+        found: defaultdict[Ref, list[tuple[SemanticRef, str]]] = defaultdict(list)
+        for match, reference in zip(self.index.matches, self.references, strict=True):
+            assert match.owner is not None
+            if isinstance(ref := getattr(match.node, "ref", None), Ref):
+                found[ref].append((reference, match.owner))
+            if isinstance(match.node, Choices):
+                # A menu is a single semantic node even when its options span several parts.
                 for choice in match.node.choices:
-                    keys = (*reference.keys, choice.key)
-                    if keys[-len(target.keys) :] in suffixes:
-                        found.append(SemanticRef(keys))
-                continue
-            if reference.keys[-len(target.keys) :] in suffixes or (
-                len(target.keys) == 1 and match.key == target.keys[0]
-            ):
-                found.append(reference)
-        return tuple(found)
+                    if choice.ref is not None:
+                        found[choice.ref].append((SemanticRef((*reference.keys, choice.key)), match.owner))
+        return {ref: tuple(places) for ref, places in found.items()}
 
-    def element(self, target: tuple[str, ...] | Match[Any], *, owner: str | None = None) -> SemanticRef | None:
-        """Find the one element with these keys, or None. A menu option counts if nothing else has its key."""
+    def element(self, target: Ref | Match[Any], *, owners: Iterable[str] = ()) -> SemanticRef | None:
+        """Find the element that `target` points at, or None if it was not drawn.
+
+        A component drawn in several places repeats its refs. Then the first of `owners` that has it wins.
+        """
         if isinstance(target, Match):
             return self.references[self.index.index(target)]
-        if (exact := SemanticRef(target)) in self._graph.units:
-            return exact
-        *around, key = target
+        places = self._referenced.get(target, ())
+        if len(places) > 1:
+            for owner in owners:
+                if nearest := tuple(place for place in places if place[1] == owner):
+                    places = nearest
+                    break
+        if len(places) > 1:
+            paths = ", ".join("/".join(reference.keys) for reference, _ in places)
+            message = f"several elements were drawn with ref={target}: {paths}"
+            raise LayoutError(message)
+        return places[0][0] if places else None
 
-        def nested(reference: SemanticRef) -> bool:
-            # Skip levels without a key, such as `.truncate()`. Placements qualify some keys.
-            parents = iter(reference.keys[:-1])
-            return all(any(part in (name, f"{owner}.{name}") for part in parents) for name in around)
-
-        found = tuple(filter(nested, self.elements(ElementRef(object, (key,)), owner=owner))) or tuple(
-            filter(nested, self.elements(ElementRef(Choice, (key,)), owner=owner))
+    def has(self, reference: SemanticRef) -> bool:
+        """Whether this layout has the element, which can be one option of a menu."""
+        if reference in self._graph.units:
+            return True
+        menu = self._graph.units.get(SemanticRef(reference.keys[:-1]))
+        return (
+            menu is not None
+            and isinstance(menu.value, Choices)
+            and any(choice.key == reference.keys[-1] for choice in menu.value.choices)
         )
+
+    def row(self, target: ElementRef[Any], within: RegionRef) -> SemanticRef | None:
+        """Find a loaded row in the pager that shows its source."""
+        found: list[SemanticRef] = []
+        for match, reference in zip(self.index.matches, self.references, strict=True):
+            if reference.keys[: len(within.keys)] != within.keys:
+                continue
+            if target.kind is Choice and isinstance(match.node, Choices):
+                found += [
+                    SemanticRef((*reference.keys, choice.key))
+                    for choice in match.node.choices
+                    if choice.key == target.key
+                ]
+            elif isinstance(match.node, target.kind) and match.key == target.key:
+                found.append(reference)
         if len(found) > 1:
-            paths = ", ".join("/".join(reference.keys) for reference in found)
-            message = f"several elements have the key {'/'.join(target)}; add the key of one around it: {paths}"
+            message = f"several rows have the key {target.key!r}"
             raise LayoutError(message)
         return found[0] if found else None
 

@@ -1,6 +1,6 @@
 """Page a small in-memory collection and its commands together."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 import squid_ui as ui
@@ -34,10 +34,15 @@ def collection_view[R: RenderTarget, C](
     For selection, give each row a choice keyed by its item ID. For commands,
     leave selected unset and give each command its own key.
     """
-    listing = ui.bullets(*(row.item for row in rows), key=f"{key}-items", page_size=page_size)
+    active = next((row.item.key for row in rows if row.item.key == selected), None)
+    opened = ui.ref()
+    listing = ui.bullets(
+        *(replace(row.item, ref=opened) if row.item.key == active else row.item for row in rows),
+        key=f"{key}-items",
+        page_size=page_size,
+    )
     if not any(row.choices for row in rows):
         return listing
-    active = next((row.item.key for row in rows if row.item.key == selected), None)
     menu = ui.choices(
         *(ui.choice_row(*row.choices) for row in rows),
         key=key,
@@ -49,6 +54,6 @@ def collection_view[R: RenderTarget, C](
         return menu
 
     def visible(ctx: ui.LayoutContext) -> tuple[ui.LayoutNode[R, C], ...]:
-        return (detail,) if ctx.plan.page[listing.key, active].shown else ()
+        return (detail,) if ctx.plan.page[opened].shown else ()
 
     return ui.stack(menu, ui.context(visible, key=f"{key}-detail"))

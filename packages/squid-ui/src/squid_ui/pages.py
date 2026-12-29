@@ -2,12 +2,13 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from squid_reactivity import Reactive, state, transaction
 from squid_ui.interactions import ActionEvent
 from squid_ui.interactions.ownership import Controlled, Uncontrolled
 from squid_ui.layout import ElementRef
+from squid_ui.refs import Ref
 from squid_ui.routing import RouteRef
 
 if TYPE_CHECKING:
@@ -78,7 +79,7 @@ class InitialPage(Uncontrolled[int]):
     """Choose the initial content anchor, then let the runtime retain page turns."""
 
     initial: int = 0
-    anchor: str | ElementRef[object]
+    anchor: str | Ref | ElementRef[Any]
 
 
 @dataclass(frozen=True, slots=True)

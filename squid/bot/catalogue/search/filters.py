@@ -80,6 +80,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
     pending_fields: tuple[FieldDefinition, ...] = ui.state(())
     pending_clauses: tuple[QueryExpression, ...] = ui.state(())
     sort_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
+    filters = ui.ref()
 
     def __init__(
         self,
@@ -261,6 +262,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
                 filter_label(item, self.search.creators),
                 form,
                 key=f"edit-{index}",
+                ref=self.filters[index],
                 on_submit=partial(self._edit_clause, index),
             ),
             ui.action(
@@ -297,7 +299,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _advanced(self, event: SubmitEvent[RedstoneSquid]) -> None:
         query = CatalogueQuery.from_text(self.parser, str(event.values.get("query") or ""))
-        event.reveal(ui.element_ref(ui.semantic.FormTrigger, "edit-0"))
+        event.reveal(self.filters[0])
         self._close_field()
         await self.on_apply(query, self.search.sort)
 
@@ -521,7 +523,7 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
         clauses = additions if expression is None else (expression, *additions)
         await self._apply_expression(combine_clauses(BooleanOperator.AND, *clauses))
         first_value = len(self.clauses) - len(query_leaves(additions[-1]))
-        event.reveal(ui.element_ref(ui.semantic.FormTrigger, f"edit-{first_value}"))
+        event.reveal(self.filters[first_value])
 
     async def _remove(self, index: int, _event: PressEvent[RedstoneSquid]) -> None:
         await self._replace(index, None)

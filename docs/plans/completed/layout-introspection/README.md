@@ -32,9 +32,9 @@ The empty flow has zero content pages and a known-absent selection.
 
 `ui.region(..., page_size=N)` caps breakable content units; an unbreakable row
 counts as one unit. Screens can declare all control windows and leave their selection
-to the runtime. `InitialPage(anchor=ui.element_ref(NodeType, "key"))` chooses where a region first opens.
-Actions use `event.reveal(ui.element_ref(NodeType, "key"))` to navigate again, without
-storing request tokens. References resolve in the interaction placement and its ancestors.
+to the runtime. `InitialPage(anchor=self.start)` opens a region at the element drawn with `ref=self.start`.
+Actions use `event.reveal(self.rows[item.id])` to navigate again, without
+storing request tokens. A component drawn twice reveals in the copy that was pressed.
 Requests survive failed delivery and are consumed after successful delivery; action rollback
 discards them. Later requests win when destinations conflict within one region.
 
@@ -49,7 +49,7 @@ groups, and rendered pages.
 
 ```python
 def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-    region = ctx.plan["results"].region
+    region = ctx.plan[results].region
     selection = region.selection.require()
     if selection is None:
         return ui.paragraph("No results")
@@ -113,20 +113,22 @@ when it splits into several fragments:
 | `ctx.placed` | Content represented by the current resolved plan |
 | `ctx.visible` | Content represented in the selected view |
 
-`ctx.plan[key]` says what the planner decided about one element: whether it is `shown`, which
+`ctx.plan[ref]` says what the planner decided about one element: whether it is `shown`, which
 `form` it takes, whether it was `shortened` and by which `effects`, the `pages` it is on, and
 its own `region`. This puts a button anywhere in a message when a list elsewhere was cut:
 
 ```python
-ui.context(lambda ctx: see_all if ctx.plan["choices"].shortened else (), key="more")
+choices = ui.ref()
+ui.bullets(..., ref=choices)
+ui.context(lambda ctx: see_all if ctx.plan[choices].shortened else (), key="more")
 ```
 
-If several elements share a key, add the keys around it: `ctx.plan["choices", "alice"]`. A key
-inside a component is looked up in that component first. Unknown and ambiguous keys fail. A
+Declare a ref on a component to use it in its handlers too, and index it to tell items apart:
+`ref=self.rows[item.id]`. A ref that was not drawn, or was drawn on two elements, fails. A
 match from a query also works, and stays pinned to its capture.
 
 These answers cover the whole document, so they are the same on every page.
-`ctx.plan.page[key].shown` asks about the open page only. Content that depends on it can differ
+`ctx.plan.page[ref].shown` asks about the open page only. Content that depends on it can differ
 in height between pages. Beside the pager it asks about, that changes how much each page holds, so
 a turned page is planned from where the delivered page before it ended. The page count can change
 as the reader moves, because later pages are first planned with the open page's content.

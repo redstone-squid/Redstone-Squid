@@ -15,6 +15,7 @@ async def _ignore(_event: object) -> None: ...
 
 
 def test_region_can_page_atomic_control_windows() -> None:
+    windows = ui.ref()
     document = ui.paginated(
         *(
             ui.choices(ui.choice(f"Choice {i}", key=str(i)), key=f"window-{i}", on_change=_ignore).unbreakable()
@@ -23,10 +24,11 @@ def test_region_can_page_atomic_control_windows() -> None:
         key="windows",
         title="",
         page_size=1,
+        ref=windows,
     )
     result = plan(document, target=html.target(), inspect_layout=True)
     assert result.layout is not None
-    region = result.layout.plan["windows"].region
+    region = result.layout.plan[windows].region
     assert region.page_count == ui.Known(3)
     assert "Choice 0" in html.Renderer().draw(result.scene)
     assert "Choice 2" not in html.Renderer().draw(result.scene)
@@ -40,11 +42,14 @@ def test_region_window_size_is_positive() -> None:
         ui.paginated(key="windows", title="", page_size=0)
 
 
-@pytest.mark.parametrize("kind,key", [(ui.semantic.Action, "row-2"), (ui.semantic.Actions, "actions-2")])
+@pytest.mark.parametrize("inner", [True, False])
 async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_delivery(
-    kind: type[object], key: str
+    inner: bool,
 ) -> None:
     class Rows(ui.Component):
+        start = ui.ref()
+        pager = ui.ref()
+
         @override
         def render(self) -> ui.LayoutNode:
             async def pressed(event: ui.PressEvent) -> None:
@@ -53,14 +58,18 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
             return ui.paginated(
                 *(
                     ui.actions(
-                        ui.action(str(i), pressed, key=f"row-{i}"), key=f"actions-{i}", overflow="menu"
+                        ui.action(str(i), pressed, key=f"row-{i}", ref=self.start if inner and i == 2 else None),
+                        key=f"actions-{i}",
+                        overflow="menu",
+                        ref=self.start if not inner and i == 2 else None,
                     ).unbreakable()
                     for i in range(3)
                 ),
                 key="rows",
                 title="",
                 page_size=1,
-                page=InitialPage(anchor=ui.element_ref(kind, key)),
+                page=InitialPage(anchor=self.start),
+                ref=self.pager,
             )
 
     class Screen(ui.Component):
@@ -71,7 +80,8 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
         def render(self) -> ui.LayoutNode:
             return self.rows.keyed("nested")
 
-    runtime = ComponentRuntime(Screen())
+    screen = Screen()
+    runtime = ComponentRuntime(screen)
     session = PresentationState()
     document = runtime.prepare().tree.nodes
     first = plan(document, target=html.target(), session=session, inspect_layout=True)
@@ -79,7 +89,7 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
     assert not session.cursors
     session.apply_updates(first.session_updates)
     assert first.layout is not None
-    region = first.layout.plan["nested.rows"].region
+    region = first.layout.plan[screen.rows.pager].region
     previous = first.for_page({region.identity: 0})
     session.apply_updates(previous.session_updates)
     assert plan(document, target=html.target(), session=session).scene.pagers[0].page == 0

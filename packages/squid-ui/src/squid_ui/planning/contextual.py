@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from squid_ui import scene
+from squid_ui._placements import ancestors
+from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, Group, LayoutNode, PreparedSlot
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
 from squid_ui.content.text import NEUTRAL, Localization
@@ -11,6 +13,7 @@ from squid_ui.errors import LayoutError
 from squid_ui.layout import (
     DocumentScope,
     ElementLookup,
+    ElementTarget,
     FactUnavailableError,
     PlannedElement,
 )
@@ -63,23 +66,17 @@ class _AuthoredLookup:
 
     authored: SemanticCapture
     reader: ElementLookup
-    owner: str | None = None
-    namespace: str | None = None
+    owner: str = "$"
 
-    def __call__(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
-        if isinstance(target, Match):
-            if target._token is not self.authored.index._token:
-                return self.reader(target)
-            keys = self.authored.references[self.authored.index.index(target)].keys
-            return self.reader(keys) or PlannedElement(keys)
-        if self.owner is not None:
-            if (reference := self.authored.element(target, owner=self.owner)) is not None:
-                return self.reader(reference.keys) or PlannedElement(reference.keys)
-            if self.namespace is not None:
-                generated = self.reader((*target[:-1], f"{self.namespace}.{target[-1]}"))
-                if generated is not None:
-                    return generated
-        return self.reader(target)
+    def __call__(self, target: ElementTarget | SemanticRef) -> PlannedElement | None:
+        if isinstance(target, SemanticRef) or (
+            isinstance(target, Match) and target._token is not self.authored.index._token
+        ):
+            return self.reader(target)
+        reference = self.authored.element(target, owners=(self.owner, *ancestors(self.owner)))
+        if reference is None:
+            return self.reader(target)
+        return self.reader(reference) or PlannedElement(reference.keys)
 
 
 class ContextualResolution[R, BodyT: scene.Body]:
@@ -255,7 +252,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
                     partial=self.certificate_scope is CertificateScope.VIEW,
                     authored=self.authored,
                 )
-                ctx._find = _AuthoredLookup(self.authored_capture, ctx._find, block._scope, block.key)
+                ctx._find = _AuthoredLookup(self.authored_capture, ctx._find, block._scope)
                 try:
                     output = block.evaluate(ctx)
                     old_assets = self.generated_assets.get(identity, ())

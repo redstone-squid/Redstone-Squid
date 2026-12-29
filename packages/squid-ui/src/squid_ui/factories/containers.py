@@ -28,6 +28,7 @@ from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
 from squid_ui.palette import INHERIT, Accent, Palette, Role
+from squid_ui.refs import Ref
 from squid_ui.target_types import UNSET, RenderTarget, Unset
 
 if TYPE_CHECKING:
@@ -37,15 +38,17 @@ if TYPE_CHECKING:
 def stack[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str | None = None,
+    ref: Ref | None = None,
 ) -> Stack[RenderTargetT, ContextT]:
     """Put children in reading order, such as a warning above a row of actions."""
-    return Stack(_children(children), key=key)
+    return Stack(_children(children), key=key, ref=ref)
 
 
 def cluster[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
     key: str | None = None,
     scope: str | None = None,
+    ref: Ref | None = None,
 ) -> Cluster[RenderTargetT, ContextT]:
     """Show related peers, such as tags, that can sit side by side or wrap.
 
@@ -54,11 +57,11 @@ def cluster[RenderTargetT = RenderTarget, ContextT = object](
     """
     nodes = _children(children)
     if scope is None:
-        return Cluster(nodes, key=key)
+        return Cluster(nodes, key=key, ref=ref)
     if not scope or key is not None:
         message = "a cluster scope must be nonempty and supplies the cluster's key"
         raise ValueError(message)
-    return Cluster(namespace_keys(nodes, scope), key=scope)
+    return Cluster(namespace_keys(nodes, scope), key=scope, ref=ref)
 
 
 def themed[RenderTargetT = RenderTarget, ContextT = object](
@@ -75,6 +78,7 @@ def section[RenderTargetT = RenderTarget, ContextT = object](
     thumbnail: str | None = None,
     key: str | None = None,
     footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
+    ref: Ref | None = None,
 ) -> Section[RenderTargetT, ContextT]:
     """Group related content, such as a build's measurements and description.
 
@@ -93,6 +97,7 @@ def section[RenderTargetT = RenderTarget, ContextT = object](
         thumbnail,
         key,
         footer=_children(tuple(footer), parameter="footer"),
+        ref=ref,
     )
 
 
@@ -119,12 +124,13 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
     key: str,
     open: bool = False,
     on_change: CommandLike[OpenEvent[bool, ContextT]] | None = None,
+    ref: Ref | None = None,
 ) -> Details[RenderTargetT, ContextT]:
     """Give readers an expandable label such as “Show wiring notes”.
 
     Without ``on_change``, the runtime remembers whether the reader opened it.
     """
-    return Details(key, Summary(Text(label)), _children(children), layout_owner(open, on_change))
+    return Details(key, Summary(Text(label)), _children(children), layout_owner(open, on_change), ref=ref)
 
 
 def paginated[RenderTargetT = RenderTarget, ContextT = object](
@@ -136,6 +142,7 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
     page: int | InitialPage | RoutedPage = 0,
     on_change: Callable[[PageEvent], Awaitable[None]] | None = None,
     page_size: int | Unset | None = UNSET,
+    ref: Ref | None = None,
 ) -> Paginated[RenderTargetT, ContextT]:
     """Show one page of content below a fixed header and above a fixed footer.
 
@@ -154,6 +161,7 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
         page_owner(page, on_change),
         None if page_size is UNSET else page_size,
         unset=frozenset({"page_size"} if page_size is UNSET else ()),
+        ref=ref,
     )
 
 

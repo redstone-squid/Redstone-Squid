@@ -8,9 +8,11 @@ from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.target_types import RenderTarget
 
+results = ui.ref()
+
 
 def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-    count = ctx.plan["results"].region.page_count
+    count = ctx.plan[results].region.page_count
     match count:
         case ui.Known(value=n):
             assert_type(n, int)

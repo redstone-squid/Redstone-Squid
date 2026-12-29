@@ -26,15 +26,20 @@ from squid_ui.interactions import OpenEvent
 from squid_ui.interactions.commands import CommandLike
 from squid_ui.interactions.ownership import layout_owner
 from squid_ui.pages import InitialPage, PageEvent, RoutedPage, page_owner
+from squid_ui.refs import Ref
 from squid_ui.target_types import UNSET, RenderTarget, Unset
 
 
 def item[RenderTargetT = RenderTarget, ContextT = object](
-    label: TextLike, *children: ChildLike[RenderTargetT, ContextT], key: str, summary: TextLike | None = None
+    label: TextLike,
+    *children: ChildLike[RenderTargetT, ContextT],
+    key: str,
+    summary: TextLike | None = None,
+    ref: Ref | None = None,
 ) -> Item[RenderTargetT, ContextT]:
     """Give a browseable entry a label and a body, such as a build name and its details."""
     summary = None if summary is None else Text(summary)
-    return Item(key, ItemLabel(Text(label)), _children(children), summary)
+    return Item(key, ItemLabel(Text(label)), _children(children), summary, ref=ref)
 
 
 def items[RenderTargetT = RenderTarget, ContextT = object](
@@ -44,18 +49,13 @@ def items[RenderTargetT = RenderTarget, ContextT = object](
     on_change: CommandLike[OpenEvent[str | None, ContextT]] | None = None,
     display: ItemDisplay = ItemDisplay.AUTO,
     flexibility: Flexibility = Flexibility.NORMAL,
+    ref: Ref | None = None,
 ) -> Items[RenderTargetT, ContextT]:
     """Present entries the reader can open, like a help index with one topic expanded.
 
     Without ``on_change``, the runtime remembers which entry the reader opened.
     """
-    return Items(
-        key,
-        _collect(entries, (Item,)),
-        layout_owner(opened, on_change),
-        display,
-        flexibility,
-    )
+    return Items(key, _collect(entries, (Item,)), layout_owner(opened, on_change), display, flexibility, ref=ref)
 
 
 def field(
@@ -65,9 +65,10 @@ def field(
     key: str = "",
     importance: Importance = Importance.NORMAL,
     fallbacks: Iterable[TextLike] = (),
+    ref: Ref | None = None,
 ) -> Field:
     """Show a labelled fact such as “Width: 4 blocks”. Fallbacks give shorter values."""
-    return Field(key, label, value, importance, fallbacks)
+    return Field(key, label, value, importance, fallbacks, ref=ref)
 
 
 def fields(*entries: Conditional[Field]) -> Fields:
@@ -81,9 +82,10 @@ def bullet(
     key: str = "",
     importance: Importance = Importance.NORMAL,
     fallbacks: Iterable[TextLike] = (),
+    ref: Ref | None = None,
 ) -> ListItem:
     """One entry of a `bullets` list. Fallbacks give shorter forms of the entry."""
-    return ListItem(key, content, importance, fallbacks)
+    return ListItem(key, content, importance, fallbacks, ref=ref)
 
 
 def bullets(
@@ -97,6 +99,7 @@ def bullets(
     split_footer: Callable[[int, int], TextLike] | None = None,
     flows: bool = False,
     markers: bool = True,
+    ref: Ref | None = None,
 ) -> List:
     """Show a bullet list, or set ``ordered=True`` for numbered steps.
 
@@ -117,6 +120,7 @@ def bullets(
         markers=markers,
         # A maximum page size does not apply to lists with fixed groups or no pager.
         unset=frozenset({"page_size"} if page_size is UNSET and group_size is None and not flows else ()),
+        ref=ref,
     )
 
 
@@ -134,9 +138,9 @@ def columns(*entries: Conditional[Column]) -> Columns:
     return Columns(collected)
 
 
-def table_row(*cells: TextLike, key: str = "") -> TableRow:
+def table_row(*cells: TextLike, key: str = "", ref: Ref | None = None) -> TableRow:
     """One row of a `table`; cells are positional, in column order."""
-    return TableRow(key, cells)
+    return TableRow(key, cells, ref=ref)
 
 
 def table(
@@ -145,6 +149,7 @@ def table(
     key: str,
     display: TableDisplay | Unset = UNSET,
     flexibility: Flexibility = Flexibility.NORMAL,
+    ref: Ref | None = None,
 ) -> Table:
     """Compare rows against the same column labels, such as builds by size and speed."""
     return Table(
@@ -154,4 +159,5 @@ def table(
         TableDisplay.AUTO if display is UNSET else display,
         flexibility,
         unset=frozenset({"display"} if display is UNSET else ()),
+        ref=ref,
     )

@@ -57,6 +57,7 @@ from squid_ui.interactions.ownership import Controlled, Ownership, Uncontrolled
 from squid_ui.native import NativeNode
 from squid_ui.pages import FIRST_PAGE, Continuation, PageOwnership, validate_size
 from squid_ui.palette import INHERIT, Accent, Palette, Role, Tone
+from squid_ui.refs import Ref
 from squid_ui.routing import RouteRef
 from squid_ui.target_types import ContextT as ActionContextT
 from squid_ui.target_types import Renderable, RenderTarget, Structure
@@ -159,6 +160,7 @@ class Container[RenderTargetT = RenderTarget, ContextT = object](Adaptable[Rende
 @dataclass(frozen=True, slots=True)
 class Group[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     key: str | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 EVALUATING_CONTEXTUAL: ContextVar[bool] = ContextVar("squid_ui_context_evaluating", default=False)
@@ -229,11 +231,13 @@ class PreparedSlot[RenderTargetT = RenderTarget, ContextT = object](ComponentPla
 @dataclass(frozen=True, slots=True)
 class Stack[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     key: str | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
 class Cluster[RenderTargetT = RenderTarget, ContextT = object](Container[RenderTargetT, ContextT]):
     key: str | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,6 +276,7 @@ class Section[RenderTargetT = RenderTarget, ContextT = object](Container[RenderT
 
     key: str | None = None
     footer: tuple[LayoutNode[RenderTargetT, ContextT], ...] = field(default=(), kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,6 +308,7 @@ class Paragraph(Adaptable[RenderTarget]):
     importance: Importance = Importance.NORMAL
 
     key: str | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,6 +324,7 @@ class ListItem:
     content: Text
     importance: Importance = Importance.NORMAL
     fallbacks: tuple[Text, ...] = ()
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __init__(
         self,
@@ -325,8 +332,11 @@ class ListItem:
         content: TextLike,
         importance: Importance = Importance.NORMAL,
         fallbacks: Iterable[TextLike] = (),
+        *,
+        ref: Ref | None = None,
     ) -> None:
         object.__setattr__(self, "key", key)
+        object.__setattr__(self, "ref", ref)
         object.__setattr__(self, "content", Text(content))
         object.__setattr__(self, "importance", importance)
         object.__setattr__(self, "fallbacks", tuple(Text(value) for value in fallbacks))
@@ -358,6 +368,7 @@ class List(Adaptable[RenderTarget]):
     flows: bool = field(default=False, kw_only=True)
     unset: frozenset[str] = field(default=frozenset(), kw_only=True)
     """Arguments the author left out, which a `ui.defaults` rule may fill in."""
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     @property
     def group_count(self) -> int | None:
@@ -394,6 +405,7 @@ class Field:
     value: Text
     importance: Importance = Importance.NORMAL
     fallbacks: tuple[Text, ...] = ()
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __init__(
         self,
@@ -402,8 +414,11 @@ class Field:
         value: TextLike,
         importance: Importance = Importance.NORMAL,
         fallbacks: Iterable[TextLike] = (),
+        *,
+        ref: Ref | None = None,
     ) -> None:
         object.__setattr__(self, "key", key)
+        object.__setattr__(self, "ref", ref)
         object.__setattr__(self, "label", Text(label))
         object.__setattr__(self, "value", Text(value))
         object.__setattr__(self, "importance", importance)
@@ -438,9 +453,11 @@ class Columns:
 class TableRow:
     key: str
     cells: tuple[Text, ...]
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
-    def __init__(self, key: str, cells: tuple[TextLike, ...]) -> None:
+    def __init__(self, key: str, cells: tuple[TextLike, ...], *, ref: Ref | None = None) -> None:
         object.__setattr__(self, "key", key)
+        object.__setattr__(self, "ref", ref)
         object.__setattr__(self, "cells", tuple(Text(cell) for cell in cells))
 
 
@@ -456,6 +473,7 @@ class Table(Adaptable[RenderTarget]):
     flexibility: Flexibility = Flexibility.NORMAL
     unset: frozenset[str] = field(default=frozenset(), kw_only=True)
     """Arguments the author left out, which a `ui.defaults` rule may fill in."""
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if not self.columns.columns:
@@ -534,6 +552,7 @@ class Media(Adaptable[RenderTarget]):
     key: str
     display: MediaDisplay = MediaDisplay.AUTO
     flexibility: Flexibility = Flexibility.NORMAL
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -549,6 +568,7 @@ class Details[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderT
     summary: Summary
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     open: DisclosureOwnership[ContextT] = CLOSED
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -563,6 +583,7 @@ class Toggle[ContextT = object](Adaptable[RenderTarget, ContextT]):
     tone: Tone | Role = Tone.NEUTRAL
     available: bool = True
     emoji: Emoji | None = field(default=None, kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -575,6 +596,7 @@ class Download(Adaptable[RenderTarget]):
     description: TextLike | None = None
     emphasis: Emphasis = Emphasis.NORMAL
     spoiler: bool = False
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -648,6 +670,7 @@ class FormTrigger[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     available: bool = field(default=True, kw_only=True)
     emoji: Emoji | None = field(default=None, kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if self.spec.on_submit is None:
@@ -692,6 +715,7 @@ class Action(Generic[ActionContextT]):  # noqa: UP046 - a portable action also a
     allow_grouping: bool | None = None
     """Whether a callback may fold into a select menu. Routes always stay buttons."""
     emoji: Emoji | None = field(default=None, kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     @property
     def on_trigger(self) -> PressHandler[ActionContextT]:
@@ -709,6 +733,7 @@ class Link:
     url: str
     emphasis: Emphasis = Emphasis.NORMAL
     emoji: Emoji | None = field(default=None, kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if http_url(self.url) is None:
@@ -722,6 +747,7 @@ class ActionRow[ContextT = object](Adaptable[RenderTarget, ContextT]):
 
     key: str | None
     controls: tuple[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT], ...]
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -761,6 +787,7 @@ class Actions[ContextT = object](Adaptable[RenderTarget, ContextT]):
     flexibility: Flexibility = Flexibility.NORMAL
     more: tuple[MoreGroup, ...] = ()
     """Groups covering the last items, which are secondary. Targets with an overflow menu keep them behind one button."""
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -771,6 +798,7 @@ class Choice:
     available: bool = True
     tone: Tone | Role = Tone.NEUTRAL
     emoji: Emoji | None = field(default=None, kw_only=True)
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -834,6 +862,7 @@ class Choices[ContextT = object](Adaptable[RenderTarget, ContextT]):
     rows: tuple[ChoiceRow, ...] = field(default=(), kw_only=True)
     placeholder: TextLike | None = field(default=None, kw_only=True)
     """Shown in a menu while nothing is selected."""
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if self.rows and tuple(choice for row in self.rows for choice in row.choices) != self.choices:
@@ -948,6 +977,7 @@ class EntityPicker[ContextT = object](Adaptable[RenderTarget, ContextT]):
     conversation_types: tuple[ConversationType, ...] = ()
     placeholder: TextLike | None = None
     flexibility: Flexibility = Flexibility.NORMAL
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         _validate_selection(self.selection.value, self.minimum, self.maximum)
@@ -978,6 +1008,7 @@ class Item[RenderTargetT = RenderTarget, ContextT = object](Renderable[RenderTar
     label: ItemLabel
     children: tuple[LayoutNode[RenderTargetT, ContextT], ...]
     summary: TextLike | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -989,6 +1020,7 @@ class Items[RenderTargetT = RenderTarget, ContextT = object](Adaptable[RenderTar
     opened: ItemOwnership[ContextT] = UNOPENED
     display: ItemDisplay = ItemDisplay.AUTO
     flexibility: Flexibility = Flexibility.NORMAL
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1008,6 +1040,7 @@ class Navigation[ContextT = object](Adaptable[RenderTarget, ContextT]):
     """`None` means the first available destination."""
     display: NavigationDisplay = NavigationDisplay.AUTO
     flexibility: Flexibility = Flexibility.STABLE
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1018,7 +1051,7 @@ class FallbackContent[RenderTargetT = RenderTarget, ContextT = object](Adaptable
 
     primary: LayoutNode[RenderTargetT, ContextT]
     alternates: tuple[LayoutNode[RenderTargetT, ContextT], ...]
-    key: str | None = None
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if not self.alternates:
@@ -1045,6 +1078,7 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
     page_size: int | None = None
     unset: frozenset[str] = field(default=frozenset(), kw_only=True)
     """Arguments the author left out, which a `ui.defaults` rule may fill in."""
+    ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -1265,7 +1299,7 @@ def is_portable_node(value: object) -> TypeIs[PortableNode[Any]]:
 # accept, and the two signatures would not agree.
 @overload
 def fallback[FirstT, SecondT](
-    primary: LayoutNode[FirstT], alternate: LayoutNode[SecondT], /, *, key: str | None = None
+    primary: LayoutNode[FirstT], alternate: LayoutNode[SecondT], /, *, ref: Ref | None = None
 ) -> FallbackContent[FirstT | SecondT]: ...
 
 
@@ -1276,7 +1310,7 @@ def fallback[FirstT, SecondT, ThirdT](
     second: LayoutNode[ThirdT],
     /,
     *,
-    key: str | None = None,
+    ref: Ref | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT]: ...
 
 
@@ -1288,7 +1322,7 @@ def fallback[FirstT, SecondT, ThirdT, FourthT](
     third: LayoutNode[FourthT],
     /,
     *,
-    key: str | None = None,
+    ref: Ref | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT | FourthT]: ...
 
 
@@ -1301,27 +1335,27 @@ def fallback[FirstT, SecondT, ThirdT, FourthT, FifthT](
     fourth: LayoutNode[FifthT],
     /,
     *,
-    key: str | None = None,
+    ref: Ref | None = None,
 ) -> FallbackContent[FirstT | SecondT | ThirdT | FourthT | FifthT]: ...
 
 
 @overload
-def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, key: str | None = None) -> FallbackContent[Any]: ...
+def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, ref: Ref | None = None) -> FallbackContent[Any]: ...
 
 
-def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, key: str | None = None) -> FallbackContent[Any]:
+def fallback(primary: AnyLayoutNode, /, *alternates: AnyLayoutNode, ref: Ref | None = None) -> FallbackContent[Any]:
     """Replace a region with the first of ``alternates`` that fits when ``primary`` does not.
 
     Each alternate is independent content with its own keys, controls, and layout scopes;
     nothing relates it to ``primary``. The planner reports every rung after the first as a
-    replacement, which strict mode rejects. Content elsewhere can find out which one was used by
-    its ``key``, as ``ctx.plan[key].form`` in a `context`. To show the same content another way, with keys
+    replacement, which strict mode rejects. Content elsewhere can find out which one was used from
+    its ``ref``, as ``ctx.plan[ref].form`` in a `context`. To show the same content another way, with keys
     and behavior checked against it, use `presentations.alternatives` instead.
     """
     if not alternates:
         message = "Provide at least one alternate"
         raise ValueError(message)
-    return FallbackContent(primary, alternates, key)
+    return FallbackContent(primary, alternates, ref=ref)
 
 
 __all__ = [

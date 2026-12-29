@@ -15,15 +15,16 @@ from squid_ui.selectors import select
 
 def test_footer_resolves_materialized_count_and_generated_queries() -> None:
     calls: list[int] = []
+    results = ui.ref()
 
     def footer(ctx: ui.LayoutContext) -> ui.LayoutNode:
-        total = ctx.plan["results"].region.page_count.require()
+        total = ctx.plan[results].region.page_count.require()
         calls.append(total)
         assert ctx.authored.query(select(Heading)).count() == 0
         return ui.heading(f"{total} pages")
 
     document = ui.stack(
-        ui.bullets(*(ui.bullet(str(i), key=f"item-{i}") for i in range(23)), key="results", group_size=10),
+        ui.bullets(*(ui.bullet(str(i), key=f"item-{i}") for i in range(23)), key="results", group_size=10, ref=results),
         ui.context(footer, key="footer"),
     )
     result = plan(document, target=html.target())
@@ -70,22 +71,24 @@ def test_nonconverging_branch_uses_a_declared_fallback() -> None:
 
 @pytest.mark.parametrize("crowded", [False, True])
 def test_content_elsewhere_can_read_what_the_planner_decided(crowded: bool) -> None:
+    body, part = ui.ref(), ui.ref()
+
     def summary(ctx: ui.LayoutContext) -> ui.LayoutNode:
-        assert not ctx.plan["row"].shortened
-        cut, stepped, dropped = ctx.plan["cut"], ctx.plan["body", "stepped"], ctx.plan["dropped"]
-        return ui.note(f"{cut.shortened} {stepped.form} {dropped.shown} {ctx.plan['body'].shortened}")
+        assert not ctx.plan[part["row"]].shortened
+        cut, stepped, dropped = ctx.plan[part["cut"]], ctx.plan[part["stepped"]], ctx.plan[part["dropped"]]
+        return ui.note(f"{cut.shortened} {stepped.form} {dropped.shown} {ctx.plan[body].shortened}")
 
     long = "x" * (1600 if crowded else 100)
     result = plan(
         ui.stack(
             ui.context(summary, key="summary"),
             ui.stack(
-                ui.paragraph("row", key="row"),
-                ui.paragraph(long, key="cut").truncate(),
-                ui.fallback(ui.paragraph(long), ui.paragraph("short"), key="stepped"),
-                ui.paragraph(long, key="dropped").optional(),
+                ui.paragraph("row", ref=part["row"]),
+                ui.paragraph(long, ref=part["cut"]).truncate(),
+                ui.fallback(ui.paragraph(long), ui.paragraph("short"), ref=part["stepped"]),
+                ui.paragraph(long, ref=part["dropped"]).optional(),
                 ui.paragraph("y" * 3000 if crowded else "y").intact(),
-                key="body",
+                ref=body,
             ),
         ),
         target=discord_testing.target_profile("planner-decisions"),

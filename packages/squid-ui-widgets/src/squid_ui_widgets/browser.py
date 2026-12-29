@@ -83,6 +83,9 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Browser follows them, so the page, opened item and Back steps survive a reload.
     """
 
+    rows = ui.ref()
+    """The row of each item, by its identity."""
+
     def __init__(
         self,
         source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT] | LiveRows[ItemT],
@@ -221,6 +224,7 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
                         browser.summary(item) if browser.summary is not None else label,
                         key=key,
                         fallbacks=(label,) if compact else (),
+                        ref=browser.rows[key],
                     )
                     for key, item, label in zip(loaded.keys, items, labels, strict=True)
                 ),

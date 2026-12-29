@@ -8,9 +8,10 @@ from typing import TYPE_CHECKING, Any, Never, Protocol
 
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.errors import LayoutError
+from squid_ui.refs import Ref
 
 if TYPE_CHECKING:
-    from squid_ui.authoring.presentations import FidelityEffect
+    from squid_ui.authoring.presentations import FidelityEffect, SemanticRef
     from squid_ui.planning.composition import OccurrenceId
     from squid_ui.planning.pagination.navigation import NavigationContext
     from squid_ui.selectors import Match, Query, Selector
@@ -62,16 +63,10 @@ class RegionRef:
 
 @dataclass(frozen=True, slots=True)
 class ElementRef[T]:
+    """A loaded row, named by its type and key because the source outlives the component that drew it."""
+
     kind: type[T]
-    keys: tuple[str, ...]
-
-
-def element_ref[T](kind: type[T], *keys: str) -> ElementRef[T]:
-    """Refer to an authored element by its type and key path."""
-    if not keys or any(not key for key in keys):
-        message = "an element reference needs nonempty keys"
-        raise ValueError(message)
-    return ElementRef(kind, keys)
+    key: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +117,7 @@ class ScopeQuery(Protocol):
     def __call__[T](self, selector: Selector[T]) -> Query[T]: ...
 
 
-type ElementKey = str | tuple[str, ...] | Match[Any]
+type ElementTarget = Ref | Match[Any]
 
 type Observe = Callable[[str, object], None]
 
@@ -189,31 +184,31 @@ class PlannedElement:
 
 
 class ElementLookup(Protocol):
-    def __call__(self, target: tuple[str, ...] | Match[Any]) -> PlannedElement | None: ...
+    def __call__(self, target: ElementTarget | SemanticRef) -> PlannedElement | None: ...
 
 
 @dataclass(frozen=True, slots=True)
 class PagePlan:
     """The planner's decisions, with `PlannedElement.shown` answered for the open page only."""
 
-    _find: Callable[[ElementKey], PlannedElement]
+    _find: Callable[[ElementTarget], PlannedElement]
 
-    def __getitem__(self, key: ElementKey) -> PlannedElement:
-        return replace(self._find(key), _here=True)
+    def __getitem__(self, target: ElementTarget) -> PlannedElement:
+        return replace(self._find(target), _here=True)
 
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """The planner's decisions about each element of the document, looked up by key.
+    """The planner's decisions about each element of the document.
 
-    ``plan["choices"]`` finds the element with that key. If several have it, add the keys of
-    elements around it: ``plan["choices", "alice"]``. A match from a query also works.
+    ``plan[self.choices]`` finds the element drawn with ``ref=self.choices``. A match from a
+    query also works.
     """
 
-    _find: Callable[[ElementKey], PlannedElement]
+    _find: Callable[[ElementTarget], PlannedElement]
 
-    def __getitem__(self, key: ElementKey) -> PlannedElement:
-        return self._find(key)
+    def __getitem__(self, target: ElementTarget) -> PlannedElement:
+        return self._find(target)
 
     @property
     def page(self) -> PagePlan:
@@ -255,7 +250,7 @@ def partial_lookup(find: ElementLookup) -> ElementLookup:
     """Leave out what planning only the open page cannot establish."""
     unknown = Unknown(UnknownReason.INCOMPLETE, "other pages have not been planned")
 
-    def lookup(target: tuple[str, ...] | Match[Any]) -> PlannedElement | None:
+    def lookup(target: ElementTarget | SemanticRef) -> PlannedElement | None:
         found = find(target)
         if found is None:
             return None
@@ -347,13 +342,16 @@ class LayoutContext:
         """The planner's decisions about each element, such as whether it was shortened."""
         return Plan(self._element)
 
-    def _element(self, key: ElementKey) -> PlannedElement:
+    def _element(self, target: ElementTarget) -> PlannedElement:
         if self._consume is not None:
             self._consume(1)
-        target = (key,) if isinstance(key, str) else key
         found = self._find(target)
         if found is None:
-            message = f"no element has the key {'/'.join(target) if isinstance(target, tuple) else target.path!r}"
+            message = (
+                f"no element was drawn with ref={target}"
+                if isinstance(target, Ref)
+                else f"{target.path!r} is not in this layout"
+            )
             raise LayoutError(message)
         return replace(found, _observe=self._recorder(found.keys))
 

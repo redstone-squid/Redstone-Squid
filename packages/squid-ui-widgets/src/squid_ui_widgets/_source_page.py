@@ -14,7 +14,7 @@ from squid_ui.content.text import TextLike
 from squid_ui.factories import ChildLike, action, actions, note, paginated
 from squid_ui.factories._inputs import _children
 from squid_ui.interactions import ActionEvent, ChoiceEvent, PressHandler, SubmitEvent
-from squid_ui.layout import element_ref
+from squid_ui.layout import ElementRef
 from squid_ui.planning.pagination.navigation import (
     NAVIGATION_MODE,
     NavFactory,
@@ -376,7 +376,7 @@ class BrowseControls[ItemT]:
         )
         return pages.Continuation(
             initial=snapshot.part,
-            anchor=element_ref(item_kind, snapshot.anchor) if snapshot.anchor else "",
+            anchor=ElementRef(item_kind, snapshot.anchor) if snapshot.anchor else "",
             revision=self.revision,
             sequence=snapshot.sequence,
             displayed=self.displayed,

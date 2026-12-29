@@ -86,10 +86,12 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
     remembered: list[int] = []
 
     class Screen(ui.Component):
+        results = ui.ref()
+
         @override
         def render(self) -> ui.LayoutNode:
             def controls(ctx: ui.LayoutContext) -> ui.LayoutNode:
-                selected = ctx.plan["results"].region.selection.require()
+                selected = ctx.plan[self.results].region.selection.require()
                 assert selected is not None
                 number = selected.number.require()
 
@@ -102,7 +104,12 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
                 )
 
             return ui.stack(
-                ui.bullets(*(ui.bullet(str(i), key=f"item-{i}") for i in range(5)), key="results", group_size=2),
+                ui.bullets(
+                    *(ui.bullet(str(i), key=f"item-{i}") for i in range(5)),
+                    key="results",
+                    group_size=2,
+                    ref=self.results,
+                ),
                 ui.context(controls, key="controls"),
             )
 

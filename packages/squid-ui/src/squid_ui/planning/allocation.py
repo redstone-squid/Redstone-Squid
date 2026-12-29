@@ -18,7 +18,6 @@ from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choices, ChoiceWindow, List, Paginated
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
-from squid_ui.layout import ElementRef
 from squid_ui.pages import FIRST_PAGE, Continuation, InitialPage, PageOwnership, RoutedPage
 from squid_ui.planning.composition import (
     CandidateComposition,
@@ -31,8 +30,10 @@ from squid_ui.planning.fragments import FragmentTree, combined_sources, slice_fr
 from squid_ui.planning.interaction_semantics import ItemSummary
 from squid_ui.planning.pagination.cursors import MaterializedCursorRequest
 from squid_ui.planning.resources import EMPTY_COST, ResourceCost
+from squid_ui.planning.semantic_capture import SemanticCapture
 from squid_ui.planning.semantic_index import SemanticGraph
 from squid_ui.presentation_state import PresentationState
+from squid_ui.refs import Ref
 
 if TYPE_CHECKING:
     from squid_ui.layout import LayoutContext
@@ -303,24 +304,11 @@ class RegionPages:
                     anchors[stored.position.anchor] = stored.position.page
         if isinstance(owner, Continuation):
             owner = replace(owner, anchor="")
-        elif isinstance(owner, InitialPage) and isinstance(owner.anchor, ElementRef):
-            reference = owner.anchor
-            matches = [
-                ref
-                for ref, unit in graph.units.items()
-                if ref.keys[: len(self.source_prefix)] == self.source_prefix
-                and isinstance(unit.value, reference.kind)
-                and (
-                    ref.keys[-len(reference.keys) :] == reference.keys
-                    or (len(reference.keys) == 1 and ref.keys[-1].endswith(f".{reference.keys[0]}"))
-                )
-            ]
-            if len(matches) > 1:
-                message = f"ambiguous reveal reference: {reference.keys!r}"
-                raise LayoutInvariantError(message)
-            resolved = anchor(matches[0].keys) if matches else ""
-            if matches:
-                prefix = matches[0].keys
+        elif isinstance(owner, InitialPage) and isinstance(owner.anchor, Ref):
+            target = SemanticCapture(graph, lambda _amount: None).element(owner.anchor)
+            resolved = anchor(target.keys) if target is not None else ""
+            if target is not None:
+                prefix = target.keys
                 first_page = next(
                     (
                         page

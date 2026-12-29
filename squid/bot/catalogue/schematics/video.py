@@ -22,6 +22,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
     orbit: float = ui.state(180.0)
     simulate: bool = ui.state(True)
     interactions: tuple[VideoInteraction, ...] = ui.state((VideoInteraction(tick=20),))
+    activations = ui.ref()
 
     def __init__(
         self,
@@ -100,6 +101,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
                             tr(t"video-remove-activation = Remove activation"),
                             partial(self._remove, index),
                             key=f"remove-{index}",
+                            ref=self.activations[index],
                         ),
                         key=f"activation-{index}",
                         overflow="menu",
@@ -194,7 +196,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
             position=None if coordinates[0] is None else cast(VideoPosition, coordinates),
         )
         self.interactions = tuple(sorted((*self.interactions, item), key=lambda item: item.tick))
-        event.reveal(ui.element_ref(ui.semantic.Action, f"remove-{self.interactions.index(item)}"))
+        event.reveal(self.activations[self.interactions.index(item)])
 
     async def _remove(self, index: int, _event: PressEvent) -> None:
         self.interactions = (*self.interactions[:index], *self.interactions[index + 1 :])
