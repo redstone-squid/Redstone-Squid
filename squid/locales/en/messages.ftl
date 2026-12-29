@@ -4296,6 +4296,8 @@ personal-titles = Catalogue titles
 
 poll-account-switched = Your linked account changed. Run { $command } again.
 
+poll-cancel-consequence = Voting stops and no results will be published. You can't undo this.
+
 poll-cancel-question = Cancel this poll?
 
 poll-channel-permissions = I need the following permissions to run this poll: { $missing }.
@@ -4314,7 +4316,7 @@ poll-choices-empty = Empty choice. Check for an extra comma.
 
 poll-choices-quote = Unmatched quotation mark. Remove it or enter one choice per line.
 
-poll-close-consequence = Its result is announced right away. This cannot be undone.
+poll-close-consequence = Voting stops immediately. Results will be announced once the votes are counted. You can't undo this.
 
 poll-close-question = Close this poll early?
 
@@ -4380,7 +4382,7 @@ poll-discarded = Draft discarded.
 
 poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`.
 
-poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted.
+poll-final-count-pending = Voting closed. Counting votes…
 
 poll-form-choices = Choices, one per line
 
@@ -4412,29 +4414,29 @@ poll-length-too-long = Poll too long. Shorten the question, description or choic
 
 poll-list-closes = Closes { $when }
 
-poll-list-empty = No open or recent polls. Start one with { $command }.
+poll-list-empty = No open or recent polls. Create one with { $command }.
 
-poll-list-ended = Ended { $when }
+poll-list-ended = Closed { $when }
 
 poll-list-open = Open
 
-poll-list-recent = Recently ended
+poll-list-recent = Recently closed
 
-poll-list-server-required = Use this in a server.
+poll-list-server-required = Use this command in a server.
 
-poll-list-title = Polls in this server
+poll-list-title = Polls
 
-poll-list-voted = ✅ You voted
+poll-list-voted = ✅ Voted
 
-poll-manage-cancelled = Poll cancelled. It has no result.
+poll-manage-cancelled = Poll cancelled.
 
-poll-manage-changed = Someone else changed this poll. Check it and try again.
+poll-manage-changed = This poll has changed. Review it and try again.
 
-poll-manage-close = Close now
+poll-manage-close = Close poll
 
 poll-manage-duration = Close in
 
-poll-manage-duration-help = Like 30m, 2h15m or 2 days from now. Leave empty to keep the closing time.
+poll-manage-duration-help = Enter a duration from now, e.g. 30m or 2h. Leave blank to keep the current deadline.
 
 poll-manage-edit = Edit
 
@@ -4442,7 +4444,7 @@ poll-manage-edit-title = Edit poll
 
 poll-manage-keep = Keep voting open
 
-poll-manage-question-help = The poll will say it was edited. Choices can't change.
+poll-manage-question-help = Changes are marked as edited.
 
 poll-manage-title = Manage poll
 
@@ -4454,63 +4456,63 @@ poll-results-live-anonymous = Live results · Anonymous votes
 
 poll-results-live-names = Live results · Public votes
 
-poll-review-card-gone = A message that was deleted
+poll-review-card-gone = Deleted message
 
-poll-review-changed = Someone else changed this poll, or you can no longer review it.
+poll-review-changed = This poll has changed or you no longer have permission to review it.
 
-poll-review-counted = Counted every vote and published the result of **{ $question }**.
+poll-review-counted = All votes counted. Results published for **{ $question }**.
 
 poll-review-denied = Only staff can review polls.
 
-poll-review-empty = No polls are waiting for review.
+poll-review-empty = No polls awaiting review.
 
-poll-review-ended = ended { $ended }
+poll-review-ended = Closed { $ended }
 
-poll-review-interrupted = Counting the votes was interrupted, so some may be missing.
+poll-review-interrupted = Counting was interrupted. Some votes may be missing.
 
 poll-review-more-cards = and { $more } more
 
-poll-review-no-votes = No votes.
+poll-review-no-votes = No votes counted.
 
 poll-review-one = Review poll
 
-poll-review-publish = Publish result
+poll-review-publish = Publish results
 
-poll-review-publish-help = Missing votes stay out. This cannot be undone.
+poll-review-publish-help = Only counted votes will be included. You can't undo this.
 
-poll-review-publish-title = Publish the votes counted so far
+poll-review-publish-title = Publish incomplete results?
 
-poll-review-published = Published the result of **{ $question }**.
+poll-review-published = Results published for **{ $question }**.
 
 poll-review-reason = Reason
 
 poll-review-reopen = Reopen voting
 
-poll-review-reopen-help = Votes counted so far are kept.
+poll-review-reopen-help = Existing votes will be kept.
 
 poll-review-reopen-title = Reopen voting
 
-poll-review-reopened = Voting is open again on **{ $question }**.
+poll-review-reopened = Voting reopened for **{ $question }**.
 
-poll-review-retry = Count again
+poll-review-retry = Retry count
 
-poll-review-server-required = Use this in the poll's server.
+poll-review-server-required = Use this command in the poll's server.
 
-poll-review-so-far = Counted so far
+poll-review-so-far = Votes counted
 
-poll-review-still-unreadable = I still couldn't count every vote.
+poll-review-still-unreadable = The count is still incomplete.
 
-poll-review-title = Polls to review
+poll-review-title = Polls awaiting review
 
 poll-review-void = Cancel poll
 
-poll-review-void-help = It ends without a result. This cannot be undone.
+poll-review-void-help = No results will be published. You can't undo this.
 
-poll-review-void-title = Cancel this poll
+poll-review-void-title = Cancel this poll?
 
-poll-review-voided = Cancelled **{ $question }**. It has no result.
+poll-review-voided = Cancelled **{ $question }**.
 
-poll-review-why = I couldn't count every vote, because these poll messages were deleted or I can't read them:
+poll-review-why = Some poll messages were deleted or are inaccessible.
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 

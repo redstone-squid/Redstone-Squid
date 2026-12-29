@@ -35,10 +35,10 @@ class ListedPoll:
             style=ui.semantic.TimeStyle.RELATIVE,
         )
         about = [
-            tr(t"poll-list-closes = Closes {when}") if self.snapshot.is_open else tr(t"poll-list-ended = Ended {when}")
+            tr(t"poll-list-closes = Closes {when}") if self.snapshot.is_open else tr(t"poll-list-ended = Closed {when}")
         ]
         if self.voted:
-            about.append(tr(t"poll-list-voted = ✅ You voted"))
+            about.append(tr(t"poll-list-voted = ✅ Voted"))
         return ui.paragraph(ui.md(t"**{ui.text_link(question, self.url)}**\n{Text.join(' · ', about)}"))
 
 
@@ -56,7 +56,7 @@ class PollListScreen(Screen[None]):
         """List the polls whose card the caller can see in this server."""
         bot, member = request.client, request.user
         if not isinstance(member, discord.Member):
-            raise ScreenUnavailable(tr(t"poll-list-server-required = Use this in a server."))
+            raise ScreenUnavailable(tr(t"poll-list-server-required = Use this command in a server."))
         account_id = await bot.account_ids.resolve(lambda: bot.current_application().accounts, member.id)
         actor = await resolve_actor(bot, member, account_id=account_id)
         guild = member.guild
@@ -77,17 +77,17 @@ class PollListScreen(Screen[None]):
 
     @override
     def render(self) -> ScreenFrame:
-        title = tr(t"poll-list-title = Polls in this server")
+        title = tr(t"poll-list-title = Polls")
         if not self.polls:
             command = self.mention("poll")
             return ScreenFrame(
                 title=title,
-                body=ui.paragraph(tr(t"poll-list-empty = No open or recent polls. Start one with {command}.")),
+                body=ui.paragraph(tr(t"poll-list-empty = No open or recent polls. Create one with {command}.")),
             )
         rows: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         for heading, is_open in (
             (tr(t"poll-list-open = Open"), True),
-            (tr(t"poll-list-recent = Recently ended"), False),
+            (tr(t"poll-list-recent = Recently closed"), False),
         ):
             if group := [poll.row() for poll in self.polls if poll.snapshot.is_open is is_open]:
                 rows += [ui.heading(heading, level=3).keep_with_next(), *group]

@@ -31,7 +31,7 @@ _NEW_DURATION = ui.forms.DurationField(
     key="duration",
     label=tr(t"poll-manage-duration = Close in"),
     description=tr(
-        t"poll-manage-duration-help = Like 30m, 2h15m or 2 days from now. Leave empty to keep the closing time."
+        t"poll-manage-duration-help = Enter a duration from now, e.g. 30m or 2h. Leave blank to keep the current deadline."
     ),
     minimum=POLL_DURATION.minimum,
     maximum=POLL_DURATION.maximum,
@@ -105,9 +105,7 @@ class PollManageScreen(Screen[None]):
                     ui.forms.TextAreaField(
                         key="question",
                         label=tr(t"bot-voting-poll-wizard-question = Question"),
-                        description=tr(
-                            t"poll-manage-question-help = The poll will say it was edited. Choices can't change."
-                        ),
+                        description=tr(t"poll-manage-question-help = Changes are marked as edited."),
                         maximum=300,
                     ),
                     DESCRIPTION_FIELD,
@@ -128,7 +126,7 @@ class PollManageScreen(Screen[None]):
             interrupt=self.confirmation.pending,
             actions=(
                 edit,
-                ui.action(tr(t"poll-manage-close = Close now"), self._ask_close),
+                ui.action(tr(t"poll-manage-close = Close poll"), self._ask_close),
                 ui.action(tr(t"poll-review-void = Cancel poll"), self._ask_cancel, tone=ui.Tone.DANGER),
             ),
         )
@@ -155,7 +153,9 @@ class PollManageScreen(Screen[None]):
         self._ask(
             tr(t"poll-close-question = Close this poll early?"),
             confirm=tr(t"bot-voting-controls-close-poll = Close poll"),
-            note=tr(t"poll-close-consequence = Its result is announced right away. This cannot be undone."),
+            note=tr(
+                t"poll-close-consequence = Voting stops immediately. Results will be announced once the votes are counted. You can't undo this."
+            ),
             on_confirm=self._close,
         )
 
@@ -163,7 +163,7 @@ class PollManageScreen(Screen[None]):
         self._ask(
             tr(t"poll-cancel-question = Cancel this poll?"),
             confirm=tr(t"poll-review-void = Cancel poll"),
-            note=tr(t"poll-review-void-help = It ends without a result. This cannot be undone."),
+            note=tr(t"poll-cancel-consequence = Voting stops and no results will be published. You can't undo this."),
             on_confirm=self._cancel,
         )
 
@@ -188,16 +188,14 @@ class PollManageScreen(Screen[None]):
             result,
             tr(t"bot-voting-controls-poll-closed = Poll closed.")
             if result.just_closed
-            else tr(
-                t"poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted."
-            ),
+            else tr(t"poll-final-count-pending = Voting closed. Counting votes…"),
         )
 
     async def _cancel(self, event: ui.ActionEvent[Any]) -> None:
         await self._apply(
             event,
             await (await self._votes()).cancel_poll(self.snapshot),
-            tr(t"poll-manage-cancelled = Poll cancelled. It has no result."),
+            tr(t"poll-manage-cancelled = Poll cancelled."),
         )
 
     async def _votes(self) -> VoteService:
@@ -219,5 +217,5 @@ class PollManageScreen(Screen[None]):
             await event.notice(
                 describe_rejection(VoteRejection.NOT_AUTHORIZED)
                 if result.rejection is VoteRejection.NOT_AUTHORIZED
-                else tr(t"poll-manage-changed = Someone else changed this poll. Check it and try again.")
+                else tr(t"poll-manage-changed = This poll has changed. Review it and try again.")
             )

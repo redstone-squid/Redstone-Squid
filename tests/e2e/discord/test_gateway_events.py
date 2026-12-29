@@ -194,7 +194,7 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
         assert actions.response is not None
         manage = await author.click(actions.response.message, label="Manage poll")
         assert manage.response is not None
-        await author.click(manage.response.message, label="Close now")
+        await author.click(manage.response.message, label="Close poll")
         assert session.is_open
         await author.click(manage.response.message, label="Close poll")
         assert not session.is_open

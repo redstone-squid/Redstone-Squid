@@ -81,7 +81,7 @@ class PollReviewScreen(Screen[None]):
         """Open every poll the caller can settle in this server, or only `poll_id`."""
         bot, member = request.client, request.user
         if not isinstance(member, discord.Member):
-            raise ScreenUnavailable(tr(t"poll-review-server-required = Use this in the poll's server."))
+            raise ScreenUnavailable(tr(t"poll-review-server-required = Use this command in the poll's server."))
         if not (await resolve_actor(bot, member, account_id=None)).capabilities:
             raise ScreenUnavailable(tr(t"poll-review-denied = Only staff can review polls."))
         # Decisions are recorded under an account.
@@ -119,7 +119,9 @@ class PollReviewScreen(Screen[None]):
         ui.provide(widgets.navigation.current, self.navigation)
         shown = self._shown
         return ScreenFrame(
-            title=tr(t"poll-review-title = Polls to review") if shown is None else tr(t"poll-review-one = Review poll"),
+            title=tr(t"poll-review-title = Polls awaiting review")
+            if shown is None
+            else tr(t"poll-review-one = Review poll"),
             body=(
                 self.settled is not None and ui.status(self.settled),
                 self.queue.render(self._body),
@@ -130,7 +132,7 @@ class PollReviewScreen(Screen[None]):
     def _body(self, queue: _Queue) -> _Node:
         polls = queue.polls
         if not polls:
-            return ui.paragraph(tr(t"poll-review-empty = No polls are waiting for review."))
+            return ui.paragraph(tr(t"poll-review-empty = No polls awaiting review."))
         return ui.stack(*self._detail(polls[0])) if len(polls) == 1 else self._browser
 
     def _detail(self, snapshot: VoteSessionSnapshot) -> Sequence[ui.Conditional[_Node]]:
@@ -138,7 +140,7 @@ class PollReviewScreen(Screen[None]):
         assert poll is not None
         locations = {card.id: card for card in snapshot.messages}
         unreadable: list[ui.TextLike] = [
-            locations[card].jump_url if card in locations else tr(t"poll-review-card-gone = A message that was deleted")
+            locations[card].jump_url if card in locations else tr(t"poll-review-card-gone = Deleted message")
             for card in poll.unreadable_cards
         ]
         cards = unreadable[:CARD_LIMIT]
@@ -146,11 +148,9 @@ class PollReviewScreen(Screen[None]):
             cards.append(tr(t"poll-review-more-cards = and {more} more"))
         return (
             ui.paragraph(
-                tr(
-                    t"poll-review-why = I couldn't count every vote, because these poll messages were deleted or I can't read them:"
-                )
+                tr(t"poll-review-why = Some poll messages were deleted or are inaccessible.")
                 if cards
-                else tr(t"poll-review-interrupted = Counting the votes was interrupted, so some may be missing.")
+                else tr(t"poll-review-interrupted = Counting was interrupted. Some votes may be missing.")
             ),
             bool(cards) and ui.lines(*cards),
             poll_card(
@@ -158,11 +158,11 @@ class PollReviewScreen(Screen[None]):
                 poll.description,
                 None,
                 None,
-                ui.note(tr(t"poll-review-so-far = Counted so far")),
+                ui.note(tr(t"poll-review-so-far = Votes counted")),
                 *(
                     poll_tally(snapshot)
                     if snapshot.selections
-                    else (ui.paragraph(tr(t"poll-review-no-votes = No votes.")),)
+                    else (ui.paragraph(tr(t"poll-review-no-votes = No votes counted.")),)
                 ),
                 poll_weights(poll.role_weights),
             ),
@@ -172,7 +172,7 @@ class PollReviewScreen(Screen[None]):
         self, snapshot: VoteSessionSnapshot
     ) -> tuple[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request], ...]:
         again = ui.action(
-            tr(t"poll-review-retry = Count again"), partial(self._count_again, snapshot), tone=ui.Tone.INFO
+            tr(t"poll-review-retry = Retry count"), partial(self._count_again, snapshot), tone=ui.Tone.INFO
         )
         if not snapshot.can_review_poll(self.queue.latest_value.actor, recount_only=False):
             return (again,)
@@ -192,35 +192,33 @@ class PollReviewScreen(Screen[None]):
         return (
             again,
             ui.form_trigger(
-                tr(t"poll-review-publish = Publish result"),
+                tr(t"poll-review-publish = Publish results"),
                 _decision_form(
-                    tr(t"poll-review-publish-title = Publish the votes counted so far"),
-                    tr(t"poll-review-publish-help = Missing votes stay out. This cannot be undone."),
+                    tr(t"poll-review-publish-title = Publish incomplete results?"),
+                    tr(t"poll-review-publish-help = Only counted votes will be included. You can't undo this."),
                 ),
                 on_submit=partial(
-                    self._decide, publish, md_tr(t"poll-review-published = Published the result of **{question}**.")
+                    self._decide, publish, md_tr(t"poll-review-published = Results published for **{question}**.")
                 ),
             ),
             ui.form_trigger(
                 tr(t"poll-review-reopen = Reopen voting"),
                 _decision_form(
                     tr(t"poll-review-reopen-title = Reopen voting"),
-                    tr(t"poll-review-reopen-help = Votes counted so far are kept."),
+                    tr(t"poll-review-reopen-help = Existing votes will be kept."),
                     POLL_DURATION,
                 ),
                 on_submit=partial(
-                    self._decide, reopen, md_tr(t"poll-review-reopened = Voting is open again on **{question}**.")
+                    self._decide, reopen, md_tr(t"poll-review-reopened = Voting reopened for **{question}**.")
                 ),
             ),
             ui.form_trigger(
                 tr(t"poll-review-void = Cancel poll"),
                 _decision_form(
-                    tr(t"poll-review-void-title = Cancel this poll"),
-                    tr(t"poll-review-void-help = It ends without a result. This cannot be undone."),
+                    tr(t"poll-review-void-title = Cancel this poll?"),
+                    tr(t"poll-review-void-help = No results will be published. You can't undo this."),
                 ),
-                on_submit=partial(
-                    self._decide, void, md_tr(t"poll-review-voided = Cancelled **{question}**. It has no result.")
-                ),
+                on_submit=partial(self._decide, void, md_tr(t"poll-review-voided = Cancelled **{question}**.")),
                 tone=ui.Tone.DANGER,
             ),
         )
@@ -228,14 +226,14 @@ class PollReviewScreen(Screen[None]):
     async def _count_again(self, snapshot: VoteSessionSnapshot, event: ui.ActionEvent[Request]) -> None:
         result = await (await self._votes()).retry_poll_count(snapshot, recount=self.recount)
         if result.rejection is None and not result.just_closed:
-            await event.notice(tr(t"poll-review-still-unreadable = I still couldn't count every vote."))
+            await event.notice(tr(t"poll-review-still-unreadable = The count is still incomplete."))
             await self.queue.reload()
             return
         question = truncate_display_text(_question(snapshot), 150)
         await self._show(
             event,
             result,
-            md_tr(t"poll-review-counted = Counted every vote and published the result of **{question}**."),
+            md_tr(t"poll-review-counted = All votes counted. Results published for **{question}**."),
         )
 
     async def _decide(self, decide: _Decide, done: Text, event: ui.SubmitEvent[Request]) -> None:
@@ -252,7 +250,7 @@ class PollReviewScreen(Screen[None]):
             await self.client.refresh_posts("vote_session", str(result.session.id))
         else:
             await event.notice(
-                tr(t"poll-review-changed = Someone else changed this poll, or you can no longer review it.")
+                tr(t"poll-review-changed = This poll has changed or you no longer have permission to review it.")
             )
         await self.queue.reload()
 
@@ -269,7 +267,7 @@ def _row(snapshot: VoteSessionSnapshot) -> ui.TextLike:
     if poll.voting_ended_at is None:
         return row
     ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
-    return Text.join(" · ", (row, tr(t"poll-review-ended = ended {ended}")))
+    return Text.join(" · ", (row, tr(t"poll-review-ended = Closed {ended}")))
 
 
 def _decision_form(
