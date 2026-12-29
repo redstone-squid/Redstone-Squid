@@ -4,6 +4,7 @@ Expansion updates the supplied cache collections in place. The runtime owns thei
 lifetime and reconciles candidate trees only after successful delivery.
 """
 
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
@@ -19,6 +20,7 @@ from squid_ui.context_keys import ContextKey
 from squid_ui.paths import ROOT, ComponentPath, Key
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent, ContextT, RenderTargetT
+from squid_ui.runtime.instances import ChildInstances
 from squid_ui.scene.model import QueryIndexOwner
 from squid_ui.target_types import RenderTarget
 
@@ -156,9 +158,23 @@ class IncrementalRender[RenderTargetT: RenderTarget = RenderTarget, ContextT = o
     component_paths: dict[AnyComponent, set[ComponentPath]] | None = None
     """Where each component sat last time, for locating a splice. None disables splicing."""
 
+    instances: ChildInstances = field(default_factory=ChildInstances)
+    inside: dict[ComponentPath, list[tuple[AnyComponent, ComponentPath]]] | None = None
+    """The snapshots at and below each place, listed when an expansion first needs them."""
+
     def force(self, component: AnyComponent, path: ComponentPath) -> None:
         """Render this placement again, with every enclosing subtree."""
         self.dirty.add(component)
         self.forced.add(component)
         self.dirty_paths.add(path)
         self.dirty_paths.update(path.ancestors())
+
+    def force_inside(self, path: ComponentPath) -> None:
+        """Render a component again with everything in it, which may have read its arguments."""
+        if self.inside is None:
+            self.inside = defaultdict(list)
+            for placed in self.render_cache:
+                for place in (placed[1], *placed[1].ancestors()):
+                    self.inside[place].append(placed)
+        for component, place in self.inside.get(path, ()):
+            self.force(component, place)

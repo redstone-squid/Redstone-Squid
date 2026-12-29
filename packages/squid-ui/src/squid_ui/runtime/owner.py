@@ -173,7 +173,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         return self._lifecycle.visible
 
     def _reactive_changed(self, address: DependencyAddress) -> None:
-        if self.closed:
+        if self.closed or self._cache.instances.assigning:
             return
         self.invalidate_address(address)
         if self.on_reactive_invalidate is not None:
@@ -505,6 +505,7 @@ class ComponentRuntime[RenderTargetT: RenderTarget = RenderTarget]:
         self._lifecycle.hide_removed(desired)
         if self.closed:
             return
+        self._cache.instances.deliver(tree.components)
         previous = self._cache.committed
         if tree is not previous:
             # Splices preserve the topology token when no placements changed.

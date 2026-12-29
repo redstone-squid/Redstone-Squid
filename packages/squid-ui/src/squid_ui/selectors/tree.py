@@ -10,7 +10,7 @@ from typing import Any, cast
 from squid_ui.authoring import semantic as s
 from squid_ui.authoring.semantic import Boundary
 from squid_ui.paths import ROOT, ComponentPath, Key, Path, Step, authored
-from squid_ui.runtime.definition import Component
+from squid_ui.runtime.definition import Component, Description
 from squid_ui.runtime.tree import ComponentTree
 from squid_ui.scene.model import QueryIndexOwner, SceneNode
 from squid_ui.target_types import Structure
@@ -219,6 +219,8 @@ def _build_index(tree: object, *, children: Children) -> TreeIndex:
         elif isinstance(node, Boundary):
             placement = (owner or ROOT).child(node.key)
             node = node.component
+            if isinstance(node, Description) and rendered is not None:
+                node = rendered.components.get(placement, node)
         elif isinstance(node, s.ComponentPlacement) and rendered is None:
             placement = node.placement
         elif isinstance(node, Component) and placement is None:

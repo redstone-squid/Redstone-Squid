@@ -13,6 +13,7 @@ from squid_reactivity.topics import DependencyAddress
 from squid_ui.paths import ComponentPath
 from squid_ui.runtime.async_bindings import async_render_policy
 from squid_ui.runtime.definition import AnyComponent
+from squid_ui.runtime.instances import ChildInstances
 from squid_ui.runtime.tree import ComponentTree, IncrementalRender, _ComponentRender, _ExpandedSubtree
 from squid_ui.target_types import RenderTarget
 
@@ -38,6 +39,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         self._paths: dict[AnyComponent, set[ComponentPath]] = {}
         self._force_all = True
         self._uncommitted = False
+        self.instances = ChildInstances()
 
     @property
     def committed(self) -> ComponentTree[RenderTargetT] | None:
@@ -127,6 +129,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
             subtree_cache=self._subtrees,
             dirty_paths=self._dirty_paths,
             component_paths=self._paths,
+            instances=self.instances,
         )
 
     def observing(self, addresses: set[DependencyAddress]) -> tuple[set[AnyComponent], bool]:
@@ -290,6 +293,7 @@ class RenderCache[RenderTargetT: RenderTarget]:
         The delivered tree stays available for inspection and settlement.
         """
         if self._uncommitted:
+            self.instances.revert()
             self._reset_snapshots()
 
     def _reset_snapshots(self) -> None:

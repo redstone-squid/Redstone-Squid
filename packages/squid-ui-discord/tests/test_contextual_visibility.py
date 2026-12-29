@@ -41,7 +41,7 @@ async def test_hidden_prepared_slot_mounts_but_visibility_waits_for_successful_d
             return ui.paragraph("editor")
 
     class Screen(ui.Component):
-        shown = ui.state(False)
+        shown: bool = ui.state(False)
 
         def __init__(self) -> None:
             self.editor = Editor()

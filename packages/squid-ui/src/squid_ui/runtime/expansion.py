@@ -4,6 +4,7 @@ Each expansion collects layout, assets, dependencies, and deferred children. It
 produces a candidate tree without running mount or unmount lifecycle hooks.
 """
 
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
@@ -36,8 +37,8 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization, current_localization, localization_scope
 from squid_ui.context_keys import ContextKey
 from squid_ui.errors import LayoutInvariantError
-from squid_ui.paths import ROOT, ComponentPath, Key, encode
-from squid_ui.runtime.definition import AnyComponent, Component, RuntimeOwner, StatelessComponent
+from squid_ui.paths import ROOT, ComponentPath, Key, Position, encode
+from squid_ui.runtime.definition import AnyComponent, Component, Description, RuntimeOwner, StatelessComponent
 from squid_ui.runtime.error_boundary import ErrorBoundary
 from squid_ui.runtime.loading import load_until_renderable
 from squid_ui.runtime.preparation import ComponentPreparation, needs_load
@@ -72,8 +73,14 @@ class _InlineRender[RenderTargetT: RenderTarget, ContextT]:
         self.active: set[int] = set()
         self.assets: list[Asset] = []
         self.needs_expansion = False
+        self.described = Counter[str]()
 
     def expand(self, node: LayoutNode[RenderTargetT, ContextT], path: str) -> list[LayoutNode[RenderTargetT, ContextT]]:
+        if isinstance(node, Description):
+            self.needs_expansion = True
+            kind = node.component.__name__
+            self.described[kind] += 1
+            return [Boundary(cast(Component[RenderTargetT, ContextT], node), Position(kind, self.described[kind] - 1))]
         if isinstance(node, Component | Boundary | Contextual):
             self.needs_expansion = True
             return [node]
@@ -197,6 +204,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
     def run(self) -> ComponentTree[RenderTargetT, ContextT]:
         """Expand the tree, splicing in place when only part of it changed."""
         incremental = self.incremental
+        incremental.inside = None
         spliced: _ExpandedSubtree[RenderTargetT, ContextT] | None = None
         attempted_splices: set[AnyComponent] = set()
         try:
@@ -246,6 +254,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
 
     def _reset(self) -> None:
         """Drop everything a failed splice attempt accumulated, in place."""
+        self.incremental.inside = None
         self.components.clear()
         self.assets.clear()
         self.active.clear()
@@ -402,16 +411,18 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
                     message = f"{item_path}: duplicate Boundary key {item.key!r}"
                     raise LayoutInvariantError(message)
                 embed_keys.add(name)
-                if not isinstance(item.component, Component):
+                child_path = path.child(item.key)
+                child_component = item.component
+                if isinstance(child_component, Description):
+                    child_component = self.incremental.instances.resolve(child_path, child_component, self.incremental)
+                if not isinstance(child_component, Component):
                     message = f"{item_path}: Boundary does not contain a Component"
                     raise LayoutInvariantError(message)
                 # Before the defer check: a deferred child still reaches the mount through
                 # its parent when its on_load writes state.
-                child_component = item.component
                 child_component._parent = component
                 if self.runtime is not None:
                     self.runtime.claim(child_component)
-                child_path = path.child(item.key)
                 if (self.defer is not None and self.defer(child_component)) or (
                     self.suspending and needs_load(child_component)
                 ):

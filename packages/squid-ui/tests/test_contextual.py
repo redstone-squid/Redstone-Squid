@@ -39,7 +39,7 @@ def test_footer_resolves_materialized_count_and_generated_queries() -> None:
 
 def test_context_callbacks_cannot_write_or_sample_live_reactive_state() -> None:
     class Counter(ui.Component):
-        value = ui.state(0)
+        value: int = ui.state(0)
 
         @override
         def render(self) -> ui.LayoutNode:

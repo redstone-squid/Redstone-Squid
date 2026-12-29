@@ -5,16 +5,30 @@ Tree expansion and caching live in the runtime's execution modules.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from dataclasses import dataclass
 from itertools import count
-from typing import Any, ClassVar, Generic, Protocol, Self, TypeVar, override
+from typing import (
+    Any,
+    ClassVar,
+    Generic,
+    Never,
+    Protocol,
+    Self,
+    TypeVar,
+    cast,
+    dataclass_transform,
+    override,
+)
 
-from squid_reactivity import Reactive
+from squid_reactivity import Reactive, state
 from squid_ui._context import Factory, Plugins, rendering
 from squid_ui._placements import PlacementScopes
 from squid_ui.authoring.semantic import EVALUATING_CONTEXTUAL, Boundary, DocumentLike
 from squid_ui.context_keys import ExtensionPoint
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.paths import ComponentPath, Key, Position
+from squid_ui.runtime.arguments import Arguments
 from squid_ui.runtime.services import ManagedService, ServiceOwner
 from squid_ui.target_types import Renderable, RenderTarget
 
@@ -66,13 +80,50 @@ class StatelessComponent(Renderable[RenderTargetT, ContextT], ABC, Generic[Rende
         """Return layout synchronously without changing state."""
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class Description(Renderable[RenderTargetT, ContextT], Generic[RenderTargetT, ContextT]):
+    """What a render gets when it creates a component: the class and arguments, but no instance.
+
+    Type checkers see the component itself. The runtime finds or creates the instance after the render.
+    """
+
+    component: type[Component[RenderTargetT, ContextT]]
+    arguments: Mapping[str, object]
+
+    def keyed(self, key: Key) -> Boundary[RenderTargetT, ContextT]:
+        """Name the place of the component, as `Component.keyed` does."""
+        return Boundary(cast(Component[RenderTargetT, ContextT], self), key)
+
+    def create(self) -> Component[RenderTargetT, ContextT]:
+        return self.component(**self.arguments)
+
+    def __getattr__(self, name: str) -> Never:
+        message = (
+            f"{self.component.__name__}.{name} is not available in the render that creates the component. "
+            "To use a component from its parent, create it in setup() and keep it."
+        )
+        raise AttributeError(message)
+
+
+@dataclass_transform(field_specifiers=(state,))
 class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[RenderTargetT, ContextT]):
     """A reusable part of an interface, combining state with a render method.
 
+    Annotations without a `state` are the component's arguments, as in a dataclass::
+
+        class Counter(ui.Component):
+            step: int
+            count: int = ui.state(0)
+
     render describes the current layout without changing state. State changes
     request another render, but planning and delivery belong to the frontend.
-    Create and retain children during setup or actions, then return them directly or
-    include them in layout containers. Component construction during rendering is forbidden.
+
+    A parent can create such a child in its render. The first one at a place starts a component, and
+    later ones of the same class only give it their arguments, so it keeps its state until a render leaves
+    it out. Its place is its key, or else its position among the unkeyed children of its class. A class
+    with its own __init__ must be created during setup or actions instead, as must any child that the
+    parent reads or calls. Return those directly or include them in layout containers.
+
     A child's keys are separate from its parent's and siblings', so children can use the
     same names. Each instance keeps its identity when reordered under the same parent. Use
     child.keyed("name") for one stable across new instances or process restarts. Keys
@@ -86,16 +137,46 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     directly only expands the layout and does not run these lifecycle steps.
     """
 
+    _arguments: ClassVar[Arguments] = Arguments()
+    _has_own_init: ClassVar[bool] = False
+    """Whether the class or a base wrote its __init__, which leaves its annotations as plain type hints."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        if "__init__" in vars(cls):
+            cls._has_own_init = True
+        if not cls._has_own_init:
+            cls._arguments = cls._arguments.extended_by(cls)
+        super().__init_subclass__(**kwargs)
+
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        if rendering() or EVALUATING_CONTEXTUAL.get():
+        if EVALUATING_CONTEXTUAL.get() or (rendering() and cls._has_own_init):
             message = (
-                f"{cls.__name__} was constructed during rendering or layout evaluation. "
-                "Create and retain child components during setup or an action; render only places them."
+                f"{cls.__name__} was constructed during rendering or layout evaluation. Render can create a "
+                "component without its own __init__. Create and keep others during setup or an action."
             )
             raise LayoutInvariantError(message)
+        if rendering():
+            return cast(Self, Description(cls, cls._arguments.bind(cls, args, kwargs)))
         instance = super().__new__(cls, *args, **kwargs)
         vars(instance)["_composition_key"] = Position("component", next(_COMPONENT_KEYS))
         return instance
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._arguments.assign(self, self._arguments.bind(type(self), args, kwargs))
+        self.setup()
+
+    @override
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in self._arguments and not self._has_own_init:
+            message = f"{type(self).__name__}.{name} is an argument, so only whoever creates the component sets it"
+            raise AttributeError(message)
+        super().__setattr__(name, value)
+
+    def setup(self) -> None:
+        """Create children, sources and refs once, for a class without its own __init__.
+
+        Arguments may change later, so read them where they are needed rather than copying them here.
+        """
 
     _composition_key: Position
     _runtime: RuntimeOwner | None = None

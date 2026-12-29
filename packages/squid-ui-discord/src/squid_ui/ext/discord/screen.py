@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Unpack, cast
 import discord
 from discord import app_commands
 from squid_i18n import Text
+from squid_reactivity import state
 from squid_reactivity.completion import Completion
 from squid_reactivity.transactions import current_transaction
 from squid_ui.authoring.semantic import LayoutNode
@@ -102,8 +103,8 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
     event_frontend: ClassVar[str | None] = "discord"
     policy: ClassVar[ResponseSpec] = ResponseSpec(audience="personal", access=invoker_only)
     __response_spec__: ClassVar[ResponseSpec]
-    session_key: Hashable | None = None
-    opened_from: RouteRef | None = None
+    session_key: Hashable | None = state(None)
+    opened_from: RouteRef | None = state(None)
     """The address that opened this screen, set by the application's route delivery."""
 
     def __init_subclass__(cls, **kwargs: object) -> None:

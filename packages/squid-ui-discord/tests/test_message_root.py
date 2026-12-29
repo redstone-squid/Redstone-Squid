@@ -907,11 +907,9 @@ class TestResourceLoading:
 class Leaf(Component[ComponentsV2Target]):
     """A component that only knows what it renders once its `on_load` has run."""
 
+    log: list[str]
+    name: str = "leaf"
     label: str = state("")
-
-    def __init__(self, log: list[str], name: str = "leaf") -> None:
-        self.log = log
-        self.name = name
 
     @override
     async def on_load(self) -> None:

@@ -38,7 +38,7 @@ class Editor(ui.Component):
 
 
 class Screen(ui.Component):
-    included = ui.state(True)
+    included: bool = ui.state(True)
 
     def __init__(self, events: list[str]) -> None:
         self.editor = Editor(events)

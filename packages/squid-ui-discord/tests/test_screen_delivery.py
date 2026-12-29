@@ -46,10 +46,8 @@ async def _scope() -> AsyncGenerator[Scope[Owner]]:
 
 class BackgroundScreen(Screen[None, Owner]):
     policy = ResponseSpec(audience="public", access=Everyone(), timeout=None)
-
-    def __init__(self, expected_owner: Owner) -> None:
-        self.expected_owner = expected_owner
-        self.loaded = False
+    expected_owner: Owner
+    loaded: bool = ui.state(False)
 
     @override
     async def on_load(self) -> None:

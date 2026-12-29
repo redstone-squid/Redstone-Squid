@@ -162,11 +162,32 @@ language. A standalone `ComponentRuntime` captures the locale at creation. Use
 `runtime.set_context(ui.chrome.localization, localization)` to change it, or
 `root.localize(localization)` for a Discord message.
 
-Create and retain stateful children during setup or actions. Rendering places those instances
-directly: `return self.child` or `ui.stack(self.first, self.second)`. It cannot construct
-a new `Component` or write reactive state. Each instance gets an automatic control namespace that
-survives reordering under the same parent. For a namespace stable across new instances or
-process restarts, use `child.keyed("editor")`.
+Annotate what a component takes, as in a dataclass. A field with `ui.state` belongs to the component
+instead. `setup()` runs once with the arguments in place, to build children and sources:
+
+```python
+class Row(ui.Component):
+    build: Build
+    open: bool = ui.state(False)
+
+
+class Rows(ui.Component):
+    builds: tuple[Build, ...] = ui.state(())
+
+    def render(self) -> ui.LayoutNode:
+        return ui.stack(*(Row(build).keyed(build.id) for build in self.builds))
+```
+
+`Rows` can create its rows on every render. The first `Row` at a key starts a component, and later ones
+only give it their arguments, so `open` survives until a render leaves that row out. Without a key, its
+place is its position among the children of its class. Only the creator sets arguments, and they can
+change later: read them where they are used, since a copy made in `setup()` stays as it was.
+
+What `render()` gets back only says what to show. To read or call a child from its parent, create the
+child in `setup()` or an action, keep it, and place it directly: `return self.child` or
+`ui.stack(self.first, self.second)`. A component with its own `__init__` also has to be made that way.
+Such an instance keeps its control namespace when reordered under the same parent. For one that is
+stable across new instances or process restarts, use `child.keyed("editor")`.
 
 `keyed()` returns an immutable placement reference; it neither modifies the child nor copies
 its state. Keys are unique within a parent's render. To place the same instance twice under
@@ -207,10 +228,10 @@ returned by a `nav=` factory are separate for each pager.
 ## Loading, failures and slow loads
 
 A component loads only where it is placed, so a child that is built but not shown costs nothing.
-Build children during setup and put slow work in loading, not in constructors.
+Put slow work in loading, not in `setup()`.
 
-- `on_load` fetches what an instance needs before its first render. It runs once per instance;
-  to load again, place a new instance.
+- `on_load` fetches what an instance needs before its first render. It runs once per instance,
+  even when its arguments change; to load again, place a new instance or use a resource.
 - `@ui.resource(pending=ui.resources.PendingMode.ATOMIC)` is for data that changes while the
   instance lives. Its loader's reactive reads are dependencies, and `invalidate()` forces a reload.
   Renders wait for the first value, then keep the last one while reloading.

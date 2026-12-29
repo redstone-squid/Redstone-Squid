@@ -122,7 +122,7 @@ async def test_a_replacement_rebaselines_its_sources_only_when_it_commits() -> N
 
 async def test_a_replacement_settles_sources_before_the_commit_becomes_irreversible() -> None:
     class DerivedSource(ui.Component):
-        x = ui.state(0)
+        x: int = ui.state(0)
 
         @ui.computed
         def derived(self) -> int:
@@ -158,7 +158,7 @@ async def test_a_replacement_survives_the_action_that_wrote_its_sources() -> Non
     """
 
     class Sourced(ui.Component):
-        x = ui.state(0)
+        x: int = ui.state(0)
 
         @ui.resource
         async def value(self) -> str:

@@ -28,13 +28,13 @@ class Uncopyable:
 
 
 class Panel(Component[DiscordTarget]):
+    service: Uncopyable
     declared: int = state(0, persist=True)
-    service: Uncopyable = state(opaque=True)
     handles: list[Uncopyable] = state(opaque=True)
 
-    def __init__(self, service: Uncopyable) -> None:
-        self.service = service
-        self.handles = [service]
+    @override
+    def setup(self) -> None:
+        self.handles = [self.service]
         self.undeclared = "before"
 
     @override

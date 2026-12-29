@@ -88,7 +88,7 @@ def test_mount_failure_leaves_the_delivered_candidate_committed() -> None:
             raise ValueError("mount failed")
 
     model = Model()
-    runtime = ComponentRuntime(Broken(model))
+    runtime = ComponentRuntime(Broken(model))  # type: ignore
     candidate = runtime.prepare()
     errors = runtime.commit(candidate)
     assert errors is not None

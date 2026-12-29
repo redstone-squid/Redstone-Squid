@@ -26,8 +26,8 @@ def test_inline_layout_shares_context_and_subscriptions() -> None:
             return ui.stack(Label("Alex"))
 
     class Screen(ui.Component):
-        count = ui.state(1)
-        greeting = ui.state("Hi")
+        count: int = ui.state(1)
+        greeting: str = ui.state("Hi")
 
         @override
         def render(self) -> ui.LayoutNode:

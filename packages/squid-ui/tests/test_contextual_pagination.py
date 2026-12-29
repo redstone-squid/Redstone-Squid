@@ -69,7 +69,7 @@ def test_custom_footer_can_query_and_locate_the_current_candidate() -> None:
 
 def test_builtin_chrome_applies_the_contextual_effect_guard() -> None:
     class Counter(ui.Component):
-        value = ui.state(0)
+        value: int = ui.state(0)
 
         @override
         def render(self) -> ui.LayoutNode:
