@@ -133,9 +133,7 @@ class SettingsPanel(Screen):
                 shows_server and widgets.Tab("server", tr(t"settings-tab-server = Server"), self.server),
                 shows_voting and widgets.Tab("voting", tr(t"bot-settings-view-voting = Voting"), self.voting),
                 shows_server
-                and widgets.Tab(
-                    "diagnostics", tr(t"settings-tab-diagnostics = Diagnostics"), lambda: self.diagnostics.render()
-                ),
+                and widgets.Tab("diagnostics", tr(t"settings-tab-diagnostics = Diagnostics"), self._diagnostics_tab),
             ),
             key="settings-navigation",
             on_change=self._tab_changed,
@@ -169,6 +167,20 @@ class SettingsPanel(Screen):
             # Permissions can change without the settings changing.
             self.diagnostics.invalidate()
         await self.settings.saved.reload()
+
+    def _diagnostics_tab(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        return (
+            self.diagnostics.render(),
+            ui.action_row(
+                ui.action(tr(t"settings-diagnostics-rerun = Run checks again"), self._rerun_checks, key="rerun-checks")
+            ),
+        )
+
+    async def _rerun_checks(self, event: ui.PressEvent) -> None:
+        if await self.grants.confirm(event, SETTINGS_SERVER_VIEW, SETTINGS_SERVER_EDIT):
+            # The settings may have been changed elsewhere too.
+            await self.settings.saved.reload()
+            self.diagnostics.invalidate()
 
     @ui.resource
     async def diagnostics(self) -> GuildPermissionDiagnostics:

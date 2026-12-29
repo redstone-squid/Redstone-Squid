@@ -111,7 +111,7 @@ class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
         return (
             ui.note(
                 tr(
-                    t"permission-diagnostics-snapshot = Open Diagnostics again after changing roles or channel overrides. Source-channel access and individual member hierarchy may impose additional restrictions."
+                    t"permission-diagnostics-snapshot = Source-channel access and individual member hierarchy may impose additional restrictions."
                 )
             ),
             ui.heading(tr(t"permission-diagnostics-heading = Discord permissions")),

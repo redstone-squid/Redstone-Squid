@@ -4204,7 +4204,7 @@ permission-channel-unset = No channel configured.
 
 permission-diagnostics-heading = Discord permissions
 
-permission-diagnostics-snapshot = Open Diagnostics again after changing roles or channel overrides. Source-channel access and individual member hierarchy may impose additional restrictions.
+permission-diagnostics-snapshot = Source-channel access and individual member hierarchy may impose additional restrictions.
 
 permission-embed-links = Embed Links
 
@@ -5394,6 +5394,8 @@ search-sort-oldest = { $field }, oldest first
 server-settings-unavailable = Open server settings in a server where Squid is installed.
 
 settings-channel-invalid = That channel selection is invalid.
+
+settings-diagnostics-rerun = Run checks again
 
 settings-discord-unavailable = Discord is unavailable, so names cannot be looked up.
 
