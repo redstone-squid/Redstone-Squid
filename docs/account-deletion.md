@@ -6,6 +6,9 @@ records they contributed stay; nothing left behind identifies them.
 every foreign key to `accounts` one of the dispositions below, so a new table
 must choose one before it lands.
 
+[A second test](../tests/architecture/test_personal_data.py) covers people recorded by a Discord ID or username,
+and checks that the account download includes what we store. It lists the gaps still to settle.
+
 ## Tombstone, not row deletion
 
 Deletion keeps the `accounts` row, sets `deleted_at`, and clears its consent
