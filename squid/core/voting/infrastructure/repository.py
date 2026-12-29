@@ -517,6 +517,7 @@ class PostgresVoteRepository:
         retry_at: Instant | None = None,
         unreadable: Sequence[int] = (),
         deadline: Instant | None = None,
+        question: str | None = None,
         actor_id: int | None = None,
         reason: str = "",
         claim: bool = False,
@@ -547,6 +548,9 @@ class PostgresVoteRepository:
             poll.deadline = deadline
             poll.count_attempts = 0
             poll.voting_ended_at = None
+        if question is not None:
+            poll.question = question
+            poll.question_edited_at = now
         if status in (VoteStatus.CLOSED, VoteStatus.VOID):
             row.result = VoteSessionResult.CANCELLED
         if actor_id is not None:
@@ -558,6 +562,7 @@ class PostgresVoteRepository:
                     status=status.value,
                     reason=reason,
                     prior_deadline=str(snapshot.poll.deadline),
+                    prior_question=snapshot.poll.question,
                     unreadable=list(snapshot.poll.unreadable_cards),
                 ),
             ]
@@ -1123,6 +1128,7 @@ class PostgresVoteRepository:
                         for weight in role_weights[generic.vote_session_id]
                     ),
                     generic.multiple_choice,
+                    generic.question_edited_at,
                 )
         return targets, polls
 

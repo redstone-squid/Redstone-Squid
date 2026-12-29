@@ -305,6 +305,8 @@ class GenericVoteSession(Base, kw_only=True):
     """Whether publication is limited to the owning guild or spans configured vote channels."""
     multiple_choice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     """Whether a voter may select more than one option."""
+    question_edited_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    """When the question was last reworded after posting. Earlier wordings are in `review_history`."""
     publication_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     publication_guild_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     voting_ended_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)

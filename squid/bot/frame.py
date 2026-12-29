@@ -100,6 +100,7 @@ class Confirmation(ui.Reactive):
         prompt: ui.TextLike | _Content[Any],
         *,
         confirm: ui.TextLike,
+        cancel: ui.TextLike | None = None,
         on_confirm: Callable[[ui.ActionEvent[Any]], Awaitable[None]],
         note: ui.TextLike | None = None,
         requires: Collection[PermissionNode] = (),
@@ -113,6 +114,7 @@ class Confirmation(ui.Reactive):
             title: What is being confirmed, such as "Delete starboard".
             prompt: The question and any details the reader needs to decide.
             confirm: The confirm button's label, naming the change.
+            cancel: Replaces "Cancel" on the other button, for when the change is itself a cancellation.
             on_confirm: Makes the change. It receives the press, for notices.
             note: A consequence shown just above the buttons, such as "This cannot be undone."
             requires: The viewer must still hold one of these when confirming.
@@ -140,6 +142,7 @@ class Confirmation(ui.Reactive):
             on_confirm=confirmed,
             on_cancel=cancelled,
             confirm_label=confirm,
+            cancel_label=cancel,
             tone=tone,
             layout=lambda controls: (
                 ui.section(*controls.prompt, title=ui.heading(title)),

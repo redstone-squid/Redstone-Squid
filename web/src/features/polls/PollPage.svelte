@@ -21,6 +21,7 @@
   let { poll, signInHref, failure }: Props = $props();
   const results = $derived(pollResults(poll));
   const own = $derived(poll.own_selection?.option_ids ?? []);
+  const edited = $derived(poll.poll.question_edited_at);
   const several = $derived(poll.poll.multiple_choice);
   // Without an answer about the visitor, the form stays and the API decides.
   const refused = $derived(poll.viewer?.eligible === false);
@@ -32,7 +33,14 @@
 
 <Layout pattern="stack" gap="lg">
   <PageHeader title={poll.poll.question} {breadcrumbs}>
-    {#snippet meta()}<Text size="sm" tone="muted">{pollStatus(poll)}</Text>{/snippet}
+    {#snippet meta()}
+      <Text size="sm" tone="muted">
+        {[
+          pollStatus(poll),
+          ...(edited === null ? [] : [m.pollQuestionEdited({ date: new Date(edited) })]),
+        ].join(" · ")}
+      </Text>
+    {/snippet}
   </PageHeader>
   {#if poll.status === "open"}
     <Section title={m.pollYourVote()} panel>

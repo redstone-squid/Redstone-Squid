@@ -434,6 +434,7 @@ class GenericPoll:
     role_weights: tuple[RoleWeight, ...] = ()
     multiple_choice: bool = False
     """Whether a voter may select more than one option."""
+    question_edited_at: Instant | None = None
 
 
 @dataclass(frozen=True, slots=True)

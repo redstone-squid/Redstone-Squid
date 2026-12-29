@@ -277,7 +277,11 @@ def render_generic_poll(
     poll = snapshot.poll
     assert poll is not None
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
-    card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
+    edited = None
+    if poll.question_edited_at is not None:
+        when = ui.timestamp(poll.question_edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
+        edited = ui.note(tr(t"vote-card-poll-edited = Question edited {when}"))
+    card = poll_card(poll.question, author, edited, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
     return render_payload([card, *vote_controls(snapshot, poll_url)])
 
 
@@ -307,7 +311,7 @@ def _poll_body(
     match snapshot.status:
         case VoteStatus.VOID:
             return [
-                ui.status(tr(t"vote-card-poll-void = Staff cancelled this poll. It has no result.")),
+                ui.status(tr(t"vote-card-poll-void = This poll was cancelled. It has no result.")),
                 poll_choices(choices),
             ]
         case VoteStatus.REVIEW:

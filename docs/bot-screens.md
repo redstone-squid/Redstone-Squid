@@ -102,7 +102,7 @@ Send a message with `event.notice` only when it says something the screen doesn'
 partial failure, a queued job, or a change the reader can't see. After a save the updated screen
 is the confirmation.
 
-A button on a private prompt outside a screen, such as the **Close poll** question, ends the prompt.
+A button on a private prompt outside a screen, such as **Withdraw vote** under **My vote**, ends the prompt.
 Show its outcome with `request.replace(...)`, or call `request.dismiss()` when the reader can
 already see the result elsewhere. `request.respond` would leave the old prompt and its buttons behind.
 

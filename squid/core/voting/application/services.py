@@ -294,12 +294,7 @@ class VoteService:
         if scope is PollScope.GUILD and actor.guild_id != guild_id:
             raise AuthorizationError
         async with self._uow_factory() as uow:
-            if not question.strip():
-                msg = "Poll question cannot be empty."
-                raise InvalidVoteConfigurationError(msg)
-            if not MIN_POLL_DURATION_SECONDS <= duration_seconds <= MAX_POLL_DURATION_SECONDS:
-                msg = "Poll duration must be between 1 minute and 30 days."
-                raise InvalidVoteConfigurationError(msg, context={"duration_seconds": duration_seconds})
+            self._check_poll(question, duration_seconds)
             menu = menu.validated(VoteKind.GENERIC)
             if guild_id is not None and any(alias.guild_id not in (None, guild_id) for alias in menu.aliases):
                 msg = "Poll options must belong to the poll guild."
@@ -580,6 +575,67 @@ class VoteService:
         if not snapshot.is_open:
             return CastVoteResult(snapshot, VoteRejection.CLOSED)
         return await self._count_and_close(snapshot, recount)
+
+    async def edit_poll(
+        self, snapshot: VoteSessionSnapshot, *, question: str, duration_seconds: int | None = None
+    ) -> CastVoteResult:
+        """Reword an open poll's question and, given a duration, close it that long from now.
+
+        The choices stay as posted, because people have already voted for them. Rejects with
+        `CLOSED` if the poll has changed since `snapshot`, like the other changes to a poll.
+        """
+        poll = snapshot.poll
+        if poll is None:
+            return CastVoteResult(snapshot, VoteRejection.CLOSED)
+        self._check_poll(question, duration_seconds)
+        question = question.strip()
+        if question == poll.question and duration_seconds is None:
+            return CastVoteResult(snapshot)
+        return await self._change_open_poll(
+            snapshot,
+            VoteStatus.OPEN,
+            question=None if question == poll.question else question,
+            deadline=None if duration_seconds is None else Instant.now().add(seconds=duration_seconds),
+        )
+
+    async def cancel_poll(self, snapshot: VoteSessionSnapshot) -> CastVoteResult:
+        """End an open poll without a result."""
+        return await self._change_open_poll(snapshot, VoteStatus.VOID)
+
+    async def _change_open_poll(
+        self,
+        snapshot: VoteSessionSnapshot,
+        status: VoteStatus,
+        *,
+        question: str | None = None,
+        deadline: Instant | None = None,
+    ) -> CastVoteResult:
+        """Move an open poll to `status` for its author or staff."""
+        account = self._actor.require_user().require_account_id()
+        if not snapshot.is_open:
+            return CastVoteResult(snapshot, VoteRejection.CLOSED)
+        async with self._uow_factory() as uow:
+            rejection = await self._poll_authority(uow, snapshot, operation="close")
+            if rejection is not None:
+                return CastVoteResult(snapshot, rejection)
+            updated = await uow.votes.transition_poll(
+                snapshot, status, actor_id=account, question=question, deadline=deadline
+            )
+            await uow.commit()
+        if updated is None:
+            return CastVoteResult(snapshot, VoteRejection.CLOSED)
+        return CastVoteResult(updated)
+
+    @staticmethod
+    def _check_poll(question: str, duration_seconds: int | None) -> None:
+        if not question.strip():
+            msg = "Poll question cannot be empty."
+            raise InvalidVoteConfigurationError(msg)
+        if duration_seconds is not None and not (
+            MIN_POLL_DURATION_SECONDS <= duration_seconds <= MAX_POLL_DURATION_SECONDS
+        ):
+            msg = "Poll duration must be between 1 minute and 30 days."
+            raise InvalidVoteConfigurationError(msg, context={"duration_seconds": duration_seconds})
 
     async def _poll_authority(
         self,

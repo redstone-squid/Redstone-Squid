@@ -360,7 +360,11 @@ class PollComposer(Screen[None]):
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
         if draft.scope is PollScope.GUILD and (weights := poll_weights(draft.role_weights)) is not None:
             body.append(weights)
-        notes = [tr(t"poll-compose-final = You can't edit a poll after posting it.")]
+        notes = [
+            tr(
+                t"poll-compose-final = After posting, you can still correct the question and closing time, but not the choices."
+            )
+        ]
         if draft.scope is PollScope.NETWORK:
             notes.insert(0, tr(t"poll-compose-network = This also posts in every server's vote channel."))
         return (poll_card(draft.question, self._author_discord_id, *body), *map(ui.note, notes))

@@ -180,6 +180,7 @@ class VoteRepository(Protocol):
         retry_at: Instant | None = None,
         unreadable: Sequence[int] = (),
         deadline: Instant | None = None,
+        question: str | None = None,
         actor_id: int | None = None,
         reason: str = "",
         claim: bool = False,

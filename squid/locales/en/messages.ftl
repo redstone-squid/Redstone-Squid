@@ -4282,6 +4282,8 @@ personal-titles = Catalogue titles
 
 poll-account-switched = Your linked account changed. Run { $command } again.
 
+poll-cancel-question = Cancel this poll?
+
 poll-channel-permissions = I can't run this poll here until I have these permissions: { $missing }.
 
 poll-choice-emoji-inaccessible = I can't use { $shown } because I'm not in the server it comes from.
@@ -4298,7 +4300,7 @@ poll-choices-empty = One of the choices is empty. Check for an extra comma.
 
 poll-choices-quote = A choice has an unmatched " mark. Remove it, or put each choice on its own line.
 
-poll-close-consequence = This cannot be undone.
+poll-close-consequence = Its result is announced right away. This cannot be undone.
 
 poll-close-question = Close this poll early?
 
@@ -4336,7 +4338,7 @@ poll-command-where-name = where
 
 poll-compose-edit = Edit
 
-poll-compose-final = You can't edit a poll after posting it.
+poll-compose-final = After posting, you can still correct the question and closing time, but not the choices.
 
 poll-compose-multiple = Multiple choice
 
@@ -4373,6 +4375,26 @@ poll-form-results = Results
 poll-form-title = Your poll
 
 poll-form-where = Post in
+
+poll-manage-cancelled = Poll cancelled. It has no result.
+
+poll-manage-changed = Someone else changed this poll. Check it and try again.
+
+poll-manage-close = Close now
+
+poll-manage-duration = Close in
+
+poll-manage-duration-help = Like 30m, 2h15m or 2 days from now. Leave empty to keep the closing time.
+
+poll-manage-edit = Edit
+
+poll-manage-edit-title = Edit poll
+
+poll-manage-keep = Keep voting open
+
+poll-manage-question-help = The poll will say its question was edited. Choices can't change.
+
+poll-manage-title = Manage poll
 
 poll-posted = Posting your poll in { $channel }.
 
@@ -6566,6 +6588,8 @@ vote-card-poll-counting = Voting has ended. Counting the last votes…
 
 vote-card-poll-due = { $closed } Scheduled for { $due }.
 
+vote-card-poll-edited = Question edited { $when }
+
 vote-card-poll-ended = Closed { $ended }.
 
 vote-card-poll-how-pick = Press Vote to pick as many choices as you want.
@@ -6598,7 +6622,7 @@ vote-card-poll-tied = Poll closed. Tie between { $nominees }
 
 vote-card-poll-turnout = { $summary } in total.
 
-vote-card-poll-void = Staff cancelled this poll. It has no result.
+vote-card-poll-void = This poll was cancelled. It has no result.
 
 vote-card-poll-vote-count =
     { $count ->
@@ -6639,6 +6663,8 @@ vote-card-threshold-score = **Score { $net }** · passes at { $pass_score }, fai
 vote-card-yes = Yes
 
 vote-controls-discuss = Discuss
+
+vote-controls-manage-poll = Manage poll
 
 vote-controls-mine = My vote
 

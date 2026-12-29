@@ -7273,6 +7273,7 @@ export type VotePollSummary = {
     visibility: VoteVisibility;
     scope: PollScope;
     multiple_choice: boolean;
+    question_edited_at: string | null;
     deadline: string;
     voting_ended_at: string | null;
 };

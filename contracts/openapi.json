@@ -96532,6 +96532,17 @@
           "multiple_choice": {
             "type": "boolean"
           },
+          "question_edited_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deadline": {
             "type": "string",
             "format": "date-time"
@@ -96553,6 +96564,7 @@
           "deadline",
           "multiple_choice",
           "question",
+          "question_edited_at",
           "scope",
           "visibility",
           "voting_ended_at"

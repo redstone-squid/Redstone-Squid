@@ -56,10 +56,28 @@ async def test_polls_recheck_grants_and_queue_their_result_once_closed(
     assert refusal.rejection is VoteRejection.NOT_AUTHORIZED
     assert refusal.session is not None
     assert refusal.session.status is VoteStatus.OPEN
+    posted = refusal.session
+    assert (await service(actor=reviewer).cancel_poll(posted)).rejection is VoteRejection.NOT_AUTHORIZED
+
+    author = service(actor=replace(operator, capabilities=frozenset()))
+    edited = (await author.edit_poll(posted, question="Ready yet?", duration_seconds=7200)).session
+    assert edited is not None
+    assert posted.poll is not None
+    assert edited.poll is not None
+    assert edited.poll.question == "Ready yet?"
+    assert edited.poll.question_edited_at is not None
+    assert edited.poll.deadline > posted.poll.deadline
+    # The author last saw the old question.
+    assert (await author.cancel_poll(posted)).rejection is VoteRejection.CLOSED
+    unwanted = await author.get_session(await create(operator, PollScope.GUILD))
+    assert unwanted is not None
+    cancelled = (await author.cancel_poll(unwanted)).session
+    assert cancelled is not None
+    assert cancelled.status is VoteStatus.VOID
 
     result_jobs = select(DiscordSyncQueueItem.source_key).where(DiscordSyncQueueItem.resource_kind == "poll_result")
     async with sessions() as session:
         assert (await session.scalars(result_jobs)).all() == []
-    assert (await service(actor=replace(operator, capabilities=frozenset())).close(session_id)).just_closed
+    assert (await author.close(session_id)).just_closed
     async with sessions() as session:
         assert (await session.scalars(result_jobs)).all() == [str(session_id)]

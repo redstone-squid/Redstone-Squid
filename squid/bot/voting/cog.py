@@ -17,8 +17,6 @@ from squid.bot.ui import error_node, text_node
 from squid.bot.voting.controls import (
     choose_option,
     choose_options,
-    close_poll,
-    confirm_close_poll,
     my_vote,
     withdraw_vote,
 )
@@ -30,6 +28,7 @@ from squid.bot.voting.poll_composer import (
     PollComposer,
     PollDraft,
 )
+from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.bot.voting.reactions import VoteReactionHandler
@@ -260,10 +259,9 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         __name__,
         choose_option,
         choose_options,
-        close_poll,
-        confirm_close_poll,
         my_vote,
         withdraw_vote,
+        PollManageScreen.open,
         PollReviewScreen.open,
     )
 

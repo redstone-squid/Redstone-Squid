@@ -71,6 +71,8 @@ class VotePollSummary(BaseModel):
     """Whether the poll accepts ballots from one server or from every server."""
     multiple_choice: bool
     """Whether a ballot may select more than one option."""
+    question_edited_at: datetime | None
+    """When the question was last reworded after voting began."""
     deadline: datetime
     voting_ended_at: datetime | None
 
@@ -177,6 +179,7 @@ class VoteSessionDetail(BaseModel):
                     visibility=poll.visibility,
                     scope=poll.scope,
                     multiple_choice=poll.multiple_choice,
+                    question_edited_at=poll.question_edited_at.to_stdlib() if poll.question_edited_at else None,
                     deadline=poll.deadline.to_stdlib(),
                     voting_ended_at=None if poll.voting_ended_at is None else poll.voting_ended_at.to_stdlib(),
                 )

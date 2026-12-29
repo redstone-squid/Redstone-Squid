@@ -23,6 +23,7 @@ from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
+from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
@@ -222,6 +223,25 @@ def poll_review(*questions: str, may_settle: bool = True) -> PollReviewScreen:
     return PollReviewScreen(client, AsyncMock(return_value=actor), recount=AsyncMock())
 
 
+def poll_manage() -> PollManageScreen:
+    votes = AsyncMock(spec=VoteService)
+
+    async def change(snapshot: VoteSessionSnapshot, **changes: Any) -> CastVoteResult:
+        assert snapshot.poll is not None
+        poll = replace(snapshot.poll, question=changes["question"], question_edited_at=Instant.now())
+        if (seconds := changes["duration_seconds"]) is not None:
+            poll = replace(poll, deadline=Instant.now().add(seconds=seconds))
+        return CastVoteResult(replace(snapshot, poll=poll))
+
+    snapshot = poll_snapshot(question="Which door shuold we feature next?", guild_id=10, author_account_id=7)
+    votes.edit_poll.side_effect = change
+    votes.cancel_poll.return_value = CastVoteResult(replace(snapshot, status=VoteStatus.VOID))
+    votes.close.return_value = CastVoteResult(replace(snapshot, status=VoteStatus.CLOSED), just_closed=True)
+    client = FakeClient.serving(bot_application(votes=votes), refresh_posts=AsyncMock())
+    actor = UserActor(account_id=7, discord_user_id=70, guild_id=10)
+    return PollManageScreen(client, AsyncMock(return_value=actor), snapshot, recount=AsyncMock())
+
+
 type PreviewScreen = Screen[Any, Any, Any]
 
 
@@ -280,6 +300,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "Can only recount": lambda: poll_review("Which door should we feature next?", may_settle=False),
         "Nothing waiting": poll_review,
     },
+    "PollManageScreen": {"Author": poll_manage},
     "PollComposer": {"Member": poll_composer, "Network staff": lambda: poll_composer(allow_network=True)},
     "StarboardScreen": {
         "Staff": starboard_settings,

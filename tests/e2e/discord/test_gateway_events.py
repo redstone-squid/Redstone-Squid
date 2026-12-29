@@ -177,11 +177,12 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
             return CastVoteResult(session, just_closed=True)
 
         monkeypatch.setattr(votes, "close", close)
-        await voter.click(card, label="Close poll")
-        prompt = await author.click(card, label="Close poll")
+        await voter.click(card, label="Manage poll")
+        manage = await author.click(card, label="Manage poll")
+        assert manage.response is not None
+        await author.click(manage.response.message, label="Close now")
         assert session.is_open
-        assert prompt.response is not None
-        await author.click(prompt.response.message, label="Close poll")
+        await author.click(manage.response.message, label="Close poll")
         assert not session.is_open
 
 
