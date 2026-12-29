@@ -12,10 +12,20 @@ from whenever import Instant
 import squid_ui as ui
 from squid.bot.chrome import CHROME
 from squid.bot.ui import tr
-from squid.bot.voting.poll_display import poll_card, poll_choices, poll_deadline, poll_weights, voting_instructions
+from squid.bot.voting.poll_display import (
+    CARD_SHORTENED,
+    CARD_TOO_LONG,
+    CardFit,
+    poll_card,
+    poll_choices,
+    poll_deadline,
+    poll_weights,
+    voting_instructions,
+)
 from squid.core.voting.domain import (
     MAX_POLL_DURATION_SECONDS,
     MIN_POLL_DURATION_SECONDS,
+    GenericPoll,
     PollScope,
     RoleWeight,
     VoteAlias,
@@ -23,6 +33,9 @@ from squid.core.voting.domain import (
     VoteKind,
     VoteMenu,
     VoteOption,
+    VoteSessionResult,
+    VoteSessionSnapshot,
+    VoteStatus,
     VoteVisibility,
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
@@ -250,6 +263,8 @@ class PollComposer(Screen[None]):
     """The draft's choices with their emojis, or None while they need fixing."""
     duration_seconds: int | None = ui.state(None)
     problem: Text | None = ui.state(None)
+    shortened: bool = ui.state(False)
+    """Whether the card will have to cut the description short."""
     posted: bool = ui.state(False)
     discarded: bool = ui.state(False)
 
@@ -281,11 +296,45 @@ class PollComposer(Screen[None]):
         self.menu = None
         self.duration_seconds = None
         self.problem = None
+        self.shortened = False
         try:
             self.duration_seconds = parse_poll_duration(draft.duration)
-            self.menu = await self._resolve_options(parse_poll_choices(draft.choices))
+            menu = await self._resolve_options(parse_poll_choices(draft.choices))
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
+            return
+        fit = CardFit.of(self._drafted(draft, menu, self.duration_seconds))
+        self.shortened = fit is CardFit.SHORTENED
+        if fit is CardFit.TOO_LONG:
+            self.problem = CARD_TOO_LONG
+        else:
+            self.menu = menu
+
+    def _drafted(self, draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> VoteSessionSnapshot:
+        """The session this draft would create, for measuring its card."""
+        now = Instant.now()
+        local = draft.scope is PollScope.GUILD
+        return VoteSessionSnapshot(
+            id=0,
+            author_account_id=0,
+            kind=VoteKind.GENERIC,
+            status=VoteStatus.OPEN,
+            result=VoteSessionResult.PENDING,
+            thresholds=None,
+            votes={},
+            messages=(),
+            created_at=now,
+            menu=menu,
+            poll=GenericPoll(
+                draft.question,
+                draft.visibility,
+                now.add(seconds=duration_seconds),
+                self._guild_id,
+                role_weights=draft.role_weights if local else (),
+                multiple_choice=draft.multiple_choice,
+                description=draft.description,
+            ),
+        )
 
     async def post(self) -> None:
         """Publish the poll, or keep the draft open and say what is in the way."""
@@ -350,6 +399,7 @@ class PollComposer(Screen[None]):
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
+            *((ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),) if self.shortened else ()),
             *(self._preview() if started else ()),
             *((scope,) if started and self._allow_network else ()),
             # The control that moves the author forward leads the row.
@@ -397,10 +447,10 @@ class PollComposer(Screen[None]):
         )
 
     async def _scope_changed(self, event: ui.ChoiceEvent[Request]) -> None:
-        self.draft = replace(self.draft, scope=PollScope(event.selected[0]))
+        await self.revise(replace(self.draft, scope=PollScope(event.selected[0])))
 
     async def _multiple_changed(self, event: ui.ToggleEvent[Request]) -> None:
-        self.draft = replace(self.draft, multiple_choice=event.value)
+        await self.revise(replace(self.draft, multiple_choice=event.value))
 
     async def _weight_edited(self, event: ui.SubmitEvent[Request]) -> None:
         form = _RoleWeightForm.from_submission(event)
@@ -414,7 +464,7 @@ class PollComposer(Screen[None]):
                     tr(t"settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.")
                 )
                 return
-        self.draft = replace(self.draft, role_weights=weights)
+        await self.revise(replace(self.draft, role_weights=weights))
 
     async def _post(self, event: PressEvent) -> None:
         await self.post()

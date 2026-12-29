@@ -151,7 +151,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         scope: str = PollScope.GUILD,
         preview: bool = True,
     ) -> CommandResult:
-        """Open the composer to check a poll and post it, or post a complete one right away without a preview."""
+        """Open the composer to check a poll and post it, or post a complete one that fits right away without a preview."""
         guild = request.guild
         channel = request.channel
         if guild is None or not isinstance(channel, GuildMessageable):
@@ -227,7 +227,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             ),
         )
         await composer.revise(draft)
-        if composer.ready and not preview:
+        if composer.ready and not composer.shortened and not preview:
             await composer.post()
             if composer.posted:
                 return Response(composer.posted_notice(), audience="personal")

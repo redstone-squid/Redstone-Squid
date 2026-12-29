@@ -15,6 +15,7 @@ from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import (
     ANONYMOUS_REACTIONS,
+    name_voters,
     poll_card,
     poll_choices,
     poll_deadline,
@@ -249,15 +250,20 @@ def render_generic_poll(
     if poll.edited_at is not None:
         when = ui.timestamp(poll.edited_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
         edited = ui.note(tr(t"vote-card-poll-edited = Edited {when}"))
-    card = poll_card(
-        poll.question,
-        poll.description,
-        author,
-        edited,
-        *_poll_body(snapshot, discord_ids),
-        poll_weights(poll.role_weights),
-    )
-    return render_payload([card, *vote_controls(snapshot, poll_url)])
+
+    def card(voter_limit: int) -> ui.semantic.Section[ComponentsV2Target, Request]:
+        return poll_card(
+            poll.question,
+            poll.description,
+            author,
+            edited,
+            *_poll_body(snapshot, discord_ids, voter_limit),
+            poll_weights(poll.role_weights),
+            whole=voter_limit > 0,
+        )
+
+    shown = name_voters(card) if snapshot.names_voters and snapshot.selections else card(0)
+    return render_payload([shown, *vote_controls(snapshot, poll_url)])
 
 
 def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:
@@ -267,7 +273,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
     return render_payload(
         [
             ui.section(
-                ui.paragraph(_poll_outcome(snapshot)).truncate(),
+                ui.paragraph(_poll_outcome(snapshot)),
                 ui.note((poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)),
                 ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url, key="card")),
                 title=ui.heading(ui.plain(poll.question)),
@@ -277,7 +283,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
 
 
 def _poll_body(
-    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int], voter_limit: int
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
@@ -310,11 +316,11 @@ def _poll_body(
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices), *closing]
-            return [*poll_tally(snapshot, discord_ids), *closing]
+            return [*poll_tally(snapshot, discord_ids, voter_limit=voter_limit), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
-                ui.paragraph(_poll_outcome(snapshot)).truncate(),
-                *poll_tally(snapshot, discord_ids),
+                ui.paragraph(_poll_outcome(snapshot)),
+                *poll_tally(snapshot, discord_ids, voter_limit=voter_limit),
             ]
             if poll.voting_ended_at is not None:
                 ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
@@ -328,16 +334,19 @@ def _poll_body(
 
 
 def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
+    """Say who won, briefly enough that the card never has to search for a cut that fits."""
     weighted = snapshot.weighted_tallies()
     if not weighted:
         return tr(t"vote-card-poll-nobody = Poll closed. Nobody voted.")
     best = max(weighted.values())
     winners = [
-        ui.md(t"**{option.label or option.id}**")
+        ui.md(t"**{truncate_display_text(option.label or option.id, 100)}**")
         for option in snapshot.menu.options
         if weighted.get(option.id, 0) == best
     ]
-    if len(winners) > 1:
+    if (count := len(winners)) > 3:
+        return tr(t"vote-card-poll-tied-many = Poll closed. Tie between {count} choices")
+    if count > 1:
         nominees = Text.join(", ", winners)
         return tr(t"vote-card-poll-tied = Poll closed. Tie between {nominees}")
     winner = winners[0]

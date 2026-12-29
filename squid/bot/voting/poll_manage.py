@@ -1,6 +1,7 @@
 """Correct or end a poll after posting it."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
 import discord
@@ -12,7 +13,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, user_markdown_paragraph
 from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.poll_composer import DESCRIPTION_FIELD, POLL_DURATION
-from squid.bot.voting.poll_display import poll_deadline
+from squid.bot.voting.poll_display import CARD_SHORTENED, CARD_TOO_LONG, CardFit, poll_deadline
 from squid.core.actors import UserActor
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.services import FinalRecount
@@ -126,6 +127,7 @@ class PollManageScreen(Screen[None]):
                 question,
                 bool(poll.description) and user_markdown_paragraph(poll.description),
                 poll_deadline(poll.deadline),
+                CardFit.of(self.snapshot) is not CardFit.WHOLE and ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),
             ),
             interrupt=self.confirmation.pending,
             actions=(
@@ -136,12 +138,19 @@ class PollManageScreen(Screen[None]):
         )
 
     async def _edit(self, event: ui.SubmitEvent[Request]) -> None:
+        assert self.snapshot.poll is not None
+        question = cast(str, event.values["question"])
+        description = cast("str | None", event.values.get("description")) or ""
+        edited = replace(self.snapshot.poll, question=question, description=description)
+        if CardFit.of(replace(self.snapshot, poll=edited)) is CardFit.TOO_LONG:
+            await event.notice(CARD_TOO_LONG)
+            return
         await self._apply(
             event,
             await (await self._votes()).edit_poll(
                 self.snapshot,
-                question=cast(str, event.values["question"]),
-                description=cast("str | None", event.values.get("description")) or "",
+                question=question,
+                description=description,
                 duration_seconds=cast("int | None", event.values.get("duration")),
             ),
         )

@@ -4384,6 +4384,10 @@ poll-form-results = Results
 
 poll-form-title = Your poll
 
+poll-length-shortened = This poll is too long for one message, so its description will be cut short on the card. Shorten the question, description or choices to show it all.
+
+poll-length-too-long = This poll is too long to post in one message. Shorten the question, description or choices.
+
 poll-list-closes = Closes { $when }
 
 poll-list-empty = No open or recent polls. Start one with { $command }.
@@ -6638,6 +6642,8 @@ vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the po
 vote-card-poll-seen-named = Everyone can see who voted for what.
 
 vote-card-poll-tied = Poll closed. Tie between { $nominees }
+
+vote-card-poll-tied-many = Poll closed. Tie between { $count } choices
 
 vote-card-poll-turnout = { $summary } in total.
 
