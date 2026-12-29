@@ -121,7 +121,7 @@ def aside[RenderTargetT = RenderTarget, ContextT = object](
 def details[RenderTargetT = RenderTarget, ContextT = object](
     label: TextLike,
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str,
+    key: str = "",
     open: bool = False,
     on_change: CommandLike[OpenEvent[bool, ContextT]] | None = None,
     ref: Ref | None = None,
@@ -135,7 +135,7 @@ def details[RenderTargetT = RenderTarget, ContextT = object](
 
 def paginated[RenderTargetT = RenderTarget, ContextT = object](
     *children: ChildLike[RenderTargetT, ContextT],
-    key: str,
+    key: str = "",
     title: TextLike | None = None,
     header: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
     footer: Sequence[ChildLike[RenderTargetT, ContextT]] = (),
@@ -168,14 +168,11 @@ def paginated[RenderTargetT = RenderTarget, ContextT = object](
 def context[R, C](
     callback: Callable[[LayoutContext], DocumentLike[R, C]],
     *,
-    key: str,
+    key: str = "",
     initial: DocumentLike[R, C] = (),
     components: tuple[Boundary[R, C], ...] = (),
 ) -> Contextual[R, C]:
     """Build content from layout facts using a callback that runs without side effects."""
-    if not key:
-        message = "a contextual occurrence requires a nonempty key"
-        raise ValueError(message)
     document = Document.of(initial)
     if document.assets or document.key is not None:
         message = "context initial content cannot declare document assets or identity"

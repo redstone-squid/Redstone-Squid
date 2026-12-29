@@ -16,6 +16,7 @@ from typing import Any, Self, cast, override
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Wrapper
+from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import Alternatives, FidelityEffect, Omission, Shortening
 from squid_ui.authoring.semantic import (
     ActionRow,
@@ -592,7 +593,7 @@ _GENERATED_PLACEMENT = re.compile(r"(?:child-\d+(?:\.|$))+")
 
 def _authored(path: Iterable[str]) -> tuple[str, ...]:
     """Drop the keys the framework invented for unkeyed and structural nodes."""
-    keys = (_GENERATED_PLACEMENT.sub("", key) for key in path if not key.startswith("@"))
+    keys = (_GENERATED_PLACEMENT.sub("", key) for key in path if not is_automatic(key))
     return tuple(key for key in keys if key)
 
 

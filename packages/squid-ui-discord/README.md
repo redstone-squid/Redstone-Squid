@@ -35,10 +35,7 @@ class Counter(Screen):
     def render(self) -> ui.LayoutNode:
         return ui.section(
             ui.paragraph(str(self.count)),
-            ui.action_row(
-                ui.action("Add", self.add, key="add"),
-                key="counter-actions",
-            ),
+            ui.action_row(ui.action("Add", self.add)),
             title="Counter",
         )
 

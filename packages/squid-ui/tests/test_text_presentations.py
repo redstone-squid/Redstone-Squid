@@ -23,7 +23,7 @@ def test_combined_text_checks_each_shortening_separately() -> None:
     result = resolve_presentation_text(checked, ref("summary"), localization=NEUTRAL)
     assert isinstance(result, ResolvedText)
     assert "".join(tree.plain(node) for node in result.nodes) == "Six / Java"
-    assert result.fragments[0].source == ref("@0", "size")
+    assert result.fragments[0].source == ref("@stack-0", "size")
     assert (result.fragments[0].source_start, result.fragments[0].source_end) == (0, 3)
     assert result.fragments[0].removed_chars == 12
     assert result.fragments[2].removed_chars == 0

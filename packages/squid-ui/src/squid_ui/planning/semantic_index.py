@@ -12,6 +12,7 @@ from typing import Any, Literal, Protocol, cast
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
+from squid_ui.authoring.keys import kind
 from squid_ui.authoring.presentations import (
     Alternatives,
     AtomicNode,
@@ -282,6 +283,7 @@ def semantic_graph[RenderTargetT, ContextT](
 
     indexer = SemanticIndexer[RenderTargetT, ContextT](units, consume)
     add = indexer.add
+    unkeyed: Counter[tuple[SemanticRef | None, str]] = Counter()
 
     def visit(
         value: Renderable[Any, ContextT] | EmbeddedValue[ContextT],
@@ -290,7 +292,11 @@ def semantic_graph[RenderTargetT, ContextT](
         *,
         name: str | None = None,
     ) -> None:
-        key = name or _key(value) or f"@{index}"
+        key = name or _key(value)
+        if not key:
+            # Count elements of one kind, so that text added above a menu does not rename it.
+            unkeyed[parent, kind(value)] += 1
+            key = f"@{kind(value)}-{unkeyed[parent, kind(value)] - 1}"
         path = (*(() if parent is None else parent.keys), key)
         if isinstance(value, NativeValue):
             alternate = value.semantics.alternatives(value)

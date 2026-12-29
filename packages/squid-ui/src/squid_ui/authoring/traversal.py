@@ -89,7 +89,7 @@ def map_layout_children[RenderTargetT, ContextT = object](
 
 
 # Nodes whose key identifies interaction or remembered state, so two embedded copies must not share it.
-_SCOPED_KEYS = (
+SCOPED_KEYS = (
     Contextual,
     Details,
     Items,
@@ -106,7 +106,7 @@ _SCOPED_KEYS = (
     Download,
 )
 
-type _Control = Action | Link | Toggle | FormTrigger
+type Control = Action | Link | Toggle | FormTrigger
 
 
 def namespace_keys[RenderTargetT, ContextT = object](
@@ -118,8 +118,12 @@ def namespace_keys[RenderTargetT, ContextT = object](
     A `PreparedSlot` already carries its placement's keys and is left alone.
     """
 
-    def control(item: _Control) -> _Control:
-        return replace(item, key=f"{prefix}.{item.key}")
+    def scoped(key: str | None) -> str:
+        # A missing key is filled in later, from the scope around it.
+        return f"{prefix}.{key}" if key else ""
+
+    def control(item: Control) -> Control:
+        return replace(item, key=scoped(item.key))
 
     def rewrite(node: AnyLayoutNode, _path: str = "") -> tuple[AnyLayoutNode]:
         if isinstance(node, PreparedSlot):
@@ -128,12 +132,15 @@ def namespace_keys[RenderTargetT, ContextT = object](
             node = cast(AnyLayoutNode, node.semantics.namespace(node, prefix))
         match node:
             case ActionRow(controls=controls, key=key):
-                key = f"{prefix}.{key}" if key is not None else None
-                node = replace(node, key=key, controls=tuple(control(item) for item in controls))
+                node = replace(
+                    node,
+                    key=scoped(key),
+                    controls=tuple(control(item) for item in controls),
+                )
             case Actions(items=items, key=key):
-                node = replace(node, key=f"{prefix}.{key}", items=tuple(control(item) for item in items))
-            case _ if isinstance(node, _SCOPED_KEYS):
-                node = replace(node, key=f"{prefix}.{node.key}")
+                node = replace(node, key=scoped(key), items=tuple(control(item) for item in items))
+            case _ if isinstance(node, SCOPED_KEYS):
+                node = replace(node, key=scoped(node.key))
         return (map_layout_children(node, "$", rewrite),)
 
     # `rewrite` works over the erased union: it only rekeys, so the caller's target survives.

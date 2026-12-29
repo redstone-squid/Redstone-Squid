@@ -23,6 +23,7 @@ from squid_reactivity.transactions import read_only
 from squid_ui import chrome, nav
 from squid_ui._context import render_context
 from squid_ui._placements import ancestors, placement_depth
+from squid_ui.authoring.keys import fill_keys
 from squid_ui.authoring.semantic import (
     Boundary,
     ComponentPlacement,
@@ -122,7 +123,7 @@ def render_static_document[RenderTargetT: RenderTarget, ContextT](
         frame.writable = False
         inline = _InlineRender[RenderTargetT, ContextT]()
         nodes = inline.children(own, "$")
-        return Document(tuple(nodes), (*own.assets, *inline.assets), own.key)
+        return Document(fill_keys(nodes), (*own.assets, *inline.assets), own.key)
 
 
 class _Caught(Exception):
@@ -311,14 +312,14 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             own = _document(component.render(), path)
             frame.writable = False
             inline = _InlineRender[RenderTargetT, ContextT]()
-            nodes = inline.children(own, path)
+            nodes = fill_keys(inline.children(own, path))
         snapshot = _ComponentRender[RenderTargetT, ContextT](
             inline.needs_expansion,
             revision,
             path == "$",
             dict(inherited_context),
             local_context,
-            tuple(nodes),
+            nodes,
             (*own.assets, *inline.assets),
             own.key,
             observation,
@@ -444,7 +445,7 @@ class _TreeRender[RenderTargetT: RenderTarget, ContextT = object]:
             ):
                 frame.writable = False
                 inline = _InlineRender[RenderTargetT, ContextT]()
-                children = inline.children(fallback, path)
+                children = fill_keys(inline.children(fallback, path))
             snapshot.observation.sources.update(reads.sources)
             self.observed_addresses.extend(reads.addresses())
             self.observed_bindings.extend(bindings)

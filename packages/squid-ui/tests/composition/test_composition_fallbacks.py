@@ -59,7 +59,9 @@ def test_unselected_fallback_never_publishes_callbacks(target: Target[Any, Any, 
         ui.actions(ui.action("Primary", primary, key="action"), key="actions", overflow="menu"),
         ui.actions(ui.action("Alternate", replacement, key="action"), key="actions", overflow="menu"),
     )
-    options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "@0")): "fallback-1"})
+    options = CompositionOptions(
+        automatic=True, selections={OccurrenceId(("root", "@fallbackcontent-0")): "fallback-1"}
+    )
     session = PresentationState()
     full = plan(node, target=target, session=session)
     session.apply_updates(full.session_updates)

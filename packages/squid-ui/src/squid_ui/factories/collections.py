@@ -44,7 +44,7 @@ def item[RenderTargetT = RenderTarget, ContextT = object](
 
 def items[RenderTargetT = RenderTarget, ContextT = object](
     *entries: Conditional[Item[RenderTargetT, ContextT]],
-    key: str,
+    key: str = "",
     opened: str | None = None,
     on_change: CommandLike[OpenEvent[str | None, ContextT]] | None = None,
     display: ItemDisplay = ItemDisplay.AUTO,
@@ -90,7 +90,7 @@ def bullet(
 
 def bullets(
     *entries: Conditional[ListItem | TextLike | Template],
-    key: str,
+    key: str = "",
     ordered: bool = False,
     page_size: int | Unset | None = UNSET,
     group_size: int | None = None,
@@ -146,7 +146,7 @@ def table_row(*cells: TextLike, key: str = "", ref: Ref | None = None) -> TableR
 def table(
     columns: Columns,
     *rows: Conditional[TableRow],
-    key: str,
+    key: str = "",
     display: TableDisplay | Unset = UNSET,
     flexibility: Flexibility = Flexibility.NORMAL,
     ref: Ref | None = None,

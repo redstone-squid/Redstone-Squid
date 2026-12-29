@@ -41,7 +41,7 @@ def test_known_omission_cannot_claim_equivalence() -> None:
         check_alternative(group, compact)
     declared = replace(compact, fidelity=losses(omit("edition")))
     checked = check_alternative(group, declared)
-    assert checked.omitted == frozenset({ref("@0", "edition")})
+    assert checked.omitted == frozenset({ref("@stack-0", "edition")})
     with pytest.raises(LayoutInvariantError, match="omissions"):
         check_alternative(group, replace(compact, fidelity=losses(omit("width"))))
 

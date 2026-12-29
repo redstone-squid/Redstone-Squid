@@ -1081,9 +1081,6 @@ class Paginated[RenderTargetT = RenderTarget, ContextT = object](Container[Rende
     ref: Ref | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
-        if not self.key:
-            msg = "region key must not be empty"
-            raise ValueError(msg)
         if self.page_size is not None:
             validate_size(self.page_size, name="region page_size")
 

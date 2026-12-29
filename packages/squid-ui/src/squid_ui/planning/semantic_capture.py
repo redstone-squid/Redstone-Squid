@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
+from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choice, Choices, ComponentPlacement
 from squid_ui.content.text import NEUTRAL, Localization
@@ -38,7 +39,7 @@ class SemanticCapture:
         for i, reference in enumerate(self.references):
             unit = self._graph.units[reference]
             key = reference.keys[-1]
-            key = None if key.startswith("@") else key
+            key = None if is_automatic(key) else key
             parent = positions[unit.parent] if unit.parent is not None else None
             owner = "$"
             if parent is not None:

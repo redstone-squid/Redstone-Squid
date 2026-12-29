@@ -65,7 +65,7 @@ def form_trigger[ContextT](
     label: TextLike,
     spec: FormLike[ContextT],
     *,
-    key: str,
+    key: str = "",
     on_submit: CommandLike[SubmitEvent[ContextT]] | None = None,
     mode: ActionMode | None = None,
     tone: Tone | Role = Tone.NEUTRAL,
@@ -107,7 +107,7 @@ def action[ContextT = object](
     label: TextLike,
     destination: CommandLike[PressEvent[ContextT]],
     *,
-    key: str,
+    key: str = "",
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -126,7 +126,7 @@ def action(
     label: TextLike,
     destination: RouteRef,
     *,
-    key: str,
+    key: str = "",
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -140,7 +140,7 @@ def action[ContextT = object](
     label: TextLike,
     destination: CommandLike[PressEvent[ContextT]] | RouteRef,
     *,
-    key: str,
+    key: str = "",
     tone: Tone | Role = Tone.NEUTRAL,
     emphasis: Emphasis = Emphasis.NORMAL,
     available: bool = True,
@@ -220,7 +220,7 @@ def history_actions[ContextT = object](
 def toggle[ContextT = object](
     label: TextLike,
     *,
-    key: str,
+    key: str = "",
     on: bool = False,
     on_change: CommandLike[ToggleEvent[ContextT]],
     on_label: TextLike | None = None,
@@ -250,7 +250,7 @@ def toggle[ContextT = object](
 def download(
     source: FileInput,
     *,
-    key: str,
+    key: str = "",
     label: TextLike | None = None,
     filename: str | None = None,
     media_type: str | None = None,
@@ -275,7 +275,7 @@ def link(
     label: TextLike,
     url: str,
     *,
-    key: str,
+    key: str = "",
     emphasis: Emphasis = Emphasis.NORMAL,
     emoji: EmojiLike | None = None,
     ref: Ref | None = None,
@@ -308,7 +308,7 @@ def action_group[ContextT](
 
 def actions[ContextT](
     *entries: Conditional[Action[ContextT] | Link | Toggle[ContextT] | FormTrigger[ContextT]],
-    key: str,
+    key: str = "",
     overflow: Literal["wrap", "menu", "menu_first"] | ControlOverflow,
     flexibility: Flexibility = Flexibility.NORMAL,
     more: Iterable[
@@ -371,7 +371,7 @@ def choice_row(*entries: Conditional[Choice], label: TextLike | None = None) -> 
 
 def choices[ContextT = object](
     *entries: Conditional[Choice] | Conditional[ChoiceRow],
-    key: str,
+    key: str = "",
     selection: tuple[str, ...] | None = None,
     on_change: CommandLike[ChoiceEvent[ContextT]] | RouteRef,
     minimum: int = 1,
@@ -428,7 +428,7 @@ def entity_choice(
 
 def entity_picker[ContextT = object](
     *entries: Conditional[EntityChoice],
-    key: str,
+    key: str = "",
     entity_type: EntityType,
     selection: tuple[EntityRef, ...] = (),
     on_change: CommandLike[EntityEvent[ContextT]],
@@ -457,7 +457,7 @@ def entity_picker[ContextT = object](
 
 def rating[ContextT = object](
     *,
-    key: str,
+    key: str = "",
     maximum: int = 5,
     value: int | None = None,
     on_change: CommandLike[ScaleEvent[ContextT]],
@@ -502,7 +502,7 @@ def nav_option(label: TextLike, *, key: str, available: bool = True) -> NavOptio
 
 def navigation[ContextT = object](
     *entries: Conditional[NavOption],
-    key: str,
+    key: str = "",
     current: str | None = None,
     on_change: CommandLike[NavigateEvent[ContextT]] | None = None,
     display: NavigationDisplay = NavigationDisplay.AUTO,

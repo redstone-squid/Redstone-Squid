@@ -89,7 +89,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
     def paged(
         self,
         *,
-        key: str,
+        key: str = "",
         chars: int | None = None,
         min: int = 0,
         stretch: int = 0,
@@ -101,7 +101,7 @@ class Adaptable[RenderTargetT = RenderTarget, ContextT = object](Renderable[Rend
         footer: Callable[[LayoutContext], TextLike] | None = None,
         controls: NavFactory | None = None,
     ) -> Paged[RenderTargetT, ContextT] | Budgeted[RenderTargetT, ContextT]:
-        """Split this node into pages keyed by ``key``.
+        """Split this node into pages.
 
         Pages fill the space the message has left, or about ``chars`` characters each.
         ``min`` and ``stretch`` budget a ``chars`` page against its neighbours.
@@ -241,7 +241,7 @@ class KeepWithNext[RenderTargetT = RenderTarget, ContextT = object](
 class Paged[RenderTargetT = RenderTarget, ContextT = object](
     Wrapper[RenderTargetT, ContextT], Adaptable[RenderTargetT, ContextT]
 ):
-    """Paginate a keyed region's children, resolving `page` after measuring their sizes.
+    """Paginate a region's children, resolving `page` after measuring their sizes.
 
     Without ``chars``, a page takes whatever space the message has left.
     """
@@ -256,9 +256,6 @@ class Paged[RenderTargetT = RenderTarget, ContextT = object](
     controls: NavFactory | None = None
 
     def __post_init__(self) -> None:
-        if not self.key:
-            message = "paged region key must not be empty"
-            raise ValueError(message)
         if self.page_size is not None:
             validate_size(self.page_size, name="paged region page_size")
         if self.chars is not None and self.chars < 1:

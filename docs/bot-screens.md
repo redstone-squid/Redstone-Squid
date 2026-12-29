@@ -114,8 +114,8 @@ already see the result elsewhere. `request.respond` would leave the old prompt a
 `ui.action` takes either a method of the screen or an endpoint.
 
 ```python
-ui.action(tr(t"... = Refresh"), self._refresh, key="refresh")
-ui.action(tr(t"... = Edit"), edit_build.bind(build_id=12), key="edit")
+ui.action(tr(t"... = Refresh"), self._refresh)
+ui.action(tr(t"... = Edit"), edit_build.bind(build_id=12))
 ```
 
 Pass a method when the press changes this screen. It can use the screen's state, and stops working
@@ -197,7 +197,7 @@ point out a distinctive action, such as Download. Skip it on common actions like
   Offer `EditController.refresh_controls()` if a refresh fails. Show each value once.
 - Keep Previous and Next in place at either end of the list and hide both for
   a single page. When rows carry their own buttons, pass them to the browse
-  controls' `paginated(*rows, key=...)` so the row also shows the page position. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or
+  controls' `paginated(*rows)` so the row also shows the page position. Set `chronology=ui.sources.Chronology.NEWEST_FIRST` or
   `OLDEST_FIRST` only when the query sorts by time. The labels become Newer and Older.
 
 ## Keeping screens within Discord limits

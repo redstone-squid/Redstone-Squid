@@ -267,7 +267,7 @@ def control_key[RenderTargetT](
         source = next(iter(sources))
         unit = occurrence.graph.units[source]
         name = unit.control_name
-        if name is not None and not name.startswith(("@", "composition.")) and occurrence.graph.name_counts[name] == 1:
+        if name is not None and not name.startswith("composition.") and occurrence.graph.name_counts[name] == 1:
             return name
         if choice := unit.choice_handler:
             # Rows describe layout. Moving a choice keeps its owner and option key.

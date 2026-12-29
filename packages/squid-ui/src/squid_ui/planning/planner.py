@@ -9,6 +9,7 @@ from itertools import accumulate
 from typing import Any
 
 from squid_ui import scene
+from squid_ui.authoring.keys import fill_keys
 from squid_ui.authoring.semantic import Document, DocumentLike, Group
 from squid_ui.chrome import Chrome
 from squid_ui.chrome import default as default_chrome
@@ -150,7 +151,12 @@ def plan_request[RenderTargetT, AdapterT, BodyT: scene.Body](
         if exact is not None:
             return exact
     authored_kind = PreparationKind.of(rendered) if snapshot is not None else None
-    authored, uses = lower_rules(Document.of(rendered), request.localization)
+    source = Document.of(rendered)
+    # Components key their own content as they render. This covers content planned without one.
+    keyed = fill_keys(source.children)
+    if any(new is not old for new, old in zip(keyed, source.children, strict=True)):
+        source = replace(source, children=keyed)
+    authored, uses = lower_rules(source, request.localization)
     document, rules, options = prepare_request(authored, request)
     # A dialect can introduce or remove live nodes while preparing the document.
     kind = authored_kind if authored_kind is not None and document is rendered else PreparationKind.of(document)

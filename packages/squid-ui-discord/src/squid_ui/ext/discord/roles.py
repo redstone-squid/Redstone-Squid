@@ -448,7 +448,7 @@ class RolePanel(Component[DiscordTarget, Any]):
             # Setting a selection replaces per-role toggles with a different route and
             # cardinality. Declare that behavior change against each original button.
             changes = tuple(
-                change_interaction(ref("@content", "@0", f"@{index}"), attribute=attribute)
+                change_interaction(ref("@content", "@controlgroup-0", f"@routedbutton-{index}"), attribute=attribute)
                 for index in range(len(buttons))
                 for attribute in ("kind", "route_id", "disabled")
             )

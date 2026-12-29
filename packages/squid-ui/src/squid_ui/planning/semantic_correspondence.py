@@ -7,6 +7,7 @@ from typing import cast
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
+from squid_ui.authoring.keys import is_automatic
 from squid_ui.authoring.presentations import (
     Alternative,
     Alternatives,
@@ -83,7 +84,7 @@ def natural_matches[RenderTargetT, ContextT](
     matches = [
         item
         for item in source.leaves
-        if (item == target or (not target.keys[-1].startswith("@") and item.keys[-1] == target.keys[-1]))
+        if (item == target or (not is_automatic(target.keys[-1]) and item.keys[-1] == target.keys[-1]))
         and type(source.units[item].value) is type(presentation.units[target].value)
     ]
     return [target] if target in matches else matches

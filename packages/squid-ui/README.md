@@ -21,10 +21,7 @@ class Counter(ui.Component):
     def render(self) -> ui.LayoutNode:
         return ui.section(
             ui.paragraph(str(self.count)),
-            ui.action_row(
-                ui.action("Add", self.add, key="add"),
-                key="counter-actions",
-            ),
+            ui.action_row(ui.action("Add", self.add)),
             title="Counter",
         )
 
@@ -113,7 +110,7 @@ preserve the frontend context type.
 
 ```python
 def toolbar[ContextT](save: ui.CommandLike[ui.PressEvent[ContextT]]):
-    return ui.action_row(ui.action("Save draft", save, key="save"), key="draft")
+    return ui.action_row(ui.action("Save draft", save))
 
 
 def render(self):
@@ -183,6 +180,19 @@ with its own state.
 Keep dynamic children by an application key and update the collection in an action. The runtime
 mounts and unmounts children when the delivered tree changes. Reusing a cached render therefore
 preserves the same component identities and lifetimes as running it again.
+
+## When to pass a key
+
+Most elements need no `key`. The library names them by kind and order, as in the second menu of the
+first section, so a menu keeps its page and a pager its place when text is added above them. Pass a key when:
+
+- an element can move, or one of its kind can appear above it, and it must keep its page or open entry;
+- the element is a row that `event.reveal(ref, key)` or `ctx.plan[ref, key]` looks up;
+- it is a menu option or form field, where the key is the submitted value's name;
+- a control uses `NAVIGATION_MODE` or another mode that accepts presses made before a redraw. Rendering
+  one without a key raises `LayoutError`, because its place may since belong to another control.
+
+Use an ID from the data for a row's key, or one generated when the row is created.
 
 ## Loading, failures and slow loads
 

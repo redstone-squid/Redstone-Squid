@@ -5,6 +5,7 @@ from typing import Any, Protocol
 
 from squid_ui import scene
 from squid_ui._placements import ancestors
+from squid_ui.authoring.keys import fill_keys
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Boundary, Contextual, Document, DocumentLike, Group, LayoutNode, PreparedSlot
 from squid_ui.authoring.traversal import map_layout_children, namespace_keys
@@ -178,7 +179,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
             return (map_layout_children(node, path, substitute),)
 
         nodes = tuple(child for i, node in enumerate(document.children) for child in substitute(node, str(i)))
-        return namespace_keys(nodes, block.key or block._identity)
+        return namespace_keys(fill_keys(nodes), block.key or block._identity)
 
     def solve(
         self, planner: PlanAttempts[R, BodyT], options: CompositionOptions, scope: CertificateScope

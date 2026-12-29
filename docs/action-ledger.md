@@ -23,9 +23,8 @@ class Counter(ui.Component):
         return ui.section(
             ui.paragraph(str(self.count)),
             ui.actions(
-                ui.action("Add one", self.increment, key="add", record=self.history),
+                ui.action("Add one", self.increment, record=self.history),
                 *ui.history_actions(self.history),
-                key="controls",
                 overflow="menu",
             ),
         )
@@ -35,7 +34,7 @@ class Counter(ui.Component):
 nothing. A new entry clears redo and evicts the oldest entry above the limit.
 Buttons and form triggers use their caption as the edit label by default.
 To name a submission independently, use
-`ui.form_trigger("Edit", Rename(), key="edit", record=ui.Recording(self.history, "Rename"))`.
+`ui.form_trigger("Edit", Rename(), record=ui.Recording(self.history, "Rename"))`.
 A [command](../packages/squid-ui/README.md#passing-interactions-to-components)
 always needs an explicit edit label when recorded, as in
 `ui.command(self.rename, record=ui.Recording(self.history, "Rename"))`.

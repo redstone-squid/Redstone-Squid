@@ -151,7 +151,7 @@ def media_item(
 
 def media(
     *sources: Conditional[MediaItem | FileInput],
-    key: str,
+    key: str = "",
     filename: str | None = None,
     media_type: str | None = None,
     description: TextLike | None = None,
