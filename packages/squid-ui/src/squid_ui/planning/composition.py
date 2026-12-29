@@ -47,9 +47,14 @@ class OccurrenceId:
 
 
 class CertificateScope(StrEnum):
-    """Check the selected view or every reachable combination of region pages."""
+    """Which combinations of region pages have to fit.
+
+    `ONWARD` checks the selected view and those after it. The pages before it keep the ends
+    they were delivered with.
+    """
 
     VIEW = "view"
+    ONWARD = "onward"
     FAMILY = "family"
 
 
@@ -447,7 +452,7 @@ class PlanningContext:
     delivered_cuts: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     """Page ends on the delivered display by cursor key, so that a turned page starts where the last one ended.
 
-    Only a view certificate needs them. A family keeps its cuts for every page.
+    A family certificate does not need them, because its cuts hold on every page.
     """
     preserve_content: bool = False
     """Reject omissions and shortenings while still allowing other fidelity effects."""

@@ -104,7 +104,7 @@ class _FamilyView:
     def context(self) -> LayoutContext:
         return self.layout.snapshot.context(
             self.coordinates,
-            complete=self.layout.context.certificate_scope is CertificateScope.FAMILY,
+            complete=self.layout.context.certificate_scope is not CertificateScope.VIEW,
             consume=self.layout.context.work.consume,
         )
 
@@ -226,7 +226,7 @@ class FamilyLayout:
             authored=DocumentScope(_FamilyScope(view, "authored")),
             placed=DocumentScope(_FamilyScope(view, "placed")),
             visible=DocumentScope(_FamilyScope(view, "visible")),
-            regions=self.regions(coordinates, complete=self.context.certificate_scope is CertificateScope.FAMILY),
+            regions=self.regions(coordinates, complete=self.context.certificate_scope is not CertificateScope.VIEW),
             find=view.find,
             capabilities=self.context.capabilities,
             localization=self.context.localization,
@@ -281,7 +281,7 @@ class LayoutSnapshot:
         self._views: dict[frozenset[tuple[OccurrenceId, int]], _CapturedView] = {}
         current_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
         base_invocations: dict[str, tuple[OccurrenceId | None, bool]] = {}
-        if context.certificate_scope is CertificateScope.FAMILY:
+        if context.certificate_scope is not CertificateScope.VIEW:
             pending_scopes: list[tuple[CandidateComposition[R, P], OccurrenceId | None]] = [(family.root, None)]
             while pending_scopes:
                 part, containing = pending_scopes.pop()

@@ -42,6 +42,10 @@ class PlanAttempts[R, BodyT: scene.Body](Protocol):
         """Certify a family of pages, or only the demanded view when no family fits."""
         ...
 
+    def moves_pages(self, document: Document[R], result: PlanResult[BodyT]) -> bool:
+        """Whether the open page no longer starts where the delivered page before it ended."""
+        ...
+
 
 class ContextResolutionError(LayoutError):
     """A contextual attempt failed without publishing any candidate output."""
@@ -194,7 +198,7 @@ class ContextualResolution[R, BodyT: scene.Body]:
             try:
                 return self._solve(planner, options)
             except ContextResolutionError as error:
-                if self.certificate_scope is CertificateScope.FAMILY and error.reason in (
+                if self.certificate_scope is not CertificateScope.VIEW and error.reason in (
                     "oscillates",
                     "did not converge",
                 ):
@@ -273,12 +277,23 @@ class ContextualResolution[R, BodyT: scene.Body]:
                 self.working[identity] = nodes
                 if after != before:
                     changed.append(block.key or identity)
+            if (
+                self.view_dependent
+                and self.certificate_scope is CertificateScope.FAMILY
+                and planner.moves_pages(self._document(), result)
+            ):
+                # These page breaks assume that every page has this page's content. Start from where
+                # the page before it ended instead, so that no item is skipped or repeated.
+                self.certificate_scope = CertificateScope.ONWARD
+                seen.clear()
+                previous = None
+                continue
             signature = stable_fingerprint(
                 (self.working, self.certificate_scope, observations, result.report.regions),
                 consume=self.work.consume,
             )
             if not changed:
-                if unresolved_offscreen and self.certificate_scope is CertificateScope.FAMILY:
+                if unresolved_offscreen and self.certificate_scope is not CertificateScope.VIEW:
                     self.certificate_scope = CertificateScope.VIEW
                     seen.clear()
                     continue

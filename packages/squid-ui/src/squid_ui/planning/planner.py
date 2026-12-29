@@ -4,6 +4,7 @@ import logging
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import replace
+from functools import partial
 from itertools import accumulate
 from typing import Any
 
@@ -32,7 +33,7 @@ from squid_ui.planning.composition import (
     select_composition,
 )
 from squid_ui.planning.composition_input import prepare_composition
-from squid_ui.planning.composition_state import RetainedComposition
+from squid_ui.planning.composition_state import RetainedComposition, pages_fingerprint
 from squid_ui.planning.contextual import CONTEXT_PHASES, ContextualResolution
 from squid_ui.planning.errors import (
     CompositionInfeasibleError,
@@ -42,7 +43,6 @@ from squid_ui.planning.errors import (
 )
 from squid_ui.planning.identity import (
     PreparationKind,
-    stable_fingerprint,
 )
 from squid_ui.planning.pagination.navigation import NavFactory
 from squid_ui.planning.request import (
@@ -60,6 +60,7 @@ from squid_ui.planning.result import (
     PlanReport,
     PlanResult,
     PlanSeverity,
+    RegionReport,
     prepare_bindings,
 )
 from squid_ui.planning.rules import lower_rules
@@ -278,12 +279,23 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         options: CompositionOptions,
         *,
         contextual: bool,
+        delivered: Mapping[str, tuple[int, ...]] | None = None,
     ) -> None:
         self.document = document
         self.request = request
         self.rules = rules
         self.options = options
         self.contextual = contextual
+        self.delivered = delivered
+        """The page ends of the view this one follows, by cursor key, instead of the last delivered ones."""
+
+    def _follow(self, regions: tuple[RegionReport, ...], pages: Mapping[OccurrenceId, int]) -> PlanResult[BodyT]:
+        """Plan another page of a view whose page breaks may not hold on it."""
+        delivered = {region.key: region.page_ends for region in regions}
+        planner = _Planner(
+            self.document, self.request, self.rules, self.options, contextual=self.contextual, delivered=delivered
+        )
+        return planner.plan(pages)
 
     def plan(self, pages: Mapping[OccurrenceId, int] | None = None) -> PlanResult[BodyT]:
         """Plan the request, or the view at the given page coordinates."""
@@ -302,7 +314,7 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             result = self.attempt(self.document, options, self.request.certificate_scope, work)
         # Contextual output was resolved for this view; its pages cannot be presented without replanning.
         if self.contextual or (options.automatic and result.certificate is CertificateScope.VIEW):
-            return replace(result, _select_page=self.plan)
+            return replace(result, _select_page=partial(self._follow, result.report.regions))
         return result
 
     def attempt(
@@ -314,22 +326,24 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         *,
         phase: int | None = None,
     ) -> PlanResult[BodyT]:
-        """Certify the page family, or only the demanded view if no family fits.
+        """Certify the pages that `scope` covers, or only the demanded view if they cannot all fit.
 
         An unavoidable overflow rules out every view too. `phase` bounds each
         certification's share of the work.
         """
-        request = replace(
-            self.request, certificate_scope=scope, inspect_layout=self.request.inspect_layout or self.contextual
-        )
-        try:
-            with work.allowance(phase) if phase is not None else nullcontext():
-                return _plan_once(document, request, self.rules, options, work=work)
-        except (CompositionInfeasibleError, CompositionUnsupportedError) as error:
-            if scope is CertificateScope.VIEW or error.diagnostics.unavoidable_overflow:
-                raise
-        request = replace(request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
-        if cuts := _delivered_cuts(document, request):
+        cuts = self._delivered_cuts(document) if scope is not CertificateScope.FAMILY else {}
+        if scope is not CertificateScope.VIEW:
+            request = replace(
+                self.request, certificate_scope=scope, inspect_layout=self.request.inspect_layout or self.contextual
+            )
+            try:
+                with work.allowance(phase) if phase is not None else nullcontext():
+                    return _plan_once(document, request, self.rules, options, work=work, delivered_cuts=cuts)
+            except (CompositionInfeasibleError, CompositionUnsupportedError) as error:
+                if error.diagnostics.unavoidable_overflow:
+                    raise
+        request = replace(self.request, certificate_scope=CertificateScope.VIEW, inspect_layout=True)
+        if cuts := cuts or self._delivered_cuts(document):
             try:
                 with work.allowance(phase) if phase is not None else nullcontext():
                     return _plan_once(document, request, self.rules, options, work=work, delivered_cuts=cuts)
@@ -339,15 +353,26 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         with work.allowance(phase) if phase is not None else nullcontext():
             return _plan_once(document, request, self.rules, options, work=work)
 
+    def moves_pages(self, document: Document[RenderTargetT], result: PlanResult[BodyT]) -> bool:
+        """Whether the open page no longer starts where the delivered page before it ended."""
+        delivered = self._delivered_cuts(document)
+        return any(
+            ends[: region.page] != region.page_ends[: region.page]
+            for region in result.report.regions
+            # A different number of units means different content, which starts afresh.
+            if (ends := delivered.get(region.key, ())) and ends[-1] == region.page_ends[-1]
+        )
 
-def _delivered_cuts(document: Document[Any], request: PlanRequest[Any, Any, Any]) -> Mapping[str, tuple[int, ...]]:
-    """The delivered display's page ends by cursor key, if it shows this same document."""
-    layout = request.presentation.region_layout
-    if layout is None or not any(len(region.page_sizes) > 1 for region in layout.allocations):
-        return {}
-    if stable_fingerprint((document,), cache=request.fingerprints) not in layout.fingerprints:
-        return {}
-    return {region.key: tuple(accumulate(region.page_sizes)) for region in layout.allocations}
+    def _delivered_cuts(self, document: Document[RenderTargetT]) -> Mapping[str, tuple[int, ...]]:
+        """The delivered display's page ends by cursor key, if it shows this same document."""
+        if self.delivered is not None:
+            return self.delivered
+        layout = self.request.presentation.region_layout
+        if layout is None or not any(len(region.page_sizes) > 1 for region in layout.allocations):
+            return {}
+        if pages_fingerprint(document, self.request) not in layout.fingerprints:
+            return {}
+        return {region.key: tuple(accumulate(region.page_sizes)) for region in layout.allocations}
 
 
 def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, PreparationT](
@@ -439,7 +464,7 @@ def _plan_once[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
             report,
             metrics,
             graph,
-            stable_fingerprint((document,), cache=request.fingerprints) if allocation.regions else "",
+            pages_fingerprint(document, request) if allocation.regions else "",
         ).present(options=options)
     candidate = select_composition(
         SemanticOccurrence(OccurrenceId(("root",)), graph, root), rules, context, selections=selections

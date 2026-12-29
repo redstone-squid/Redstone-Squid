@@ -19,6 +19,7 @@ from squid_ui.planning.composition import (
     CandidateViolation,
     CapacityExceeded,
     CertificateScope,
+    ConstraintViolation,
     LocalCapacityExceeded,
     OccurrenceId,
     Placement,
@@ -137,31 +138,33 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             costs[axis] = costs.get(axis, 0) + used
         return tuple(found), ResourceCost(costs) if costs else EMPTY_COST
 
-    def _delivered_ends(self, node: FragmentTree[RenderTargetT, PayloadT]) -> tuple[int, ...]:
-        """The ends of the delivered pages before the one to show, which must still start where they stopped."""
-        contract = node.candidate.offer.region
+    def _keep_delivered(
+        self, node: FragmentTree[RenderTargetT, PayloadT]
+    ) -> FragmentTree[RenderTargetT, PayloadT] | None:
+        """Keep the ends of the delivered pages before the one to show, which must start where they stopped.
+
+        Returns None if this form of the content cannot end pages there.
+        """
+        offer = node.candidate.offer
+        contract = offer.region
         assert contract is not None
         key = contract.cursor_key or contract.key
-        identity = node.candidate.offer.occurrence.identity
-        ends = self.context.delivered_cuts.get(key, ())
-        # Another form of the same content can have other units.
-        if not ends or ends[-1] != len(node.units) or not set(ends) <= set(node.legal_ends):
-            return ()
+        delivered = self.context.delivered_cuts.get(key, ())
+        # Another form of the same content can have other units, whose ends mean something else.
+        if not delivered or delivered[-1] != len(node.units):
+            return node
         shown = CursorCoordinator(self.context.presentation, self.context.positions).grant(
-            MaterializedCursorRequest(key, len(ends), owner=contract.owner),
-            page=self.context.page_overrides.get(identity),
+            MaterializedCursorRequest(key, len(delivered), owner=contract.owner),
+            page=self.context.page_overrides.get(offer.occurrence.identity),
         )
-        return ends[: shown.page]
-
-    def _keep_delivered(self, node: FragmentTree[RenderTargetT, PayloadT]) -> FragmentTree[RenderTargetT, PayloadT]:
-        ends = self._delivered_ends(node)
+        ends = delivered[: shown.page]
         if not ends:
             return node
-        offer = node.candidate.offer
-        assert offer.region is not None
-        required = (*ends, *(end for end in offer.region.required_ends if end > ends[-1]))
-        region = replace(offer.region, required_ends=required)
-        return replace(node, candidate=replace(node.candidate, offer=replace(offer, region=region)))
+        if not set(ends) <= set(node.legal_ends):
+            return None
+        required = (*ends, *(end for end in contract.required_ends if end > ends[-1]))
+        region = replace(contract, required_ends=required)
+        return replace(node, candidate=replace(node.candidate, offer=replace(offer, region=region)), settled=ends)
 
     def expand(self, task: PartitionTask[RenderTargetT, PayloadT]) -> Iterator[PartitionTask[RenderTargetT, PayloadT]]:
         """Queue every partition that adds one more legal cut to one region."""
@@ -193,7 +196,9 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             if units is None and capacity is None:
                 continue
             self.context.work.consume(len(ends))
-            for start, end in zip((0, *ends[:-1]), ends, strict=True):
+            for start, end in pairwise((0, *ends)):
+                if node.settled and end <= node.settled[-1]:
+                    continue
                 if units is not None and end - start > units:
                     return OversizedPage(index, start, end, start + units, "page.units", end - start, units)
                 if weights is not None and capacity is not None:
@@ -233,7 +238,7 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
         boundaries = (0, *node.legal_ends)
         cuts = [0]
         for start, end in pairwise(boundaries):
-            if prefix[end] - prefix[start] > capacity:
+            if end not in node.settled and prefix[end] - prefix[start] > capacity:
                 return None
             if start in required or prefix[end] - prefix[cuts[-1]] > capacity:
                 cuts.append(start)
@@ -314,7 +319,14 @@ class PartitionExplorer[RenderTargetT, PayloadT]:
             for offer in selected.values()
         ):
             regions, minimum = self._inspect_tree(fragment_tree(candidate, self.context))
-            regions = tuple(self._keep_delivered(node) for node in regions)
+            kept: list[FragmentTree[RenderTargetT, PayloadT]] = []
+            for node in regions:
+                if (continued := self._keep_delivered(node)) is None:
+                    identity = node.candidate.offer.occurrence.identity
+                    self.violations.append(ConstraintViolation(identity, "cannot continue from the delivered pages"))
+                    return
+                kept.append(continued)
+            regions = tuple(kept)
         self.seen_regions.update(node.candidate.offer.occurrence.identity for node in regions)
         if self.fixed_cuts.keys() - {node.candidate.offer.occurrence.identity for node in regions}:
             return

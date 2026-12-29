@@ -7,7 +7,19 @@ from typing import Any
 
 from squid_ui import scene
 from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.semantic import Choices, Details, Document, Group, Items, List, Navigation, Paginated
+from squid_ui.authoring.semantic import (
+    Choices,
+    Contextual,
+    Details,
+    Document,
+    Group,
+    Items,
+    LayoutNode,
+    List,
+    Navigation,
+    Paginated,
+)
+from squid_ui.authoring.traversal import map_layout_children
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.layout import Known, RegionRef
@@ -35,6 +47,18 @@ from squid_ui.presentation_state import (
     RegionLayoutUpdate,
     RetainedCompositionUpdate,
 )
+
+
+def pages_fingerprint(document: Document[Any], request: PlanRequest[Any, Any, Any]) -> str:
+    """Identify what a document's pages divide, leaving out contextual content, which can differ between pages."""
+
+    def strip(node: LayoutNode[Any, Any], path: str) -> tuple[LayoutNode[Any, Any], ...]:
+        if isinstance(node, Contextual):
+            return (Group((), key=node.key),)
+        return (map_layout_children(node, path, strip),)
+
+    children = tuple(child for index, node in enumerate(document.children) for child in strip(node, str(index)))
+    return stable_fingerprint((replace(document, children=children, assets=()),), cache=request.fingerprints)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,7 +139,7 @@ class RetainedComposition[BodyT: scene.Body = Any, RenderTargetT = Any, AdapterT
                 if not match.rebind.issubset(map(id, controls.by_key.values())):
                     return None
                 allocation = allocation.rebind(controls, request)
-            fingerprint = stable_fingerprint((document,), cache=request.fingerprints) if allocation.regions else ""
+            fingerprint = pages_fingerprint(document, request) if allocation.regions else ""
             owner = self.prepare(document, request, options, allocation, self.report, self.metrics, graph, fingerprint)
         return owner.present(options.pages, request=request, options=options)
 

@@ -115,6 +115,10 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
         snapshot = layout.snapshot if layout is not None and self.context.inspect_layout else None
         for coordinates, visible in family.combinations(self.context, selected):
             self.context.work.consume()
+            if self.context.certificate_scope is CertificateScope.ONWARD and any(
+                page < len(regions[identity].settled) for identity, page in coordinates
+            ):
+                continue
             if family.regions:
                 assert layout is not None
                 try:
@@ -139,7 +143,7 @@ class FamilyCertifier[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, O
                 built = replace(
                     built,
                     layout=snapshot.context(
-                        dict(coordinates), complete=self.context.certificate_scope is CertificateScope.FAMILY
+                        dict(coordinates), complete=self.context.certificate_scope is not CertificateScope.VIEW
                     ),
                     choices=snapshot.choices,
                 )

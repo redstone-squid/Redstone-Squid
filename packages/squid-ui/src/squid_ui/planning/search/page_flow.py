@@ -53,8 +53,9 @@ class PageFlow[R, P]:
     def _fill(self, count: int, *, stop: bool) -> tuple[int, ...] | None:
         """Return the page ends, which exceed `count` when it is too few and `stop` is unset."""
         legal = self.node.legal_ends
-        cuts: list[int] = []
-        previous = start = first = 0
+        cuts = list(self.node.settled)
+        first = len(cuts)
+        previous = start = cuts[-1] if cuts else 0
         while start < self.size:
             if stop and len(cuts) == count:
                 return None
@@ -100,6 +101,7 @@ class PageFlow[R, P]:
         return not any(
             self._fits(start, legal[bisect_right(legal, end)], page, count)
             for page, (start, end) in enumerate(pairwise((0, *cuts[:count])))
+            if page >= len(self.node.settled)
         )
 
     def impossible(self) -> bool:
@@ -108,6 +110,8 @@ class PageFlow[R, P]:
         Call this after `pack` returns None. The first page must also hold everything before that
         content, and the last page everything after it. A false result proves nothing.
         """
+        if self.node.settled:
+            return False
         legal, index = self.node.legal_ends, self.stuck
         start, end = legal[index - 1] if index else 0, legal[index]
         return not any(
@@ -119,7 +123,8 @@ class PageFlow[R, P]:
 
     def pack(self) -> Packing | None:
         """Return the fullest-first cuts, or None when some unit does not fit on any page."""
-        count = 2
+        fewest = max(2, len(self.node.settled) + 1)
+        count = fewest
         failed = {1}
         while (cuts := self._fill(count, stop=False)) is None or len(cuts) != count:
             if cuts is None:
@@ -127,7 +132,7 @@ class PageFlow[R, P]:
             failed.add(count)
             count = len(cuts)
         try:
-            for fewer in range(2, count):
+            for fewer in range(fewest, count):
                 if fewer in failed or self._too_few(cuts, fewer):
                     continue
                 if (better := self._fill(fewer, stop=True)) is not None:

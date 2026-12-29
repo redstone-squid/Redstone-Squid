@@ -127,8 +127,9 @@ match from a query also works, and stays pinned to its capture.
 
 These answers cover the whole document, so they are the same on every page.
 `ctx.plan.page[key].shown` asks about the open page only. Content that depends on it can differ
-in height between pages. Beside the pager it asks about, that shifts the page breaks, so some
-items can appear on no page.
+in height between pages. Beside the pager it asks about, that changes how much each page holds, so
+a turned page is planned from where the delivered page before it ended. The page count can change
+as the reader moves, because later pages are first planned with the open page's content.
 
 Add content because something was shortened, not because everything fit: adding it can then
 shorten the thing it asked about, and planning fails with an error that names the callback.

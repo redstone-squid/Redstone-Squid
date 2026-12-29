@@ -219,8 +219,8 @@ class Plan:
     def page(self) -> PagePlan:
         """The same lookup for the page that is open.
 
-        Content that depends on this can differ in height between pages. Do not put it beside
-        the pager it asks about: the pages would no longer line up, which can hide items.
+        Content that depends on this can differ in height between pages, so how much each page
+        holds can too. A page still starts where the one before it ended.
         """
         return PagePlan(self._find)
 

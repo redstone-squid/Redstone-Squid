@@ -6,6 +6,7 @@ offers suppress all internal breaks. The selected presentation never changes
 when a fragment is materialized.
 """
 
+from bisect import bisect_right
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from itertools import accumulate, pairwise
@@ -33,6 +34,8 @@ class FragmentTree[RenderTargetT, PayloadT]:
     candidate: CandidateComposition[RenderTargetT, PayloadT]
     children: tuple[FragmentTree[RenderTargetT, PayloadT], ...]
     keep_with_next: bool = False
+    settled: tuple[int, ...] = ()
+    """Ends of the delivered pages before the one to show. They stay where they are."""
     slices: dict[tuple[int, int], CandidateComposition[RenderTargetT, PayloadT]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -63,7 +66,10 @@ class FragmentTree[RenderTargetT, PayloadT]:
         # Text has a unit for each character and only paged regions read them, so a search
         # that tries many candidates cannot afford to join them all up front.
         if not self._boundaries:
-            self._boundaries.append(self._measure())
+            units, ends = self._measure()
+            if self.settled:
+                ends = (*self.settled, *ends[bisect_right(ends, self.settled[-1]) :])
+            self._boundaries.append(_Boundaries(units, ends))
         return self._boundaries[0]
 
     def _measure(self) -> _Boundaries:

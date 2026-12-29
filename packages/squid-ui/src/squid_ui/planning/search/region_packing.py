@@ -10,6 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from functools import cache
+from itertools import pairwise
 from typing import Any
 
 from squid_ui.planning.allocation import PageFamily
@@ -76,6 +77,7 @@ class _Region:
         self.ends = node.legal_ends or (0,)
         # A page size needs no check here, because pages past it break a limit of their own.
         self.required = contract.required_ends
+        self.settled = node.settled
         self.max_units = contract.max_units
         self.min_fill = contract.min_fill
         self.widows = contract.widows
@@ -111,6 +113,10 @@ class _Region:
         Without a minimum fill, the fullest is the only one that matters: starting the next
         page earlier never helps.
         """
+        if page < len(self.settled):
+            if page < count - 1:
+                yield self.settled[page]
+            return
         first = bisect_right(self.ends, start) if self.size else 0
         limit = self.size
         if (boundary := bisect_right(self.required, start)) < len(self.required):
@@ -211,7 +217,9 @@ class _Region:
     def _used(self, cuts: Cuts) -> tuple[Cuts, Usage]:
         peak = self.packer.zero
         shown = 1 if self.packer.first_pages_only else len(cuts)
-        for page, (start, end) in enumerate(zip((0, *cuts[: shown - 1]), cuts[:shown], strict=True)):
+        for page, (start, end) in enumerate(pairwise((0, *cuts[:shown]))):
+            if page < len(self.settled):
+                continue
             measured, controls = self.page(start, end), self.controls(page, len(cuts))
             assert measured is not None
             assert controls is not None
@@ -420,7 +428,9 @@ class RegionPacker:
         needed = self.zero
         for region in self.regions:
             peak = self.zero
-            for start, end in zip((0, *region.ends[:-1]), region.ends, strict=True):
+            for start, end in pairwise((0, *region.ends)):
+                if end in region.settled:
+                    continue
                 if (measured := region.page(start, end)) is None:
                     raise NotSeparableError
                 peak = _peak(peak, measured[0])
