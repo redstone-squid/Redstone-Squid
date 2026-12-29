@@ -264,18 +264,20 @@ def render_delete_log(snapshot: VoteSessionSnapshot, target_content: str) -> sd.
 def render_generic_poll(
     snapshot: VoteSessionSnapshot,
     discord_ids: Mapping[Voter, int] = {},
+    poll_url: str | None = None,
 ) -> sd.messages.payload.MessagePayload:
     """Render a user-created poll, honouring its visibility setting.
 
     *discord_ids* maps the author and voters to the snowflakes to mention them by; anyone
     it omits, such as an account without a Discord identity, is not named. An open poll carries its
-    own close control; a closed one stays readable as a record.
+    own close control; a closed one stays readable as a record. *poll_url* links to the poll's
+    page on the website, if it has one.
     """
     poll = snapshot.poll
     assert poll is not None
     author = discord_ids.get(Voter.account(snapshot.author_account_id))
     card = poll_card(poll.question, author, *_poll_body(snapshot, discord_ids), poll_weights(poll.role_weights))
-    return render_payload([card, *vote_controls(snapshot)])
+    return render_payload([card, *vote_controls(snapshot, poll_url)])
 
 
 def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:

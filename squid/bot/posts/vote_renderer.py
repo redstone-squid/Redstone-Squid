@@ -214,13 +214,15 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         if not destinations:
             return ()
         discord_ids = await self._poll_discord_ids(snapshot)
+        site = self.bot.notification_site_url if snapshot.poll.scope is PollScope.NETWORK else None
+        poll_url = f"{site}/polls/{snapshot.id}" if site else None
         payloads: dict[Localization, MessagePayload] = {}
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
             localization = publication_localization(self.bot, guild_id, locale)
             if localization not in payloads:
                 with localization_scope(localization):
-                    payloads[localization] = render_generic_poll(snapshot, discord_ids)
+                    payloads[localization] = render_generic_poll(snapshot, discord_ids, poll_url)
             posts.append(
                 DesiredPost(
                     channel_id=channel_id, guild_id=guild_id, surface="vote_card", payload=payloads[localization]

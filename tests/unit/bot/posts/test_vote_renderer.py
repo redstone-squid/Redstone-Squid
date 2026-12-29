@@ -80,6 +80,7 @@ class Bot:
     guilds: list[Guild]
     channels: dict[int, discord.TextChannel]
     application: BotApplication
+    notification_site_url: str | None = None
 
     def __post_init__(self) -> None:
         serve(self, self.application)

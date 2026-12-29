@@ -57,13 +57,13 @@ CHOICE_VERBS = {
 """What approving and denying mean on each kind of threshold vote, as cards word them."""
 
 
-def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, ...]:
+def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) -> tuple[ui.semantic.Actions, ...]:
     """The control row a vote card ends with, or nothing when it has none.
 
     Anonymous cards remove each reaction once counted, so My vote is the only place a
     voter can see or withdraw their ballot. Visible polls keep reactions and skip it.
     """
-    controls = []
+    controls: list[ui.semantic.Action | ui.semantic.Link] = []
     if snapshot.is_open and snapshot.is_anonymous:
         controls.append(ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine"))
     target = snapshot.target
@@ -85,6 +85,8 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
                 key="close",
             )
         )
+    if poll_url is not None:
+        controls.append(ui.link(tr(t"vote-controls-website = Open on website"), poll_url, key="website"))
     if snapshot.status is VoteStatus.REVIEW:
         controls.append(
             ui.action(

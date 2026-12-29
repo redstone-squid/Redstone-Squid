@@ -3490,3 +3490,4 @@ poll-review-ended = { $ended }结束
 poll-review-reason = 原因
 vote-controls-review-poll = 审核投票
 vote-card-poll-paused = 投票已结束，但部分选票无法统计。需要管理人员审核结果。
+vote-controls-website = 在网站上打开

@@ -6756,6 +6756,8 @@ vote-controls-mine = My vote
 
 vote-controls-review-poll = Review poll
 
+vote-controls-website = Open on website
+
 vote-message-guild-mismatch = The message is not from this guild.
 
 vote-message-not-open = That message is not an open vote.
