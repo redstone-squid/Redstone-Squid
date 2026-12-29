@@ -44,7 +44,7 @@ def test_explicit_omission_reports_sources_and_removes_bindings(target: Target[A
         ).optional(),
         key="root",
     )
-    options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "root", "@1")): "omit"})
+    options = CompositionOptions(automatic=True, selections={OccurrenceId(("root", "root", "@wrapped:extra")): "omit"})
     result = plan(node, target=target, composition=options)
     assert "Required" in scene.Codec.dumps(result.scene)
     assert "Optional" not in scene.Codec.dumps(result.scene)

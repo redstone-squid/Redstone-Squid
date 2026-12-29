@@ -14,7 +14,7 @@ from squid_ui.presentation_state import CursorState, PresentationState
         ({"c": 3, "d": 0}, "c"),
         ({"b": 2, "d": 0}, "d"),
         ({"a": 0, "e": 1}, "e"),
-        ({"b": 0, "e": 1}, "b"),
+        ({"b": 0, "e": 1}, "e"),
         ({"a": 0}, "a"),
         ({"new": 0}, None),
         ({}, None),

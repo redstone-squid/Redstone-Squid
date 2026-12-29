@@ -186,8 +186,6 @@ def _key(value: object) -> str | None:
     if isinstance(value, NativeValue):
         return value.semantics.traits(value).key
     match value:
-        case adaptations.Unbreakable(node=sem.Cluster(key=str() as key)):
-            return f"@unbreakable:{key}"
         case (
             sem.Group()
             | sem.Cluster()
@@ -221,6 +219,9 @@ def _key(value: object) -> str | None:
             | AtomicNode()
         ):
             return value.key
+        case adaptations.Wrapper() if (key := _key(value.node)) is not None:
+            # A keyed row that moves stays the same row with or without a wrapper.
+            return f"@wrapped:{key}"
         case _:
             return None
 

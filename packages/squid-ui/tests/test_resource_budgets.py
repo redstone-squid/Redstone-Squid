@@ -6,7 +6,6 @@ from typing import Literal
 import pytest
 
 import squid_ui as ui
-from squid_ui.authoring.presentations import ref
 from squid_ui.content.assets import Asset
 from squid_ui.content.text import NEUTRAL, Localization
 from squid_ui.ext.discord import scene as discord_scene
@@ -46,7 +45,8 @@ def evaluate[BodyT, PreparationT, ResourceT](
     selections: Mapping[OccurrenceId, str] | None = None,
 ) -> Evaluation[ResourceT, PreparationT]:
     context = PlanningContext(WorkBudget(1000), localization=localization, strict=strict)
-    occurrence = SemanticOccurrence(OccurrenceId(("root",)), semantic_graph(node), ref("@0"))
+    graph = semantic_graph(node)
+    occurrence = SemanticOccurrence(OccurrenceId(("root",)), graph, next(iter(graph.units)))
     candidate = select_composition(occurrence, rules, context, selections=selections or {})
     assert isinstance(candidate, CandidateComposition)
     result = build_composition(candidate, rules, context)
@@ -88,7 +88,7 @@ def test_nested_budgets_check_each_scope_and_each_axis() -> None:
     assert set(result.violations) == {
         CapacityExceeded(OccurrenceId(("root",)), Axis.DISPLAY_TEXT, 7, 6),
         CapacityExceeded(OccurrenceId(("root",)), Axis.COMPONENTS, 2, 1),
-        CapacityExceeded(OccurrenceId(("root", "layout", "@0")), Axis.DISPLAY_TEXT, 3, 2),
+        CapacityExceeded(OccurrenceId(("root", "layout", "@wrapped:inner")), Axis.DISPLAY_TEXT, 3, 2),
     }
 
 
@@ -104,7 +104,9 @@ def test_shared_attachments_count_once_per_scope_even_after_a_sibling_uses_them(
     result = on_target(node, "v2")
     assert result.cost.get(Axis.ATTACHMENTS) == 1
     assert result.cost.get(Axis.COMPONENTS) == 6
-    assert result.violations == (CapacityExceeded(OccurrenceId(("root", "layout", "@1")), Axis.ATTACHMENTS, 1, 0),)
+    assert result.violations == (
+        CapacityExceeded(OccurrenceId(("root", "layout", "@wrapped:inside")), Axis.ATTACHMENTS, 1, 0),
+    )
 
 
 @pytest.mark.parametrize("target", ["html", "slack"])

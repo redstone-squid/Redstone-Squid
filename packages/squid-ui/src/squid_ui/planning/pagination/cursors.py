@@ -58,17 +58,14 @@ class MaterializedCursorRequest:
 
 
 def recover_anchor(anchor: str | None, previous: tuple[str, ...], available: Collection[str]) -> str | None:
-    """Follow an anchor or its nearest old neighbor, preferring the successor on ties."""
+    """Follow an anchor, or else what came after it, or else what came before."""
     if anchor in available:
         return anchor
     if anchor is None or anchor not in previous:
         return None
     center = previous.index(anchor)
-    for distance in range(1, max(center + 1, len(previous) - center)):
-        for index in (center + distance, center - distance):
-            if 0 <= index < len(previous) and previous[index] in available:
-                return previous[index]
-    return None
+    neighbors = (*previous[center + 1 :], *reversed(previous[:center]))
+    return next((neighbor for neighbor in neighbors if neighbor in available), None)
 
 
 @dataclass(slots=True)

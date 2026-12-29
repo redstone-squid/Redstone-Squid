@@ -32,7 +32,7 @@ def test_failed_explicit_choice_is_not_a_claim_of_unsolvability() -> None:
         key="table",
     )
     content = table.budget(limits={SlackAxis.BLOCKS: 1})
-    path = OccurrenceId(("root", "@0", "table"))
+    path = OccurrenceId(("root", "@wrapped:table", "table"))
     with pytest.raises(CompositionRejectedError) as caught:
         ui.planning.plan(content, target=SLACK, composition=CompositionOptions({path: "records"}))
     assert any(isinstance(violation, CapacityExceeded) for violation in caught.value.violations)
