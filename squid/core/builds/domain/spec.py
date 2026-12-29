@@ -110,7 +110,7 @@ class DoorSpec(EntranceSpec):
     `Trapdoor` is accepted as an orientation; `BuildSpec` turns it into a skydoor with the restriction.
     """
 
-    orientation: DoorTypeLiteral | None = None
+    orientation: DoorTypeLiteral = "Door"
     parameterization: DoorParameterization | None = None
     """How an expandable door expands."""
     tile: DoorMeasurements | None = None
@@ -284,7 +284,7 @@ class BuildSpec:
             else self.door.orientation
         )
 
-    def with_door_type(self, door_type: DoorTypeLiteral | None) -> Self:
+    def with_door_type(self, door_type: DoorTypeLiteral) -> Self:
         """Set a door's orientation, and add or remove the trapdoor restriction to match."""
         assert self.door is not None
         kept = {

@@ -943,7 +943,7 @@ class Door(Entrance, kw_only=True):
         comment="How an expandable or tileable door grows, with its example. Its own measurement columns are null.",
     )
     """Set for an expandable or tileable door, whose measurement columns are then empty."""
-    orientation: Mapped[DoorOrientationLiteral | None] = mapped_column(Text, default=None)
+    orientation: Mapped[DoorOrientationLiteral] = mapped_column(Text, default="Door", server_default="Door")
 
     @property
     def form(self) -> DoorForm:
@@ -989,7 +989,7 @@ class Door(Entrance, kw_only=True):
         details = spec.door
         assert details is not None
         # A spec turns the trapdoor type into a restriction before it gets here.
-        self.orientation = cast(DoorOrientationLiteral | None, details.orientation)
+        self.orientation = cast(DoorOrientationLiteral, details.orientation)
         kind = spec.door_kind
         if kind is DoorKind.FIXED:
             self.scaling = None

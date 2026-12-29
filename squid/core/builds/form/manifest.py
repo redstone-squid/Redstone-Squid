@@ -550,7 +550,6 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
         control=ControlKind.CHOICE,
         value_kind=ValueKind.STRING,
         required=True,
-        edit_rules=EditRules(required=False),
         options=(
             ChoiceOption("door", localize(tr(t"submissions-application-forms-door = Door"))),
             ChoiceOption("skydoor", localize(tr(t"submissions-application-forms-skydoor = Skydoor"))),

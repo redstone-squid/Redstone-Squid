@@ -48,7 +48,7 @@ class EntranceChanges(_Changes):
 class DoorChanges(EntranceChanges):
     """Changes to a door's opening, timings, orientation and expansion document."""
 
-    orientation: DoorTypeLiteral | None = None
+    orientation: DoorTypeLiteral = "Door"
     parameterization: DoorParameterization | None = None
     """How the door expands. A tileable door has none."""
     tile: DoorMeasurements | None = None

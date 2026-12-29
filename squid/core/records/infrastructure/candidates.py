@@ -69,7 +69,6 @@ class PostgresRecordCandidateRepository:
                     Door.scaling.is_not(None),
                     and_(Door.door_width.is_not(None), Door.door_height.is_not(None)),
                 ),
-                Door.orientation.is_not(None),
             )
             return await self._list_doors(session, statement)
         if kind is BuildKind.EXTENDER:
@@ -99,7 +98,7 @@ class PostgresRecordCandidateRepository:
         session = self._active_session()
         door = await session.scalar(
             select(Door)
-            .where(Door.id == build_id, _competes(Door), Door.orientation.is_not(None))
+            .where(Door.id == build_id, _competes(Door))
             .options(defer(Door.embedding), selectinload(Door.tags).options(*assignment_display_options()))
         )
         versions = (await self._version_ids((build_id,))).get(build_id, frozenset())
@@ -387,7 +386,6 @@ def door_candidate(
     opening. Returns None when the door has neither formulas nor an opening.
     """
     # Incomplete builds can be saved, but cannot establish a comparable door category.
-    assert door.orientation is not None
     form = door.form
     formulas = door.formulas
     match form:

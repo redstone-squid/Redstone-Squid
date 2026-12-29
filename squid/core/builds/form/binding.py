@@ -214,7 +214,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         server_command=text("command_to_get_to_build"),
     )
     if isinstance(spec.details, DoorSpec):
-        orientation = text("door_orientation")
+        orientation = text("door_orientation") or "door"
         # Without an answer, the restrictions decide which of the two applies.
         form = text("door_form")
         try:
@@ -222,7 +222,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         except KeyError, PydanticValidationError:
             expansion = None
         details = DoorSpec(
-            orientation=cast(DoorTypeLiteral, orientation.title()) if orientation is not None else None,
+            orientation=cast(DoorTypeLiteral, orientation.title()),
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
             parameterization=expansion if form in (None, DoorKind.EXPANDABLE) else None,
             tile=tile() if form in (None, DoorKind.TILEABLE) else None,

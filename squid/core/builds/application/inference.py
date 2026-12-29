@@ -248,7 +248,7 @@ class InferredBuild(BaseModel):
         """
         match self.category:
             case BuildCategory.DOOR:
-                orientation = self.door_orientation
+                orientation = self.door_orientation or "Normal"
                 return self._with_opening(
                     DoorSpec(
                         orientation="Door" if orientation == "Normal" else orientation,

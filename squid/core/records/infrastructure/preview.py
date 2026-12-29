@@ -291,8 +291,6 @@ def _candidate(
         missing.append("patterns")
     candidate: CandidateBuild | None = None
     if isinstance(build, Door):
-        if build.orientation is None:
-            missing.append("door_orientation")
         form = build.form
         # Formulas stand in for one size.
         if not (isinstance(form, ExpandableDoor) and form.formulas is not None):

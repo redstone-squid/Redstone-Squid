@@ -765,7 +765,7 @@ class PostgresBuildQueries:
             select(NotNullable(Door.orientation), is_trapdoor())
             .select_from(Door.__table__)
             .distinct()
-            .where(Door.orientation.is_not(None), Door.build_id.in_(candidates(replace(filters, door_orientations=()))))
+            .where(Door.build_id.in_(candidates(replace(filters, door_orientations=()))))
         ):
             door_types |= {orientation, "Trapdoor"} if trapdoor else {orientation}
         directions = set(
