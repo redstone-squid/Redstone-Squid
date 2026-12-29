@@ -6,7 +6,7 @@ from uuid import UUID
 import squid_ui as ui
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.catalogue.build_label import BUILD_CATEGORY_EMOJI
-from squid.bot.routes import AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.submission.ingestion import admit_candidates
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
@@ -16,8 +16,7 @@ from squid.core.errors import SquidError
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
 from squid_i18n import md_tr
-from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen
-from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -57,75 +56,59 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         self.opened = None
 
     @override
-    def render(self) -> list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]]:
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+    def render(self) -> AppContent:
+        current = next((item for item in self.candidates if item.id == self.selected), None)
+        return [
             ui.section(
                 ui.paragraph(self.notice or self._hint()),
                 title=ui.heading(tr(t"inference-candidates-heading = Inferred candidates")),
-            )
-        ]
-        recovery = [ui.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry)]
-        if self.awaiting_review:
-            recovery.append(ui.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review))
-        nodes.append(ui.actions(*recovery, overflow="menu"))
-        if not self.candidates:
-            return nodes
-        selected = self.selected
-        nodes.append(
-            ui.choices(
+            ),
+            ui.actions(
+                ui.action(tr(t"inference-candidates-retry = Retry retained inference"), self._retry),
+                self.awaiting_review
+                and ui.action(tr(t"inference-candidates-reviewed = Mark reviewed"), self._finish_review),
+                overflow="menu",
+            ),
+            bool(self.candidates)
+            and ui.choices(
                 *(
                     ui.choice(_candidate_label(index, item), key=item.id)
                     for index, item in enumerate(self.candidates, 1)
                 ),
                 ref=self.options,
-                selection=(selected,) if selected is not None else (),
+                selection=(self.selected,) if self.selected is not None else (),
                 on_change=self._select,
-            ).windowed(initial=selected)
-        )
-        current = next((item for item in self.candidates if item.id == self.selected), None)
-        details: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = []
-        if current is not None:
-            if current.spec.category is None:
-                details.append(
-                    ui.choices(
-                        *(
-                            ui.choice(item.value, key=item.value, emoji=BUILD_CATEGORY_EMOJI[item])
-                            for item in BuildCategory
-                        ),
-                        selection=(self.category,) if self.category else (),
-                        on_change=self._category,
+            ).windowed(initial=self.selected),
+            current is not None and self._details(current),
+            self.opened
+            and ui.cluster(
+                ui.paragraph(
+                    tr(t"inference-candidates-saved = Draft saved. Review its facts and supplied files there.")
+                ),
+                ui.action_row(
+                    ui.action(
+                        tr(t"inference-candidates-open-draft = Open draft"),
+                        DraftEditorScreen.open.bind(draft_id=UUID(self.opened)),
                     )
-                )
-            details.append(
-                ui.actions(
-                    ui.action(tr(t"inference-candidates-open = Open candidate draft"), self._open),
-                    overflow="menu",
-                )
-            )
+                ),
+            ).unbreakable(),
+        ]
 
-        def visible_details(
-            ctx: ui.LayoutContext,
-        ) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
-            if selected is None:
-                return ()
-            return tuple(details) if ctx.plan.page[self.options, selected].shown else ()
-
-        nodes.append(ui.context(visible_details))
-        if self.opened:
-            nodes.append(
-                ui.cluster(
-                    ui.paragraph(
-                        tr(t"inference-candidates-saved = Draft saved. Review its facts and supplied files there.")
-                    ),
-                    ui.action_row(
-                        ui.action(
-                            tr(t"inference-candidates-open-draft = Open draft"),
-                            DraftEditorScreen.open.bind(draft_id=UUID(self.opened)),
-                        )
-                    ),
-                ).unbreakable()
-            )
-        return nodes
+    def _details(self, candidate: InferenceCandidate) -> AppNode:
+        """Show the candidate's controls while the page of choices listing it is open."""
+        content: AppContent = (
+            candidate.spec.category is None
+            and ui.choices(
+                *(ui.choice(item.value, key=item.value, emoji=BUILD_CATEGORY_EMOJI[item]) for item in BuildCategory),
+                selection=(self.category,) if self.category else (),
+                on_change=self._category,
+            ),
+            ui.actions(
+                ui.action(tr(t"inference-candidates-open = Open candidate draft"), self._open),
+                overflow="menu",
+            ),
+        )
+        return ui.context(lambda ctx: content if ctx.plan.page[self.options, candidate.id].shown else ())
 
     def _hint(self) -> ui.TextLike:
         if not self.completed:
