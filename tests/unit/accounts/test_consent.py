@@ -8,14 +8,13 @@ def test_the_notice_names_everything_it_is_consent_to() -> None:
 
     assert "discord user id" in notice  # what is stored
     assert "minecraft uuid" in notice
-    assert "build credit" in notice  # what is claimed
-    assert "staff review requests" in notice  # and what is not taken from others
     assert "submitting a build publishes it" in notice  # what submitting does
     assert "public catalogue" in notice
     assert "licence" in notice  # deferred to the per-submission choice, but named
     assert "creator page is public" in notice  # what is published about you
-    assert "notifications are covered by this notice" in notice
+    assert "ai provider" in notice  # who else receives it
     assert "off by default" in notice
+    assert "delete your account" in notice
 
 
 def test_the_version_is_an_iso_date() -> None:
