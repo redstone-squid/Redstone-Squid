@@ -42,10 +42,10 @@ always needs an explicit edit label when recorded, as in
 
 `ui.history_actions` disables unavailable buttons by default. Pass
 `hide_unavailable=True` to omit them or `describe` to label the edit.
-The [build workbench](../squid/bot/showcase/workbench.py) passes
-`ui.HistoryControls(self.history, on_result=self._report)` to receive
-the result. See [composable undo and redo](plans/squid-ui-history.md)
-for custom toolbars and recording just the values an editor changes.
+Edit screens share [`history_actions`](../squid/bot/edit_history.py), which passes
+`ui.HistoryControls(stack, on_result=_report)` to receive the result. See
+[composable undo and redo](plans/squid-ui-history.md) for custom toolbars and
+recording just the values an editor changes.
 
 ## Understand a conflict
 

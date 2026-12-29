@@ -15,18 +15,25 @@ from fluent.syntax.visitor import Transformer
 from whenever import Instant
 
 import squid_ui as ui
-from squid.bot.showcase.catalogue import CataloguePreview
-from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom
+import squid_ui_widgets as widgets
+from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.record_display import RecordResults
+from squid.bot.routes import AppNode, AppRequest
+from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.models import Door
+from squid.core.catalogue.domain import FormalHeading
 from squid.core.i18n import localization_for
 from squid.core.permissions.domain.catalogue import VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
+from squid.core.records.domain.models import BuildKind
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.voting.application import VoteService
@@ -41,7 +48,8 @@ from squid.core.voting.domain import (
     VoteStatus,
 )
 from squid_i18n import Localization
-from squid_ui.ext.discord import Screen
+from squid_ui.ext.discord import ResponseSpec, Screen
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
@@ -109,11 +117,57 @@ class Counter(Screen):
         self.count += 1
 
 
-def reviewer_panel() -> ReviewerPanel:
-    room = ReviewRoom()
-    alice = Reviewer(1, "Alice")
-    room.seats = (alice, Reviewer(2, "Bob"))
-    return ReviewerPanel(room, alice, simulated=True)
+class CataloguePreview(Screen[None, Any, RedstoneSquid]):
+    """The record and build components that catalogue screens share."""
+
+    policy = ResponseSpec(audience="personal")
+
+    def __init__(self) -> None:
+        heading = FormalHeading("Smallest 2x2 Seamless Door", "Observerless")
+        holders = tuple(range(42, 72))
+        published = RecordResults(
+            heading, RecordCriterion.SMALLEST, holders, self._open_holder, build_kind=BuildKind.DOOR
+        )
+        search = RecordResults(
+            heading,
+            RecordCriterion.SMALLEST,
+            holders,
+            self._open_holder,
+            render_line=lambda line: (
+                ui.md(t"Smallest **2x2** Seamless Door") if line == heading.first_line else ui.plain(line)
+            ),
+            current_holder=holders[0],
+        )
+        build = Door(
+            id=holders[0],
+            submission_status=BuildStatus.APPROVED,
+            width=3,
+            height=4,
+            depth=2,
+            door_width=2,
+            door_height=2,
+            door_depth=1,
+            normal_opening_time=8,
+            component_restrictions=["Observerless"],
+            release_declaration=BuildCompatibility(
+                (EditionClaims("Java", (ReleaseClaim("from", "1.20.0"),)),)
+            ).to_json(),
+        )
+        self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
+            (
+                widgets.Tab("published", "Published record", published),
+                widgets.Tab("search", "Search result", search),
+                widgets.Tab[ComponentsV2Target, AppRequest]("build", "Build card", build_card(build)),
+            ),
+            key="catalogue-preview",
+        )
+
+    @override
+    def render(self) -> tuple[AppNode, ...]:
+        return (self.tabs,)
+
+    async def _open_holder(self, build_id: int, event: ui.PressEvent[AppRequest]) -> None:
+        await event.notice(f"Sample holder #{build_id}")
 
 
 def poll_composer(*, allow_network: bool = False) -> PollComposer:
@@ -235,7 +289,6 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
     "StarsScreen": {"One board": stars, "Two boards": lambda: stars(boards=2)},
     "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
-    "review": {"Alice": reviewer_panel},
     "counter": {"Zero": Counter},
 }
 

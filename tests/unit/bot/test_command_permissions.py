@@ -13,23 +13,11 @@ from squid.bot.diagnostics.cog import Diagnostics
 from squid.bot.feedback_cog import FeedbackCog
 from squid.bot.give_redstoner_cog import GiveRedstoner
 from squid.bot.settings.cog import SettingsCog
-from squid.bot.showcase.cog import LayoutShowcaseCog
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.submission.cog import BuildCommands
 from squid.bot.voting.cog import VoteCog
 
 type AnyCommand = Command[Any, ..., Any]
-
-UNGATED_COMMANDS = frozenset(
-    {
-        # Public: anyone may run these.
-        "layout",
-        "layout catalogue",
-        "layout workbench",
-        "layout review",
-    }
-)
-"""Explicit exceptions to the permission-node requirement for commands in PUBLIC_COGS."""
 
 PUBLIC_COGS = (
     BuildCommands,
@@ -39,7 +27,6 @@ PUBLIC_COGS = (
     VoteCog,
     VerifyCog,
     SettingsCog,
-    LayoutShowcaseCog,
     GiveRedstoner,
     StarboardCog,
     PermissionCog,
@@ -85,7 +72,7 @@ def _nodes(commands: Iterable[AnyCommand], qualified_name: str) -> set[str]:
 
 
 def test_every_privileged_command_declares_a_node() -> None:
-    """Commands without permission nodes require an explicit allowlist entry."""
+    """Every visible command in these cogs needs a permission node."""
     ungated: set[str] = set()
     for cog in PUBLIC_COGS:
         for command in _commands_of(cog):
@@ -95,7 +82,7 @@ def test_every_privileged_command_declares_a_node() -> None:
                 if not _nodes([entry], entry.qualified_name):
                     ungated.add(entry.qualified_name)
 
-    assert ungated == UNGATED_COMMANDS
+    assert ungated == set()
 
 
 def test_staff_groups_are_hidden_from_non_staff_pickers() -> None:

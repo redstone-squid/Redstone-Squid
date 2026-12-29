@@ -114,7 +114,7 @@ EXTENSIONS: tuple[Extension, ...] = (
 )
 """Extensions enabled in production."""
 
-DEVELOPMENT_EXTENSIONS = ("jishaku", "squid.bot.devtools_cog", "squid.bot.showcase.cog")
+DEVELOPMENT_EXTENSIONS = ("jishaku", "squid.bot.devtools_cog")
 """Additional extensions loaded only in development mode."""
 
 

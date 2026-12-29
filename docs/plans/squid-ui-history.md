@@ -103,8 +103,8 @@ Each direction exposes `label` and `available` and accepts an `ui.ActionEvent`.
 A menu can call `await controls.undo(event)` directly. Pass the same binding
 to `ui.history_actions(controls, hide_unavailable=True)` to use stock buttons.
 `on_result` receives an `ui.HistoryEvent` with the original interaction,
-`direction` and `result`. The [review panel](../../squid/bot/showcase/review.py)
-logs only applied changes.
+`direction` and `result`. The bot's [history actions](../../squid/bot/edit_history.py)
+explain stale and failed changes.
 
 A bound request checks the stack revision and eligibility under the history
 lock. It returns `STALE` if superseded or disabled. This protects the handler
