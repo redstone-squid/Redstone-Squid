@@ -9,6 +9,7 @@ import anyio
 
 from squid.core.accounts.application import AccountService
 from squid.core.actors import Actor
+from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.application import BuildCompatibilityService, BuildQueryService
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
@@ -57,7 +58,7 @@ class ReviewQueue(ABC):
     @property
     def history_path(self) -> str | None:
         match self.key:
-            case "attention" | "sizes":
+            case "attention" | "sizes" | "submissions":
                 return None
             case "builds":
                 return "/v1/vote-sessions?status=closed&sort=decided"
@@ -140,7 +141,7 @@ class ReviewHistory:
     async def page(
         self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, waiting: bool, item: int | None
     ) -> Page[ReviewRecord]:
-        if queue.key in {"attention", "builds", "corrections", "sizes"} or (waiting and queue.key != "cases"):
+        if queue.history_path is None or queue.key in {"builds", "corrections"} or (waiting and queue.key != "cases"):
             raise NotFoundError
         await self.permissions.require(self.actor, queue.read)
         viewer = private_build_submitter(self.actor)
@@ -152,6 +153,8 @@ class ReviewHistory:
 
 
 class QueueSources(Protocol):
+    @property
+    def viewer_queries(self) -> ViewerQueries: ...
     @property
     def build_moderation(self) -> BuildModeration: ...
     @property
@@ -263,6 +266,20 @@ class VersionResultQueue(ReviewQueue):
         return pending_results_page.with_items(items)
 
 
+class PendingSubmissionQueue(ReviewQueue):
+    @override
+    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
+        page = await sources.viewer_queries.pending_submissions(selector, page_size)
+        summaries = {
+            summary.id: summary
+            for summary in await sources.build_queries.get_summaries([row.build_id for row in page.items])
+        }
+        return page.with_items(
+            ReviewItem(str(row.id), "submission", str(row.id), row.kind, summaries.get(row.build_id))
+            for row in page.items
+        )
+
+
 class CaseQueue(ReviewQueue):
     """Case conversations whose author wrote or resubmitted last, so staff owe a reply."""
 
@@ -320,6 +337,7 @@ class DoorSizeQueue(ReviewQueue):
 REVIEW_QUEUES = (
     CatalogueIssues("issues", "/v1/review-queues/issues/items", BUILD_SUBMISSION_EDIT),
     BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
+    PendingSubmissionQueue("submissions", "/v1/review-queues/submissions/items", BUILD_SUBMISSION_VIEW_PENDING),
     CaseQueue("cases", "/v1/review-queues/cases/items", BUILD_SUBMISSION_DISCUSS),
     DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),

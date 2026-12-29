@@ -108,6 +108,19 @@ class PostgresViewerRepository:
     ) -> Page[SubmissionSummary]:
         session = self._active_session()
         where = BuildSubmission.submitter_account_id == account_id if account_id is not None else true()
+        if filters.without_open_vote:
+            # An edit has its own vote. A new build can have several rounds of review.
+            open_vote = (
+                select(BuildVoteSession.vote_session_id)
+                .join(VoteSession, VoteSession.id == BuildVoteSession.vote_session_id)
+                .where(
+                    VoteSession.status == VoteStatus.OPEN,
+                    BuildVoteSession.build_id == BuildSubmission.build_id,
+                    (BuildVoteSession.vote_session_id == BuildSubmission.edit_vote_id)
+                    | (BuildSubmission.edit_vote_id.is_(None) & BuildVoteSession.proposal_revision.is_(None)),
+                )
+            )
+            where = where & ~open_vote.exists()
         if filters.statuses:
             where = where & BuildSubmission.decision.in_(filters.statuses)
         query = (

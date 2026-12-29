@@ -24,6 +24,7 @@ from squid.core.submissions.application.reviews import (
     PortfolioBuild,
     SubmissionDetail,
     SubmissionListFilters,
+    SubmissionStatus,
     SubmissionSummary,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -109,6 +110,13 @@ class ViewerQueries:
     ) -> Page[SubmissionSummary]:
         async with self._uow_factory() as uow:
             return await uow.viewer.submissions(await self._reader(uow), selector, page_size, filters=filters)
+
+    async def pending_submissions(self, selector: PageSelector, page_size: int) -> Page[SubmissionSummary]:
+        """List submissions awaiting staff review outside the open vote queue."""
+        async with self._uow_factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_VIEW_PENDING, uow=uow)
+            filters = SubmissionListFilters((SubmissionStatus.PENDING,), without_open_vote=True)
+            return await uow.viewer.submissions(None, selector, page_size, filters=filters)
 
     async def submission(self, identifier: UUID, *, review_session_id: int | None = None) -> SubmissionDetail:
         async with self._uow_factory() as uow:

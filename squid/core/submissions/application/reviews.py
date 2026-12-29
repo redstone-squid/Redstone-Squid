@@ -151,6 +151,7 @@ class PortfolioBuild:
 @dataclass(frozen=True, slots=True)
 class SubmissionListFilters:
     statuses: tuple[SubmissionStatus, ...] = ()
+    without_open_vote: bool = False
 
 
 ALL_SUBMISSIONS = SubmissionListFilters()
