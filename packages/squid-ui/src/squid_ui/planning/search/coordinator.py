@@ -9,7 +9,7 @@ Opaque payloads and scalar resource envelopes never establish dominance.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import count
@@ -43,6 +43,7 @@ from squid_ui.planning.errors import (
     CompositionSearchExhaustedError,
     CompositionUnsupportedError,
 )
+from squid_ui.planning.search.descent import Descent
 from squid_ui.planning.search.offers import AssignmentTask, OfferExplorer, Pending
 from squid_ui.planning.search.page_flow import PageFlow
 from squid_ui.planning.search.partitions import PartitionExplorer, PartitionTask
@@ -55,6 +56,15 @@ class CompositionSearchResult[OutputT]:
     allocation: AllocationSnapshot[OutputT]
     diagnostics: SearchDiagnostics
     nondominated: tuple[AllocationQuality, ...]
+
+
+_PROOF_WORK = 50_000
+"""Work spent looking for something better than a good layout, about a tenth of a second."""
+
+
+def _given_up(choices: Iterable[tuple[object, int]]) -> tuple[tuple[int, int], ...]:
+    """Count the choices at each rank after the first, worst first."""
+    return tuple(sorted(Counter(rank for _, rank in choices if rank).items(), reverse=True))
 
 
 class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT, OutputT]:
@@ -119,8 +129,13 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
         self.initial_evaluations = self.context.work.target_evaluations
         self.exhausted = False
         self.unavoidable_overflow: tuple[CapacityExceeded, ...] = ()
-        self.preferred = False
-        """A layout with every first choice was certified, and no caller constraint can outrank that."""
+        self.proof_limit: int | None = None
+        """When to settle for the layout that `Descent` found instead of proving that none is better."""
+        self.preferred: tuple[tuple[int, int], ...] | None = None
+        """What a certified layout gives up although every choice in it is the best one allowed.
+
+        None until there is one, or when a caller's constraint could outrank it.
+        """
 
     def run(self) -> CompositionSearchResult[OutputT]:
         tried_flow = False
@@ -128,9 +143,12 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self._push(AssignmentTask(Pending((self.root,))))
             while self.queue:
                 self.context.work.consume()
+                if self.proof_limit is not None and self.context.work.spent > self.proof_limit:
+                    self.exhausted = True
+                    break
                 order, ranks, turns, _, _, task = heappop(self.queue)
-                if self.preferred and order == 1 and ranks:
-                    # Every task left also gives up some first choice, which outweighs losses, breaks and turns.
+                if self.preferred is not None and order == 1 and ranks > self.preferred:
+                    # Every task left gives up more, which outweighs losses, breaks and turns.
                     break
                 if isinstance(task, AssignmentTask):
                     advanced = self.offers.advance_forced(task)
@@ -173,6 +191,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
                     break
                 if rejection is not None and not tried_flow:
                     tried_flow = True
+                    if self._descend(task):
+                        self.proof_limit = self.context.work.spent + _PROOF_WORK
                     if self._solve_text_flow(task):
                         break
                     self._enqueue(self.offers.delivered_probe(task.choices))
@@ -199,6 +219,23 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.exhausted = True
         return self._result()
 
+    def _descend(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
+        """After a failed first fit, retain a good layout before spending work on finding the best one."""
+        if task.regions or self.selected or self.policy or self.partitions.fixed_cuts or self.offers.excluded:
+            return False
+
+        def fits(choices: tuple[tuple[RealizationOffer[RenderTargetT, PayloadT], int], ...]) -> bool:
+            self.generated += 1
+            partitions = tuple(self.partitions.seed(choices, (), repair=True))
+            return bool(partitions) and all(self._certify(partition)[0] is None for partition in partitions)
+
+        descent = Descent[RenderTargetT, PayloadT](self.root, fits, self.offers.discover, self.context)
+        try:
+            with self.context.work.allowance(self.context.work.remaining // 2):
+                return descent.run()
+        except LayoutSearchExhaustedError:
+            return self.frontier.has_result
+
     def _solve_text_flow(self, task: PartitionTask[RenderTargetT, PayloadT]) -> bool:
         """After a failed first fit, try merging independent choices within the remaining budget."""
         if (
@@ -213,7 +250,8 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             return False
         # Leave room for ordinary probes if a branch is opaque or the frontier grows too large.
         try:
-            with self.context.work.allowance(self.context.work.remaining // 2):
+            half = self.context.work.remaining // 2
+            with self.context.work.allowance(half if self.proof_limit is None else min(half, _PROOF_WORK)):
                 flow = TextFlow[RenderTargetT, PayloadT](self.rules, self.offers.discover, self.context)
                 solutions = flow.solve(self.root)
         except LayoutSearchExhaustedError:
@@ -345,8 +383,7 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             self.context.work.consume(1 + depth)
             if not self.partitions.mark_seen(task):
                 return
-            counts = Counter(rank for _, rank in task.choices if rank)
-            ranks = tuple(sorted(counts.items(), reverse=True))
+            ranks = _given_up(task.choices)
         self.generated += 1
         turns = sum(len(cuts) - 1 for cuts in task.cuts) if isinstance(task, PartitionTask) else 0
         probe = task.probe
@@ -381,7 +418,9 @@ class _CompositionSearch[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT
             return certificate, False
         satisfied = self.frontier.consider(family, task.choices, region_map, certificate)
         if not (self.selected or self.policy or self.partitions.fixed_cuts):
-            self.preferred |= not any(rank for _, rank in task.choices)
+            first = self.offers.first_ranks
+            if all(rank == first.get(offer.occurrence.identity, 0) for offer, rank in task.choices):
+                self.preferred = _given_up(task.choices)
         return None, satisfied
 
     def _result(self) -> CompositionSearchResult[OutputT]:

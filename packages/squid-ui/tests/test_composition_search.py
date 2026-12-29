@@ -4,6 +4,7 @@ from itertools import product
 import pytest
 
 import squid_ui as ui
+from squid_ui.authoring.adaptations import Importance
 from squid_ui.content.assets import Asset
 from squid_ui.ext.discord.limits import V2Limits
 from squid_ui.ext.discord.planning.composition.v2 import V2CompositionRules
@@ -292,3 +293,23 @@ def test_text_flow_matches_every_fixed_assignment(char_limit: int, component_lim
     assert actual.nondominated == tuple(result.nondominated[0] for result in frontier)
     assert actual.allocation.selection == frontier[0].allocation.selection
     assert actual.allocation.select().body == frontier[0].allocation.select().body
+
+
+def test_crowded_texts_share_the_space_that_more_important_text_leaves() -> None:
+    crowded = [ui.note("x" * 400, importance=Importance.LOW).truncate() for _ in range(8)]
+    important = ui.note("y" * 400, importance=Importance.HIGH).truncate()
+    limits = V2Limits(total_text=2000)
+    result = search_composition(
+        # A choice without an importance rules out the exact solver for independent text.
+        occurrence(ui.stack(*crowded, important, ui.fallback(ui.paragraph("full"), ui.paragraph("f")))),
+        V2CompositionRules[RenderTarget](limits),
+        PlanningContext(WorkBudget(1_000_000), strict=False, capacities=limits.capacities),
+        finalize=finish,
+    )
+    kept = [int(key.removeprefix("shorten-")) for _, key in result.allocation.selection if key.startswith("shorten-")]
+    assert len(kept) == len(crowded)
+    assert max(kept) - min(kept) <= 1
+    # Each shortened text ends in an ellipsis, and Discord writes a note as "-# text".
+    written = sum(kept) + len(kept) + 400 + len("-# ") * (len(crowded) + 1) + len("full")
+    assert written == limits.total_text
+    assert result.diagnostics.work_used < 200_000

@@ -87,6 +87,8 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
         self.suffix_minimums: dict[tuple[int, int], ResourceCost] = {}
         self.bound_rejections: set[CapacityExceeded] = set()
         self.choice_counts: dict[OccurrenceId, int] = {}
+        self.first_ranks: dict[OccurrenceId, int] = {}
+        """The rank of the best offer that is allowed at all, when that is not the first choice."""
         # Keep each occurrence alive while its identity keys a cached discovery.
         self.discoveries: dict[int, OfferDiscovery[RenderTargetT, PayloadT]] = {}
         self.discovery_owners: dict[int, SemanticOccurrence[RenderTargetT]] = {}
@@ -289,6 +291,9 @@ class OfferExplorer[RenderTargetT, PayloadT, ResourceT, BodyT, PreparationT]:
             eligible.append((offer, rank))
         self.choice_counts[occurrence.identity] = len(eligible)
         ordered = sorted(eligible, key=lambda entry: (entry[1], entry[0].key))
+        # With exclusions, what is allowed depends on the rest of the layout.
+        if ordered and ordered[0][1] and not self.excluded:
+            self.first_ranks[occurrence.identity] = ordered[0][1]
         if task.probe and ordered:
             if task.repair is not None:
                 preferred = task.repair.get(occurrence.identity)
