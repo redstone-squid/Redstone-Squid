@@ -190,6 +190,9 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/permission_role_patterns.sql
 \ir public/TABLES/permission_roles.sql
 \ir public/SEQUENCES/permission_roles_id_seq.sql
+\ir public/TABLES/poll_schedules.sql
+\ir public/SEQUENCES/poll_schedules_id_seq.sql
+\ir public/TABLES/poll_time_zones.sql
 \ir public/TABLES/profile_clear_audit.sql
 \ir public/TABLES/public_account_redirects.sql
 \ir public/TABLES/record_categories.sql
