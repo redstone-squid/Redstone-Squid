@@ -75,9 +75,10 @@ def test_staff_submission_delivery_uses_pending_review_command_not_public_link()
         payload={"build_id": 42},
     )
 
-    rendered = render_delivery(delivery, "https://example.test")
+    rendered = str(render_delivery(delivery, "https://example.test").layout.to_components())
 
-    assert rendered == ("Awaiting review: Build #42\n-# Manage with `/notifications`")
+    assert "Awaiting review: Build #42" in rendered
+    assert "https://example.test" not in rendered
 
 
 def test_delivery_keeps_the_event_build_label() -> None:

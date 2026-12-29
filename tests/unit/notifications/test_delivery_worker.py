@@ -16,11 +16,16 @@ import squid_ui.ext.discord as sd
 from squid.bot import notifications_cog as notification_module
 from squid.bot.app import RedstoneSquid
 from squid.bot.notifications_cog import NotificationCog
+from squid.bot.utils.web import MediaPreviewClient
 from squid.core.actors import ActingContext
+from squid.core.builds.application.services import BuildService
+from squid.core.builds.domain import BuildStatus
 from squid.core.notifications import NotificationService, PendingNotificationDelivery
 from squid.core.notifications.application import NotificationRepository
 from squid.core.notifications.domain import NotificationKind
 from squid.core.permissions.application.services import PermissionService
+from squid.core.settings.application.services import SettingsService
+from tests.support.build_editor import example_door
 from tests.support.database import TEST_WORKER
 from tests.support.delivery_uow import NotificationUnitOfWork
 from tests.support.discord import serve
@@ -97,14 +102,20 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
         serve(
             client,
             bot_application(
+                settings=mocker.Mock(spec=SettingsService, personal_locale=mocker.AsyncMock(return_value="zh-CN")),
+                builds=mocker.Mock(
+                    spec=BuildService,
+                    get=mocker.AsyncMock(return_value=replace(example_door(), submission_status=BuildStatus.APPROVED)),
+                ),
                 notifications=NotificationService(
                     permissions=AsyncMock(spec=PermissionService),
                     uow_factory=lambda: NotificationUnitOfWork(cast(NotificationRepository, repository)),
                     actor=TEST_WORKER.effective,
-                )
+                ),
             ),
         )
         mocker.patch.object(client, "notification_site_url", "https://example.test", create=True)
+        mocker.patch.object(client, "media_previews", MediaPreviewClient(), create=True)
         mocker.patch.object(client, "tree", sd.CommandTree(client), create=True)
         try:
             yield DeliveryWorker(NotificationCog(cast(RedstoneSquid, client)), repository, dm.send)
@@ -121,11 +132,10 @@ async def test_delivery_disables_mentions_and_completes_the_claim_once(worker: D
     assert worker.send.await_args.args == ()
     view = worker.send.await_args.kwargs["view"]
     assert isinstance(view, discord.ui.LayoutView)
-    text = view.children[0]
-    assert isinstance(text, discord.ui.TextDisplay)
-    assert text.content == (
-        "Approved: Build #42\n-# [View on the website](https://example.test/builds/42) · Manage with `/notifications`"
-    )
+    card = str(view.to_components())
+    assert "作品 #42" in card
+    assert "https://example.com/build.png" in card
+    assert "https://example.test/builds/42" in card
     assert worker.send.await_args.kwargs["allowed_mentions"].to_dict() == {"parse": []}
     assert worker.send.await_args.kwargs["nonce"] == "1229782938247303441"
     assert worker.repository.status == "completed"
@@ -238,11 +248,11 @@ async def test_shutdown_does_not_count_as_delivery_failure(worker: DeliveryWorke
 @pytest.mark.parametrize(
     ("kind", "payload", "label", "route"),
     [
-        (NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42}, "Open build", "ui:/builds/42"),
+        (NotificationKind.STAFF_BUILD_SUBMITTED, {"build_id": 42}, "打开作品", "ui:/builds/42"),
         (
             NotificationKind.DRAFT_SHARED,
             {"draft_id": "44444444-4444-4444-8444-444444444444"},
-            "Open draft",
+            "打开草稿",
             "ui:/drafts/44444444-4444-4444-8444-444444444444",
         ),
     ],
@@ -255,11 +265,6 @@ async def test_delivery_opens_its_subject_directly(
     assert worker.send.await_args is not None
     view = worker.send.await_args.kwargs["view"]
     assert isinstance(view, discord.ui.LayoutView)
-    text = view.children[0]
-    assert isinstance(text, discord.ui.TextDisplay)
-    assert text.content == notification_module.render_delivery(
-        worker.repository.delivery, worker.cog.bot.notification_site_url
-    )
     row = view.children[1]
     assert isinstance(row, discord.ui.ActionRow)
     button = row.children[0]

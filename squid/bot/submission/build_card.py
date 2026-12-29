@@ -152,6 +152,14 @@ async def render_build_card(
             summary = await schematic_summaries.summary_for(build.id)
         except Exception:
             logger.warning("Could not read schematic measurements for build %s", build.id, exc_info=True)
+    thumbnail, media = await resolve_build_media(build, media_previews, published_media)
+    return build_card(build, thumbnail=thumbnail, media=media, schematic=summary, web_url=web_url)
+
+
+async def resolve_build_media(
+    build: Build, media_previews: MediaPreviewClient, published_media: PublishedBuildMedia | None
+) -> tuple[str | None, list[str]]:
+    """Return a build's thumbnail and its remaining images and videos, preferring the retained copies."""
     mirrored_sources: set[str] = set()
     attached_images: list[str] = []
     attached_videos: list[str] = []
@@ -160,8 +168,7 @@ async def render_build_card(
         attached_images = [item.url for item in items if item.kind == "image"]
         attached_videos = [item.url for item in items if item.kind == "video"]
         mirrored_sources = {item.source_url for item in items if item.source_url}
-    thumbnail, media = await _get_media_urls(build, media_previews, attached_images, attached_videos, mirrored_sources)
-    return build_card(build, thumbnail=thumbnail, media=media, schematic=summary, web_url=web_url)
+    return await _get_media_urls(build, media_previews, attached_images, attached_videos, mirrored_sources)
 
 
 class BuildCard(ui.Component[ComponentsV2Target, Request]):

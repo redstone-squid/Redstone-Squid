@@ -103,7 +103,12 @@ def _performance_text(point: PublishedPerformance) -> Text:
 
 
 def notification_details(message: NotificationMessage) -> Text:
-    """Add what a reader needs before deciding to open the notification.
+    """Say what happened and what a reader needs before deciding to open the notification."""
+    return Text.join("\n", notification_lines(message))
+
+
+def notification_lines(message: NotificationMessage) -> list[Text]:
+    """Say what happened on the first line, then add its details.
 
     A case entry adds its reasons and the start of its message, quoted. Several records are
     listed one per line, and gained ones add their holder's given name and frontier points.
@@ -145,4 +150,4 @@ def notification_details(message: NotificationMessage) -> Text:
             lines.append(tr(t"notifications-more-points = …and {extra} more frontier points."))
     if len(message.records) > _RECORDS_SHOWN:
         lines.append(Text("…"))
-    return Text.join("\n", lines)
+    return lines

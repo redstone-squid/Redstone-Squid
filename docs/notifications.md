@@ -66,3 +66,6 @@ access to already materialized staff alerts. Configured owner IDs remain staff r
 Inbox notifications are retained for 90 days by default; the runtime setting `notification_retention_days` controls
 the window. Their source events are kept, because materialization reads earlier events, for example to notify
 followers only on a build's first confirmation. `SQUID_NOTIFICATION_PUBLIC_SITE_URL` controls links in DMs.
+
+DMs use the language chosen in personal settings, or English when it follows Discord, which doesn't tell the bot a
+recipient's language outside an interaction. Only approved builds show an image.

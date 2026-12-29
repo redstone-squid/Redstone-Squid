@@ -6,26 +6,30 @@ from typing import TYPE_CHECKING, Any, Self, override
 import anyio
 import discord
 
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.i18n import to_locale_str
-from squid.bot.notification_text import notification_details
+from squid.bot.notification_text import notification_lines
 from squid.bot.notifications_view import notification_action
 from squid.bot.settings.personal import PersonalSettings
-from squid.core.actors import ActingContext
+from squid.bot.submission.build_card import resolve_build_media
+from squid.bot.ui import render_payload
+from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.domain import BuildStatus
 from squid.core.i18n import DEFAULT_LOCALE, localization_for, tr
 from squid.core.notifications import PendingNotificationDelivery
 from squid.core.notifications.domain import NotificationKind
 from squid.core.worker_context import worker_execution
 from squid.runtime import JobHandle
-from squid_i18n import Text, discord_text
-from squid_ui.content.text import localization_scope
+from squid_i18n import Localization, Text, localization_scope
 from squid_ui.ext.discord import Cog, Request
-from squid_ui.routing import RouteRef
+from squid_ui.ext.discord.messages.payload import MessagePayload
 
 logger = logging.getLogger(__name__)
 
 DELIVERY_BATCH_SIZE = 20
 DELIVERY_TIMEOUT_SECONDS = 30
+THUMBNAIL_TIMEOUT_SECONDS = 5
 
 
 if TYPE_CHECKING:
@@ -80,29 +84,15 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                 try:
                     with anyio.fail_after(DELIVERY_TIMEOUT_SECONDS):
                         dm = await self.bot.create_dm(discord.Object(delivery.discord_id))
-                        action = notification_action(delivery.message)
-                        content = render_delivery(delivery, self.bot.notification_site_url, commands=self.bot.tree)
+                        payload = render_delivery(
+                            delivery,
+                            self.bot.notification_site_url,
+                            localization=await self._recipient_localization(delivery),
+                            commands=self.bot.tree,
+                            thumbnail=await self._thumbnail(context, delivery),
+                        )
                         nonce = str(delivery.nonce.int & ((1 << 63) - 1))
-                        if action is None:
-                            await dm.send(content, allowed_mentions=discord.AllowedMentions.none(), nonce=nonce)
-                        else:
-                            # A direct message outlives any screen, so its button always goes to a route.
-                            assert isinstance(action.destination, RouteRef)
-                            view = discord.ui.LayoutView(timeout=None)
-                            view.add_item(discord.ui.TextDisplay(content))
-                            view.add_item(
-                                discord.ui.ActionRow(
-                                    discord.ui.Button(
-                                        label=Text(action.label).document(localization_for(DEFAULT_LOCALE)).plain(),
-                                        custom_id=action.destination.route_id,
-                                    )
-                                )
-                            )
-                            await dm.send(
-                                view=view,
-                                allowed_mentions=discord.AllowedMentions.none(),
-                                nonce=nonce,
-                            )
+                        await sd.delivery.send_to(dm, nonce=nonce)(payload)
                 except discord.Forbidden as error:
                     await self.bot.open(attempt).notifications.suspend_dm(delivery, error)
                 except Exception as error:
@@ -117,36 +107,78 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                 else:
                     await self.bot.open(attempt).notifications.complete_delivery(delivery)
 
+    async def _recipient_localization(self, delivery: PendingNotificationDelivery) -> Localization:
+        """Use the language chosen in personal settings. Discord doesn't say which one the recipient's client uses."""
+        recipient = ActingContext.direct(UserActor(discord_user_id=delivery.discord_id))
+        return localization_for(await self.bot.open(recipient).settings.personal_locale())
+
+    async def _thumbnail(self, context: ActingContext, delivery: PendingNotificationDelivery) -> str | None:
+        """Find an image of an approved build, or give up so the message still goes out."""
+        build = delivery.message.build
+        if build is None:
+            return None
+        application = self.bot.open(context)
+        try:
+            with anyio.fail_after(THUMBNAIL_TIMEOUT_SECONDS):
+                current = await application.builds.get(build.id)
+                if current is None or current.submission_status is not BuildStatus.APPROVED:
+                    return None
+                thumbnail, _ = await resolve_build_media(
+                    current, self.bot.media_previews, application.published_build_media
+                )
+                return thumbnail
+        except Exception:
+            logger.warning("Could not find an image of build %s for a notification", build.id, exc_info=True)
+            return None
+
+
+_TONES = {
+    NotificationKind.BUILD_CONFIRMED: ui.Tone.SUCCESS,
+    NotificationKind.BUILD_DENIED: ui.Tone.DANGER,
+    NotificationKind.RECORD_GAINED: ui.Tone.SUCCESS,
+}
+
 
 def render_delivery(
     delivery: PendingNotificationDelivery,
     site_url: str | None,
     *,
-    locale: str = DEFAULT_LOCALE,
+    localization: Localization | None = None,
     commands: sd.CommandTree[Any] | None = None,
-) -> str:
-    """Localize a delivery, ending in one small line with its public link and `/notifications`.
+    thumbnail: str | None = None,
+) -> MessagePayload:
+    """Render a delivery as a card with buttons to its subject and its page on the site.
 
     Staff-review notifications get no site link, since staff review in Discord. With `commands`,
-    the last line mentions the command.
+    the footer mentions `/notifications` as a clickable command.
     """
-
-    def mention(name: str) -> Text:
-        return sd.CommandTree.unknown(name) if commands is None else commands.mention(name)
-
-    localization = localization_for(locale)
-    with localization_scope(localization):
+    with localization_scope(localization or localization_for(DEFAULT_LOCALE)):
         message = delivery.message
-        lines = [
-            discord_text(notification_details(message).document(localization), escape=discord.utils.escape_markdown)
-        ]
-        notifications = mention("notifications")
-        footer = [discord_text(tr(t"notifications-manage-hint = Manage with {notifications}").document(localization))]
+        headline, *details = notification_lines(message)
+        name = "notifications"
+        notifications = sd.CommandTree.unknown(name) if commands is None else commands.mention(name)
+        # A direct message outlives any screen, so its buttons only go to routes and links.
+        buttons: list[ui.semantic.Link | ui.semantic.Action] = []
+        if action := notification_action(message):
+            buttons.append(action)
         if site_url and message.kind is not NotificationKind.STAFF_BUILD_SUBMITTED and (href := message.href):
-            view = tr(t"notifications-view-on-site = View on the website").document(localization).plain()
-            footer.insert(0, f"[{view}]({site_url.rstrip('/')}{href})")
-        lines.append(f"-# {' · '.join(footer)}")
-        return "\n".join(lines)
+            buttons.append(
+                ui.link(
+                    tr(t"notifications-view-on-site = View on the website"), f"{site_url.rstrip('/')}{href}", key="site"
+                )
+            )
+        return render_payload(
+            [
+                ui.section(
+                    ui.paragraph(Text.join("\n", details)).truncate() if details else None,
+                    ui.note(tr(t"notifications-manage-hint = Manage with {notifications}")),
+                    title=ui.heading(headline),
+                    accent=_TONES.get(message.kind, ui.Tone.INFO),
+                    thumbnail=thumbnail,
+                ),
+                ui.actions(*buttons, key="open", overflow="menu") if buttons else None,
+            ]
+        )
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
