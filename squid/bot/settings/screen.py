@@ -478,7 +478,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             await self.set_weight(role_id, float(text) if text else None)
         except InvalidVoteConfigurationError, ValueError:
             await event.notice(
-                tr(t"settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.")
+                tr(t"settings-vote-multiplier-invalid = Enter a multiplier greater than zero, e.g. 1.5.")
             )
 
     @requires_grant(SETTINGS_VOTING_EDIT)

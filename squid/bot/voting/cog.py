@@ -95,40 +95,42 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-poll-name = poll")),
-        description=to_locale_str(tr(t"command-poll-help = Ask people a question and let them vote.")),
+        description=to_locale_str(tr(t"command-poll-help = Create a poll.")),
         defer="private",
         options={
             "question": Option(
                 name=tr(t"poll-command-question-name = question"),
-                description=tr(t"poll-command-question = What to ask. Leave empty to open a form."),
+                description=tr(t"poll-command-question = The poll question. Leave blank to use the editor."),
             ),
             "description": Option(
                 name=tr(t"poll-command-description-name = description"),
-                description=tr(t"poll-command-description = Details to show under the question. Default: none."),
+                description=tr(t"poll-command-description = Additional details below the question. Default: none."),
             ),
             "choices": Option(
                 name=tr(t"poll-command-choices-name = choices"),
                 description=tr(
-                    t"poll-command-choices = 2 to 10 choices separated by commas, like: 🔴 Red, 🔵 Blue. Default: Yes, No."
+                    t"poll-command-choices = 2 to 10 comma-separated choices, e.g. 🔴 Red, 🔵 Blue. Default: Yes, No."
                 ),
             ),
             "multiple": Option(
                 name=tr(t"poll-command-multiple-name = multiple"),
-                description=tr(t"poll-command-multiple = Let people pick more than one choice. Default: no."),
+                description=tr(t"poll-command-multiple = Allow voters to select multiple choices. Default: no."),
             ),
             "winners": Option(
                 name=tr(t"poll-command-winners-name = winners"),
                 description=tr(
-                    t"poll-command-winners = How many choices win. More than 1 turns on multiple. Default: 1."
+                    t"poll-command-winners = Number of winners. More than one allows multiple selections. Default: 1."
                 ),
             ),
             "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
-                description=tr(t"poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h."),
+                description=tr(
+                    t"poll-command-duration = How long voting stays open, e.g. 30m, 2h15m or 2 days. Default: 24h."
+                ),
             ),
             "visibility": Option(
                 name=tr(t"poll-command-results-name = results"),
-                description=tr(t"poll-command-results = How results show. Default: live, anonymous."),
+                description=tr(t"poll-command-results = Who can see votes and when. Default: live, anonymous."),
                 choices=[Choice(value.value, label) for value, label in VISIBILITY_CHOICES],
             ),
             "scope": Option(
@@ -138,7 +140,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             ),
             "preview": Option(
                 name=tr(t"poll-command-preview-name = preview"),
-                description=tr(t"poll-command-preview = Check the poll before posting it. Default: yes."),
+                description=tr(t"poll-command-preview = Preview before posting. Default: yes."),
             ),
         },
     )
@@ -168,19 +170,14 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         ).allowed_nodes
         if VOTE_POLL_CREATE.name not in allowed:
             return Response(
-                text_node(tr(t"poll-command-denied = You don't have permission to create polls in this server.")),
+                text_node(tr(t"poll-command-denied = You can't create polls in this server.")),
                 audience="personal",
             )
         if scope == PollScope.NETWORK and VOTE_NETWORK_CREATE.name not in allowed:
             return Response(
-                text_node(
-                    tr(t"poll-command-network-denied = You don't have permission to post polls to every server.")
-                ),
+                text_node(tr(t"poll-command-network-denied = You can't post polls to all servers.")),
                 audience="personal",
             )
-
-        async def resolve_options(lines: tuple[str, ...]) -> VoteMenu:
-            return await self.publisher.resolve_options(guild.id, lines)
 
         async def publish(draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> None:
             subject = await self.bot.actors.resolve(request, refresh=True)
@@ -193,8 +190,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 if not (await permissions.check(subject, VOTE_NETWORK_CREATE)).allowed:
                     raise InvalidVoteConfigurationError(
                         tr(
-                            t"bot-voting-vote-you-may-no-longer-publish-a-poll = You no longer have permission to "
-                            t"post polls to every server."
+                            t"bot-voting-vote-you-may-no-longer-publish-a-poll = You can no longer "
+                            t"post polls to all servers."
                         )
                     )
                 subject = replace(subject, capabilities=subject.capabilities | {VOTE_NETWORK_CREATE.name})
@@ -213,7 +210,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             )
 
         composer = PollComposer(
-            resolve_options,
+            self.publisher.palette,
+            self.publisher.emoji_is_usable,
             publish,
             author_discord_id=request.user.id,
             guild_id=guild.id,
@@ -242,7 +240,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-polls-name = polls")),
-        description=to_locale_str(tr(t"command-polls-help = Find this server's open and recent polls.")),
+        description=to_locale_str(tr(t"command-polls-help = Browse open and recent polls.")),
         defer="private",
     )
     @app_commands.guild_only()
@@ -252,7 +250,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
     @sd.command(
         name=to_locale_str(tr(t"command-poll-review-name = poll-review")),
-        description=to_locale_str(tr(t"command-poll-review-help = Settle polls whose votes couldn't all be counted")),
+        description=to_locale_str(tr(t"command-poll-review-help = Review polls with incomplete vote counts.")),
         defer="private",
     )
     @app_commands.guild_only()

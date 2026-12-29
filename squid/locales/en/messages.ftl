@@ -1298,11 +1298,11 @@ bot-voting-controls-close-poll = Close poll
 
 bot-voting-controls-poll-closed = Poll closed.
 
-bot-voting-poll-wizard-cancel = Cancel
+bot-voting-poll-wizard-cancel = Discard
 
 bot-voting-poll-wizard-question = Question
 
-bot-voting-vote-you-may-no-longer-publish-a-poll = You no longer have permission to post polls to every server.
+bot-voting-vote-you-may-no-longer-publish-a-poll = You can no longer post polls to all servers.
 
 browse-query-all-builds = All builds
 
@@ -2296,15 +2296,15 @@ command-paste-help = Move your selected archive message into this channel
 
 command-paste-name = paste
 
-command-poll-help = Ask people a question and let them vote.
+command-poll-help = Create a poll.
 
 command-poll-name = poll
 
-command-poll-review-help = Settle polls whose votes couldn't all be counted
+command-poll-review-help = Review polls with incomplete vote counts.
 
 command-poll-review-name = poll-review
 
-command-polls-help = Find this server's open and recent polls.
+command-polls-help = Browse open and recent polls.
 
 command-polls-name = polls
 
@@ -4298,55 +4298,55 @@ poll-account-switched = Your linked account changed. Run { $command } again.
 
 poll-cancel-question = Cancel this poll?
 
-poll-channel-permissions = I can't run this poll here until I have these permissions: { $missing }.
+poll-channel-permissions = I need the following permissions to run this poll: { $missing }.
 
-poll-choice-emoji-inaccessible = I can't use { $shown } because I'm not in the server it comes from.
+poll-choice-emoji-inaccessible = I can't access { $shown }. Choose another emoji.
 
-poll-choice-emoji-needed = This server has no default emoji for “{ $line }”. Start it with one, like “🔴 Red”.
+poll-choice-emoji-needed = Add an emoji to “{ $line }”, e.g. “🔴 Red”.
 
-poll-choice-emoji-repeated = Two choices use { $shown }. Give each its own emoji.
+poll-choice-emoji-repeated = Each choice needs a unique emoji. { $shown } is used twice.
 
-poll-choice-text-needed = Write some text after { $shown }.
+poll-choice-text-needed = Add a label after { $shown }.
 
-poll-choices-count = A poll needs 2 to 10 choices. This one has { $count }.
+poll-choices-count = Enter 2 to 10 choices. You entered { $count }.
 
-poll-choices-empty = One of the choices is empty. Check for an extra comma.
+poll-choices-empty = Empty choice. Check for an extra comma.
 
-poll-choices-quote = A choice has an unmatched " mark. Remove it, or put each choice on its own line.
+poll-choices-quote = Unmatched quotation mark. Remove it or enter one choice per line.
 
 poll-close-consequence = Its result is announced right away. This cannot be undone.
 
 poll-close-question = Close this poll early?
 
-poll-command-choices = 2 to 10 choices separated by commas, like: 🔴 Red, 🔵 Blue. Default: Yes, No.
+poll-command-choices = 2 to 10 comma-separated choices, e.g. 🔴 Red, 🔵 Blue. Default: Yes, No.
 
 poll-command-choices-name = choices
 
-poll-command-denied = You don't have permission to create polls in this server.
+poll-command-denied = You can't create polls in this server.
 
-poll-command-description = Details to show under the question. Default: none.
+poll-command-description = Additional details below the question. Default: none.
 
 poll-command-description-name = description
 
-poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h.
+poll-command-duration = How long voting stays open, e.g. 30m, 2h15m or 2 days. Default: 24h.
 
 poll-command-duration-name = duration
 
-poll-command-multiple = Let people pick more than one choice. Default: no.
+poll-command-multiple = Allow voters to select multiple choices. Default: no.
 
 poll-command-multiple-name = multiple
 
-poll-command-network-denied = You don't have permission to post polls to every server.
+poll-command-network-denied = You can't post polls to all servers.
 
-poll-command-preview = Check the poll before posting it. Default: yes.
+poll-command-preview = Preview before posting. Default: yes.
 
 poll-command-preview-name = preview
 
-poll-command-question = What to ask. Leave empty to open a form.
+poll-command-question = The poll question. Leave blank to use the editor.
 
 poll-command-question-name = question
 
-poll-command-results = How results show. Default: live, anonymous.
+poll-command-results = Who can see votes and when. Default: live, anonymous.
 
 poll-command-results-name = results
 
@@ -4354,31 +4354,31 @@ poll-command-where = Where to post. Default: this channel.
 
 poll-command-where-name = where
 
-poll-command-winners = How many choices win. More than 1 turns on multiple. Default: 1.
+poll-command-winners = Number of winners. More than one allows multiple selections. Default: 1.
 
 poll-command-winners-name = winners
 
 poll-compose-edit = Edit
 
-poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices.
+poll-compose-final = Choices can't be changed after posting.
 
-poll-compose-multiple = Multiple choice
+poll-compose-multiple = Allow multiple
 
-poll-compose-network = This also posts in every server's vote channel.
+poll-compose-network = Posts to all servers.
 
 poll-compose-post = Post poll
 
 poll-compose-title = New poll
 
-poll-compose-weights = Role weights
+poll-compose-weights = Vote weights
 
-poll-compose-winners = How many choices win
+poll-compose-winners = Number of winners
 
 poll-compose-write = Write poll
 
-poll-discarded = Poll discarded.
+poll-discarded = Draft discarded.
 
-poll-duration-format = Write the voting time like `30m`, `2h15m` or `2 days`.
+poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`.
 
 poll-final-count-pending = Voting has ended. The result will appear on the poll once the last votes are counted.
 
@@ -4388,23 +4388,27 @@ poll-form-choices-example =
     🔴 Red
     🔵 Blue
 
-poll-form-choices-help = 2 to 10. Start a line with an emoji to use it.
-
 poll-form-description = Description
 
-poll-form-description-help = Shown under the question. You can use Discord formatting.
+poll-form-description-help = Supports Discord formatting.
 
-poll-form-duration = Voting time
+poll-form-duration = Duration
 
-poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days.
+poll-form-duration-help = 1 minute to 30 days, e.g. 30m, 2h15m or 2 days.
+
+poll-form-optional-emoji = Enter 2 to 10 choices. Emojis are optional.
+
+poll-form-partial-emoji = Enter 2 to 10 choices. Use a leading emoji on line { $first } and beyond.
+
+poll-form-required-emoji = Enter 2 to 10 choices. Start each line with an emoji.
 
 poll-form-results = Results
 
-poll-form-title = Your poll
+poll-form-title = New poll
 
-poll-length-shortened = This poll is too long for one message, so its description will be cut short on the card. Shorten the question, description or choices to show it all.
+poll-length-shortened = The description will be truncated. Shorten the poll to show it in full.
 
-poll-length-too-long = This poll is too long to post in one message. Shorten the question, description or choices.
+poll-length-too-long = Poll too long. Shorten the question, description or choices.
 
 poll-list-closes = Closes { $when }
 
@@ -4442,13 +4446,13 @@ poll-manage-question-help = The poll will say it was edited. Choices can't chang
 
 poll-manage-title = Manage poll
 
-poll-posted = Posting your poll in { $channel }.
+poll-posted = Posting poll in { $channel }…
 
-poll-results-hidden = Hidden until the poll closes, anonymous
+poll-results-hidden = Results after closing · Anonymous votes
 
-poll-results-live-anonymous = Live, anonymous
+poll-results-live-anonymous = Live results · Anonymous votes
 
-poll-results-live-names = Live, voters named
+poll-results-live-names = Live results · Public votes
 
 poll-review-card-gone = A message that was deleted
 
@@ -4522,23 +4526,23 @@ poll-voters-unnamed =
        *[other] { $unnamed } people whose names aren't public
     }
 
-poll-weight-form-help = Leave empty to remove.
+poll-weight-form-help = Leave blank to remove this weight.
 
 poll-weight-form-multiplier = Multiplier
 
-poll-weight-form-title = Role weights
+poll-weight-form-title = Vote weights
 
 poll-where-channel = This channel
 
 poll-where-every-server = This channel and every server's vote channel
+
+poll-winner-limit = With { $count } choices, you can have at most { $maximum }.
 
 poll-winner-total =
     { $count ->
         [one] 1 winner
        *[other] { $count } winners
     }
-
-poll-winners-too-many = { $winners } winners is too many for { $count } choices. Pick fewer winners or add choices.
 
 portfolio-best = Personal bests
 
@@ -5351,7 +5355,7 @@ settings-tab-diagnostics = Diagnostics
 
 settings-tab-server = Server
 
-settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.
+settings-vote-multiplier-invalid = Enter a multiplier greater than zero, e.g. 1.5.
 
 settings-voting-reset-question = Remove the emojis and role multipliers set for **{ $kind_label }**?
 

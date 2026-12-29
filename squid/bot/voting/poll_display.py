@@ -269,9 +269,5 @@ class CardFit(Enum):
 _CARD_GROWTH = ResourceCost({Axis.DISPLAY_TEXT: 250})
 """Room for the author, an edit mark, larger vote counts and a longer translation."""
 
-CARD_SHORTENED = tr(
-    t"poll-length-shortened = This poll is too long for one message, so its description will be cut short on the card. Shorten the question, description or choices to show it all."
-)
-CARD_TOO_LONG = tr(
-    t"poll-length-too-long = This poll is too long to post in one message. Shorten the question, description or choices."
-)
+CARD_SHORTENED = tr(t"poll-length-shortened = The description will be truncated. Shorten the poll to show it in full.")
+CARD_TOO_LONG = tr(t"poll-length-too-long = Poll too long. Shorten the question, description or choices.")

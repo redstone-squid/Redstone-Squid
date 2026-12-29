@@ -22,7 +22,7 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
-from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
+from squid.bot.voting.poll_composer import PollComposer
 from squid.bot.voting.poll_list import ListedPoll, PollListScreen
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
@@ -42,7 +42,6 @@ from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     DEFAULT_GENERIC_EMOJIS,
     CastVoteResult,
-    VoteMenu,
     VoteMessage,
     Voter,
     VoteSelection,
@@ -173,13 +172,15 @@ class CataloguePreview(Screen[None, Any, RedstoneSquid]):
 
 
 def poll_composer(*, allow_network: bool = False) -> PollComposer:
-    async def resolve(lines: tuple[str, ...]) -> VoteMenu:
-        return parse_option_lines(lines, guild_id=1, palette=DEFAULT_GENERIC_EMOJIS)
+    async def palette(_guild_id: int) -> tuple[str, ...]:
+        return DEFAULT_GENERIC_EMOJIS
 
     async def publish(*_: object) -> None:
         pass
 
-    return PollComposer(resolve, publish, author_discord_id=1, guild_id=1, channel_id=1, allow_network=allow_network)
+    return PollComposer(
+        palette, lambda _: True, publish, author_discord_id=1, guild_id=1, channel_id=1, allow_network=allow_network
+    )
 
 
 def poll_review(*questions: str, may_settle: bool = True) -> PollReviewScreen:

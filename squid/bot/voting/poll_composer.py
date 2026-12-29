@@ -57,9 +57,9 @@ MAX_POLL_DESCRIPTION_LENGTH = 1000
 DEFAULT_POLL_CHOICES = "👍 Yes\n👎 No"
 
 VISIBILITY_CHOICES: tuple[tuple[VoteVisibility, Text], ...] = (
-    (VoteVisibility.ANONYMOUS_LIVE, tr(t"poll-results-live-anonymous = Live, anonymous")),
-    (VoteVisibility.VISIBLE_LIVE, tr(t"poll-results-live-names = Live, voters named")),
-    (VoteVisibility.ANONYMOUS_HIDDEN, tr(t"poll-results-hidden = Hidden until the poll closes, anonymous")),
+    (VoteVisibility.ANONYMOUS_LIVE, tr(t"poll-results-live-anonymous = Live results · Anonymous votes")),
+    (VoteVisibility.VISIBLE_LIVE, tr(t"poll-results-live-names = Live results · Public votes")),
+    (VoteVisibility.ANONYMOUS_HIDDEN, tr(t"poll-results-hidden = Results after closing · Anonymous votes")),
 )
 
 SCOPE_CHOICES: tuple[tuple[PollScope, Text], ...] = (
@@ -71,13 +71,13 @@ SCOPE_CHOICES: tuple[tuple[PollScope, Text], ...] = (
 _DURATION_LIMIT = tr(t"poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.")
 POLL_DURATION = ui.forms.DurationField(
     key="duration",
-    label=tr(t"poll-form-duration = Voting time"),
-    description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
+    label=tr(t"poll-form-duration = Duration"),
+    description=tr(t"poll-form-duration-help = 1 minute to 30 days, e.g. 30m, 2h15m or 2 days."),
     minimum=MIN_POLL_DURATION_SECONDS,
     maximum=MAX_POLL_DURATION_SECONDS,
     chrome=replace(
         CHROME,
-        form_duration_format=md_tr(t"poll-duration-format = Write the voting time like `30m`, `2h15m` or `2 days`."),
+        form_duration_format=md_tr(t"poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`."),
         form_duration_minimum=lambda _: _DURATION_LIMIT,
         form_duration_maximum=lambda _: _DURATION_LIMIT,
     ),
@@ -107,12 +107,10 @@ def parse_poll_choices(value: str) -> tuple[str, ...]:
         choices = next(csv.reader([value], skipinitialspace=True, strict=True))
     except csv.Error as error:
         raise InvalidVoteConfigurationError(
-            tr(t'poll-choices-quote = A choice has an unmatched " mark. Remove it, or put each choice on its own line.')
+            tr(t"poll-choices-quote = Unmatched quotation mark. Remove it or enter one choice per line.")
         ) from error
     if any(not choice.strip() for choice in choices):
-        raise InvalidVoteConfigurationError(
-            tr(t"poll-choices-empty = One of the choices is empty. Check for an extra comma.")
-        )
+        raise InvalidVoteConfigurationError(tr(t"poll-choices-empty = Empty choice. Check for an extra comma."))
     return tuple(choice.strip() for choice in choices)
 
 
@@ -131,9 +129,7 @@ def parse_option_lines(
     """
     count = len(lines)
     if not 2 <= count <= 10:
-        raise InvalidVoteConfigurationError(
-            tr(t"poll-choices-count = A poll needs 2 to 10 choices. This one has {count}.")
-        )
+        raise InvalidVoteConfigurationError(tr(t"poll-choices-count = Enter 2 to 10 choices. You entered {count}."))
     rows: list[tuple[VoteOption, VoteAlias]] = []
     seen: set[str] = set()
     for index, line in enumerate(lines):
@@ -143,20 +139,18 @@ def parse_option_lines(
             emoji, label = palette[index], line
         else:
             raise InvalidVoteConfigurationError(
-                tr(
-                    t"poll-choice-emoji-needed = This server has no default emoji for “{line}”. Start it with one, like “🔴 Red”."
-                )
+                tr(t"poll-choice-emoji-needed = Add an emoji to “{line}”, e.g. “🔴 Red”.")
             )
         shown = ui.emoji_text(emoji)
         if not label:
-            raise InvalidVoteConfigurationError(tr(t"poll-choice-text-needed = Write some text after {shown}."))
+            raise InvalidVoteConfigurationError(tr(t"poll-choice-text-needed = Add a label after {shown}."))
         if not emoji_is_usable(emoji):
             raise InvalidVoteConfigurationError(
-                tr(t"poll-choice-emoji-inaccessible = I can't use {shown} because I'm not in the server it comes from.")
+                tr(t"poll-choice-emoji-inaccessible = I can't access {shown}. Choose another emoji.")
             )
         if emoji in seen:
             raise InvalidVoteConfigurationError(
-                tr(t"poll-choice-emoji-repeated = Two choices use {shown}. Give each its own emoji.")
+                tr(t"poll-choice-emoji-repeated = Each choice needs a unique emoji. {shown} is used twice.")
             )
         seen.add(emoji)
         option_id = str(index + 1)
@@ -167,7 +161,7 @@ def parse_option_lines(
 DESCRIPTION_FIELD = ui.forms.TextAreaField(
     key="description",
     label=tr(t"poll-form-description = Description"),
-    description=tr(t"poll-form-description-help = Shown under the question. You can use Discord formatting."),
+    description=tr(t"poll-form-description-help = Supports Discord formatting."),
     maximum=MAX_POLL_DESCRIPTION_LENGTH,
     required=False,
 )
@@ -192,12 +186,21 @@ class PollDraft:
         for name in ("question", "description"):
             object.__setattr__(self, name, getattr(self, name).replace("\\n", "\n").strip())
 
-    def form(self) -> ui.forms.FormSpec[Request[Any, Any]]:
+    def form(self, default_count: int) -> ui.forms.FormSpec[Request[Any, Any]]:
         """Describe the poll's one form, filled in with this draft."""
         try:
             choices = "\n".join(parse_poll_choices(self.choices))
         except InvalidVoteConfigurationError:
             choices = self.choices
+        if default_count >= 10:
+            help_text = tr(t"poll-form-optional-emoji = Enter 2 to 10 choices. Emojis are optional.")
+        elif default_count:
+            first = default_count + 1
+            help_text = tr(
+                t"poll-form-partial-emoji = Enter 2 to 10 choices. Use a leading emoji on line {first} and beyond."
+            )
+        else:
+            help_text = tr(t"poll-form-required-emoji = Enter 2 to 10 choices. Start each line with an emoji.")
         # Discord allows five fields, so where to post is chosen beside the form.
         fields: tuple[ui.forms.FormField[Any, Any], ...] = (
             ui.forms.TextAreaField(
@@ -209,7 +212,7 @@ class PollDraft:
             ui.forms.TextAreaField(
                 key="choices",
                 label=tr(t"poll-form-choices = Choices, one per line"),
-                description=tr(t"poll-form-choices-help = 2 to 10. Start a line with an emoji to use it."),
+                description=help_text,
                 placeholder=tr(t"poll-form-choices-example = 🔴 Red\n    🔵 Blue"),
                 maximum=1000,
             ),
@@ -227,16 +230,16 @@ class PollDraft:
             "duration": self.duration,
             "visibility": self.visibility,
         }
-        return ui.forms.FormSpec[Request[Any, Any]](tr(t"poll-form-title = Your poll"), fields, prefill=prefill)
+        return ui.forms.FormSpec[Request[Any, Any]](tr(t"poll-form-title = New poll"), fields, prefill=prefill)
 
 
 class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
-    title = tr(t"poll-weight-form-title = Role weights")
+    title = tr(t"poll-weight-form-title = Vote weights")
 
     role = EntityField(label=tr(t"starboard-role = Role"), entity_type=ui.entity.EntityType.ROLE)
     multiplier = ui.forms.FloatField(
         label=tr(t"poll-weight-form-multiplier = Multiplier"),
-        description=tr(t"poll-weight-form-help = Leave empty to remove."),
+        description=tr(t"poll-weight-form-help = Leave blank to remove this weight."),
         placeholder="1.5",
         required=False,
     )
@@ -252,7 +255,6 @@ def winner_total(count: int) -> Text:
         """)
 
 
-type ResolveOptions = Callable[[tuple[str, ...]], Awaitable[VoteMenu]]
 type PublishPoll = Callable[[PollDraft, VoteMenu, int], Awaitable[None]]
 
 
@@ -262,7 +264,8 @@ class PollComposer(Screen[None]):
     Call `revise` before showing the screen so the first render has a preview.
     """
 
-    resolve_options: ResolveOptions
+    palette: Callable[[int], Awaitable[tuple[str, ...]]]
+    emoji_is_usable: Callable[[str], bool]
     publish: PublishPoll
     _: KW_ONLY
     author_discord_id: int
@@ -277,6 +280,7 @@ class PollComposer(Screen[None]):
         session=SessionSpec("poll-composer", scope=ScopeKind.USER_GUILD),
     )
 
+    default_count: int = ui.state(0)
     draft: PollDraft = ui.state(PollDraft())
     menu: VoteMenu | None = ui.state(None)
     """The draft's choices with their emojis, or None while they need fixing."""
@@ -304,9 +308,16 @@ class PollComposer(Screen[None]):
         self.duration_seconds = None
         self.problem = None
         self.shortened = False
+        palette = await self.palette(self.guild_id)
+        self.default_count = len(palette)
         try:
             self.duration_seconds = parse_poll_duration(draft.duration)
-            menu = await self.resolve_options(parse_poll_choices(draft.choices))
+            menu = parse_option_lines(
+                parse_poll_choices(draft.choices),
+                guild_id=self.guild_id,
+                palette=palette,
+                emoji_is_usable=self.emoji_is_usable,
+            )
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
             return
@@ -316,10 +327,9 @@ class PollComposer(Screen[None]):
             self.problem = CARD_TOO_LONG
             return
         self.menu = menu
-        if (winners := draft.winner_count) >= (count := len(menu.options)):
-            self.problem = tr(
-                t"poll-winners-too-many = {winners} winners is too many for {count} choices. Pick fewer winners or add choices."
-            )
+        if draft.winner_count >= (count := len(menu.options)):
+            maximum = winner_total(count - 1)
+            self.problem = tr(t"poll-winner-limit = With {count} choices, you can have at most {maximum}.")
 
     def _drafted(self, draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> VoteSessionSnapshot:
         """The session this draft would create, for measuring its card."""
@@ -364,7 +374,7 @@ class PollComposer(Screen[None]):
         """Confirm the poll. A worker sends its card, so there is no message to link yet."""
         channel = mention(self.channel_id, kind="channel")
         return ui.status(
-            tr(t"poll-posted = Posting your poll in {channel}."),
+            tr(t"poll-posted = Posting poll in {channel}…"),
             tone=ui.Tone.SUCCESS,
         )
 
@@ -373,16 +383,16 @@ class PollComposer(Screen[None]):
         if self.posted:
             return (self.posted_notice(),)
         if self.discarded:
-            return (ui.status(tr(t"poll-discarded = Poll discarded.")),)
+            return (ui.status(tr(t"poll-discarded = Draft discarded.")),)
         started = bool(self.draft.question)
         edit = ui.form_trigger(
             tr(t"poll-compose-edit = Edit") if started else tr(t"poll-compose-write = Write poll"),
-            self.draft.form(),
+            self.draft.form(self.default_count),
             on_submit=self._edited,
             tone=ui.Tone.NEUTRAL if self.ready else ui.Tone.INFO,
         )
         weights = ui.form_trigger(
-            tr(t"poll-compose-weights = Role weights"),
+            tr(t"poll-compose-weights = Vote weights"),
             _RoleWeightForm().spec(),
             on_submit=self._weight_edited,
         )
@@ -393,7 +403,7 @@ class PollComposer(Screen[None]):
             available=self.ready,
         )
         multiple = ui.toggle(
-            tr(t"poll-compose-multiple = Multiple choice"),
+            tr(t"poll-compose-multiple = Allow multiple"),
             on=self.draft.multiple_choice,
             on_change=self._multiple_changed,
         )
@@ -402,7 +412,7 @@ class PollComposer(Screen[None]):
             selection=(self.draft.scope.value,),
             on_change=self._scope_changed,
         )
-        discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Cancel"), self._discard)
+        discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Discard"), self._discard)
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             self.problem is not None and ui.status(self.problem, tone=ui.Tone.DANGER),
@@ -431,7 +441,7 @@ class PollComposer(Screen[None]):
                 *(ui.choice(winner_total(count), key=count) for count in range(1, most + 1)),
                 selection=(self.draft.winner_count,) if self.draft.winner_count <= most else (),
                 on_change=self._winners_changed,
-                placeholder=tr(t"poll-compose-winners = How many choices win"),
+                placeholder=tr(t"poll-compose-winners = Number of winners"),
             ),
         )
 
@@ -452,13 +462,8 @@ class PollComposer(Screen[None]):
                 ),
                 draft.scope is PollScope.GUILD and poll_weights(draft.role_weights),
             ),
-            draft.scope is PollScope.NETWORK
-            and ui.note(tr(t"poll-compose-network = This also posts in every server's vote channel.")),
-            ui.note(
-                tr(
-                    t"poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices."
-                )
-            ),
+            draft.scope is PollScope.NETWORK and ui.note(tr(t"poll-compose-network = Posts to all servers.")),
+            ui.note(tr(t"poll-compose-final = Choices can't be changed after posting.")),
         )
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
@@ -494,7 +499,7 @@ class PollComposer(Screen[None]):
                 weights += (RoleWeight(self.guild_id, VoteKind.GENERIC, role_id, form.multiplier),)
             except InvalidVoteConfigurationError:
                 await event.notice(
-                    tr(t"settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.")
+                    tr(t"settings-vote-multiplier-invalid = Enter a multiplier greater than zero, e.g. 1.5.")
                 )
                 return
         await self.revise(replace(self.draft, role_weights=weights))

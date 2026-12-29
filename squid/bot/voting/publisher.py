@@ -8,7 +8,6 @@ import discord
 
 from squid.bot._types import GuildMessageable
 from squid.bot.diagnostics.permissions import PERMISSION_LABELS
-from squid.bot.voting.poll_composer import parse_option_lines
 from squid.core.actors import Actor
 from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteMenu, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
@@ -28,15 +27,6 @@ class DiscordPollPublisher:
         """Return the guild's configured generic emoji palette."""
         preset = await self._bot.current_application().votes.emoji_preset(guild_id, VoteKind.GENERIC)
         return tuple(alias.emoji for alias in preset.menu.aliases)
-
-    async def resolve_options(self, guild_id: int, lines: Sequence[str]) -> VoteMenu:
-        """Turn written choices into stable options, filling missing emojis from the palette."""
-        return parse_option_lines(
-            lines,
-            guild_id=guild_id,
-            palette=await self.palette(guild_id),
-            emoji_is_usable=self._emoji_is_usable,
-        )
 
     async def create_and_publish(
         self,
@@ -92,10 +82,10 @@ class DiscordPollPublisher:
         missing = Text.join(", ", (PERMISSION_LABELS[name] for name in required if not getattr(permissions, name)))
         if missing:
             raise InvalidVoteConfigurationError(
-                tr(t"poll-channel-permissions = I can't run this poll here until I have these permissions: {missing}.")
+                tr(t"poll-channel-permissions = I need the following permissions to run this poll: {missing}.")
             )
 
-    def _emoji_is_usable(self, emoji: str) -> bool:
+    def emoji_is_usable(self, emoji: str) -> bool:
         """Whether the bot has access to the emoji, including from another server."""
         parsed = discord.PartialEmoji.from_str(emoji)
         if not parsed.is_custom_emoji():

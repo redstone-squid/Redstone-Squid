@@ -38,9 +38,8 @@ def poll_context() -> tuple[Any, Any]:
         ),
     )
     cast(Any, cog).publisher = SimpleNamespace(
-        resolve_options=AsyncMock(
-            side_effect=lambda guild_id, lines: parse_option_lines(lines, guild_id=guild_id, palette=("1️⃣", "2️⃣"))
-        ),
+        palette=AsyncMock(return_value=("1️⃣", "2️⃣")),
+        emoji_is_usable=lambda _: True,
         create_and_publish=AsyncMock(return_value=42),
     )
     request = SimpleNamespace(
@@ -72,7 +71,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     screen = await invoke(cog, request, **arguments)
     assert isinstance(screen, PollComposer)
     # Opening the form and submitting it unchanged must not lose anything either.
-    prefill = screen.draft.form().prefill
+    prefill = screen.draft.form(screen.default_count).prefill
     assert (prefill["choices"], prefill["duration"]) == ("Red\n🔵 Blue\n🟢 Green", "2h15m")
     assert prefill["description"] == "Pick on looks\nnot speed"
     cog.publisher.create_and_publish.assert_not_awaited()
@@ -130,7 +129,7 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
             }
         )
         assert screen.problem is None
-        weights = await staged.press("Role weights", expect="form")
+        weights = await staged.press("Vote weights", expect="form")
         await weights.submit({"role": discord.Object(6, type=discord.Role), "multiplier": "2"})
         assert staged.has_text("<@&5> 3x, <@&6> 2x")
         await staged.press("Post poll")
@@ -188,5 +187,5 @@ def test_custom_emojis_are_resolved_across_the_bots_servers(available: bool, usa
     bot = MagicMock()
     bot.get_emoji.return_value = emoji if available else None
 
-    assert DiscordPollPublisher(bot)._emoji_is_usable("<:door:123456789012345678>") is expected
+    assert DiscordPollPublisher(bot).emoji_is_usable("<:door:123456789012345678>") is expected
     bot.get_emoji.assert_called_once_with(123456789012345678)
