@@ -7,6 +7,7 @@ from typing import Any, cast, override
 from unittest.mock import AsyncMock, Mock
 
 import anyio
+import discord
 
 from squid.bot.app import MessageLookup
 from squid.bot.starboard.cog import StarboardCog
@@ -183,7 +184,10 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
     async def relevant_emojis(guild_id: int) -> frozenset[str]:
         return frozenset({"⭐"})
 
-    async def recount(origin: OriginMessage, reactions: tuple[tuple[Actor, str], ...]) -> tuple[EntryKey]:
+    async def recount(
+        origin: OriginMessage, reactions: tuple[tuple[Actor, str], ...], *, channels: tuple[int, ...]
+    ) -> tuple[EntryKey]:
+        assert channels == (30, 29), "a thread is read through its parent too"
         recounts.append((origin.id, reactions))
         return ((7, origin.id),)
 
@@ -192,6 +196,7 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
         bot_application(starboards=RecountService(relevant_emojis, recount), posts=posts),
         members=members,
         lookup_message=AsyncMock(return_value=MessageLookup(cast(Any, mirror))),
+        get_or_fetch_messageable_channel=AsyncMock(return_value=Mock(spec=discord.Thread, id=30, parent_id=29)),
     )
     cog._debouncer = ScheduledEntries(scheduled)
 

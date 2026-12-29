@@ -1,7 +1,7 @@
 """Deciding whether a starboard entry should be mirrored, and what it shows."""
 
 import logging
-from collections.abc import Sequence, Set
+from collections.abc import Collection, Sequence, Set
 from typing import TYPE_CHECKING, final, override
 
 import discord
@@ -64,6 +64,9 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
         message_destination = await self._channel(state.config.channel_id)
         if message_destination is None or _unsafe_nsfw(origin.channel, message_destination):
             return ()
+        if _hidden_from_readers(origin.channel, message_destination, state.config.sources or ()):
+            # An existing post may predate the channel becoming private, so it is left to staff.
+            return kept
 
         mentions = (
             discord.AllowedMentions(everyone=False, roles=False, users=(origin.author,), replied_user=False)
@@ -104,6 +107,37 @@ class StarboardEntryRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
     async def _channel(self, channel_id: int) -> GuildMessageable | None:
         channel = await self.bot.get_or_fetch_messageable_channel(channel_id)
         return channel if isinstance(channel, GuildMessageable) else None
+
+
+def _hidden_from_readers(
+    source: discord.abc.Messageable, destination: GuildMessageable, sources: Collection[int]
+) -> bool:
+    """Whether posting would show a message to people who cannot open its channel.
+
+    Naming the channel as one of the board's `sources` allows it. A private thread has to be
+    named itself, not only its parent. Otherwise every role that opens the destination must
+    also open the source, unless the source is open to everyone.
+    """
+    if not isinstance(source, GuildMessageable):
+        return True
+    if source.id in sources:
+        return False
+    if isinstance(source, discord.Thread):
+        if source.is_private() or source.parent is None:
+            return True
+        if source.parent.id in sources:
+            return False
+        source_channel = source.parent
+    else:
+        source_channel = source
+    guild = destination.guild
+    if source_channel.permissions_for(guild.default_role).view_channel:
+        return False
+    destination_channel = destination.parent if isinstance(destination, discord.Thread) else destination
+    return destination_channel is None or any(
+        destination_channel.permissions_for(role).view_channel and not source_channel.permissions_for(role).view_channel
+        for role in guild.roles
+    )
 
 
 def _unsafe_nsfw(source: discord.abc.Messageable, message_destination: GuildMessageable) -> bool:

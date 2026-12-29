@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -33,7 +34,7 @@ class FakeRepository:
         self.relevant_calls.append(guild_id)
         return frozenset(item.emoji for item in self.config.emojis)
 
-    async def configs_for_source(self, guild_id: int, channel_id: int) -> tuple[StarboardConfig, ...]:
+    async def configs_for_source(self, guild_id: int, channel_ids: Collection[int]) -> tuple[StarboardConfig, ...]:
         return (self.config,)
 
     async def role_multipliers(self, starboard_id: int) -> dict[int, float]:
@@ -113,7 +114,7 @@ async def test_service_combines_highest_role_and_emoji_multiplier() -> None:
 
     result = await service(
         actor=UserActor(discord_user_id=41, guild_id=10, discord_role_ids=frozenset({50}))
-    ).record_vote(make_origin(), "⭐")
+    ).record_vote(make_origin(), "⭐", channels=(30,))
 
     assert not result.remove_reaction
     assert len(committed.value.recorded) == 1
@@ -125,7 +126,9 @@ async def test_service_only_requests_invalid_reaction_removal_when_configured() 
     committed = CommittedState(repository, clone=_copy_repository)
     service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
 
-    result = await service(actor=UserActor(discord_user_id=41, guild_id=10)).record_vote(make_origin(), "⭐")
+    result = await service(actor=UserActor(discord_user_id=41, guild_id=10)).record_vote(
+        make_origin(), "⭐", channels=(30,)
+    )
 
     assert result.remove_reaction
     assert committed.value.recorded == []
@@ -137,10 +140,10 @@ async def test_account_identity_cannot_stand_in_for_a_discord_reaction() -> None
     service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     actor = UserActor(account_id=7, guild_id=10)
     with pytest.raises(AuthenticationError):
-        await service(actor=actor).record_vote(make_origin(), "⭐")
+        await service(actor=actor).record_vote(make_origin(), "⭐", channels=(30,))
     with pytest.raises(AuthenticationError):
         await service(actor=UserActor(discord_user_id=64, guild_id=10, is_bot_owner=True)).recount(
-            make_origin(), ((actor, "⭐"),)
+            make_origin(), ((actor, "⭐"),), channels=(30,)
         )
     assert committed.value.recorded == []
 
@@ -165,7 +168,7 @@ async def test_recount_requires_the_guild_and_current_permission(actor: Actor) -
     committed = CommittedState(FakeRepository(make_config()), clone=_copy_repository)
     service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     with pytest.raises(AuthorizationError):
-        await service(actor=actor).recount(make_origin(), ())
+        await service(actor=actor).recount(make_origin(), (), channels=(30,))
 
 
 async def test_gateway_cleanup_rejects_human_callers() -> None:
@@ -183,5 +186,5 @@ async def test_authorized_recount_records_the_observed_voter() -> None:
     service = partial(StarboardService, uow_factory=partial(FakeStarboardUnitOfWork, committed))  # type: ignore[arg-type]
     voter = UserActor(discord_user_id=51, guild_id=10)
     requester = ActingContext.direct(UserActor(account_id=1, guild_id=10, is_bot_owner=True))
-    await service(actor=requester.effective).recount(make_origin(), ((voter, "⭐"),))
+    await service(actor=requester.effective).recount(make_origin(), ((voter, "⭐"),), channels=(30,))
     assert len(committed.value.recorded) == 1

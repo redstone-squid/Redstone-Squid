@@ -68,8 +68,11 @@ class StarboardService:
         async with self._uow_factory() as uow:
             return await uow.starboards.relevant_emojis(guild_id)
 
-    async def record_vote(self, origin: OriginMessage, emoji: str) -> StarboardVoteResult:
+    async def record_vote(self, origin: OriginMessage, emoji: str, *, channels: Collection[int]) -> StarboardVoteResult:
         """Record accepted votes across matching boards in one transaction.
+
+        `channels` are the ones a board may read the message through: its own and, in a
+        thread, the parent channel.
 
         A member has one vote per origin and board, so another emoji replaces it.
         Removal is requested if any rejecting board asks for cleanup, even when
@@ -83,7 +86,7 @@ class StarboardService:
             weight_policy = self._weight_policy(uow.starboards)
             pending: list[PendingVote] = []
             remove_reaction = False
-            for config in await uow.starboards.configs_for_source(origin.guild_id, origin.channel_id):
+            for config in await uow.starboards.configs_for_source(origin.guild_id, channels):
                 verdict = evaluate_vote(config, origin, actor, emoji)
                 if verdict.action == "remove_reaction":
                     remove_reaction = remove_reaction or config.remove_invalid_reactions
@@ -108,9 +111,11 @@ class StarboardService:
             return result
 
     async def recount(
-        self, origin: OriginMessage, reactions: tuple[tuple[UserActor, str], ...]
+        self, origin: OriginMessage, reactions: tuple[tuple[UserActor, str], ...], *, channels: Collection[int]
     ) -> tuple[EntryKey, ...]:
         """Replace the origin's stored votes from a complete reaction snapshot.
+
+        `channels` are those of `record_vote`.
 
         Later accepted reactions win when a member has several emojis on the same
         board. The repository removes old votes across all boards for this origin,
@@ -122,7 +127,7 @@ class StarboardService:
         async with self._uow_factory() as uow:
             await self._permissions.require(requester, STARBOARD_BOARD_RECOUNT, uow=uow)
             weight_policy = self._weight_policy(uow.starboards)
-            configs = await uow.starboards.configs_for_source(origin.guild_id, origin.channel_id)
+            configs = await uow.starboards.configs_for_source(origin.guild_id, channels)
             accepted: dict[tuple[int, int], tuple[int, PendingVote]] = {}
             for actor, emoji in reactions:
                 user_id = actor.require_discord_user_id()

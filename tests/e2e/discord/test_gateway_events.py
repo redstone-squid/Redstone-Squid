@@ -162,7 +162,7 @@ async def test_starring_a_message_or_its_starboard_post_records_and_withdraws_a_
     monkeypatch.setattr("squid.bot.starboard.debounce.EntryDebouncer", partial(EntryDebouncer, delay=0))
     boards, posts = Boards(), FakePosts()
     voters: list[Actor] = []
-    record = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), record.result)[1])
+    record = AsyncCallRecorder(callback=lambda *_, **__: (voters.append(boards.acting_actor()), record.result)[1])
     withdraw = AsyncCallRecorder(
         callback=lambda message_id, _: (
             voters.append(boards.acting_actor()),

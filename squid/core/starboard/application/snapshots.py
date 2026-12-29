@@ -14,6 +14,7 @@ class StarboardSnapshot:
     emojis: tuple[tuple[str, StarboardDirection, float, int], ...]
     weights: tuple[tuple[int, float], ...]
     revision: int
+    sources: tuple[int, ...] | None = None
 
     @classmethod
     def capture(cls, config: StarboardConfig, weights: dict[int, float]) -> StarboardSnapshot:
@@ -24,6 +25,7 @@ class StarboardSnapshot:
             tuple((item.emoji, item.direction, item.multiplier, item.position) for item in config.emojis),
             tuple(sorted(weights.items())),
             config.revision,
+            config.sources,
         )
 
     def config(self) -> StarboardConfig:
@@ -34,6 +36,7 @@ class StarboardSnapshot:
             channel_id=int(str(values["channel_id"])),
             name=str(values["name"]),
             emojis=self.aliases(),
+            sources=self.sources,
         )
         for key, value in self.settings:
             setattr(config, key, value)

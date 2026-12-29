@@ -92,7 +92,9 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             guild_id=member.guild.id,
             discord_role_ids=frozenset(role.id for role in member.roles),
         )
-        result = await self.bot.application_for(voter).starboards.record_vote(origin, event.emoji)
+        result = await self.bot.application_for(voter).starboards.record_vote(
+            origin, event.emoji, channels=await self._readable_through(origin)
+        )
         if result.remove_reaction:
             with contextlib.suppress(discord.NotFound, discord.Forbidden):
                 await message.remove_reaction(payload.emoji, member)
@@ -174,9 +176,19 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             for user_id, emoji in reactors
             if (member := members[user_id]) is not None
         )
-        keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), reactions)
+        origin = self._origin(message, guild)
+        keys = await self.bot.current_application().starboards.recount(
+            origin, reactions, channels=await self._readable_through(origin)
+        )
         self._schedule(keys)
         return keys
+
+    async def _readable_through(self, origin: OriginMessage) -> tuple[int, ...]:
+        """The channels a board may name to read this message: its own and, in a thread, the parent."""
+        channel = await self.bot.get_or_fetch_messageable_channel(origin.channel_id)
+        if isinstance(channel, discord.Thread):
+            return channel.id, channel.parent_id
+        return (origin.channel_id,)
 
     async def _mirrors(self, guild_id: int, origin_message_id: int) -> list[discord.Message]:
         """Fetch the starboard posts showing a message, leaving out any the bot can no longer read."""

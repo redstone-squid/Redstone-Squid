@@ -54,6 +54,7 @@ class BoardValues(BaseModel):
     settings: dict[str, JsonValue]
     emojis: tuple[EmojiValues, ...]
     weights: dict[int, Annotated[float, Field(gt=0)]]
+    sources: tuple[int, ...] | None = None
 
     @classmethod
     def capture(cls, snapshot: StarboardSnapshot) -> BoardValues:
@@ -65,6 +66,7 @@ class BoardValues(BaseModel):
                 for emoji, direction, weight, position in snapshot.emojis
             ),
             weights=dict(snapshot.weights),
+            sources=snapshot.sources,
         )
 
     def values(self) -> EditValues:
@@ -94,6 +96,7 @@ class BoardValues(BaseModel):
             name=str(self.settings["name"]),
             channel_id=int(str(self.settings["channel_id"])),
             emojis=tuple(emoji.row() for emoji in self.emojis),
+            sources=self.sources,
         )
         for key, value in self.settings.items():
             setattr(row, key, value)
@@ -180,7 +183,7 @@ class StarboardEdit(FieldCommand[StarboardEditUnitOfWork, StarboardConfig, Board
             msg = "A starboard edit cannot change its guild."
             raise ValidationError(msg)
         nodes = set()
-        if before.settings != after.settings:
+        if before.settings != after.settings or before.sources != after.sources:
             nodes.add(STARBOARD_BOARD_EDIT)
         if before.emojis != after.emojis:
             nodes.add(STARBOARD_EMOJI_EDIT)
@@ -201,6 +204,8 @@ class StarboardEdit(FieldCommand[StarboardEditUnitOfWork, StarboardConfig, Board
     ) -> None:
         for key, value in after.settings.items():
             setattr(root, key, value)
+        if after.sources != before.sources:
+            await uow.starboards.set_sources(root.id, after.sources)
         if after.emojis != before.emojis:
             await uow.starboards.set_emojis(root.id, tuple(emoji.row() for emoji in after.emojis))
         for role_id in before.weights.keys() | after.weights.keys():

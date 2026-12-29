@@ -109,6 +109,13 @@ class StarboardConfig(Revisioned, Base, kw_only=True):
     emojis: tuple[StarboardEmoji, ...] = ()
     """Configured reactions, ordered and populated by the repository."""
 
+    sources: tuple[int, ...] | None = None
+    """The channels whose messages count, populated by the repository. A channel includes its threads.
+
+    None reads every channel, but posts nothing that the destination's readers could not see
+    in its source. Naming a channel here posts from it regardless of who can read it.
+    """
+
     def __post_init__(self) -> None:
         self.validate()
 

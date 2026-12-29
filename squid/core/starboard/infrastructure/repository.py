@@ -3,7 +3,7 @@
 from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import batched
 
-from sqlalchemy import Text, case, delete, func, insert, literal, or_, select, union
+from sqlalchemy import Text, case, delete, func, insert, literal, select, union
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -65,12 +65,12 @@ class PostgresStarboardRepository:
         )
         return frozenset(values)
 
-    async def configs_for_source(self, guild_id: int, channel_id: int) -> Sequence[StarboardConfig]:
+    async def configs_for_source(self, guild_id: int, channel_ids: Collection[int]) -> Sequence[StarboardConfig]:
         """Lock the matched configurations until their votes finish using these rules."""
         session = self._active_session()
         sources = select(StarboardSource.starboard_id).where(
             StarboardSource.guild_id == guild_id,
-            or_(StarboardSource.channel_id == 0, StarboardSource.channel_id == channel_id),
+            StarboardSource.channel_id.in_((0, *channel_ids)),
         )
         rows = (
             await session.scalars(
@@ -316,39 +316,24 @@ class PostgresStarboardRepository:
         await ensure_server_settings(session, (config.guild_id,))
         session.add(config)
         await session.flush()
-        await session.execute(
-            pg_insert(StarboardSource).values(starboard_id=config.id, guild_id=config.guild_id, channel_id=0)
-        )
+        await self._replace_sources(session, config, config.sources)
         await self._replace_emojis(session, config.id, config.emojis)
 
     async def is_unused(self, starboard_id: int) -> bool:
-        session = self._active_session()
-        if (
-            await session.scalar(
-                select(StarboardEntry.starboard_id).where(StarboardEntry.starboard_id == starboard_id).limit(1)
-            )
-            is not None
-        ):
-            return False
-        sources = (
-            await session.scalars(select(StarboardSource).where(StarboardSource.starboard_id == starboard_id))
-        ).all()
-        return len(sources) == 1 and sources[0].channel_id == 0
+        entry = select(StarboardEntry.starboard_id).where(StarboardEntry.starboard_id == starboard_id).limit(1)
+        return await self._active_session().scalar(entry) is None
 
     async def create(self, config: StarboardConfig) -> StarboardConfig:
-        """Assign an ID and subscribe the new board to all channels in its guild."""
+        """Assign an ID and store the new board."""
         session = self._active_session()
         await self.lock_names(config.guild_id)
         await ensure_server_settings(session, (config.guild_id,))
         del config.id
         session.add(config)
         await session.flush()
-        starboard_id = config.id
-        await session.execute(
-            pg_insert(StarboardSource).values(starboard_id=starboard_id, guild_id=config.guild_id, channel_id=0)
-        )
-        await self._replace_emojis(session, starboard_id, config.emojis)
-        return await self._get_by_id(session, starboard_id)
+        await self._replace_sources(session, config, config.sources)
+        await self._replace_emojis(session, config.id, config.emojis)
+        return await self._get_by_id(session, config.id)
 
     async def delete(self, guild_id: int, name: str) -> bool:
         row = await self.get_by_name(guild_id, name, for_update=True)
@@ -394,6 +379,14 @@ class PostgresStarboardRepository:
             statement = statement.with_for_update()
         row = await session.scalar(statement)
         return await self._with_emojis(session, row) if row is not None else None
+
+    async def set_sources(self, starboard_id: int, sources: Collection[int] | None) -> None:
+        session = self._active_session()
+        row = await session.get(StarboardConfig, starboard_id, with_for_update=True)
+        assert row is not None
+        expected = Revision(EditTarget.starboard(starboard_id), row.revision)
+        await self._replace_sources(session, row, sources)
+        await flush_revision(session, row, expected)
 
     async def set_emojis(self, starboard_id: int, emojis: Sequence[StarboardEmoji]) -> None:
         session = self._active_session()
@@ -534,13 +527,36 @@ class PostgresStarboardRepository:
         for emoji in emojis:
             emoji.validate()
             grouped.setdefault(emoji.starboard_id, []).append(emoji)
+        sources: dict[int, list[int]] = {}
+        for source in await session.scalars(
+            select(StarboardSource)
+            .where(StarboardSource.starboard_id.in_([row.id for row in rows]))
+            .order_by(StarboardSource.channel_id)
+        ):
+            sources.setdefault(source.starboard_id, []).append(source.channel_id)
         for row in rows:
+            channels = tuple(sources.get(row.id, ()))
+            row.sources = None if 0 in channels else channels
             row.emojis = tuple(grouped.get(row.id, ()))
             row.validate()
         return tuple(rows)
 
     async def _with_emojis(self, session: AsyncSession, row: StarboardConfig) -> StarboardConfig:
         return (await self._configs(session, [row]))[0]
+
+    @staticmethod
+    async def _replace_sources(session: AsyncSession, config: StarboardConfig, sources: Collection[int] | None) -> None:
+        """Read the board's own server through these channels, or through every channel for None."""
+        await session.execute(delete(StarboardSource).where(StarboardSource.starboard_id == config.id))
+        channels = {0} if sources is None else set(sources)
+        if channels:
+            await session.execute(
+                insert(StarboardSource),
+                [
+                    {"starboard_id": config.id, "guild_id": config.guild_id, "channel_id": channel_id}
+                    for channel_id in channels
+                ],
+            )
 
     @staticmethod
     async def _replace_emojis(session: AsyncSession, starboard_id: int, emojis: Sequence[StarboardEmoji]) -> None:

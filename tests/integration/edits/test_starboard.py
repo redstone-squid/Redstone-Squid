@@ -140,7 +140,7 @@ async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
             id=100, guild_id=10, channel_id=30, author_id=40, created_at=Instant.now().subtract(seconds=60)
         ),
     )
-    await service(actor=UserActor(discord_user_id=50, guild_id=10)).record_vote(origin, "⭐")
+    await service(actor=UserActor(discord_user_id=50, guild_id=10)).record_vote(origin, "⭐", channels=(30,))
     with pytest.raises(ConflictError, match="already in use"):
         await executor(actor=ACTOR).execute(created.receipt.undo(created.outcome.revisions))
     deleted = await executor(actor=ACTOR).execute(
@@ -150,7 +150,7 @@ async def test_used_board_refuses_creation_undo_but_explicit_delete_is_final(
     assert deleted.receipt.final
     assert await service(actor=AnonymousActor()).list_for_guild(10) == ()
     assert not await service(actor=AnonymousActor()).relevant_emojis(10)
-    ignored = await service(actor=UserActor(discord_user_id=51, guild_id=10)).record_vote(origin, "⭐")
+    ignored = await service(actor=UserActor(discord_user_id=51, guild_id=10)).record_vote(origin, "⭐", channels=(30,))
     assert ignored.keys == ()
 
 
@@ -191,7 +191,10 @@ async def test_first_vote_and_creation_undo_cannot_both_win(
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(undo)
         tasks.start_soon(
-            StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=50, guild_id=10)).record_vote,
+            partial(
+                StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=50, guild_id=10)).record_vote,
+                channels=(30,),
+            ),
             origin,
             "⭐",
         )

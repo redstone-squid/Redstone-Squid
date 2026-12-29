@@ -113,24 +113,28 @@ async def test_vote_overwrite_and_exact_emoji_withdrawal(
     assert state.entry.raw_count == 0
 
 
-async def test_whole_guild_and_channel_sources_do_not_duplicate_configs(
+async def test_a_board_reads_every_channel_or_only_the_ones_it_names(
     async_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     await seed_guild(async_session_factory)
     async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
-        created = await uow.starboards.create(
-            StarboardConfig(
-                id=0, guild_id=10, channel_id=20, name="main", emojis=(StarboardEmoji(emoji="⭐", direction="up"),)
-            )
+        everywhere = await uow.starboards.create(StarboardConfig(id=0, guild_id=10, channel_id=20, name="all"))
+        named = await uow.starboards.create(
+            StarboardConfig(id=0, guild_id=10, channel_id=20, name="named", sources=(30, 31))
         )
         await uow.commit()
-    async with async_session_factory.begin() as session:
-        await session.execute(insert(StarboardSource).values(starboard_id=created.id, guild_id=10, channel_id=30))
 
     async with SqlAlchemyUnitOfWork(async_session_factory, TEST_WORKER) as uow:
-        configs = await uow.starboards.configs_for_source(10, 30)
-
-    assert [item.id for item in configs] == [created.id]
+        assert (everywhere.sources, named.sources) == (None, (30, 31))
+        # A thread is read through its own ID or its parent's.
+        assert [board.id for board in await uow.starboards.configs_for_source(10, (99, 30))] == [
+            everywhere.id,
+            named.id,
+        ]
+        assert [board.id for board in await uow.starboards.configs_for_source(10, (99,))] == [everywhere.id]
+        # Forgetting the last named channel must not widen the board to every channel.
+        await uow.starboards.forget_channels(10, {30, 31})
+        assert [board.sources for board in await uow.starboards.list_for_guild(10)] == [None, ()]
 
 
 async def test_forgetting_a_deleted_channel_disables_its_board_and_drops_it_as_a_source(

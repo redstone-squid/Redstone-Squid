@@ -7,7 +7,7 @@ import pytest
 
 from squid.bot.app import MessageLookup
 from squid.bot.posts.renderer import KeptPost
-from squid.bot.posts.starboard_renderer import StarboardEntryRenderer, _unsafe_nsfw
+from squid.bot.posts.starboard_renderer import StarboardEntryRenderer, _hidden_from_readers, _unsafe_nsfw
 
 
 @pytest.mark.parametrize("destination_nsfw", [False, True])
@@ -15,6 +15,29 @@ def test_mature_posts_only_reach_mature_channels(destination_nsfw: bool) -> None
     source = Mock(spec=discord.TextChannel, is_nsfw=Mock(return_value=True))
     destination = Mock(spec=discord.TextChannel, is_nsfw=Mock(return_value=destination_nsfw))
     assert _unsafe_nsfw(source, destination) is not destination_nsfw
+
+
+@pytest.mark.parametrize(
+    ("source_readers", "destination_readers", "sources", "hidden"),
+    [
+        pytest.param({"everyone", "staff"}, {"everyone", "staff"}, (), False, id="open to everyone"),
+        pytest.param({"staff"}, {"everyone", "staff"}, (), True, id="staff messages stay out of a public board"),
+        pytest.param({"staff"}, {"everyone", "staff"}, (30,), False, id="an admin chose the staff channel"),
+        pytest.param({"staff"}, {"staff"}, (), False, id="a staff board shows staff messages"),
+    ],
+)
+def test_a_board_shows_private_messages_only_to_their_readers_or_when_chosen(
+    source_readers: set[str], destination_readers: set[str], sources: tuple[int, ...], hidden: bool
+) -> None:
+    def channel(channel_id: int, readers: set[str]) -> Mock:
+        return Mock(
+            spec=discord.TextChannel,
+            id=channel_id,
+            guild=Mock(roles=["everyone", "staff"], default_role="everyone"),
+            permissions_for=lambda role: Mock(view_channel=role in readers),
+        )
+
+    assert _hidden_from_readers(channel(30, source_readers), channel(20, destination_readers), sources) is hidden
 
 
 @pytest.mark.parametrize(

@@ -44,12 +44,18 @@ async def test_concurrent_votes_commit_and_abandoned_votes_leave_no_entry(
 
     async with create_task_group() as tasks:
         tasks.start_soon(
-            StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=50, guild_id=10)).record_vote,
+            partial(
+                StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=50, guild_id=10)).record_vote,
+                channels=(30,),
+            ),
             origin,
             "⭐",
         )
         tasks.start_soon(
-            StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=51, guild_id=10)).record_vote,
+            partial(
+                StarboardService(uow_factory=factory, actor=UserActor(discord_user_id=51, guild_id=10)).record_vote,
+                channels=(30,),
+            ),
             origin,
             "⭐",
         )
