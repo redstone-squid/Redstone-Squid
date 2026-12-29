@@ -1298,7 +1298,6 @@ bot-voting-controls-close-poll = Close poll
 
 bot-voting-controls-poll-closed = Poll closed.
 
-bot-voting-poll-wizard-cancel = Discard
 
 bot-voting-poll-wizard-question = Question
 
@@ -4378,7 +4377,6 @@ poll-compose-winners = Number of winners
 
 poll-compose-write = Write poll
 
-poll-discarded = Draft discarded.
 
 poll-duration-format = Enter a duration such as `30m`, `2h15m` or `2 days`.
 

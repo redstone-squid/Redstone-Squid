@@ -289,7 +289,6 @@ class PollComposer(Screen[None]):
     shortened: bool = ui.state(False)
     """Whether the card will have to cut the description short."""
     posted: bool = ui.state(False)
-    discarded: bool = ui.state(False)
 
     @property
     def ready(self) -> bool:
@@ -382,8 +381,6 @@ class PollComposer(Screen[None]):
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         if self.posted:
             return (self.posted_notice(),)
-        if self.discarded:
-            return (ui.status(tr(t"poll-discarded = Draft discarded.")),)
         started = bool(self.draft.question)
         edit = ui.form_trigger(
             tr(t"poll-compose-edit = Edit") if started else tr(t"poll-compose-write = Write poll"),
@@ -412,7 +409,6 @@ class PollComposer(Screen[None]):
             selection=(self.draft.scope.value,),
             on_change=self._scope_changed,
         )
-        discard = ui.action(tr(t"bot-voting-poll-wizard-cancel = Discard"), self._discard)
         return (
             ui.heading(tr(t"poll-compose-title = New poll")),
             self.problem is not None and ui.status(self.problem, tone=ui.Tone.DANGER),
@@ -425,7 +421,6 @@ class PollComposer(Screen[None]):
                 *((post, edit) if self.ready else (edit, post)),
                 started and multiple,
                 started and self.draft.scope is PollScope.GUILD and weights,
-                discard,
             ),
         )
 
@@ -508,7 +503,3 @@ class PollComposer(Screen[None]):
         await self.post()
         if self.posted:
             self.complete(event, None)
-
-    async def _discard(self, event: PressEvent) -> None:
-        self.discarded = True
-        self.cancel(event)
