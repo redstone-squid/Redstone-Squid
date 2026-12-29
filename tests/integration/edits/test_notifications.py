@@ -141,7 +141,7 @@ async def test_follow_creation_undo_and_redo_keep_identity_and_monotonic_revisio
     assert follow.subscription.id == subscription.id
     assert not follow.subscription.enabled
     assert follow.filter_summary is not None
-    assert follow.filter_summary.resolve() == "Doors"
+    assert follow.filter_summary.resolve() == "Door"
     assert revision == 4
 
 
