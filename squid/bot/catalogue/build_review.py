@@ -51,6 +51,13 @@ class BuildReview(ui.Reactive):
             )
 
     def decisions(self, view: build.View) -> Iterator[build.Action]:
+        if view.approved and BUILD_SUBMISSION_REJECT in self.grants:
+            yield ui.form_trigger(
+                tr(t"build-review-take-down = Take down"),
+                TakeDownForm().spec(),
+                tone=ui.Tone.DANGER,
+                on_submit=partial(self._reject, view.id, view.build.revision, take_down=True),
+            )
         if view.build.submission_status is not BuildStatus.PENDING:
             return
         if BUILD_SUBMISSION_APPROVE in self.grants:
@@ -99,15 +106,19 @@ class BuildReview(ui.Reactive):
             return
         await self._save(edit, EditValues.of({"submission_status": BuildStatus.APPROVED.value}))
 
-    async def _reject(self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest]) -> None:
+    async def _reject(
+        self, build_id: int, revision: int, event: ui.SubmitEvent[AppRequest], *, take_down: bool = False
+    ) -> None:
         if not await self._confirm(event, BUILD_SUBMISSION_REJECT):
             return
-        form = RejectForm.from_submission(event)
+        form = (TakeDownForm if take_down else RejectForm).from_submission(event)
         values = {
             "submission_status": BuildStatus.REJECTED.value,
             "reasons": [{"code": code} for code in form.reasons or ()],
             "message": form.message or None,
         }
+        if take_down:
+            values["take_down"] = True
         await self._save(
             self.edits.bind(BUILD_STATUS_EDIT, EditTarget.build(build_id), revision), EditValues.of(values)
         )
@@ -162,5 +173,13 @@ class RejectForm(ui.forms.Form[AppRequest]):
     title = tr(t"build-review-reject = Reject build")
     reasons = ui.forms.MultiChoiceField(
         label=tr(t"build-review-reasons = Reasons"), options=_reason_options(ReasonUse.REJECT), required=False
+    )
+    message = _MESSAGE
+
+
+class TakeDownForm(ui.forms.Form[AppRequest]):
+    title = tr(t"build-review-remove = Remove from the public catalogue?")
+    reasons = ui.forms.MultiChoiceField(
+        label=tr(t"build-review-reasons = Reasons"), options=_reason_options(ReasonUse.TAKE_DOWN), required=False
     )
     message = _MESSAGE
