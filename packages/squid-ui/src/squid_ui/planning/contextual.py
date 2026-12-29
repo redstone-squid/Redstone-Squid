@@ -27,6 +27,9 @@ from squid_ui.planning.semantic_index import semantic_graph
 from squid_ui.presentation_state import RetainedCompositionUpdate
 from squid_ui.selectors import Match
 
+CONTEXT_PHASES = 4
+"""How many attempts can each use a full share of the work limit."""
+
 
 class PlanAttempts[R, BodyT: scene.Body](Protocol):
     def attempt(
@@ -221,7 +224,11 @@ class ContextualResolution[R, BodyT: scene.Body]:
             self.work.consume()
             query_document = self._document(logical=True)
             result = planner.attempt(
-                self._document(), options, self.certificate_scope, self.work, phase=max(1, self.work.limit // 4)
+                self._document(),
+                options,
+                self.certificate_scope,
+                self.work,
+                phase=max(1, self.work.limit // CONTEXT_PHASES),
             )
             # A closed-family failure does not disprove the demanded view, so the attempt may certify only it.
             self.certificate_scope = result.certificate

@@ -33,7 +33,7 @@ from squid_ui.planning.composition import (
 )
 from squid_ui.planning.composition_input import prepare_composition
 from squid_ui.planning.composition_state import RetainedComposition
-from squid_ui.planning.contextual import ContextualResolution
+from squid_ui.planning.contextual import CONTEXT_PHASES, ContextualResolution
 from squid_ui.planning.errors import (
     CompositionInfeasibleError,
     CompositionRejectedError,
@@ -289,8 +289,12 @@ class _Planner[RenderTargetT, AdapterT, BodyT: scene.Body, PayloadT, ResourceT, 
         """Plan the request, or the view at the given page coordinates."""
         options = self.options if pages is None else replace(self.options, pages=pages)
         if self.contextual:
+            limit = options.work_limit
+            if self.request.search_budget is None and self.request.composition is None:
+                # The derived limit is for planning once, and contextual content takes several rounds.
+                limit = max(limit, min(limit * CONTEXT_PHASES, 2_000_000))
             resolver = ContextualResolution[RenderTargetT, BodyT](
-                self.document, work_limit=options.work_limit, localization=self.request.localization
+                self.document, work_limit=limit, localization=self.request.localization
             )
             result = resolver.solve(self, options, self.request.certificate_scope)
         else:
