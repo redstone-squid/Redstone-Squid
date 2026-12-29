@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any, Self, override
 from uuid import UUID
 
 import squid_ui as ui
+from squid.bot.routes import AppContent
 from squid.bot.ui import tr
 from squid.core.errors import SquidError
 from squid.core.submissions.application.recalculation_values import RecalculationProposal
@@ -51,42 +52,38 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
             for name, value in proposal.after.items()
             if proposal.before.get(name) != value
         ]
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = [
+        return (
             ui.heading(tr(t"recalculation-heading = Review recalculation")),
-        ]
-        if self.notice:
-            nodes.append(ui.status(self.notice))
-        if changes:
-            nodes.append(ui.paginated(*(ui.paragraph(change) for change in changes)))
-        elif proposal.build_id is not None:
-            nodes.append(ui.note(tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")))
-        if proposal.build_id is None:
-            if self.targets:
-                nodes.append(
-                    ui.paragraph(tr(t"recalculation-choose-target = Choose a target build to review the changes."))
-                )
-                nodes.append(
-                    ui.choices(
-                        *(
-                            ui.choice(md_tr(t"recalculation-target = Build #{target}"), key=target)
-                            for target in self.targets
-                        ),
-                        on_change=self._match,
-                    ).windowed()
-                )
-            else:
-                nodes.append(ui.note(tr(t"recalculation-no-target = No existing build is linked to this message.")))
-        else:
-            build_id, revision = proposal.build_id, proposal.expected_revision
-            nodes.append(ui.note(md_tr(t"recalculation-reviewed = Build #{build_id}, reviewed revision {revision}.")))
-            nodes.append(
-                ui.actions(
-                    ui.action(tr(t"recalculation-approve = Approve changes"), self._approve),
-                    ui.action(tr(t"recalculation-renew = Renew review"), self._renew),
-                    overflow="menu",
-                )
-            )
-        return nodes
+            bool(self.notice) and ui.status(self.notice),
+            bool(changes) and ui.paginated(*(ui.paragraph(change) for change in changes)),
+            not changes
+            and proposal.build_id is not None
+            and ui.note(tr(t"bot-submission-ui-views-no-changes-to-review-yet = No changes to review yet.")),
+            *(self._target_choice() if proposal.build_id is None else self._decision(proposal.build_id)),
+        )
+
+    def _target_choice(self) -> AppContent:
+        return (
+            not self.targets and ui.note(tr(t"recalculation-no-target = No existing build is linked to this message.")),
+            bool(self.targets)
+            and ui.paragraph(tr(t"recalculation-choose-target = Choose a target build to review the changes.")),
+            bool(self.targets)
+            and ui.choices(
+                *(ui.choice(md_tr(t"recalculation-target = Build #{target}"), key=target) for target in self.targets),
+                on_change=self._match,
+            ).windowed(),
+        )
+
+    def _decision(self, build_id: int) -> AppContent:
+        revision = self.proposal.expected_revision
+        return (
+            ui.note(md_tr(t"recalculation-reviewed = Build #{build_id}, reviewed revision {revision}.")),
+            ui.actions(
+                ui.action(tr(t"recalculation-approve = Approve changes"), self._approve),
+                ui.action(tr(t"recalculation-renew = Renew review"), self._renew),
+                overflow="menu",
+            ),
+        )
 
     async def _match(self, event: ChoiceEvent[RedstoneSquid, int]) -> None:
         actor = await event.context.client.actors.resolve(event.context)

@@ -269,102 +269,110 @@ class SectionEditorScreen(Screen[None]):
             return closed
         if section is None:
             return (ui.status(tr(t"draft-editor-section-gone = This section is no longer part of the form.")),)
-        section_answers = SectionAnswers(ws)
-        answers = section_answers.answers
-        children: list[Any] = [ui.heading(md(t"{section.title}"))]
-        if ws.notice:
-            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
-        groups: list[ScreenNode] = []
-        for field in section.fields:
-            if field.value_kind is ValueKind.COMPATIBILITY:
-                groups.append(ui.stack(*CompatibilityEditor(ws).render()).unbreakable())
-            elif field.value_kind is ValueKind.DOOR_EXPANSION:
-                expansion = read_expansion(answers.get(field.id))
-                header = Text.join(" ", (md(t"**{field.label}:**"), expansion_summary(expansion)))
-                lines = [header, *(review_lines(ws, expansion) if expansion is not None else ())]
-                groups.append(
-                    ui.cluster(
-                        ui.paragraph(Text.join("\n", lines)),
-                        ui.action_row(ui.action(tr(t"expansion-edit = Edit other sizes"), self._edit_expansion)),
-                        key="expansion",
-                    ).unbreakable()
-                )
-            elif field.option_source is not None:
-                if (
-                    field.id == "tested_server"
-                    and not answers.get(field.id)
-                    and not any(
-                        ws.editions.allows(option.edition) for option in ws.option_sets.get(field.option_source, ())
-                    )
-                ):
-                    continue
-                groups.append(
-                    ui.scope(
-                        field.id, *self._picker(section_answers, field, self.showcase_tags.get(field.id))
-                    ).unbreakable()
-                )
-            elif field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
-                tags = CommunityTag.read(answers.get(field.id, []))
-                groups.extend(
-                    ui.cluster(
-                        ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
-                        ui.action_row(
-                            ui.action(
-                                tr(t"community-remove = Remove tag"),
-                                partial(self._remove_tag, tags, tag, ws.revision),
-                            )
-                        ),
-                        key=f"tag-{tag.name}",
-                    ).unbreakable()
-                    for tag in tags
-                )
-                if len(tags) < 5:
-                    groups.append(
-                        ui.action_row(
-                            ui.form_trigger(
-                                tr(t"community-create = Create tag"),
-                                ui.forms.FormSpec[Request](
-                                    field.label,
-                                    (
-                                        ui.forms.TextField(
-                                            key="name", label=tr(t"community-name = Tag name"), maximum=80
-                                        ),
-                                        ui.forms.TextField(
-                                            key="description",
-                                            label=tr(t"community-usage = When should this tag be used?"),
-                                            maximum=300,
-                                        ),
-                                    ),
-                                ),
-                                on_submit=partial(self._create_tag, tags, ws.revision),
-                            )
-                        )
-                    )
-            elif field.value_kind is ValueKind.CREDIT_LIST:
-                credited = not is_empty(answers.get(field.id))
-                groups.append(ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)))
-                groups.append(self.credits[field.id])
-            elif (chunk := chunks.get(field.id)) is not None:
-                groups.append(
-                    ui.cluster(
-                        ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))).truncate(),
-                        SectionModals(ws, chunk).controls(),
-                        key=f"chunk_{chunk.id}",
-                    ).unbreakable()
-                )
-        if self.credits:
-            # The credit list already pages to fit the space its section leaves.
-            children.extend(groups)
-        else:
-            children.append(ui.paginated(*groups, title=""))
-        if measures_volume(ws, section):
-            children.append(ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure)))
-        children.extend((ui.divider().keep_with_next(), done_row(self._done, *ws.history_actions())))
-        return (ui.section(*children, accent=ui.AccentRole.BRAND, ref=self.form),)
+        groups = [node for field in section.fields for node in self._field(field, chunks.get(field.id))]
+        return (
+            ui.section(
+                ui.heading(md(t"{section.title}")),
+                bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
+                # The credit list already pages to fit the space its section leaves.
+                *(groups if self.credits else (ui.paginated(*groups, title=""),)),
+                measures_volume(ws, section)
+                and ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure)),
+                ui.divider().keep_with_next(),
+                done_row(self._done, *ws.history_actions()),
+                accent=ui.AccentRole.BRAND,
+                ref=self.form,
+            ),
+        )
 
-    def _picker(self, answers: SectionAnswers, field: FormField, chosen: ShowcaseTagEditor | None = None) -> list[Any]:
+    def _field(self, field: FormField, chunk: FormSection | None) -> Sequence[ui.Conditional[ScreenNode]]:
+        """A field's own editor, or the modal group that starts with it. Other fields of a group show nothing."""
+        ws = self.workspace
+        section_answers = SectionAnswers(ws)
+        answers = section_answers.answers
+        if field.value_kind is ValueKind.COMPATIBILITY:
+            return (ui.stack(*CompatibilityEditor(ws).render()).unbreakable(),)
+        if field.value_kind is ValueKind.DOOR_EXPANSION:
+            expansion = read_expansion(answers.get(field.id))
+            header = Text.join(" ", (md(t"**{field.label}:**"), expansion_summary(expansion)))
+            lines = [header, *(review_lines(ws, expansion) if expansion is not None else ())]
+            return (
+                ui.cluster(
+                    ui.paragraph(Text.join("\n", lines)),
+                    ui.action_row(ui.action(tr(t"expansion-edit = Edit other sizes"), self._edit_expansion)),
+                    key="expansion",
+                ).unbreakable(),
+            )
+        if field.option_source is not None:
+            offered = (
+                field.id != "tested_server"
+                or bool(answers.get(field.id))
+                or any(ws.editions.allows(option.edition) for option in ws.option_sets.get(field.option_source, ()))
+            )
+            return (
+                offered
+                and ui.scope(
+                    field.id, *self._picker(section_answers, field, self.showcase_tags.get(field.id))
+                ).unbreakable(),
+            )
+        if field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
+            return self._community_tags(field, CommunityTag.read(answers.get(field.id, [])))
+        if field.value_kind is ValueKind.CREDIT_LIST:
+            credited = not is_empty(answers.get(field.id))
+            return (
+                ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)),
+                self.credits[field.id],
+            )
+        return (
+            chunk is not None
+            and ui.cluster(
+                ui.paragraph(Text.join("\n", section_answers.lines(chunk.fields, show_empty=True))).truncate(),
+                SectionModals(ws, chunk).controls(),
+                key=f"chunk_{chunk.id}",
+            ).unbreakable(),
+        )
+
+    def _community_tags(self, field: FormField, tags: tuple[CommunityTag, ...]) -> Sequence[ui.Conditional[ScreenNode]]:
+        revision = self.workspace.revision
+        return (
+            *(
+                ui.cluster(
+                    ui.paragraph(md(t"**{tag.name}** · {tag.description}")),
+                    ui.action_row(
+                        ui.action(
+                            tr(t"community-remove = Remove tag"),
+                            partial(self._remove_tag, tags, tag, revision),
+                        )
+                    ),
+                    key=f"tag-{tag.name}",
+                ).unbreakable()
+                for tag in tags
+            ),
+            len(tags) < 5
+            and ui.action_row(
+                ui.form_trigger(
+                    tr(t"community-create = Create tag"),
+                    ui.forms.FormSpec[Request](
+                        field.label,
+                        (
+                            ui.forms.TextField(key="name", label=tr(t"community-name = Tag name"), maximum=80),
+                            ui.forms.TextField(
+                                key="description",
+                                label=tr(t"community-usage = When should this tag be used?"),
+                                maximum=300,
+                            ),
+                        ),
+                    ),
+                    on_submit=partial(self._create_tag, tags, revision),
+                )
+            ),
+        )
+
+    def _picker(
+        self, answers: SectionAnswers, field: FormField, chosen: ShowcaseTagEditor | None = None
+    ) -> Sequence[ui.Conditional[ScreenNode]]:
         """A catalogue field's current choice and its option menus.
 
         `chosen` replaces the summary of the current choice, for a field with its own editor.
@@ -376,20 +384,19 @@ class SectionEditorScreen(Screen[None]):
             else _as_list(value)
         )
         summary = md(t"**{field.label}**") if chosen is not None and selected else answers.line(field)
-        header: list[ScreenNode] = [
-            ui.paragraph(summary).truncate(),
-            *((chosen,) if chosen is not None and selected else ()),
-        ]
-        if (
+        removable = (
             field.id == "tested_server"
-            and selected
+            and bool(selected)
             and not any(
                 option.value in selected for option in self.workspace.option_sets.get("compatibility_servers", ())
             )
-        ):
-            header.append(
-                ui.action_row(ui.action(tr(t"draft-options-remove-server = Remove server"), self._remove_server))
-            )
+        )
+        header = (
+            ui.paragraph(summary).truncate(),
+            bool(selected) and chosen,
+            removable
+            and ui.action_row(ui.action(tr(t"draft-options-remove-server = Remove server"), self._remove_server)),
+        )
         query = self.picker_queries.get(field.id, "")
         search = ui.form_trigger(
             tr(t"draft-options-search = Search choices"),
@@ -423,13 +430,13 @@ class SectionEditorScreen(Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, ui.paragraph(message, key="pick"), *([controls] if query else [])]
+            return (*header, ui.paragraph(message, key="pick"), bool(query) and controls)
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
         label = field.label
-        return [
+        return (
             *header,
-            *([controls] if searchable else []),
+            searchable and controls,
             ui.choices(
                 *(
                     ui.choice(
@@ -453,7 +460,7 @@ class SectionEditorScreen(Screen[None]):
                 initial=first,
                 footer=tr(t"draft-editor-picker-other-pages = Choices on other pages are kept.") if multiple else None,
             ),
-        ]
+        )
 
     def _matching_options(self, field: FormField, selected: Sequence[str] = ()) -> tuple[ChoiceOption, ...]:
         query = self.picker_queries.get(field.id, "").casefold().strip()

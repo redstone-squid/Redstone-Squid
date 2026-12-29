@@ -1,7 +1,7 @@
 """The draft's main message: its card, its records, what is missing, and Submit."""
 
 import logging
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Any, Self, override
 from uuid import UUID
@@ -256,19 +256,9 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         ):
             yield tr(t"draft-check-volume = Smallest records need an exact size or volume.")
 
-    def _controls(self, phase: Phase) -> list[Any]:
+    def _controls(self, phase: Phase) -> Sequence[ui.Conditional[ScreenNode]]:
         """The files, what is still missing, a button for each part of the form, and Submit."""
         ws = self.workspace
-        children: list[Any] = []
-        if attachments := ws.attachments:
-            files = files_text(ws, files=attachments[:5])
-            if (count := len(attachments) - 5) > 0:
-                files = Text.join("\n", (files, CHROME.and_n_more(count)))
-            children.append(ui.paragraph(files).truncate())
-        if self.fill.reading:
-            children.append(
-                ui.status(tr(t"draft-reading-schematic = Reading your schematic to fill in empty answers…"))
-            )
         edit = ui.action_row(
             *(self.edit_action(section.id, section.title) for section in ws.sections if section.id != FILES_SECTION),
             self.edit_action(FILES_SECTION, tr(t"editor-section-files = Files and sharing")),
@@ -278,8 +268,11 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             tr(t"draft-editor-web = Continue draft on web"),
             f"{site_url}/drafts/{ws.draft.snapshot.id}",
         )
-        if phase is Phase.WAITING_FOR_FILES:
-            children.extend(
+        return (
+            bool(ws.attachments) and ui.paragraph(self._first_files()).truncate(),
+            self.fill.reading
+            and ui.status(tr(t"draft-reading-schematic = Reading your schematic to fill in empty answers…")),
+            *(
                 (
                     edit,
                     ui.paragraph(tr(t"draft-editor-waiting-hint = This message updates when your files are ready.")),
@@ -289,8 +282,23 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                         overflow="menu",
                     ),
                 )
-            )
-            return children
+                if phase is Phase.WAITING_FOR_FILES
+                else self._submission(phase, edit, web_link)
+            ),
+        )
+
+    def _first_files(self) -> TextLike:
+        attachments = self.workspace.attachments
+        files = files_text(self.workspace, files=attachments[:5])
+        if (count := len(attachments) - 5) > 0:
+            return Text.join("\n", (files, CHROME.and_n_more(count)))
+        return files
+
+    def _submission(
+        self, phase: Phase, edit: ScreenNode, web_link: ui.Conditional[ui.semantic.Link]
+    ) -> tuple[ScreenNode, ...]:
+        """What the draft still needs, then the edit buttons, Submit and the less common actions."""
+        ws = self.workspace
         missing = ws.missing_required()
         owner_submits = ws.role is DraftRole.EDITOR
         if missing:
@@ -307,63 +315,53 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         else:
             footer = tr(t"draft-editor-ready = Ready to submit.")
         checks = [line for check in ui.use(draft.checks) for line in check()]
-        children.extend(
-            (
-                ui.paragraph(Text.join("\n", (*checks, footer))),
-                edit,
-                ui.actions(
-                    not owner_submits
-                    and ui.action(
-                        tr(t"draft-editor-submit = Submit draft"),
-                        sd.on_press(self._submit),
-                        tone=ui.Tone.SUCCESS,
-                        available=not missing,
-                    ),
-                    ws.draft.edit_source is None
-                    and ws.draft.predecessor_id is None
-                    and ui.action(
-                        tr(t"draft-editor-category = Change build kind"),
-                        sd.on_press(self._open_category),
-                    ),
-                    ws.draft.edit_source is None
-                    and ui.action(tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors)),
-                    web_link,
-                    overflow="menu",
+        return (
+            ui.paragraph(Text.join("\n", (*checks, footer))),
+            edit,
+            ui.actions(
+                not owner_submits
+                and ui.action(
+                    tr(t"draft-editor-submit = Submit draft"),
+                    sd.on_press(self._submit),
+                    tone=ui.Tone.SUCCESS,
+                    available=not missing,
                 ),
-            )
+                ws.draft.edit_source is None
+                and ws.draft.predecessor_id is None
+                and ui.action(
+                    tr(t"draft-editor-category = Change build kind"),
+                    sd.on_press(self._open_category),
+                ),
+                ws.draft.edit_source is None
+                and ui.action(tr(t"draft-editor-editors = Editors"), sd.on_press(self._open_editors)),
+                web_link,
+                overflow="menu",
+            ),
         )
-        return children
 
-    def _summary(self, phase: Phase) -> list[Any]:
+    def _summary(self, phase: Phase) -> Sequence[ui.Conditional[ScreenNode]]:
         """Read-only answers for phases where the draft can no longer be edited."""
         ws = self.workspace
         answers = SectionAnswers(ws)
-        children: list[Any] = [ui.paragraph(answers.text(section)).truncate() for section in ws.sections]
-        children.append(ui.paragraph(files_text(ws)).truncate())
-        if phase is Phase.CREATING:
-            children.extend(
-                (
-                    ui.divider().keep_with_next(),
-                    ui.actions(
-                        ui.action(tr(t"draft-editor-refresh = Refresh"), self._refresh),
-                        overflow="menu",
-                    ),
-                )
-            )
-        elif phase is Phase.DONE and ws.result is not None and ws.result.result is not None:
-            children.extend(
-                (
-                    ui.divider().keep_with_next(),
-                    ui.actions(
-                        ui.action(
-                            tr(t"draft-editor-edit-build = Edit build"),
-                            build_controls.edit_build.bind(build_id=ws.result.result.build_id, session=self.session_id),
-                        ),
-                        overflow="menu",
-                    ),
-                )
-            )
-        return children
+        result = ws.result.result if phase is Phase.DONE and ws.result is not None else None
+        return (
+            *(ui.paragraph(answers.text(section)).truncate() for section in ws.sections),
+            ui.paragraph(files_text(ws)).truncate(),
+            (phase is Phase.CREATING or result is not None) and ui.divider().keep_with_next(),
+            phase is Phase.CREATING
+            and ui.actions(
+                ui.action(tr(t"draft-editor-refresh = Refresh"), self._refresh),
+                overflow="menu",
+            ),
+            result is not None
+            and ui.actions(
+                ui.action(
+                    tr(t"draft-editor-edit-build = Edit build"),
+                    build_controls.edit_build.bind(build_id=result.build_id, session=self.session_id),
+                ),
+                overflow="menu",
+            ),
+        )
 
     @override
     async def _edit_section(self, section_id: str, event: PressEvent) -> None:

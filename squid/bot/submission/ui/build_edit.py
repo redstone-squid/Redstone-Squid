@@ -394,7 +394,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         return await self._authorize()
 
     @override
-    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Any]:
         if self.expired:
             return self._restart(self._expired_text())
         if self.projection.latest_ready is None and self._seed is None:
@@ -402,7 +402,6 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         ws = self.workspace
         if self.build.category.value.lower() != ws.category:
             return self._restart(_CATEGORY_CHANGED)
-        nodes: list[Any] = []
         has_changes = bool(ws.changes())
         if self.conflict:
             description: TextLike = tr(
@@ -424,52 +423,46 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             description = self.restored
         else:
             description = tr(t"build-editor-staging-hint = Changes appear on the card above. Review them to save.")
-        children: list[Any] = [
-            ui.heading(
-                tr(t"build-editor-edit-tags = Edit tags")
-                if ws.showcase_only
-                else tr(t"bot-submission-ui-views-edit-build = Edit build")
-            ),
-            ui.status(description, tone=self._tone(has_changes)),
-            (hint := self.add_hint()) is not None and ui.note(hint),
-            ui.paginated(*self._review_rows(), title="")
-            if self.confirming
-            else ui.action_row(*(self.edit_action(section.id, section.title) for section in ws.sections)),
-        ]
-        if self.confirming:
-            label = tr(t"build-edit-comment = Public edit comment (optional)")
-            if self.comment:
-                children.append(ui.paragraph(md(t"{self.comment}")))
-            children.append(
-                ui.form_trigger(
-                    label,
-                    ui.forms.FormSpec[Request](
-                        label,
-                        (
-                            ui.forms.TextAreaField(
-                                key="comment", label=label, required=False, maximum=1000, default=self.comment
-                            ),
-                        ),
-                    ),
-                    on_submit=self._set_comment,
-                )
-            )
-        children.extend(
-            (
+        impacts = has_changes and not self.conflict and ws.category in BuildKind
+        hint = self.add_hint()
+        return (
+            not self.confirming and self.card,
+            not self.confirming and impacts and self.impact,
+            ui.section(
+                ui.heading(
+                    tr(t"build-editor-edit-tags = Edit tags")
+                    if ws.showcase_only
+                    else tr(t"bot-submission-ui-views-edit-build = Edit build")
+                ),
+                ui.status(description, tone=self._tone(has_changes)),
+                hint is not None and ui.note(hint),
+                ui.paginated(*self._review_rows(), title="")
+                if self.confirming
+                else ui.action_row(*(self.edit_action(section.id, section.title) for section in ws.sections)),
+                self.confirming and bool(self.comment) and ui.paragraph(md(t"{self.comment}")),
+                self.confirming and self._comment_form(),
                 ui.divider().keep_with_next(),
-                ui.action_row(*self._actions(has_changes)),
-            )
+                self._actions(has_changes),
+                accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND,
+            ),
+            *history_controls(ws.history),
+            *self.controller.refresh_controls(),
         )
-        if not self.confirming:
-            nodes.append(self.card)
-            if has_changes and not self.conflict and ws.category in BuildKind:
-                nodes.append(self.impact)
-        nodes.append(
-            ui.section(*children, accent=ui.Tone.WARNING if self.conflict or ws.notice else ui.AccentRole.BRAND)
+
+    def _comment_form(self) -> ScreenNode:
+        label = tr(t"build-edit-comment = Public edit comment (optional)")
+        return ui.form_trigger(
+            label,
+            ui.forms.FormSpec[Request](
+                label,
+                (
+                    ui.forms.TextAreaField(
+                        key="comment", label=label, required=False, maximum=1000, default=self.comment
+                    ),
+                ),
+            ),
+            on_submit=self._set_comment,
         )
-        nodes.extend(history_controls(ws.history))
-        nodes.extend(self.controller.refresh_controls())
-        return nodes
 
     def _tone(self, has_changes: bool) -> ui.Tone:
         if self.conflict or self.workspace.notice:
@@ -519,60 +512,52 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             if (fields := [field for field in section.fields if field.id in changed])
         ]
 
-    def _actions(self, has_changes: bool) -> list[ui.semantic.Action]:
+    def _actions(self, has_changes: bool) -> ScreenNode:
         """The last row: the main step first, then the ways out."""
-        actions: list[ui.semantic.Action] = []
-        if self.confirming:
-            fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
-            decision = decide_build_edit(
-                fields,
-                status=self.build.submission_status,
-                is_maintainer=True,
-                is_moderator=self.workspace.is_moderator,
-            )
-            actions.extend(
-                (
-                    ui.action(
-                        tr(t"build-edit-submit-for-review = Submit for review")
-                        if decision is BuildEditDecision.REVIEW
-                        else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
-                        sd.on_press(self._apply),
-                        available=has_changes and decision is not BuildEditDecision.DENY,
-                        tone=ui.Tone.SUCCESS,
-                    ),
-                )
-            )
-        else:
-            actions.append(
-                ui.action(
-                    tr(t"bot-submission-ui-views-review-changes = Review changes"),
-                    self._review,
-                    tone=ui.Tone.SUCCESS,
-                    available=has_changes and not self.conflict,
-                )
-            )
-        if self._can_reclassify and not self.confirming:
+        return ui.action_row(
+            self._apply_action(has_changes)
+            if self.confirming
+            else ui.action(
+                tr(t"bot-submission-ui-views-review-changes = Review changes"),
+                self._review,
+                tone=ui.Tone.SUCCESS,
+                available=has_changes and not self.conflict,
+            ),
             # A kind change saves a new revision, which would strand staged answers.
-            actions.append(
-                ui.action(
-                    tr(t"build-editor-change-kind = Change kind"),
-                    BuildCategoryEditor.open.bind(build_id=self._build_id),
-                    available=not has_changes,
-                )
-            )
-        if self.confirming:
-            actions.append(ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm))
-        if self.conflict:
-            actions.append(ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload))
-        elif not self.confirming:
-            actions.append(
-                ui.action(
-                    tr(t"build-editor-discard = Discard changes"),
-                    sd.on_press(self._discard),
-                    available=has_changes,
-                )
-            )
-        return actions
+            self._can_reclassify
+            and not self.confirming
+            and ui.action(
+                tr(t"build-editor-change-kind = Change kind"),
+                BuildCategoryEditor.open.bind(build_id=self._build_id),
+                available=not has_changes,
+            ),
+            self.confirming and ui.action(tr(t"bot-submission-ui-views-back = Back"), self._unconfirm),
+            self.conflict and ui.action(tr(t"bot-submission-ui-views-reload-latest = Reload latest"), self._reload),
+            not self.conflict
+            and not self.confirming
+            and ui.action(
+                tr(t"build-editor-discard = Discard changes"),
+                sd.on_press(self._discard),
+                available=has_changes,
+            ),
+        )
+
+    def _apply_action(self, has_changes: bool) -> ui.semantic.Action:
+        fields = {name for name, _, _ in self.workspace.saved_state.changes_to(self.workspace.edited())}
+        decision = decide_build_edit(
+            fields,
+            status=self.build.submission_status,
+            is_maintainer=True,
+            is_moderator=self.workspace.is_moderator,
+        )
+        return ui.action(
+            tr(t"build-edit-submit-for-review = Submit for review")
+            if decision is BuildEditDecision.REVIEW
+            else tr(t"bot-submission-ui-views-apply-changes = Apply changes"),
+            sd.on_press(self._apply),
+            available=has_changes and decision is not BuildEditDecision.DENY,
+            tone=ui.Tone.SUCCESS,
+        )
 
     @override
     async def _edit_section(self, section_id: str, event: PressEvent) -> None:

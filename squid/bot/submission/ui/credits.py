@@ -67,75 +67,15 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
         self.field_id = field_id
 
     @override
-    def render(self) -> tuple[ScreenNode, ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         revision = self.workspace.revision
-        nodes: list[ScreenNode] = []
-        rows: list[ScreenNode] = []
-        for index, credit in enumerate(credits):
-            profile_id = credit.proposed_account_id
-            rows.append(
-                ui.stack(
-                    ui.paragraph(Text(t"{credit.name} · {_KINDS[credit.kind]} · {CREDIT_ROLES[credit.role]}")),
-                    *(
-                        [ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}"))]
-                        if credit.proposed_account_id
-                        else []
-                    ),
-                    ui.actions(
-                        ui.form_trigger(
-                            tr(t"credits-edit = Edit credit"),
-                            ui.forms.FormSpec[Request](
-                                credit.name[:45],
-                                (
-                                    *(
-                                        ()
-                                        if isinstance(credit.who, NoOne)
-                                        else (
-                                            ui.forms.TextField(
-                                                key="name",
-                                                label=tr(t"credits-name = Display name"),
-                                                default=credit.name,
-                                                maximum=120,
-                                            ),
-                                        )
-                                    ),
-                                    role_field(credit.role),
-                                    *(
-                                        (
-                                            ui.forms.ChoiceField(
-                                                key="profile",
-                                                label=tr(t"credits-profile = Profile"),
-                                                default="keep",
-                                                options=(
-                                                    ui.forms.ChoiceOption(
-                                                        "keep", tr(t"credits-profile-keep = Keep profile"), "keep"
-                                                    ),
-                                                    ui.forms.ChoiceOption(
-                                                        "clear", tr(t"credits-profile-clear = Clear profile"), "clear"
-                                                    ),
-                                                ),
-                                            ),
-                                        )
-                                        if credit.proposed_account_id
-                                        else ()
-                                    ),
-                                ),
-                            ),
-                            on_submit=partial(self._edit, credits, index, revision),
-                        ),
-                        ui.action(
-                            tr(t"credits-remove = Remove credit"),
-                            partial(self._remove, credits, index, revision),
-                        ),
-                        overflow="menu",
-                    ),
-                ).unbreakable()
-            )
-        if rows:
+        return (
             # Three fit beside the rest of the section. Asking for more makes a long list search every division.
-            nodes.append(ui.paginated(*rows, title="", page_size=3))
-        nodes.append(
+            bool(credits)
+            and ui.paginated(
+                *(self._credit(credits, index, revision) for index in range(len(credits))), title="", page_size=3
+            ),
             ui.actions(
                 ui.form_trigger(
                     tr(t"credits-add-name = Add name or Minecraft player"),
@@ -199,28 +139,83 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     partial(self._add_no_one, credits, revision, CreditKind.COMMON),
                 ),
                 overflow="menu",
-            )
+            ),
+            bool(self.matches)
+            and revision == self.match_revision
+            and ui.choices(
+                *(
+                    ui.choice(
+                        label,
+                        key=index,
+                        description=(
+                            tr(t"credits-match-profile = Public profile · {account_id!s}")
+                            if (account_id := match.proposed_account_id)
+                            else tr(t"credits-match-name = Credited name")
+                        ),
+                    )
+                    for index, (match, label) in enumerate(self.matches)
+                ),
+                on_change=self._pick,
+                placeholder=tr(t"credits-select = Select a name or public profile"),
+            ),
         )
-        if self.matches and revision == self.match_revision:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            label,
-                            key=index,
-                            description=(
-                                tr(t"credits-match-profile = Public profile · {account_id!s}")
-                                if (account_id := match.proposed_account_id)
-                                else tr(t"credits-match-name = Credited name")
+
+    def _credit(self, credits: tuple[Credit, ...], index: int, revision: int) -> ScreenNode:
+        credit = credits[index]
+        profile_id = credit.proposed_account_id
+        return ui.stack(
+            ui.paragraph(Text(t"{credit.name} · {_KINDS[credit.kind]} · {CREDIT_ROLES[credit.role]}")),
+            credit.proposed_account_id is not None
+            and ui.note(tr(t"credits-proposed-account = Proposed profile: {profile_id!s}")),
+            ui.actions(
+                ui.form_trigger(
+                    tr(t"credits-edit = Edit credit"),
+                    ui.forms.FormSpec[Request](
+                        credit.name[:45],
+                        (
+                            *(
+                                ()
+                                if isinstance(credit.who, NoOne)
+                                else (
+                                    ui.forms.TextField(
+                                        key="name",
+                                        label=tr(t"credits-name = Display name"),
+                                        default=credit.name,
+                                        maximum=120,
+                                    ),
+                                )
                             ),
-                        )
-                        for index, (match, label) in enumerate(self.matches)
+                            role_field(credit.role),
+                            *(
+                                (
+                                    ui.forms.ChoiceField(
+                                        key="profile",
+                                        label=tr(t"credits-profile = Profile"),
+                                        default="keep",
+                                        options=(
+                                            ui.forms.ChoiceOption(
+                                                "keep", tr(t"credits-profile-keep = Keep profile"), "keep"
+                                            ),
+                                            ui.forms.ChoiceOption(
+                                                "clear", tr(t"credits-profile-clear = Clear profile"), "clear"
+                                            ),
+                                        ),
+                                    ),
+                                )
+                                if credit.proposed_account_id
+                                else ()
+                            ),
+                        ),
                     ),
-                    on_change=self._pick,
-                    placeholder=tr(t"credits-select = Select a name or public profile"),
-                )
-            )
-        return tuple(nodes)
+                    on_submit=partial(self._edit, credits, index, revision),
+                ),
+                ui.action(
+                    tr(t"credits-remove = Remove credit"),
+                    partial(self._remove, credits, index, revision),
+                ),
+                overflow="menu",
+            ),
+        ).unbreakable()
 
     async def _pick(self, event: ui.ChoiceEvent[Any, int]) -> None:
         credit, _ = self.matches[event.selected[0]]

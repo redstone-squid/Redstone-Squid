@@ -24,36 +24,6 @@ class VolumeScreen(Screen[None]):
     def render(self) -> tuple[ScreenNode, ...]:
         if self.outcome is not None:
             return (ui.note(tr(t"volume-done = Check the dimensions in the editor.")),)
-        nodes: list[ScreenNode] = [
-            ui.heading(tr(t"volume-title = Measure cumulative volume")),
-            ui.paragraph(
-                tr(
-                    t"volume-guide = Enter opposite block corners in one coordinate system, one box per line. For example, 0 0 0 4 2 1 spans 5 x 3 x 2 blocks."
-                )
-            ),
-            ui.paragraph(
-                tr(
-                    t"volume-rules = Exclude the frame and input. Omit door and surface blocks unless needed for the open hallway. Measure wiring outside the passage during both movements. Count contents inside it only while open."
-                )
-            ),
-            ui.note(
-                tr(
-                    t"volume-hitboxes = For entities, enter only required protrusions. Omit floating parts where a block could be placed."
-                )
-            ),
-        ]
-        if self.readings:
-            result = WiringVolume.from_cycle(self.readings)
-            dimensions = f"{result.width} x {result.height} x {result.depth}"
-            volume = result.volume
-            nodes.append(ui.paragraph(tr(t"volume-result = {dimensions} · {volume} cubic blocks")))
-            nodes.append(
-                ui.note(
-                    tr(
-                        t"volume-replace = Applying replaces dimensions and volume. Fractional spans show as approximate whole blocks."
-                    )
-                )
-            )
         fields = (
             ("open", tr(t"volume-open = Open wiring")),
             ("closed", tr(t"volume-closed = Closed wiring")),
@@ -77,15 +47,44 @@ class VolumeScreen(Screen[None]):
             ),
             validator=self._validate,
         )
-        nodes.append(
+        return (
+            ui.heading(tr(t"volume-title = Measure cumulative volume")),
+            ui.paragraph(
+                tr(
+                    t"volume-guide = Enter opposite block corners in one coordinate system, one box per line. For example, 0 0 0 4 2 1 spans 5 x 3 x 2 blocks."
+                )
+            ),
+            ui.paragraph(
+                tr(
+                    t"volume-rules = Exclude the frame and input. Omit door and surface blocks unless needed for the open hallway. Measure wiring outside the passage during both movements. Count contents inside it only while open."
+                )
+            ),
+            ui.note(
+                tr(
+                    t"volume-hitboxes = For entities, enter only required protrusions. Omit floating parts where a block could be placed."
+                )
+            ),
+            *(self._result(WiringVolume.from_cycle(self.readings)) if self.readings else ()),
             ui.action_row(
                 bool(self.readings)
                 and ui.action(tr(t"volume-apply = Apply measurement"), self._apply, tone=ui.Tone.SUCCESS),
                 ui.form_trigger(title, form, on_submit=self._measure),
                 ui.action(tr(t"bot-submission-ui-views-cancel = Cancel"), self._cancel),
-            )
+            ),
         )
-        return tuple(nodes)
+
+    @staticmethod
+    def _result(result: WiringVolume) -> tuple[ScreenNode, ...]:
+        dimensions = f"{result.width} x {result.height} x {result.depth}"
+        volume = result.volume
+        return (
+            ui.paragraph(tr(t"volume-result = {dimensions} · {volume} cubic blocks")),
+            ui.note(
+                tr(
+                    t"volume-replace = Applying replaces dimensions and volume. Fractional spans show as approximate whole blocks."
+                )
+            ),
+        )
 
     @staticmethod
     def _validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:

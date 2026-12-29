@@ -13,6 +13,7 @@ from squid.bot.submission.ui.drafts.workspace import EDITABLE_PHASES, DraftWorks
 from squid.bot.submission.ui.sections import (
     DETAIL_SESSION,
     FILES_SECTION,
+    EditorSection,
     SectionAnswers,
     SectionModals,
     closed_detail,
@@ -55,67 +56,70 @@ class FilesEditorScreen(Screen[None]):
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         files = ws.attachments
-        selected = next((item for item in files if item.id == self.selected_file), None)
-        children: list[Any] = [ui.heading(tr(t"draft-editor-files-heading = Files"))]
-        if ws.notice:
-            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         schematic_count = sum(item.kind == "schematic" for item in files)
-        if schematic_count > 1:
-            children.append(
-                ui.paragraph(
+        sharing = ws.section(FILES_SECTION)
+        return (
+            ui.section(
+                ui.heading(tr(t"draft-editor-files-heading = Files")),
+                bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
+                schematic_count > 1
+                and ui.paragraph(
                     tr(
                         t"draft-editor-main-schematic-help = Choose which schematic to use for this build's preview and schematic tools. Select that file below, then choose Use as main schematic."
                     )
-                )
-            )
-        if len(files) > 1:
-            editable = ws.phase in EDITABLE_PHASES
-            children.append(
-                widgets.collection_view(
-                    *(
-                        widgets.CollectionRow.from_choice(
-                            ui.choice(item.filename, key=item.id),
-                            summary=_file_line(item, editable=editable),
-                        )
-                        for item in files
-                    ),
-                    key="file",
-                    page_size=5,
-                    selected=self.selected_file,
-                    detail=self._file_actions(selected, schematic_count) if selected else None,
-                    on_change=self._select_file,
-                    placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
-                )
-            )
-            if editable and (warning := _bedrock_warning(files)):
-                children.append(ui.note(warning))
-        else:
-            children.append(ui.paragraph(files_text(ws, heading=False)))
-            if files:
-                children.append(self._file_actions(files[0], schematic_count))
-        for tools in ui.use(draft.file_tools):
-            children.extend(tools())
-        if (sharing := ws.section(FILES_SECTION)) is not None:
-            lines = SectionAnswers(ws).lines(sharing.fields, show_empty=True)
-            children.append(
-                ui.cluster(
-                    ui.paragraph(Text.join("\n", lines)),
-                    SectionModals(ws, modal_chunks(sharing)[0]).controls(
-                        label=tr(t"draft-editor-edit-sharing = Edit sharing")
-                    ),
-                ).unbreakable()
-            )
-        children.extend(
-            (
+                ),
+                *(
+                    self._file_list(files, schematic_count)
+                    if len(files) > 1
+                    else (
+                        ui.paragraph(files_text(ws, heading=False)),
+                        *(self._file_actions(item, schematic_count) for item in files),
+                    )
+                ),
+                *(node for tools in ui.use(draft.file_tools) for node in tools()),
+                sharing is not None and self._sharing(sharing),
                 ui.divider().keep_with_next(),
                 done_row(
                     self._done,
                     ui.action(tr(t"draft-editor-add-files = Add files"), self._add_files),
                     *ws.history_actions(),
                 ),
-            )
+                accent=ui.AccentRole.BRAND,
+            ),
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+
+    def _file_list(
+        self, files: Sequence[SuppliedAttachment], schematic_count: int
+    ) -> Sequence[ui.Conditional[ScreenNode]]:
+        editable = self.workspace.phase in EDITABLE_PHASES
+        selected = next((item for item in files if item.id == self.selected_file), None)
+        warning = _bedrock_warning(files) if editable else None
+        return (
+            widgets.collection_view(
+                *(
+                    widgets.CollectionRow.from_choice(
+                        ui.choice(item.filename, key=item.id),
+                        summary=_file_line(item, editable=editable),
+                    )
+                    for item in files
+                ),
+                key="file",
+                page_size=5,
+                selected=self.selected_file,
+                detail=self._file_actions(selected, schematic_count) if selected else None,
+                on_change=self._select_file,
+                placeholder=tr(t"draft-editor-choose-file = Choose a file to manage…"),
+            ),
+            warning is not None and ui.note(warning),
+        )
+
+    def _sharing(self, section: EditorSection) -> ScreenNode:
+        ws = self.workspace
+        lines = SectionAnswers(ws).lines(section.fields, show_empty=True)
+        return ui.cluster(
+            ui.paragraph(Text.join("\n", lines)),
+            SectionModals(ws, modal_chunks(section)[0]).controls(label=tr(t"draft-editor-edit-sharing = Edit sharing")),
+        ).unbreakable()
 
     def _file_actions(self, selected: SuppliedAttachment, schematic_count: int) -> ScreenNode:
         return ui.actions(

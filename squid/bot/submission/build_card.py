@@ -493,7 +493,9 @@ def _attachment_review_action(build: Build) -> ui.LayoutNode[ComponentsV2Target,
     return None
 
 
-def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+def _build_source(
+    build: Build, web_url: str | None
+) -> tuple[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]], ...]:
     # A draft preview renders an unsaved build, which has no ID yet.
     build_id = build.id
     footer = (
@@ -504,22 +506,26 @@ def _build_source(build: Build, web_url: str | None) -> tuple[ui.LayoutNode[Comp
     if build.edited_time is not None:
         updated = timestamp_text(build.edited_time.to_stdlib(), style="R")
         footer = Text(t"{footer} • {tr(t'build-card-updated = Updated {updated}')}")
-    note = ui.note(footer)
-    actions: list[ui.semantic.Link | ui.semantic.Action] = []
-    if web_url:
-        actions.append(ui.link(tr(t"build-card-view-web = Open on web"), web_url))
-    for source in build.source_messages:
-        if source.channel_id is not None and (jump_url := source.link):
-            if not web_url:
-                actions.append(
-                    ui.action(
-                        tr(t"build-source-open = Preview original"),
-                        preview_build_source.bind(channel_id=source.channel_id, message_id=source.id),
-                    )
-                )
-            actions.append(ui.link(tr(t"build-source-link = Original Discord message"), jump_url))
-            break
-    return (note, ui.actions(*actions, overflow="menu")) if actions else (note,)
+    source, jump_url = next(
+        (
+            (message, link)
+            for message in build.source_messages
+            if message.channel_id is not None and (link := message.link)
+        ),
+        (None, None),
+    )
+    actions = (
+        web_url and ui.link(tr(t"build-card-view-web = Open on web"), web_url),
+        not web_url
+        and source is not None
+        and source.channel_id is not None
+        and ui.action(
+            tr(t"build-source-open = Preview original"),
+            preview_build_source.bind(channel_id=source.channel_id, message_id=source.id),
+        ),
+        jump_url and ui.link(tr(t"build-source-link = Original Discord message"), jump_url),
+    )
+    return (ui.note(footer), any(actions) and ui.actions(*actions, overflow="menu"))
 
 
 async def _get_media_urls(

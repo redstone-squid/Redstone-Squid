@@ -18,7 +18,7 @@ from squid.core.tags.domain import TagValueType
 from squid.core.tags.domain.values import assignment_value, coerce_assignment_value
 from squid_i18n import Text, md_tr
 from squid_ui.content.text import md
-from squid_ui.ext.discord import Request, ScreenNode
+from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
@@ -67,33 +67,31 @@ class ShowcaseTagEditor(ui.Component[ComponentsV2Target, Request]):
         return {option.value: option for option in self.workspace.option_sets.get(self.field.option_source or "", ())}
 
     @override
-    def render(self) -> tuple[ScreenNode, ...]:
+    def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
         tags = read_answer(self.workspace.answers.get(self.field.id))
         options = self.options
         valued = [tag for tag in tags if (option := options.get(tag.key)) is not None and option.value_type]
         valued_keys = {tag.key for tag in valued}
         plain = [tag for tag in tags if tag.key not in valued_keys]
         lines = [*((tags_text(plain, options),) if plain else ()), *(tags_text((tag,), options) for tag in valued)]
-        nodes: list[ScreenNode] = [ui.paragraph(Text.join("\n", lines)).truncate()]
-        if valued:
-            valued.sort(key=lambda tag: tag.value is not None)
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            options[tag.key].label,
-                            key=tag.key,
-                            description=tr(t"showcase-tags-needs-value-short = Needs a value")
-                            if tag.value is None
-                            else tag.value,
-                        )
-                        for tag in valued
-                    ),
-                    on_change=self._open_value_form,
-                    placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
-                ).windowed()
-            )
-        return tuple(nodes)
+        return (
+            ui.paragraph(Text.join("\n", lines)).truncate(),
+            bool(valued)
+            and ui.choices(
+                *(
+                    ui.choice(
+                        options[tag.key].label,
+                        key=tag.key,
+                        description=tr(t"showcase-tags-needs-value-short = Needs a value")
+                        if tag.value is None
+                        else tag.value,
+                    )
+                    for tag in sorted(valued, key=lambda tag: tag.value is not None)
+                ),
+                on_change=self._open_value_form,
+                placeholder=tr(t"showcase-tags-set-value = Set a tag's value…"),
+            ).windowed(),
+        )
 
     async def _open_value_form(self, event: ui.ChoiceEvent) -> None:
         key = event.selected[0]

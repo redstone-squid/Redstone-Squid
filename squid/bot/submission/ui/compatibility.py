@@ -30,7 +30,7 @@ class CompatibilityEditor:
 
     def render(self) -> list[ScreenNode]:
         editions = self.declaration.editions
-        nodes: list[ScreenNode] = [
+        return [
             ui.choices(
                 ui.choice("Java", key="Java"),
                 ui.choice("Bedrock", key="Bedrock"),
@@ -39,20 +39,21 @@ class CompatibilityEditor:
                 maximum=2,
                 placeholder=tr(t"build-edit-editions = Editions"),
                 on_change=self._select_editions,
-            )
+            ),
+            *(node for entry in editions for node in self._edition(entry)),
         ]
-        for entry in editions:
-            edition = entry.edition
-            nodes.append(ui.paragraph(md(t"{entry!s}")).truncate())
-            nodes.append(
-                ui.action_row(
-                    ui.action(
-                        tr(t"build-edit-change-version = Change {edition} version"),
-                        partial(self._change, entry),
-                    )
+
+    def _edition(self, entry: EditionClaims) -> tuple[ScreenNode, ...]:
+        edition = entry.edition
+        return (
+            ui.paragraph(md(t"{entry!s}")).truncate(),
+            ui.action_row(
+                ui.action(
+                    tr(t"build-edit-change-version = Change {edition} version"),
+                    partial(self._change, entry),
                 )
-            )
-        return nodes
+            ),
+        )
 
     async def _select_editions(self, event: ui.ChoiceEvent) -> None:
         current = {entry.edition: entry for entry in self.declaration.editions}

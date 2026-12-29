@@ -9,7 +9,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.catalogue.discovery import open_build
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission.form import start_variation
 from squid.bot.ui import truncate_display_text
 from squid.bot.utils.permissions import Grants
@@ -19,10 +19,8 @@ from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
 from squid_i18n import Text
 from squid_ui.ext.discord import ResponseSpec, Screen
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
-type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 
 class BuildLineage(ui.Reactive):
@@ -92,60 +90,59 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @override
-    def render(self) -> tuple[Node, ...]:
+    def render(self) -> AppContent:
         identifier = self.build.id
-        nodes: list[Node] = [
+        subtitle = build_subtitle(self.build)
+        source = next((relative for relative in self.relatives if relative.id == self.build.predecessor_id), None)
+        variations = [relative for relative in self.relatives if relative is not source]
+        return (
             ui.heading(tr(t"lineage-title = Design lineage · #{identifier!s}")),
             ui.paragraph(build_label(self.build, formal=True)),
-        ]
-        if subtitle := build_subtitle(self.build):
-            nodes.append(ui.note(subtitle))
-        if not self.relatives:
-            return *nodes, ui.note(tr(t"lineage-empty = No published relatives yet."))
-        children: list[Node] = []
-        for relative in self.relatives:
-            source = self.build.predecessor_id == relative.id
-            label = build_reference(relative)
-            creators = ", ".join(creator.name for creator in relative.creators)
-            title = Text(t"#{relative.id!s} · {label}")
-            if creators:
-                title = Text(t"{title} · {creators}")
-            row = ui.stack(
-                ui.paragraph(truncate_display_text(title.resolve(), 550)),
-                ui.action_row(
-                    ui.action(
-                        tr(t"lineage-open = Open build"),
-                        partial(open_build, relative.id),
-                        key=f"build-{relative.id}",
-                        mode=ui.NAVIGATION_MODE,
-                    ),
-                    ui.action(
-                        tr(t"lineage-explore = Explore lineage"),
-                        self.open.bind(build_id=relative.id),
-                        in_place=True,
-                    ),
+            subtitle is not None and ui.note(subtitle),
+            not self.relatives and ui.note(tr(t"lineage-empty = No published relatives yet.")),
+            *(self._source(source) if source is not None else ()),
+            bool(variations)
+            and ui.paginated(*map(self._relative, variations), title=tr(t"lineage-variations = Variations")),
+        )
+
+    def _source(self, source: PublicBuildSummary) -> AppContent:
+        """The build this one is based on, and whether one of its creators confirmed that."""
+        return (
+            ui.heading(tr(t"lineage-source = Based on")),
+            self._relative(source),
+            self.build.iteration_note and ui.paragraph(ui.plain(self.build.iteration_note)),
+            self.confirmed and ui.note(tr(t"lineage-confirmed = A creator of this variation confirmed the source.")),
+            not self.confirmed
+            and self.may_confirm
+            and ui.action_row(ui.action(tr(t"lineage-confirm = Confirm source as creator"), self._confirm)),
+            not self.confirmed
+            and not self.may_confirm
+            and ui.note(tr(t"lineage-unconfirmed = Awaiting confirmation from a creator of this variation.")),
+        )
+
+    def _relative(self, relative: PublicBuildSummary) -> AppNode:
+        label = build_reference(relative)
+        creators = ", ".join(creator.name for creator in relative.creators)
+        title = Text(t"#{relative.id!s} · {label}")
+        if creators:
+            title = Text(t"{title} · {creators}")
+        return ui.stack(
+            ui.paragraph(truncate_display_text(title.resolve(), 550)),
+            ui.action_row(
+                ui.action(
+                    tr(t"lineage-open = Open build"),
+                    partial(open_build, relative.id),
+                    key=f"build-{relative.id}",
+                    mode=ui.NAVIGATION_MODE,
                 ),
-                key=f"relative-{relative.id}",
-            ).unbreakable()
-            if source:
-                nodes.extend((ui.heading(tr(t"lineage-source = Based on")), row))
-                if self.build.iteration_note:
-                    nodes.append(ui.paragraph(ui.plain(self.build.iteration_note)))
-                if self.confirmed:
-                    nodes.append(ui.note(tr(t"lineage-confirmed = A creator of this variation confirmed the source.")))
-                elif self.may_confirm:
-                    nodes.append(
-                        ui.action_row(ui.action(tr(t"lineage-confirm = Confirm source as creator"), self._confirm))
-                    )
-                else:
-                    nodes.append(
-                        ui.note(tr(t"lineage-unconfirmed = Awaiting confirmation from a creator of this variation."))
-                    )
-            else:
-                children.append(row)
-        if children:
-            nodes.append(ui.paginated(*children, title=tr(t"lineage-variations = Variations")))
-        return tuple(nodes)
+                ui.action(
+                    tr(t"lineage-explore = Explore lineage"),
+                    self.open.bind(build_id=relative.id),
+                    in_place=True,
+                ),
+            ),
+            key=f"relative-{relative.id}",
+        ).unbreakable()
 
     async def _confirm(self, event: ui.ActionEvent[AppRequest]) -> None:
         request = event.context

@@ -8,7 +8,7 @@ any other field.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, cast, get_args, override
 
@@ -147,32 +147,21 @@ class ExpansionScreen(Screen[None]):
         if self.outcome is not None:
             return (ui.status(tr(t"editor-detail-closed = Done. You can dismiss this message.")),)
         expansion = self.expansion
-        children: list[Any] = [ui.heading(tr(t"expansion-heading = Other sizes"))]
-        if ws.notice:
-            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         axes = [
             Text(t"{_AXIS_LABELS[axis]}: {_axis_text(read_axis(expansion, axis), editing=True)}")
             for axis in OPENING_AXES
         ]
-        children.append(ui.paragraph(Text.join("\n", axes)).truncate())
-        if expansion is not None and (lines := review_lines(ws, expansion)):
-            children.append(ui.paragraph(Text.join("\n", lines)))
-        children.append(
-            ui.action_row(*(ui.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis)) for axis in OPENING_AXES))
-        )
-        if expansion is not None:
-            children.extend(self._variant_nodes(expansion))
-            children.extend(self._parameter_nodes(expansion))
-            if source := expansion.raw_description:
-                excerpt = source if len(source) <= 300 else source[:299].rstrip() + "…"
-                children.extend(
-                    (ui.note(tr(t"expansion-source = From the original post")), ui.quote(ui.plain(excerpt)))
-                )
-        children.append(
+        lines = review_lines(ws, expansion) if expansion is not None else ()
+        content: Sequence[ui.Conditional[ScreenNode]] = (
+            ui.heading(tr(t"expansion-heading = Other sizes")),
+            bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
+            ui.paragraph(Text.join("\n", axes)).truncate(),
+            bool(lines) and ui.paragraph(Text.join("\n", lines)),
+            ui.action_row(*(ui.action(_AXIS_LABELS[axis], partial(self._edit_axis, axis)) for axis in OPENING_AXES)),
+            *(self._expansion_nodes(expansion) if expansion is not None else ()),
             ui.actions(
-                None
-                if expansion is None
-                else ui.action(tr(t"expansion-clear = Build at one size only"), self._clear, tone=ui.Tone.DANGER),
+                expansion is not None
+                and ui.action(tr(t"expansion-clear = Build at one size only"), self._clear, tone=ui.Tone.DANGER),
                 *ws.history_actions(),
                 ui.action(
                     tr(t"draft-editor-done = Done"),
@@ -180,63 +169,68 @@ class ExpansionScreen(Screen[None]):
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 overflow="menu",
-            )
+            ),
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+        return (ui.section(*content, accent=ui.AccentRole.BRAND),)
 
-    def _variant_nodes(self, expansion: DoorParameterization) -> list[Any]:
+    def _expansion_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
+        source = expansion.raw_description or ""
+        excerpt = source if len(source) <= 300 else source[:299].rstrip() + "…"
+        return (
+            *self._variant_nodes(expansion),
+            *self._parameter_nodes(expansion),
+            bool(source) and ui.note(tr(t"expansion-source = From the original post")),
+            bool(source) and ui.quote(ui.plain(excerpt)),
+        )
+
+    def _variant_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
         branches = expansion.branches
         index = min(self.variant, max(len(branches) - 1, 0))
-        nodes: list[Any] = []
-        if len(branches) > 1:
-            nodes.append(
-                ui.choices(
-                    *(ui.choice(_variant_name(branch, number), key=number) for number, branch in enumerate(branches)),
-                    selection=(index,),
-                    placeholder=tr(t"expansion-pick-variant = Variant to edit"),
-                    on_change=self._pick_variant,
-                ).windowed(initial=index)
-            )
         branch = branches[index] if branches else ExpansionBranch()
-        nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)).truncate())
-        nodes.append(
+        several = len(branches) > 1
+        return (
+            several
+            and ui.choices(
+                *(ui.choice(_variant_name(branch, number), key=number) for number, branch in enumerate(branches)),
+                selection=(index,),
+                placeholder=tr(t"expansion-pick-variant = Variant to edit"),
+                on_change=self._pick_variant,
+            ).windowed(initial=index),
+            ui.paragraph(_branch_text(branch, index, several=several)).truncate(),
             ui.action_row(
                 ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index)),
                 ui.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index)),
                 ui.action(tr(t"expansion-timings = Timings"), partial(self._edit_timings, index)),
                 ui.action(tr(t"expansion-add-variant = Add variant"), partial(self._add_variant, index)),
-                None
-                if len(branches) < 2
-                else ui.action(
+                several
+                and ui.action(
                     tr(t"expansion-remove-variant = Remove variant"),
                     partial(self._remove_variant, index),
                     tone=ui.Tone.DANGER,
                 ),
-            )
+            ),
         )
-        return nodes
 
-    def _parameter_nodes(self, expansion: DoorParameterization) -> list[Any]:
+    def _parameter_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
         axis_names = {
             size.parameter for axis in OPENING_AXES if isinstance(size := read_axis(expansion, axis), AdjustableAxis)
         }
         others = [parameter for parameter in expansion.parameters if parameter.name not in axis_names]
-        nodes: list[Any] = []
-        if others:
-            lines = [md(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
-            nodes.append(
-                ui.paragraph(Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))).truncate()
-            )
-            nodes.append(
-                ui.choices(
-                    *(ui.choice(parameter.name, key=parameter.name) for parameter in others),
-                    key="parameter",
-                    placeholder=tr(t"expansion-edit-parameter = Edit a parameter…"),
-                    on_change=self._pick_parameter,
-                ).windowed()
-            )
-        nodes.append(ui.action_row(ui.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter)))
-        return nodes
+        lines = [md(t"`{parameter.name}` {_parameter_text(parameter)}") for parameter in others]
+        return (
+            bool(others)
+            and ui.paragraph(
+                Text.join("\n", (tr(t"expansion-other-parameters = Other parameters"), *lines))
+            ).truncate(),
+            bool(others)
+            and ui.choices(
+                *(ui.choice(parameter.name, key=parameter.name) for parameter in others),
+                key="parameter",
+                placeholder=tr(t"expansion-edit-parameter = Edit a parameter…"),
+                on_change=self._pick_parameter,
+            ).windowed(),
+            ui.action_row(ui.action(tr(t"expansion-add-parameter = Add parameter"), self._add_parameter)),
+        )
 
     async def _save(
         self, event: ui.ActionEventView | ui.SubmitEvent, expansion: DoorParameterization | None, *, base: int

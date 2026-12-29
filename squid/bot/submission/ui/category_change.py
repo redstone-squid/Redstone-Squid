@@ -1,6 +1,6 @@
 """Moderator preview and confirmation for a build category change."""
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Literal, Self, override
 
 import squid_ui as ui
@@ -71,22 +71,18 @@ class BuildCategoryEditor(Screen[int]):
         build_id = self.build.id
         change = self.change
         saved = Text.join("\n", (tr(t"build-category-current = Current build kind: {current}"), *_facts(self.build)))
-        nodes: list[ScreenNode] = [
+        content: Sequence[ui.Conditional[ScreenNode]] = (
             ui.heading(tr(t"build-category-heading = Change build kind for build #{build_id}")),
             ui.paragraph(saved),
-        ]
-        if self.conflict:
-            nodes.append(
-                ui.status(
-                    tr(
-                        t"build-category-conflict = This build changed. Open the build kind editor again to review the latest build."
-                    ),
-                    tone=ui.Tone.WARNING,
-                )
-            )
-            return (ui.section(*nodes, accent=None),)
-        nodes.append(
-            ui.choices(
+            self.conflict
+            and ui.status(
+                tr(
+                    t"build-category-conflict = This build changed. Open the build kind editor again to review the latest build."
+                ),
+                tone=ui.Tone.WARNING,
+            ),
+            not self.conflict
+            and ui.choices(
                 *(
                     ui.choice(category.value, key=category.value, emoji=BUILD_CATEGORY_EMOJI[category])
                     for category in BuildCategory
@@ -95,51 +91,47 @@ class BuildCategoryEditor(Screen[int]):
                 on_change=self._choose,
                 selection=(change.category.value,) if change is not None else (),
                 placeholder=tr(t"build-category-choose = Choose the new build kind"),
-            )
+            ),
+            *(self._staged(change) if change is not None and not self.conflict else ()),
         )
-        if change is not None:
-            destination = change.category.value
-            staged = Build.from_spec(change.spec(self.build))
-            nodes.append(
-                ui.paragraph(
-                    Text.join(
-                        "\n",
-                        (
-                            tr(t"build-category-destination = New build kind: {destination}"),
-                            *_facts(staged),
-                        ),
-                    )
+        return (ui.section(*content, accent=None),)
+
+    def _staged(self, change: BuildCategoryChange) -> tuple[ScreenNode, ...]:
+        """The build as the chosen kind, with the steps left before saving it."""
+        destination = change.category.value
+        staged = Build.from_spec(change.spec(self.build))
+        return (
+            ui.paragraph(
+                Text.join(
+                    "\n",
+                    (
+                        tr(t"build-category-destination = New build kind: {destination}"),
+                        *_facts(staged),
+                    ),
                 )
-            )
-            nodes.append(
-                ui.paragraph(
-                    tr(
-                        t"build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. "
-                        t"Facts specific to the old build kind stay in edit history."
-                    )
+            ),
+            ui.paragraph(
+                tr(
+                    t"build-category-preserved = The build ID, credits, links, overall dimensions, and tags carry over. "
+                    t"Facts specific to the old build kind stay in edit history."
                 )
-            )
-            controls = []
-            if isinstance(staged, Door | Extender):
-                controls.append(
-                    ui.action(tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details))
-                )
-            if isinstance(staged, Door):
-                controls.append(
-                    ui.action(
-                        tr(t"build-category-edit-timings = Edit door timings"),
-                        sd.on_press(self._timings),
-                    )
-                )
-            controls.append(
+            ),
+            ui.actions(
+                isinstance(staged, Door | Extender)
+                and ui.action(tr(t"build-category-edit-details = Edit new details"), sd.on_press(self._details)),
+                isinstance(staged, Door)
+                and ui.action(
+                    tr(t"build-category-edit-timings = Edit door timings"),
+                    sd.on_press(self._timings),
+                ),
                 ui.action(
                     tr(t"build-category-confirm = Change build kind"),
                     sd.on_press(self._apply),
                     tone=ui.Tone.WARNING,
-                )
-            )
-            nodes.append(ui.actions(*controls, overflow="menu"))
-        return (ui.section(*nodes, accent=None),)
+                ),
+                overflow="menu",
+            ),
+        )
 
     async def _choose(self, event: ui.ChoiceEvent) -> None:
         category = BuildCategory(event.selected[0])

@@ -4,6 +4,7 @@ import asyncio
 import io
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from typing import Literal, Self, override
@@ -19,7 +20,7 @@ from squid.bot.utils.permissions import allows
 from squid.config import attachment_review_archive_root
 from squid.core.builds.archive import preview_type, retained_bytes
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.models import AttachmentFailureInfo
+from squid.core.builds.domain.models import AttachmentFailureInfo, AttachmentResolution
 from squid.core.builds.models import Build
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_EDIT
 from squid_ui.ext.discord import PressEvent, Request, ResponseSpec, Screen, ScreenNode
@@ -102,71 +103,64 @@ class AttachmentReview(Screen[None]):
         failures = build.extra_info.get("attachment_failures", [])
         build_id = build.id
         label = build_reference(build)
-        nodes: list[ScreenNode] = [
-            ui.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}"))
-        ]
-        if failures:
-            item = failures[self.index]
-            issue = attachment_issue_line(item)
-            nodes.append(ui.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate())
-            if self.preview:
-                nodes.append(ui.media(self.preview))
-            links = []
-            for message in build.source_messages:
-                if link := message.link:
-                    message_id = message.id
-                    links.append(
-                        ui.link(
-                            tr(t"attachment-review-source = Source {message_id!s}"),
-                            link,
-                        )
-                    )
-            if links:
-                nodes.append(ui.actions(*links, overflow="menu"))
-            nodes.append(
-                ui.actions(
-                    ui.action(
-                        tr(t"attachment-review-preview = Preview original"),
-                        partial(self._review, build, self.index, "preview", ""),
-                    ),
-                    ui.form_trigger(
-                        tr(t"attachment-review-exclude = Exclude from this build"),
-                        ExcludeAttachment(self, build, self.index),
-                    ),
-                    ui.action(
-                        tr(t"attachment-review-other = Other candidate"),
-                        partial(self._candidate, item["attachment_id"]),
-                    ),
-                    len(failures) > 1
-                    and ui.action(tr(t"attachment-review-next-item = Next attachment"), self._advance),
-                    overflow="menu",
-                )
-            )
-        else:
-            nodes.append(ui.note(tr(t"attachment-review-complete = All attachments on this build have been reviewed.")))
         decisions = build.extra_info.get("attachment_resolutions", [])
-        if decisions:
-            last = decisions[-1]
-            decision = attachment_issue_line(last["issue"], resolution=last["reason"])
-            nodes.extend(
-                (
-                    ui.note(tr(t"attachment-review-last-decision = Last decision · {decision}")),
-                    ui.actions(
-                        ui.action(
-                            tr(t"attachment-review-reopen = Reopen last decision"),
-                            partial(self._review, build, -1, "reopen", ""),
-                        ),
-                        overflow="menu",
-                    ),
-                )
-            )
-        nodes.append(
+        return (
+            ui.heading(tr(t"attachment-review-heading = Attachment review · #{build_id!s} {label}")),
+            not failures
+            and ui.note(tr(t"attachment-review-complete = All attachments on this build have been reviewed.")),
+            *(self._failure(build, failures) if failures else ()),
+            *(self._last_decision(build, decisions[-1]) if decisions else ()),
             ui.actions(
                 ui.action(tr(t"attachment-review-next-build = Next build"), self._next),
                 overflow="menu",
-            )
+            ),
         )
-        return nodes
+
+    def _failure(self, build: Build, failures: Sequence[AttachmentFailureInfo]) -> Sequence[ui.Conditional[ScreenNode]]:
+        item = failures[self.index]
+        issue = attachment_issue_line(item)
+        sources = [(message.id, link) for message in build.source_messages if (link := message.link)]
+        return (
+            ui.paragraph(f"{self.index + 1}/{len(failures)} · {issue}").truncate(),
+            self.preview is not None and ui.media(self.preview),
+            bool(sources)
+            and ui.actions(
+                *(
+                    ui.link(tr(t"attachment-review-source = Source {message_id!s}"), link)
+                    for message_id, link in sources
+                ),
+                overflow="menu",
+            ),
+            ui.actions(
+                ui.action(
+                    tr(t"attachment-review-preview = Preview original"),
+                    partial(self._review, build, self.index, "preview", ""),
+                ),
+                ui.form_trigger(
+                    tr(t"attachment-review-exclude = Exclude from this build"),
+                    ExcludeAttachment(self, build, self.index),
+                ),
+                ui.action(
+                    tr(t"attachment-review-other = Other candidate"),
+                    partial(self._candidate, item["attachment_id"]),
+                ),
+                len(failures) > 1 and ui.action(tr(t"attachment-review-next-item = Next attachment"), self._advance),
+                overflow="menu",
+            ),
+        )
+
+    def _last_decision(self, build: Build, last: AttachmentResolution) -> tuple[ScreenNode, ...]:
+        decision = attachment_issue_line(last["issue"], resolution=last["reason"])
+        return (
+            ui.note(tr(t"attachment-review-last-decision = Last decision · {decision}")),
+            ui.actions(
+                ui.action(
+                    tr(t"attachment-review-reopen = Reopen last decision"),
+                    partial(self._review, build, -1, "reopen", ""),
+                ),
+                overflow="menu",
+            ),
+        )
 
     async def _candidate(self, attachment_id: str, event: PressEvent) -> None:
         if not await allows(self.request, BUILD_SUBMISSION_EDIT):

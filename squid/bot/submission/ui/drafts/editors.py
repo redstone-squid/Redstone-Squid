@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from functools import partial
-from typing import Any, override
+from typing import override
 
 import squid_ui as ui
 from squid.bot.submission.ui.drafts.workspace import DraftWorkspace
@@ -57,54 +57,49 @@ class DraftEditorsScreen(Screen[None]):
         draft = ws.draft
         manages = ws.role is not DraftRole.EDITOR
         owner = self.names.get(draft.snapshot.owner_account_id, "?")
-        children: list[Any] = [
-            ui.heading(tr(t"draft-editors-heading = Editors")),
-            ui.paragraph(
-                md_tr(
-                    t"draft-editors-help = Editors can change answers and files. Only the owner, {owner}, "
-                    t"can submit or discard the draft. Editors lose access once it is submitted."
-                )
-            ),
-        ]
-        if ws.notice:
-            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
         editors = sorted(draft.editor_account_ids)
-        if not editors:
-            children.append(ui.paragraph(tr(t"draft-editors-none = Nobody else can edit this draft yet.")))
-        for account_id in editors:
-            name = self.names.get(account_id, "?")
-            children.append(
-                ui.cluster(
-                    ui.paragraph(name),
-                    ui.action_row(
-                        ui.action(
-                            tr(t"draft-editors-remove = Remove"),
-                            partial(self._remove, account_id),
-                        )
-                    ),
-                ).unbreakable()
-                if manages
-                else ui.paragraph(name)
-            )
-        if manages and len(editors) < MAX_DRAFT_EDITORS:
-            children.append(
-                ui.entity_picker(
+        return (
+            ui.section(
+                ui.heading(tr(t"draft-editors-heading = Editors")),
+                ui.paragraph(
+                    md_tr(
+                        t"draft-editors-help = Editors can change answers and files. Only the owner, {owner}, "
+                        t"can submit or discard the draft. Editors lose access once it is submitted."
+                    )
+                ),
+                bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
+                not editors and ui.paragraph(tr(t"draft-editors-none = Nobody else can edit this draft yet.")),
+                *(self._editor(account_id, removable=manages) for account_id in editors),
+                manages
+                and len(editors) < MAX_DRAFT_EDITORS
+                and ui.entity_picker(
                     entity_type=ui.entity.EntityType.USER,
                     on_change=self._invite,
                     placeholder=tr(t"draft-editors-invite = Invite a Discord user to edit…"),
-                )
-            )
-        children.extend(
-            (
+                ),
                 ui.divider().keep_with_next(),
                 done_row(
                     self._done,
                     not manages
                     and ui.action(tr(t"draft-editors-leave = Leave draft"), self._leave, tone=ui.Tone.DANGER),
                 ),
-            )
+                accent=ui.AccentRole.BRAND,
+            ),
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+
+    def _editor(self, account_id: int, *, removable: bool) -> ScreenNode:
+        name = ui.paragraph(self.names.get(account_id, "?"))
+        if not removable:
+            return name
+        return ui.cluster(
+            name,
+            ui.action_row(
+                ui.action(
+                    tr(t"draft-editors-remove = Remove"),
+                    partial(self._remove, account_id),
+                )
+            ),
+        ).unbreakable()
 
     async def _invite(self, event: ui.EntityEvent[Request]) -> None:
         target = event.selected[0]

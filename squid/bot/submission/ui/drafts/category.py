@@ -1,6 +1,7 @@
 """Move a draft to another build kind."""
 
-from typing import Any, override
+from collections.abc import Sequence
+from typing import override
 
 import squid_ui as ui
 from squid.bot.submission.ui.drafts.workspace import DraftWorkspace
@@ -35,44 +36,42 @@ class DraftCategoryScreen(Screen[None]):
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         target = self.chosen if self.chosen != ws.category else None
-        children: list[Any] = [ui.heading(tr(t"draft-category-heading = Build kind"))]
-        if ws.notice:
-            children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
-        children.append(
+        lost = self._lost_answers(target) if target is not None else ""
+        content: Sequence[ui.Conditional[ScreenNode]] = (
+            ui.heading(tr(t"draft-category-heading = Build kind")),
+            bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
             ui.choices(
                 *(ui.choice(category.label, key=category.code) for category in ws.manifest.categories),
                 on_change=self._choose,
                 selection=(target or ws.category,),
-            )
-        )
-        if target is not None:
-            stored = ws.stored_answers
-            kept = ws.manifest.carried_answers(target, stored, origin=ws.origin)
-            # A measurement's "approximate" mark goes with the measurement, so it isn't named.
-            marks = {field.approximate_field for field in ws.manifest.fields_for(ws.category)}
-            dropped = [
-                key for key in stored if kept.get(key) != stored[key] and key not in marks and not is_empty(stored[key])
-            ]
-            if dropped:
-                lost = field_names(ws.manifest, ws.category, dropped)
-                children.append(ui.paragraph(tr(t"draft-category-lost = These answers will be deleted: {lost}.")))
-        children.extend(
-            (
-                ui.divider().keep_with_next(),
-                done_row(self._done)
-                if target is None
-                else ui.actions(
-                    ui.action(
-                        tr(t"draft-category-confirm = Change build kind"),
-                        self._change,
-                        emphasis=ui.semantic.Emphasis.STRONG,
-                    ),
-                    ui.action(tr(t"draft-category-cancel = Cancel"), self._done),
-                    overflow="menu",
+            ),
+            bool(lost) and ui.paragraph(tr(t"draft-category-lost = These answers will be deleted: {lost}.")),
+            ui.divider().keep_with_next(),
+            done_row(self._done)
+            if target is None
+            else ui.actions(
+                ui.action(
+                    tr(t"draft-category-confirm = Change build kind"),
+                    self._change,
+                    emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-            )
+                ui.action(tr(t"draft-category-cancel = Cancel"), self._done),
+                overflow="menu",
+            ),
         )
-        return (ui.section(*children, accent=ui.AccentRole.BRAND),)
+        return (ui.section(*content, accent=ui.AccentRole.BRAND),)
+
+    def _lost_answers(self, target: str) -> ui.TextLike:
+        """Name the fields whose answers `target` would not keep, or return an empty string."""
+        ws = self.workspace
+        stored = ws.stored_answers
+        kept = ws.manifest.carried_answers(target, stored, origin=ws.origin)
+        # A measurement's "approximate" mark goes with the measurement, so it isn't named.
+        marks = {field.approximate_field for field in ws.manifest.fields_for(ws.category)}
+        dropped = [
+            key for key in stored if kept.get(key) != stored[key] and key not in marks and not is_empty(stored[key])
+        ]
+        return field_names(ws.manifest, ws.category, dropped) if dropped else ""
 
     async def _choose(self, event: ui.ChoiceEvent) -> None:
         self.chosen = event.selected[0]
