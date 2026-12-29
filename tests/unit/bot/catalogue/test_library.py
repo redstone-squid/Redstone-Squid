@@ -41,7 +41,7 @@ async def test_bookmark_can_be_undone_in_place() -> None:
     collections = AsyncMock(spec=CollectionService)
     collections.list_owned.return_value = EMPTY
     app = bot_application(favourites=favourites, collections=collections)
-    screen = SaveBuildScreen(app, 1, 42, bookmarked=False)
+    screen = SaveBuildScreen(app, 1, 42, initially_bookmarked=False)
     with patch.object(save_build, "acting", AsyncMock(return_value=app)):
         async with stage(screen) as ui:
             await ui.press("Bookmark")

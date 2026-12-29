@@ -1,7 +1,7 @@
 """Mounted squid-ui component for interactive search results."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from typing import Any, Protocol, override
 
 import squid_ui as ui
@@ -120,23 +120,20 @@ class _SearchSource:
 
 
 class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
+    hit: SearchHit
+    _: KW_ONLY
+    load_build: BuildLoader | None
+    render_build: CardRenderer | None
+    build_detail: BuildDetailFactory | None = None
+    site_url: str | None = None
     _build_node: AppNode | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self,
-        hit: SearchHit,
-        *,
-        load_build: BuildLoader | None,
-        render_build: CardRenderer | None,
-        build_detail: BuildDetailFactory | None = None,
-        site_url: str | None = None,
-    ) -> None:
-        self.hit = hit
-        self._site_url = site_url
-        self._load_build = load_build
-        self._render_build = render_build
-        build_id = _build_id(hit)
-        self._full_build = build_detail(build_id) if build_detail is not None and build_id is not None else None
+    @override
+    def setup(self) -> None:
+        build_id = _build_id(self.hit)
+        self._full_build = (
+            self.build_detail(build_id) if self.build_detail is not None and build_id is not None else None
+        )
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -154,11 +151,11 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         return (
             detail,
             isinstance(self.hit, SpanSearchHit)
-            and self._site_url is not None
+            and self.site_url is not None
             and ui.actions(
                 ui.link(
                     tr(t"record-span-open = Open on the website"),
-                    f"{self._site_url}/records/{self.hit.edition.lower()}/spans/{self.hit.record_id}",
+                    f"{self.site_url}/records/{self.hit.edition.lower()}/spans/{self.hit.record_id}",
                 ),
                 overflow="menu",
             ),
@@ -176,36 +173,33 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _open_build(self, event: ui.ActionEvent[AppRequest]) -> None:
         build_id = _build_id(self.hit)
-        if build_id is None or self._load_build is None or self._render_build is None:
+        if build_id is None or self.load_build is None or self.render_build is None:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
-        build = await self._load_build(build_id)
+        build = await self.load_build(build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             await event.notice(tr(t"build-search-build-unavailable = That build is no longer available."))
             return
-        self._build_node = self._render_build(build)
+        self._build_node = self.render_build(build)
 
 
 class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     """A build's card and its records, for hosts without a full build view to offer them."""
 
+    hit: BuildSearchHit
+    _: KW_ONLY
+    load_build: BuildLoader | None
+    render_build: CardRenderer | None
+
     _records: widgets.Browser[RecordSearchHit, ComponentsV2Target, AppRequest] = ui.state(opaque=True)
     _show_records: bool = ui.state(False)
     _holder_id: int | None = ui.state(None)
 
-    def __init__(
-        self,
-        hit: BuildSearchHit,
-        *,
-        load_build: BuildLoader | None,
-        render_build: CardRenderer | None,
-    ) -> None:
-        self.hit = hit
-        self._load_build = load_build
-        self._render_build = render_build
+    @override
+    def setup(self) -> None:
         self._records_label = tr(t"search-grouped-records = Records")
         self._records = widgets.Browser(
-            ui.sources.ListSource(hit.records),
+            ui.sources.ListSource(self.hit.records),
             key="search-records",
             identity=lambda record: record.source_id,
             label=lambda record: truncate_display_text(record.catalogue_name.inline, 80),
@@ -218,12 +212,12 @@ class _GroupedBuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     @ui.resource
     async def card(self) -> AppNode:
         build_id = self._holder_id if self._holder_id is not None else int(self.hit.source_id)
-        if self._load_build is None or self._render_build is None:
+        if self.load_build is None or self.render_build is None:
             return ui.section(ui.paragraph(_detail_text(self.hit)), title=ui.heading(build_label(self.hit)))
-        build = await self._load_build(build_id)
+        build = await self.load_build(build_id)
         if build is None or build.submission_status is not BuildStatus.APPROVED:
             return ui.note(tr(t"build-search-build-unavailable = That build is no longer available."))
-        return self._render_build(build)
+        return self.render_build(build)
 
     @override
     def render(self) -> tuple[AppNode, ...]:
@@ -305,24 +299,21 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
 
     policy = ResponseSpec(timeout=180, audience="public", session=SessionSpec("search"))
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        request: SearchRequest,
-        page: SearchPage,
-        *,
-        load_build: BuildLoader | None = None,
-        render_build: CardRenderer | None = None,
-        build_detail: BuildDetailFactory | None = None,
-        open_holder: BuildOpener | None = None,
-    ) -> None:
-        self._build_detail = build_detail
-        self._open_holder = open_holder
-        self._site_url = client.notification_site_url
+    client: RedstoneSquid
+    initial_request: SearchRequest
+    initial_page: SearchPage
+    _: KW_ONLY
+    load_build: BuildLoader | None = None
+    render_build: CardRenderer | None = None
+    build_detail: BuildDetailFactory | None = None
+    open_holder: BuildOpener | None = None
+
+    @override
+    def setup(self) -> None:
+        page = self.initial_page
+        request = self.initial_request
         request = replace(request, offset=request.offset if page.offset is None else page.offset, anchor=None)
-        self._source = _SearchSource(client, request)
-        self._load_build = load_build
-        self._render_build = render_build
+        self._source = _SearchSource(self.client, request)
         title = tr(t"bot-submission-search-view-search-results = Search results")
         common_criterion = None
         if request.scope is SearchScope.RECORDS:
@@ -419,14 +410,14 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
     def _detail(self, hit: SearchHit) -> AppNode:
         if (
             isinstance(hit, RecordSearchHit)
-            and self._open_holder is not None
+            and self.open_holder is not None
             and (not hit.build_id or len(hit.holder_build_ids) > 1)
         ):
             return RecordResults(
                 hit.catalogue_name.formal,
                 RecordCriterion(hit.criterion),
                 hit.holder_build_ids,
-                self._open_holder,
+                self.open_holder,
                 release=hit.release.name(hit.edition) if hit.release else None,
                 render_line=lambda line: _highlighted(hit.evidence.highlight(line, "title", "subtitle")),
                 details=(
@@ -437,17 +428,17 @@ class SearchScreen(Screen[None, Any, RedstoneSquid]):
                     ui.action_row(history_action(hit.record_id, hit.release)),
                 ),
             )
-        if self._build_detail is None and isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
+        if self.build_detail is None and isinstance(hit, BuildSearchHit) and self._source.base_request.group_by_build:
             # The nested browser owns its state; reading it while constructing the
             # detail must not make the outer browser recreate it on navigation.
             with untracked():
-                return _GroupedBuildDetail(hit, load_build=self._load_build, render_build=self._render_build)
+                return _GroupedBuildDetail(hit, load_build=self.load_build, render_build=self.render_build)
         return _SearchDetail(
             hit,
-            load_build=self._load_build,
-            render_build=self._render_build,
-            build_detail=self._build_detail,
-            site_url=self._site_url,
+            load_build=self.load_build,
+            render_build=self.render_build,
+            build_detail=self.build_detail,
+            site_url=self.client.notification_site_url,
         )
 
     def _layout(

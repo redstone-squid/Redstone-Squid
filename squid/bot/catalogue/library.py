@@ -54,25 +54,28 @@ async def open_saved_search(request: AppRequest, identifier: int) -> BuildBrowse
 class LibraryScreen(Screen[None, Any, RedstoneSquid]):
     """Bookmarks and collections in tabs. An opened collection is one Back step above them."""
 
+    app: BotApplication
+    account_id: int
+    site: str | None
+    searches: tuple[tuple[int, str], ...]
+
     policy = ResponseSpec(audience="personal", timeout=900)
     opened: _CollectionView | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self, app: BotApplication, account_id: int, site: str | None, searches: tuple[tuple[int, str], ...]
-    ) -> None:
-        self.account_id = account_id
-        self.site = site
-        self.searches = searches
+    @override
+    def setup(self) -> None:
         self.navigation = widgets.Navigation()
         self.bookmarks = widgets.BrowseSession[PublicBuildSummary](
-            PageSource(app.favourites.page), identity=lambda build: str(build.id), pagination=ui.pages.auto(size=4)
+            PageSource(self.app.favourites.page), identity=lambda build: str(build.id), pagination=ui.pages.auto(size=4)
         )
         self.collections = widgets.Browser[CollectionSummary, Any, AppRequest](
-            PageSource(lambda selector, size: app.collections.list_owned(selector, size, None)),
+            PageSource(lambda selector, size: self.app.collections.list_owned(selector, size, None)),
             key="collections",
             identity=lambda item: str(item.id),
             label=lambda item: truncate_display_text(item.title, 64),
-            detail=lambda item: _CollectionView(site, partial(app.collections.get, item.id, include_private=True)),
+            detail=lambda item: _CollectionView(
+                self.site, partial(self.app.collections.get, item.id, include_private=True)
+            ),
             pagination=ui.pages.auto(size=5),
             empty=ui.paragraph(tr(t"library-no-collections = You have no collections yet.")),
         )
@@ -171,17 +174,15 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
 class _CollectionView(ui.Component[Any, AppRequest]):
     """One collection's sharing and entries, loaded when first shown unless supplied."""
 
+    site: str | None
+    load: Callable[[], Awaitable[CollectionDetail]]
+    initial_detail: CollectionDetail | None = None
+
     detail: CollectionDetail | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self,
-        site: str | None,
-        load: Callable[[], Awaitable[CollectionDetail]],
-        detail: CollectionDetail | None = None,
-    ) -> None:
-        self.site = site
-        self.load = load
-        self.detail = detail
+    @override
+    def setup(self) -> None:
+        self.detail = self.initial_detail
 
     @override
     async def on_load(self) -> None:

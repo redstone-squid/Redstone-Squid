@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 from urllib.parse import urlencode
@@ -197,40 +197,38 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
     Given only an ID, load the build on first render. A supplied build appears immediately.
     """
 
-    def __init__(
-        self,
-        source: Build | int,
-        *,
-        changes: Topic,
-        personal: bool,
-        statuses: frozenset[BuildStatus],
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        render_build: CardRenderer,
-        grants: Grants,
-        actor_account_id: int | None,
-        refresh_posts: RefreshPosts,
-    ) -> None:
-        if isinstance(source, int):
-            build_id, seed = source, None
+    source: Build | int
+    _: KW_ONLY
+    changes: Topic
+    personal: bool
+    statuses: frozenset[BuildStatus]
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    render_build: CardRenderer
+    grants: Grants
+    actor_account_id: int | None
+    refresh_posts: RefreshPosts
+
+    @override
+    def setup(self) -> None:
+        if isinstance(self.source, int):
+            build_id, seed = self.source, None
         else:
-            assert source.id is not None
-            build_id, seed = source.id, source
-        self._changes = changes
-        self._statuses = statuses
+            assert self.source.id is not None
+            build_id, seed = self.source.id, self.source
         self._build_id = build_id
         self._seed: Build | None = seed
-        self._client = client
-        self._render_build = render_build
-        self._refresh_posts = refresh_posts
 
         self.review = partial(
-            BuildReview, EditController(client, actor, self._refresh_review), grants, actor_account_id
+            BuildReview,
+            EditController(self.client, self.actor, self._refresh_review),
+            self.grants,
+            self.actor_account_id,
         )
         self.contribute(build.reading, _catalogue_actions)
         self.install(
-            partial(BuildSchematics, build_id, client=client, grants=grants, personal=personal),
-            partial(BuildLineage, self.projection, client=client, grants=grants),
+            partial(BuildSchematics, build_id, client=self.client, grants=self.grants, personal=self.personal),
+            partial(BuildLineage, self.projection, client=self.client, grants=self.grants),
             self.review,
         )
         self.contribute(build.related, versions_action)
@@ -238,12 +236,12 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
 
     @ui.resource(pending=ui.resources.PendingMode.ATOMIC)
     async def projection(self) -> build.View | None:
-        self._changes.watch()
+        self.changes.watch()
         model, self._seed = self._seed, None
-        application = self._client.current_application()
+        application = self.client.current_application()
         if model is None:
             model = await application.build_queries.get(self._build_id)
-        if model is None or model.submission_status not in self._statuses:
+        if model is None or model.submission_status not in self.statuses:
             return None
         async with task_group() as tasks:
             schematic = (
@@ -253,7 +251,7 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
             )
             owners = await application.accounts.credit_owners(self._build_id) if model.credits else {}
         has_schematic = schematic is not None and schematic.return_value is not None
-        return build.View(model, self._render_build(model), has_schematic, owners)
+        return build.View(model, self.render_build(model), has_schematic, owners)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -286,11 +284,25 @@ class _BuildDetail(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _refresh_review(self) -> None:
         self.projection.invalidate()
-        await self._refresh_posts(self._build_id)
+        await self.refresh_posts(self._build_id)
 
 
 class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     """A live build workspace that ends when replaced or timed out."""
+
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    _: KW_ONLY
+    topics: TopicBus
+    personal: bool
+    initial_build: Build | None = None
+    render_build: CardRenderer
+    grants: Grants
+    actor_account_id: int | None
+    refresh_posts: RefreshPosts
+    record_tools: RecordsScreen | None = None
+    initial_records: bool = False
+    saved_filters: Sequence[SavedFilterDetail] = ()
 
     # Expanded filters, a populated build with tools, and search help can each
     # need their own message. Keep all three available while browsing.
@@ -311,38 +323,23 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     """The saved filter listed in place of the search, which stays as it was underneath."""
     _selected: widgets.Browser[Build, ComponentsV2Target, AppRequest] | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        *,
-        topics: TopicBus,
-        personal: bool,
-        initial_build: Build | None = None,
-        render_build: CardRenderer,
-        grants: Grants,
-        actor_account_id: int | None,
-        refresh_posts: RefreshPosts,
-        record_tools: RecordsScreen | None = None,
-        initial_records: bool = False,
-        saved_filters: Sequence[SavedFilterDetail] = (),
-    ) -> None:
-        self._saved_filters = {saved.id: saved for saved in saved_filters}
+    @override
+    def setup(self) -> None:
+        self._saved_filters = {saved.id: saved for saved in self.saved_filters}
         self._help_panels = {
             scope: search_help(records=scope is SearchScope.RECORDS, apply_example=self._apply_search_example)
             for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
         }
-        self._client = client
         self._position_id = uuid4()
         self._views = widgets.Tabs[ComponentsV2Target, AppRequest](
             (
                 widgets.Tab("builds", tr(t"build-browse-all-builds = Builds"), self._view_content),
                 widgets.Tab("records", tr(t"build-browse-records = Records"), self._view_content),
-                record_tools is not None
+                self.record_tools is not None
                 and widgets.Tab("tools", tr(t"build-browse-record-tools = Record tools"), self._view_content),
             ),
             key="catalogue-views",
-            initial="records" if initial_records else "builds",
+            initial="records" if self.initial_records else "builds",
             layout=self._layout,
             on_change=self._view_changed,
         )
@@ -352,26 +349,18 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         }
         self._query_on_entry = self._search.query
         self._records = {
-            version: record_browser(client, self._open_holder, filters=RecordListFilters(version_scope=version))
+            version: record_browser(self.client, self._open_holder, filters=RecordListFilters(version_scope=version))
             for version in RecordVersionShortcut
         }
-        self._record_tools = record_tools
-        if record_tools is not None:
-            record_tools.open_build = self._open_holder
-        self._topics = topics
-        self._actor = actor
-        self._initial_build = initial_build
-        self._render_build = render_build
-        self.grants = grants
-        self._actor_account_id = actor_account_id
-        self._refresh_posts = refresh_posts
-        self._personal = personal
+        if self.record_tools is not None:
+            self.record_tools.open_build = self._open_holder
+        self._initial_build = self.initial_build
         statuses = {BuildStatus.APPROVED}
-        if personal and BUILD_SUBMISSION_VIEW_PENDING in grants:
+        if self.personal and BUILD_SUBMISSION_VIEW_PENDING in self.grants:
             statuses.add(BuildStatus.PENDING)
         self._statuses = frozenset(statuses)
         self._browser = self._build_browser(
-            _BuildSource(client, self._statuses, actor),
+            _BuildSource(self.client, self._statuses, self.actor),
             key="builds",
             empty=tr(t"build-list-empty = No builds are available."),
             # `_BuildSource` uses the default listing order: highest, so newest, build ID first.
@@ -468,7 +457,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _restore_preferences(self, preferences: Sequence[CataloguePreference]) -> None:
         if any(preference.filters or preference.sort for preference in preferences):
-            self._search_fields = await self._client.current_application().search.fields()
+            self._search_fields = await self.client.current_application().search.fields()
         for preference in preferences:
             scope = SearchScope(preference.scope)
             parser = SearchQueryParser(self._search_fields, scope=scope)
@@ -484,8 +473,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             await self._run_search(self._search.query, self._search.sort, registry=self._search_fields)
 
     async def _save_preferences(self) -> None:
-        if self._actor_account_id is not None:
-            await self._client.application_for(await self._actor()).accounts.save_catalogue_preference(
+        if self.actor_account_id is not None:
+            await self.client.application_for(await self.actor()).accounts.save_catalogue_preference(
                 scope=self._search_scope,
                 filters=self._search.query.preference_filters(self._search_parser),
                 sort=self._search.sort,
@@ -579,7 +568,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     async def on_close(self, outcome: Completed[None] | Cancelled) -> None:
         if self.expired and self.resume_at() == BuildBrowseScreen.open_position.bind(position_id=self._position_id):
             # Nobody's invocation is active when a screen expires.
-            application = self._client.open(ActingContext.worker("discord.catalogue-positions"))
+            application = self.client.open(ActingContext.worker("discord.catalogue-positions"))
             await application.catalogue_positions.save(self._position_id, self._position)
 
     @property
@@ -617,12 +606,12 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
     async def _restore_position(self, position: CataloguePosition) -> None:
         """Return to a position as far as the reader and the catalogue still allow."""
         if position.tab == "tools":
-            if self._record_tools is not None:
+            if self.record_tools is not None:
                 self._views.focus("tools")
         elif position.saved_filter_id is not None and (saved := self._saved_filters.get(position.saved_filter_id)):
             await self._apply_saved_filter(saved)
         elif position.query or position.sort:
-            self._search_fields = await self._client.current_application().search.fields()
+            self._search_fields = await self.client.current_application().search.fields()
             self._search.mode = position.mode
             try:
                 query = CatalogueQuery.from_text(self._search_parser, position.query, typed=position.typed)
@@ -693,9 +682,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         return (self._workspace_controls(views), *views.content)
 
     def _view_content(self) -> AppContent:
-        if self._mode == "tools" and self._record_tools is not None:
+        if self._mode == "tools" and self.record_tools is not None:
             # A build opened from Record tools replaces them until its Back returns there.
-            return (self._selected or self._record_tools,)
+            return (self._selected or self.record_tools,)
         applied = self._applied
         return (
             *self._find_nodes(),
@@ -726,9 +715,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 
     def _workspace_controls(self, views: widgets.TabsControls[ComponentsV2Target, AppRequest]) -> AppNode:
         browse_url = None
-        if self._client.notification_site_url and self._applied is not None and self._selected is None:
-            browse_url = f"{self._client.notification_site_url}/me/filters/{self._applied.saved.id}/open"
-        elif self._client.notification_site_url and self._mode != "tools" and self._selected is None:
+        if self.client.notification_site_url and self._applied is not None and self._selected is None:
+            browse_url = f"{self.client.notification_site_url}/me/filters/{self._applied.saved.id}/open"
+        elif self.client.notification_site_url and self._mode != "tools" and self._selected is None:
             path = "/builds"
             query_text = self._search.query.text
             if self._mode == "records":
@@ -736,7 +725,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             if query_text:
                 query = urlencode({"type": self._mode, "q": query_text})
                 path = f"/search?{query}"
-            browse_url = self._client.notification_site_url + path
+            browse_url = self.client.notification_site_url + path
 
         return ui.actions(
             *(views.select(tab.key) for tab in views.machine.tabs),
@@ -906,9 +895,9 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         chosen = saved.filter
         if isinstance(chosen, BuildsFilter):
             source = _BuildSource(
-                self._client,
+                self.client,
                 frozenset({BuildStatus.APPROVED}),
-                self._actor,
+                self.actor,
                 filters=chosen.criteria(),
                 sort=chosen.sort,
             )
@@ -920,7 +909,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
                 chronology=ui.sources.Chronology.NEWEST_FIRST if newest else None,
             )
         return record_browser(
-            self._client,
+            self.client,
             self._open_holder,
             filters=chosen.criteria(),
             sort=chosen.sort,
@@ -959,26 +948,26 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         build_id = build if isinstance(build, int) else build.id
         return _BuildDetail(
             build if isinstance(build, Build) else build_id,
-            personal=self._personal,
+            personal=self.personal,
             statuses=self._statuses,
-            changes=self._topics.topic("build", str(build_id)),
-            client=self._client,
-            actor=self._actor,
-            render_build=self._render_build,
+            changes=self.topics.topic("build", str(build_id)),
+            client=self.client,
+            actor=self.actor,
+            render_build=self.render_build,
             grants=self.grants,
-            actor_account_id=self._actor_account_id,
-            refresh_posts=self._refresh_posts,
+            actor_account_id=self.actor_account_id,
+            refresh_posts=self.refresh_posts,
         )
 
     async def _select(self, build_id: int) -> bool:
-        build = await self._client.current_application().build_queries.get(build_id)
+        build = await self.client.current_application().build_queries.get(build_id)
         if build is None or build.submission_status not in self._statuses:
             return False
         await self._show_build(build)
         return True
 
     async def _show_build(self, build: Build) -> None:
-        source = _NeighbourBuildSource(self._client, self._statuses)
+        source = _NeighbourBuildSource(self.client, self._statuses)
         session = widgets.BrowseSession(
             source, identity=lambda item: str(item.id), pagination=ui.pages.auto(size=1), initial=source.initial(build)
         )
@@ -1016,7 +1005,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         await self._open_search_editor(event)
 
     async def _open_search_editor(self, event: ui.ActionEvent[AppRequest]) -> None:
-        self._search_fields = await self._client.current_application().search.fields()
+        self._search_fields = await self.client.current_application().search.fields()
         guided = GuidedSearch(
             self._search,
             parser=self._search_parser,
@@ -1098,13 +1087,13 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         )
         async with task_group() as tasks:
             names = tasks.start_soon(self._load_creator_names, expression)
-            page = await self._client.current_application().search.search(request, registry=registry)
+            page = await self.client.current_application().search.search(request, registry=registry)
         results = SearchScreen(
-            self._client,
+            self.client,
             request,
             page,
-            load_build=lambda build_id: self._client.current_application().build_queries.get(build_id),
-            render_build=self._render_build,
+            load_build=lambda build_id: self.client.current_application().build_queries.get(build_id),
+            render_build=self.render_build,
             build_detail=self._detail,
             open_holder=self._open_holder,
         )
@@ -1126,7 +1115,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             storage, value = clause.stored()
             if storage != ACCOUNT_ID_STORAGE or str(value) in names:
                 continue
-            profile = await self._client.current_application().accounts.get_public_profile(UUID(str(value)))
+            profile = await self.client.current_application().accounts.get_public_profile(UUID(str(value)))
             if profile is not None and profile.name is not None:
                 names[str(value)] = profile.name
         return names
@@ -1195,11 +1184,10 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
 class BuildCreatorsScreen(Screen[None, Any, RedstoneSquid]):
     """The creators of one approved build, opened from its published post."""
 
-    policy = ResponseSpec(audience="personal", timeout=300)
+    build: Build
+    owners: Mapping[int, UUID]
 
-    def __init__(self, build: Build, owners: Mapping[int, UUID]) -> None:
-        self.build = build
-        self.owners = owners
+    policy = ResponseSpec(audience="personal", timeout=300)
 
     @router.route("/builds/{build_id}/creators")
     @classmethod

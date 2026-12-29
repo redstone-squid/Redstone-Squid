@@ -172,7 +172,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
         if records
         else BuildSearchHit("7", catalogue_name("Door"), "approved", "A door")
     )
-    service = cast(AsyncMock, screen._client.current_application().search)
+    service = cast(AsyncMock, screen.client.current_application().search)
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
     async with stage(screen) as staged:
         serve_suggestions(staged, monkeypatch, ("search_fields", ()))
@@ -191,7 +191,7 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
         match = BuildReportScreen.open.router.resolve(report.custom_id.removeprefix("ui:"))
         assert match.endpoint is BuildReportScreen.open
         opened = await BuildReportScreen.open.function(
-            BuildReportScreen, Mock(spec=Request, client=screen._client), **match.arguments
+            BuildReportScreen, Mock(spec=Request, client=screen.client), **match.arguments
         )
         async with stage(opened) as feedback:
             await feedback.press("Incorrect data", expect="form")
@@ -274,7 +274,7 @@ async def test_saved_filter_lists_what_the_website_lists_and_gives_the_search_ba
     chosen = BuildsFilter(opening="3x3", restrictions=("observerless",), sort=BuildListSort.SMALLEST_VOLUME)
     saved = [SavedFilterDetail(uuid4(), f"Filter {index}", chosen, is_default=False) for index in range(50)]
     screen = _screen(initial_id=None, saved_filters=saved)
-    listing = cast(AsyncMock, screen._client.current_application().build_queries).list_catalogue_rows
+    listing = cast(AsyncMock, screen.client.current_application().build_queries).list_catalogue_rows
     async with stage(screen) as staged:
         staged.assert_within_limits()
         await staged.select(["Filter 0"])

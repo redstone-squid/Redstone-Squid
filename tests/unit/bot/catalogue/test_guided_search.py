@@ -36,8 +36,7 @@ def editor(query: str = "") -> GuidedSearch:
 class _Host(ui.Component[ComponentsV2Target, AppRequest]):
     """Starts the editor from a press, as the catalogue's Edit search does."""
 
-    def __init__(self, editor: GuidedSearch) -> None:
-        self.editor = editor
+    editor: GuidedSearch
 
     @override
     def render(self) -> tuple[AppNode, ...]:

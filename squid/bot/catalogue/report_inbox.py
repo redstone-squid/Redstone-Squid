@@ -69,20 +69,16 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
     Reading a case's full reports is a step with its own Back.
     """
 
+    client: RedstoneSquid
+    context: ActingContext
+    grants: Grants
+    site_url: str | None = None
+
     policy = ResponseSpec(audience="personal", timeout=900)
     reading_reports: bool = ui.state(False)
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        context: ActingContext,
-        grants: Grants,
-        site_url: str | None = None,
-    ) -> None:
-        self.client = client
-        self.context = context
-        self.grants = grants
-        self.site_url = site_url
+    @override
+    def setup(self) -> None:
         """The public catalogue, to link reported records to their pages."""
         self.navigation = widgets.Navigation()
         self.cases = widgets.BrowseSession[ReportCase](

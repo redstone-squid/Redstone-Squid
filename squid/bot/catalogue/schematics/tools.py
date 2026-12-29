@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Iterator
+from dataclasses import KW_ONLY
 from typing import Any, cast, override
 from uuid import UUID
 
@@ -41,10 +42,15 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 class _PrivateSchematics(Screen[None, Any, RedstoneSquid]):
     """Keep downloads and previews off the shared build card."""
 
+    build_id: int
+    request: AppRequest
+    grants: Grants
+
     policy = ResponseSpec(audience="personal", timeout=300)
 
-    def __init__(self, build_id: int, request: AppRequest, grants: Grants) -> None:
-        self.tools = SchematicTools(build_id, client=request.client, grants=grants)
+    @override
+    def setup(self) -> None:
+        self.tools = SchematicTools(self.build_id, client=self.request.client, grants=self.grants)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -88,31 +94,27 @@ class BuildSchematics(ui.Reactive):
 class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
     """Own schematic actions, permission checks, and the latest generated result."""
 
+    build_id: int
+    _: KW_ONLY
+    client: RedstoneSquid
+    grants: Grants
+    show_details: Callable[[], bool] | None = None
+
     _conversion_version: Suggestion | None = ui.state(None)
     _schematic_result: ui.TextLike | None = ui.state(None)
     _asset: ui.assets.Asset | None = ui.state(None, opaque=True)
     _video_job_id: int | None = ui.state(None)
     _video_recipe: VideoRenderRequest = ui.state(VideoRenderRequest())
 
-    def __init__(
-        self,
-        build_id: int,
-        *,
-        client: RedstoneSquid,
-        grants: Grants,
-        show_details: Callable[[], bool] | None = None,
-    ) -> None:
-        self._build_id = build_id
-        self._client = client
-        self.grants = grants
-        self._show_details = show_details
+    @override
+    def setup(self) -> None:
         self._video_delivery_lock = asyncio.Lock()
         self._delivered_videos: set[int] = set()
         self._video_recipes: dict[int, VideoRenderRequest] = {}
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
-        if self._show_details is not None and not self._show_details():
+        if self.show_details is not None and not self.show_details():
             return ()
         asset = self._asset
         is_image = asset is not None and asset.media_type.startswith("image/")
@@ -128,7 +130,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     def _schematic_nodes(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
-        schematics = self._client.current_application().schematics
+        schematics = self.client.current_application().schematics
         if not schematics.available:
             return ()
         videos_enabled = schematics.videos is not None and schematics.videos.enabled
@@ -185,7 +187,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         schematic's publication allows; otherwise only its uploader and holders of the node may.
         """
         context = invocation_context()
-        stored = await self._client.open(context).schematics.featured_for_build(self._build_id)
+        stored = await self.client.open(context).schematics.featured_for_build(self.build_id)
         if stored is None:
             await event.notice(tr(t"build-schematic-missing = This build has no schematic attached."))
             return None
@@ -209,7 +211,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
         if stored is None:
             return
-        schematics = self._client.current_application().schematics
+        schematics = self.client.current_application().schematics
         self._schematic_result = _describe(stored, render_skip=await schematics.explain_render_skip(stored))
 
     async def _schematic_download(self, event: ui.PressEvent) -> None:
@@ -221,12 +223,12 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         if await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE) is None:
             return
         try:
-            schematics = self._client.current_application().schematics
-            rendered = await schematics.render_now(self._build_id, request=schematics.render_recipe())
+            schematics = self.client.current_application().schematics
+            rendered = await schematics.render_now(self.build_id, request=schematics.render_recipe())
         except SchematicRenderRefusedError as error:
             await event.notice(error.public_text())
             return
-        self._asset = ui.file(rendered.png, filename=f"build-{self._build_id}-render.png")
+        self._asset = ui.file(rendered.png, filename=f"build-{self.build_id}-render.png")
 
     async def _open_video(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context
@@ -262,9 +264,9 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         recipe: VideoRenderRequest,
         event: ui.ActionEvent[Any],
     ) -> None:
-        service = self._client.open(context).schematics.videos
+        service = self.client.open(context).schematics.videos
         assert service is not None
-        status = await service.submit_video(self._build_id, stored.id, recipe)
+        status = await service.submit_video(self.build_id, stored.id, recipe)
         self._video_recipe = recipe
         self._video_recipes[status.id] = recipe
         self._video_job_id = status.id
@@ -304,7 +306,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _deliver_video_once(self, request: AppRequest, job_id: int, session_id: UUID | None) -> bool:
         context = await request.client.actors.acting_context(request, session_id, "schematic_video_delivery")
-        service = self._client.open(context).schematics.videos
+        service = self.client.open(context).schematics.videos
         if service is None or context.effective.linked_account_id is None:
             return True
         status = await service.get_video(job_id)
@@ -345,7 +347,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         await request.respond(
             (
                 ui.paragraph(tr(t"schematic-video-ready = Your schematic video is ready.")),
-                ui.media(content, filename=f"build-{self._build_id}-simulation.mp4"),
+                ui.media(content, filename=f"build-{self.build_id}-simulation.mp4"),
             ),
             audience="personal",
         )
@@ -385,9 +387,9 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
         stored = await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE)
         if stored is None:
             return
-        data, losses = await self._client.current_application().schematics.convert(self._build_id, request)
+        data, losses = await self.client.current_application().schematics.convert(self.build_id, request)
         file_format = request.target_format
-        self._asset = ui.file(data, filename=f"build-{self._build_id}.{WRITABLE_EXTENSIONS[file_format]}")
+        self._asset = ui.file(data, filename=f"build-{self.build_id}.{WRITABLE_EXTENSIONS[file_format]}")
         loss_summary = summarise_losses(losses)
         self._schematic_result = md_tr(
             t"bot-submission-build-browse-conversion-report = Conversion report: {loss_summary}"

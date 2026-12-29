@@ -98,11 +98,13 @@ class ScreenHarness:
     screen: RecordsScreen
     records: RecordRecorder
     computation: ComputationRecorder
+    authorizer: Authorizer
 
 
 def make_screen(*, inspect: bool = True, rebuild: bool = True) -> ScreenHarness:
     records = RecordRecorder()
     computation = ComputationRecorder()
+    authorizer = Authorizer(inspect=inspect, rebuild=rebuild)
 
     return ScreenHarness(
         RecordsScreen(
@@ -111,11 +113,12 @@ def make_screen(*, inspect: bool = True, rebuild: bool = True) -> ScreenHarness:
                 frozenset(
                     node for node, held in ((RECORD_ENTRY_INSPECT, inspect), (RECORD_ENTRY_REBUILD, rebuild)) if held
                 ),
-                Authorizer(inspect=inspect, rebuild=rebuild),
+                authorizer,
             ),
         ),
         records,
         computation,
+        authorizer,
     )
 
 
@@ -202,7 +205,7 @@ async def test_diagnostic_recompute_rechecks_permission() -> None:
 
     await screen._queue_category(42, press_event())
     assert harness.records.recompute_calls == [42]
-    screen.grants = Grants(screen.grants.held, Authorizer(inspect=False, rebuild=True))
+    harness.authorizer.inspect = False
     await screen._queue_category(42, press_event())
     assert harness.records.recompute_calls == [42]
 

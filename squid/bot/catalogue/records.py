@@ -1,6 +1,7 @@
 """Inspect record diagnostics, queue recomputation, and request exact categories."""
 
 from collections.abc import Mapping
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Literal, override
 
@@ -41,6 +42,10 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
     action rechecks its node before invoking the record service.
     """
 
+    client: RedstoneSquid
+    _: KW_ONLY
+    grants: Grants
+
     policy = ResponseSpec(
         timeout=300,
         session=SessionSpec("records", scope=ScopeKind.USER_GUILD),
@@ -48,17 +53,11 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     _restrictions: tuple[Suggestion, ...] = ui.state(())
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        *,
-        grants: Grants,
-    ) -> None:
-        self._client = client
-        self.grants = grants
+    @override
+    def setup(self) -> None:
         self.open_build: BuildOpener = open_build
         """A host that already shows builds can open them in place."""
-        inspects = RECORD_ENTRY_INSPECT in grants
+        inspects = RECORD_ENTRY_INSPECT in self.grants
         gaps = widgets.Browser[RecordGap, ComponentsV2Target, AppRequest](
             lambda: self.gaps.latest_value,
             key="evidence-gaps",
@@ -123,11 +122,11 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     @ui.resource
     async def gaps(self) -> tuple[RecordGap, ...]:
-        return tuple(await self._client.current_application().records.gaps())
+        return tuple(await self.client.current_application().records.gaps())
 
     @ui.resource
     async def titles(self) -> tuple[RecordNameDiagnostic, ...]:
-        return tuple(await self._client.current_application().records.title_gaps())
+        return tuple(await self.client.current_application().records.title_gaps())
 
     def _gap_detail(self, gap: RecordGap) -> AppNode:
         needs = _needed_facts(gap)
@@ -165,7 +164,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _queue_category(self, record_id: int, event: ui.ActionEventView) -> None:
-        queued = await self._client.current_application().records.request_recompute(record_id)
+        queued = await self.client.current_application().records.request_recompute(record_id)
         await event.notice(_QUEUED_NOTICE if queued else tr(t"records-errors-record-not-found = Record not found."))
 
     @override
@@ -271,7 +270,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
 
     @requires_grant(RECORD_ENTRY_INSPECT)
     async def _restrict_record(self, event: ActionEvent, item: Suggestion) -> None:
-        await self._client.current_application().records.restrict_record(
+        await self.client.current_application().records.restrict_record(
             int(item.value), frozenset(int(tag.value) for tag in self._restrictions)
         )
         await event.notice(tr(t"records-category-saved = Category saved. Records will update shortly."))
@@ -316,7 +315,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         identity = CategoryIdentity(
             shape, tuple(sorted(int(tag.value) for tag in self._restrictions)), edition=form.edition
         )
-        await self._client.current_application().records.lookup_or_materialize(
+        await self.client.current_application().records.lookup_or_materialize(
             identity, trapdoor=form.orientation == "Trapdoor"
         )
         await event.notice(tr(t"records-category-saved = Category saved. Records will update shortly."))
@@ -326,7 +325,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         form = _RebuildForm.from_submission(event)
         kind = form.kind
         kinds = (kind,) if kind is not None else tuple(BuildKind)
-        await self._client.current_application().record_administration.rebuild(kinds=kinds)
+        await self.client.current_application().record_administration.rebuild(kinds=kinds)
         self.gaps.invalidate()
         self.titles.invalidate()
         await event.notice(tr(t"records-refresh-done = Recomputed records."))

@@ -44,7 +44,7 @@ async def test_completed_video_is_attached_once_and_privately(delivery: tuple[Sc
     assert await component._deliver_video(request, 41)
     request.respond.assert_awaited_once()
     assert request.respond.call_args.kwargs["audience"] == "personal"
-    (context,) = cast(Mock, component._client.open).call_args.args
+    (context,) = cast(Mock, component.client.open).call_args.args
     assert context.effective == UserActor(account_id=10)
     service.open_video_content.assert_awaited_once_with(41)
 

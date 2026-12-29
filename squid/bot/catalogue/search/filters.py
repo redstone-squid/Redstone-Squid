@@ -5,6 +5,7 @@ A batch of fields applies after the last value is entered.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import KW_ONLY
 from difflib import SequenceMatcher
 from functools import partial
 from typing import Any, override
@@ -87,6 +88,12 @@ class CatalogueSearch(ui.Reactive):
 class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
     """Filter and sort controls for a catalogue search. Call `start` before showing it."""
 
+    search: CatalogueSearch
+    _: KW_ONLY
+    parser: SearchQueryParser
+    on_apply: Callable[[CatalogueQuery, str], Awaitable[None]]
+    actions: Callable[[], tuple[ui.semantic.Action[AppRequest], ...]] | None = None
+
     field_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
     value_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
     """The named values of `selected`, for fields whose values come from the catalogue."""
@@ -97,19 +104,9 @@ class GuidedSearch(ui.Component[ComponentsV2Target, AppRequest]):
     sort_picker: widgets.SearchPicker[Suggestion, AppRequest] | None = ui.state(None, opaque=True)
     filters = ui.ref()
 
-    def __init__(
-        self,
-        search: CatalogueSearch,
-        *,
-        parser: SearchQueryParser,
-        on_apply: Callable[[CatalogueQuery, str], Awaitable[None]],
-        actions: Callable[[], tuple[ui.semantic.Action[AppRequest], ...]] | None = None,
-    ) -> None:
-        self.search = search
-        self.scope = parser.scope
-        self.on_apply = on_apply
-        self.actions = actions
-        self.parser = parser
+    @override
+    def setup(self) -> None:
+        self.scope = self.parser.scope
 
     async def start(self, event: ActionEvent[RedstoneSquid]) -> None:
         """Load the field list, which stays open below the filters."""

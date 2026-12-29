@@ -1,6 +1,7 @@
 """Prepare video settings and activation rows, including detected input positions."""
 
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import cast, override
 from uuid import uuid4
@@ -18,6 +19,11 @@ type VideoSubmit = Callable[[ActionEvent, VideoRenderRequest], Awaitable[None]]
 
 
 class VideoEditor(Screen[VideoRenderRequest]):
+    recipe: VideoRenderRequest
+    _: KW_ONLY
+    candidates: tuple[VideoPosition, ...] = ()
+    submit: VideoSubmit | None = None
+
     policy = ResponseSpec(timeout=300, session=SessionSpec("video-recipe"))
     seconds: int = ui.state(6)
     orbit: float = ui.state(180.0)
@@ -26,22 +32,15 @@ class VideoEditor(Screen[VideoRenderRequest]):
     """Each activation, under an ID made for this editor."""
     activations = ui.ref()
 
-    def __init__(
-        self,
-        recipe: VideoRenderRequest,
-        *,
-        candidates: tuple[VideoPosition, ...] = (),
-        submit: VideoSubmit | None = None,
-    ) -> None:
-        self.recipe = recipe
-        self.seconds = max(1, recipe.duration_ticks // 20)
-        self.orbit = recipe.orbit_degrees
-        self.simulate = recipe.simulation_enabled
-        self.interactions = {uuid4().hex: item for item in recipe.interactions}
-        self.submit = submit
-        self.candidates = (
+    @override
+    def setup(self) -> None:
+        self.seconds = max(1, self.recipe.duration_ticks // 20)
+        self.orbit = self.recipe.orbit_degrees
+        self.simulate = self.recipe.simulation_enabled
+        self.interactions = {uuid4().hex: item for item in self.recipe.interactions}
+        self._positions = (
             widgets.Browser(
-                ui.sources.ListSource(candidates),
+                ui.sources.ListSource(self.candidates),
                 key="inputs",
                 identity=lambda item: str(item),
                 label=lambda item: " ".join(map(str, item)),
@@ -50,7 +49,7 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 title=tr(t"video-detected-inputs = Detected input positions"),
                 empty=tr(t"video-no-candidates = No detected input positions are available."),
             )
-            if candidates
+            if self.candidates
             else None
         )
 
@@ -121,9 +120,9 @@ class VideoEditor(Screen[VideoRenderRequest]):
                 ),
                 on_submit=self._add,
             ),
-            self.candidates is not None
+            self._positions is not None
             and ui.note(tr(t"video-select-detected = Choose a detected input below to replace automatic activations.")),
-            self.candidates,
+            self._positions,
             ui.actions(
                 ui.action(tr(t"video-render = Render video"), self._apply),
                 ui.action(tr(t"video-cancel = Cancel"), self._cancel),

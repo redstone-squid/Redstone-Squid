@@ -50,16 +50,18 @@ def history_action(record_id: int, release: RecordRelease | None) -> ui.semantic
 class HistoryScreen(Screen[None, Any, Any]):
     """Every holder period of a record, newest first."""
 
+    record: PublicRecordDetail
+
     policy = ResponseSpec(audience="personal", timeout=600)
 
-    def __init__(self, record: PublicRecordDetail) -> None:
-        self.record = record
+    @override
+    def setup(self) -> None:
         # The reconstructed timeline can be incomplete when a completion date is missing.
-        periods = list(reversed(record.history))
-        include_current = bool(record.holder_builds) and (
+        periods = list(reversed(self.record.history))
+        include_current = bool(self.record.holder_builds) and (
             not periods
             or periods[0].held_until is not None
-            or set(periods[0].build_ids) != set(record.holder_build_ids)
+            or set(periods[0].build_ids) != set(self.record.holder_build_ids)
         )
         self.periods = (None, *periods) if include_current else tuple(periods)
 
@@ -198,13 +200,15 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
     otherwise the comparison draws its own Back.
     """
 
+    preview: RecordPreview
+    build_id: int | None = None
+
     index: int = ui.state(0)
     comparison: tuple[PublicBuildSummary, PublicBuildSummary] | None = ui.state(None, opaque=True)
 
-    def __init__(self, preview: RecordPreview, build_id: int | None = None) -> None:
-        self.preview = preview
-        self.records = preview.records + preview.left
-        self.build_id = build_id
+    @override
+    def setup(self) -> None:
+        self.records = self.preview.records + self.preview.left
         self._navigation: widgets.Navigation | None = None
         self._scope: widgets.navigation.Scope = ()
 
@@ -411,10 +415,14 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
 
 
 class BuildRecordsScreen(Screen[None, Any, Any]):
+    preview: RecordPreview
+    build_id: int
+
     policy = ResponseSpec(audience="personal", timeout=600)
 
-    def __init__(self, preview: RecordPreview, build_id: int) -> None:
-        self.content = BuildRecords(preview, build_id)
+    @override
+    def setup(self) -> None:
+        self.content = BuildRecords(self.preview, self.build_id)
         self.navigation = widgets.Navigation()
 
     def command_input(self, command: sd.ScreenCommand) -> sd.CommandInput[int] | None:

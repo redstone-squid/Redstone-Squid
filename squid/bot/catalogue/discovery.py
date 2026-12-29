@@ -41,11 +41,10 @@ def build_entry(build: PublicBuildSummary) -> AppNode:
 
 
 class SimilarScreen(Screen[None, Any, Any]):
-    policy = ResponseSpec(audience="personal")
+    build_id: int
+    builds: Sequence[PublicBuildSummary]
 
-    def __init__(self, build_id: int, builds: Sequence[PublicBuildSummary]):
-        self.build_id = build_id
-        self.builds = builds
+    policy = ResponseSpec(audience="personal")
 
     @override
     def render(self) -> tuple[AppNode, ...]:

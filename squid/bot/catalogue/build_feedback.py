@@ -1,6 +1,7 @@
 """Report what is wrong with a published build, and say which releases it works in."""
 
 from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import KW_ONLY
 from typing import Any, Self, cast, override
 
 import squid_ui as ui
@@ -67,12 +68,11 @@ async def _approved(queries: BuildQueryService, build_id: int) -> Build:
 class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
     """Report a published build as wrong, opened from its post or catalogue page."""
 
+    build: Build
+    acting: Acting
+
     policy = ResponseSpec(audience="personal", timeout=600)
     sent: bool = ui.state(False)
-
-    def __init__(self, build: Build, acting: Acting) -> None:
-        self.build = build
-        self.acting = acting
 
     @override
     def resume_at(self) -> RouteRef | None:
@@ -176,24 +176,22 @@ class BuildVersionsScreen(Screen[None, Any, RedstoneSquid]):
     Anyone may add a result. The build's maintainers and moderators also settle waiting results.
     """
 
+    initial_build: Build
+    initial_pending: Sequence[PendingVersionResults]
+    _: KW_ONLY
+    may_decide: bool
+    acting: Acting
+
     policy = ResponseSpec(audience="personal", timeout=600)
     build: Build = ui.state(opaque=True)
     pending: Sequence[PendingVersionResults] = ui.state(opaque=True)
     deciding: str | None = ui.state(None)
     notice: Text | None = ui.state(None)
 
-    def __init__(
-        self,
-        build: Build,
-        pending: Sequence[PendingVersionResults],
-        *,
-        may_decide: bool,
-        acting: Acting,
-    ) -> None:
-        self.build = build
-        self.pending = pending
-        self.may_decide = may_decide
-        self.acting = acting
+    @override
+    def setup(self) -> None:
+        self.build = self.initial_build
+        self.pending = self.initial_pending
 
     @router.route("/builds/{build_id}/versions")
     @classmethod

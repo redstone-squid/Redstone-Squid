@@ -1,5 +1,6 @@
 """Bookmark a build or change which collections hold it."""
 
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Self, override
 
@@ -44,15 +45,21 @@ NEW_COLLECTION = ui.forms.FormSpec[AppRequest](
 class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
     """Bookmark one build and add it to or remove it from the viewer's collections."""
 
+    app: BotApplication
+    account_id: int
+    build_id: int
+    _: KW_ONLY
+    initially_bookmarked: bool
+
     policy = ResponseSpec(audience="personal", timeout=900)
     bookmarked: bool = ui.state(False)
 
-    def __init__(self, app: BotApplication, account_id: int, build_id: int, *, bookmarked: bool) -> None:
-        self.account_id = account_id
-        self.target = CatalogueTarget(kind="build", id=build_id)
-        self.bookmarked = bookmarked
+    @override
+    def setup(self) -> None:
+        self.target = CatalogueTarget(kind="build", id=self.build_id)
+        self.bookmarked = self.initially_bookmarked
         self.collections = widgets.BrowseSession[CollectionSummary](
-            PageSource(lambda selector, size: app.collections.list_owned(selector, size, self.target)),
+            PageSource(lambda selector, size: self.app.collections.list_owned(selector, size, self.target)),
             identity=lambda item: str(item.id),
             pagination=ui.pages.auto(size=5),
         )
@@ -65,7 +72,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
         app = request.client.application_for(actor)
         await app.build_queries.require_public(build_id)
         bookmarked = bool(await app.favourites.matching([build_id]))
-        return cls(app, actor.require_account_id(), build_id, bookmarked=bookmarked)
+        return cls(app, actor.require_account_id(), build_id, initially_bookmarked=bookmarked)
 
     async def _bookmark(self, event: PressEvent[RedstoneSquid]) -> None:
         service = (await acting(event, self.account_id)).favourites
