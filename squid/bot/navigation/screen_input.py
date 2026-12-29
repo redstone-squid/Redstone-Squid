@@ -64,10 +64,7 @@ class _Matches(Screen[object]):
         return (
             ui.heading(self.target),
             ui.choices(
-                *(
-                    ui.choice(label[:CHOICE_NAME_LIMIT], key=str(index))
-                    for index, (label, _) in enumerate(self.matches)
-                ),
+                *(ui.choice(label[:CHOICE_NAME_LIMIT], key=index) for index, (label, _) in enumerate(self.matches)),
                 on_change=self._pick,
                 placeholder=tr(t"screen-command-pick = Select a match"),
             ),
@@ -77,8 +74,8 @@ class _Matches(Screen[object]):
             ),
         )
 
-    async def _pick(self, event: ChoiceEvent) -> None:
-        self.complete(event, self.matches[int(event.selected[0])][1])
+    async def _pick(self, event: ChoiceEvent[Any, int]) -> None:
+        self.complete(event, self.matches[event.selected[0]][1])
 
     async def _cancel(self, event: PressEvent) -> None:
         self.cancel(event)

@@ -43,7 +43,7 @@ class FilesEditorScreen(Screen[None]):
     """A private message for the draft's files and how its schematic is shared."""
 
     policy = ResponseSpec(audience="personal", timeout=600, live_updates=True, session=DETAIL_SESSION)
-    selected_file: str | None = ui.state(None)
+    selected_file: UUID | None = ui.state(None)
 
     def __init__(self, workspace: DraftWorkspace) -> None:
         self.workspace = workspace
@@ -55,7 +55,7 @@ class FilesEditorScreen(Screen[None]):
         if (closed := closed_detail(self, ws)) is not None:
             return closed
         files = ws.attachments
-        selected = next((item for item in files if str(item.id) == self.selected_file), None)
+        selected = next((item for item in files if item.id == self.selected_file), None)
         children: list[Any] = [ui.heading(tr(t"draft-editor-files-heading = Files"))]
         if ws.notice:
             children.append(ui.status(ws.notice, tone=ui.Tone.WARNING))
@@ -74,7 +74,7 @@ class FilesEditorScreen(Screen[None]):
                 widgets.collection_view(
                     *(
                         widgets.CollectionRow.from_choice(
-                            ui.choice(item.filename, key=str(item.id)),
+                            ui.choice(item.filename, key=item.id),
                             summary=_file_line(item, editable=editable),
                         )
                         for item in files
@@ -138,7 +138,7 @@ class FilesEditorScreen(Screen[None]):
             overflow="menu",
         )
 
-    async def _select_file(self, event: ui.ChoiceEvent[Request]) -> None:
+    async def _select_file(self, event: ui.ChoiceEvent[Request, UUID]) -> None:
         self.selected_file = event.selected[0] if event.selected else None
 
     async def _add_files(self, event: PressEvent) -> None:
@@ -172,7 +172,7 @@ class FilesEditorScreen(Screen[None]):
             if isinstance(source, ui.forms.UploadedFile):
                 new_id = await self.workspace.replace_file(file_id, source, base_revision=revision)
                 if new_id is not None:
-                    self.selected_file = str(new_id)
+                    self.selected_file = new_id
 
         await event.present_form(
             ui.forms.FormSpec[Request[Any, Any]](

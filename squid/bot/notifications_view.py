@@ -189,7 +189,7 @@ class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[A
 class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
     """Own follow forms and the selection of subscriptions to remove."""
 
-    selected_ids: tuple[str, ...] = ui.state(())
+    selected_ids: tuple[int, ...] = ui.state(())
     filter_tag: Suggestion | None = ui.state(None)
     filter_tag_type: TagValueType = ui.state(TagValueType.TEXT)
 
@@ -201,7 +201,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
         self.selected_ids = tuple(
             selected
             for selected in self.selected_ids
-            if any(str(follow.subscription.id) == selected for follow in self._settings.follows)
+            if any(follow.subscription.id == selected for follow in self._settings.follows)
         )
 
     @override
@@ -210,7 +210,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
         selection = (
             ui.choices(
                 *(
-                    ui.choice(self.describe(follow), key=str(follow.subscription.id), description=self.detail(follow))
+                    ui.choice(self.describe(follow), key=follow.subscription.id, description=self.detail(follow))
                     for follow in follows
                 ),
                 selection=self.selected_ids,
@@ -272,7 +272,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
             actions,
         )
 
-    async def _selection_changed(self, event: ui.ChoiceEvent) -> None:
+    async def _selection_changed(self, event: ui.ChoiceEvent[Any, int]) -> None:
         self.selected_ids = event.selected
 
     async def _unfollow(self, event: PressEvent[RedstoneSquid]) -> None:
@@ -280,7 +280,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
         if self.selected_ids:
             await self._settings.save(
                 SUBSCRIPTIONS_EDIT,
-                EditValues.of({"states": {key: False for key in self.selected_ids}}),
+                EditValues.of({"states": {str(key): False for key in self.selected_ids}}),
                 tr(t"notification-history-unfollow = Unfollow"),
             )
 
@@ -437,7 +437,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     Selection applies to the visible page only; picks on other pages are ignored.
     """
 
-    selected_inbox_ids: tuple[str, ...] = ui.state(())
+    selected_inbox_ids: tuple[int, ...] = ui.state(())
     unread_count: int = ui.state(0)
 
     def __init__(self, edits: EditController) -> None:
@@ -471,7 +471,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     title=ui.heading(tr(t"notifications-inbox-empty = Your inbox is empty")),
                 ),
             )
-        visible = {str(item.id) for item in entries}
+        visible = {item.id for item in entries}
         selected = tuple(item for item in self.selected_inbox_ids if item in visible)
         return (
             ui.section(
@@ -487,7 +487,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
                     *(
                         ui.choice(
                             self._inbox_label(notification),
-                            key=str(notification.id),
+                            key=notification.id,
                             description=tr(t"bot-notifications-view-unread = Unread")
                             if notification.read_at is None
                             else tr(t"bot-notifications-view-read = Read"),
@@ -517,7 +517,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
             ),
         )
 
-    async def _inbox_selection_changed(self, event: ChoiceEvent) -> None:
+    async def _inbox_selection_changed(self, event: ChoiceEvent[Any, int]) -> None:
         self.selected_inbox_ids = event.selected
 
     async def _mark_selected_read(self, event: PressEvent) -> None:
@@ -528,7 +528,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
 
     async def _set_selected_read_state(self, event: PressEvent, *, read: bool) -> None:
         await event.acknowledge()
-        rows = tuple(row for row in self.session.items if str(row.id) in self.selected_inbox_ids)
+        rows = tuple(row for row in self.session.items if row.id in self.selected_inbox_ids)
         if not rows:
             return
         await self.edits.bind_many(
@@ -545,7 +545,7 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     def _selected_details(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
         if len(self.selected_inbox_ids) != 1:
             return ()
-        notification = next((item for item in self.session.items if str(item.id) == self.selected_inbox_ids[0]), None)
+        notification = next((item for item in self.session.items if item.id == self.selected_inbox_ids[0]), None)
         if notification is None:
             return ()
         details = ui.paragraph(notification_details(notification.message)).truncate()

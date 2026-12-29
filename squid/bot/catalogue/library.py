@@ -141,7 +141,7 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                             truncate_display_text(query, 75),
                             open_saved_search.bind(identifier=identifier),
                         ),
-                        key=str(identifier),
+                        key=identifier,
                     )
                     for identifier, query in self.searches
                 ),

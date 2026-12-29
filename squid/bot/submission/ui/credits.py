@@ -207,7 +207,7 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
                     *(
                         ui.choice(
                             label,
-                            key=str(index),
+                            key=index,
                             description=(
                                 tr(t"credits-match-profile = Public profile · {account_id!s}")
                                 if (account_id := match.proposed_account_id)
@@ -222,8 +222,8 @@ class CreditEditor(ui.Component[ComponentsV2Target, Request]):
             )
         return tuple(nodes)
 
-    async def _pick(self, event: ui.ChoiceEvent) -> None:
-        credit, _ = self.matches[int(event.selected[0])]
+    async def _pick(self, event: ui.ChoiceEvent[Any, int]) -> None:
+        credit, _ = self.matches[event.selected[0]]
         credits = tuple(read_credits(self.workspace.answers.get(self.field_id, [])))
         await self._save(event.transaction, (*credits, credit), self.match_revision)
         self.matches = ()

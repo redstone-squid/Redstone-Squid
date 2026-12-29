@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Collection
 from functools import partial
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
 import squid_ui as ui
@@ -82,7 +82,7 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
         event: ActionEvent,
         *,
         approve: bool,
-        credits: Collection[str] | None,
+        credits: Collection[UUID] | None,
         reassign: bool = False,
     ) -> None:
         """Approve the chosen credits, or all of them when `credits` is `None`, or reject the claim."""
@@ -101,7 +101,7 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
                     resolved = await accounts.approve_alias_claim(
                         claim.id,
                         reassign=reassign,
-                        credit_ids=[UUID(key) for key in credits] if credits is not None else None,
+                        credit_ids=list(credits) if credits is not None else None,
                     )
                 else:
                     resolved = await accounts.reject_alias_claim(claim.id)
@@ -132,7 +132,7 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
 class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
     """One opened claim: its details, the credits to approve, and the decisions."""
 
-    included: tuple[str, ...] | None = ui.state(None)
+    included: tuple[UUID, ...] | None = ui.state(None)
     """The credits chosen to approve, or `None` for all of them."""
 
     def __init__(self, queue: ClaimReviewComponent, review: ClaimReview) -> None:
@@ -149,7 +149,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                 *(
                     ui.choice(
                         f"Build #{credit.build_id}",
-                        key=str(credit.credit_id),
+                        key=credit.credit_id,
                         description=truncate_display_text(
                             credit.given_name
                             or ("" if credit.catalogue_name is None else credit.catalogue_name.reference),
@@ -159,9 +159,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
                     )
                     for credit in credits
                 ),
-                selection=tuple(str(credit.credit_id) for credit in credits)
-                if self.included is None
-                else self.included,
+                selection=tuple(credit.credit_id for credit in credits) if self.included is None else self.included,
                 on_change=self._select_credits,
                 minimum=0,
                 maximum=len(credits),
@@ -183,7 +181,7 @@ class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
             ),
         )
 
-    async def _select_credits(self, event: ChoiceEvent) -> None:
+    async def _select_credits(self, event: ChoiceEvent[Any, UUID]) -> None:
         self.included = event.selected
 
 

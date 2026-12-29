@@ -331,7 +331,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         initial_records: bool = False,
         saved_filters: Sequence[SavedFilterDetail] = (),
     ) -> None:
-        self._saved_filters = {str(saved.id): saved for saved in saved_filters}
+        self._saved_filters = {saved.id: saved for saved in saved_filters}
         self._help_panels = {
             scope: search_help(records=scope is SearchScope.RECORDS, apply_example=self._apply_search_example)
             for scope in (SearchScope.BUILDS, SearchScope.RECORDS)
@@ -623,7 +623,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
         if position.tab == "tools":
             if self._record_tools is not None:
                 self._views.focus("tools")
-        elif (saved := self._saved_filters.get(str(position.saved_filter_id))) is not None:
+        elif position.saved_filter_id is not None and (saved := self._saved_filters.get(position.saved_filter_id)):
             await self._apply_saved_filter(saved)
         elif position.query or position.sort:
             self._search_fields = await self._client.current_application().search.fields()
@@ -803,8 +803,8 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             applied = self._applied
             nodes.append(
                 ui.choices(
-                    *(ui.choice(saved.name, key=str(saved.id)) for saved in listed),
-                    selection=() if applied is None else (str(applied.saved.id),),
+                    *(ui.choice(saved.name, key=saved.id) for saved in listed),
+                    selection=() if applied is None else (applied.saved.id,),
                     placeholder=tr(t"catalogue-saved-filters = Saved filters"),
                     on_change=self._choose_saved_filter,
                 )
@@ -894,7 +894,7 @@ class BuildBrowseScreen(Screen[None, Any, RedstoneSquid]):
             )
         return nodes
 
-    async def _choose_saved_filter(self, event: ChoiceEvent[RedstoneSquid]) -> None:
+    async def _choose_saved_filter(self, event: ChoiceEvent[RedstoneSquid, UUID]) -> None:
         await self._apply_saved_filter(self._saved_filters[event.selected[0]])
 
     async def _apply_saved_filter(self, saved: SavedFilterDetail) -> None:
@@ -1249,7 +1249,7 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
                     else f"{credit.name} ({CREDIT_ROLES[credit.role].resolve()})",
                     95,
                 ),
-                key=str(position),
+                key=position,
                 description=tr(t"build-credit-open-page = Open creator page")
                 if position in owners
                 else tr(t"build-credit-portfolio = Explore this credited name")
@@ -1264,9 +1264,9 @@ def credit_choices(credits: Sequence[Credit], owners: Mapping[int, UUID]) -> App
 
 
 async def _open_credit(
-    credits: Sequence[Credit], owners: Mapping[int, UUID], event: ChoiceEvent[RedstoneSquid]
+    credits: Sequence[Credit], owners: Mapping[int, UUID], event: ChoiceEvent[RedstoneSquid, int]
 ) -> None:
-    position = int(event.selected[0])
+    position = event.selected[0]
     request = event.context
     if (public_id := owners.get(position)) is not None:
         # Dispatched by address: the creator page module imports this one.

@@ -115,7 +115,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             ),
             ui.choices(
                 *(
-                    ui.choice(build_label(build), key=str(build.build_id), description=build_subtitle(build))
+                    ui.choice(build_label(build), key=build.build_id, description=build_subtitle(build))
                     for build in published.items
                 ),
                 placeholder=tr(t"account-builds-open = Open a build"),
@@ -170,8 +170,8 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             ),
         )
 
-    async def _open_build(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        await BuildBrowseScreen.open_detail(event.context, build_id=int(event.selected[0]))
+    async def _open_build(self, event: ChoiceEvent[RedstoneSquid, int]) -> None:
+        await BuildBrowseScreen.open_detail(event.context, build_id=event.selected[0])
 
     async def _claim(self, event: SubmitEvent) -> None:
         await self._submit_claim(event, _ClaimForm.from_submission(event).name)

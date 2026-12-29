@@ -8,7 +8,7 @@ reads the notice.
 
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import TYPE_CHECKING, Protocol, override
+from typing import TYPE_CHECKING, Any, Protocol, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -212,13 +212,13 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             ),
             ui.choices(
                 *(
-                    ui.choice(self._picker_label(linked), key=str(linked.id), description=self._visibility(linked))
+                    ui.choice(self._picker_label(linked), key=linked.id, description=self._visibility(linked))
                     for linked in identities
                     # ORM identity columns may still be None before flush.
                     if linked.id is not None  # pyright: ignore[reportUnnecessaryComparison]
                 ),
                 placeholder=tr(t"account-view-choose-linked-account = Choose an account to show, hide or unlink"),
-                selection=(str(self.selected_id),) if identity is not None else (),
+                selection=(identity.id,) if identity is not None else (),
                 on_change=self._select,
             ).windowed(),
         ]
@@ -245,8 +245,8 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             ),
         )
 
-    async def _select(self, event: ChoiceEvent) -> None:
-        self.selected_id = int(event.selected[0])
+    async def _select(self, event: ChoiceEvent[Any, int]) -> None:
+        self.selected_id = event.selected[0]
 
     async def _toggle_public(self, identity: AccountIdentity, event: ToggleEvent) -> None:
         await self.editor.bind(VISIBILITY_EDIT).save(

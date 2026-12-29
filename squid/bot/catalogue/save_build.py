@@ -84,7 +84,7 @@ class SaveBuildScreen(Screen[None, Any, RedstoneSquid]):
     def _row(self, item: CollectionSummary) -> AppNode:
         name = truncate_display_text(item.title, 64)
         label = tr(t"library-remove = Remove from {name}") if item.entry_id else tr(t"library-add = Add to {name}")
-        return ui.action_row(ui.action(label, partial(self._toggle, item)), key=str(item.id))
+        return ui.action_row(ui.action(label, partial(self._toggle, item)), key=item.id)
 
     async def _create(self, event: SubmitEvent[RedstoneSquid]) -> None:
         app = await acting(event, self.account_id)

@@ -191,14 +191,11 @@ class ExpansionScreen(Screen[None]):
         if len(branches) > 1:
             nodes.append(
                 ui.choices(
-                    *(
-                        ui.choice(_variant_name(branch, number), key=str(number))
-                        for number, branch in enumerate(branches)
-                    ),
-                    selection=(str(index),),
+                    *(ui.choice(_variant_name(branch, number), key=number) for number, branch in enumerate(branches)),
+                    selection=(index,),
                     placeholder=tr(t"expansion-pick-variant = Variant to edit"),
                     on_change=self._pick_variant,
-                ).windowed(initial=str(index))
+                ).windowed(initial=index)
             )
         branch = branches[index] if branches else ExpansionBranch()
         nodes.append(ui.paragraph(_branch_text(branch, index, several=len(branches) > 1)).truncate())
@@ -451,8 +448,8 @@ class ExpansionScreen(Screen[None]):
         self.variant = max(index - 1, 0)
         await self._save(event, current.model_copy(update={"branches": branches}), base=self.workspace.revision)
 
-    async def _pick_variant(self, event: ui.ChoiceEvent) -> None:
-        self.variant = int(event.selected[0])
+    async def _pick_variant(self, event: ui.ChoiceEvent[Any, int]) -> None:
+        self.variant = event.selected[0]
 
     async def _pick_parameter(self, event: ui.ChoiceEvent) -> None:
         await self._parameter_form(event, event.selected[0])

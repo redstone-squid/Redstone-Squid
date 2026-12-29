@@ -183,7 +183,7 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
     await screen.on_load()
 
     for change in ("Mark selected read", "Mark selected unread"):
-        screen.inbox.selected_inbox_ids = ("3",)
+        screen.inbox.selected_inbox_ids = (3,)
         with transaction():
             await press(screen.inbox, change)
 
@@ -197,7 +197,7 @@ async def test_mounted_inbox_updates_summary_without_undo() -> None:
         await staged.select(["Approved: Build #9"])
         await staged.press("Mark selected read")
         assert harness.screen.inbox.unread_count == 0
-        assert harness.screen.inbox.selected_inbox_ids == ("3",)
+        assert harness.screen.inbox.selected_inbox_ids == (3,)
         assert harness.screen.subscriptions.selected_ids == ()
 
         for name in ("Undo", "Redo", "Follow creator", "Web inbox: Off"):
@@ -207,4 +207,4 @@ async def test_mounted_inbox_updates_summary_without_undo() -> None:
         await staged.press("Delivery")
         assert staged.is_visible("Web inbox: Off")
         await staged.press("Inbox")
-        assert harness.screen.inbox.selected_inbox_ids == ("3",)
+        assert harness.screen.inbox.selected_inbox_ids == (3,)

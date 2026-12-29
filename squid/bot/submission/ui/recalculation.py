@@ -68,7 +68,7 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
                 nodes.append(
                     ui.choices(
                         *(
-                            ui.choice(md_tr(t"recalculation-target = Build #{target}"), key=str(target))
+                            ui.choice(md_tr(t"recalculation-target = Build #{target}"), key=target)
                             for target in self.targets
                         ),
                         on_change=self._match,
@@ -88,11 +88,11 @@ class RecalculationProposalScreen(Screen[None, Any, "RedstoneSquid"]):
             )
         return nodes
 
-    async def _match(self, event: ChoiceEvent[RedstoneSquid]) -> None:
+    async def _match(self, event: ChoiceEvent[RedstoneSquid, int]) -> None:
         actor = await event.context.client.actors.resolve(event.context)
         try:
             self.proposal = await event.context.client.application_for(actor).submission_recalculations.match(
-                self.proposal.id, int(event.selected[0])
+                self.proposal.id, event.selected[0]
             )
             self.notice = ""
         except SquidError as error:

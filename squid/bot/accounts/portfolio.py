@@ -109,8 +109,8 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
     async def _builds(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.context.respond(await BuildBrowseScreen.create_search(event.context, query=self.query, typed=False))
 
-    async def _open(self, tab: str, event: ChoiceEvent[RedstoneSquid]) -> None:
-        index = int(event.selected[0])
+    async def _open(self, tab: str, event: ChoiceEvent[RedstoneSquid, int]) -> None:
+        index = event.selected[0]
         request = event.context
         if tab == "best":
             best = self.portfolio.bests[index]
@@ -165,7 +165,7 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
                         *(
                             ui.choice(
                                 truncate_display_text(label, 95),
-                                key=str(index),
+                                key=index,
                                 description=truncate_display_text(detail, 95),
                             )
                             for index, label, detail in rows

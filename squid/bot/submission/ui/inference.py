@@ -28,7 +28,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
 
     policy = ResponseSpec(audience="personal", timeout=600)
     options = ui.ref()
-    selected: str | None = ui.state(None)
+    selected: UUID | None = ui.state(None)
     category: str | None = ui.state(None)
     opened: str | None = ui.state(None)
     notice: ui.TextLike = ui.state("")
@@ -52,7 +52,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
     def _show(self, candidates: tuple[InferenceCandidate, ...]) -> None:
         """List the candidates, choosing the only one for the reader."""
         self.candidates = candidates
-        self.selected = str(candidates[0].id) if len(candidates) == 1 else None
+        self.selected = candidates[0].id if len(candidates) == 1 else None
         self.category = None
         self.opened = None
 
@@ -74,7 +74,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         nodes.append(
             ui.choices(
                 *(
-                    ui.choice(_candidate_label(index, item), key=str(item.id))
+                    ui.choice(_candidate_label(index, item), key=item.id)
                     for index, item in enumerate(self.candidates, 1)
                 ),
                 ref=self.options,
@@ -82,7 +82,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                 on_change=self._select,
             ).windowed(initial=selected)
         )
-        current = next((item for item in self.candidates if str(item.id) == self.selected), None)
+        current = next((item for item in self.candidates if item.id == self.selected), None)
         details: list[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]]] = []
         if current is not None:
             if current.spec.category is None:
@@ -177,7 +177,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                 t"These candidates leave the staff inbox and expire in a week."
             )
 
-    async def _select(self, event: ui.ChoiceEvent) -> None:
+    async def _select(self, event: ui.ChoiceEvent[Any, UUID]) -> None:
         self.selected = event.selected[0]
         self.category = None
         self.opened = None
@@ -189,7 +189,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         actor = await event.context.client.actors.resolve(event.context)
         application = event.context.client.application_for(actor)
         retained = await application.submission_inference.get(self.run_id)
-        current = next((item for item in retained.candidates if str(item.id) == self.selected), None)
+        current = next((item for item in retained.candidates if item.id == self.selected), None)
         if current is None:
             return
         try:

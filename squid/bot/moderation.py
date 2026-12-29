@@ -170,7 +170,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         controls = self.queues[queue].controls(key=f"{queue.value}-pages")
         return (
             controls.paginated(
-                *(ui.stack(*self._item(queue, item), key=str(item.build.id)) for item in controls.items),
+                *(ui.stack(*self._item(queue, item), key=item.build.id) for item in controls.items),
                 empty=ui.note(tr(t"moderation-empty = Nothing to review here.")),
             ),
             *controls.footer(),

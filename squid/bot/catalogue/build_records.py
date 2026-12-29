@@ -245,8 +245,8 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             return tr(t"record-impact-unchanged = This edit doesn't change any record.")
         return tr(t"record-impact-none = It wouldn't take any record.")
 
-    async def _select(self, event: ui.ChoiceEvent[AppRequest]) -> None:
-        self.index = int(event.selected[0])
+    async def _select(self, event: ui.ChoiceEvent[AppRequest, int]) -> None:
+        self.index = event.selected[0]
 
     async def compare(self, other_id: int, event: ui.ActionEvent[AppRequest]) -> None:
         """Open a comparison with another build."""
@@ -331,7 +331,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                         )
                     )
                 commands.append(ui.choice(open_label, key=f"open-{build_id}", description=label or None))
-            rows.append(widgets.CollectionRow(ui.bullet(summary, key=str(build_id)), tuple(commands)))
+            rows.append(widgets.CollectionRow(ui.bullet(summary, key=build_id), tuple(commands)))
         return (
             *head,
             widgets.collection_view(
@@ -390,16 +390,16 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                     *(
                         ui.choice(
                             row.catalogue_name.inline,
-                            key=str(i),
+                            key=i,
                             description=Text.join(
                                 " · ", (row.release.name(row.edition) if row.release else row.edition, self._outcome(i))
                             ),
                         )
                         for i, row in enumerate(self.records)
                     ),
-                    selection=(str(self.index),),
+                    selection=(self.index,),
                     on_change=self._select,
-                ).windowed(initial=str(self.index))
+                ).windowed(initial=self.index)
             )
         history = history_action(record.record_id, record.release) if record.record_id else None
         if history or compare:

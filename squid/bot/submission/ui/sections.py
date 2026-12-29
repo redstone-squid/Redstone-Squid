@@ -734,15 +734,15 @@ class SectionModals:
             )
         if len(self.pages) > COMPONENT_LIMITS.row_buttons:
             return ui.choices(
-                *(ui.choice(page.title, key=str(i)) for i, page in enumerate(self.pages)),
+                *(ui.choice(page.title, key=i) for i, page in enumerate(self.pages)),
                 on_change=self._choose,
                 placeholder=tr(t"draft-editor-choose-part = Choose what to edit…"),
             ).windowed()
         return ui.action_row(*(ui.form_trigger(page.title, page) for page in self.pages))
 
-    async def _choose(self, event: ui.ChoiceEvent[Request]) -> None:
+    async def _choose(self, event: ui.ChoiceEvent[Request, int]) -> None:
         index = event.selected[0]
-        await event.present_form(self.pages[int(index)], key=f"draft-{self.chunk.id}-{index}")
+        await event.present_form(self.pages[index], key=f"draft-{self.chunk.id}-{index}")
 
     async def submit(self, event: SubmitEvent) -> None:
         changes = dict(event.changes)

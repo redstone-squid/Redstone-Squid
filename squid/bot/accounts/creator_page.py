@@ -84,7 +84,7 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                     *(
                         ui.choice(
                             truncate_display_text(alias.name, 95),
-                            key=str(index),
+                            key=index,
                             description=build_count(alias.build_count),
                         )
                         for index, alias in enumerate(profile.aliases)
@@ -112,9 +112,9 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
         )
         return tuple(nodes)
 
-    async def _open_name(self, event: ChoiceEvent[RedstoneSquid]) -> None:
+    async def _open_name(self, event: ChoiceEvent[RedstoneSquid, int]) -> None:
         """Show one name's builds, including builds by others who share it."""
-        await PortfolioScreen.open_name(event.context, self.profile.aliases[int(event.selected[0])].name)
+        await PortfolioScreen.open_name(event.context, self.profile.aliases[event.selected[0]].name)
 
 
 class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
@@ -139,7 +139,7 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                     *(
                         ui.choice(
                             truncate_display_text(owner.name, 95),
-                            key=str(owner.account_id),
+                            key=owner.account_id,
                             description=build_count(owner.build_count),
                         )
                         for owner in self.owners
@@ -160,8 +160,8 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
         )
         return tuple(nodes)
 
-    async def _profile(self, event: ChoiceEvent[RedstoneSquid]) -> None:
-        await CreatorPage.open(event.context, public_id=UUID(event.selected[0]))
+    async def _profile(self, event: ChoiceEvent[RedstoneSquid, UUID]) -> None:
+        await CreatorPage.open(event.context, public_id=event.selected[0])
 
     async def _builds(self, event: PressEvent[RedstoneSquid]) -> None:
         query = f"creator:{render_value(self.name, quoted=True)}"
