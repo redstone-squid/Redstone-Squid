@@ -52,6 +52,12 @@ class BuildReview(ui.Reactive):
 
     def decisions(self, view: build.View) -> Iterator[build.Action]:
         if view.approved and BUILD_SUBMISSION_REJECT in self.grants:
+            if BUILD_SUBMISSION_EDIT in self.grants:
+                yield ui.form_trigger(
+                    tr(t"build-review-merge = Merge duplicate"),
+                    MergeForm().spec(),
+                    on_submit=partial(self._compare, view.id),
+                )
             yield ui.form_trigger(
                 tr(t"build-review-take-down = Take down"),
                 TakeDownForm().spec(),
@@ -81,6 +87,11 @@ class BuildReview(ui.Reactive):
             )
         if BUILD_SUBMISSION_DISCUSS in self.grants:
             yield ui.action(tr(t"build-review-discuss = Discuss"), discuss.bind(build_id=view.id))
+
+    async def _compare(self, keep: int, event: ui.SubmitEvent[AppRequest]) -> None:
+        duplicate = MergeForm.from_submission(event).duplicate
+        request = event.context
+        await request.client.ui_router.dispatch(request, f"/review/{duplicate}/into/{keep}")
 
     async def _request(self, build_id: int, revision: int, _event: ui.ActionEventView) -> None:
         prompt = ui.section(
@@ -183,3 +194,8 @@ class TakeDownForm(ui.forms.Form[AppRequest]):
         label=tr(t"build-review-reasons = Reasons"), options=_reason_options(ReasonUse.TAKE_DOWN), required=False
     )
     message = _MESSAGE
+
+
+class MergeForm(ui.forms.Form[AppRequest]):
+    title = tr(t"build-review-compare = Compare before merging")
+    duplicate = ui.forms.IntField(label=tr(t"build-review-duplicate = Other build ID"), minimum=1, maximum=2**31 - 1)
