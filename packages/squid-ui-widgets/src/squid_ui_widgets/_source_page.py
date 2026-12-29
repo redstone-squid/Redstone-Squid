@@ -1,10 +1,11 @@
 """Shared presentation and control bindings for source-backed pages."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, cast
 
+from squid_reactivity import computed, state
 from squid_reactivity.operations import Failed, OperationExecution, OperationStatus, Pending
 from squid_ui import pages
 from squid_ui.authoring.adaptations import Truncated, Unbreakable
@@ -25,8 +26,9 @@ from squid_ui.planning.pagination.navigation import (
     fetch_size_button,
 )
 from squid_ui.runtime.definition import Component
-from squid_ui.sources import BatchSource, Chronology, CountPrecision, LoadedBatch, SourceCapabilities, batch_footer
+from squid_ui.sources import Chronology, CountPrecision, LoadedBatch, SourceCapabilities, batch_footer
 from squid_ui.target_types import RenderTarget
+from squid_ui_widgets._content import ContentLike, normalize_content
 
 if TYPE_CHECKING:
     from squid_ui_widgets.browsing import BrowseSession, BrowseSnapshot
@@ -118,15 +120,20 @@ def step_labels(chrome: Chrome, chronology: Chronology | None) -> tuple[TextLike
 class SourcePage[ItemT, RenderTargetT: RenderTarget, ContextT](Component[RenderTargetT, ContextT]):
     """Bind one browse session to page controls and retry feedback."""
 
-    session: BrowseSession[ItemT]
+    _: KW_ONLY
     key: str
-    title: TextLike | None
-    copy: LoadingCopy
+    title: TextLike | None = None
+    copy: LoadingCopy = DEFAULT_LOADING_COPY
     chronology: Chronology | None = None
+    empty: ContentLike[RenderTargetT, ContextT] | None = None
 
-    @property
-    def source(self) -> BatchSource[ItemT]:
-        return self.session.source
+    session: BrowseSession[ItemT] = state(opaque=True)
+    """Set by the subclass, which stays with the session it starts with."""
+
+    @computed
+    def empty_content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...] | None:
+        """What to show in place of an empty batch, if anything was given."""
+        return None if self.empty is None else normalize_content(self.empty, name=f"{type(self).__name__}.empty")
 
     @property
     def page_size(self) -> int:

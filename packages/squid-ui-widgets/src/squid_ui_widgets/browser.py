@@ -1,7 +1,7 @@
 """Present a browsing session as an overview or focused detail."""
 
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import override
 
@@ -11,7 +11,7 @@ from squid_reactivity.resources import PendingMode, resource
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import Action, Boundary, Contextual, ControlOverflow, DocumentLike, Heading, LayoutNode
 from squid_ui.content.emoji import EmojiLike
-from squid_ui.content.text import Text, TextLike
+from squid_ui.content.text import TextLike
 from squid_ui.factories import (
     action,
     bullet,
@@ -29,7 +29,6 @@ from squid_ui.interactions import ChoiceEvent, PressEvent, PressHandler
 from squid_ui.planning.pagination.navigation import NAVIGATION_MODE
 from squid_ui.sources import (
     BatchSource,
-    Chronology,
     ListSource,
     LoadedBatch,
 )
@@ -37,9 +36,7 @@ from squid_ui.target_types import RenderTarget, Structure
 from squid_ui_widgets import navigation
 from squid_ui_widgets._content import ContentLike, normalize_content, require_key
 from squid_ui_widgets._source_page import (
-    DEFAULT_LOADING_COPY,
     BrowseControls,
-    LoadingCopy,
     PageOverflow,
     SourcePage,
     step_labels,
@@ -83,53 +80,38 @@ class Browser[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = obje
     Browser follows them, so the page, opened item and Back steps survive a reload.
     """
 
+    source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT] | LiveRows[ItemT]
+    _: KW_ONLY
+    key: str = "browser"
+    identity: Callable[[ItemT], str] | None = None
+    label: Callable[[ItemT], TextLike]
+    detail: BrowserDetail[ItemT, RenderTargetT, ContextT]
+    summary: Callable[[ItemT], TextLike] | None = None
+    emoji: Callable[[ItemT], EmojiLike | None] | None = None
+    layout: BrowserLayout[ItemT, RenderTargetT, ContextT] | None = None
+    pagination: pages.Pagination | None = None
+    overflow: PageOverflow = PageOverflow.SPLIT
+    refresh_on_back: bool = False
+
     rows = ui.ref()
     """The list. Each row's key is its item's identity."""
 
-    def __init__(
-        self,
-        source: BatchSource[ItemT] | BrowseSession[ItemT] | Sequence[ItemT] | LiveRows[ItemT],
-        *,
-        key: str = "browser",
-        identity: Callable[[ItemT], str] | None = None,
-        label: Callable[[ItemT], TextLike],
-        detail: BrowserDetail[ItemT, RenderTargetT, ContextT],
-        summary: Callable[[ItemT], TextLike] | None = None,
-        emoji: Callable[[ItemT], EmojiLike | None] | None = None,
-        layout: BrowserLayout[ItemT, RenderTargetT, ContextT] | None = None,
-        pagination: pages.Pagination | None = None,
-        title: TextLike | None = None,
-        empty: ContentLike[RenderTargetT, ContextT] | None = None,
-        overflow: PageOverflow = PageOverflow.SPLIT,
-        copy: LoadingCopy = DEFAULT_LOADING_COPY,
-        chronology: Chronology | None = None,
-        refresh_on_back: bool = False,
-    ) -> None:
-        title = None if title is None else Text(title)
-        self.key = require_key(key, name="Browser.key")
+    @override
+    def setup(self) -> None:
+        require_key(self.key, name="Browser.key")
+        source = self.source
         if isinstance(source, BrowseSession):
-            if pagination is not None or identity is not None:
+            if self.pagination is not None or self.identity is not None:
                 message = "configure pagination and identity on the supplied session"
                 raise ValueError(message)
             self.session = source
         else:
-            if identity is None:
+            if self.identity is None:
                 message = "Browser requires identity when given a source"
                 raise ValueError(message)
             if isinstance(source, Sequence):
                 source = ListSource(source, fixed_groups=True)
-            self.session = BrowseSession(source, identity=identity, pagination=pagination)
-        self.label = label
-        self.detail = detail
-        self.summary = summary
-        self.emoji = emoji
-        self.layout = layout
-        self.title = title
-        self.empty = None if empty is None else normalize_content(empty, name="Browser.empty")
-        self.overflow = overflow
-        self.copy = copy
-        self.chronology = chronology
-        self.refresh_on_back = refresh_on_back
+            self.session = BrowseSession(source, identity=self.identity, pagination=self.pagination)
 
     @property
     def opened(self) -> ItemT | None:
@@ -213,7 +195,9 @@ class BrowserView[ItemT, RenderTargetT: RenderTarget = RenderTarget, ContextT = 
         assert loaded is not None
         items = loaded.batch.items
         if not items:
-            empty = browser.empty if browser.empty is not None else (paragraph(controls.chrome.no_entries),)
+            empty = (
+                browser.empty_content if browser.empty_content is not None else (paragraph(controls.chrome.no_entries),)
+            )
             return *empty, *controls.footer()
         labels = tuple(browser.label(item) for item in items)
         compact = browser.overflow is PageOverflow.KEEP and browser.summary is not None

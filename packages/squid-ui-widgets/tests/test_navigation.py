@@ -8,7 +8,8 @@ from squid_ui.ext.discord.testing import stage
 
 
 class _Screen(ui.Component):
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.navigation = widgets.Navigation()
         rows = widgets.Browser(("a", "b"), identity=str, label=str, detail=lambda item: f"Opened {item}", key="rows")
         self.tabs = widgets.Tabs(

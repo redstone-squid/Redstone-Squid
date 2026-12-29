@@ -1,8 +1,9 @@
 """Mount a state machine and bind controls to its reactive state."""
 
+from abc import abstractmethod
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import replace
-from typing import Any, overload, override
+from dataclasses import KW_ONLY, replace
+from typing import Any, override
 
 import squid_ui as ui
 from squid_reactivity import state
@@ -45,62 +46,31 @@ from squid_ui_widgets.drivers.contracts import (
 )
 
 
-class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
+class MachineComponent[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
     Component[RenderTargetT, ContextT]
 ):
-    """Keep machine state in memory and bind controls to transition callbacks.
+    """Keep a machine's state in memory and bind its controls.
 
-    State is assigned before ``on_change`` and the action-specific handler run, even when
-    the transition returns unchanged state. The driver opens no transaction itself; a
-    frontend such as MessageRoot can roll back these reactive writes when a callback fails.
+    Subclasses provide the machine, set ``machine_state`` in setup() and react to transitions.
+
+    State is assigned before ``_transitioned`` runs, even when the transition returns
+    unchanged state. The component opens no transaction itself; a frontend such as
+    MessageRoot can roll back these reactive writes when a callback fails.
     Direct calls outside a transaction leave the assigned state in place.
-
-    Configured finish actions request closure after both callbacks succeed. Application
-    callbacks own durable persistence and business actions.
     """
 
     # RouteDriver is the restart boundary; a generic state dataclass has no honest JSON
     # decoder for durable component restoration.
     machine_state: StateT = state()
+    _tracking: ui.Recording | None = state(None, opaque=True)
 
-    @overload
-    def __init__(
-        self,
-        machine: StateMachine[StateT, RenderTargetT, ContextT],
-        *,
-        on_change: TransitionHandler[StateT, ContextT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
-        finish_actions: Collection[str] = (),
-    ) -> None: ...
+    @property
+    @abstractmethod
+    def machine(self) -> StateMachine[StateT, RenderTargetT, ContextT]:
+        """The definition paired with this component's state."""
 
-    @overload
-    def __init__(
-        self,
-        machine: StateMachine[StateT, RenderTargetT, ContextT]
-        | Callable[[], StateMachine[StateT, RenderTargetT, ContextT]],
-        *,
-        initial: StateT,
-        on_change: TransitionHandler[StateT, ContextT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
-        finish_actions: Collection[str] = (),
-    ) -> None: ...
-
-    def __init__(
-        self,
-        machine: StateMachine[StateT, RenderTargetT, ContextT]
-        | Callable[[], StateMachine[StateT, RenderTargetT, ContextT]],
-        *,
-        initial: StateT | _MissingInitialState = _MISSING_INITIAL_STATE,
-        on_change: TransitionHandler[StateT, ContextT] | None = None,
-        handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None,
-        finish_actions: Collection[str] = (),
-    ) -> None:
-        self._machine = machine
-        self.machine_state = self.machine.initial_state if isinstance(initial, _MissingInitialState) else initial
-        self.on_change = on_change
-        self.handlers = dict(handlers or {})
-        self.finish_actions = frozenset(finish_actions)
-        self._tracking: ui.Recording | None = None
+    async def _transitioned(self, event: TransitionEvent[StateT, ContextT]) -> None:
+        """React to an interaction once its new state is assigned."""
 
     def track[T](
         self,
@@ -127,11 +97,6 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         self._tracking = ui.Recording(recorder, label)
         return recorder
 
-    @property
-    def machine(self) -> StateMachine[StateT, RenderTargetT, ContextT]:
-        """The definition paired with this driver's state, rebuilt from reactive state if given a function."""
-        return self._machine() if callable(self._machine) else self._machine
-
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
         """Render the current machine state with mounted controls."""
@@ -153,19 +118,53 @@ class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, Contex
         if self._tracking is not None:
             self._tracking.record(event.transaction)
         self.machine_state = current
-        transition_event = TransitionEvent(event, action_name, previous, current, values, submitted)
+        await self._transitioned(TransitionEvent(event, action_name, previous, current, values, submitted))
+
+
+class ComponentDriver[StateT, RenderTargetT: RenderTarget = RenderTarget, ContextT = object](
+    MachineComponent[StateT, RenderTargetT, ContextT]
+):
+    """Mount any state machine and notify callbacks of its transitions.
+
+    ``on_change`` runs before the action's own handler. Configured finish actions request
+    closure after both succeed. Application callbacks own durable persistence and business
+    actions. Pass a function as ``definition`` to rebuild the machine from reactive state.
+    """
+
+    definition: (
+        StateMachine[StateT, RenderTargetT, ContextT] | Callable[[], StateMachine[StateT, RenderTargetT, ContextT]]
+    )
+    _: KW_ONLY
+    initial: StateT | _MissingInitialState = _MISSING_INITIAL_STATE
+    """The state to start in, instead of the machine's own."""
+    on_change: TransitionHandler[StateT, ContextT] | None = None
+    handlers: Mapping[str, TransitionHandler[StateT, ContextT]] | None = None
+    finish_actions: Collection[str] = ()
+
+    @override
+    def setup(self) -> None:
+        initial = self.initial
+        self.machine_state = self.machine.initial_state if isinstance(initial, _MissingInitialState) else initial
+
+    @property
+    @override
+    def machine(self) -> StateMachine[StateT, RenderTargetT, ContextT]:
+        return self.definition() if callable(self.definition) else self.definition
+
+    @override
+    async def _transitioned(self, event: TransitionEvent[StateT, ContextT]) -> None:
         if self.on_change is not None:
-            await self.on_change(transition_event)
-        if handler := self.handlers.get(action_name):
-            await handler(transition_event)
-        if action_name in self.finish_actions:
-            event.finish_on_success()
+            await self.on_change(event)
+        if self.handlers is not None and (handler := self.handlers.get(event.action)):
+            await handler(event)
+        if event.action in self.finish_actions:
+            event.source.finish_on_success()
 
 
 class _ComponentControls[StateT, RenderTargetT: RenderTarget, ContextT = object]:
     """Mounted control bindings for one component driver."""
 
-    def __init__(self, owner: ComponentDriver[StateT, RenderTargetT, ContextT], chrome: Chrome) -> None:
+    def __init__(self, owner: MachineComponent[StateT, RenderTargetT, ContextT], chrome: Chrome) -> None:
         self.owner = owner
         self.chrome = chrome
 

@@ -85,7 +85,8 @@ async def test_live_rows_built_on_every_read_still_open() -> None:
         async def keys(self) -> tuple[str, ...]:
             return ("a", "b")
 
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.browser = widgets.Browser(
                 lambda: tuple(map(Row, self.keys.latest_value)),
                 identity=lambda row: row.key,

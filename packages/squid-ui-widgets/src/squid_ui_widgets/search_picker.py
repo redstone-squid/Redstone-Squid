@@ -1,7 +1,7 @@
 """Search-then-pick interaction for non-platform domain entities."""
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial
 from typing import Any, override
 
@@ -56,54 +56,51 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
     the search button sits in their page navigation row instead of its own.
     """
 
+    search: SearchProvider[ItemT]
+    _: KW_ONLY
+    key: str = "lookup"
+    identity: Callable[[ItemT], str]
+    label: Callable[[ItemT], TextLike]
+    description: Callable[[ItemT], TextLike | None] | None = None
+    minimum: int = 0
+    maximum: int = 1
+    initial_picks: Sequence[ItemT] = ()
+    on_pick: SearchPickHandler[ItemT, ContextT]
+    retain: bool = True
+    pagination: pages.Pagination | None = None
+    initial_source: BatchSource[ItemT] | None = None
+    copy: LoadingCopy = DEFAULT_LOADING_COPY
+    layout: SearchPickerLayout[ItemT, ContextT] | None = None
+    search_label: TextLike | None = None
+    placeholder: TextLike | None = None
+
     query: str | None = state(None)
     replacing: str | None = state(None)
     """The pick being swapped out of a fixed-size set."""
     session: BrowseSession[ItemT] | None = state(None, opaque=True)
 
-    def __init__(
-        self,
-        search: SearchProvider[ItemT],
-        *,
-        key: str = "lookup",
-        identity: Callable[[ItemT], str],
-        label: Callable[[ItemT], TextLike],
-        description: Callable[[ItemT], TextLike | None] | None = None,
-        minimum: int = 0,
-        maximum: int = 1,
-        picked: Sequence[ItemT] = (),
-        on_pick: SearchPickHandler[ItemT, ContextT],
-        retain: bool = True,
-        pagination: pages.Pagination | None = None,
-        initial_source: BatchSource[ItemT] | None = None,
-        copy: LoadingCopy = DEFAULT_LOADING_COPY,
-        layout: SearchPickerLayout[ItemT, ContextT] | None = None,
-        search_label: TextLike | None = None,
-        placeholder: TextLike | None = None,
-    ) -> None:
-        self.key = require_key(key, name="SearchPicker.key")
-        if not retain and minimum > 1:
+    @override
+    def setup(self) -> None:
+        require_key(self.key, name="SearchPicker.key")
+        if not self.retain and self.minimum > 1:
             msg = "an independent search submission must allow a single result on the last page"
             raise ValueError(msg)
         self.selection = Selection(
-            identity=identity, picked=picked, minimum=minimum, maximum=maximum, on_change=self._changed, retain=retain
+            identity=self.identity,
+            picked=self.initial_picks,
+            minimum=self.minimum,
+            maximum=self.maximum,
+            on_change=self._changed,
+            retain=self.retain,
         )
-        self.search = search
-        self.identity = identity
-        self.label = label
-        self.description = description
-        self.on_pick = on_pick
-        pagination = pagination or pages.auto()
+        if self.initial_source is not None:
+            self.session = self._browse(self.initial_source)
+
+    def _browse(self, source: BatchSource[ItemT]) -> BrowseSession[ItemT]:
         # Sessions take their page controls from `nav.factory`, which render points at
-        # `controls` with the search button added.
-        self.controls = pagination.controls
-        self.pagination = replace(pagination, controls=None)
-        self.copy = copy
-        self.layout = layout
-        self.search_label = search_label
-        self.placeholder = placeholder
-        if initial_source is not None:
-            self.session = BrowseSession(initial_source, identity=identity, pagination=self.pagination)
+        # the pagination's own with the search button added.
+        pagination = replace(self.pagination or pages.auto(), controls=None)
+        return BrowseSession(source, identity=self.identity, pagination=pagination)
 
     @property
     def picked(self) -> tuple[ItemT, ...]:
@@ -136,7 +133,7 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         source = self.search(query)
         self.query = query
         if self.session is None:
-            self.session = BrowseSession(source, identity=self.identity, pagination=self.pagination)
+            self.session = self._browse(source)
         else:
             self.session.reset(source)
 
@@ -149,7 +146,8 @@ class SearchPicker[ItemT, ContextT = object](Component[RenderTarget, ContextT]):
         batch = snapshot.loaded.batch if snapshot is not None else None
         # An empty batch draws no page navigation, even if its source still offers another page.
         paged = batch is not None and bool(batch.items) and (batch.has_previous or batch.has_next)
-        base = self.controls or ui.use(nav.factory, default=nav.auto)
+        controls = self.pagination.controls if self.pagination is not None else None
+        base = controls or ui.use(nav.factory, default=nav.auto)
         ui.provide(nav.factory, partial(_beside_steps, base, search) if paged and search is not None else base)
         bindings = session.controls(key=self.key) if session is not None else None
         if bindings is not None:

@@ -46,7 +46,7 @@ def _lookup(
         identity=lambda item: item.key,
         label=lambda item: item.label,
         description=lambda item: f"ID {item.key}",
-        picked=picked,
+        initial_picks=picked,
         minimum=minimum,
         maximum=maximum,
         on_pick=committed,

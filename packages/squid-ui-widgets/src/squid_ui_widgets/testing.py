@@ -36,6 +36,7 @@ from squid_ui.target_types import RenderTarget
 from squid_ui_widgets.drivers import (
     ComponentDriver,
     FormValues,
+    MachineComponent,
     RouteDriver,
     StateMachine,
     TransitionHandler,
@@ -52,7 +53,7 @@ class MachineHarness[StateT, RenderTargetT: RenderTarget = RenderTarget, Context
     would rather than holding a stale one.
     """
 
-    driver: ComponentDriver[StateT, RenderTargetT, ContextT]
+    driver: MachineComponent[StateT, RenderTargetT, ContextT]
     responder: engine.RecordingResponder
 
     @property
@@ -158,7 +159,7 @@ def mounted[StateT, RenderTargetT: RenderTarget, ContextT = object](
 
 
 def driving[StateT, RenderTargetT: RenderTarget, ContextT = object](
-    driver: ComponentDriver[StateT, RenderTargetT, ContextT],
+    driver: MachineComponent[StateT, RenderTargetT, ContextT],
 ) -> MachineHarness[StateT, RenderTargetT, ContextT]:
     """Wrap a widget's configured component, preserving its callbacks and finish policy.
 

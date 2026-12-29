@@ -7,7 +7,7 @@ For example, the same Tabs machine can switch a live component's selection or de
 new selected state for a persistent message's route handler.
 """
 
-from squid_ui_widgets.drivers.component import ComponentDriver
+from squid_ui_widgets.drivers.component import ComponentDriver, MachineComponent
 from squid_ui_widgets.drivers.contracts import (
     FormPresentingMachine,
     FormValues,
@@ -25,6 +25,7 @@ __all__ = [
     "ComponentDriver",
     "FormPresentingMachine",
     "FormValues",
+    "MachineComponent",
     "MachineControls",
     "NestedAction",
     "RouteDriver",

@@ -112,7 +112,7 @@ def test_minimum_selection_is_readable_on_slack() -> None:
         label=str,
         minimum=1,
         maximum=2,
-        picked=("one",),
+        initial_picks=("one",),
         on_pick=picked,
     )
     result = ui.planning.plan(testing.render_tree(picker), target=squid_ui.ext.slack.message())

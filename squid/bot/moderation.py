@@ -141,7 +141,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             if (BUILD_SUBMISSION_VIEW_PENDING if queue == Queue.PENDING else BUILD_SUBMISSION_EDIT) in grants
         }
         self.tabs = widgets.Tabs[Any, AppRequest](
-            (widgets.Tab(queue.value, QUEUES[queue], partial(self._queue, queue)) for queue in self.queues),
+            tuple(widgets.Tab(queue.value, QUEUES[queue], partial(self._queue, queue)) for queue in self.queues),
             key="queue",
             initial=first.category.value,
         )

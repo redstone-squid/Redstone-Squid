@@ -1,13 +1,14 @@
 """An explicitly asynchronous ranking component backed by a batch source."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Any, cast, override
 
 import squid_ui as ui
+from squid_reactivity import computed
 from squid_ui import nav, pages
 from squid_ui.authoring.semantic import DocumentLike, LayoutNode, List, ListItem
-from squid_ui.content.text import Text, TextLike
+from squid_ui.content.text import TextLike
 from squid_ui.factories import heading, paragraph, stack
 from squid_ui.sources import (
     ORIGIN,
@@ -16,9 +17,8 @@ from squid_ui.sources import (
     Position,
 )
 from squid_ui.target_types import RenderTarget
-from squid_ui_widgets._content import ContentLike, normalize_content, require_key
+from squid_ui_widgets._content import require_key
 from squid_ui_widgets._source_page import (
-    DEFAULT_LOADING_COPY,
     BrowseControls,
     LoadingCopy,
     PageOverflow,
@@ -75,36 +75,29 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
     content around the rows.
     """
 
-    def __init__(
-        self,
-        source: BatchSource[RankedEntry | EntryT],
-        *,
-        key: str,
-        pagination: pages.Pagination | None = None,
-        identity: Projector[EntryT],
-        label: Projector[EntryT] | None = None,
-        value: Projector[EntryT] | None = None,
-        title: TextLike | None = None,
-        empty: ContentLike[RenderTargetT, ContextT] | None = None,
-        initial_position: Position = ORIGIN,
-        overflow: PageOverflow = PageOverflow.SPLIT,
-        copy: LoadingCopy = DEFAULT_LOADING_COPY,
-        layout: SourceRankedListLayout[RenderTargetT, ContextT] | None = None,
-    ) -> None:
-        title = None if title is None else Text(title)
-        self.key = require_key(key, name="SourceRankedList.key")
-        self.rows = RankedRows(label, value)
-        self.title = title
-        self.empty = None if empty is None else normalize_content(empty, name="SourceRankedList.empty")
+    source: BatchSource[RankedEntry | EntryT]
+    _: KW_ONLY
+    pagination: pages.Pagination | None = None
+    identity: Projector[EntryT]
+    label: Projector[EntryT] | None = None
+    value: Projector[EntryT] | None = None
+    initial_position: Position = ORIGIN
+    overflow: PageOverflow = PageOverflow.SPLIT
+    layout: SourceRankedListLayout[RenderTargetT, ContextT] | None = None
+
+    @override
+    def setup(self) -> None:
+        require_key(self.key, name="SourceRankedList.key")
         self.session = BrowseSession(
-            source,
-            pagination=pagination,
-            identity=lambda entry: _identity(entry, identity),
-            initial_position=initial_position,
+            self.source,
+            pagination=self.pagination,
+            identity=lambda entry: _identity(entry, self.identity),
+            initial_position=self.initial_position,
         )
-        self.overflow = overflow
-        self.copy = copy
-        self.layout = layout
+
+    @computed
+    def rows(self) -> RankedRows[EntryT]:
+        return RankedRows(self.label, self.value)
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
@@ -116,7 +109,7 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
         rows: tuple[LayoutNode[RenderTargetT, ContextT], ...] = ()
         if loaded is not None:
             batch = loaded.batch
-            if self.source.capabilities.count is not CountPrecision.NONE:
+            if self.session.source.capabilities.count is not CountPrecision.NONE:
                 total = batch.item_count
             if batch.items:
                 listing = List(
@@ -132,7 +125,9 @@ class SourceRankedList[EntryT, RenderTargetT: RenderTarget = RenderTarget, Conte
                 )
                 rows = (self.overflow.listing(listing, fetch_size=self.page_size, chrome=controls.chrome),)
             else:
-                rows = self.empty if self.empty is not None else (paragraph(controls.chrome.no_entries),)
+                rows = (
+                    self.empty_content if self.empty_content is not None else (paragraph(controls.chrome.no_entries),)
+                )
         view = SourceRankedListView(self.title, total, rows, controls, self.copy)
         return self.layout(view) if self.layout is not None else view.render()
 

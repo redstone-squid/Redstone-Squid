@@ -1,12 +1,12 @@
 """Actor-keyed mounted agreement collection."""
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Literal, override
 
 import squid_ui as ui
-from squid_reactivity import state
-from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Emphasis, List, Status, Tone
+from squid_reactivity import computed, state
+from squid_ui.authoring.semantic import Action, ControlOverflow, DocumentLike, Emphasis, LayoutNode, List, Status, Tone
 from squid_ui.chrome import Chrome
 from squid_ui.content.text import TextLike
 from squid_ui.factories import action, bullet, bullets, stack, status
@@ -96,7 +96,7 @@ class AgreementView[RenderTargetT: RenderTarget = RenderTarget, ContextT = objec
         """Place the prompt, participants, progress, then Approve and Withdraw."""
         approve, withdraw = self.approve(), self.withdraw()
         return stack(
-            *self.agreement.prompt,
+            *self.agreement.content,
             self.participants(),
             self.progress(),
             build_actions(approve, withdraw, overflow=ControlOverflow.WRAP) if approve or withdraw else None,
@@ -121,24 +121,21 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
     persistence of the agreement's result. Pass `layout` to place the controls yourself.
     """
 
+    prompt: ContentLike[RenderTargetT, ContextT]
+    participants: Sequence[AgreementParticipant]
+    _: KW_ONLY
+    key: str = "agreement"
+    require: int | Literal["all"] = "all"
+    allow_withdraw: bool = True
+    on_resolve: AgreementResolveHandler | None = None
+    layout: AgreementLayout[RenderTargetT, ContextT] | None = None
+
     approved: tuple[str, ...] = state(())
     resolved: bool = state(False)
 
-    def __init__(
-        self,
-        prompt: ContentLike[RenderTargetT, ContextT],
-        participants: Sequence[AgreementParticipant],
-        *,
-        key: str = "agreement",
-        require: int | Literal["all"] = "all",
-        allow_withdraw: bool = True,
-        on_resolve: AgreementResolveHandler | None = None,
-        layout: AgreementLayout[RenderTargetT, ContextT] | None = None,
-    ) -> None:
-        self.layout = layout
-        self.key = require_key(key, name="Agreement.key")
-        self.prompt = normalize_content(prompt, name="Agreement.prompt")
-        self.participants = tuple(participants)
+    @override
+    def setup(self) -> None:
+        require_key(self.key, name="Agreement.key")
         if not self.participants:
             message = "Agreement needs at least one participant"
             raise ValueError(message)
@@ -146,15 +143,21 @@ class Agreement[RenderTargetT: RenderTarget = RenderTarget, ContextT = object](C
         if len(set(actor_ids)) != len(actor_ids):
             message = "Agreement participant actor ids must be unique"
             raise ValueError(message)
-        if require == "all":
-            self.required = len(self.participants)
-        elif isinstance(require, bool) or not 1 <= require <= len(self.participants):
+        if self.require != "all" and (
+            isinstance(self.require, bool) or not 1 <= self.require <= len(self.participants)
+        ):
             message = "Agreement require must be 'all' or a reachable positive threshold"
             raise ValueError(message)
-        else:
-            self.required = require
-        self.allow_withdraw = allow_withdraw
-        self.on_resolve = on_resolve
+
+    @property
+    def required(self) -> int:
+        """How many approvals resolve the agreement."""
+        return len(self.participants) if self.require == "all" else self.require
+
+    @computed
+    def content(self) -> tuple[LayoutNode[RenderTargetT, ContextT], ...]:
+        """The prompt as layout."""
+        return normalize_content(self.prompt, name="Agreement.prompt")
 
     @override
     def render(self) -> DocumentLike[RenderTargetT, ContextT]:
