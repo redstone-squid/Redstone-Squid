@@ -23,6 +23,9 @@ from squid_ui.errors import LayoutError
 from squid_ui.interactions.ownership import Controlled
 from squid_ui.scene.model import ActionMode
 
+WRAPPED = "@wrapped:"
+"""Precedes the key of the element that an adaptation such as `unbreakable()` wraps."""
+
 
 def is_automatic(key: str) -> bool:
     """Whether `key` came from `fill_keys` rather than the author, with or without a component's prefix."""
@@ -107,4 +110,4 @@ def _automatic(node: Any, name: str) -> str:
     return f"@{name.removeprefix('/')}"
 
 
-__all__ = ["fill_keys", "is_automatic", "kind"]
+__all__ = ["WRAPPED", "fill_keys", "is_automatic", "kind"]

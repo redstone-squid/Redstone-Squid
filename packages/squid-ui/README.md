@@ -187,6 +187,8 @@ Most elements need no `key`. The library names them by kind and order, as in the
 first section, so a menu keeps its page and a pager its place when text is added above them. Pass a key when:
 
 - an element can move, or one of its kind can appear above it, and it must keep its page or open entry;
+- a pager or menu changes what it lists and should start again at the first page, as with
+  `key=f"collection-{collection.id}"`;
 - the element is a row that `event.reveal(ref, key)` or `ctx.plan[ref, key]` looks up;
 - it is a menu option or form field, where the key is the submitted value's name;
 - a control uses `NAVIGATION_MODE` or another mode that accepts presses made before a redraw. Rendering

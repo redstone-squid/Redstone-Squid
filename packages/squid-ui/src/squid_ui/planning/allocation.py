@@ -14,7 +14,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from squid_ui.authoring.adaptations import Paged
-from squid_ui.authoring.keys import is_automatic
+from squid_ui.authoring.keys import WRAPPED, is_automatic
 from squid_ui.authoring.presentations import SemanticRef
 from squid_ui.authoring.semantic import Choices, ChoiceWindow, List, Paginated
 from squid_ui.errors import LayoutInvariantError
@@ -266,7 +266,11 @@ class RegionPages:
 
         def keyed(ref: SemanticRef) -> bool:
             unit = graph.units.get(ref)
-            return not is_automatic(ref.keys[-1]) or (unit is not None and isinstance(unit.value, ItemSummary))
+            if unit is not None and isinstance(unit.value, ItemSummary):
+                return True
+            # A row's key covers everything in it, so its text and buttons need none.
+            path = ref.keys[len(self.source_prefix) :]
+            return any(not is_automatic(key.removeprefix(WRAPPED)) for key in path)
 
         def anchor(ref: tuple[str, ...]) -> str:
             unit = graph.units.get(SemanticRef(ref))

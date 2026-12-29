@@ -12,7 +12,7 @@ from typing import Any, Literal, Protocol, cast
 
 from squid_ui.authoring import adaptations
 from squid_ui.authoring import semantic as sem
-from squid_ui.authoring.keys import kind
+from squid_ui.authoring.keys import WRAPPED, kind
 from squid_ui.authoring.presentations import (
     Alternatives,
     AtomicNode,
@@ -222,7 +222,7 @@ def _key(value: object) -> str | None:
             return value.key
         case adaptations.Wrapper() if (key := _key(value.node)) is not None:
             # A keyed row that moves stays the same row with or without a wrapper.
-            return f"@wrapped:{key}"
+            return f"{WRAPPED}{key}"
         case _:
             return None
 

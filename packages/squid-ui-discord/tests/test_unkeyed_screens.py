@@ -1,4 +1,4 @@
-"""Screens work without keys, and say when one is needed."""
+"""Only rows, and controls that accept old presses, need keys."""
 
 from functools import partial
 
@@ -11,20 +11,22 @@ from squid_ui.ext.discord.testing import stage
 
 class Rows(ui.Component):
     notice: bool = ui.state(False)
-    opened: int | None = ui.state(None)
+    rows: tuple[int, ...] = ui.state(tuple(range(9)))
 
     async def toggle(self, event: ui.PressEvent) -> None:
         self.notice = not self.notice
 
-    async def open(self, row: int, event: ui.PressEvent) -> None:
-        self.opened = row
+    async def remove(self, removed: int, event: ui.PressEvent) -> None:
+        self.rows = tuple(row for row in self.rows if row != removed)
 
     def render(self) -> ui.LayoutNode:
         rows = (
             ui.stack(
-                ui.paragraph(f"Row {row}"), ui.action_row(ui.action(f"Open {row}", partial(self.open, row)))
+                ui.paragraph(f"Row {row}"),
+                ui.action_row(ui.action(f"Remove {row}", partial(self.remove, row))),
+                key=str(row),
             ).unbreakable()
-            for row in range(9)
+            for row in self.rows
         )
         return ui.section(
             ui.paragraph("Notice") if self.notice else None,
@@ -35,12 +37,13 @@ class Rows(ui.Component):
         )
 
 
-async def test_an_unkeyed_pager_keeps_its_page_when_content_appears_above_it() -> None:
+async def test_a_pager_keeps_its_page_when_content_appears_above_it_or_its_first_row_goes() -> None:
     async with stage(Rows()) as staged:
         await staged.press("Next")
         await staged.press("Notify")
-        await staged.press("Open 4")
-        assert staged.component.opened == 4
+        await staged.press("Remove 3")
+        await staged.press("Remove 4")
+        assert staged.component.rows == (0, 1, 2, 5, 6, 7, 8)
 
 
 class OldPresses(ui.Component):
