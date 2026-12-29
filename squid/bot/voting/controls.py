@@ -1,4 +1,4 @@
-"""The controls that end vote cards: My vote on anonymous cards and Close poll on polls.
+"""The controls that end vote cards: My vote on anonymous cards, then Close poll or Review poll on polls.
 
 The message containing the clicked control identifies the session. Both read an
 existing account without creating one. The shared card labels are fixed; personal
@@ -15,6 +15,7 @@ from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node
 from squid.bot.voting.actors import describe_rejection, find_ballot, resolve_actor
+from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import Actor, UserActor
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
@@ -24,6 +25,7 @@ from squid.core.voting.domain import (
     VoteRejection,
     VoteSelection,
     VoteSessionSnapshot,
+    VoteStatus,
 )
 from squid_i18n import md_tr
 from squid_ui.ext.discord import Request
@@ -56,7 +58,7 @@ CHOICE_VERBS = {
 
 
 def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, ...]:
-    """The control row an open vote card ends with, or nothing when it has none.
+    """The control row a vote card ends with, or nothing when it has none.
 
     Anonymous cards remove each reaction once counted, so My vote is the only place a
     voter can see or withdraw their ballot. Visible polls keep reactions and skip it.
@@ -81,6 +83,14 @@ def vote_controls(snapshot: VoteSessionSnapshot) -> tuple[ui.semantic.Actions, .
                 tr(t"bot-voting-controls-close-poll = Close poll"),
                 close_poll.bind(),
                 key="close",
+            )
+        )
+    if snapshot.status is VoteStatus.REVIEW:
+        controls.append(
+            ui.action(
+                tr(t"vote-controls-review-poll = Review poll"),
+                PollReviewScreen.open.bind(poll_id=snapshot.id),
+                key="review",
             )
         )
     return (ui.actions(*controls, key="vote.controls", overflow="menu"),) if controls else ()

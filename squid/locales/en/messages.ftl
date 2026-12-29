@@ -2318,7 +2318,7 @@ command-poll-help = Ask a question that people answer by reacting.
 
 command-poll-name = poll
 
-command-poll-review-help = Inspect a paused poll or confirm a review decision.
+command-poll-review-help = Settle polls whose votes couldn't all be counted
 
 command-poll-review-name = poll-review
 
@@ -4512,67 +4512,63 @@ poll-results-live-anonymous = Live, anonymous
 
 poll-results-live-names = Live, voters named
 
-poll-review-action-finalize = Finalize
+poll-review-card-gone = A message that was deleted
 
-poll-review-action-help = Review decision to inspect or confirm.
+poll-review-changed = Someone else changed this poll, or you can no longer review it.
 
-poll-review-action-inspect = Inspect
+poll-review-counted = Counted every vote and published the result of **{ $question }**.
 
-poll-review-action-name = action
+poll-review-denied = Only staff can review polls.
 
-poll-review-action-reopen = Reopen
+poll-review-empty = No polls are waiting for review.
 
-poll-review-action-retry = Retry
+poll-review-ended = ended { $ended }
 
-poll-review-action-void = Void
+poll-review-interrupted = Counting the votes was interrupted, so some may be missing.
 
-poll-review-changed = The poll changed. Inspect it again before confirming.
+poll-review-more-cards = and { $more } more
 
-poll-review-duration-help = Voting time to add when reopening the poll.
+poll-review-no-votes = No votes.
 
-poll-review-duration-name = duration
+poll-review-one = Review poll
 
-poll-review-no-ballots = no ballots
+poll-review-publish = Publish result
 
-poll-review-none = none
+poll-review-publish-help = Missing votes stay out. This cannot be undone.
 
-poll-review-not-pending = This poll is not awaiting review.
+poll-review-publish-title = Publish the votes counted so far
 
-poll-review-owning-server-required = Poll management permission in the owning server is required.
+poll-review-published = Published the result of **{ $question }**.
 
-poll-review-pending = Polls awaiting review: { $ids }
+poll-review-reason = Reason
 
-poll-review-permission-required = Poll review permission in this server is required.
+poll-review-reopen = Reopen voting
 
-poll-review-poll-id-help = Poll to review. Omit to list paused polls.
+poll-review-reopen-help = Votes counted so far are kept.
 
-poll-review-poll-id-name = poll_id
+poll-review-reopen-title = Reopen voting
 
-poll-review-reason-help = Reason for finalizing, reopening, or voiding the poll.
+poll-review-reopened = Voting is open again on **{ $question }**.
 
-poll-review-reason-name = reason
+poll-review-retry = Count again
 
-poll-review-revision-help = Count revision shown by the inspection.
+poll-review-server-required = Use this in the poll's server.
 
-poll-review-revision-name = revision
+poll-review-so-far = Counted so far
 
-poll-review-server-required = Use this command in the poll's server.
+poll-review-still-unreadable = I still couldn't count every vote.
 
-poll-review-status =
-    { $status ->
-        [open] Poll { $poll_id } is open.
-        [counting] Counting votes for poll { $poll_id }.
-        [review] Poll { $poll_id } is awaiting review.
-        [void] Poll { $poll_id } was voided.
-       *[closed] Poll { $poll_id } is closed.
-    }
+poll-review-title = Polls to review
 
-poll-review-summary =
-    Poll { $poll_id } · { $question }
-    Collected weighted totals: { $tallies }
-    Readable cards: { $readable }
-    Unreadable card IDs: { $missing }. Changes visible only on those cards may be absent.
-    Confirm with revision { $count_revision }. Retry reads current reactions. Finalize seals these ballots. Reopen announces a new deadline (supply duration). Void discards the result. Supply a reason for finalize, reopen or void.
+poll-review-void = Cancel poll
+
+poll-review-void-help = It ends without a result. This cannot be undone.
+
+poll-review-void-title = Cancel this poll
+
+poll-review-voided = Cancelled **{ $question }**. It has no result.
+
+poll-review-why = I couldn't count every vote, because these poll messages were deleted or I can't read them:
 
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
@@ -6708,7 +6704,7 @@ vote-card-poll-no-votes = No votes yet.
 
 vote-card-poll-nobody = Poll closed. Nobody voted.
 
-vote-card-poll-paused = Voting has ended, but some votes could not be counted. Staff can settle the result with /poll-review and poll ID { $poll_id }.
+vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result.
 
 vote-card-poll-reveal = Results appear when the poll closes. { $anonymous }
 
@@ -6757,6 +6753,8 @@ vote-card-yes = Yes
 vote-controls-discuss = Discuss
 
 vote-controls-mine = My vote
+
+vote-controls-review-poll = Review poll
 
 vote-message-guild-mismatch = The message is not from this guild.
 

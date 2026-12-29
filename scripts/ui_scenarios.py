@@ -2,14 +2,17 @@
 
 import inspect
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any, Literal, override
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import anyio
 from fluent.syntax import FluentParser, FluentSerializer, ast
 from fluent.syntax.visitor import Transformer
+from whenever import Instant
 
 import squid_ui as ui
 from squid.bot.showcase.catalogue import CataloguePreview
@@ -17,20 +20,36 @@ from squid.bot.showcase.review import Reviewer, ReviewerPanel, ReviewRoom
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.bot.submission.ui.impact import ImpactScreen
 from squid.bot.voting.poll_composer import PollComposer, parse_option_lines
+from squid.bot.voting.poll_review import PollReviewScreen
+from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.i18n import localization_for
+from squid.core.permissions.domain.catalogue import VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
-from squid.core.voting.domain import DEFAULT_GENERIC_EMOJIS, VoteMenu
+from squid.core.voting.application import VoteService
+from squid.core.voting.domain import (
+    DEFAULT_GENERIC_EMOJIS,
+    CastVoteResult,
+    VoteMenu,
+    VoteMessage,
+    Voter,
+    VoteSelection,
+    VoteSessionSnapshot,
+    VoteStatus,
+)
 from squid_i18n import Localization
 from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
+from tests.support.discord import FakeClient
 from tests.support.draft_editor import Intake, open_editor, setup
+from tests.support.services import bot_application
 from tests.support.starboard_screen import starboard_settings, stars
 from tests.support.tag_library import tag_library
+from tests.support.voting import poll_snapshot
 
 
 class SampleRecords(RecordPreviews):
@@ -107,6 +126,48 @@ def poll_composer(*, allow_network: bool = False) -> PollComposer:
     return PollComposer(resolve, publish, author_discord_id=1, guild_id=1, channel_id=1, allow_network=allow_network)
 
 
+def poll_review(*questions: str, may_settle: bool = True) -> PollReviewScreen:
+    polls: list[VoteSessionSnapshot] = []
+    for number, question in enumerate(questions, 1):
+        poll = poll_snapshot(
+            id=number,
+            status=VoteStatus.REVIEW,
+            question=question,
+            guild_id=10,
+            messages=(VoteMessage(100 + number, 30, 10),),
+            selections=tuple(
+                VoteSelection(Voter.discord(voter), 10, "one" if voter < 3 else "two", None, 1.0) for voter in range(4)
+            ),
+        )
+        assert poll.poll is not None
+        ended = Instant.now().subtract(hours=number)
+        polls.append(
+            replace(
+                poll,
+                poll=replace(poll.poll, voting_ended_at=ended, unreadable_cards=(100 + number, 999), count_attempts=3),
+            )
+        )
+    votes = AsyncMock(spec=VoteService)
+    votes.pending_reviews.side_effect = lambda _guild_id: tuple(polls)
+
+    def settle(status: VoteStatus) -> Any:
+        async def decide(snapshot: VoteSessionSnapshot, **_: object) -> CastVoteResult:
+            if status is not VoteStatus.REVIEW:
+                polls[:] = [poll for poll in polls if poll.id != snapshot.id]
+            return CastVoteResult(replace(snapshot, status=status), just_closed=status is VoteStatus.CLOSED)
+
+        return decide
+
+    votes.retry_poll_count.side_effect = settle(VoteStatus.REVIEW)
+    votes.finalize_poll.side_effect = settle(VoteStatus.CLOSED)
+    votes.reopen_poll.side_effect = settle(VoteStatus.OPEN)
+    votes.void_poll.side_effect = settle(VoteStatus.VOID)
+    node = VOTE_POLL_CLOSE_ANY if may_settle else VOTE_POLL_RECOUNT
+    actor = UserActor(account_id=7, discord_user_id=70, guild_id=10, capabilities=frozenset({node.name}))
+    client = FakeClient.serving(bot_application(votes=votes), refresh_posts=AsyncMock())
+    return PollReviewScreen(client, AsyncMock(return_value=actor), recount=AsyncMock())
+
+
 type PreviewScreen = Screen[Any, Any, Any]
 
 
@@ -158,6 +219,12 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "No matches": lambda: ImpactScreen(SampleRecords("empty").proposal),
         "Loading · 3 seconds": lambda: ImpactScreen(SampleRecords("delayed").proposal),
         "Comparison failed": lambda: ImpactScreen(SampleRecords("failed").proposal),
+    },
+    "PollReviewScreen": {
+        "One poll": lambda: poll_review("Which door should we feature next?"),
+        "Two polls": lambda: poll_review("Which door should we feature next?", "Move build night to Saturday?"),
+        "Can only recount": lambda: poll_review("Which door should we feature next?", may_settle=False),
+        "Nothing waiting": poll_review,
     },
     "PollComposer": {"Member": poll_composer, "Network staff": lambda: poll_composer(allow_network=True)},
     "StarboardScreen": {

@@ -2,7 +2,6 @@
 
 import dataclasses
 import json
-from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
 from pydantic import TypeAdapter
@@ -19,7 +18,10 @@ from squid.bot.voting.poll_display import (
     poll_card,
     poll_choices,
     poll_deadline,
+    poll_options,
+    poll_tally,
     poll_weights,
+    vote_count,
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
@@ -31,7 +33,6 @@ from squid.core.voting.domain import (
     BuildEditVoteTarget,
     VoteChoice,
     VoteMessage,
-    VoteOption,
     Voter,
     VoteSessionResult,
     VoteSessionSnapshot,
@@ -52,20 +53,6 @@ def primary_emoji(snapshot: VoteSessionSnapshot, choice: VoteChoice, guild_id: i
         for alias in menu.aliases_for_guild(guild_id or 0)
         if (option := menu.option(alias.option_id)) is not None and option.choice is choice
     )
-
-
-def _rows(snapshot: VoteSessionSnapshot, guild_id: int | None) -> list[tuple[VoteOption, str]]:
-    """Return a poll's options with the emoji its owner guild selects them by.
-
-    A poll drafted outside a guild has no aliases of its own, so it falls back to the
-    unscoped aliases rather than to some arbitrary guild's palette.
-    """
-    menu = snapshot.menu
-    return [
-        (option, alias.emoji)
-        for alias in menu.aliases_for_guild(guild_id or 0)
-        if (option := menu.option(alias.option_id)) is not None
-    ]
 
 
 def render_build_review(
@@ -299,7 +286,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
         [
             ui.section(
                 ui.paragraph(_poll_outcome(snapshot)).truncate(),
-                ui.note(_vote_count(len(snapshot.selections))),
+                ui.note(vote_count(len(snapshot.selections))),
                 ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url, key="card")),
                 title=ui.heading(ui.plain(poll.question)),
             )
@@ -313,8 +300,7 @@ def _poll_body(
     """The poll's outcome or status, then its choices, then when it closes and how to vote."""
     poll = snapshot.poll
     assert poll is not None
-    choices = [(option.id, option.label or option.id, emoji) for option, emoji in _rows(snapshot, poll.guild_id)]
-    poll_id = snapshot.id
+    choices = poll_options(snapshot)
     match snapshot.status:
         case VoteStatus.VOID:
             return [
@@ -325,7 +311,7 @@ def _poll_body(
             return [
                 ui.status(
                     tr(
-                        t"vote-card-poll-paused = Voting has ended, but some votes could not be counted. Staff can settle the result with /poll-review and poll ID {poll_id!s}."
+                        t"vote-card-poll-paused = Voting has ended, but some votes couldn't be counted. Staff need to review the result."
                     )
                 ),
                 poll_choices(choices),
@@ -342,11 +328,11 @@ def _poll_body(
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices), *closing]
-            return [*_poll_tally(snapshot, choices, discord_ids), *closing]
+            return [*poll_tally(snapshot, discord_ids), *closing]
         case VoteStatus.CLOSED:
             nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 ui.paragraph(_poll_outcome(snapshot)).truncate(),
-                *_poll_tally(snapshot, choices, discord_ids),
+                *poll_tally(snapshot, discord_ids),
             ]
             if poll.voting_ended_at is not None:
                 ended = ui.timestamp(poll.voting_ended_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
@@ -374,63 +360,3 @@ def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
         return tr(t"vote-card-poll-tied = Poll closed. Tie between {nominees}")
     winner = winners[0]
     return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
-
-
-BAR_WIDTH = 20
-"""Characters in a full result bar. With its numbers, it should fit one line on a phone."""
-
-VOTER_LIMIT = 50
-"""How many voters a card names, shared between its choices so a popular poll still fits in one message."""
-
-
-def _poll_tally(
-    snapshot: VoteSessionSnapshot, choices: list[tuple[str, str, str]], discord_ids: Mapping[Voter, int]
-) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-    """The choices with each one's share, votes and visible voters, then the turnout."""
-    raw = snapshot.raw_tallies()
-    turnout = sum(raw.values())
-    limit = VOTER_LIMIT // len(choices)
-    if not turnout:
-        # Rows of zeroes say nothing a closed card's outcome or this line does not.
-        empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
-        return [poll_choices(choices), *((empty,) if snapshot.is_open else ())]
-    weighted = snapshot.weighted_tallies()
-    total = sum(weighted.values())
-    # Role weights only need explaining when they changed some option's total.
-    show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
-    voters: defaultdict[str, list[Text]] = defaultdict(list)
-    if not snapshot.is_anonymous:
-        for vote in snapshot.selections:
-            if (discord_id := discord_ids.get(vote.voter)) is not None:
-                voters[vote.option_id].append(ui.mention(discord_id))
-    details: dict[str, ui.TextLike] = {}
-    for key, _, _ in choices:
-        score = weighted.get(key, 0)
-        share = score / total if total else 0
-        # Any vote shows, however small its share.
-        filled = max(round(share * BAR_WIDTH), 1 if score else 0)
-        # The closing | marks the full length and keeps Discord from trimming the padding.
-        bar = ui.inline_code(f"{'█' * filled:<{BAR_WIDTH}}|")
-        percent = format(share, ".0%")
-        votes = _vote_count(raw.get(key, 0))
-        worth = format(score, "g")
-        detail = ui.md(t"{bar} **{percent}** · {votes}")
-        if show_weight and score:
-            detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
-        if named := voters.get(key):
-            shown = Text.join(", ", named[:limit])
-            if (more := len(named) - limit) > 0:
-                shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
-            detail = ui.md(t"{detail}{ui.subtext(shown)}")
-        details[key] = detail
-    summary = _vote_count(turnout)
-    return [poll_choices(choices, details), ui.note(tr(t"vote-card-poll-turnout = {summary} in total."))]
-
-
-def _vote_count(count: int) -> Text:
-    return tr(t"""
-        vote-card-poll-vote-count = {{ {count} ->
-            [one] 1 vote
-           *[other] {count} votes
-        }}
-        """)

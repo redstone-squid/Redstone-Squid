@@ -615,7 +615,12 @@ class VoteService:
                 closed.append(result.session)
         return closed
 
-    async def pending_reviews(self, guild_id: int) -> Sequence[int]:
+    async def pending_reviews(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
+        """List polls with a card in this guild that staff must settle, oldest first.
+
+        A server poll belongs to its own guild. Which decisions the caller may make on each
+        one is for `VoteSessionSnapshot.can_review_poll` to say.
+        """
         async with self._uow_factory() as uow:
             if not isinstance(self._actor, UserActor) or self._actor.guild_id != guild_id:
                 raise AuthorizationError

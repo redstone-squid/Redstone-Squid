@@ -536,14 +536,16 @@ class PostgresVoteRepository:
         await session.flush()
         return await self._to_snapshot(session, row)
 
-    async def pending_reviews(self, guild_id: int) -> Sequence[int]:
+    async def pending_reviews(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
         attached_in_guild = (
             select(DiscordPost.resource_key)
             .join(Message, Message.id == DiscordPost.message_id)
             .where(DiscordPost.resource_kind == "vote_session", Message.guild_id == guild_id)
         )
-        rows = await self._active_session().scalars(
-            select(VoteSession.id)
+        session = self._active_session()
+        rows = await session.scalars(
+            select(VoteSession)
+            .options(*_LOAD_MENU)
             .join(GenericVoteSession, GenericVoteSession.vote_session_id == VoteSession.id)
             .where(
                 VoteSession.status == VoteStatus.REVIEW,
@@ -552,7 +554,7 @@ class PostgresVoteRepository:
             )
             .order_by(VoteSession.id)
         )
-        return rows.all()
+        return await self._snapshots(session, rows.all())
 
     async def list_due(self, now: Instant) -> Sequence[VoteSessionSnapshot]:
         session = self._active_session()

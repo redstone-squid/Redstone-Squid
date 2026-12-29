@@ -1,12 +1,13 @@
 """Parts of a poll card, shared by the composer's preview and published polls."""
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
 from whenever import Instant
 
 import squid_ui as ui
 from squid.core.i18n import tr
-from squid.core.voting.domain import RoleWeight, VoteVisibility
+from squid.core.voting.domain import RoleWeight, Voter, VoteSessionSnapshot, VoteVisibility
 from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import Request
 from squid_ui.ext.discord.target_types import ComponentsV2Target
@@ -71,3 +72,79 @@ def voting_instructions(visibility: VoteVisibility) -> ui.semantic.Note:
             anonymous = ANONYMOUS_REACTIONS
             seen = tr(t"vote-card-poll-reveal = Results appear when the poll closes. {anonymous}")
     return ui.note(md_tr(t"vote-card-poll-how = React to vote. {seen}"))
+
+
+def poll_options(snapshot: VoteSessionSnapshot) -> list[tuple[str, str, str]]:
+    """List a poll's choices for `poll_choices`, with the emojis its owner guild selects them by.
+
+    A network poll belongs to no guild, so it uses the emojis that apply everywhere.
+    """
+    assert snapshot.poll is not None
+    menu = snapshot.menu
+    return [
+        (option.id, option.label or option.id, alias.emoji)
+        for alias in menu.aliases_for_guild(snapshot.poll.guild_id or 0)
+        if (option := menu.option(alias.option_id)) is not None
+    ]
+
+
+BAR_WIDTH = 20
+"""Characters in a full result bar. With its numbers, it should fit one line on a phone."""
+
+VOTER_LIMIT = 50
+"""How many voters a card names, shared between its choices so a popular poll still fits in one message."""
+
+
+def poll_tally(
+    snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}
+) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
+    """The choices with each one's share, votes and visible voters, then the turnout."""
+    choices = poll_options(snapshot)
+    raw = snapshot.raw_tallies()
+    turnout = sum(raw.values())
+    limit = VOTER_LIMIT // len(choices)
+    if not turnout:
+        # Rows of zeroes say nothing a closed card's outcome or this line does not.
+        empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
+        return [poll_choices(choices), *((empty,) if snapshot.is_open else ())]
+    weighted = snapshot.weighted_tallies()
+    total = sum(weighted.values())
+    # Role weights only need explaining when they changed some option's total.
+    show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
+    voters: defaultdict[str, list[Text]] = defaultdict(list)
+    if not snapshot.is_anonymous:
+        for vote in snapshot.selections:
+            if (discord_id := discord_ids.get(vote.voter)) is not None:
+                voters[vote.option_id].append(ui.mention(discord_id))
+    details: dict[str, ui.TextLike] = {}
+    for key, _, _ in choices:
+        score = weighted.get(key, 0)
+        share = score / total if total else 0
+        # Any vote shows, however small its share.
+        filled = max(round(share * BAR_WIDTH), 1 if score else 0)
+        # The closing | marks the full length and keeps Discord from trimming the padding.
+        bar = ui.inline_code(f"{'█' * filled:<{BAR_WIDTH}}|")
+        percent = format(share, ".0%")
+        votes = vote_count(raw.get(key, 0))
+        worth = format(score, "g")
+        detail = ui.md(t"{bar} **{percent}** · {votes}")
+        if show_weight and score:
+            detail = tr(t"vote-card-poll-worth = {detail}, worth {worth}")
+        if named := voters.get(key):
+            shown = Text.join(", ", named[:limit])
+            if (more := len(named) - limit) > 0:
+                shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
+            detail = ui.md(t"{detail}{ui.subtext(shown)}")
+        details[key] = detail
+    summary = vote_count(turnout)
+    return [poll_choices(choices, details), ui.note(tr(t"vote-card-poll-turnout = {summary} in total."))]
+
+
+def vote_count(count: int) -> Text:
+    """Say how many votes there are, such as "3 votes"."""
+    return tr(t"""
+        vote-card-poll-vote-count = {{ {count} ->
+            [one] 1 vote
+           *[other] {count} votes
+        }}
+        """)

@@ -245,7 +245,7 @@ class FakeVoteRepository:
         )
         return self.session
 
-    async def pending_reviews(self, guild_id: int) -> Sequence[int]:
+    async def pending_reviews(self, guild_id: int) -> Sequence[VoteSessionSnapshot]:
         return []
 
     async def list_due(self, now: Instant) -> Sequence[VoteSessionSnapshot]:

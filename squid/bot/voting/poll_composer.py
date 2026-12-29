@@ -54,7 +54,7 @@ SCOPE_CHOICES: tuple[tuple[PollScope, Text], ...] = (
 
 
 _DURATION_LIMIT = tr(t"poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.")
-_POLL_DURATION = ui.forms.DurationField(
+POLL_DURATION = ui.forms.DurationField(
     key="duration",
     label=tr(t"poll-form-duration = Voting time"),
     description=tr(t"poll-form-duration-help = Like 30m, 2h15m or 2 days. Up to 30 days."),
@@ -72,7 +72,7 @@ _POLL_DURATION = ui.forms.DurationField(
 def parse_poll_duration(value: str) -> int:
     """Apply the poll form's voting time rules to a command argument."""
     try:
-        seconds = _POLL_DURATION.parse(value)
+        seconds = POLL_DURATION.parse(value)
     except ui.forms.FormValueError as error:
         raise InvalidVoteConfigurationError(error.message) from error
     assert seconds is not None
@@ -183,7 +183,7 @@ class PollDraft:
                 placeholder=tr(t"poll-form-choices-example = 🔴 Red\n    🔵 Blue"),
                 maximum=1000,
             ),
-            _POLL_DURATION,
+            POLL_DURATION,
             ui.forms.ChoiceField(
                 key="visibility",
                 label=tr(t"poll-form-results = Results"),
