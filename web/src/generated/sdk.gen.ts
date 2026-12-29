@@ -5748,7 +5748,10 @@ export const voteSessionList = <ThrowOnError extends boolean = false>(options?: 
 /**
  * GetVoteSession
  *
- * Return aggregate vote state without exposing ballot identities.
+ * Return a build review or network poll without exposing hidden tallies or ballot identities.
+ *
+ * Server polls and log deletion votes are not found here, because the channel they were
+ * posted in may be private.
  *
  * A signed-in caller with a consented account also sees whether they may vote and their weight,
  * unless Discord cannot say which roles they have.

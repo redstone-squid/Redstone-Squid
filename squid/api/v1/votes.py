@@ -107,13 +107,16 @@ async def get_vote_session(
     votes: Votes,
     caller: CurrentCaller,
 ) -> VoteSessionDetail:
-    """Return aggregate vote state without exposing ballot identities.
+    """Return a build review or network poll without exposing hidden tallies or ballot identities.
+
+    Server polls and log deletion votes are not found here, because the channel they were
+    posted in may be private.
 
     A signed-in caller with a consented account also sees whether they may vote and their weight,
     unless Discord cannot say which roles they have.
     """
     session = await votes.get_session(vote_session_id)
-    if session is None:
+    if session is None or session.home_guild_id is not None:
         raise VoteSessionNotFoundError(vote_session_id)
     detail = VoteSessionDetail.from_domain(session, caller_account_id=caller.account_id)
     if caller.kind != "account" or caller.account_id is None or not session.is_open:

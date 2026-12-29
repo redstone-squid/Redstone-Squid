@@ -15,6 +15,7 @@ from squid.core.accounts.domain import (
 from squid.core.accounts.models import CreatorAlias
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
+    PollScope,
     VoteAlias,
     VoteChoice,
     VoteMenu,
@@ -77,13 +78,22 @@ def test_creator_alias_never_exposes_linked_account() -> None:
     assert "user_id" not in response.text
 
 
+def test_server_polls_are_not_public() -> None:
+    session = poll_snapshot(id=9, visibility=VoteVisibility.VISIBLE_LIVE)
+    app, _database = build_app(services={"votes": VoteFake(session)})
+
+    with TestClient(app) as client:
+        assert client.get("/v1/vote-sessions/9").status_code == 404
+
+
 def test_hidden_vote_session_omits_ballots_and_live_tallies() -> None:
     session = poll_snapshot(
         id=9,
         author_account_id=123,
         question="Pick a color",
         visibility=VoteVisibility.ANONYMOUS_HIDDEN,
-        guild_id=99,
+        guild_id=None,
+        scope=PollScope.NETWORK,
         menu=VoteMenu(
             (
                 VoteOption("red", VoteChoice.GENERIC, label="Red"),
