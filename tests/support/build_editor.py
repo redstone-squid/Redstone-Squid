@@ -5,6 +5,7 @@ from typing import override
 from squid.bot.submission.build_card import build_card
 from squid.bot.submission.ui.build_edit import BuildEditScreen
 from squid.core.builds.application import BuildService
+from squid.core.builds.application.staged_edits import StagedAnswers, StagedBuildEdits
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.models import Build, BuildLink, Door
@@ -15,6 +16,21 @@ from tests.support.build_edit_runner import BuildEditRecorder, build_edit_actor,
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application, unconfigured
 from tests.support.tags import assign_tags, official_tag
+
+
+class InMemoryStagedEdits(StagedBuildEdits):
+    """Hold one editor's unsaved changes."""
+
+    def __init__(self) -> None:
+        self.answers: StagedAnswers = {}
+
+    @override
+    async def get(self, build_id: int) -> StagedAnswers:
+        return self.answers
+
+    @override
+    async def save(self, build_id: int, answers: StagedAnswers) -> None:
+        self.answers = answers
 
 
 def example_door() -> Build:

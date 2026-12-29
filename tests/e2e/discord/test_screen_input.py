@@ -21,6 +21,7 @@ from squid.core.tags.domain import TagAuthority, TagSemanticKind
 from squid.core.tags.models import TagDefinition
 from tests.e2e.discord.environment import command_environment, displayed_text
 from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
+from tests.support.build_editor import InMemoryStagedEdits
 from tests.support.database import TEST_WORKER
 from tests.support.services import bot_application
 from tests.support.tags import official_tag
@@ -91,6 +92,7 @@ async def test_add_puts_patterns_and_credits_in_the_open_editor() -> None:
     application = bot_application(
         accounts=InMemoryAccountService(accounts),
         builds=OneBuild(Door(id=1, submission_status=BuildStatus.PENDING, submitter_account_id=7)),
+        staged_build_edits=InMemoryStagedEdits(),
         submission_forms=EditForms(),
         permissions=Allowed(),
         tags=Tags(),

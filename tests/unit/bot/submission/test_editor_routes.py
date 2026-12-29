@@ -18,7 +18,6 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account
 from squid.core.actors import Actor
 from squid.core.builds.application import BuildService
-from squid.core.builds.application.staged_edits import StagedAnswers, StagedBuildEdits
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import FormManifest, build_edit_manifest
 from squid.core.builds.models import Door
@@ -31,6 +30,7 @@ from squid.core.submissions.application import FormOptionSet, SubmissionFormServ
 from squid_reactivity import transaction
 from squid_ui.ext.discord.testing import InteractionHarness
 from tests.support.build_edit_runner import EDIT_OPTIONS
+from tests.support.build_editor import InMemoryStagedEdits
 from tests.support.discord import make_layout_bot
 from tests.support.services import bot_application
 
@@ -56,19 +56,6 @@ class StubBuilds(BuildService):
     async def get(self, build_id: int) -> Any:
         self.gets += 1
         return self._build
-
-
-class StagedEdits(StagedBuildEdits):
-    def __init__(self) -> None:
-        self.answers: StagedAnswers = {}
-
-    @override
-    async def get(self, build_id: int) -> StagedAnswers:
-        return self.answers
-
-    @override
-    async def save(self, build_id: int, answers: StagedAnswers) -> None:
-        self.answers = answers
 
 
 class Forms(SubmissionFormService):
@@ -144,7 +131,7 @@ async def _bot(build: Any, *, allowed: bool = True, account_id: int | None = 1) 
             accounts=AccountRecorder(account_id),
             permissions=PermissionRecorder(allowed),
             builds=StubBuilds(build),
-            staged_build_edits=StagedEdits(),
+            staged_build_edits=InMemoryStagedEdits(),
             submission_forms=Forms(),
             published_build_media=None,
         ),

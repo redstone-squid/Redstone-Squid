@@ -3,6 +3,7 @@ import importlib.metadata
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 from functools import partial
 from typing import Any, override
 from unittest.mock import create_autospec, patch
@@ -88,7 +89,8 @@ async def command_environment(
         application = replace(application, settings=settings)
     bot = CommandTestBot(ServingRuntime(application).open)
     bot.extension_manager = ExtensionManager(extensions)
-    simulated = simcord.run(bot, settle_timeout=SETTLE_TIMEOUT)
+    # Screens compare an interaction's age with the real clock.
+    simulated = simcord.run(bot, settle_timeout=SETTLE_TIMEOUT, start_time=datetime.now(UTC))
 
     async def wait_for_job(wake: asyncio.Event, interval: float) -> None:
         # A periodic job parks until its next tick or an explicit application wake.
