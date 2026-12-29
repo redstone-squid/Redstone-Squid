@@ -59,12 +59,10 @@ def edit_credit(credit: Credit, name: str | None, role: CreditRole) -> Credit:
 
 
 class CreditEditor(ui.Component[ComponentsV2Target, Request]):
+    workspace: AnswerWorkspace
+    field_id: str
     matches: tuple[tuple[Credit, str], ...] = ui.state(())
     match_revision: int = ui.state(0)
-
-    def __init__(self, workspace: AnswerWorkspace, field_id: str) -> None:
-        self.workspace = workspace
-        self.field_id = field_id
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:

@@ -249,17 +249,6 @@ class SectionEditorScreen(Screen[None]):
     def __init__(self, workspace: AnswerWorkspace, section_id: str) -> None:
         self.workspace = workspace
         self.section_id = section_id
-        section = workspace.section(section_id)
-        self.credits = {
-            field.id: CreditEditor(workspace, field.id)
-            for field in (() if section is None else section.fields)
-            if field.value_kind is ValueKind.CREDIT_LIST
-        }
-        self.showcase_tags = {
-            field.id: ShowcaseTagEditor(workspace, field)
-            for field in (() if section is None else section.fields)
-            if field.value_kind is ValueKind.SHOWCASE_TAG_LIST
-        }
 
     @override
     def render(self) -> tuple[ScreenNode, ...]:
@@ -272,12 +261,13 @@ class SectionEditorScreen(Screen[None]):
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
         groups = [node for field in section.fields for node in self._field(field, chunks.get(field.id))]
+        has_credits = any(field.value_kind is ValueKind.CREDIT_LIST for field in section.fields)
         return (
             ui.section(
                 ui.heading(md(t"{section.title}")),
                 bool(ws.notice) and ui.status(ws.notice, tone=ui.Tone.WARNING),
                 # The credit list already pages to fit the space its section leaves.
-                *(groups if self.credits else (ui.paginated(*groups, title=""),)),
+                *(groups if has_credits else (ui.paginated(*groups, title=""),)),
                 measures_volume(ws, section)
                 and ui.action_row(ui.action(tr(t"volume-action = Measure volume"), self._measure)),
                 ui.divider().keep_with_next(),
@@ -311,19 +301,14 @@ class SectionEditorScreen(Screen[None]):
                 or bool(answers.get(field.id))
                 or any(ws.editions.allows(option.edition) for option in ws.option_sets.get(field.option_source, ()))
             )
-            return (
-                offered
-                and ui.scope(
-                    field.id, *self._picker(section_answers, field, self.showcase_tags.get(field.id))
-                ).unbreakable(),
-            )
+            return (offered and ui.scope(field.id, *self._picker(section_answers, field)).unbreakable(),)
         if field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
             return self._community_tags(field, CommunityTag.read(answers.get(field.id, [])))
         if field.value_kind is ValueKind.CREDIT_LIST:
             credited = not is_empty(answers.get(field.id))
             return (
                 ui.paragraph(md(t"**{field.label}**") if credited else section_answers.line(field)),
-                self.credits[field.id],
+                CreditEditor(ws, field.id).keyed(field.id),
             )
         return (
             chunk is not None
@@ -370,20 +355,12 @@ class SectionEditorScreen(Screen[None]):
             ),
         )
 
-    def _picker(
-        self, answers: SectionAnswers, field: FormField, chosen: ShowcaseTagEditor | None = None
-    ) -> Sequence[ui.Conditional[ScreenNode]]:
-        """A catalogue field's current choice and its option menus.
-
-        `chosen` replaces the summary of the current choice, for a field with its own editor.
-        """
+    def _picker(self, answers: SectionAnswers, field: FormField) -> Sequence[ui.Conditional[ScreenNode]]:
+        """A catalogue field's current choice and its option menus."""
         value = answers.answers.get(field.id)
-        selected = (
-            [tag.key for tag in read_answer(value)]
-            if field.value_kind is ValueKind.SHOWCASE_TAG_LIST
-            else _as_list(value)
-        )
-        summary = md(t"**{field.label}**") if chosen is not None and selected else answers.line(field)
+        valued = field.value_kind is ValueKind.SHOWCASE_TAG_LIST
+        selected = [tag.key for tag in read_answer(value)] if valued else _as_list(value)
+        summary = md(t"**{field.label}**") if valued and selected else answers.line(field)
         removable = (
             field.id == "tested_server"
             and bool(selected)
@@ -393,7 +370,7 @@ class SectionEditorScreen(Screen[None]):
         )
         header = (
             ui.paragraph(summary).truncate(),
-            bool(selected) and chosen,
+            bool(selected) and valued and ShowcaseTagEditor(self.workspace, field).keyed(field.id),
             removable
             and ui.action_row(ui.action(tr(t"draft-options-remove-server = Remove server"), self._remove_server)),
         )

@@ -58,9 +58,8 @@ def tags_text(tags: Sequence[ShowcaseTag], options: Mapping[str, ChoiceOption]) 
 class ShowcaseTagEditor(ui.Component[ComponentsV2Target, Request]):
     """The chosen tags of one showcase tag field, and a menu to set the value of tags that take one."""
 
-    def __init__(self, workspace: AnswerWorkspace, field: FormField) -> None:
-        self.workspace = workspace
-        self.field = field
+    workspace: AnswerWorkspace
+    field: FormField
 
     @property
     def options(self) -> dict[str, ChoiceOption]:

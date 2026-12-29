@@ -83,13 +83,11 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
             identity=lambda role: str(role.id),
             label=lambda role: role.name,
             summary=_role_summary,
-            detail=self._workspace,
+            detail=lambda role: _RoleWorkspace(self, role.id),
             pagination=ui.pages.auto(size=8),
             title=tr(t"access-view-internal-roles = Manage bot roles"),
             empty=tr(t"access-role-list-empty = No internal roles are visible in this server."),
         )
-        # Kept for the session, so a role keeps its subtab and recipients across saves.
-        self._workspaces: dict[int, _RoleWorkspace] = {}
 
     @property
     def grants(self) -> Grants:
@@ -124,11 +122,6 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
             ),
             self._browser,
         )
-
-    def _workspace(self, role: PermissionRole) -> _RoleWorkspace:
-        if (workspace := self._workspaces.get(role.id)) is None:
-            workspace = self._workspaces[role.id] = _RoleWorkspace(self, role.id)
-        return workspace
 
     def _create_role_form(self, rank: int) -> ui.forms.FormSpec[Request[Any, Any]]:
         form = _CreateRoleForm().spec()
@@ -191,11 +184,13 @@ class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
 class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
     """One bot role's settings, granted actions and recipients, from the roles tab's latest list."""
 
-    def __init__(self, roles: RolesTab, role_id: int) -> None:
-        self._roles = roles
-        self._role_id = role_id
+    _roles: RolesTab
+    _role_id: int
+
+    @override
+    def setup(self) -> None:
         self._actions = widgets.Browser[PermissionNode, ComponentsV2Target, AppRequest](
-            lambda: roles.data.latest_value.granted.get(role_id, ()),
+            lambda: self._roles.data.latest_value.granted.get(self._role_id, ()),
             key="permission-catalogue",
             identity=lambda node: node.name,
             label=lambda node: node.description,
@@ -208,7 +203,7 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
             pagination=ui.pages.auto(size=8),
             empty=tr(t"access-permission-catalogue-empty = This role grants no actions."),
         )
-        self._recipients = _RoleRecipients(roles, role_id)
+        self._recipients = _RoleRecipients(self._roles, self._role_id)
         self._tabs = widgets.Tabs(
             (
                 widgets.Tab("settings", tr(t"access-role-settings = Settings"), self._settings),
