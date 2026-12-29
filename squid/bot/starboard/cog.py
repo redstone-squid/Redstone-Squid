@@ -11,6 +11,7 @@ from whenever import Instant
 import squid_ui.ext.discord as sd
 from squid.bot.reactions import ReactionClearEvent, ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
+from squid.bot.starboard.mirrors import mirrored_origin
 from squid.bot.starboard.screen import StarboardScreen
 from squid.bot.starboard.spec import StarboardExports, extension
 from squid.bot.utils.permissions import Grants, enforce, hide_unless
@@ -54,7 +55,11 @@ able to reach the group that contains it.
 
 
 class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
-    """Mirror messages after their weighted reactions cross configured thresholds."""
+    """Mirror messages after their weighted reactions cross configured thresholds.
+
+    A reaction on a starboard post counts as a reaction on the message it shows. A member still
+    has one vote per message, so taking back either reaction withdraws it.
+    """
 
     reaction_filter: ClassVar[ReactionFilter] = ReactionFilter(guild_only=True)
 
@@ -72,11 +77,16 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         assert payload.guild_id is not None  # The subscription is guild-only.
         if event.emoji not in await self.bot.current_application().starboards.relevant_emojis(payload.guild_id):
             return
-        message = await event.message(own=False)
+        message = await event.message()
         member = await event.member(humans_only=True)
         if message is None or member is None:
             return
-        origin = self._origin(message, member.guild)
+        if await event.message(own=True) is not None:
+            origin = await mirrored_origin(self.bot.current_application(), message.id)
+            if origin is None or origin.guild_id != member.guild.id:
+                return
+        else:
+            origin = self._origin(message, member.guild)
         voter = UserActor(
             discord_user_id=member.id,
             guild_id=member.guild.id,
@@ -91,9 +101,11 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     @reaction_handler("remove")
     async def on_reaction_remove(self, event: ReactionEvent) -> None:
         # An existing vote may predate a board being disabled or changing its emoji.
-        self._schedule(
-            await self.bot.current_application().starboards.withdraw_vote(event.payload.message_id, event.emoji)
-        )
+        application = self.bot.current_application()
+        keys = await application.starboards.withdraw_vote(event.payload.message_id, event.emoji)
+        if not keys and (origin := await mirrored_origin(application, event.payload.message_id)) is not None:
+            keys = await application.starboards.withdraw_vote(origin.id, event.emoji)
+        self._schedule(keys)
 
     @reaction_handler("clear")
     async def on_reaction_clear(self, event: ReactionClearEvent) -> None:
@@ -121,7 +133,7 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self._schedule(await self.bot.current_application().starboards.mark_origins_deleted(payload.message_ids))
 
     async def recount(self, message: discord.Message) -> tuple[EntryKey, ...]:
-        """Replace one source message's starboard votes with the reactions it has now.
+        """Replace one source message's starboard votes with the reactions it and its posts have now.
 
         Use this to repair votes lost while the bot was offline. It reads every user of
         every starboard emoji on the message and looks up their roles, so callers must limit
@@ -139,10 +151,12 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return ()
         relevant = await self.bot.current_application().starboards.relevant_emojis(guild.id)
         reactors: list[tuple[int, str]] = []
-        for reaction in message.reactions:
-            emoji = str(reaction.emoji)
-            if emoji in relevant:
-                reactors.extend([(user.id, emoji) async for user in reaction.users(limit=None) if not user.bot])
+        # The source comes last, because its reaction wins when someone reacted differently on a post.
+        for copy in (*await self._mirrors(guild.id, message.id), message):
+            for reaction in copy.reactions:
+                emoji = str(reaction.emoji)
+                if emoji in relevant:
+                    reactors.extend([(user.id, emoji) async for user in reaction.users(limit=None) if not user.bot])
         user_ids = {user_id for user_id, _ in reactors}
         members = await self.bot.members.resolve(guild, user_ids)
         if members.keys() != user_ids:
@@ -163,6 +177,18 @@ class StarboardCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         keys = await self.bot.current_application().starboards.recount(self._origin(message, guild), reactions)
         self._schedule(keys)
         return keys
+
+    async def _mirrors(self, guild_id: int, origin_message_id: int) -> list[discord.Message]:
+        """Fetch the starboard posts showing a message, leaving out any the bot can no longer read."""
+        application = self.bot.current_application()
+        mirrors: list[discord.Message] = []
+        for board in await application.starboards.list_for_guild(guild_id):
+            key = str(StarboardEntryKey(board.id, origin_message_id))
+            for post in await application.posts.list_for_resource("starboard_entry", key):
+                lookup = await self.bot.lookup_message(post.channel_id, post.message_id)
+                if lookup.message is not None:
+                    mirrors.append(lookup.message)
+        return mirrors
 
     def _schedule(self, keys: Iterable[EntryKey]) -> None:
         for key in keys:

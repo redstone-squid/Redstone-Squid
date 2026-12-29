@@ -8,9 +8,11 @@ from unittest.mock import AsyncMock, Mock
 
 import anyio
 
+from squid.bot.app import MessageLookup
 from squid.bot.starboard.cog import StarboardCog
 from squid.bot.starboard.debounce import EntryDebouncer, EntryKey
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
+from squid.core.posts.application import PostService
 from squid.core.starboard.application import StarboardService
 from squid.core.starboard.models import OriginMessage
 from squid.runtime import BackgroundTaskSupervisor
@@ -23,6 +25,7 @@ class RecountService(StarboardService):
     def __init__(self, relevance: Any, recount: Any) -> None:
         self.relevant_emojis = AsyncCallRecorder(callback=relevance)
         self.recount = AsyncCallRecorder(callback=recount)
+        self.list_for_guild = AsyncCallRecorder(result=(SimpleNamespace(id=7),))
 
 
 class ScheduledEntries(EntryDebouncer):
@@ -141,7 +144,7 @@ async def test_failed_refresh_does_not_block_other_keys_or_later_attempts() -> N
 
 
 async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -> None:
-    """Only starboard emojis count, bots are skipped, and uncached members are fetched or dropped."""
+    """Starboard emojis on the source and its posts count, bots are skipped, and members who left are dropped."""
 
     class Reaction:
         def __init__(self, emoji: str, users: list[SimpleNamespace]) -> None:
@@ -155,7 +158,14 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
     cached = SimpleNamespace(id=1, roles=[SimpleNamespace(id=50)])
     fetched = SimpleNamespace(id=2, roles=[])
     guild = SimpleNamespace(id=10)
-    members = Mock(resolve=AsyncMock(return_value={1: cached, 2: fetched, 3: None}))
+    starred_the_post = SimpleNamespace(id=4, roles=[])
+    members = Mock(resolve=AsyncMock(return_value={1: cached, 2: fetched, 3: None, 4: starred_the_post}))
+    mirror = SimpleNamespace(
+        reactions=[Reaction("⭐", [SimpleNamespace(id=4, bot=False), SimpleNamespace(id=9, bot=True)])]
+    )
+    posts = Mock(
+        spec=PostService, list_for_resource=AsyncMock(return_value=[SimpleNamespace(channel_id=31, message_id=200)])
+    )
     message = MessageHarness(message_id=100, channel_id=30).source
     message.guild = guild
     message.author = SimpleNamespace(id=40, bot=False)
@@ -178,7 +188,11 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
         return ((7, origin.id),)
 
     cog = cast(Any, StarboardCog).__new__(StarboardCog)
-    cog.bot = FakeClient.serving(bot_application(starboards=RecountService(relevant_emojis, recount)), members=members)
+    cog.bot = FakeClient.serving(
+        bot_application(starboards=RecountService(relevant_emojis, recount), posts=posts),
+        members=members,
+        lookup_message=AsyncMock(return_value=MessageLookup(cast(Any, mirror))),
+    )
     cog._debouncer = ScheduledEntries(scheduled)
 
     with current_acting_context.set(ActingContext.worker("discord.recount")):
@@ -188,6 +202,7 @@ async def test_recount_reads_relevant_reactions_from_humans_with_their_roles() -
         (
             100,
             (
+                (UserActor(discord_user_id=4, guild_id=10, discord_role_ids=frozenset()), "⭐"),
                 (UserActor(discord_user_id=1, guild_id=10, discord_role_ids=frozenset({50})), "⭐"),
                 (UserActor(discord_user_id=2, guild_id=10, discord_role_ids=frozenset()), "⭐"),
             ),

@@ -7,7 +7,7 @@ from whenever import Instant
 
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.posts.application import PostService
-from squid.core.posts.domain import ResourceKind, Surface
+from squid.core.posts.domain import PostReference, ResourceKind, Surface
 from squid.core.posts.models import DiscordPost, DiscordPostSend
 
 
@@ -60,6 +60,13 @@ class FakePosts(PostService):
             for post in self.posts.values()
             if post.resource_kind == resource_kind and post.resource_key == resource_key
         ]
+
+    @override
+    async def resolve(self, message_id: int) -> PostReference | None:
+        post = self.posts.get(message_id)
+        if post is None:
+            return None
+        return PostReference(message_id, post.resource_kind, post.resource_key, post.surface)
 
     @override
     async def record(

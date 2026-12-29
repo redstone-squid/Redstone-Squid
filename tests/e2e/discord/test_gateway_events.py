@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from functools import partial
+from types import SimpleNamespace
 
 import discord
 import pytest
@@ -155,12 +156,19 @@ async def test_a_public_poll_takes_reactions_until_its_author_confirms_closing_i
         assert not session.is_open
 
 
-async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_starring_a_message_or_its_starboard_post_records_and_withdraws_a_vote(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr("squid.bot.starboard.debounce.EntryDebouncer", partial(EntryDebouncer, delay=0))
     boards, posts = Boards(), FakePosts()
     voters: list[Actor] = []
     record = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), record.result)[1])
-    withdraw = AsyncCallRecorder(callback=lambda *_: (voters.append(boards.acting_actor()), withdraw.result)[1])
+    withdraw = AsyncCallRecorder(
+        callback=lambda message_id, _: (
+            voters.append(boards.acting_actor()),
+            withdraw.result if message_id == message.id else (),
+        )[1]
+    )
     pending = AsyncCallRecorder()
     monkeypatch.setattr(boards, "record_vote", record)
     monkeypatch.setattr(boards, "withdraw_vote", withdraw)
@@ -201,3 +209,21 @@ async def test_starboard_reaction_records_and_withdraws_a_vote(monkeypatch: pyte
         withdrawn_by = voters[1].require_user()
         assert (withdrawn_by.discord_user_id, withdrawn_by.guild_id) == (voter.id, env.guild.id)
         assert pending.await_count == 2
+
+        destination = bot.get_channel(env.guild.create_text_channel("starboard").id)
+        assert isinstance(destination, discord.TextChannel)
+        post = await destination.send("A new design")
+        await posts.record(
+            message_id=post.id,
+            channel_id=destination.id,
+            resource_kind="starboard_entry",
+            resource_key=key,
+            surface="starboard_entry",
+            applied_revision=1,
+        )
+        monkeypatch.setattr(boards, "entry_state", AsyncCallRecorder(result=SimpleNamespace(origin=origin)))
+        await voter.react(post, "⭐")
+        assert record.records[-1].args == (origin, "⭐")
+        await voter.unreact(post, "⭐")
+        assert [call.args for call in withdraw.records[-2:]] == [(post.id, "⭐"), (message.id, "⭐")]
+        assert pending.await_count == 4

@@ -23,6 +23,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
 from squid.bot.i18n import to_locale_str
 from squid.bot.recount.spec import extension
+from squid.bot.starboard.mirrors import mirrored_origin
 from squid.bot.starboard.spec import StarboardRecount
 from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.ui import text_node
@@ -133,7 +134,10 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
         # A starboard post or the source message it mirrors.
         await authorize_starboard()
-        origin_channel_id, origin_id = await self._starboard_origin(channel_id, message_id)
+        mirrored = await mirrored_origin(self.bot.current_application(), message_id)
+        origin_channel_id, origin_id = (
+            (channel_id, message_id) if mirrored is None else (mirrored.channel_id, mirrored.id)
+        )
         origin = (
             linked if origin_id == message_id else await self.bot.get_or_fetch_message(origin_channel_id, origin_id)
         )
@@ -151,17 +155,6 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if not keys:
             return tr(t"recount-message-has-no-starboard = No starboard counts reactions on that message.")
         return tr(t"bot-recount-starboard-reactions-recounted = Starboard reactions recounted.")
-
-    async def _starboard_origin(self, channel_id: int, message_id: int) -> tuple[int, int]:
-        """Return the source message a starboard post mirrors, or the given message itself."""
-        post = await self.bot.current_application().posts.resolve(message_id)
-        if post is None or post.resource_kind != "starboard_entry":
-            return channel_id, message_id
-        starboard_id, _, origin_id = post.resource_key.partition(":")
-        state = await self.bot.current_application().starboards.entry_state(int(starboard_id), int(origin_id))
-        if state is None:
-            return channel_id, message_id
-        return state.origin.channel_id, state.origin.id
 
     def _start(self, guild_id: int) -> float | None:
         """Record that a guild starts a recount, or return the seconds it must still wait."""
