@@ -36,6 +36,7 @@ from squid.core.media.models import (
     MediaProcessingJobRecord,
     MediaUploadRecord,
 )
+from squid.core.messages.models import Message
 from squid.core.notifications.domain import NotificationKind, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
 from squid.core.persistence.unit_of_work import ExportSnapshots, export_snapshot
@@ -81,6 +82,10 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
         submission.content = {"spec": {"description": "Submitted value"}, "private_installation": "sensitive"}
         session.add(AccountIdentity(account_id=owner, provider=IdentityProvider.DISCORD, subject="1001"))
         session.add_all(DiscordLocalePreference(discord_id=id_, locale="zh-CN") for id_ in (1001, 9999))
+        session.add_all(
+            Message(id=id_, channel_id=1, author_id=id_, content=text)
+            for id_, text in ((1001, "Mine"), (9999, "Theirs"))
+        )
         now = Instant.now()
         source_id = uuid4()
         draft = SubmissionDraft(
@@ -243,6 +248,7 @@ async def test_download_membership_and_file_formats(migrated_session_factory: as
     assert notification["payload"] == {"draft_id": draft_id}
     assert notification["read_at"]
     assert owner_json["discord_language_preferences"] == [{"discord_id": "1001", "locale": "zh-CN"}]
+    assert [row["content"] for row in owner_json["discord_posts"]] == ["Mine"]
     (browser_session,) = owner_json["browser_sessions"]
     assert browser_session["user_agent"] == "Test browser"
     assert "token_hash" not in browser_session

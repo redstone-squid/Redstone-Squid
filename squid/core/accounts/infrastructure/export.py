@@ -44,6 +44,9 @@ class Section:
             await result.close()
 
 
+_DISCORD_IDS = "SELECT subject::bigint FROM account_identities WHERE provider = 'discord' AND account_id = :account"
+"""The account's Discord IDs, for what the bot stores about Discord users whether or not they have an account."""
+
 SECTIONS = (
     Section(
         "build_favourites",
@@ -132,8 +135,7 @@ SECTIONS = (
     Section(
         "discord_language_preferences",
         {"discord_id": "id", "locale": "string"},
-        "SELECT p.discord_id, p.locale FROM discord_locale_preferences p JOIN account_identities i "
-        "ON i.provider = 'discord' AND i.subject = p.discord_id::text WHERE i.account_id = :account ORDER BY p.discord_id",
+        f"SELECT discord_id, locale FROM discord_locale_preferences WHERE discord_id IN ({_DISCORD_IDS}) ORDER BY discord_id",
     ),
     Section(
         "claims",
@@ -365,7 +367,7 @@ SECTIONS = (
             "weight": "number",
         },
         "SELECT id, vote_session_id, option_identifier, guild_id, emoji, weight FROM votes "
-        "WHERE account_id = :account ORDER BY id",
+        f"WHERE account_id = :account OR discord_user_id IN ({_DISCORD_IDS}) ORDER BY id",
     ),
     Section(
         "vote_ballot_events",
@@ -380,7 +382,7 @@ SECTIONS = (
             "recorded_at": "timestamp",
         },
         "SELECT id, vote_session_id, change, option_identifier, guild_id, emoji, weight, recorded_at "
-        "FROM vote_ballot_events WHERE account_id = :account ORDER BY id",
+        f"FROM vote_ballot_events WHERE account_id = :account OR discord_user_id IN ({_DISCORD_IDS}) ORDER BY id",
     ),
     Section(
         "authored_vote_sessions",
@@ -437,6 +439,153 @@ SECTIONS = (
         },
         "SELECT id, draft_id, base_revision, resulting_revision, operations, applied_at FROM submission_draft_changes "
         "WHERE actor_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "discord_posts",
+        {
+            "id": "id",
+            "guild_id": "id?",
+            "channel_id": "id?",
+            "content": "string?",
+            "created_at": "timestamp?",
+            "observed_at": "timestamp",
+            "edited_at": "timestamp?",
+            "deleted_at": "timestamp?",
+        },
+        "SELECT id, guild_id, channel_id, content, created_at, observed_at, edited_at, deleted_at FROM messages "
+        f"WHERE author_id IN ({_DISCORD_IDS}) ORDER BY id",
+    ),
+    Section(
+        "starboard_reactions",
+        {
+            "starboard_id": "id",
+            "message_id": "id",
+            "emoji": "string",
+            "direction": "string",
+            "weight": "number",
+            "created_at": "timestamp",
+        },
+        "SELECT starboard_id, origin_message_id AS message_id, emoji, direction, weight, created_at FROM starboard_votes "
+        f"WHERE user_id IN ({_DISCORD_IDS}) ORDER BY origin_message_id, starboard_id",
+    ),
+    Section(
+        "inferred_builds",
+        {"id": "id", "state": "string", "expires_at": "timestamp?", "builds": "json"},
+        # The inputs and source messages can quote other people.
+        "SELECT id, state, expires_at, jsonb_path_query_array(candidates, '$[*].spec') AS builds "
+        "FROM submission_inference_runs WHERE owner_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "build_recalculations",
+        {
+            "id": "id",
+            "build_id": "id?",
+            "source_message_id": "id",
+            "before": "json",
+            "after": "json",
+            "created_at": "timestamp",
+            "applied_at": "timestamp?",
+        },
+        "SELECT id, build_id, source_message_id, before, after, created_at, applied_at FROM submission_revision_proposals "
+        "WHERE owner_account_id = :account ORDER BY created_at, id",
+    ),
+    Section(
+        "build_schematics",
+        {
+            "id": "id",
+            "build_id": "id",
+            "original_filename": "string?",
+            "file_sha256": "string",
+            "visibility": "string",
+            "license_code": "string?",
+            "uploaded": "boolean",
+            "rights_attested": "boolean",
+            "attached_at": "timestamp",
+            "rights_attested_at": "timestamp?",
+            "published_at": "timestamp?",
+            "withdrawn_at": "timestamp?",
+        },
+        "SELECT id, build_id, original_filename, file_sha256, visibility, license_code, "
+        "uploaded_by_account_id IS NOT DISTINCT FROM :account AS uploaded, "
+        "rights_attested_by_account_id IS NOT DISTINCT FROM :account AS rights_attested, "
+        "attached_at, rights_attested_at, published_at, withdrawn_at FROM build_schematics "
+        "WHERE uploaded_by_account_id = :account OR rights_attested_by_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "build_tags",
+        {"build_id": "id", "tag": "string", "value": "string?", "created_at": "timestamp"},
+        "SELECT a.build_id, t.display_name AS tag, "
+        "COALESCE(a.text_value, a.numeric_value::text, a.boolean_value::text) AS value, a.created_at "
+        "FROM build_tag_assignments a JOIN tag_definitions t ON t.id = a.tag_id "
+        "WHERE a.created_by_account_id = :account ORDER BY a.build_id, a.tag_id",
+    ),
+    Section(
+        "tags_created",
+        {
+            "id": "id",
+            "display_name": "string",
+            "description": "string?",
+            "moderation_status": "string",
+            "created_at": "timestamp",
+        },
+        "SELECT id, display_name, description, moderation_status, created_at FROM tag_definitions "
+        "WHERE created_by_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "build_version_reports",
+        {
+            "id": "id",
+            "build_id": "id",
+            "version_id": "id",
+            "outcome": "string",
+            "server_key": "string?",
+            "server_only": "boolean",
+            "status": "string",
+            "reported_at": "timestamp",
+            "settled_at": "timestamp?",
+        },
+        "SELECT id, build_id, version_id, outcome, server_key, server_only, status, reported_at, settled_at "
+        "FROM build_version_reports WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "build_lineage_confirmations",
+        {"build_id": "id", "revision": "integer", "confirmed_at": "timestamp"},
+        "SELECT build_id, revision, confirmed_at FROM build_lineage_confirmations "
+        "WHERE account_id = :account ORDER BY build_id, revision",
+    ),
+    Section(
+        "api_keys",
+        {
+            "key_id": "string",
+            "label": "string",
+            "scopes": "string[]",
+            "created_at": "timestamp",
+            "expires_at": "timestamp?",
+            "revoked_at": "timestamp?",
+            "last_used_at": "timestamp?",
+            "last_used_ip": "string?",
+        },
+        "SELECT key_id, label, scopes, created_at, expires_at, revoked_at, last_used_at, "
+        "host(last_used_ip) AS last_used_ip FROM api_keys WHERE owner_account_id = :account ORDER BY id",
+    ),
+    Section(
+        "minecraft_servers",
+        {
+            "id": "id",
+            "label": "string",
+            "public_profile_enabled": "boolean",
+            "public_display_name": "string?",
+            "public_address": "string?",
+            "public_description": "string?",
+            "public_website_url": "string?",
+            "sponsor_opt_in": "boolean",
+            "created_at": "timestamp",
+            "rotated_at": "timestamp?",
+            "revoked_at": "timestamp?",
+        },
+        "SELECT id, label, public_profile_enabled, public_display_name, public_address, public_description, "
+        "public_website_url, sponsor_opt_in, created_at, rotated_at, revoked_at FROM minecraft_paper_installations "
+        "WHERE owner_account_id = :account ORDER BY created_at, id",
     ),
     Section(
         "browser_sessions",

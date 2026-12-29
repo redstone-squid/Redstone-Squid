@@ -7,7 +7,7 @@ every foreign key to `accounts` one of the dispositions below, so a new table
 must choose one before it lands.
 
 [A second test](../tests/architecture/test_personal_data.py) covers people recorded by a Discord ID or username,
-and checks that the account download includes what we store. It lists the gaps still to settle.
+and checks that the account download includes what we store.
 
 ## Tombstone, not row deletion
 
@@ -59,4 +59,6 @@ the account. The archive has a 16 MiB limit.
 ## What remains elsewhere
 
 - Discord messages the bot indexed keep their authors.
+- Starboard reactions, and votes cast before the voter had an account, keep their Discord IDs.
+  The bot stores these for any Discord user, with or without an account.
 - Backups and logs expire on their own schedule.
