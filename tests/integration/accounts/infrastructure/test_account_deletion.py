@@ -18,6 +18,7 @@ from squid.core.builds.domain.credits import CreditKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import BuildCredit, OtherBuild
+from squid.core.settings.models import DiscordLocalePreference
 from squid.core.submissions.domain import DraftStatus, FinalizationJobStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.finalization import SubmissionFinalizationJob
@@ -61,6 +62,8 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
         )
 
     async with build_edit_session(sessions) as session:
+        session.add_all(DiscordLocalePreference(discord_id=id_, locale="zh-CN") for id_ in (1001, 9999))
+        await session.flush()
         await delete_account(session, account.id, CreditRetention.KEEP_NAME)
 
     async with sessions() as session:
@@ -68,6 +71,7 @@ async def test_deletion_keeps_credited_names_but_nothing_that_identifies_the_acc
         assert tombstone is not None
         assert tombstone.deleted_at is not None
         assert tombstone.privacy_notice_version is None
+        assert (await session.scalars(select(DiscordLocalePreference.discord_id))).all() == [9999]
         for model in (AccountIdentity, AccountProfile, WebSession):
             assert await session.scalar(select(model).where(model.account_id == account.id)) is None
         credits = (

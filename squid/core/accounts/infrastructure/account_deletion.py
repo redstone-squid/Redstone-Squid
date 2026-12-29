@@ -13,14 +13,15 @@ caller opens a build editing scope, because credit changes write build history,
 and owns commit or rollback.
 """
 
-from sqlalchemy import column, delete, select, table, text
+from sqlalchemy import BigInteger, column, delete, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.accounts.domain import CreditRetention
+from squid.core.accounts.domain import CreditRetention, IdentityProvider
 from squid.core.accounts.errors import AccountDeletionBlockedError, AccountNotFoundError
-from squid.core.accounts.models import Account
+from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.persistence.account_merge import AccountReference
+from squid.core.settings.models import DiscordLocalePreference
 from squid.core.submissions.infrastructure.account_deletion import (
     count_unsettled_submissions,
     erase_unsubmitted_drafts,
@@ -133,6 +134,11 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
     account.revision += 1
     await session.flush()
 
+    # Keyed by Discord ID, so it must go while the identities still say which ones are theirs.
+    discord_ids = select(AccountIdentity.subject.cast(BigInteger)).where(
+        AccountIdentity.account_id == account_id, AccountIdentity.provider == IdentityProvider.DISCORD
+    )
+    await session.execute(delete(DiscordLocalePreference).where(DiscordLocalePreference.discord_id.in_(discord_ids)))
     for reference in ERASED_REFERENCES:
         rows = table(reference.table_name, column(reference.column_name))
         await session.execute(delete(rows).where(rows.c[reference.column_name] == account_id))
