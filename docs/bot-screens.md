@@ -94,7 +94,7 @@ Ask before a destructive or moderation change with `Confirmation.ask`, and pass
 its `pending` question as the frame's `interrupt`. The question replaces the
 screen until it is answered. Give `requires` so confirming rechecks the
 permission. Put the consequence, such as "This cannot be undone", in `note`.
-The [starboard](../squid/bot/starboard/screen.py) shows both.
+The [starboard settings](../squid/bot/starboard/screen.py) show both.
 
 ## Replies to a press
 

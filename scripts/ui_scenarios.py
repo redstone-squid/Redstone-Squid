@@ -29,6 +29,7 @@ from squid_ui.ext.discord import Screen
 from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
 from tests.support.draft_editor import Intake, open_editor, setup
+from tests.support.starboard_screen import starboard_settings
 from tests.support.tag_library import tag_library
 
 
@@ -159,6 +160,11 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "Comparison failed": lambda: ImpactScreen(SampleRecords("failed").proposal),
     },
     "PollComposer": {"Member": poll_composer, "Network staff": lambda: poll_composer(allow_network=True)},
+    "StarboardScreen": {
+        "Staff": starboard_settings,
+        "Read only": lambda: starboard_settings(staff=False),
+        "No starboards": lambda: starboard_settings(empty=True),
+    },
     "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
     "review": {"Alice": reviewer_panel},

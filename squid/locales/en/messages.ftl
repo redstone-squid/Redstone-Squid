@@ -926,25 +926,11 @@ bot-starboard-render-no-text-content = *(no text content)*
 
 bot-starboard-render-original-message = Original message
 
-bot-starboard-screen-boards = Boards
-
-bot-starboard-screen-channel = Channel
-
-bot-starboard-screen-create = Create
-
 bot-starboard-screen-create-starboard = Create starboard
 
 bot-starboard-screen-delete = Delete
 
-bot-starboard-screen-delete-board = Delete board
-
 bot-starboard-screen-delete-starboard = Delete starboard
-
-bot-starboard-screen-direction = Direction
-
-bot-starboard-screen-down = Down
-
-bot-starboard-screen-edit-role-weight = Edit role weight
 
 bot-starboard-screen-emoji = Emoji
 
@@ -954,19 +940,9 @@ bot-starboard-screen-multiplier = Multiplier
 
 bot-starboard-screen-name = Name
 
-bot-starboard-screen-post-threshold = Post threshold
-
-bot-starboard-screen-removal-threshold = Removal threshold
-
 bot-starboard-screen-role-weights = Role weights
 
-bot-starboard-screen-settings = Settings
-
-bot-starboard-screen-starboard-configuration = Starboard configuration
-
 bot-starboard-screen-starboards = Starboards
-
-bot-starboard-screen-up = Up
 
 bot-submission-build-browse-approve = Approve
 
@@ -5435,31 +5411,97 @@ similar-empty = No similar builds yet.
 
 similar-title = Similar to #{ $build_id }
 
-starboard-add-emoji = Add or replace emoji
+starboard-add-emoji = Add emoji
+
+starboard-add-weight = Add role weight
+
+starboard-age-any = Any
+
+starboard-age-at-least = At least { $youngest }
+
+starboard-age-at-most = At most { $oldest }
+
+starboard-age-between = Between { $youngest } and { $oldest }
 
 starboard-channel-permissions-required = I need View Channel, Send Messages, and Read Message History there.
 
-starboard-create-heading = Highlight community favourites
+starboard-choose-destination = Where to post
 
-starboard-create-help = Create a starboard, then choose which reactions count and where highlighted messages appear.
+starboard-choose-sources = Only take messages from these channels
 
-starboard-delete-audit-retention = Deleting a starboard cannot be undone from this session.
+starboard-chosen-channels-help = Their threads count too. Messages from these channels are posted even if the channel is private.
 
-starboard-delete-confirmation = Delete **{ $board_name }** and stop mirroring new entries?
+starboard-colour = Colour
 
-starboard-destination-channel = Destination channel
+starboard-delete-confirmation = Delete **{ $board_name }** and stop posting new messages to it?
+
+starboard-delete-final = This cannot be undone. To stop it for a while, turn it off instead.
 
 starboard-destination-must-be-text = That destination is not a text channel in this server.
 
-starboard-emoji-editor-title = Add or remove starboard emoji
+starboard-each-post = Each post
+
+starboard-edit = Edit
+
+starboard-edit-emoji = Edit emoji
+
+starboard-edit-posts = Edit posts
+
+starboard-edit-rules = Edit rules
+
+starboard-edit-weight = Edit role weight
+
+starboard-emoji-adds = Adds to the score
+
+starboard-emoji-down = takes away from the score
+
+starboard-emoji-effect = What a reaction does
+
+starboard-emoji-help = One emoji, such as 🌟, or a custom one like <:name:id>.
+
+starboard-emoji-subtracts = Takes away from the score
+
+starboard-emoji-up = adds to the score
+
+starboard-emoji-worth = Points per reaction
+
+starboard-every-channel = Every channel
+
+starboard-every-channel-help = Messages from a private channel are only posted if everyone who can read the starboard can read that channel too.
 
 starboard-history-create = Create starboard
 
 starboard-history-edit = Edit starboard
 
+starboard-max-age = Stop counting votes after
+
+starboard-max-age-help = Like 7 days. Leave empty to always count votes.
+
+starboard-message-age = Message age
+
+starboard-min-age = Wait before votes count
+
+starboard-min-age-help = Like 10m or 2 hours. Leave empty to count votes right away.
+
 starboard-minimum-message-age = The minimum message age cannot exceed the maximum.
 
-starboard-none-configured = No starboards are configured.
+starboard-multiplier-help = 2 makes each of their reactions count twice.
+
+starboard-name-help = Tells your starboards apart.
+
+starboard-no-channels = None. The chosen channels were deleted.
+
+starboard-no-emojis = No emojis, so no message can reach this starboard.
+
+starboard-no-weights = Everyone's reaction counts the same.
+
+starboard-none-configured = No starboards yet. A starboard reposts messages that get enough reactions, so good ones are easy to find later.
+
+starboard-off = Off. Reactions are not counted and no new messages are posted.
+
+starboard-post-at = Post at
+
+starboard-post-at-help = Points a message needs. Most reactions add 1.
 
 starboard-post-reactions =
     { NUMBER($count) ->
@@ -5471,15 +5513,45 @@ starboard-post-reply = Replying to [a message]({ $reply_url })
 
 starboard-post-threshold-exceed = The post threshold must exceed the removal threshold.
 
-starboard-read-only = Read only
+starboard-posts-to = Posts to
 
-starboard-remove-emoji = Remove emoji
+starboard-reads-from = Takes messages from
 
-starboard-remove-weight = Remove weight
+starboard-remove = Remove
+
+starboard-remove-at = Remove at
+
+starboard-remove-at-help = A posted message is taken down at this many points or fewer.
+
+starboard-rename = Rename
+
+starboard-rename-title = Rename starboard
 
 starboard-role = Role
 
-starboard-role-multiplier-action = Set or remove role multiplier
+starboard-row =
+    { NUMBER($required, maximumSignificantDigits: 6) ->
+        [one] **{ $name }** · posts to { $channel } at { NUMBER($required, maximumSignificantDigits: 6) } point
+       *[other] **{ $name }** · posts to { $channel } at { NUMBER($required, maximumSignificantDigits: 6) } points
+    }
+
+starboard-row-off = off
+
+starboard-score =
+    { NUMBER($required, maximumSignificantDigits: 6) ->
+        [one] { NUMBER($required, maximumSignificantDigits: 6) } point
+       *[other] { NUMBER($required, maximumSignificantDigits: 6) } points
+    }
+
+starboard-score-emoji = Score emoji
+
+starboard-score-emoji-help = Shown next to the score.
+
+starboard-score-or-less =
+    { NUMBER($removed, maximumSignificantDigits: 6) ->
+        [one] { NUMBER($removed, maximumSignificantDigits: 6) } point or fewer
+       *[other] { NUMBER($removed, maximumSignificantDigits: 6) } points or fewer
+    }
 
 starboard-starboard-colour-valid = Starboard colour must be a valid RGB value.
 
@@ -5499,7 +5571,47 @@ starboard-starboard-name-empty = Starboard name cannot be empty.
 
 starboard-starboard-thresholds-finite = Starboard thresholds must be finite.
 
+starboard-switch-attachments = Shows images and files
+
+starboard-switch-bots = Messages from bots count
+
+starboard-switch-deletes = Goes away when the original is deleted
+
+starboard-switch-edits = Updates when the original is edited
+
+starboard-switch-image = Only messages with an image count
+
+starboard-switch-jump = Links to the original message
+
+starboard-switch-ping = Mentions the author
+
+starboard-switch-react-down = Starts with the emojis that take away from it
+
+starboard-switch-react-up = Starts with the emojis that add to the score
+
+starboard-switch-remove-invalid = Reactions that don't count are removed
+
+starboard-switch-reply = Links the message it replies to
+
+starboard-switch-self-vote = Authors can vote for their own messages
+
+starboard-tab-channels = Channels
+
+starboard-tab-posts = Posts
+
+starboard-tab-rules = Rules
+
+starboard-turn-off = Turn off
+
+starboard-turn-on = Turn on
+
 starboard-unknown-role = Deleted role
+
+starboard-use-every-channel = Use every channel
+
+starboard-votes = Votes
+
+starboard-weights-help = Someone with several of these roles uses the highest multiplier.
 
 submissions-application-forms-build-depth = Build depth
 
