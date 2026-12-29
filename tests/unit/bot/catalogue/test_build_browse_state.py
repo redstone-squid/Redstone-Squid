@@ -176,15 +176,15 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
     service.search.return_value = SearchPage(hits=(hit,), total=1, next=None, prev=None)
     async with stage(screen) as staged:
         serve_suggestions(staged, monkeypatch, ("search_fields", ()))
-        await staged.press("guided-search")
-        form = await staged.press("advanced", expect="form")
+        await staged.press("Edit search")
+        form = await staged.press("Type a query", expect="form")
         await form.submit({"query": "creator:9d10eb8e-3bd0-44d6-a207-a6a4dc564e58"})
         assert staged.is_visible(selector='Button[label="Creator is Alice"]')
         # Choosing a result opens the full build in one step.
-        await staged.select("search.open", [f"{hit.resource_kind}:{hit.source_id}"])
+        await staged.select(["Fastest door (Java)" if records else "Door · #7"])
 
         assert "Build #7" in staged.texts()
-        assert staged.is_visible("schematic-tools")
+        assert staged.is_visible("Schematic")
         report = staged.query('OverflowItem[label="Report"]').one().node
         assert isinstance(report, OverflowItem)
         assert report.custom_id is not None
@@ -194,13 +194,13 @@ async def test_search_opens_full_build_and_preserves_results(records: bool, monk
             BuildReportScreen, Mock(spec=Request, client=screen._client), **match.arguments
         )
         async with stage(opened) as feedback:
-            await feedback.press("incorrect-data", expect="form")
+            await feedback.press("Incorrect data", expect="form")
         assert staged.is_visible(selector='OverflowItem[custom_id="ui:/builds/7/versions"]')
-        assert not staged.is_visible("open-build")
+        assert not staged.is_visible("Open build")
         staged.assert_within_limits()
 
-        await staged.press("search.back")
-        assert staged.is_visible("search.open")
+        await staged.press("Back")
+        assert staged.is_visible(selector="Select")
         assert service.search.await_count == 1
 
 
@@ -221,17 +221,17 @@ async def test_records_open_holders_and_preserve_the_selected_record() -> None:
     async with stage(_screen(initial_id=None, records=records, initial_records=True)) as staged:
         staged.assert_within_limits()
         assert "## Records" in staged.texts()
-        await staged.press("all-criteria")
-        await staged.select("records.open", ["1"])
-        await staged.press("holder-7")
+        await staged.press("All criteria")
+        await staged.select(["Smallest 2x2 door"])
+        await staged.press("Open build #7")
         assert "Build #7" in staged.texts()
-        await staged.press("linked-build.back")
+        await staged.press("Back")
         assert "## Smallest 2x2 door" in staged.texts()
         assert staged.has_text("Lowest volume")
         assert staged.has_text("Builds sharing this record")
         assert not any("unresolved" in text or "no_candidate" in text for text in staged.texts())
-        assert staged.is_visible("holder-9")
-        await staged.press("catalogue-views.builds")
+        assert staged.is_visible("Open build #9")
+        await staged.press("Builds")
         assert "## Build catalogue" in staged.texts()
         staged.assert_within_limits()
 
@@ -243,8 +243,8 @@ async def test_guided_search_keeps_typed_text_across_tabs(monkeypatch: pytest.Mo
     async with stage(_screen(initial_id=None, search=service)) as staged:
         typed = "  door   KIND:door  "
         serve_suggestions(staged, monkeypatch, ("search_fields", ()))
-        await staged.press("guided-search")
-        form = await staged.press("advanced", expect="form")
+        await staged.press("Edit search")
+        form = await staged.press("Type a query", expect="form")
         await form.submit({"query": typed})
         builds = service.search.call_args.args[0]
         assert builds.mode is SearchMode.LEXICAL
@@ -254,7 +254,7 @@ async def test_guided_search_keeps_typed_text_across_tabs(monkeypatch: pytest.Mo
         assert builds.query == typed
         assert staged.has_text(typed)
 
-        await staged.press("catalogue-views.records")
+        await staged.press("Records")
         records = service.search.call_args.args[0]
         assert records.scope is SearchScope.RECORDS
         assert isinstance(records.parsed_query, RecordQuery)
@@ -262,9 +262,9 @@ async def test_guided_search_keeps_typed_text_across_tabs(monkeypatch: pytest.Mo
         assert records.query == typed
         assert staged.has_text("## Records")
 
-        await staged.press("catalogue-views.builds")
+        await staged.press("Builds")
         assert staged.has_text("## Search results")
-        form = await staged.press("advanced", expect="form")
+        form = await staged.press("Type a query", expect="form")
         query_input = next(item for item in form.modal.walk_children() if isinstance(item, discord.ui.TextInput))
         assert query_input.default == typed
         staged.assert_within_limits()
@@ -277,17 +277,17 @@ async def test_saved_filter_lists_what_the_website_lists_and_gives_the_search_ba
     listing = cast(AsyncMock, screen._client.current_application().build_queries).list_catalogue_rows
     async with stage(screen) as staged:
         staged.assert_within_limits()
-        await staged.select("saved-filters", [str(saved[0].id)])
+        await staged.select(["Filter 0"])
         assert listing.await_args is not None
         assert listing.await_args.kwargs["filters"] == chosen.criteria()
         assert listing.await_args.kwargs["sort"] is BuildListSort.SMALLEST_VOLUME
         assert listing.await_args.kwargs["statuses"] == {BuildStatus.APPROVED}
-        assert not staged.is_visible("guided-search")
-        await staged.select("saved-builds.open", ["7"])
+        assert not staged.is_visible("Edit search")
+        await staged.select(["#7 ?x? Door*"])
         assert "Build #7" in staged.texts()
-        await staged.press("saved-builds.back")
-        await staged.press("clear-saved-filter")
-        assert staged.is_visible("guided-search")
+        await staged.press("Back")
+        await staged.press("Clear filter")
+        assert staged.is_visible("Edit search")
         staged.assert_within_limits()
 
 
@@ -312,8 +312,8 @@ async def test_an_expired_search_reopens_at_the_same_page_and_build() -> None:
     parser = SearchQueryParser(DEFAULT_FIELD_REGISTRY, scope=SearchScope.BUILDS)
     await screen._run_search(CatalogueQuery.from_text(parser, "Door"), "-title")
     async with stage(screen) as staged:
-        await staged.press("search.next")
-        await staged.select("search.open", ["build:20"])
+        await staged.press("Next")
+        await staged.select(["Door 20 · #20"])
         root = screen._screen_flow.root
         assert root is not None
         await root.handle_timeout()
@@ -326,5 +326,5 @@ async def test_an_expired_search_reopens_at_the_same_page_and_build() -> None:
     assert reopened._position == position
     async with stage(reopened) as staged:
         assert "Build #7" in staged.texts()
-        await staged.press("search.back")
+        await staged.press("Back")
         assert staged.has_text("Door 20")

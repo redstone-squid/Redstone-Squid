@@ -8,7 +8,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot, Owner, live
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.primitives import Button, Heading, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness, press_label
 
 
 class Panel(Component[ComponentsV2Target]):
@@ -91,7 +91,7 @@ class TestSnapshot:
         await message_root.send(lambda presentation: _none())
         assert message_root.snapshot().address is None
 
-        await message_root.dispatch("inc", interaction_harness(message_id=42))
+        await press_label(message_root, "+1", interaction_harness(message_id=42))
         address = message_root.snapshot().address
 
         assert address is not None

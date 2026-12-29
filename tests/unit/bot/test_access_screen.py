@@ -161,11 +161,11 @@ async def test_revoked_grant_cannot_confirm_review() -> None:
         actor=admin_actor,
     )
     async with stage(screen) as staged:
-        form = await staged.press("custom-pattern", expect="form")
+        form = await staged.press("Advanced permission pattern", expect="form")
         await form.submit({"operation": "allow", "pattern": "squid.perm.node.view"})
         assert "## Review access change" in staged.texts()
         assert staged.has_text("Alex")
         granted = False
-        await staged.press("review.confirm")
+        await staged.press("Allow action")
         assert not staged.has_text("Review access change")
     assert not edits.commands

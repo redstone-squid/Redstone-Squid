@@ -196,23 +196,17 @@ async def test_inbox_items_can_be_marked_read_and_unread_without_typing_ids() ->
 async def test_mounted_inbox_updates_summary_without_undo() -> None:
     harness = make_screen()
     async with stage(harness.screen) as staged:
-        tab_key = staged.control("notification-tabs.inbox").key
-        (inbox_menu,) = (
-            key for key in staged.root.snapshot().handler_keys if key.endswith(".inbox") and key != tab_key
-        )
-        await staged.select(inbox_menu, ["3"])
-        await staged.press("mark_selected_read")
+        await staged.select(["Approved: Build #9"])
+        await staged.press("Mark selected read")
         assert harness.screen.inbox.unread_count == 0
         assert harness.screen.inbox.selected_inbox_ids == ("3",)
         assert harness.screen.subscriptions.selected_ids == ()
 
-        handler_keys = staged.root.snapshot().handler_keys
-        assert not any(key.endswith(("edit-undo", "edit-redo")) for key in handler_keys)
-        assert not any(key.endswith(".follow-creator") for key in handler_keys)
-        assert not any(key.endswith(".web") for key in handler_keys)
-        await staged.press("notification-tabs.following")
-        assert staged.is_visible("follow-creator")
-        await staged.press("notification-tabs.delivery")
-        assert staged.is_visible("web")
-        await staged.press("notification-tabs.inbox")
+        for name in ("Undo", "Redo", "Follow creator", "Web inbox: Off"):
+            assert not staged.is_visible(name)
+        await staged.press("Following")
+        assert staged.is_visible("Follow creator")
+        await staged.press("Delivery")
+        assert staged.is_visible("Web inbox: Off")
+        await staged.press("Inbox")
         assert harness.screen.inbox.selected_inbox_ids == ("3",)

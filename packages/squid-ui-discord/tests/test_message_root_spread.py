@@ -23,7 +23,7 @@ from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import interaction_harness, message_harness, payload_texts
+from squid_ui.ext.discord.testing import interaction_harness, message_harness, payload_texts, press_label
 from squid_ui.presentation_state import RegionLayoutUpdate
 
 # A paragraph costs one component and a button row two, so a message holds four paragraphs.
@@ -117,7 +117,7 @@ async def test_a_press_edits_only_the_message_it_changed_and_answers_through_it(
     old_continuation = root._presenter.publication.continuations[0].view
     interaction = press_from(delivery, 1)
 
-    await root.dispatch("inc", interaction)
+    await press_label(root, "+1", interaction)
 
     # The press's own response edited its message; the first message was left alone.
     assert len(interaction.response.edit_message.records) == 1
@@ -171,7 +171,7 @@ async def test_a_partial_write_keeps_the_last_confirmed_view_of_the_missed_messa
     assert continuation.generation != primary.generation
     assert payload_texts(interaction.response.edit_message.records[0].kwargs["view"]) == ["count: 7"]
 
-    await root.dispatch("inc", press_from(delivery, 1), generation=continuation.generation)
+    await press_label(root, "+1", press_from(delivery, 1), generation=continuation.generation)
     assert panel.count == 8
     assert root._presenter.publication.messages[0].needs_repair
 
@@ -208,7 +208,7 @@ async def test_an_interrupted_spread_can_repair_a_message_already_written(
     assert delivery.texts(0) == ["Updated", "Note 0"]
 
     press = press_from(delivery, 0)
-    await root.dispatch("rename", press, generation=primary.generation)
+    await press_label(root, "Rename", press, generation=primary.generation)
 
     assert panel.title == "Updated"
     assert root.plan is not adopted

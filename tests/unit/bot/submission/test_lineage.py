@@ -52,11 +52,11 @@ async def test_lineage_keeps_the_source_and_confirmation_above_variations() -> N
     related = tuple(PublicBuildSummary.from_build(door(key)) for key in (1, 3, 4, 5, 6, 7))
     screen = LineageScreen(build, related, confirmed=False, may_confirm=True)
     async with stage(screen) as ui:
-        assert ui.is_visible("confirm")
+        assert ui.is_visible("Confirm source as creator")
         assert ui.has_text("Replaced the top row")
         ui.assert_within_limits()
     async with stage(VariationScreen(build)) as ui:
-        assert ui.is_visible("describe")
+        assert ui.is_visible("Describe your changes")
         ui.assert_within_limits()
 
 

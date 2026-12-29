@@ -29,24 +29,24 @@ async def test_detail_steps_cross_windows_and_return_to_the_containing_overview(
         pagination=ui.pages.auto(size=2),
     )
     async with stage(browser) as staged:
-        await staged.select("browser.open", ["b"])
+        await staged.select(["b"])
         assert "Detail b" in staged.texts()
-        await staged.press("browser.item-next")
+        await staged.press("Next")
         assert "Detail c" in staged.texts()
-        await staged.press("browser.item-previous")
+        await staged.press("Previous")
         assert "Detail b" in staged.texts()
-        await staged.press("browser.back")
+        await staged.press("Back")
         assert staged.has_text("a")
 
 
 async def test_back_reveals_the_focused_item_without_overriding_later_layout_page_turns() -> None:
     browser = _long_entries()
     async with stage(browser) as staged:
-        await staged.select("browser.open", ["0"])
+        await staged.select(["0"])
         for _ in range(7):
-            await staged.press("browser.item-next")
+            await staged.press("Next")
         assert "Detail 7" in staged.texts()
-        await staged.press("browser.back")
+        await staged.press("Back")
         assert staged.has_text("Entry 7:")
         before = browser.session.displayed.part
         assert before > 0
@@ -74,12 +74,12 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
         source, identity=str, label=str, detail=lambda item: f"Detail {item}", pagination=ui.pages.auto(size=1)
     )
     async with stage(browser) as staged:
-        await staged.select("browser.open", ["a"])
+        await staged.select(["a"])
         with anyio.fail_after(3):
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(staged.press, "browser.item-next")
+                tasks.start_soon(staged.press, "Next")
                 await source.started.wait()
-                tasks.start_soon(staged.press, "browser.back")
+                tasks.start_soon(staged.press, "Back")
                 await anyio.wait_all_tasks_blocked()
                 assert browser.session.focus is None
                 source.release.set()
@@ -91,9 +91,9 @@ async def test_back_during_a_boundary_fetch_does_not_reopen_the_fetched_detail()
 async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     browser = _long_entries()
     async with stage(browser) as staged:
-        await staged.select("browser.open", ["0"])
+        await staged.select(["0"])
         for _ in range(7):
-            await staged.press("browser.item-next")
+            await staged.press("Next")
         previous = dict(staged.root.presentation.cursors)
         with monkeypatch.context() as patch:
 
@@ -102,7 +102,7 @@ async def test_failed_back_delivery_keeps_the_reveal_pending_for_retry(monkeypat
 
             patch.setattr(_MessageReconciliation, "update", failed_delivery)
             with pytest.raises(RuntimeError, match="delivery failed"):
-                await staged.press("browser.back")
+                await staged.press("Back")
         assert staged.root.presentation.cursors == previous
         assert browser.session.snapshot is not None and browser.session.snapshot.anchor == "7"
         assert "Detail 7" in staged.texts()

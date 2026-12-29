@@ -199,7 +199,10 @@ The adapter preserves rows, containers, section accessories, modal labels, selec
 options, and gallery items. Attributes such as `custom_id` and `disabled` keep their
 Discord meanings; custom IDs are not decoded into semantic keys.
 
-Inside `async with testing.stage(...) as staged`, `staged.query('Button')` inspects
+Inside `async with testing.stage(...) as staged`, use a screen the way a reader does:
+`await staged.press("Save")` presses the button with that label and
+`await staged.select(["Alice"])` picks from the menu that offers it. Both fail if several
+controls match. `staged.query('Button')` inspects
 currently delivered native views, including continuation messages. It does not render
 pending component changes. Pass `view=candidate_view` explicitly to inspect a candidate.
 For scoped queries or ordering comparisons, capture `testing.index_tree(view)` or

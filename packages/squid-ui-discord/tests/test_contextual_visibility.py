@@ -7,7 +7,7 @@ import pytest
 
 import squid_ui as ui
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
-from squid_ui.ext.discord.testing import delivered_to, message_harness
+from squid_ui.ext.discord.testing import delivered_to, message_harness, press_label
 from squid_ui.selectors import query, select
 
 
@@ -118,11 +118,11 @@ async def test_generated_handlers_capture_the_final_selected_view() -> None:
     first_button = query(root.runtime.queries, select(ui.semantic.Action).label("Remember 1"))
     captured = first_button.capture()
     assert captured.count() == 1
-    await root.dispatch("controls.remember", testing.interaction_harness())
+    await press_label(root, "Remember 1", testing.interaction_harness())
     assert remembered == [1]
     root.presentation.request_cursor("results", ui.planning.PagePosition(page=1))
     await root.refresh()
-    await root.dispatch("controls.remember", testing.interaction_harness())
+    await press_label(root, "Remember 2", testing.interaction_harness())
     assert remembered == [1, 2]
     assert not first_button.exists()
     assert captured.count() == 1

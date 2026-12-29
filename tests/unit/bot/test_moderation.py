@@ -44,9 +44,9 @@ async def test_moderator_can_reverse_the_merge_direction_or_cancel_without_writi
     screen = MergePreview(DuplicatePair(_door(5), _door(9)))
     async with sd.testing.stage(screen, user_id=42) as ui:
         assert ui.has_text("Keep #5")
-        await ui.press("swap")
+        await ui.press("Swap builds")
         assert ui.has_text("Withdraw #5")
-        await ui.press("cancel")
+        await ui.press("Cancel")
         assert ui.has_text("Merge cancelled.")
 
 
@@ -67,7 +67,7 @@ async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> Non
         assert ui.has_text("No source, link or schematic")
         assert ui.has_text("42 blocks reported, 64 from dimensions")
         assert ui.has_text("Swift 4")
-        await ui.press("duplicate-pages.next")
+        await ui.press("Next")
         assert ui.has_text("Swift 7")
         assert ui.has_text("No usable opening formula · Unknown volume")
         moderation.inbox.assert_awaited_once_with(Queue.DUPLICATE, 4)

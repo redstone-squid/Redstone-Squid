@@ -13,7 +13,7 @@ from squid_ui.ext.discord import CloseReason, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, query
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, press_label, query
 from squid_ui.interactions import ActionMiddleware, ActionProceed, ActionRequest
 from squid_ui.routing import RouteRef
 
@@ -69,7 +69,7 @@ async def test_result_uses_parent_transaction_after_child_unlock_and_preserves_m
     child_panel = Panel(finish)
     child = MessageRoot(child_panel, access=Everyone())
     await child.send(delivered_to(message_harness(message_id=200)))
-    await child.dispatch("complete", interaction_harness(message_id=200))
+    await press_label(child, "Complete", interaction_harness(message_id=200))
     assert observed == [True]
     assert parent_panel.value == 2
     assert parent._presenter.publication.first.handle is parent_handle

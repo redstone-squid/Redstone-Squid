@@ -9,6 +9,7 @@ import squid_ui.ext.discord as sd
 from squid_ui.ext.discord import Config, Deferral, ErrorPolicy, MessageRootDefaults, Request, Screen
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.ext.discord.testing import press_label
 
 
 class FailingPanel(Screen):
@@ -52,7 +53,7 @@ async def test_component_failure_rolls_back_then_renders_and_observes(defer: Def
         errors=ErrorPolicy(render=render, observe=observe),
     )
     async with sd.testing.stage(panel, owner=owner, config=config) as staged:
-        interaction = await staged.press("fail")
+        interaction = await staged.press("Fail")
         assert panel.count == 0
         assert len(seen) == 1
         request, error, delivery, source = seen[0]
@@ -80,7 +81,7 @@ async def test_error_observer_runs_when_notice_delivery_fails() -> None:
         interaction = sd.testing.InteractionHarness(client=staged.interaction.client)
         interaction.response.send_message.error = sd.testing.http_error(403)
         with pytest.raises(Exception, match="403"):
-            await staged.root.dispatch("fail", interaction.source)
+            await press_label(staged.root, "Fail", interaction.source)
         assert len(seen) == 1
         assert str(seen[0][0]) == "failed change"
         assert seen[0][1] is None
@@ -121,7 +122,7 @@ async def test_error_notice_stays_private_after_a_public_response() -> None:
 
     config = Config(errors=ErrorPolicy(render=lambda _req, _error: ui.paragraph("Failed")))
     async with sd.testing.stage(AnswerThenFail(), config=config) as staged:
-        interaction = await staged.press("fail")
+        interaction = await staged.press("Fail")
         assert interaction.response.send_message.await_args.kwargs["ephemeral"] is False
         assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
 

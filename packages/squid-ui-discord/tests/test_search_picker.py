@@ -12,7 +12,14 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord.testing import commit_render, interaction_harness, iter_component_payloads, query, stage
+from squid_ui.ext.discord.testing import (
+    commit_render,
+    interaction_harness,
+    iter_component_payloads,
+    press_label,
+    query,
+    stage,
+)
 from squid_ui.selectors import select as select_node
 from squid_ui.testing import submit
 
@@ -61,7 +68,7 @@ async def test_lookup_searches_picks_resolved_items_and_removes_them() -> None:
     assert commits == [(Entry("a", "Alpha"),)]
 
     commit_render(message_root)
-    await message_root.dispatch("lookup.remove.a", interaction_harness())
+    await press_label(message_root, "Remove", interaction_harness())
     assert lookup.picked == ()
     assert commits[-1] == ()
 
@@ -95,7 +102,7 @@ async def test_lookup_picks_several_results_in_one_callback() -> None:
     assert commits == [items[:2]]
 
     commit_render(message_root)
-    await message_root.dispatch("lookup.next", interaction_harness())
+    await press_label(message_root, "Next", interaction_harness())
     commit_render(message_root)
     await message_root.dispatch("lookup.results", interaction_harness(), ["c"])
     assert commits == [items[:2], items]
@@ -105,12 +112,12 @@ async def test_lookup_pages_with_the_query_source_and_renders_no_results() -> No
     commits: list[tuple[Entry, ...]] = []
     lookup = _lookup((Entry("a", "Alpha"), Entry("b", "Beta"), Entry("c", "Gamma")), commits)
     async with stage(lookup) as staged:
-        await (await staged.press("lookup.search", expect="form")).submit({"query": "a"})
-        await staged.press("lookup.next")
+        await (await staged.press("Search", expect="form")).submit({"query": "a"})
+        await staged.press("Next")
         assert lookup.session is not None and lookup.session.snapshot is not None
         assert lookup.session.snapshot.loaded.batch.items == (Entry("c", "Gamma"),)
         # Paged results put Search in the navigation row rather than a row of its own.
-        search, previous = staged.control("lookup.search"), staged.control("lookup.previous")
+        search, previous = staged.control("Search"), staged.control("Previous")
         rows = [row for row in iter_component_payloads(staged._view().to_components()) if row.get("type") == 1]
         assert any(
             {search.custom_id, previous.custom_id} <= {child.get("custom_id") for child in row["components"]}

@@ -3,19 +3,25 @@
 from dataclasses import dataclass
 from typing import override
 
+import discord
 import pytest
 
 import squid_ui as ui
 import squid_ui.ext.html
 import squid_ui_widgets as widgets
 from squid_ui import testing as engine
-from squid_ui.ext.discord.testing import commit_render, stage
+from squid_ui.ext.discord.testing import StagedUI, commit_render, stage
+from squid_ui.selectors import select
 
 
 @dataclass(frozen=True, slots=True)
 class Entry:
     key: str
     label: str
+
+
+def _menu(staged: StagedUI) -> discord.ui.Select:
+    return staged.query(select(discord.ui.Select)).one().node
 
 
 async def test_custom_layout_can_leave_the_detail_without_returning_to_the_list() -> None:
@@ -92,7 +98,7 @@ async def test_live_rows_built_on_every_read_still_open() -> None:
             return self.keys.render(lambda _: self.browser)
 
     async with stage(Library()) as staged:
-        await staged.select("browser.open", ["b"])
+        await staged.select(["b"])
         assert staged.has_text("Opened b")
 
 
@@ -107,25 +113,25 @@ async def test_search_picker_accumulates_selections_across_menu_windows() -> Non
         lambda _query: source, identity=str, label=str, maximum=40, on_pick=picked, pagination=ui.pages.auto(size=60)
     )
     async with stage(picker) as staged:
-        form = await staged.press("lookup.search", expect="form")
+        form = await staged.press("Search", expect="form")
         await form.submit({"query": "entries"})
-        assert staged.control("lookup.results").payload["max_values"] == 25
-        await staged.select("lookup.results", ["0", "24"])
+        assert _menu(staged).max_values == 25
+        await staged.select(["0", "24"])
         await staged.press(selector='Button[label="Next"]')
         await staged.press(selector='Button[label="Next"]')
-        assert staged.control("lookup.results").payload["max_values"] == 10
-        await staged.select("lookup.results", ["59"])
+        assert _menu(staged).max_values == 10
+        await staged.select(["59"])
         assert picks == [("0", "24"), ("0", "24", "59")]
-        await staged.press("lookup.next")
-        assert staged.control("lookup.results").payload["options"][0]["value"] == "60"
-        await staged.press("lookup.previous")
-        assert staged.control("lookup.results").payload["options"][0]["value"] == "50"
+        await staged.press("Next")
+        assert _menu(staged).options[0].value == "60"
+        await staged.press("Previous")
+        assert _menu(staged).options[0].value == "50"
         assert picker.session is not None
         picker.session.reveal("26")
         commit_render(staged.root)
-        assert staged.control("lookup.results").payload["options"][0]["value"] == "25"
-        await staged.press("lookup.previous")
-        assert staged.control("lookup.results").payload["options"][0]["value"] == "0"
+        assert _menu(staged).options[0].value == "25"
+        await staged.press("Previous")
+        assert _menu(staged).options[0].value == "0"
 
 
 async def test_grid_and_picker_share_ordered_picks_and_swap_without_a_partial_commit() -> None:
@@ -172,28 +178,30 @@ async def test_every_picked_result_can_be_removed_after_a_full_menu_submission(m
         pagination=ui.pages.auto(size=60),
     )
     async with stage(picker) as staged:
-        form = await staged.press("lookup.search", expect="form")
+        form = await staged.press("Search", expect="form")
         await form.submit({"query": "entries"})
-        await staged.select("lookup.results", entries[:25])
+        await staged.select(entries[:25])
         assert picker.picked == entries[:25]
         if maximum == 25:
             assert "lookup.results" not in staged.root.snapshot().handler_keys
         else:
-            assert staged.control("lookup.results").payload["max_values"] == maximum - 25
+            assert _menu(staged).max_values == maximum - 25
 
         seen: set[str] = set()
         while True:
-            keys = staged.root.snapshot().handler_keys
-            window = {key.removeprefix("lookup.remove.") for key in keys if key.startswith("lookup.remove.")}
+            controls = {control.key or "": control for control in staged.controls()}
+            window = {key.removeprefix("lookup.remove.") for key in controls if key.startswith("lookup.remove.")}
             assert window - seen
             seen.update(window)
             if "24" in window:
                 break
-            await staged.press(next(key for key in keys if key.startswith("__cursor_next.") and "lookup.picked" in key))
+            await staged.press(
+                next(controls[key] for key in controls if "__cursor_next." in key and "lookup.picked" in key)
+            )
         assert seen == set(entries[:25])
-        await staged.press("lookup.remove.24")
+        await staged.press(controls["lookup.remove.24"])
         assert picker.picked == entries[:24]
-        assert staged.control("lookup.results").payload["max_values"] == maximum - 24
+        assert _menu(staged).max_values == maximum - 24
 
 
 @pytest.mark.parametrize("event_last", [False, True])
@@ -218,9 +226,9 @@ async def test_last_reveal_wins_across_event_and_navigator(event_last: bool) -> 
     )
     async with stage(browser) as staged:
         for _ in range(2):
-            await staged.press("reveal")
+            await staged.press("Reveal")
             assert browser.session.displayed.part == (0 if event_last else 1)
             assert not staged.root.presentation.pending_reveals
             await staged.root.refresh()
             assert browser.session.displayed.part == (0 if event_last else 1)
-            await staged.press("browser.next" if event_last else "browser.previous")
+            await staged.press("Next" if event_last else "Previous")

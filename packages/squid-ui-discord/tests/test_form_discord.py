@@ -15,7 +15,7 @@ from squid_ui.ext.discord.modal import (
     build_form_modal,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label, query
 from squid_ui.interactions.forms import FormText
 from squid_ui.selectors import select as select_node
 
@@ -130,7 +130,7 @@ def _text_input(modal: discord.ui.Modal) -> discord.ui.TextInput:
 
 async def _open_form(panel: DurationPanel, message_root: MessageRoot) -> discord.ui.Modal:
     interaction = interaction_harness()
-    await message_root.dispatch("duration", interaction)
+    await press_label(message_root, "Duration", interaction)
     modal = interaction.response.send_modal.await_args.args[0]
     assert isinstance(modal, discord.ui.Modal)
     return modal

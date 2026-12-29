@@ -78,7 +78,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     cog.publisher.create_and_publish.assert_not_awaited()
 
     async with sd.testing.stage(screen) as staged:
-        await staged.press("post")
+        await staged.press("Post poll")
         assert isinstance(screen.outcome, Completed)
     from_preview = cog.publisher.create_and_publish.call_args
     assert from_preview.kwargs["description"] == "Pick on looks\nnot speed"
@@ -119,7 +119,7 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
     screen = await invoke(cog, request, question="Ready?", choices="Red")
     assert isinstance(screen, PollComposer)
     async with sd.testing.stage(screen) as staged:
-        form = await staged.press("edit", expect="form")
+        form = await staged.press("Edit", expect="form")
         await form.submit(
             {
                 "question": "Ready?",
@@ -129,10 +129,10 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
             }
         )
         assert screen.problem is None
-        weights = await staged.press("weights", expect="form")
+        weights = await staged.press("Role weights", expect="form")
         await weights.submit({"role": discord.Object(6, type=discord.Role), "multiplier": "2"})
         assert staged.has_text("<@&5> 3x, <@&6> 2x")
-        await staged.press("post")
+        await staged.press("Post poll")
         assert isinstance(screen.outcome, Completed)
     published = cog.publisher.create_and_publish.call_args.kwargs
     assert [option.label for option in published["menu"].options] == ["Red", "Blue"]
@@ -149,7 +149,7 @@ async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[An
     cog.bot.application.permissions.check.return_value = SimpleNamespace(allowed=False)
 
     async with sd.testing.stage(screen) as staged:
-        await staged.press("post")
+        await staged.press("Post poll")
         assert screen.outcome is None
         assert screen.problem is not None
     cog.publisher.create_and_publish.assert_not_awaited()

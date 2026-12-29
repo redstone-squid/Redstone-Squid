@@ -20,7 +20,7 @@ from squid.core.suggestions.application import SuggestionSource as RegisteredSou
 from squid.core.suggestions.domain import SourceKind
 from squid_ui.ext.discord import PressEvent
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import StagedForm, StagedUI, iter_component_payloads, stage
+from squid_ui.ext.discord.testing import StagedUI, iter_component_payloads, stage
 from tests.support.discord import serve
 from tests.unit.suggestions.test_services import RecordingProvider
 
@@ -53,7 +53,7 @@ async def test_edit_boolean_group_preserves_other_clauses() -> None:
         form = await ui.press(selector='Button[label="Width is 3"]', expect="form")
         await form.submit({"value": "6"})
         assert screen.search.query.text == "(width:6 OR width:4) AND height:5"
-        form = await ui.press("advanced", expect="form")
+        form = await ui.press("Type a query", expect="form")
         await form.submit({"query": ""})
         assert screen.search.query.text == ""
         assert not screen.search.filters
@@ -83,19 +83,12 @@ def serve_suggestions(
     serve(staged._client, SimpleNamespace(suggestions=service))
 
 
-async def _results(ui: StagedUI, picker: str) -> str:
+async def _loaded(ui: StagedUI, *options: str) -> tuple[str, ...]:
+    """Wait for a menu to offer these options."""
     with anyio.fail_after(2):
-        while not ui.is_visible(f"{picker}.results"):
+        while not any(set(options) <= set(control.options.values()) for control in ui.controls()):
             await anyio.sleep(0.01)
-    return f"{picker}.results"
-
-
-async def _choose(ui: StagedUI, picker: str, *values: str) -> None:
-    await ui.select(await _results(ui, picker), values)
-
-
-async def _choose_typed(ui: StagedUI, picker: str, *values: str) -> StagedForm:
-    return await ui.select(await _results(ui, picker), values, expect="form")
+    return options
 
 
 async def test_one_typed_field_opens_its_form_and_cancelling_a_batch_discards_it(
@@ -105,20 +98,19 @@ async def test_one_typed_field_opens_its_form_and_cancelling_a_batch_discards_it
     async with stage(_Host(screen)) as ui:
         fields = (Candidate.create("width", "Width"), Candidate.create("height", "Height"))
         serve_suggestions(ui, monkeypatch, ("search_fields", fields))
-        await ui.press("start")
-        await _results(ui, "filter-lookup")
+        await ui.press("Start")
+        options = await _loaded(ui, "Width", "Height")
         assert ui.has_text("• Height")
-        await _choose(ui, "filter-lookup", "width", "height")
-        form = await ui.press("width.value", expect="form")
+        await ui.select(options)
+        form = await ui.press("Set Width filter", expect="form")
         await form.submit({"value": "3..5"})
-        assert ui.control("change-field").payload["label"] == "Cancel adding filters"
-        await ui.press("change-field")
+        await ui.press("Cancel adding filters")
 
         assert screen.search.query.text == "width:3 OR width:4"
-        form = await _choose_typed(ui, "filter-lookup", "height")
+        form = await ui.select(await _loaded(ui, "Height"), expect="form")
         await form.submit({"value": "<=7"})
         assert screen.search.query.text == "(width:3 OR width:4) AND height<=7"
-        assert ui.is_visible("filter-lookup.results")
+        assert ui.is_visible("Choose fields to filter by")
 
 
 async def test_filter_edit_and_remove_share_one_action_row() -> None:
@@ -139,9 +131,9 @@ async def test_choose_multiple_tags_then_require_both(monkeypatch: pytest.Monkey
             ("search_fields", (Candidate.create("tag", "Tag"),)),
             ("approved_showcase_tags", (Candidate.create("slim", "Slim"), Candidate.create("seamless", "Seamless"))),
         )
-        await ui.press("start")
-        await _choose(ui, "filter-lookup", "tag")
-        await _choose(ui, "value-lookup", "slim", "seamless")
+        await ui.press("Start")
+        await ui.select(await _loaded(ui, "Tag"))
+        await ui.select(await _loaded(ui, "Slim", "Seamless"))
         assert screen.search.query.text == 'width<=5 AND (tag:"slim" OR tag:"seamless")'
         await ui.press(selector='Button[label="Match all of these values"]')
         assert screen.search.query.text == 'width<=5 AND tag:"slim" AND tag:"seamless"'

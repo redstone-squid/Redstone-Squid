@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from typing import Any, Literal, Unpack, cast, overload
+from typing import Any, Literal, Self, Unpack, cast, overload
 
 import discord
 from discord.ext import commands
@@ -14,6 +14,7 @@ from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.delivery import DeliveryResult
 from squid_ui.ext.discord.entities import entity_ref
 from squid_ui.ext.discord.facade import Scope
+from squid_ui.ext.discord.messages.root import AnyMessageRoot
 from squid_ui.ext.discord.messages.wiring import _accepts_input, _EntityValues, control_id
 from squid_ui.ext.discord.native_items import ColorPicker, OverflowItem
 from squid_ui.ext.discord.queries import index_tree, query
@@ -27,19 +28,83 @@ from squid_ui.planning.explain import Explanation
 from squid_ui.runtime.definition import Component
 from squid_ui.selectors import Match, Query, Selector, TreeIndex, select
 
+_BUTTONS = {discord.ComponentType.button.value, OverflowItem.COMPONENT_TYPE}
+_ENTITY_MENUS = {5, 6, 7, 8}
+_MENUS = {3} | _ENTITY_MENUS
+
 
 @dataclass(frozen=True, slots=True)
 class StagedControl:
-    """One currently rendered control selected by its semantic key."""
+    """One button or menu in a delivered message."""
 
-    key: str
-    custom_id: str
     payload: Mapping[str, Any]
+    key: str | None
+    """Its semantic key, or None when the root does not handle it, as with a link or a route."""
+    generation: int | None = None
+    message_id: int | None = None
+
+    @classmethod
+    def all_of(cls, root: AnyMessageRoot, message_id: int | None = None) -> list[Self]:
+        """Every button and menu that `root` shows, over all its messages, in reading order.
+
+        `message_id` is the root's first message. The later ones know their own.
+        """
+        publication = root._presenter.publication
+        views = [
+            (publication.view, root.generation, message_id),
+            *((live.view, live.generation, live.message_id) for live in publication.continuations if live.sent),
+        ]
+        found: list[Self] = []
+        for view, live_generation, message in views:
+            if view is None:
+                continue
+            # A rebasing control's id carries no generation, and neither does a press on it.
+            handled = {
+                control_id(root.id, generation, key): (key, generation)
+                for key in root.snapshot().handler_keys
+                for generation in (live_generation, None)
+            }
+            for payload in iter_component_payloads(view.to_components()):
+                if payload.get("type") in _BUTTONS | _MENUS:
+                    key, generation = handled.get(payload.get("custom_id", ""), (None, None))
+                    found.append(cls(payload, key, generation, message))
+        return found
+
+    @classmethod
+    def named(cls, name: str, controls: Sequence[Self]) -> Self:
+        """The one control that a reader would call `name`."""
+        matches = [control for control in controls if control.name == name]
+        if len(matches) == 1:
+            return matches[0]
+        if matches:
+            message = f"{len(matches)} controls are called {name!r}; tell them apart with a selector"
+        else:
+            message = f"no control is called {name!r}; on screen: {', '.join(repr(c.name) for c in controls) or 'none'}"
+        raise LookupError(message)
+
+    @property
+    def custom_id(self) -> str | None:
+        return cast(str | None, self.payload.get("custom_id"))
+
+    @property
+    def name(self) -> str | None:
+        """What a reader would call it: its label, a menu's placeholder, or else its emoji."""
+        emoji = cast(Mapping[str, Any], self.payload.get("emoji") or {})
+        return cast(str | None, self.payload.get("label") or self.payload.get("placeholder") or emoji.get("name"))
 
     @property
     def label(self) -> str | None:
         """The rendered label, when this control has one."""
         return cast(str | None, self.payload.get("label"))
+
+    @property
+    def enabled(self) -> bool:
+        return not self.payload.get("disabled", False)
+
+    @property
+    def options(self) -> Mapping[str, str]:
+        """The label of each option that a menu shows, by its key."""
+        return {option["value"]: option["label"] for option in self.payload.get("options", ())}
 
 
 class StagedForm:
@@ -135,8 +200,8 @@ def _sequence(value: object) -> Sequence[object]:
 class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
     """A facade-presented component; the stage context ends its root.
 
-    Control lookups and actions accept a full semantic key or a unique
-    dot-delimited suffix.
+    A string names a control the way a reader would: by its label, a menu's placeholder, or
+    its emoji when it has no text. An action raises if several controls match.
     """
 
     def __init__(
@@ -238,68 +303,58 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
         return any(text in content for content in self.texts())
 
     def is_visible(
-        self, key: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
+        self, name: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
     ) -> bool:
         """Check whether a match is present in any delivered message, even if disabled."""
-        return self._matches(key, selector, enabled_only=False)
+        return self._matches(name, selector, enabled_only=False)
 
     def is_enabled(
-        self, key: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
+        self, name: str | StagedControl | None = None, *, selector: Selector[Any] | str | None = None
     ) -> bool:
         """Check whether any matching control is visible and enabled."""
-        return self._matches(key, selector, enabled_only=True)
+        return self._matches(name, selector, enabled_only=True)
 
     def _matches(
-        self, key: str | StagedControl | None, selector: Selector[Any] | str | None, *, enabled_only: bool
+        self, name: str | StagedControl | None, selector: Selector[Any] | str | None, *, enabled_only: bool
     ) -> bool:
-        if key is not None and selector is None:
-            located = self._find(key)
-            return located is not None and (not enabled_only or not located[0].payload.get("disabled", False))
-        if selector is not None and key is None:
+        if name is not None and selector is None:
+            return any(
+                (control.custom_id == name.custom_id if isinstance(name, StagedControl) else control.name == name)
+                and (control.enabled or not enabled_only)
+                for control in self.controls()
+            )
+        if selector is not None and name is None:
             matches = self.query(selector)
             if not enabled_only:
                 return matches.exists()
             return any(getattr(match.node, "disabled", None) is False for match in matches.all())
-        message = "expected exactly one of key or selector"
+        message = "expected exactly one of name or selector"
         raise TypeError(message)
 
-    def control(self, key: str) -> StagedControl:
-        """Select one currently rendered control by stable semantic key."""
-        return self._located(key)[0]
+    def controls(self) -> list[StagedControl]:
+        """Every button and menu on screen, in reading order."""
+        return StagedControl.all_of(self.root, self.delivery.message_id)
 
-    def _located(self, target: str | StagedControl) -> tuple[StagedControl, int | None, int | None]:
-        """A control with the generation and message id a press on it would carry."""
-        located = self._find(target)
-        if located is not None:
-            return located
-        if isinstance(target, StagedControl):
-            message = f"captured control {target.key!r} is not present in the delivered views"
-            raise KeyError(message)
-        available = ", ".join(self.root.snapshot().handler_keys)
-        message = f"no rendered control {target!r}; available semantic keys: {available}"
-        raise KeyError(message)
+    def control(self, name: str) -> StagedControl:
+        """Capture the one control on screen with this name."""
+        return StagedControl.named(name, self.controls())
 
-    def _find(self, target: str | StagedControl) -> tuple[StagedControl, int | None, int | None] | None:
-        keys = self.root.snapshot().handler_keys
-        key = target.key if isinstance(target, StagedControl) else target
-        if isinstance(target, str) and key not in keys:
-            matches = [candidate for candidate in keys if candidate.endswith(f".{key}")]
-            if len(matches) > 1:
-                message = f"ambiguous control {key!r}; matching semantic keys: {', '.join(matches)}"
-                raise KeyError(message)
-            if matches:
-                key = matches[0]
-        for view, live_generation, message_id in self._views():
-            # A rebasing control's id carries no generation, and neither does a press on it.
-            for generation in (live_generation, None):
-                expected = control_id(self.root.id, generation, key)
-                if isinstance(target, StagedControl) and expected != target.custom_id:
-                    continue
-                payloads = iter_component_payloads(view.to_components())
-                payload = next((candidate for candidate in payloads if candidate.get("custom_id") == expected), None)
-                if payload is not None:
-                    return StagedControl(key, expected, payload), generation, message_id
-        return None
+    def _live(self, target: str | StagedControl) -> tuple[StagedControl, str]:
+        """A control that is on screen and enabled, with the key that handles it."""
+        if isinstance(target, str):
+            control = self.control(target)
+        else:
+            control = next((item for item in self.controls() if item.custom_id == target.custom_id), None)
+            if control is None:
+                message = f"the captured control {target.name!r} is no longer on screen"
+                raise LookupError(message)
+        if control.key is None:
+            message = f"control {control.name!r} has no staged action"
+            raise ValueError(message)
+        if not control.enabled:
+            message = f"control {control.name!r} is disabled"
+            raise ValueError(message)
+        return control, control.key
 
     def _press_source(self, message_id: int | None, user_id: int | None) -> InteractionHarness:
         actor = self._user_id if user_id is None else user_id
@@ -310,32 +365,22 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             ephemeral=bool(self.delivery.ephemeral),
         )
 
-    def _selected_button(self, selector: Selector[Any] | str) -> tuple[str, int | None, int | None]:
+    def _selected_button(self, selector: Selector[Any] | str) -> StagedControl:
         button = self.query(selector).one().node
         if not isinstance(button, discord.ui.Button | OverflowItem):
             message = f"selector {selector!r} did not match a button"
             raise TypeError(message)
-        if button.disabled:
-            message = f"selected button {button.label!r} is disabled"
-            raise ValueError(message)
-        for view, live_generation, message_id in self._views():
-            if view is button.view:
-                for key in self.root.snapshot().handler_keys:
-                    for generation in (live_generation, None):
-                        if control_id(self.root.id, generation, key) == button.custom_id:
-                            return key, generation, message_id
-        message = f"selected button {button.label!r} has no staged action"
-        raise ValueError(message)
+        return next(control for control in self.controls() if control.custom_id == button.custom_id)
 
     @overload
-    async def press(self, key: str | StagedControl, *, user_id: int | None = None) -> InteractionHarness: ...
+    async def press(self, name: str | StagedControl, *, user_id: int | None = None) -> InteractionHarness: ...
 
     @overload
     async def press(self, *, selector: Selector[Any] | str, user_id: int | None = None) -> InteractionHarness: ...
 
     @overload
     async def press(
-        self, key: str | StagedControl, *, expect: Literal["form"], user_id: int | None = None
+        self, name: str | StagedControl, *, expect: Literal["form"], user_id: int | None = None
     ) -> StagedForm: ...
 
     @overload
@@ -345,40 +390,35 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
 
     async def press(
         self,
-        key: str | StagedControl | None = None,
+        name: str | StagedControl | None = None,
         *,
         selector: Selector[Any] | str | None = None,
         user_id: int | None = None,
         expect: Literal["form"] | None = None,
     ) -> InteractionHarness | StagedForm:
-        """Press by semantic key, captured control, or selector matching one delivered button.
+        """Press the button with this label, a captured control, or the one button matching a selector.
 
         A captured control must still have its original rendered ID.
         Pass expect="form" to require exactly one modal and return it for submission.
         """
-        if key is not None and selector is None:
-            control, generation, message_id = self._located(key)
-            if control.payload.get("type") not in (discord.ComponentType.button.value, OverflowItem.COMPONENT_TYPE):
-                message = f"control {control.key!r} is not a button"
-                raise TypeError(message)
-            if control.payload.get("disabled"):
-                message = f"control {control.key!r} is disabled"
-                raise ValueError(message)
-            key = control.key
-        elif selector is not None and key is None:
-            key, generation, message_id = self._selected_button(selector)
-        else:
-            message = "Specify exactly one of key or selector"
+        if (name is None) == (selector is None):
+            message = "Specify exactly one of name or selector"
             raise TypeError(message)
-        interaction = self._press_source(message_id, user_id)
-        await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=generation)
+        target = self._selected_button(selector) if selector is not None else name
+        assert target is not None
+        control, key = self._live(target)
+        if control.payload["type"] not in _BUTTONS:
+            message = f"control {control.name!r} is not a button"
+            raise TypeError(message)
+        interaction = self._press_source(control.message_id, user_id)
+        await self.root.dispatch(key, cast(discord.Interaction, interaction.source), generation=control.generation)
         self.assert_within_limits()
-        return interaction if expect is None else self._opened_form(key, interaction)
+        return interaction if expect is None else self._opened_form(control, interaction)
 
-    def _opened_form(self, key: str, interaction: InteractionHarness) -> StagedForm:
+    def _opened_form(self, control: StagedControl, interaction: InteractionHarness) -> StagedForm:
         records = interaction.modals
         if len(records) != 1 or not records[0].args or not isinstance(records[0].args[0], discord.ui.Modal):
-            message = f"control {key!r} did not open exactly one modal"
+            message = f"control {control.name!r} did not open exactly one modal"
             raise AssertionError(message)
         return StagedForm(
             records[0].args[0],
@@ -389,63 +429,87 @@ class StagedUI[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]]:
             check=self.assert_within_limits,
         )
 
+    def _menu(self, options: Sequence[object]) -> StagedControl:
+        """The one menu that offers these options."""
+        menus = [control for control in self.controls() if control.payload["type"] in _MENUS]
+        if options:
+            entities = isinstance(options[0], EntityRef)
+            menus = [
+                menu
+                for menu in menus
+                if (
+                    menu.payload["type"] in _ENTITY_MENUS
+                    if entities
+                    else set(menu.options.values()).issuperset(options)
+                )
+            ]
+        if len(menus) != 1:
+            message = f"{len(menus) or 'no'} menus offer {list(options)!r}; name one with menu="
+            raise LookupError(message)
+        return menus[0]
+
     @overload
     async def select(
-        self, key: str | StagedControl, values: Sequence[str] | Sequence[EntityRef], *, user_id: int | None = None
+        self,
+        options: Sequence[str] | Sequence[EntityRef],
+        *,
+        menu: str | StagedControl | None = None,
+        user_id: int | None = None,
     ) -> InteractionHarness: ...
 
     @overload
     async def select(
         self,
-        key: str | StagedControl,
-        values: Sequence[str] | Sequence[EntityRef],
+        options: Sequence[str] | Sequence[EntityRef],
         *,
+        menu: str | StagedControl | None = None,
         expect: Literal["form"],
         user_id: int | None = None,
     ) -> StagedForm: ...
 
     async def select(
         self,
-        key: str | StagedControl,
-        values: Sequence[str] | Sequence[EntityRef],
+        options: Sequence[str] | Sequence[EntityRef],
         *,
+        menu: str | StagedControl | None = None,
         user_id: int | None = None,
         expect: Literal["form"] | None = None,
     ) -> InteractionHarness | StagedForm:
-        """Submit option keys or native entity references through the delivered control.
+        """Choose options by their labels, or native entities by reference, and submit the menu.
 
-        Entity references use integer Discord IDs. Staging supplies no resolved guild objects.
+        Name the menu when several offer the same options. Entity references use integer
+        Discord IDs. Staging supplies no resolved guild objects.
         Pass expect="form" to require exactly one modal and return it for submission.
         """
-        control, generation, message_id = self._located(key)
+        control, key = self._live(menu if menu is not None else self._menu(options))
         selection: list[str] | _EntityValues
-        match control.payload.get("type"):
+        match control.payload["type"]:
             case 3:
-                if isinstance(values, str) or not all(isinstance(value, str) for value in values):
-                    message = f"control {control.key!r} requires a sequence of option keys"
+                if isinstance(options, str) or not all(isinstance(option, str) for option in options):
+                    message = f"menu {control.name!r} requires a sequence of option labels"
                     raise TypeError(message)
-                selection = list(cast(Sequence[str], values))
+                labels = list(control.options.values())
+                if any(labels.count(option) != 1 for option in cast(Sequence[str], options)):
+                    message = f"menu {control.name!r} must offer each of {options!r} once; it has {labels}"
+                    raise ValueError(message)
+                selection = [list(control.options)[labels.index(option)] for option in cast(Sequence[str], options)]
             case 5 | 6 | 7 | 8:
-                if not all(isinstance(value, EntityRef) for value in values):
-                    message = f"control {control.key!r} requires EntityRef values"
+                if not all(isinstance(option, EntityRef) for option in options):
+                    message = f"menu {control.name!r} requires EntityRef values"
                     raise TypeError(message)
-                selection = _EntityValues(tuple(cast(Sequence[EntityRef], values)), ())
+                selection = _EntityValues(tuple(cast(Sequence[EntityRef], options)), ())
             case _:
-                message = f"control {control.key!r} is not a select"
+                message = f"control {control.name!r} is not a menu"
                 raise TypeError(message)
-        live = self.root._presenter.publication.control(control.key)
-        if control.payload.get("disabled") or not _accepts_input(live, selection):
-            message = f"control {control.key!r} does not accept this selection"
+        if not _accepts_input(self.root._presenter.publication.control(key), selection):
+            message = f"menu {control.name!r} does not accept this selection"
             raise ValueError(message)
-        interaction = self._press_source(message_id, user_id)
+        interaction = self._press_source(control.message_id, user_id)
         await self.root.dispatch(
-            control.key,
-            cast(discord.Interaction, interaction.source),
-            selection,
-            generation=generation,
+            key, cast(discord.Interaction, interaction.source), selection, generation=control.generation
         )
         self.assert_within_limits()
-        return interaction if expect is None else self._opened_form(control.key, interaction)
+        return interaction if expect is None else self._opened_form(control, interaction)
 
     def assert_within_limits(self) -> None:
         """Check the current view against the supported serialization size limits."""
@@ -487,6 +551,15 @@ def _owner_config(owner: object, configured: Config | None) -> Config:
     return Config()
 
 
+async def press_label(
+    root: AnyMessageRoot, name: str, interaction: discord.Interaction, *, generation: int | None = None
+) -> None:
+    """Press the one button with this label, for tests that build their own interaction or send their own root."""
+    control = StagedControl.named(name, StagedControl.all_of(root))
+    assert control.key is not None, f"control {name!r} has no action"
+    await root.dispatch(control.key, interaction, generation=generation)
+
+
 @asynccontextmanager
 async def stage[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
     content: ComponentT,
@@ -499,7 +572,7 @@ async def stage[ComponentT: Component[ComponentsV2Target, Request[Any, Any]]](
     """Present a component in an isolated UI runtime for the context's lifetime.
 
     For example, ``async with stage(screen) as ui`` lets a test call
-    ``await ui.press("save")`` and inspect ``ui.texts()``. Exit closes the runtime and
+    ``await ui.press("Save")`` and inspect ``ui.texts()``. Exit closes the runtime and
     its message roots, even if an assertion fails.
     """
     client = commands.Bot(command_prefix="!", intents=discord.Intents.none())

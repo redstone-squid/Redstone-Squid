@@ -23,16 +23,15 @@ class _Screen(ui.Component):
 
 async def test_each_tab_keeps_its_drill_down_behind_one_back() -> None:
     async with stage(_Screen()) as staged:
-        await staged.select("rows.open", ["b"])
+        await staged.select(["b"])
         assert staged.has_text("Opened b")
-        assert staged.is_visible("back")
-        assert not staged.is_visible("rows.back")
+        assert staged.control("Back")
 
-        await staged.press("tabs.other")
-        assert not staged.is_visible("back")
-        await staged.press("tabs.list")
+        await staged.press("Other")
+        assert not staged.is_visible("Back")
+        await staged.press("List")
         assert staged.has_text("Opened b")
 
-        await staged.press("back")
+        await staged.press("Back")
         assert not staged.has_text("Opened b")
-        assert not staged.is_visible("back")
+        assert not staged.is_visible("Back")

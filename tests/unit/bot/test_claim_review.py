@@ -6,6 +6,7 @@ from typing import override
 from unittest.mock import AsyncMock
 from uuid import UUID
 
+import discord
 import pytest
 from whenever import Instant
 
@@ -23,6 +24,7 @@ from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.domain.catalogue import ACCOUNT_CLAIM_APPROVE, ACCOUNT_CLAIM_REJECT
 from squid_ui.ext.discord import ActionEvent
 from squid_ui.ext.discord.testing import stage
+from squid_ui.selectors import select
 from squid_ui.testing import render_tree, texts
 from tests.support.acting import ActorBound
 from tests.support.catalogue import catalogue_name
@@ -124,9 +126,9 @@ async def test_the_queue_pages_claims_and_decisions_remove_them() -> None:
         assert staged.has_text("Claim #5 —")
         assert not staged.has_text("Claim #6 —")
         assert "<@555>" in " ".join(staged.texts())
-        await staged.select("claims.open", ["2"])
-        assert staged.is_enabled("approve")
-        interaction = await staged.press("reject")
+        await staged.select(["Claim #2 — Notch"])
+        assert staged.is_enabled("Approve")
+        interaction = await staged.press("Reject")
         assert harness.accounts.decisions == [("reject", 2, AUTHOR_ID, False)]
         notice = interaction.response.send_message.await_args.kwargs["view"].to_components()
         assert "Closed <@555>'s claim on **Notch** without crediting it." in str(notice)
@@ -139,28 +141,28 @@ async def test_selecting_a_page_of_credits_keeps_other_pages_selected() -> None:
     claim.selected_credits = {str(UUID(int=i)): {"build_id": i, "account_id": None} for i in range(1, 27)}
     harness = make_component((claim,))
     async with stage(harness.component) as staged:
-        await staged.select("claims.open", ["7"])
-        assert len(staged.control("selected-credits").payload["options"]) == 25
-        await staged.select("selected-credits", [str(UUID(int=1))])
+        await staged.select(["Claim #7 — Notch"])
+        assert len(staged.query(select(discord.ui.Select)).one().node.options) == 25
+        await staged.select(["Build #1"])
         await staged.press(selector='Button[label="Next"]')
-        assert staged.control("selected-credits").payload["options"][0]["default"]
-        await staged.select("selected-credits", [])
-        assert staged.is_enabled("approve")
-        await staged.press("approve")
+        assert staged.query(select(discord.ui.Select)).one().node.options[0].default
+        await staged.select([])
+        assert staged.is_enabled("Approve")
+        await staged.press("Approve")
     assert harness.accounts.decisions == [("approve", 7, AUTHOR_ID, False)]
 
 
 async def test_a_held_name_asks_before_reassigning_its_credits() -> None:
     harness = make_component((make_claim(7),), conflict=True)
     async with stage(harness.component) as staged:
-        await staged.select("claims.open", ["7"])
-        await staged.press("approve")
+        await staged.select(["Claim #7 — Notch"])
+        await staged.press("Approve")
     question = harness.confirmation.pending
     assert question is not None
     assert "Builder" in " ".join(texts(render_tree(question)))
 
     async with stage(question) as staged:
-        await staged.press("confirm.confirm")
+        await staged.press("Reassign credits")
 
     assert harness.accounts.decisions == [("approve", 7, AUTHOR_ID, False), ("approve", 7, AUTHOR_ID, True)]
     assert harness.confirmation.pending is None

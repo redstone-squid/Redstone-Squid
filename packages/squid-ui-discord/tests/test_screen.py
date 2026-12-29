@@ -12,7 +12,7 @@ import squid_ui.ext.discord as sd
 from squid_i18n import tr
 from squid_ui.ext.discord import Owner, Presented, Rejected, ResponseSpec, Scope, Screen, SessionSpec
 from squid_ui.ext.discord.sessions import AdmissionSpec, Reject
-from squid_ui.ext.discord.testing import ContextHarness, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import ContextHarness, interaction_harness, message_harness, press_label
 
 
 class FakeClient:
@@ -151,7 +151,7 @@ async def test_outsider_press_is_answered_with_their_own_message_or_refused(answ
 
         outsider = interaction_harness(user_id=9)
         outsider.client = client
-        await outcome.root.dispatch("go", outsider)
+        await press_label(outcome.root, "Go", outsider)
 
         assert presses == [sd.OutsiderPress("go")]
         assert outsider.response.send_message.await_args.kwargs["ephemeral"] is True

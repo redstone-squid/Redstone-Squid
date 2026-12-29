@@ -44,9 +44,9 @@ async def test_bookmark_can_be_undone_in_place() -> None:
     screen = SaveBuildScreen(app, 1, 42, bookmarked=False)
     with patch.object(save_build, "acting", AsyncMock(return_value=app)):
         async with stage(screen) as ui:
-            await ui.press("bookmark")
+            await ui.press("Bookmark")
             favourites.save.assert_awaited_once_with(42)
-            await ui.press("bookmark")
+            await ui.press("Remove bookmark")
             favourites.remove.assert_awaited_once_with(42)
             ui.assert_within_limits()
 
@@ -62,7 +62,7 @@ async def test_discovery_and_saved_searches_fit_alongside_builds() -> None:
     app = bot_application(favourites=favourites, collections=AsyncMock(spec=CollectionService))
     screen = LibraryScreen(app, 1, None, tuple((i, f"width:{i}") for i in range(1, 7)))
     async with stage(screen) as ui:
-        assert ui.is_visible("build-4")
+        assert ui.is_visible("Open build #4")
         assert ui.is_visible(selector='Button[custom_id="ui:/saved-search/1"]')
         ui.assert_within_limits()
 
@@ -95,13 +95,13 @@ async def test_an_opened_collection_shows_every_entry_and_returns_through_one_ba
     collections.get.return_value = detail
     screen = LibraryScreen(bot_application(favourites=favourites, collections=collections), 1, None, ())
     async with stage(screen) as ui:
-        await ui.press("library-tabs.collections")
-        await ui.select("collections.open", [str(summary.id)])
+        await ui.press("Collections")
+        await ui.select(["Fast doors"])
         for text in ("Try this first", "Smallest 2x2 Door", "Hipster", "No longer available"):
             assert ui.has_text(text)
         # The record's holder is also saved on its own, and each keeps its button.
-        assert ui.is_visible("record-5-build-3")
+        assert sum(control.name == "Open build #3" for control in ui.controls()) == 2
         ui.assert_within_limits()
-        await ui.press("back")
-        assert ui.is_visible("collections.open")
-        assert not ui.is_visible("back")
+        await ui.press("Back")
+        assert ui.is_visible(selector="Select")
+        assert not ui.is_visible("Back")

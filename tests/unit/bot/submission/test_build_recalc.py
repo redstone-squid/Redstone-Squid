@@ -309,7 +309,7 @@ async def test_proposal_review_can_read_the_end_of_a_long_diff() -> None:
         for _ in range(10):
             if ui.has_text("last change"):
                 break
-            await ui.press(next(key for key in ui.root.snapshot().handler_keys if "__cursor_next." in key))
+            await ui.press("Next")
             shown.extend(ui.texts())
         assert ui.has_text("last change")
         assert sum(text.count("x") for text in shown) >= 6500

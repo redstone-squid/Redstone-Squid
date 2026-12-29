@@ -44,7 +44,7 @@ from squid_ui.ext.discord.testing.payloads import (
     payload_problems,
     payload_texts,
 )
-from squid_ui.ext.discord.testing.staging import StagedControl, StagedForm, StagedUI, stage
+from squid_ui.ext.discord.testing.staging import StagedControl, StagedForm, StagedUI, press_label, stage
 
 __all__ = [
     "AsyncCallRecorder",
@@ -76,6 +76,7 @@ __all__ = [
     "payload_labels",
     "payload_problems",
     "payload_texts",
+    "press_label",
     "query",
     "stage",
     "stale_http_error",

@@ -54,6 +54,7 @@ from squid_ui.ext.discord.testing import (
     delivered_to,
     interaction_harness,
     message_harness,
+    press_label,
 )
 from squid_ui.interactions import ActionMiddleware, ActionMode, ActionProceed, ActionRequest
 from squid_ui.interactions.forms import FormSpec, TextField
@@ -114,7 +115,7 @@ class TestEphemeralRenewal:
         generation = message_root.generation
         interaction = interaction_harness(message_id=99)
 
-        await message_root.dispatch("__squid_continue_session", interaction, generation=generation)
+        await press_label(message_root, "Continue Session", interaction, generation=generation)
 
         payload = str(interaction.response.edit_message.await_args.kwargs["view"].to_components())
         assert "count: 7" in payload
@@ -127,7 +128,7 @@ class TestEphemeralRenewal:
         original = message_root.handle
         interaction = interaction_harness(user_id=2)
 
-        await message_root.dispatch("__squid_continue_session", interaction, generation=message_root.generation)
+        await press_label(message_root, "Continue Session", interaction, generation=message_root.generation)
 
         interaction.response.send_message.assert_awaited_once()
         assert message_root.handle is original
@@ -208,7 +209,7 @@ class TestRenderAndWire:
         commit_render(message_root)
         interaction = interaction_harness()
 
-        await message_root.dispatch("inc", interaction)
+        await press_label(message_root, "+1", interaction)
 
         assert component.count == 1
         edited_view = interaction.response.edit_message.await_args.kwargs["view"]
@@ -269,7 +270,7 @@ class TestRenderAndWire:
         interaction = interaction_harness()
 
         async def dispatch() -> None:
-            await message_root.dispatch("slow", interaction)
+            await press_label(message_root, "slow", interaction)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(dispatch)
@@ -289,7 +290,7 @@ class TestAccessPolicy:
         now = 10.0
         interaction = interaction_harness(user_id=99)
 
-        await message_root.dispatch("inc", interaction)
+        await press_label(message_root, "+1", interaction)
 
         assert component.count == 0
         assert message_root.snapshot().idle == 10
@@ -347,7 +348,7 @@ class TestActionPolicy:
         commit_render(message_root)
         interaction = interaction_harness()
 
-        await message_root.dispatch("inc", interaction, generation=stale_generation)
+        await press_label(message_root, "+1", interaction, generation=stale_generation)
 
         assert component.count == 0
         interaction.response.defer.assert_awaited_once()
@@ -376,7 +377,7 @@ class TestActionPolicy:
         component.current = True
         commit_render(message_root)
 
-        await message_root.dispatch("run", interaction_harness(), generation=stale_generation)
+        await press_label(message_root, "run", interaction_harness(), generation=stale_generation)
 
         assert calls == ["new"]
 
@@ -414,7 +415,7 @@ class TestActionPolicy:
         message_root = MessageRoot(component, access=Everyone(), timeout=None, on_error=hook)
         commit_render(message_root)
 
-        await message_root.dispatch("read", interaction_harness())
+        await press_label(message_root, "read", interaction_harness())
 
         assert component.count == 0
         assert hook.await_args is not None
@@ -432,7 +433,7 @@ class TestActionMiddleware:
         commit_render(message_root)
         interaction = interaction_harness()
 
-        await message_root.dispatch("inc", interaction)
+        await press_label(message_root, "+1", interaction)
 
         assert component.count == 0
         interaction.response.defer.assert_awaited_once_with()
@@ -459,7 +460,7 @@ class TestErrors:
         message_root = MessageRoot(component, access=Everyone(), timeout=None, on_error=hook)
         commit_render(message_root)
 
-        await message_root.dispatch("x", interaction_harness())
+        await press_label(message_root, "x", interaction_harness())
 
         assert component.count == 0
         assert component.entries == ()
@@ -516,7 +517,7 @@ class TestDeliveryAtomicity:
         panel = Panel(mounted)
         message_root = MessageRoot(panel, access=Everyone(), timeout=None)
         commit_render(message_root)
-        await message_root.dispatch("__cursor_next.entries", interaction_harness())
+        await press_label(message_root, "Next", interaction_harness())
         assert message_root.presentation.cursor("entries").position.page == 1
 
         live_generation = message_root.generation
@@ -582,10 +583,10 @@ class TestDeliveryAtomicity:
         second.response.edit_message.callback = edit
 
         async def dispatch_first() -> None:
-            await message_root.dispatch("a", first)
+            await press_label(message_root, "a:0", first)
 
         async def dispatch_second() -> None:
-            await message_root.dispatch("b", second)
+            await press_label(message_root, "b:0", second)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(dispatch_first)
@@ -710,7 +711,7 @@ class TestEditHandles:
             else discord.InteractionResponded(interaction)
         )
 
-        await message_root.dispatch("inc", interaction)
+        await press_label(message_root, "+1", interaction)
 
         interaction.response.edit_message.assert_awaited_once()
         interaction.followup.edit_message.assert_awaited_once_with(
@@ -727,7 +728,7 @@ class TestEditHandles:
         assert message_root.handle is not None and not message_root.handle.permanent
 
         interaction = interaction_harness()
-        await message_root.dispatch("inc", interaction)
+        await press_label(message_root, "+1", interaction)
         assert message_root.handle is not None
         assert message_root.handle.expires_at == interaction.expires_at
 
@@ -1059,7 +1060,7 @@ class TestGuards:
         generation = message_root.generation
         interaction = interaction_harness()
 
-        await message_root.dispatch("go", interaction)
+        await press_label(message_root, "Go", interaction)
 
         assert panel.count == 0
         assert message_root.generation == generation
@@ -1081,11 +1082,11 @@ class TestGuards:
         commit_render(message_root)
 
         opened = interaction_harness()
-        await message_root.dispatch("rename", opened)
+        await press_label(message_root, "Rename", opened)
         assert opened.response.send_modal.await_count == 1
 
         refused = interaction_harness()
-        await message_root.dispatch("rename", refused)
+        await press_label(message_root, "Rename", refused)
         assert refused.response.send_modal.await_count == 0
 
         # The submission completes a press already admitted, so `once` does not eat it.
@@ -1103,7 +1104,7 @@ class TestBusyFeedback:
         """Dispatch a press whose handler is held open until the interim has painted."""
 
         async def press() -> None:
-            await message_root.dispatch("go", interaction)
+            await press_label(message_root, "Go", interaction)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(press)

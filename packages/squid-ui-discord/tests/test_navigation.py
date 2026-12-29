@@ -7,7 +7,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.navigation import StackNavigator
 from squid_ui.ext.discord.primitives import Heading, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.runtime import ComponentRuntime
 from squid_ui.selectors import index_tree, query, select
 
@@ -34,7 +34,7 @@ async def test_push_pop_and_controls_render_last():
     pushed = interaction.response.edit_message.await_args.kwargs["view"]
     assert "## child" in testing.payload_texts(pushed)
 
-    await message_root.dispatch("__nav_back", interaction_harness())
+    await press_label(message_root, "Back", interaction_harness())
     assert navigator.current.name == "root"  # pyright: ignore[reportAttributeAccessIssue]  # pyrefly: ignore
 
 
@@ -46,7 +46,7 @@ async def test_home_appears_only_when_deep():
     view = commit_render(message_root)
     assert "Home" in testing.payload_labels(view)
 
-    await message_root.dispatch("__nav_home", interaction_harness())
+    await press_label(message_root, "Home", interaction_harness())
     assert navigator.depth == 1
 
 
@@ -78,7 +78,7 @@ async def test_close_finishes_the_root():
     message_root = MessageRoot(navigator, access=Everyone(), timeout=None)
     commit_render(message_root)
 
-    await message_root.dispatch("__nav_close", interaction_harness())
+    await press_label(message_root, "Close", interaction_harness())
 
     assert message_root.finished
 

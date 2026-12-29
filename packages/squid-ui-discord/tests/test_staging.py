@@ -47,7 +47,7 @@ class Editor(Screen[None, object]):
         self.name = cast(str, event.values["name"])
 
 
-async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
+async def test_stage_drives_facade_dispatch_and_forms_by_what_is_on_screen() -> None:
     owner = object()
     screen = Editor()
 
@@ -56,15 +56,15 @@ async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
         assert staged.session is not None
         assert staged.root.access == Owner(7)
         assert staged.texts() == ["Old: 0"]
-        assert staged.control("editor.add").label == "Add"
+        assert staged.control("Add").label == "Add"
 
-        denied = await staged.press("editor.add", user_id=8)
+        denied = await staged.press("Add", user_id=8)
         assert denied.response.send_message.await_count == 1
         assert screen.count == 0
 
-        await staged.press("add")
-        await staged.select("filter", ["redstone"])
-        form = await staged.press("rename", expect="form")
+        await staged.press("Add")
+        await staged.select(["Redstone"])
+        form = await staged.press("Rename", expect="form")
         form.assert_within_limits()
         await form.submit({"name": "New name"})
 
@@ -77,10 +77,10 @@ async def test_stage_drives_facade_dispatch_and_forms_by_semantic_key() -> None:
 async def test_press_requires_a_modal_only_when_expected() -> None:
     async with sd.testing.stage(Editor()) as staged:
         with pytest.raises(AssertionError, match="did not open exactly one modal"):
-            await staged.press("add", expect="form")
+            await staged.press("Add", expect="form")
         form = await staged.press(selector='Button[label="Rename"]', expect="form")
         await form.submit({"name": "First"})
-        form = await staged.press(staged.control("rename"), expect="form")
+        form = await staged.press(staged.control("Rename"), expect="form")
         await form.submit({"name": "Second"})
         assert staged.texts() == ["Second: 1"]
 
@@ -121,31 +121,23 @@ async def test_invoke_uses_the_real_slash_and_prefix_wrappers() -> None:
     prefix.send.assert_awaited_once()
 
 
-async def test_control_lookup_prefers_full_keys_and_requires_unique_suffixes() -> None:
-    class Parent(Editor):
+async def test_a_name_must_match_exactly_one_control() -> None:
+    class Rows(Editor):
         @override
         def render(self) -> ui.LayoutNode:
             return ui.actions(
-                ui.action("Add directly", self.add, key="add"),
-                ui.action("Add to first", self.add, key="first.editor.add"),
-                ui.action("Add to second", self.add, key="second.editor.add"),
+                *(ui.action(label, self.add, key=str(i)) for i, label in enumerate(("Add", "Remove", "Remove"))),
                 key="actions",
                 overflow="menu",
             )
 
-    async with sd.testing.stage(Editor()) as staged:
-        assert staged.control("add").key == "editor.add"
-        assert staged.control("editor.add").key == "editor.add"
-        with pytest.raises(KeyError, match="no rendered control 'missing'"):
-            staged.control("missing")
-        with pytest.raises(KeyError, match=r"no rendered control 'ditor\.add'"):
-            staged.control("ditor.add")
-
-    async with sd.testing.stage(Parent()) as staged:
-        assert staged.control("add").key == "add"
-        with pytest.raises(KeyError, match=r"ambiguous control .*first\.editor\.add, second\.editor\.add"):
-            staged.control("editor.add")
-        assert staged.control("second.editor.add").label == "Add to second"
+    async with sd.testing.stage(Rows()) as staged:
+        assert staged.control("Add").key == "0"
+        assert staged.is_visible("Remove")
+        with pytest.raises(LookupError, match="2 controls are called 'Remove'"):
+            await staged.press("Remove")
+        with pytest.raises(LookupError, match="no control is called 'Missing'; on screen: 'Add', 'Remove', 'Remove'"):
+            staged.control("Missing")
 
 
 async def test_visibility_tracks_delivered_controls_and_text_displays() -> None:
@@ -169,14 +161,14 @@ async def test_visibility_tracks_delivered_controls_and_text_displays() -> None:
         assert not staged.is_visible("missing")
         assert not staged.is_enabled("missing")
         assert not staged.is_enabled(selector='Button[label="Missing"]')
-        add = staged.control("add")
+        add = staged.control("Add")
         assert staged.is_enabled(add)
         assert staged.is_enabled(selector='Button[label="Add"]')
         await staged.press(add)
         assert not staged.is_visible(add)
         assert not staged.is_enabled(add)
-        assert staged.is_visible("add")
-        assert not staged.is_enabled("add")
+        assert staged.is_visible("Add")
+        assert not staged.is_enabled("Add")
         assert staged.is_visible(selector='Button[label="Add"]')
         assert not staged.is_enabled(selector='Button[label="Add"]')
 
@@ -194,12 +186,12 @@ async def test_long_semantic_keys_survive_native_id_shortening() -> None:
 
     parent = Parent()
     async with sd.testing.stage(parent) as staged:
-        control = staged.control("editor.add")
+        control = staged.control("Add")
         assert control.key == f"{namespace}.editor.add"
-        assert len(control.custom_id) <= 100
+        assert control.custom_id is not None and len(control.custom_id) <= 100
         await staged.press(control)
-        assert staged.control("editor.add").custom_id != control.custom_id
-        with pytest.raises(KeyError, match="captured control"):
+        assert staged.control("Add").custom_id != control.custom_id
+        with pytest.raises(LookupError, match="captured control"):
             await staged.press(control)
         assert parent.editor.count == 1
 

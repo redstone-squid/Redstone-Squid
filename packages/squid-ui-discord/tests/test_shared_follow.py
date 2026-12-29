@@ -22,7 +22,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.scheduler import MessageRootScheduler
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, press_label
 from squid_ui.profiling import PresentationStatus
 
 
@@ -416,7 +416,7 @@ class TestSelfWrites:
         await message_root.send(delivered_to(message_harness()))
         interaction = interaction_harness()
 
-        await message_root.dispatch("pick", interaction)
+        await press_label(message_root, "pick", interaction)
 
         assert workspace.selected == 7
         assert interaction.response.edit_message.await_count == 1, "the click edits, it does not defer"
@@ -432,7 +432,7 @@ class TestSelfWrites:
         await message_root.send(delivered_to(message))
         interaction = interaction_harness()
 
-        await message_root.dispatch("pick", interaction)
+        await press_label(message_root, "pick", interaction)
         await testing.drain(scheduler)
 
         interaction.response.edit_message.assert_awaited_once()
@@ -447,7 +447,7 @@ class TestSelfWrites:
 
         status = await message_root.refresh()
         interaction = interaction_harness()
-        await message_root.dispatch("aside", interaction, generation=generation)
+        await press_label(message_root, "aside", interaction, generation=generation)
 
         assert status is PresentationStatus.UNCHANGED
         assert message_root.generation == generation
@@ -461,7 +461,7 @@ class TestSelfWrites:
         assert message_root.observed != ()
 
         interaction = interaction_harness()
-        await message_root.dispatch("pick", interaction)
+        await press_label(message_root, "pick", interaction)
         assert interaction.response.edit_message.await_count == 1
 
     async def test_a_write_to_a_cell_it_does_not_render_changes_nothing(self) -> None:
@@ -469,7 +469,7 @@ class TestSelfWrites:
         await message_root.send(delivered_to(message_harness()))
         interaction = interaction_harness()
 
-        await message_root.dispatch("aside", interaction)
+        await press_label(message_root, "aside", interaction)
 
         assert interaction.response.edit_message.await_count == 0, "nothing it shows moved"
         assert interaction.response.defer.await_count == 1
@@ -483,7 +483,7 @@ class TestSelfWrites:
         interaction = interaction_harness()
 
         async def press() -> None:
-            await message_root.dispatch("pick", interaction)
+            await press_label(message_root, "pick", interaction)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(press)
@@ -500,7 +500,7 @@ class TestSelfWrites:
         await message_root.send(delivered_to(message_harness()))
         interaction = interaction_harness()
 
-        await message_root.dispatch("boom", interaction)
+        await press_label(message_root, "boom", interaction)
 
         assert not message_root.pending, "the commit hook never ran, so nothing marked it dirty"
 
@@ -521,7 +521,7 @@ class TestSelfWrites:
         interaction = interaction_harness()
 
         async def dispatch() -> None:
-            await message_root.dispatch("pick", interaction)
+            await press_label(message_root, "pick", interaction)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(message_root.refresh)
@@ -559,7 +559,7 @@ class TestSelfWrites:
         interaction = interaction_harness()
 
         async def dispatch() -> None:
-            await message_root.dispatch("detail", interaction)
+            await press_label(message_root, "detail", interaction)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(message_root.refresh)

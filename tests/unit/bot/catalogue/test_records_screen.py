@@ -189,10 +189,10 @@ async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working
     harness.records.gaps = gaps
     async with stage(harness.screen) as ui:
         assert ui.has_text("Could not load these diagnostics.")
-        await ui.press("records-tabs.maintenance")
-        assert ui.is_visible("rebuild")
-        await ui.press("records-tabs.gaps")
-        await ui.press("gaps-retry")
+        await ui.press("Recompute")
+        assert ui.is_visible("Rebuild all records")
+        await ui.press("Missing evidence")
+        await ui.press("Retry")
         assert "## Records missing evidence" in ui.texts()
 
 

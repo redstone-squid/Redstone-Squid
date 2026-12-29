@@ -14,7 +14,7 @@ from squid_ui.ext.discord.form_fields import EntityField
 from squid_ui.ext.discord.form_planning import DiscordFormPlan, plan_form
 from squid_ui.ext.discord.modal import render_form_modal
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.interactions.forms import ChoiceField, FormSpec, TextField
 
 
@@ -41,7 +41,7 @@ async def test_declared_form_opens_the_prepared_plan_without_replanning() -> Non
     assert isinstance(prepared, DiscordFormPlan)
     interaction = interaction_harness()
     with patch("squid_ui.ext.discord.actions.build_form_modal", side_effect=AssertionError("replanned declared form")):
-        await root.dispatch("open", interaction)
+        await press_label(root, "Open", interaction)
     modal = interaction.response.send_modal.await_args.args[0]
     label = modal.children[0]
     assert isinstance(label, discord.ui.Label)

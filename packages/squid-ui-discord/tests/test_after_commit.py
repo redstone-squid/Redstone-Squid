@@ -16,7 +16,7 @@ from squid_ui import ActionEvent, Component, DocumentLike, state
 from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, press_label
 from squid_ui.runtime import (
     ActionDiscardedError,
     Discarded,
@@ -53,7 +53,7 @@ async def test_continuation_can_dispatch_another_action_on_the_same_root() -> No
 
     async def again() -> None:
         assert not root._actions.lock.locked()
-        await root.dispatch("save", interaction_harness())
+        await press_label(root, "Save", interaction_harness())
 
     async def handler(panel: Panel, event: ActionEvent) -> None:
         nonlocal calls
@@ -65,7 +65,7 @@ async def test_continuation_can_dispatch_another_action_on_the_same_root() -> No
 
     panel, root = await mount(handler)
     with anyio.fail_after(1):
-        await root.dispatch("save", interaction_harness())
+        await press_label(root, "Save", interaction_harness())
     assert calls == 2
     assert panel.value == 1
     await root.finish()
@@ -93,7 +93,7 @@ async def test_rollback_discards_work_and_settles_its_handle(cancel: bool) -> No
 
     async def dispatch() -> None:
         with scope:
-            await root.dispatch("save", interaction_harness())
+            await press_label(root, "Save", interaction_harness())
 
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(dispatch)
@@ -127,7 +127,7 @@ async def test_failure_preserves_commit_and_does_not_skip_other_operations() -> 
 
     panel, root = await mount(handler)
     with pytest.raises(ValueError, match="operation failed"):
-        await root.dispatch("save", interaction_harness())
+        await press_label(root, "Save", interaction_harness())
     assert panel.value == 1
     assert observed == [1]
     assert isinstance(handles[0].status, Failed)

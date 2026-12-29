@@ -23,7 +23,7 @@ from squid_ui.ext.discord.primitives import (
     Section,
     Thumbnail,
 )
-from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import commit_render, delivered_to, interaction_harness, message_harness, press_label
 
 
 class Paginator(discord.ui.View):
@@ -121,7 +121,7 @@ async def test_layout_view_dispatches_original_callback_and_reconstructs_the_tre
     message_root, errors = _mounted_layout(layout)
     interaction = interaction_harness()
 
-    await message_root.dispatch("run", interaction)
+    await press_label(message_root, "Run", interaction)
 
     assert not errors
     assert text.content == "after"
@@ -146,7 +146,7 @@ async def test_the_paginator_re_renders_and_disables_with_no_http_of_its_own() -
     message_root, errors = _mounted(view)
     interaction = interaction_harness()
 
-    await message_root.dispatch("next", interaction)
+    await press_label(message_root, "Next", interaction)
 
     assert view.page == 1
     # Exactly one edit reached Discord, and the mount made it. Two would mean the legacy object
@@ -157,7 +157,7 @@ async def test_the_paginator_re_renders_and_disables_with_no_http_of_its_own() -
     assert [button.label for button in buttons] == ["Previous", "Next"]
     assert [button.disabled for button in buttons] == [False, False]
 
-    await message_root.dispatch("next", interaction_harness())
+    await press_label(message_root, "Next", interaction_harness())
 
     assert view.page == 2
     assert view.next.disabled
@@ -216,7 +216,7 @@ async def test_a_refusing_interaction_check_still_reports_mutation_and_finishes(
     view = Guarded()
     message_root, errors = _mounted(view)
 
-    await message_root.dispatch("go", interaction_harness())
+    await press_label(message_root, "go", interaction_harness())
 
     button = view.children[0]
     assert isinstance(button, discord.ui.Button)
@@ -252,7 +252,7 @@ async def test_a_modal_submit_refreshes_the_message_root_and_issues_no_edit_of_i
     await message_root.send(delivered_to(message_harness()))
     press = interaction_harness()
 
-    await message_root.dispatch("rename", press)
+    await press_label(message_root, "rename", press)
 
     modal = press.response.send_modal.await_args.args[0]
     submit = interaction_harness()

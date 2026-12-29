@@ -15,7 +15,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.challenges import ChallengeRunner
 from squid_ui.ext.discord.messages.contracts import ChallengeRequest
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.interactions import ActionMode
 
 
@@ -71,7 +71,7 @@ class TestIssuing:
         panel, message_root, presenter = _panel(widgets.guards.confirm("Delete everything?"))
         generation = message_root.generation
 
-        await message_root.dispatch("go", interaction_harness())
+        await press_label(message_root, "Go", interaction_harness())
 
         assert panel.count == 0
         assert message_root.generation == generation
@@ -93,7 +93,7 @@ class TestResuming:
 
     async def test_approval_admits_exactly_one_press(self):
         panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
-        await message_root.dispatch("go", interaction_harness())
+        await press_label(message_root, "Go", interaction_harness())
         request = presenter.only
 
         await request.approve()
@@ -102,15 +102,15 @@ class TestResuming:
         # Two approvals are two presses, and each spends its own: what must not happen is one
         # approval admitting a later, unasked press.
         assert panel.count == 2
-        await message_root.dispatch("go", interaction_harness())
+        await press_label(message_root, "Go", interaction_harness())
         assert panel.count == 2
 
     async def test_a_challenge_answered_by_the_wrong_actor_admits_nothing(self):
         panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
-        await message_root.dispatch("go", interaction_harness(user_id=11))
+        await press_label(message_root, "Go", interaction_harness(user_id=11))
 
         await presenter.only.approve()
-        await message_root.dispatch("go", interaction_harness(user_id=22))
+        await press_label(message_root, "Go", interaction_harness(user_id=22))
 
         assert panel.count == 1
         assert len(presenter.requests) == 2
@@ -119,10 +119,10 @@ class TestResuming:
 class TestDeclining:
     async def test_a_decline_runs_nothing_and_leaves_no_approval_behind(self):
         panel, message_root, presenter = _panel(widgets.guards.confirm("Sure?"))
-        await message_root.dispatch("go", interaction_harness())
+        await press_label(message_root, "Go", interaction_harness())
 
         await presenter.only.decline()
-        await message_root.dispatch("go", interaction_harness())
+        await press_label(message_root, "Go", interaction_harness())
 
         assert panel.count == 0
         assert len(presenter.requests) == 2, "the next press asks again"

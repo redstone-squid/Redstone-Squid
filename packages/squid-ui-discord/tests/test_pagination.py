@@ -16,7 +16,7 @@ from squid_ui.ext.discord.planning import components_v2_target
 from squid_ui.ext.discord.primitives import Code, Heading, Lines
 from squid_ui.ext.discord.runtime import DiscordUIRuntime
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordAdapter
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.planning import plan
 from squid_ui.planning.composition import CertificateScope
 from squid_ui.planning.target import AdapterProfile
@@ -75,7 +75,7 @@ class TestControlledPagination:
         commit_render(message_root)
         interaction = interaction_harness()
 
-        await message_root.dispatch("__cursor_previous.log", interaction)
+        await press_label(message_root, "Previous", interaction)
 
         assert log.turns == [1]
         edited = interaction.response.edit_message.await_args.kwargs["view"]
@@ -91,7 +91,7 @@ class TestMountPagination:
         commit_render(message_root)
         interaction = interaction_harness()
 
-        await message_root.dispatch("__cursor_next.entries", interaction)
+        await press_label(message_root, "Next", interaction)
 
         edited = interaction.response.edit_message.await_args.kwargs["view"]
         prev_button, indicator, _ = self._nav_buttons(edited)
@@ -138,7 +138,7 @@ class TestMountPagination:
         view = commit_render(root)
         live.track(root)
         next_id = next(button.custom_id for button in self._nav_buttons(view) if button.label == "Next")
-        await root.dispatch("__cursor_next.entries", interaction_harness())
+        await press_label(root, "Next", interaction_harness())
 
         # No registered view matches, as when the press beat the redraw's registration.
         for _ in range(5):

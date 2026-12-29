@@ -33,7 +33,7 @@ from squid.core.permissions.domain.catalogue import ACCOUNT_IDENTITY_REFRESH_ANY
 from squid_reactivity import transaction
 from squid_ui.content.text import source_text
 from squid_ui.ext.discord import Everyone, MessageRoot, SubmitEvent
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.interactions import Visibility
 from squid_ui.testing import RecordingResponder, keys, submit_event
 from tests.support.account_edits import AccountEditRecorder
@@ -437,7 +437,7 @@ async def _linked_panel() -> tuple[LinkedAccounts, _Recorder, FakeAccountReposit
 
 async def test_agreeing_to_the_question_removes_the_identity() -> None:
     panel, presenter, accounts, message_root = await _linked_panel()
-    await message_root.dispatch("unlink", interaction_harness(user_id=AUTHOR_ID))
+    await press_label(message_root, "Unlink account", interaction_harness(user_id=AUTHOR_ID))
 
     await presenter.requests[0].approve()
 
@@ -446,7 +446,7 @@ async def test_agreeing_to_the_question_removes_the_identity() -> None:
 
 async def test_declining_the_question_removes_nothing() -> None:
     panel, presenter, accounts, message_root = await _linked_panel()
-    await message_root.dispatch("unlink", interaction_harness(user_id=AUTHOR_ID))
+    await press_label(message_root, "Unlink account", interaction_harness(user_id=AUTHOR_ID))
 
     await presenter.requests[0].decline()
 

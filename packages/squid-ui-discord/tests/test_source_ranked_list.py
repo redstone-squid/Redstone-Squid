@@ -14,7 +14,7 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.primitives import Button, Row
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, press_label
 from squid_ui.planning.pagination.navigation import NavigationContext, page_jump_nav, page_select_nav
 from squid_ui.sources import Batch, Position
 
@@ -148,7 +148,7 @@ async def test_source_ranked_list_shows_progress_and_follows_source_navigation()
     # A ranking is not ordered by time, so the step is "Next", not "Newer".
     assert _labels(message_root._presenter.publication.view) == ["1 / 3", "Next"]
     interaction = interaction_harness()
-    await message_root.dispatch("stream.next", interaction)
+    await press_label(message_root, "Next", interaction)
 
     pending = interaction.response.edit_message.await_args.kwargs["view"]
     assert "-# Loading…" in _texts(pending)
@@ -180,7 +180,7 @@ async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_requ
 
     source.fail_next = True
     failed_interaction = interaction_harness()
-    await message_root.dispatch("stream.next", failed_interaction)
+    await press_label(message_root, "Next", failed_interaction)
 
     failed = failed_interaction.followup.edit_message.await_args.kwargs["view"]
     assert "1. **Ada** — 30\n2. **Grace** — 20" in _texts(failed)
@@ -188,7 +188,7 @@ async def test_source_ranked_list_retains_stale_rows_and_retries_the_failed_requ
     assert "Retry" in _labels(failed)
 
     retry_interaction = interaction_harness()
-    await message_root.dispatch("stream.retry", retry_interaction)
+    await press_label(message_root, "Retry", retry_interaction)
 
     pending = retry_interaction.response.edit_message.await_args.kwargs["view"]
     assert "-# Loading…" in _texts(pending)
@@ -323,7 +323,7 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
     if not show_fetch_size:
         return
     interaction = interaction_harness()
-    await root.dispatch("ranked.fetch-size", interaction)
+    await press_label(root, "Items per page", interaction)
     modal = interaction.response.send_modal.await_args.args[0]
     assert modal.children[0].component.default == "3"
     modal.children[0].component._value = "1"
@@ -331,5 +331,5 @@ async def test_optional_fetch_size_form_can_shrink_a_single_page(show_fetch_size
     assert ranked.page_size == 1
     assert ranked.session.snapshot is not None
     assert ranked.session.snapshot.loaded.batch.items == ("a",)
-    await root.dispatch("ranked.next", interaction_harness())
+    await press_label(root, "Next", interaction_harness())
     assert ranked.session.snapshot.loaded.batch.items == ("b",)

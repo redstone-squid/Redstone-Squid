@@ -13,7 +13,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.primitives import Button, Row
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import commit_render, interaction_harness
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label
 from squid_ui.interactions import ActionMode, Actor, Visibility
 from squid_ui.interactions import ActionResponder as ActionResponderProtocol
 from squid_ui.interactions.forms import FormLike, SubmitHandler
@@ -110,6 +110,6 @@ async def test_handlers_reach_the_dispatching_interaction_through_request() -> N
     commit_render(message_root)
     interaction = installed_interaction()
 
-    await message_root.dispatch("inspect", interaction)
+    await press_label(message_root, "inspect", interaction)
 
     assert seen == [interaction]

@@ -36,16 +36,15 @@ async def test_build_editor_commits_against_the_revision_it_presented() -> None:
     async with sd.testing.stage(component) as staged:
         # A topic refresh must not advance the revision of the values being edited.
         component.projection.replace(replace(display_build, revision=99))
-        await staged.press("discard")
-        assert not staged.is_enabled("review")
-        await staged.press("local-undo")
-        await staged.press("review")
-        await staged.press("apply")
+        await staged.press("Discard changes")
+        assert not staged.is_enabled("Review changes")
+        await staged.press("Undo")
+        await staged.press("Review changes")
+        await staged.press("Apply changes")
         # The save is final: the editor starts over from it with nothing to undo.
         assert staged.has_text("Changes saved.")
-        assert staged.is_visible("local-undo")
-        assert not staged.is_enabled("local-undo")
-        assert not staged.is_visible("edit-undo")
+        assert staged.control("Undo")
+        assert not staged.is_enabled("Undo")
 
     assert editor.runner.commands[0].expected[0].value == 1
 

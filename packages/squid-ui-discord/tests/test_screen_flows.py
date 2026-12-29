@@ -98,11 +98,11 @@ def _child_stage(parent: Parent, staged: StagedUI[Any]) -> StagedUI[Screen[str]]
 async def test_child_result_uses_fresh_parent_authority_and_independent_session() -> None:
     parent = Parent()
     async with sd.testing.stage(parent) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         child = _child_stage(parent, staged)
         assert parent.child.parent is parent
         assert parent.session is not parent.child.session
-        await child.press("choose")
+        await child.press("Choose")
         assert staged.has_text("chosen")
         assert parent.child.outcome == Completed("chosen")
         assert await parent.child.wait() == Completed("chosen")
@@ -114,20 +114,20 @@ async def test_child_result_uses_fresh_parent_authority_and_independent_session(
 async def test_rollback_and_failed_callback_leave_child_retryable() -> None:
     parent = Parent()
     async with sd.testing.stage(parent) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         child = _child_stage(parent, staged)
         parent.child.fail = True
-        await child.press("choose")
+        await child.press("Choose")
         assert parent.child.outcome is None
         assert not child.root.finished
         parent.child.fail = False
         parent.fail_callback = True
-        await child.press("choose")
+        await child.press("Choose")
         assert staged.has_text("Waiting")
         assert parent.child.outcome is None
         assert not child.root.finished
         parent.fail_callback = False
-        await child.press("choose")
+        await child.press("Choose")
         assert await parent.child.wait() == Completed("chosen")
 
 
@@ -135,10 +135,10 @@ async def test_rollback_and_failed_callback_leave_child_retryable() -> None:
 async def test_child_cancellation_notifies_once(explicit: bool) -> None:
     parent = Parent()
     async with sd.testing.stage(parent) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         child = _child_stage(parent, staged)
         if explicit:
-            await child.press("cancel")
+            await child.press("Cancel")
             expected = Cancelled(ScreenCancelReason.USER)
         else:
             await staged.root.finish()
@@ -153,7 +153,7 @@ async def test_opening_rollback_closes_delivered_child() -> None:
     parent = Parent()
     parent.fail_open = True
     async with sd.testing.stage(parent) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         with anyio.fail_after(2):
             assert await parent.child.wait() == Cancelled(ScreenCancelReason.CLOSED)
         assert parent.presented is not None and parent.presented.root.finished
@@ -173,7 +173,7 @@ async def test_stale_and_foreign_action_events_cannot_complete_screen() -> None:
 
     screen = Capture()
     async with sd.testing.stage(screen) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         with pytest.raises(RuntimeError, match="current action"):
             screen.complete(captured[0], "stale")
         assert screen.outcome is None and screen.child.outcome is None
@@ -193,7 +193,7 @@ async def test_parent_closure_during_child_load_fails_closed() -> None:
     async with sd.testing.stage(parent) as staged:
         with anyio.fail_after(2):
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(staged.press, "open")
+                tasks.start_soon(staged.press, "Open")
                 await loading.wait()
                 tasks.start_soon(staged.root.finish)
                 while not staged.root.finished:
@@ -233,10 +233,10 @@ class ReopeningParent(Screen[str]):
 async def test_a_rolled_back_open_leaves_the_existing_child_open() -> None:
     parent = ReopeningParent()
     async with sd.testing.stage(parent) as staged:
-        await staged.press("open")
+        await staged.press("Open")
         first = parent.children[0]
         parent.fail_open = True
-        await staged.press("open")
+        await staged.press("Open")
         await anyio.sleep(0)
 
         assert first.outcome is None

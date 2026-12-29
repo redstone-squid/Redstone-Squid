@@ -11,7 +11,7 @@ import discord
 import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid_ui.ext.discord import Everyone, MessageRoot
-from squid_ui.ext.discord.testing import commit_render, interaction_harness, query
+from squid_ui.ext.discord.testing import commit_render, interaction_harness, press_label, query
 from squid_ui.selectors import select as select_node
 
 
@@ -68,7 +68,7 @@ async def test_plain_next_opens_the_following_form_without_an_intermediate_rende
     commit_render(message_root)
 
     opened = interaction_harness()
-    await message_root.dispatch("wizard.name", opened)
+    await press_label(message_root, "Next", opened)
 
     assert opened.response.send_modal.await_count == 1
     assert wizard.machine_state.current == "intro"

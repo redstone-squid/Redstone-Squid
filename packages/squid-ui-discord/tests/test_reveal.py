@@ -10,7 +10,7 @@ from squid_reactivity import transaction
 from squid_reactivity.transactions import readonly_transaction
 from squid_ui.ext.discord import Everyone, MessageRoot, testing
 from squid_ui.ext.discord.messages.reconciliation import _MessageReconciliation
-from squid_ui.ext.discord.testing import stage
+from squid_ui.ext.discord.testing import StagedUI, stage
 from squid_ui.interactions import Actor, PressEvent
 from squid_ui.interactions.scope import InteractionScope
 from squid_ui.runtime import ComponentRuntime
@@ -47,19 +47,23 @@ class Rows(ui.Component):
         )
 
 
+def _open_rows(staged: StagedUI) -> list[str | None]:
+    return [control.name for control in staged.controls() if control.name in {"0", "1", "2"}]
+
+
 async def test_same_target_can_be_revealed_again_without_sticking_to_later_renders() -> None:
     async with stage(Rows()) as staged:
-        assert staged.is_visible("row-0")
-        await staged.press("reveal")
-        assert staged.is_visible("row-2")
+        assert staged.is_visible("0")
+        await staged.press("Reveal last")
+        assert staged.is_visible("2")
         assert not staged.root.presentation.pending_reveals
         await staged.press(selector='Button[label="Previous"]')
         await staged.press(selector='Button[label="Previous"]')
-        assert staged.is_visible("row-0")
+        assert staged.is_visible("0")
         await staged.root.refresh()
-        assert staged.is_visible("row-0")
-        await staged.press("reveal")
-        assert staged.is_visible("row-2")
+        assert staged.is_visible("0")
+        await staged.press("Reveal last")
+        assert staged.is_visible("2")
 
 
 async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -72,12 +76,12 @@ async def test_failed_delivery_preserves_the_request_and_old_cursor(monkeypatch:
 
             patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
-                await staged.press("reveal")
+                await staged.press("Reveal last")
         assert staged.root.presentation.cursor("$/rows") == old
         assert staged.root.presentation.pending_reveals
-        assert staged.is_visible("row-0")
+        assert staged.is_visible("0")
         await staged.root.refresh()
-        assert staged.is_visible("row-2")
+        assert staged.is_visible("2")
         assert not staged.root.presentation.pending_reveals
 
 
@@ -122,9 +126,8 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
             return ui.stack(self.rows.keyed("left"), self.rows.keyed("right"))
 
     async with stage(Screen()) as staged:
-        await staged.press("left.reveal")
-        assert staged.is_visible("left.row-2")
-        assert staged.is_visible("right.row-0")
+        await staged.press(next(control for control in staged.controls() if control.name == "Reveal last"))
+        assert _open_rows(staged) == ["2", "0"]
         with pytest.raises(RuntimeError, match="active presentation interaction"):
             presses[0].use(target)
         assert not staged.root.presentation.pending_reveals
@@ -180,13 +183,11 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
             )
 
     async with stage(Pair()) as staged:
-        await staged.press("reveal")
-        assert staged.is_visible("left-0")
-        assert staged.is_visible("right-1")
+        await staged.press("Reveal")
+        assert _open_rows(staged) == ["0", "1"]
         assert not staged.root.presentation.pending_reveals
         await staged.root.refresh()
-        assert staged.is_visible("left-0")
-        assert staged.is_visible("right-1")
+        assert _open_rows(staged) == ["0", "1"]
 
 
 async def test_reveal_selects_both_nested_region_coordinates() -> None:
@@ -219,8 +220,8 @@ async def test_reveal_selects_both_nested_region_coordinates() -> None:
 
     async with stage(Nested()) as staged:
         assert "Introduction" in staged.texts()
-        await staged.press("reveal")
-        assert staged.is_visible("row-2")
+        await staged.press("Reveal")
+        assert staged.is_visible("2")
         assert "Introduction" not in staged.texts()
         assert not staged.root.presentation.pending_reveals
 
@@ -234,12 +235,12 @@ async def test_later_page_turn_supersedes_a_failed_reveal(monkeypatch: pytest.Mo
 
             patch.setattr(_MessageReconciliation, "update", fail)
             with pytest.raises(RuntimeError, match="delivery failed"):
-                await staged.press("reveal")
+                await staged.press("Reveal last")
         await staged.press(selector='Button[label="Next"]')
-        assert staged.is_visible("row-1")
+        assert staged.is_visible("1")
         assert not staged.root.presentation.pending_reveals
         await staged.root.refresh()
-        assert staged.is_visible("row-1")
+        assert staged.is_visible("1")
 
 
 async def test_absent_target_is_a_one_shot_noop() -> None:
@@ -249,8 +250,8 @@ async def test_absent_target_is_a_one_shot_noop() -> None:
             event.reveal(self.rows, "absent")
 
     async with stage(Missing()) as staged:
-        await staged.press("reveal")
-        assert staged.is_visible("row-0")
+        await staged.press("Reveal last")
+        assert staged.is_visible("0")
         assert not staged.root.presentation.pending_reveals
 
 
@@ -276,7 +277,7 @@ async def test_reveal_can_certify_a_partial_destination() -> None:
 
     async with stage(Partial()) as staged:
         assert staged.has_text("a" * 2100)
-        await staged.press("reveal")
+        await staged.press("Reveal")
         assert staged.has_text("c" * 2100)
         assert not staged.root.presentation.pending_reveals
         assert staged.root.plan is not None

@@ -12,7 +12,7 @@ from squid_ui.ext.discord import Everyone, MessageRoot
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.sessions import Opened, SessionManager
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, press_label
 from squid_ui.interactions.forms import FormSpec, TextField
 
 
@@ -59,7 +59,7 @@ async def test_action_commits_before_terminal_render_and_callbacks(submit: bool,
                 panel.close,
             )
         else:
-            await root.dispatch("close", interaction_harness())
+            await press_label(root, "Close", interaction_harness())
 
     if cleanup_fails:
         with pytest.raises((ExceptionGroup, ValueError)):
@@ -105,7 +105,7 @@ async def test_unsuccessful_action_discards_closure_request(cancel: bool) -> Non
 
     async def dispatch() -> None:
         with scope:
-            await root.dispatch("close", interaction_harness())
+            await press_label(root, "Close", interaction_harness())
 
     async with anyio.create_task_group() as tasks:
         tasks.start_soon(dispatch)

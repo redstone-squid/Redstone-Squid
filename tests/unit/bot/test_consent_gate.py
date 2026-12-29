@@ -46,6 +46,7 @@ from squid_ui.ext.discord.testing import (
     ContextHarness,
     MessageHarness,
     interaction_harness,
+    press_label,
 )
 from squid_ui.testing import RecordingResponder, press
 from tests.support.discord import make_layout_bot
@@ -109,7 +110,7 @@ async def gate(source: Any) -> Request[Any]:
 async def test_cancel_and_privacy_never_record_consent() -> None:
     cancel_prompt = LinkConfirmation.from_preview(user_id=USER_ID, preview=LinkPreview(JAVA_UUID, "Notch"))
     async with sd.testing.stage(cancel_prompt, user_id=USER_ID) as staged:
-        await staged.press("cancel")
+        await staged.press("Cancel")
         outcome = await cancel_prompt.wait()
         assert outcome == Cancelled(ScreenCancelReason.USER)
         assert cancel_prompt.consent is None
@@ -199,7 +200,7 @@ async def test_an_uncompleted_prompt_runs_cleanup_once(cause: str) -> None:
         prompt = _prompt_of(panel)
         assert prompt is not None
         if cause == "cancel":
-            await prompt.dispatch("cancel", _clicked(staged.interaction.client, message_id=3))
+            await press_label(prompt, "Cancel", _clicked(staged.interaction.client, message_id=3))
         elif cause == "timeout":
             await prompt.handle_timeout()
         elif cause == "parent-close":
