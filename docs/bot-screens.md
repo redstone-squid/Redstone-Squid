@@ -16,6 +16,9 @@ return an `sd.CommandInput` for [`ADD` or `COMPARE`](../squid/bot/navigation/scr
 The build editors take catalogue choices and credits from `/add`, and build records take a
 build from `/compare`.
 
+Discord limits how many message menus a bot can have. To act on a message, give the cog a
+`message_actions` method, which adds buttons to [**Squid actions**](../squid/bot/message_actions.py).
+
 Register the cog in `setup`. For a new extension, add its module to
 [`EXTENSIONS`](../squid/bot/app.py). Mount [addressable destinations](#addressable-destinations)
 in setup and unmount them in teardown. Run `just test tests/unit/bot/test_extension_loading.py`

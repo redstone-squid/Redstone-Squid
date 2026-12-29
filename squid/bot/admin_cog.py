@@ -4,6 +4,8 @@ import io
 import json
 import logging
 import re
+from collections.abc import Sequence
+from functools import partial
 from typing import TYPE_CHECKING, Literal, Self
 
 import discord
@@ -16,11 +18,13 @@ import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import installation_audience
 from squid.bot.cases_cog import CaseCog
+from squid.bot.message_actions import MessageAction
 from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
+from squid.bot.routes import AppRequest
 from squid.bot.tags_view import TagsScreen
 from squid.bot.ui import render_payload, text_node
 from squid.bot.utils.autocomplete import suggests
-from squid.bot.utils.permissions import enforce, requires
+from squid.bot.utils.permissions import allows, enforce, requires
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.i18n import tr
@@ -31,13 +35,14 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET
 from squid_i18n import Text, TextLike, md_tr
-from squid_ui.ext.discord import Cog, CommandResult, Option, Request
+from squid_ui.ext.discord import Cog, CommandResult, Option, PressEvent, Request
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.limits import CLASSIC_LIMITS
 from squid_ui.ext.discord.locks import KeyedLock
 
 if TYPE_CHECKING:
     import squid.bot.app
+    from squid.bot.app import RedstoneSquid
 
 logger = logging.getLogger(__name__)
 
@@ -61,20 +66,30 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def tags_workspace(self, request: Request[Self, BotT]) -> TagsScreen:
         return await TagsScreen.open(request)
 
-    @sd.context_menu(
-        name=to_locale_str(tr(t"command-archive-message-name = Archive Message")),
-        defer="private",
-        default_permissions=discord.Permissions(manage_messages=True),
-    )
-    async def archive_message_context(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
-        """Select a message to move with /paste in another channel."""
+    async def message_actions(self, request: AppRequest, message: discord.Message) -> Sequence[MessageAction]:
+        """Offer to move the message to another channel."""
+        if not await allows(request, MESSAGE_ARCHIVE_CREATE):
+            return ()
+        return (
+            ui.action(
+                tr(t"command-archive-message-name = Archive Message"),
+                partial(self._select_for_archive, message),
+                key="archive",
+            ),
+        )
+
+    async def _select_for_archive(self, message: discord.Message, event: PressEvent[RedstoneSquid]) -> None:
+        """Remember the message for the caller's next /paste."""
+        request = event.context
         await enforce(request, MESSAGE_ARCHIVE_CREATE)
-        if request.guild is None or message.guild != request.guild:
-            return text_node(tr(t"admin-that-message-is-not-from-this-server = That message is not from this server."))
+        assert request.guild is not None
         self._pending_archives[request.guild.id, request.user.id] = message
         paste = request.mention(self.paste)
-        return text_node(
-            tr(t"admin-message-queued = Message selected. Run {paste} in the destination channel to move it.")
+        await request.respond(
+            text_node(
+                tr(t"admin-message-queued = Message selected. Run {paste} in the destination channel to move it.")
+            ),
+            audience="personal",
         )
 
     @sd.command(
@@ -95,7 +110,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             return text_node(tr(t"admin-paste-in-server = Use {paste} in a server channel."))
         key = (request.guild.id, request.user.id)
         message = self._pending_archives.get(key)
-        empty = tr(t"admin-paste-empty = Select a message with Apps → Archive Message first.")
+        empty = tr(t"admin-paste-empty = Select a message with Apps → Squid actions → Archive Message first.")
         if message is None:
             return text_node(empty)
         # Two moderators can select the same message. Serialize its fetch through deletion.

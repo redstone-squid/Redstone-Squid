@@ -76,7 +76,9 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
         messages=ObservedMessages(),
         domain_events=EmptyDomainEvents(),
     )
-    async with command_environment(events_extension, vote_extension, application=application) as (bot, env):
+    async with command_environment(
+        events_extension, vote_extension, "squid.bot.message_actions", application=application
+    ) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         channel = env.guild.create_text_channel("voting")
         staff = env.guild.create_role("staff", permissions=discord.Permissions(manage_guild=True))
@@ -180,7 +182,9 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
 
         monkeypatch.setattr(votes, "close", close)
         await voter.click(card, label="Manage poll")
-        manage = await author.click(card, label="Manage poll")
+        actions = await author.context_menu(channel, "Squid actions", card)
+        assert actions.response is not None
+        manage = await author.click(actions.response.message, label="Manage poll")
         assert manage.response is not None
         await author.click(manage.response.message, label="Close now")
         assert session.is_open

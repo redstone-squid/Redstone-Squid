@@ -12,22 +12,25 @@ closes) and this command is limited in two ways:
 
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 from math import ceil
 from typing import TYPE_CHECKING, Self
 
 import discord
 from discord import app_commands
 
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.actors import invocation_context
-from squid.bot.i18n import to_locale_str
+from squid.bot.message_actions import MessageAction
 from squid.bot.recount.spec import extension
+from squid.bot.routes import AppNode, AppRequest
 from squid.bot.starboard.mirrors import mirrored_origin
 from squid.bot.starboard.spec import StarboardRecount
 from squid.bot.starboard.spec import extension as starboard_extension
 from squid.bot.ui import text_node
-from squid.bot.utils.permissions import enforce
+from squid.bot.utils.permissions import allows, enforce
 from squid.bot.voting.spec import VoteRecount
 from squid.bot.voting.spec import extension as voting_extension
 from squid.core.actors import current_acting_context
@@ -35,10 +38,11 @@ from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import STARBOARD_BOARD_RECOUNT
 from squid_i18n import md_tr
 from squid_ui.content.text import Text
-from squid_ui.ext.discord import Cog, CommandResult, Option, Request
+from squid_ui.ext.discord import Cog, CommandResult, Option, PressEvent, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
+    from squid.bot.app import RedstoneSquid
 
 GUILD_COOLDOWN_SECONDS = 30.0
 """How long a guild waits after starting a recount before it may start another."""
@@ -77,7 +81,7 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         """Count the reactions on a vote or starboard message again."""
         return await self._recount(request, message)
 
-    async def _recount(self, request: Request[Self, BotT], message: str) -> CommandResult:
+    async def _recount(self, request: AppRequest, message: str) -> AppNode:
         guild = request.guild
         assert guild is not None
 
@@ -88,11 +92,28 @@ class RecountCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         with current_acting_context.set(invocation_context().with_actor(actor)):
             return text_node(await self.recount_link(guild.id, message, authorize_starboard=authorize_starboard))
 
-    @sd.context_menu(name=to_locale_str(tr(t"command-recount-context = Recount reactions")), defer="private")
-    @app_commands.guild_only()
-    async def recount_message(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
-        """Recount the selected message through the same authorization and rate limits."""
-        return await self._recount(request, message.jump_url)
+    async def message_actions(self, request: AppRequest, message: discord.Message) -> Sequence[MessageAction]:
+        """Offer a recount on open votes that take reactions, and on starboard messages to staff."""
+        if not await self._can_recount(request, message):
+            return ()
+        label = tr(t"command-recount-context = Recount reactions")
+        return (ui.action(label, partial(self._recount_pressed, message), key="recount"),)
+
+    async def _can_recount(self, request: AppRequest, message: discord.Message) -> bool:
+        application = self.bot.current_application()
+        snapshot = await application.votes.get_session_for_message(message.id)
+        if snapshot is not None:
+            return snapshot.is_open and snapshot.uses_reactions
+        if message.guild is None or not await allows(request, STARBOARD_BOARD_RECOUNT):
+            return False
+        relevant = await application.starboards.relevant_emojis(message.guild.id)
+        return (
+            any(str(reaction.emoji) in relevant for reaction in message.reactions)
+            or await mirrored_origin(application, message.id) is not None
+        )
+
+    async def _recount_pressed(self, message: discord.Message, event: PressEvent[RedstoneSquid]) -> None:
+        await event.context.respond(await self._recount(event.context, message.jump_url), audience="personal")
 
     async def recount_link(
         self, guild_id: int, link: str, *, authorize_starboard: Callable[[], Awaitable[None]]

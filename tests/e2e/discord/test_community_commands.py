@@ -14,6 +14,7 @@ from tests.support.accounts import FakeAccountRepository, InMemoryAccountService
 from tests.support.services import bot_application
 
 ADMIN = "squid.bot.admin_cog"
+MESSAGE_ACTIONS = "squid.bot.message_actions"
 
 
 def community_moderator(env: simcord.Env, accounts: FakeAccountRepository) -> simcord.MemberActor:
@@ -33,7 +34,7 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
         accounts=InMemoryAccountService(accounts),
         permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE),
     )
-    async with command_environment(ADMIN, application=application) as (bot, env):
+    async with command_environment(ADMIN, MESSAGE_ACTIONS, application=application) as (bot, env):
         allow_idle_reaction_workers(bot, env, monkeypatch)
         source = env.guild.create_text_channel("source")
         destination = env.guild.create_text_channel("archive")
@@ -41,7 +42,9 @@ async def test_archive_then_paste_moves_the_selected_message_with_its_attachment
         builder = env.guild.add_member(env.create_user("builder"))
         message = await builder.send(source, "The original design", attachments=[("notes.txt", b"repeater notes")])
 
-        selected = await moderator.context_menu(source, "Archive Message", message)
+        actions = await moderator.context_menu(source, "Squid actions", message)
+        assert actions.response is not None
+        selected = await moderator.click(actions.response.message, label="Archive Message")
         assert selected.response is not None
         assert selected.response.ephemeral
         assert any("Run </paste:" in text for text in displayed_text(selected.response.message))
@@ -62,7 +65,7 @@ async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
     application = bot_application(
         accounts=InMemoryAccountService(accounts), permissions=staff_permissions(MESSAGE_ARCHIVE_CREATE)
     )
-    async with command_environment(ADMIN, application=application) as (_, env):
+    async with command_environment(ADMIN, MESSAGE_ACTIONS, application=application) as (_, env):
         guild = env.guild
         moderator_role = guild.create_role(
             "Moderators", permissions=discord.Permissions(manage_guild=True, manage_messages=True)
@@ -81,7 +84,9 @@ async def test_paste_rechecks_source_access_after_a_role_is_removed() -> None:
         accounts.seed_account(user.id, account_id=17, consent=PrivacyNoticeReceipt.grant_current())
         builder = guild.add_member(env.create_user("builder"), roles=[reader_role])
         original = await builder.send(source, "The original design")
-        selected = await moderator.context_menu(source, "Archive Message", original)
+        actions = await moderator.context_menu(source, "Squid actions", original)
+        assert actions.response is not None
+        selected = await moderator.click(actions.response.message, label="Archive Message")
         assert selected.response is not None
         assert any("Run </paste:" in line for line in displayed_text(selected.response.message))
 

@@ -1,7 +1,7 @@
 """Discord commands for build search, browsing, editing, and submission."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from functools import partial
 from typing import TYPE_CHECKING, Any, Self, override
@@ -15,6 +15,7 @@ import squid_ui.ext.discord as sd
 from squid.bot.actors import installation_audience, user_install_only
 from squid.bot.catalogue.browse import BuildBrowseScreen, BuildCreatorsScreen
 from squid.bot.catalogue.build_feedback import BuildReportScreen, BuildVersionsScreen
+from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen, open_saved_search
@@ -24,6 +25,8 @@ from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_t
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
+from squid.bot.message_actions import MessageAction
+from squid.bot.routes import AppRequest
 from squid.bot.submission.form import BUILD_KINDS, BuildKindScreen, open_submission_form, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
@@ -38,15 +41,17 @@ from squid.bot.submission.ui.inference import reopen_inference
 from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
 from squid.bot.submission.ui.source_preview import preview_build_source
+from squid.bot.ui import truncate_display_text
 from squid.bot.utils.autocomplete import suggests
-from squid.core.builds.domain import DoorTypeLiteral
+from squid.core.builds.domain import BuildStatus, DoorTypeLiteral
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.search.domain import SearchMode, SearchScope
 from squid_i18n import md_tr, tr
-from squid_ui.ext.discord import Choice, Cog, CommandResult, Deferral, Option, Request
+from squid_ui.ext.discord import Choice, Cog, CommandResult, Deferral, Option, PressEvent, Request
 
 if TYPE_CHECKING:
     import squid.bot.app
+    from squid.bot.app import RedstoneSquid
 
 
 class SearchModeChoice(StrEnum):
@@ -95,6 +100,38 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def recalc_context_menu(self, request: Request[Self, BotT], message: discord.Message) -> CommandResult:
         """Review corrections inferred from the selected build-log message."""
         return await self.intake.recalculate(request, message)
+
+    async def message_actions(self, request: AppRequest, message: discord.Message) -> Sequence[MessageAction]:
+        """Offer the builds this message is about, and a scan when it is in a build log."""
+        application = self.bot.application_for(await self.bot.actors.resolve(request))
+        build_ids = [*await application.builds.list_ids_for_source_message(message.id)]
+        post = await application.posts.resolve(message.id)
+        if post is not None and post.resource_kind == "build":
+            build_ids.append(int(post.resource_key))
+        actions: list[MessageAction] = []
+        for build_id in dict.fromkeys(build_ids):
+            build = await application.builds.get(build_id)
+            if build is None:
+                continue
+            name = truncate_display_text(build_label(build).resolve(), 60)
+            approved = build.submission_status is BuildStatus.APPROVED
+            actions.append(
+                ui.action(
+                    tr(t"message-actions-view-build = View {name}")
+                    if approved
+                    else tr(t"message-actions-edit-build = Edit {name}"),
+                    (BuildBrowseScreen.open_detail if approved else edit_build).bind(build_id=build_id),
+                    key=f"build-{build_id}",
+                    in_place=True,
+                )
+            )
+        if await self.intake.can_recalculate(request, message):
+            scan = tr(t"command-recalculate-build-name = Scan Build Message")
+            actions.append(ui.action(scan, partial(self._scan_pressed, message), key="scan"))
+        return actions
+
+    async def _scan_pressed(self, message: discord.Message, event: PressEvent[RedstoneSquid]) -> None:
+        await event.context.respond(await self.intake.recalculate(event.context, message), audience="personal")
 
     @discord.app_commands.allowed_installs(guilds=True, users=True)
     @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)

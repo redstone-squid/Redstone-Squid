@@ -690,7 +690,7 @@ admin-archive-see-file = See message.txt
 
 admin-message-queued = Message selected. Run { $paste } in the destination channel to move it.
 
-admin-paste-empty = Select a message with Apps → Archive Message first.
+admin-paste-empty = Select a message with Apps → Squid actions → Archive Message first.
 
 admin-paste-in-server = Use { $paste } in a server channel.
 
@@ -713,8 +713,6 @@ admin-synced-commands =
     }
 
 admin-synced-the-tree-to = Synced the tree to { $synced }/{ $total }.
-
-admin-that-message-is-not-from-this-server = That message is not from this server.
 
 api-errors-http-error = HTTP error
 
@@ -2270,6 +2268,8 @@ command-merge-keep-help = Build ID to keep
 
 command-merge-name = merge
 
+command-message-actions = Squid actions
+
 command-notifications-name = notifications
 
 command-open-address-help = A screen or build name, or an address such as /builds/123.
@@ -3721,6 +3721,14 @@ media-video-format-unsupported = Processed videos must contain a supported video
 media-video-requires-poster = Video processing requires a poster destination.
 
 media-visual-media-artifacts = Visual media artifacts require pixel dimensions.
+
+message-actions-edit-build = Edit { $name }
+
+message-actions-none = There's nothing you can do with this message. Try a poll, a build post or a starboard message.
+
+message-actions-title = Squid actions
+
+message-actions-view-build = View { $name }
 
 messages-tracked-message-not-found = Tracked message not found.
 

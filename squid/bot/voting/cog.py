@@ -1,18 +1,22 @@
 """Voting commands, and the listener that voids a banned person's ballots."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Self, override
 
 import discord
 from discord import app_commands
 
+import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot._types import GuildMessageable
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.events.spec import DomainEventSubscriptions
 from squid.bot.events.spec import extension as domain_events_extension
+from squid.bot.message_actions import MessageAction
+from squid.bot.routes import AppRequest
 from squid.bot.ui import text_node
+from squid.bot.voting.actors import resolve_actor
 from squid.bot.voting.controls import (
     choose_option,
     choose_options,
@@ -39,7 +43,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_CREATE,
     VOTE_POLL_CREATE,
 )
-from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteVisibility
+from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
@@ -237,6 +241,35 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
     async def poll_review(self, request: Request[Self, BotT]) -> CommandResult:
         """Open the polls waiting for staff in this server."""
         return await PollReviewScreen.open(request)
+
+    async def message_actions(self, request: AppRequest, message: discord.Message) -> Sequence[MessageAction]:
+        """Offer an open poll's author and staff its settings, and staff a poll that needs a decision."""
+        snapshot = await self.bot.current_application().votes.get_session_for_message(message.id)
+        if snapshot is None or snapshot.poll is None or not isinstance(request.user, discord.Member):
+            return ()
+        account_id = await self.bot.account_ids.resolve(
+            lambda: self.bot.current_application().accounts, request.user.id
+        )
+        actor = await resolve_actor(self.bot, request.user, account_id=account_id)
+        if snapshot.is_open and snapshot.can_close(actor) is None:
+            return (
+                ui.action(
+                    tr(t"vote-controls-manage-poll = Manage poll"),
+                    PollManageScreen.open.bind(poll_id=snapshot.id),
+                    key="manage-poll",
+                    in_place=True,
+                ),
+            )
+        if snapshot.status is VoteStatus.REVIEW and snapshot.can_review_poll(actor, recount_only=True):
+            return (
+                ui.action(
+                    tr(t"vote-controls-review-poll = Review poll"),
+                    PollReviewScreen.open.bind(poll_id=snapshot.id),
+                    key="review-poll",
+                    in_place=True,
+                ),
+            )
+        return ()
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:

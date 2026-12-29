@@ -87,6 +87,7 @@ CRITICAL_BOT_JOBS = frozenset({"discord-domain-events", "discord-reconciliation"
 
 EXTENSIONS: tuple[Extension, ...] = (
     "squid.bot.messages_cog",
+    "squid.bot.message_actions",
     "squid.bot.settings.cog",
     "squid.bot.guild_state_cog",
     "squid.bot.submission.cog",
