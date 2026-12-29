@@ -91,7 +91,7 @@ class Scope[OwnerT = Any, ClientT: discord.Client = discord.Client]:
             if isinstance(policy.audience, Private):
                 overrides = {"audience": policy.audience, **overrides}
             overrides = request._response_overrides(overrides)
-        return policy.overlay(None, **overrides).resolve(None if request is None else request.user.id)
+        return policy.overlay(None, **overrides).resolve(None if request is None else request.invoker.id)
 
     async def request[ContextT](self, source: RequestOrigin[ContextT]) -> Request[OwnerT, ClientT]:
         """Resolve this owner's request, sharing the source's existing acknowledgement ledger.
@@ -308,7 +308,7 @@ class _Opening[ClientT: discord.Client]:
         scope, content = self.scope, self.content
         screen_destination = screen_destination or destination
         source = None if self.request is None else self.request.source
-        actor_id = None if self.request is None else self.request.user.id
+        actor_id = None if self.request is None else self.request.invoker.id
         if self.screen is not None and session_key is None:
             session_key = self.screen.session_key
         if parent is not None and session_key is not None:

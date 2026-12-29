@@ -206,6 +206,7 @@ class Request(Generic[OwnerT, ClientT]):
     """The message root whose control raised this request, when it came from a click."""
     _transaction: Transaction | None = None
     _ledger: _ResponseLedger = field(default_factory=_ResponseLedger)
+    acting_user: discord.User | discord.Member | None = None
 
     @property
     def source(self) -> RequestSource:
@@ -235,7 +236,12 @@ class Request(Generic[OwnerT, ClientT]):
 
     @property
     def user(self) -> discord.User | discord.Member:
-        """The actor, whichever kind of source named them."""
+        """The effective user selected by the host for application logic."""
+        return self.acting_user or self.invoker
+
+    @property
+    def invoker(self) -> discord.User | discord.Member:
+        """The native caller who owns responses and controls."""
         return self._source.user
 
     @property
@@ -417,7 +423,7 @@ class Request(Generic[OwnerT, ClientT]):
         if self.kind == "message" and self.guild is None:
             return self._ordinary_destination(personal=False, files=files, allowed_mentions=allowed_mentions)
 
-        private = send_to(self.user, files=files, allowed_mentions=allowed_mentions)
+        private = send_to(self.invoker, files=files, allowed_mentions=allowed_mentions)
         public = self._ordinary_destination(personal=False, files=(), allowed_mentions=allowed_mentions)
 
         async def deliver(payload: MessagePayload) -> DeliveryResult:
@@ -702,7 +708,7 @@ class Request(Generic[OwnerT, ClientT]):
                 config = self.root.config if self.root is not None else self.runtime.defaults
                 chrome = config.chrome
                 if self.root is None:
-                    chrome = self.runtime.response_defaults.resolve(self.user.id).chrome or chrome
+                    chrome = self.runtime.response_defaults.resolve(self.invoker.id).chrome or chrome
 
                 async def submit(current: discord.Interaction[discord.Client], values: dict[str, object]) -> None:
                     async with watch_acknowledgement(current):
