@@ -1,6 +1,6 @@
 CREATE TABLE public.doors (
     build_id bigint NOT NULL,
-    orientation text,
+    orientation text DEFAULT 'Door'::text NOT NULL,
     scaling jsonb,
     CONSTRAINT doors_scaling_check CHECK (((scaling IS NULL) OR ((((scaling -> 'schema_version'::text) = '1'::jsonb) AND ((scaling ->> 'kind'::text) = ANY (ARRAY['expandable'::text, 'tileable'::text]))) IS TRUE)))
 );
