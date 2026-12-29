@@ -1,0 +1,48 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import { errorMessage } from "@/api-client/mutation";
+import PollPage from "@/features/polls/PollPage.svelte";
+import { isPoll } from "@/features/polls/presentation";
+import { voteCast, voteClear, voteSessionGet } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import { pollRoute } from "@/navigation/polls";
+import { load } from "@/server/api";
+import { apiSessionCookie } from "@/server/cookies";
+import { pathId } from "@/server/path-id";
+import { PostedForm } from "@/server/posted-form";
+import { requireWriteSession, signInHref } from "@/server/session";
+
+// The vote form posts here and redirects back. A refused vote shows why above the form.
+const client = Astro.locals.api;
+const id = pathId(Astro.params.id);
+const path = { vote_session_id: id };
+let failure: string | undefined;
+if (Astro.request.method === "POST") {
+  const headers = requireWriteSession(Astro);
+  const form = await PostedForm.read(Astro.request);
+  try {
+    if (form.text("withdraw") === "1") await load(voteClear({ client, headers, path }));
+    else
+      await load(voteCast({ client, headers, path, body: { option_id: form.required("option") } }));
+    return Astro.redirect(pollRoute({ id }).href(), 303);
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    Astro.response.status = error.status;
+    failure = errorMessage(error);
+  }
+}
+const cookie = apiSessionCookie(Astro);
+const headers = cookie === undefined ? {} : { Cookie: cookie };
+const poll = await load(voteSessionGet({ client, headers, path }));
+// Build reviews share this address space and are read on their submission's page.
+if (!isPoll(poll)) throw new ApiError(404);
+---
+
+<CatalogueLayout title={poll.poll.question}>
+  <PollPage
+    {poll}
+    {failure}
+    signInHref={Astro.locals.session?.user ? undefined : signInHref(Astro.locals.requestedPath)}
+  />
+</CatalogueLayout>

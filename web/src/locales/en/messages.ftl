@@ -3145,3 +3145,44 @@ story-example-build = From an example build
 story-as-readers-see-it = As readers see it
 story-as-the-owner-edits-it = As the owner edits it
 story-bell-panel = In the bell’s panel
+polls-title = Polls
+polls-description = Questions for the whole Redstone Squid community. Vote here or in Discord.
+polls-open = Open
+polls-closed = Closed
+polls-none-open = No polls are open right now
+polls-none-closed = No polls have closed yet
+poll-closes = Closes { DATETIME($date, dateStyle: "medium", timeStyle: "short") } UTC
+poll-closed = Closed { DATETIME($date, dateStyle: "medium") }
+poll-counting = Voting has ended. Counting the last votes.
+poll-in-review = Voting has ended, but some votes couldn’t be counted. Staff are reviewing the result.
+poll-void = Staff cancelled this poll. It has no result.
+poll-voted = Voted
+poll-votes = { $count ->
+    [one] { NUMBER($count) } vote
+   *[other] { NUMBER($count) } votes
+}
+poll-turnout = { $count ->
+    [0] Nobody has voted.
+    [one] { NUMBER($count) } vote in total.
+   *[other] { NUMBER($count) } votes in total.
+}
+poll-share = { $count ->
+    [one] { NUMBER($share, style: "percent") } · { NUMBER($count) } vote
+   *[other] { NUMBER($share, style: "percent") } · { NUMBER($count) } votes
+}
+poll-winner = Winner
+poll-tied = Tied
+poll-own-option = Your pick
+poll-your-vote = Your vote
+poll-choose = Choose one
+poll-vote = Vote
+poll-change = Change vote
+poll-voters-visible = Everyone can see who voted for what.
+poll-anonymous = Your vote is anonymous.
+poll-sign-in-hint = Sign in to vote.
+poll-not-eligible = You can’t vote in this poll.
+poll-results = Results
+poll-results-hidden = Results appear when the poll closes.
+story-poll-open = Open, already voted
+story-poll-signed-out = Signed out, results hidden
+story-poll-closed = Closed, with voters named

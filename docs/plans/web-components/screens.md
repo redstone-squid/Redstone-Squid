@@ -217,6 +217,12 @@ Creator pages are about people: `/creators/[id]` takes a public account ID. A na
   - A 412 (the list changed in another tab) reloads the list with a notice.
 - *Data:* `collections/{id}`, its entry routes, items 103–106.
 
+**P22. Polls `/polls?status=&page=` and `/polls/[id]`**
+- *Goal:* vote in the polls every server can answer, and read past results.
+- *Layout:* the list switches between open and closed polls, newest first, and marks the ones the visitor voted in. A poll shows the ballot while voting is open, then each option's share and votes.
+- *States:* signed-out visitors get a sign-in link in place of the ballot. Polls that hide their results say so until they close. A tie marks every leading option, and a poll that shows voters lists them under their option. Cancelled polls are left out of the list.
+- *Data:* items 39–41 and `GET /v1/vote-sessions/polls`. The bot's card for a network poll links here.
+
 **P14. Content pages: `/about`, `/rules`, `/privacy`, `/terms`**
 - `/about`: what Squid is, how records work, the four ways to submit (web, Discord bot, CLI, Minecraft plugin) and the community. The plugin part lists servers with a public profile (name, copyable address, description, website), only when any exist; S1's plugin hint links there (item 49). This replaces a sponsors page, which an unlaunched site would leave empty.
 - `/rules`: a short summary of build names, patterns, restrictions and community tags, with tabs to the tag listings. The Google Doc stays the official text, so the page links to it instead of copying it.

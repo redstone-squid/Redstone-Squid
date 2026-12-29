@@ -8,6 +8,7 @@ import {
   privacyRoute,
   termsRoute,
 } from "@/navigation/site";
+import { pollsRoute } from "@/navigation/polls";
 import { patternsRoute, restrictionsRoute, rulesRoute, tagsRoute } from "@/navigation/tags";
 import HeaderSearch from "./HeaderSearch.astro";
 import Keyboard from "@lucide/svelte/icons/keyboard";
@@ -145,6 +146,7 @@ const quickSearch = { apiBaseUrl: config.apiBaseUrl, commands: siteCommands(sess
           <a href={config.botInviteUrl} rel="noreferrer">
             {m.footerInvite()}
           </a>
+          <a href={pollsRoute.href()}>{m.pollsTitle()}</a>
           <a href={termsRoute.href()}>{m.termsTitle()}</a>
           <a href={privacyRoute.href()}>{m.privacyTitle()}</a>
         </nav>

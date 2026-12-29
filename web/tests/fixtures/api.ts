@@ -7,6 +7,7 @@ import { routeCollections } from "./collections";
 import { routeDrafts } from "./drafts";
 import { creatorFollow, recordFollow, routeSettings } from "./settings";
 import { routeTags } from "./tags";
+import { routePolls } from "./polls";
 
 import type {
   BuildDetail,
@@ -934,6 +935,8 @@ async function routeRequest(request: Request): Promise<Response> {
     problem,
   );
   if (collected !== undefined) return collected;
+  const polled = await routePolls(request, url, signedIn, problem);
+  if (polled !== undefined) return polled;
 
   const profileId = "00000000-0000-4000-8000-000000000007";
   const hiddenProfileId = "00000000-0000-4000-8000-000000000008";

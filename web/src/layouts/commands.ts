@@ -13,6 +13,7 @@ import {
 import { accessRoute } from "@/navigation/access";
 import { myBuildsRoute } from "@/navigation/builds";
 import { notificationsRoute } from "@/navigation/notifications";
+import { pollsRoute } from "@/navigation/polls";
 import { reviewRoute } from "@/navigation/review";
 import { aboutRoute, homeRoute } from "@/navigation/site";
 import { patternsRoute, restrictionsRoute, rulesRoute, tagsRoute } from "@/navigation/tags";
@@ -44,6 +45,7 @@ export function siteCommands(session: SessionSnapshot | null): Destination[] {
     { label: m.tagsPatterns(), href: patternsRoute.href(), key: "t" },
     { label: m.tagsRestrictions(), href: restrictionsRoute.href() },
     { label: m.tagsCommunity(), href: tagsRoute.href() },
+    { label: m.pollsTitle(), href: pollsRoute.href() },
     { label: m.navAbout(), href: aboutRoute.href() },
     { label: m.navSubmit(), href: myBuildsRoute.href() },
     { label: m.navHome(), href: homeRoute.href(), key: "h" },

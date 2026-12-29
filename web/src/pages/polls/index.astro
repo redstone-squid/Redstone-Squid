@@ -1,0 +1,67 @@
+---
+import PollList from "@/features/polls/PollList.svelte";
+import { isPoll } from "@/features/polls/presentation";
+import { networkPollsList } from "@/generated/sdk.gen";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import { pollsRoute } from "@/navigation/polls";
+import { load } from "@/server/api";
+import { apiSessionCookie } from "@/server/cookies";
+import { pageLinks, readPageAddress } from "@/server/pagination";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const { status, page: number } = pollsRoute.read(Astro.url);
+const closed = status === "closed";
+const address = readPageAddress(Astro.url.searchParams);
+// Signed-in visitors also see which polls they voted in.
+const cookie = apiSessionCookie(Astro);
+const headers = cookie === undefined ? {} : { Cookie: cookie };
+const page = await load(
+  networkPollsList({
+    client: Astro.locals.api,
+    headers,
+    // A cancelled poll has no result to show.
+    query: { ...address, status: closed ? ["closed", "counting", "review"] : ["open"] },
+  }),
+);
+const title = m.pollsTitle();
+---
+
+<CatalogueLayout
+  {title}
+  description={m.pollsDescription()}
+  canonicalPath={pollsRoute.path}
+  noindex={(number ?? 1) > 1}
+>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader {title} description={m.pollsDescription()} />
+    <div data-in-place>
+      <Layout pattern="stack" gap="lg">
+        <SegmentedControl
+          label={m.reviewFilter()}
+          items={[
+            { label: m.pollsOpen(), href: pollsRoute.href(), current: !closed },
+            {
+              label: m.pollsClosed(),
+              href: pollsRoute.href({ query: { status: "closed" } }),
+              current: closed,
+            },
+          ]}
+        />
+        {page.items.length === 0 ? (
+          <EmptyState title={closed ? m.pollsNoneClosed() : m.pollsNoneOpen()} />
+        ) : (
+          <PollList polls={page.items.filter(isPoll)} label={title} />
+        )}
+        <Pagination
+          {...pageLinks(Astro.url, address, page)}
+          labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+        />
+      </Layout>
+    </div>
+  </Layout>
+</CatalogueLayout>

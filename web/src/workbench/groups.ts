@@ -37,6 +37,7 @@ export const AREAS = [
       tags: m.workbenchTagsAndCollections,
       submissions: m.storySubmissions,
       review: m.submissionReviewQueue,
+      polls: m.pollsTitle,
       account: m.workbenchAccount,
       access: m.accessTitle,
     },

@@ -49,7 +49,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page).toHaveAlignedControls();
       // These pages repeat a part in several states, so its landmarks share names.
       await expect(page).toPassAxe({
-        disableRules: ["patterns", "buildpage", "records", "history"].includes(group)
+        disableRules: ["patterns", "buildpage", "records", "history", "polls"].includes(group)
           ? ["landmark-unique"]
           : [],
       });

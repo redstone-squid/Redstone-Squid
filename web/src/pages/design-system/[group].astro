@@ -12,6 +12,7 @@ import BuildsStories from "@/workbench/stories/BuildsStories.svelte";
 import FilteringStories from "@/workbench/stories/FilteringStories.svelte";
 import HistoryStories from "@/workbench/stories/HistoryStories.svelte";
 import PickersStories from "@/workbench/stories/PickersStories.svelte";
+import PollsStories from "@/workbench/stories/PollsStories.svelte";
 import RecordsStories from "@/workbench/stories/RecordsStories.svelte";
 import ReviewStories from "@/workbench/stories/ReviewStories.svelte";
 import SearchStories from "@/workbench/stories/SearchStories.svelte";
@@ -67,6 +68,7 @@ const title = GROUPS[group]();
   {group === "search" && <SearchStories client:load />}
   {group === "tags" && <TagsStories client:load />}
   {group === "review" && <ReviewStories client:load />}
+  {group === "polls" && <PollsStories client:load />}
   {group === "account" && <AccountStories client:load />}
   {group === "submissions" && <SubmissionsStories client:load />}
   {group === "access" && (
