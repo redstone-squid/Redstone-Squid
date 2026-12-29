@@ -62,7 +62,8 @@ class Editor(ui.Component):
 class Screen(ui.Component):
     shown: bool = ui.state(True)
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         self.editor = Editor()
 
     @override

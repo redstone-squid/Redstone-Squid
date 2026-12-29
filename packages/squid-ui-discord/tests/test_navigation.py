@@ -13,8 +13,7 @@ from squid_ui.selectors import index_tree, query, select
 
 
 class Screen(Component[ComponentsV2Target]):
-    def __init__(self, name: str) -> None:
-        self.name = name
+    name: str
 
     @override
     def render(self):

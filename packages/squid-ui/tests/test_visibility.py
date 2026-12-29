@@ -37,10 +37,12 @@ class Editor(ui.Component):
 
 
 class Screen(ui.Component):
+    events: list[str]
     included: bool = ui.state(True)
 
-    def __init__(self, events: list[str]) -> None:
-        self.editor = Editor(events)
+    @override
+    def setup(self) -> None:
+        self.editor = Editor(self.events)
 
     @override
     def render(self) -> ui.LayoutNode:

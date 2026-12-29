@@ -122,9 +122,8 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
     A parent can create such a child in its render. The first one at a place starts a component, and
     later ones of the same class only give it their arguments, so it keeps its state until a render leaves
-    it out. Its place is its key, or else its position among the unkeyed children of its class. A class
-    with its own __init__ must be created during setup or actions instead, as must any child that the
-    parent reads or calls. Return those directly or include them in layout containers.
+    it out. Its place is its key, or else its position among the unkeyed children of its class. Create a
+    child that the parent reads or calls during setup or an action instead, and keep it.
 
     A child's keys are separate from its parent's and siblings', so children can use the
     same names. Each instance keeps its identity when reordered under the same parent. Use
@@ -140,21 +139,18 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
     """
 
     _arguments: ClassVar[Arguments] = Arguments()
-    _has_own_init: ClassVar[bool] = False
-    """Whether the class or a base wrote its __init__, which leaves its annotations as plain type hints."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         if "__init__" in vars(cls):
-            cls._has_own_init = True
-        if not cls._has_own_init:
-            cls._arguments = cls._arguments.extended_by(cls)
+            message = f"{cls.__name__} defines __init__. Annotate its arguments and build the rest in setup()."
+            raise TypeError(message)
+        cls._arguments = cls._arguments.extended_by(cls)
         super().__init_subclass__(**kwargs)
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        if EVALUATING_CONTEXTUAL.get() or (rendering() and cls._has_own_init):
+        if EVALUATING_CONTEXTUAL.get():
             message = (
-                f"{cls.__name__} was constructed during rendering or layout evaluation. Render can create a "
-                "component without its own __init__. Create and keep others during setup or an action."
+                f"{cls.__name__} was constructed during layout evaluation. Create it in render, setup or an action."
             )
             raise LayoutInvariantError(message)
         if rendering():
@@ -169,13 +165,13 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
 
     @override
     def __setattr__(self, name: str, value: Any) -> None:
-        if name in self._arguments and not self._has_own_init:
+        if name in self._arguments:
             message = f"{type(self).__name__}.{name} is an argument, so only whoever creates the component sets it"
             raise AttributeError(message)
         super().__setattr__(name, value)
 
     def setup(self) -> None:
-        """Create children, sources and refs once, for a class without its own __init__.
+        """Create children, sources and refs once, in place of an __init__.
 
         Arguments may change later, so read them where they are needed rather than copying them here.
         """

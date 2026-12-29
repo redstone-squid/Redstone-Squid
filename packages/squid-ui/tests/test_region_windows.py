@@ -73,7 +73,8 @@ async def test_initial_anchor_uses_namespaced_content_and_is_consumed_after_deli
             )
 
     class Screen(ui.Component):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.rows = Rows()
 
         @override

@@ -79,9 +79,11 @@ and the workspace displays the resulting notice.
 
 ```python
 class Workspace(ui.Component):
-    def __init__(self, toolbar: Toolbar) -> None:
+    toolbar: Toolbar
+
+    @override
+    def setup(self) -> None:
         self.install(Clipboard, Notices)
-        self.toolbar = toolbar
 
     @override
     def render(self) -> ui.LayoutNode:
@@ -90,8 +92,7 @@ class Workspace(ui.Component):
 
 
 class Toolbar(ui.Component):
-    def __init__(self, text: str) -> None:
-        self.text = text
+    text: str
 
     async def copy(self, event: ui.PressEvent) -> None:
         event.use(Clipboard).copy(self.text)

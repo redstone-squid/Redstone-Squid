@@ -16,8 +16,7 @@ from squid_ui_widgets import testing as wt
 
 
 class Screen(ui.Component[ComponentsV2Target]):
-    def __init__(self, name: str) -> None:
-        self.name = name
+    name: str
 
     @override
     def render(self):

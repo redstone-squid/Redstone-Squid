@@ -163,7 +163,7 @@ language. A standalone `ComponentRuntime` captures the locale at creation. Use
 `root.localize(localization)` for a Discord message.
 
 Annotate what a component takes, as in a dataclass. A field with `ui.state` belongs to the component
-instead. `setup()` runs once with the arguments in place, to build children and sources:
+instead. `setup()` replaces `__init__` and runs once with the arguments in place, to build children and sources:
 
 ```python
 class Row(ui.Component):
@@ -185,9 +185,9 @@ change later: read them where they are used, since a copy made in `setup()` stay
 
 What `render()` gets back only says what to show. To read or call a child from its parent, create the
 child in `setup()` or an action, keep it, and place it directly: `return self.child` or
-`ui.stack(self.first, self.second)`. A component with its own `__init__` also has to be made that way.
-Such an instance keeps its control namespace when reordered under the same parent. For one that is
-stable across new instances or process restarts, use `child.keyed("editor")`.
+`ui.stack(self.first, self.second)`. Such an instance keeps its control namespace when reordered under
+the same parent. For one that is stable across new instances or process restarts, use
+`child.keyed("editor")`.
 
 `keyed()` returns an immutable placement reference; it neither modifies the child nor copies
 its state. Keys are unique within a parent's render. To place the same instance twice under

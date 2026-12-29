@@ -146,7 +146,7 @@ class AddButton(ui.Component):
 
 
 class Panel(ui.Component):
-    def __init__(self) -> None:
+    def setup(self) -> None:
         self.install(CounterModel)
         self.button = AddButton()
 
@@ -204,7 +204,7 @@ class CountHint:
 
 
 class Hints(ui.Component):
-    def __init__(self) -> None:
+    def setup(self) -> None:
         self.contribute(hints, lambda: "Press Add to count.")
         self.install(CountHint, CounterModel)
         self.button = AddButton()

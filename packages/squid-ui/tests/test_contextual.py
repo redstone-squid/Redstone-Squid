@@ -56,7 +56,7 @@ def test_context_callbacks_cannot_write_or_sample_live_reactive_state() -> None:
     assert counter.value == 0
     with pytest.raises(ui.errors.LayoutError, match="capture reactive inputs"):
         plan(ui.context(lambda _ctx: ui.paragraph(str(counter.value)), key="read"), target=html.target())
-    with pytest.raises(ui.errors.LayoutError, match="constructed during rendering"):
+    with pytest.raises(ui.errors.LayoutError, match="constructed during layout evaluation"):
         plan(ui.context(lambda _ctx: Counter(), key="construct"), target=html.target())
 
 

@@ -231,7 +231,7 @@ the modal. A mounted form action automatically handles opening and submission.
 class DurationPanel(ui.Component):
     seconds: int = ui.state(0)
 
-    def __init__(self) -> None:
+    def setup(self) -> None:
         self.spec = ui.forms.FormSpec(
             "Duration",
             (ui.forms.DurationField(key="duration", label="Duration"),),

@@ -118,7 +118,8 @@ async def test_shared_instance_reveal_is_scoped_to_the_pressed_placement() -> No
             event.reveal(self.rows, f"actions-{event.use(target)}")
 
     class Screen(ui.Component):
-        def __init__(self) -> None:
+        @override
+        def setup(self) -> None:
             self.install(target)
             self.rows = ScopedRows()
 
