@@ -4,7 +4,6 @@ import io
 import json
 import logging
 import re
-from functools import partial
 from typing import TYPE_CHECKING, Literal, Self
 
 import discord
@@ -21,19 +20,14 @@ from squid.bot.reactions import ReactionEvent, ReactionFilter, reaction_handler
 from squid.bot.tags_view import TagsScreen
 from squid.bot.ui import render_payload, text_node
 from squid.bot.utils.autocomplete import suggests
-from squid.bot.utils.permissions import Grants, enforce, requires
+from squid.bot.utils.permissions import enforce, requires
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.edits.domain import EditCommand, EditValues, LatestRevision, Revision
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import (
     MESSAGE_ARCHIVE_CREATE,
-    RESTRICTION_ALIAS_CREATE,
     SETTINGS_RUNTIME_EDIT,
     SETTINGS_RUNTIME_VIEW,
-    TAG_PROPOSAL_APPROVE,
-    TAG_PROPOSAL_ARCHIVE,
-    TAG_PROPOSAL_LIST,
-    TAG_PROPOSAL_REJECT,
 )
 from squid.core.settings.application.edits import RUNTIME_EDIT, RUNTIME_TARGET
 from squid_i18n import Text, TextLike, md_tr
@@ -65,34 +59,7 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         defer=installation_audience,
     )
     async def tags_workspace(self, request: Request[Self, BotT]) -> TagsScreen:
-        """Open the tag library, with the moderation and alias tabs the user's grants allow."""
-        nodes = (
-            TAG_PROPOSAL_LIST,
-            TAG_PROPOSAL_APPROVE,
-            TAG_PROPOSAL_REJECT,
-            TAG_PROPOSAL_ARCHIVE,
-            RESTRICTION_ALIAS_CREATE,
-        )
-
-        grants = await Grants.load(request, *nodes)
-        account = await self.bot.current_application().accounts.get_account_by_identity(
-            IdentityProvider.DISCORD,
-            str(request.user.id),
-        )
-        account_id = (
-            # ORM identity columns may still be None before flush.
-            account.id
-            if (
-                account is not None and account.id is not None  # pyright: ignore[reportUnnecessaryComparison]
-            )
-            else None
-        )
-        return TagsScreen(
-            self.bot,
-            partial(request.client.actors.resolve, request, refresh=True),
-            actor_account_id=account_id,
-            grants=grants,
-        )
+        return await TagsScreen.open(request)
 
     @sd.context_menu(
         name=to_locale_str(tr(t"command-archive-message-name = Archive Message")),
@@ -419,3 +386,8 @@ class Admin[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 async def setup(bot: squid.bot.app.RedstoneSquid):
     """Called by discord.py when the cog is added to the bot via bot.load_extension."""
     await bot.add_cog(Admin(bot))
+    bot.ui_router.mount(__name__, TagsScreen.open)
+
+
+async def teardown(bot: squid.bot.app.RedstoneSquid) -> None:
+    bot.ui_router.unmount(__name__)

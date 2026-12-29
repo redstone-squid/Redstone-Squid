@@ -5939,8 +5939,6 @@ sync-claim-limit-between = claim limit must be between 1 and 100
 
 sync-max-attempts-positive = max_attempts must be positive
 
-tags-account-consent-required = A linked, consented account is required.
-
 tags-alias-already-exists = That alias is already on this restriction.
 
 tags-all-editions = All editions
@@ -5958,8 +5956,6 @@ tags-expects-true-false = { $display_name } expects true or false.
 tags-history-alias = Add restriction alias
 
 tags-history-proposal = Request measurement
-
-tags-link-account-instructions = Link and consent an account in { $account } before requesting measurements.
 
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 

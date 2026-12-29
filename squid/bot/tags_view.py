@@ -6,15 +6,17 @@ Tags are put on a build from the build's own editor, not here.
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Literal, override
+from typing import Any, Literal, Self, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
+from squid.bot.accounts.identity import ensure_account
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.edit_controller import EditController
 from squid.bot.frame import Confirmation, ScreenFrame
 from squid.bot.lookup import pick
+from squid.bot.routes import AppRequest, AppRoutes
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
@@ -50,6 +52,8 @@ from squid_i18n import NUMBER, Text, inline_code, md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
+router = AppRoutes()
+
 type _Context = Request[Any, RedstoneSquid]
 type _Node = ui.LayoutNode[ComponentsV2Target, _Context]
 type _Browser[ItemT] = widgets.Browser[ItemT, ComponentsV2Target, _Context]
@@ -74,6 +78,7 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
     """
 
     policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("tags"))
+    _actor_account_id: int | None = ui.state(None)
 
     def __init__(
         self,
@@ -120,6 +125,25 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             key="review-tabs",
         )
         self._tabs = widgets.Tabs(self._kind_tabs, key="tags-tabs")
+
+    @router.route("/tags")
+    @classmethod
+    async def open(cls, request: AppRequest) -> Self:
+        """Open the library, with the review tabs the opener's grants allow."""
+        actor = await request.client.actors.resolve(request)
+        return cls(
+            request.client,
+            partial(request.client.actors.resolve, request, refresh=True),
+            actor_account_id=actor.account_id,
+            grants=await Grants.load(
+                request,
+                TAG_PROPOSAL_LIST,
+                TAG_PROPOSAL_APPROVE,
+                TAG_PROPOSAL_REJECT,
+                TAG_PROPOSAL_ARCHIVE,
+                RESTRICTION_ALIAS_CREATE,
+            ),
+        )
 
     @ui.resource
     async def library(self) -> TagLibrary:
@@ -195,19 +219,9 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
             actions=(self._propose_control(),),
         )
 
-    def _propose_control(self) -> ui.semantic.Action[_Context] | ui.semantic.FormTrigger[_Context]:
+    def _propose_control(self) -> ui.semantic.FormTrigger[_Context]:
         label = tr(t"bot-tags-view-propose-tag = Request measurement")
-        if self._actor_account_id is None:
-            return ui.action(label, self._explain_account, key="propose")
         return ui.form_trigger(label, _ProposalForm().spec(), key="propose", on_submit=self._propose)
-
-    async def _explain_account(self, event: PressEvent[RedstoneSquid]) -> None:
-        account = self.mention("account")
-        await event.notice(
-            tr(
-                t"tags-link-account-instructions = Link and consent an account in {account} before requesting measurements."
-            )
-        )
 
     def _tag_detail(self, tag: TagDefinition) -> tuple[_Node, ...]:
         aliases = ", ".join(tag.alias_names)
@@ -433,11 +447,8 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
         await (await self.edits.application()).tag_review.revise_community(tag.id, tag.revision, change)
         await self.edits.refresh()
 
-    async def _propose[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
-        account_id = self._actor_account_id
-        if account_id is None:
-            await event.notice(tr(t"tags-account-consent-required = A linked, consented account is required."))
-            return
+    async def _propose(self, event: ui.SubmitEvent[_Context]) -> None:
+        self._actor_account_id = await ensure_account(event.context)
         form = _ProposalForm.from_submission(event)
         tag_id = await (await self.edits.application()).tags.reserve_identity()
         await self.edits.bind(PROPOSAL_EDIT, EditTarget.tag(tag_id), 0).save(
