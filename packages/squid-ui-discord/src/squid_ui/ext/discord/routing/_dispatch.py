@@ -32,7 +32,7 @@ async def execute[BotT: discord.Client](
     source: str,
     profiler: Profiler,
     on_error: ErrorHook | None,
-    acknowledgement_timeout: float,
+    discord_latency: float,
 ) -> None:
     """Run a resolved request with localization, profiling, and an acknowledgement watchdog."""
     interaction = request.interaction
@@ -88,7 +88,7 @@ async def execute[BotT: discord.Client](
             finish_acknowledgement("final_defer" if deferred else "handler")
 
         async with watch_acknowledgement(
-            interaction, timeout=acknowledgement_timeout, on_timeout=watchdog, on_return=final_defer
+            interaction, latency=discord_latency, on_timeout=watchdog, on_return=final_defer
         ):
             await dispatch_operation()
 

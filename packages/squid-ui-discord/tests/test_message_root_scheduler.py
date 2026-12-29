@@ -78,7 +78,9 @@ async def test_expiry_sweep_flushes_pause_chrome_once_and_renewal_rearms_it() ->
     interaction.expires_at = now + timedelta(seconds=30)
     bus = LocalTopicBus()
     scheduler = MessageRootScheduler(bus, clock=lambda: now)
-    message_root = MessageRoot(Empty(), access=Everyone(), scheduler=scheduler, expiry=PauseUpdates(warning=60))
+    message_root = MessageRoot(
+        Empty(), access=Everyone(), scheduler=scheduler, expiry=PauseUpdates(warning=60), timeout=None
+    )
     await message_root.send(delivered_to(message_harness(ephemeral=True), handle=delivery.handle_from(interaction)))
 
     assert message_root in scheduler._watched

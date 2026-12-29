@@ -19,7 +19,6 @@ from squid.bot.ui import text_node
 from squid.bot.utils.autocomplete import (
     AUTOCOMPLETE_CHOICE_LIMIT,
     CHOICE_NAME_LIMIT,
-    RESPONSE_BUDGET_SECONDS,
     BotInteraction,
     suggest,
 )
@@ -52,7 +51,7 @@ async def destination_choices(interaction: BotInteraction, current: str) -> list
     if current.strip():
         registry = interaction.client.current_application().suggestions.registry
         try:
-            with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
+            with anyio.move_on_after(interaction.client.ui.seconds_to_respond(interaction)):
                 builds = await suggest(interaction, registry.resolve("builds"), current, {})
                 choices += [
                     (m.label, BuildBrowseScreen.open_detail.address(build_id=int(m.value))) for m in builds.items

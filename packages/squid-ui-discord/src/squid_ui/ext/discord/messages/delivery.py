@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import discord
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord import live
+from squid_ui.ext.discord.acknowledgement import EDIT_WINDOW, interaction_age
 from squid_ui.ext.discord.messages.candidates import _Candidate, _PlanEnvironment, _RenewalBinding
 from squid_ui.ext.discord.messages.contracts import ExpiryPolicy, MessageAddress, MessageRootStatus, RenewEphemeral
 from squid_ui.ext.discord.messages.payload import MessagePayload
@@ -59,6 +60,8 @@ class _MessageDelivery[RenderTargetT: DiscordTarget]:
         # The initial send and each accepted click move this; unattended refreshes do not.
         self.active = root._born
         """When the root was last used, which its idle timeout counts from."""
+        self._authorized = root._born
+        """When Discord created the interaction that last reached the root, which its edit window counts from."""
         self.ephemeral: bool | None = None
         """Whether the delivered message is visible only to its recipient; None before delivery."""
         self.address: MessageAddress | None = None
@@ -73,11 +76,18 @@ class _MessageDelivery[RenderTargetT: DiscordTarget]:
     def remaining_timeout(self) -> float | None:
         if self.root.timeout is None:
             return None
-        return max(0.0, self.root.timeout - (self.root.clock() - self.active))
+        now = self.root.clock()
+        remaining = self.root.timeout - (now - self.active)
+        handle = self.publication.first.handle
+        if self.root.timeout <= EDIT_WINDOW and handle is not None and not handle.permanent:
+            # Leave time for the edit that shows the root has expired.
+            remaining = min(remaining, EDIT_WINDOW - self.root.discord_latency - (now - self._authorized))
+        return max(0.0, remaining)
 
-    def touch(self) -> None:
+    def touch(self, interaction: discord.Interaction | None = None) -> None:
         """Restart the idle timeout for a send or an accepted interaction."""
         self.active = self.root.clock()
+        self._authorized = self.active - interaction_age(interaction)
         if self.publication.view is not None:
             # The first message's view times this root out. discord.py restarts its timer only
             # for presses on that view, and only with the time that was left when it was drawn.
@@ -190,6 +200,10 @@ class _MessageDelivery[RenderTargetT: DiscordTarget]:
         return await self.publication.first.write(payload, keep_attachments=True, through=update.through)
 
     def _sent(self, result: deliver.DeliveryResult) -> None:
+        if result.handle is not None and result.handle.expires_at is not None:
+            # Loading the screen already used part of the interaction's edit window.
+            left = (result.handle.expires_at - self.wall_clock()).total_seconds()
+            self._authorized = self.root.clock() - max(0.0, EDIT_WINDOW - left)
         self.ephemeral = result.ephemeral
         self.note_address(result.message)
 

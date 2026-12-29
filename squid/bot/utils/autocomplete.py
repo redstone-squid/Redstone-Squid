@@ -34,9 +34,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-RESPONSE_BUDGET_SECONDS = 1.2
-"""Well inside Discord's three-second autocomplete window, leaving room for the round trip."""
-
 AUTOCOMPLETE_CHOICE_LIMIT = 25
 """Discord's response ceiling, independent of shared suggestion query policy."""
 
@@ -81,7 +78,7 @@ def suggests(
         with trace_span("suggestions.autocomplete", {"squid.suggestion.source": source}):
             try:
                 # Include identity and permission lookups in Discord's response budget.
-                with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
+                with anyio.move_on_after(interaction.client.ui.seconds_to_respond(interaction)):
                     return await _choices(interaction, source, current, context, multi=multi)
             except Exception:
                 logger.exception("Autocomplete failed", extra={"source": source, "current": current})

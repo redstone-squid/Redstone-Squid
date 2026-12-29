@@ -23,7 +23,7 @@ from discord.ext import commands
 from squid_ui.content.text import plain
 from squid_ui.ext.discord import live
 from squid_ui.ext.discord.access import AccessPolicy
-from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
+from squid_ui.ext.discord.acknowledgement import seconds_to_respond, watch_acknowledgement
 from squid_ui.ext.discord.challenges import ChallengeRunner, DialogPresenter
 from squid_ui.ext.discord.config import Config
 from squid_ui.ext.discord.contracts import LocalizationResolver
@@ -104,6 +104,10 @@ class DiscordUIRuntime[ClientT: discord.Client]:
     @defaults.setter
     def defaults(self, defaults: MessageRootDefaults) -> None:
         self.sessions.defaults = defaults
+
+    def seconds_to_respond(self, interaction: discord.Interaction[Any]) -> float:
+        """Seconds left to start a first response, after allowing for `discord_latency`."""
+        return seconds_to_respond(interaction, self.defaults.discord_latency)
 
     def mount(
         self,
@@ -399,7 +403,7 @@ class AddressControl(discord.ui.DynamicItem[discord.ui.Item[Any]], template=r"ui
         profiler = runtime.config.profiler or _NOOP_PROFILER
         with profiler.operation(OperationKind.ROUTE_DISPATCH, name=match.endpoint.path) as profile:
             try:
-                async with watch_acknowledgement(interaction):
+                async with watch_acknowledgement(interaction, latency=runtime.defaults.discord_latency):
                     await router.dispatch(context, match)
             except Exception as error:
                 profile.set_result(TraceResult(TraceStatus.FAILED, type(error).__qualname__))

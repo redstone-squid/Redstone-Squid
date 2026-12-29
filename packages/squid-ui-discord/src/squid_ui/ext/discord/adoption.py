@@ -596,7 +596,7 @@ class _ModalSubmit:
         view = component._view
         proxy = _InteractionProxy(component, ActionResponder(interaction, self.message_root), view)
         try:
-            async with watch_acknowledgement(interaction):
+            async with watch_acknowledgement(interaction, latency=self.message_root.discord_latency):
                 await self.submit(cast(Any, proxy))
         finally:
             # A running callback may be awaiting `modal.wait()`. It reports the mutation when it

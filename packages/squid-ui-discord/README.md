@@ -120,6 +120,12 @@ Set access and timeout in `policy = sd.ResponseSpec(...)`. For session identity
 and admission, supply `session=sd.SessionSpec(...)` in the policy. Names default
 to the concrete screen class. Choose a name for shared or durable sessions.
 
+Discord drops an interaction that gets no response within 3 seconds, and stops accepting edits
+to a private message 15 minutes after the last press. `discord_latency` sets how early to act on
+both, 1.5 seconds by default. Raise it for a slow connection with
+`sd.Config(defaults=sd.MessageRootDefaults(discord_latency=2))`. A `timeout` over 900 seconds
+outlasts the second limit, so the message can't show that the screen expired.
+
 Open a screen with `Request.respond`, `Scope.send` or `Scope.edit`. The latter two
 use the runtime's default translations. Pass `localization=` with the reader's
 locale and catalogs to override them.

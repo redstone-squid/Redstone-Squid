@@ -264,7 +264,7 @@ class TestRenderAndWire:
                 started.set()
                 await release.wait()
 
-        message_root = MessageRoot(Slow(), access=Everyone(), timeout=None, acknowledgement_timeout=0.01)
+        message_root = MessageRoot(Slow(), access=Everyone(), timeout=None, discord_latency=2.99)
         commit_render(message_root)
         interaction = interaction_harness()
 

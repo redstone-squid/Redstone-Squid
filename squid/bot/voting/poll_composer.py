@@ -232,7 +232,7 @@ class PollComposer(Screen[None]):
     """
 
     policy = ResponseSpec(
-        timeout=900,
+        timeout=3600,  # Long enough to renew: a private message can only be edited for 15 minutes.
         expiry=RenewEphemeral(),
         live_updates=True,
         session=SessionSpec("poll-composer", scope=ScopeKind.USER_GUILD),

@@ -214,7 +214,7 @@ class TestAcknowledgement:
     async def test_a_slow_handler_is_acknowledged_while_it_keeps_running(self) -> None:
         interaction = interaction_harness()
         finished = False
-        router = Router(acknowledgement_timeout=0.01)
+        router = Router(discord_latency=2.99)
 
         @router.route(POLL_CLOSE)
         async def slow(_interaction) -> None:

@@ -21,6 +21,7 @@ from squid_ui.chrome import default as default_chrome
 from squid_ui.content.text import NEUTRAL, Localization, TextLike
 from squid_ui.ext.discord import scene
 from squid_ui.ext.discord.access import AccessPolicy
+from squid_ui.ext.discord.acknowledgement import DEFAULT_DISCORD_LATENCY
 from squid_ui.ext.discord.target import DISCORD_V2_DPY27
 from squid_ui.ext.discord.target_types import ComponentsV2Target, DiscordPy27Adapter, DiscordPyAdapter, DiscordTarget
 from squid_ui.interactions import ActionMiddleware
@@ -210,7 +211,7 @@ class MessageRootBehaviorOptions(TypedDict, total=False):
     expiry: ExpiryPolicy | None
     nav: NavFactory | None
     challenge: ChallengePresenter | None
-    acknowledgement_timeout: float
+    discord_latency: float
     pending_after: float
     clock: Callable[[], float]
 
@@ -250,7 +251,11 @@ class MessageRootConfig[
     palette: Palette = DEFAULT_PALETTE
     strict: bool = False
     timeout: float | None = 900
-    """Idle seconds since initial delivery or accepted interaction; None disables the timer."""
+    """Idle seconds since initial delivery or accepted interaction; None disables the timer.
+
+    Up to 900, the root closes while its message can still be edited, so the reader sees that it
+    expired. A longer timeout keeps the controls working, but a private message can't show the end.
+    """
     max_messages: int = 1
     """The most messages this root may occupy. Above 1, a document too large for one
     message, or that would fit only by losing content, continues in follow-up messages.
@@ -274,8 +279,12 @@ class MessageRootConfig[
     expiry: ExpiryPolicy | None = DEFAULT_EXPIRY
     nav: NavFactory | None = None
     challenge: ChallengePresenter | None = None
-    acknowledgement_timeout: float = 1.5
-    """Seconds from Discord creating an interaction until the mount starts its fallback defer."""
+    discord_latency: float = DEFAULT_DISCORD_LATENCY
+    """Seconds to allow for a request to reach Discord.
+
+    Fallback defers start this long before the 3-second response limit, and timeouts of up to 15
+    minutes end this long before the message can no longer be edited. Raise it on a slow connection.
+    """
     pending_after: float = 1.0
     """Seconds before a BusySpec action requests its interim presentation."""
     clock: Callable[[], float] = monotonic

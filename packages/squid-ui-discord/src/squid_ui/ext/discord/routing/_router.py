@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import Any, Concatenate
 
 import discord
+from squid_ui.ext.discord.acknowledgement import DEFAULT_DISCORD_LATENCY, check_latency
 from squid_ui.ext.discord.adapter import DISCORD_PY_27_ADAPTER, require_discord_py_capability
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.messages.contracts import ErrorHook
@@ -48,7 +49,7 @@ class Router[BotT: discord.Client]:
         namespace: str | RouteGroup[BotT] | None = None,
         on_gone: GoneHook[BotT] | None = None,
         on_error: ErrorHook | None = None,
-        acknowledgement_timeout: float = 2.5,
+        discord_latency: float = DEFAULT_DISCORD_LATENCY,
         profiler: Profiler = _NOOP_PROFILER,
         adapter: AdapterProfileView[DiscordPyAdapter] = DISCORD_PY_27_ADAPTER,
     ) -> None:
@@ -69,9 +70,7 @@ class Router[BotT: discord.Client]:
         if namespace_value is not None and on_gone is None:
             message = "a namespaced router needs an on_gone hook for retired controls"
             raise ValueError(message)
-        if not 0 < acknowledgement_timeout < 3:
-            message = "a router acknowledgement timeout must be greater than zero and below Discord's 3-second limit"
-            raise ValueError(message)
+        check_latency(discord_latency)
         self._routes: list[RouteHandle[...]] = []
         self._groups: list[RouteGroup[BotT]] = []
         self._middleware = _MiddlewareStack[BotT]()
@@ -80,7 +79,7 @@ class Router[BotT: discord.Client]:
         self.namespace = namespace_value
         self.on_gone = on_gone
         self.on_error = on_error
-        self.acknowledgement_timeout = acknowledgement_timeout
+        self.discord_latency = discord_latency
         self.profiler = profiler
         if namespace_group is not None:
             self.include(namespace_group)
@@ -421,7 +420,7 @@ class Router[BotT: discord.Client]:
             source=source,
             profiler=self.profiler,
             on_error=self.on_error,
-            acknowledgement_timeout=self.acknowledgement_timeout,
+            discord_latency=self.discord_latency,
         )
 
     def owns(self, custom_id: str, *, component: RouteComponent = RouteComponent.BUTTON) -> bool:

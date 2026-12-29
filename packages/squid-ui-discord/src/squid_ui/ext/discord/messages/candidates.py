@@ -18,6 +18,7 @@ from squid_ui.content.assets import Asset
 from squid_ui.content.text import Localization, TextLike
 from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import scene
+from squid_ui.ext.discord.acknowledgement import RESPONSE_WINDOW
 from squid_ui.ext.discord.messages.attachments import attachment_assets
 from squid_ui.ext.discord.messages.payload import MessagePayload
 from squid_ui.ext.discord.messages.wiring import AnyMountedView
@@ -323,7 +324,7 @@ class _BusyPaint:
     async def show_when_slow(self) -> None:
         """Paint once the work outlives the mount's pending threshold."""
         root = self._presenter.root
-        await anyio.sleep(min(root.pending_after, root.acknowledgement_timeout))
+        await anyio.sleep(min(root.pending_after, RESPONSE_WINDOW - root.discord_latency))
         await self.show()
 
     async def show(self) -> None:

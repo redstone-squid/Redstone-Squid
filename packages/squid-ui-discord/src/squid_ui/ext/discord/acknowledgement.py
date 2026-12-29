@@ -1,4 +1,4 @@
-"""Own the initial response deadline across Discord dispatchers."""
+"""Discord's interaction deadlines, and the watchdog that answers before the first one."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -10,6 +10,30 @@ from anyio.abc import TaskGroup
 
 import discord
 from squid_ui.runtime.tasks import unwrap_single_error
+
+RESPONSE_WINDOW = 3.0
+"""Seconds Discord waits for the first response to an interaction."""
+EDIT_WINDOW = 900.0
+"""Seconds an interaction can edit its messages."""
+DEFAULT_DISCORD_LATENCY = 1.5
+
+
+def check_latency(latency: float) -> None:
+    """Reject an allowance that leaves no time to respond."""
+    if not 0 < latency < RESPONSE_WINDOW:
+        message = "discord_latency must be greater than zero and below Discord's 3-second response limit"
+        raise ValueError(message)
+
+
+def interaction_age(interaction: discord.Interaction | None) -> float:
+    """Seconds since Discord created the interaction."""
+    created = getattr(interaction, "created_at", None)
+    return max(0.0, (discord.utils.utcnow() - created).total_seconds()) if isinstance(created, datetime) else 0.0
+
+
+def seconds_to_respond(interaction: discord.Interaction | None, latency: float) -> float:
+    """Seconds left to start a first response that takes `latency` to reach Discord."""
+    return max(0.0, RESPONSE_WINDOW - latency - interaction_age(interaction))
 
 
 async def defer_once(interaction: discord.Interaction, *, ephemeral: bool | None = None) -> bool:
@@ -49,7 +73,7 @@ def would_wait(lock: asyncio.Lock) -> bool:
 async def watch_acknowledgement(
     interaction: discord.Interaction | None,
     *,
-    timeout: float = 1.5,
+    latency: float = DEFAULT_DISCORD_LATENCY,
     on_timeout: Callable[[], Awaitable[None]] | None = None,
     on_return: Callable[[], Awaitable[None]] | None = None,
 ) -> AsyncGenerator[TaskGroup]:
@@ -58,9 +82,7 @@ async def watch_acknowledgement(
     A route that owns the response audience can supply its own deferral.
     A modal trigger can reserve the slot until its handler returns.
     """
-    created = getattr(interaction, "created_at", None)
-    age = max(0.0, (discord.utils.utcnow() - created).total_seconds()) if isinstance(created, datetime) else 0.0
-    deadline = anyio.current_time() + timeout - age
+    deadline = anyio.current_time() + seconds_to_respond(interaction, latency)
 
     async def watchdog() -> None:
         if deadline > anyio.current_time():

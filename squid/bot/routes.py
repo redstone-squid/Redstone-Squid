@@ -20,8 +20,6 @@ if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
 
 
-ACKNOWLEDGEMENT_DELAY_SECONDS = 1.0
-
 type AppRequest = Request[Any, RedstoneSquid]
 type AppNode = ScreenNode[RedstoneSquid]
 type AppMatch = RouteMatch[AppRequest, ResponseSpec]
@@ -68,7 +66,7 @@ async def deliver(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any
     ):
         request.client.command_limits.check(request.user.id)
         async with watch_acknowledgement(
-            request.interaction, timeout=ACKNOWLEDGEMENT_DELAY_SECONDS, on_timeout=acknowledge
+            request.interaction, latency=request.runtime.defaults.discord_latency, on_timeout=acknowledge
         ):
             try:
                 result: Any = await proceed()

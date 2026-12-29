@@ -23,7 +23,7 @@ from squid_ui.errors import FailureCollector, LayoutSearchExhaustedError, Unsolv
 from squid_ui.ext.discord import delivery as deliver
 from squid_ui.ext.discord._shutdown import Shutdown
 from squid_ui.ext.discord.access import AccessPolicy, OutsiderAnswer
-from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
+from squid_ui.ext.discord.acknowledgement import check_latency, watch_acknowledgement
 from squid_ui.ext.discord.adapter import require_discord_py_target
 from squid_ui.ext.discord.capabilities import DiscordAdapterCapability
 from squid_ui.ext.discord.lifetime import CloseReason, DiscordUIRuntimeMissing, Lifetime
@@ -218,10 +218,8 @@ class MessageRoot[
                 nav.factory: self.nav,
             },
         )
-        if not 0 < config.acknowledgement_timeout < 3:
-            message = "a mount acknowledgement timeout must be greater than zero and below Discord's 3-second limit"
-            raise ValueError(message)
-        self.acknowledgement_timeout = config.acknowledgement_timeout
+        check_latency(config.discord_latency)
+        self.discord_latency = config.discord_latency
         self.pending_after = config.pending_after
         """How long an action carrying `BusySpec` may run before its interim paint appears."""
         self.guards = GuardLedger(now=self.clock)
@@ -611,7 +609,7 @@ class MessageRoot[
 
     async def _dispatch_failed(self, interaction: discord.Interaction, error: Exception, source: str) -> None:
         """Report an error that escaped a dispatch, such as a failed redraw, and answer the press."""
-        async with watch_acknowledgement(interaction):
+        async with watch_acknowledgement(interaction, latency=self.discord_latency):
             await self.handle_error(interaction, error, source)
 
     async def _dispatch_screen_result(

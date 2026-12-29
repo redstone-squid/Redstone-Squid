@@ -14,7 +14,7 @@ to investigate a new occurrence.
 
 ## Autocomplete
 
-- **Slow lookups.** [The 1.2-second deadline](../squid/bot/utils/autocomplete.py)
+- **Slow lookups.** [The response deadline](../squid/bot/utils/autocomplete.py)
   cancels the lookup even during a database query. Report `eda0731f0cb6`
   captured cancellation in SQLAlchemy’s connection pool while completing a
   build version. Six interactions expired around the same time (including

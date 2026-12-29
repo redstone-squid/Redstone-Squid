@@ -219,7 +219,7 @@ async def test_slow_submission_is_acknowledged_and_settles_with_its_handler(canc
             await release.wait()
 
     panel = SlowDuration()
-    root = MessageRoot(panel, access=Everyone(), timeout=None, acknowledgement_timeout=0.01)
+    root = MessageRoot(panel, access=Everyone(), timeout=None, discord_latency=2.99)
     commit_render(root)
     modal = await _open_form(panel, root)
     _text_input(modal)._value = "2m"  # pyrefly: ignore[missing-attribute]

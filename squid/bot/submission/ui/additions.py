@@ -10,7 +10,7 @@ import anyio
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.submission.ui.sections import AnswerWorkspace
-from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT, RESPONSE_BUDGET_SECONDS, BotInteraction, suggest
+from squid.bot.utils.autocomplete import AUTOCOMPLETE_CHOICE_LIMIT, BotInteraction, suggest
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditRole, read_credits
 from squid.core.builds.form import FormField, ValueKind
 from squid.core.concurrency import task_group
@@ -54,7 +54,7 @@ class EditorAdditions:
             groups[index] = await lookup(interaction, field, query)
 
         # Autocomplete must answer in time; fields that took too long are left out.
-        with anyio.move_on_after(RESPONSE_BUDGET_SECONDS):
+        with anyio.move_on_after(interaction.client.ui.seconds_to_respond(interaction)):
             async with task_group() as tasks:
                 for index, field in enumerate(fields):
                     tasks.start_soon(look_up, index, field)

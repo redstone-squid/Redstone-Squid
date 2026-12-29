@@ -252,7 +252,7 @@ class _Dispatch:
                 with abandon_superseded_loads(anyio.CancelScope):
                     async with watch_acknowledgement(
                         self.interaction,
-                        timeout=self.root.acknowledgement_timeout,
+                        latency=self.root.discord_latency,
                         on_timeout=self.defer_unanswered,
                         on_return=self.final_defer,
                     ) as tasks:
@@ -321,7 +321,7 @@ class _Dispatch:
             error = TypeError(f"access policy returned unsupported decision {type(decision).__name__}")
             await self._fail(error, "access", DispatchDisposition.ACCESS_FAILED)
             return False
-        self.presenter.delivery.touch()
+        self.presenter.delivery.touch(self.interaction)
         if root.status is not None:
             root.status = None
             root.invalidate()

@@ -7,7 +7,6 @@ import anyio
 import discord
 import pytest
 
-import squid.bot.routes
 import squid_ui.ext.discord as sd
 from squid.bot.routes import AppRequest, ScreenUnavailable, deliver
 from squid_ui import LayoutNode, heading
@@ -86,10 +85,11 @@ async def test_unknown_address_has_a_private_retired_control_reply() -> None:
 
 @pytest.mark.parametrize("audience", ["public", "personal"])
 async def test_watchdog_uses_endpoint_meta_before_delivery(
-    audience: Literal["public", "personal"], monkeypatch: pytest.MonkeyPatch
+    audience: Literal["public", "personal"],
 ) -> None:
-    monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
-    clicked = InteractionHarness(user_id=77, client=make_layout_bot())
+    bot = make_layout_bot()
+    bot.ui.defaults = bot.ui.defaults.replace(discord_latency=2.99)
+    clicked = InteractionHarness(user_id=77, client=bot)
     router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
 
@@ -118,7 +118,7 @@ async def test_domain_errors_are_not_wrapped_by_acknowledgement_task_group() -> 
 
 
 @pytest.mark.parametrize("slow", [False, True])
-async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool) -> None:
     router = Router[AppRequest, ResponseSpec]()
     router.add_middleware(deliver)
 
@@ -150,7 +150,7 @@ async def test_a_takeover_button_replaces_the_live_private_screen(slow: bool, mo
     first = await (await sd.request(opened.source)).respond(Page())
     assert isinstance(first, Presented)
     if slow:
-        monkeypatch.setattr(squid.bot.routes, "ACKNOWLEDGEMENT_DELAY_SECONDS", 0)
+        bot.ui.defaults = bot.ui.defaults.replace(discord_latency=2.99)
 
     pressed = InteractionHarness(user_id=77, message_id=message_id, client=bot, ephemeral=True)
     await dispatch_type(discord.ui.Button(custom_id=Page.open.bind(missing=True).in_place().route_id)).callback(
