@@ -1698,7 +1698,13 @@ build-review-ask-changes = Ask for changes
 
 build-review-changes-asked = Asked the author for changes.
 
+build-review-compare = Compare before merging
+
 build-review-discuss = Discuss
+
+build-review-duplicate = Other build ID
+
+build-review-merge = Merge duplicate
 
 build-review-message = Message to the author
 
@@ -1706,9 +1712,13 @@ build-review-reasons = Reasons
 
 build-review-reject = Reject build
 
+build-review-remove = Remove from the public catalogue?
+
 build-review-state-updated = Build review state updated.
 
 build-review-superseded = The build changed after this review started, so the vote was closed.
+
+build-review-take-down = Take down
 
 build-save-action = Save
 
@@ -1747,6 +1757,8 @@ build-source-open = Preview original
 build-source-preview = Original message preview
 
 build-source-unavailable = The original Discord message is unavailable or you do not have access to it.
+
+build-split-action = Split into new draft
 
 build-variation-action = Submit a variation
 
@@ -5358,6 +5370,12 @@ showcase-tags-value-missing = *Needs a value*
 similar-empty = No similar builds yet.
 
 similar-title = Similar to #{ $build_id }
+
+split-create = Create independent draft
+
+split-details = Copy measurements and credit names into a separate draft. Add evidence and a completion date for the new build. Edit the original separately to remove anything that belongs only to the copy.
+
+split-title = Split build #{ $identifier } · { $label }
 
 starboard-add-emoji = Add emoji
 
