@@ -651,11 +651,7 @@ markdown-it-py==4.3.0 \
     --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa \
     --hash=sha256:91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa
     # via
-    #   mdformat
-    #   mdformat-gfm
-    #   mdit-py-plugins
     #   rich
-    #   squid-i18n
     #   squid-ui
     #   squid-ui-html
 markupsafe==3.0.4 \
@@ -703,20 +699,6 @@ mcstatus==15.0.0 \
     --hash=sha256:04187ca016f50c94232b1ce45f20dcdf2bf64cd6768413bb28c975ae1c1103c2 \
     --hash=sha256:e9e862781f8291f3b715c339c396bc7e6b236f1da948680a90cf237f3d0f1170
     # via redstone-squid
-mdformat==1.0.0 \
-    --hash=sha256:4954045fcae797c29f86d4ad879e43bb151fa55dbaf74ac6eaeacf1d45bb3928 \
-    --hash=sha256:bca015d65a1d063a02e885a91daee303057bc7829c2cd37b2075a50dbb65944b
-    # via
-    #   mdformat-gfm
-    #   squid-i18n
-mdformat-gfm==1.0.0 \
-    --hash=sha256:7305a50efd2a140d7c83505b58e3ac5df2b09e293f9bbe72f6c7bee8c678b005 \
-    --hash=sha256:d1d49a409a6acb774ce7635c72d69178df7dce1dc8cdd10e19f78e8e57b72623
-    # via squid-i18n
-mdit-py-plugins==0.7.0 \
-    --hash=sha256:26d2179227aaf4d1dc7acffe7a738cbd15cade6b5a61cff0a2cbf9fed93efede \
-    --hash=sha256:7f8e30403f3dd8bfe3afcdcbc6e61066d3f2e714167507b9c26eb385ec399353
-    # via mdformat-gfm
 mdurl==0.1.2 \
     --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8 \
     --hash=sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba
@@ -1547,7 +1529,6 @@ wcwidth==0.9.5 \
     --hash=sha256:ff7b3f3d69c38a45840349ad8d33e61d7ebaf0f2cd74b659f8baf5660d807f39 \
     --hash=sha256:ff9601ca3d5c3de3748c029c0e1c9c66e72115d0b31922b6707b024be61bd947
     # via
-    #   mdformat-gfm
     #   prompt-toolkit
     #   squid-ui
 wheel==0.48.0 \
