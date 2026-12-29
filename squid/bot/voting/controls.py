@@ -1,4 +1,4 @@
-"""The controls that end vote cards: a button per choice on anonymous polls, then My vote, Manage poll and so on.
+"""The controls that end vote cards: a button per choice on anonymous polls, then My vote, Discuss and so on.
 
 The message containing the clicked control identifies the session. All read an
 existing account without creating one. The shared card labels are fixed; personal
@@ -17,7 +17,6 @@ from squid.bot.submission.ui.impact import RecordImpact
 from squid.bot.ui import text_node, truncate_display_text
 from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.poll_display import poll_options
-from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.bot.voting.poll_voters import SEE_VOTERS, PollVotersScreen
 from squid.core.actors import UserActor
@@ -80,12 +79,6 @@ def vote_controls(
         and ui.action(
             tr(t"vote-controls-discuss = Discuss"),
             discuss_submission.bind(submission_id=submission_id),
-        ),
-        snapshot.is_open
-        and snapshot.poll is not None
-        and ui.action(
-            tr(t"vote-controls-manage-poll = Manage poll"),
-            PollManageScreen.open.bind(poll_id=snapshot.id),
         ),
         poll_url is not None and ui.link(tr(t"vote-controls-website = Open on website"), poll_url),
         snapshot.status is VoteStatus.REVIEW

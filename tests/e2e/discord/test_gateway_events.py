@@ -189,7 +189,6 @@ async def test_a_poll_takes_votes_until_its_author_confirms_closing_it(
             return CastVoteResult(session, just_closed=True)
 
         monkeypatch.setattr(votes, "close", close)
-        await voter.click(card, label="Manage poll")
         actions = await author.context_menu(channel, "Squid actions", card)
         assert actions.response is not None
         manage = await author.click(actions.response.message, label="Manage poll")
