@@ -926,10 +926,6 @@ bot-starboard-render-no-text-content = *(no text content)*
 
 bot-starboard-render-original-message = Original message
 
-bot-starboard-render-reactions = { " " }({ $count } reactions)
-
-bot-starboard-render-replying-to-message = Replying to message `{ $message_id }`
-
 bot-starboard-screen-boards = Boards
 
 bot-starboard-screen-channel = Channel
@@ -5464,6 +5460,14 @@ starboard-history-edit = Edit starboard
 starboard-minimum-message-age = The minimum message age cannot exceed the maximum.
 
 starboard-none-configured = No starboards are configured.
+
+starboard-post-reactions =
+    { NUMBER($count) ->
+        [one] { NUMBER($count) } reaction
+       *[other] { NUMBER($count) } reactions
+    }
+
+starboard-post-reply = Replying to [a message]({ $reply_url })
 
 starboard-post-threshold-exceed = The post threshold must exceed the removal threshold.
 

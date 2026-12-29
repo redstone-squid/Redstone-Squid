@@ -9,7 +9,7 @@ from squid.bot.message_preview import message_preview
 from squid.bot.ui import render_payload
 from squid.core.i18n import tr
 from squid.core.starboard.application import EntryState
-from squid_i18n import Text, discord_markup, emoji_text, md, md_tr, mention
+from squid_i18n import NUMBER, Text, discord_markup, emoji_text, md, md_tr, mention
 
 
 def starboard_layout(
@@ -23,27 +23,39 @@ def starboard_layout(
     heading = md(t"**{author_name}**")
     if config.ping_author:
         heading = md(t"{mention(message.author.id)} · **{author_name}**")
+    media = tuple(attachment.url for attachment in message.attachments[:10]) if config.attachments_list else ()
     # The source message is already Discord markup, so it is copied as written.
-    content = discord_markup(message.content) or md_tr(t"bot-starboard-render-no-text-content = *(no text content)*")
+    content = discord_markup(message.content) or None
+    if content is None and not media:
+        content = md_tr(t"bot-starboard-render-no-text-content = *(no text content)*")
     reply = None
-    if config.replied_to and message.reference is not None and message.reference.message_id is not None:
-        message_id = message.reference.message_id
-        reply = md_tr(t"bot-starboard-render-replying-to-message = Replying to message `{message_id!s}`")
+    reference = message.reference
+    # A forwarded message has a reference too, but it replies to nothing.
+    if config.replied_to and reference is not None and reference.type is discord.MessageReferenceType.reply:
+        reply_url = reference.jump_url
+        reply = md_tr(t"starboard-post-reply = Replying to [a message]({reply_url})")
     preview = message_preview(
         author=heading,
         avatar_url=avatar_url,
         content=content,
         reply=reply,
-        media=tuple(attachment.url for attachment in message.attachments[:10]) if config.attachments_list else (),
+        media=media,
         jump_url=message.jump_url if config.jump_to_message else None,
         jump_label=tr(t"bot-starboard-render-original-message = Original message"),
     )
     footer: list[ui.TextLike] = [Text(t"{emoji_text(config.display_emoji)} {entry.score:g}")]
     if entry.raw_count != entry.score:
         count = entry.raw_count
-        footer.append(md_tr(t'bot-starboard-render-reactions = {{ " " }}({count} reactions)'))
-    footer.append(Text(t" · {mention(message.channel.id, kind='channel')}"))
+        footer.append(
+            tr(t"""
+            starboard-post-reactions = {{ {NUMBER(count)} ->
+                [one] {NUMBER(count)} reaction
+               *[other] {NUMBER(count)} reactions
+            }}
+            """)
+        )
+    footer.append(mention(message.channel.id, kind="channel"))
     return render_payload(
-        [ui.section(*preview, ui.note(Text.join("", footer)), accent=config.colour)],
+        [ui.section(*preview, ui.note(Text.join(" · ", footer)), accent=config.colour)],
         localization=localization_for(locale),
     )
