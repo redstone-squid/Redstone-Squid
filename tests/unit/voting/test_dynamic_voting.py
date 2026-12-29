@@ -70,6 +70,27 @@ def test_hidden_poll_suppresses_live_totals_and_reports_tie_at_close() -> None:
     assert "Tie between **One**, **Two**" in poll_text(closed)
 
 
+def test_everything_tied_for_the_last_place_wins() -> None:
+    menu = parse_option_lines(("A", "B", "C", "D"), guild_id=10, palette=("1️⃣", "2️⃣", "3️⃣", "4️⃣"))
+    closed = poll_snapshot(
+        status=VoteStatus.CLOSED,
+        menu=menu,
+        multiple_choice=True,
+        winner_count=2,
+        # D leads on weight alone. B and C share second place, and nobody picked A.
+        selections=(
+            VoteSelection(Voter.account(1), 10, "4", None, 3),
+            VoteSelection(Voter.account(2), 10, "2", None, 1),
+            VoteSelection(Voter.account(2), 10, "3", None, 1),
+        ),
+    )
+
+    assert [option.label for option in closed.leading_options()] == ["D", "B", "C"]
+    text = poll_text(closed)
+    assert "Winners: **D**, **B**, **C**" in text
+    assert text.count("🏆") == 3
+
+
 @pytest.mark.parametrize(
     "visibility",
     [VoteVisibility.ANONYMOUS_LIVE, VoteVisibility.ANONYMOUS_HIDDEN],

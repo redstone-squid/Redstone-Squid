@@ -37,6 +37,7 @@
       <Text size="sm" tone="muted">
         {[
           pollStatus(poll),
+          ...(poll.poll.winner_count > 1 ? [m.pollWinners({ count: poll.poll.winner_count })] : []),
           ...(edited === null ? [] : [m.pollEdited({ date: new Date(edited) })]),
         ].join(" · ")}
       </Text>

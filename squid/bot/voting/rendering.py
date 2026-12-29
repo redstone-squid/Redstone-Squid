@@ -316,7 +316,9 @@ def _poll_body(
         case VoteStatus.OPEN:
             closing: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
                 poll_deadline(poll.deadline),
-                voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice),
+                voting_instructions(
+                    poll.visibility, multiple_choice=poll.multiple_choice, winner_count=poll.winner_count
+                ),
             ]
             if not snapshot.shows_tallies:
                 return [poll_choices(choices, ref=listed), *closing]
@@ -339,19 +341,26 @@ def _poll_body(
 
 def _poll_outcome(snapshot: VoteSessionSnapshot) -> Text:
     """Say who won, briefly enough that the card never has to search for a cut that fits."""
-    weighted = snapshot.weighted_tallies()
-    if not weighted:
+    poll = snapshot.poll
+    assert poll is not None
+    leading = snapshot.leading_options()
+    count = len(leading)
+    if not leading:
         return tr(t"vote-card-poll-nobody = Poll closed. Nobody voted.")
-    best = max(weighted.values())
-    winners = [
-        ui.md(t"**{truncate_display_text(option.label or option.id, 100)}**")
-        for option in snapshot.menu.options
-        if weighted.get(option.id, 0) == best
-    ]
-    if (count := len(winners)) > 3:
+    if poll.winner_count == 1 and count > 3:
         return tr(t"vote-card-poll-tied-many = Poll closed. Tie between {count} choices")
-    if count > 1:
-        nominees = Text.join(", ", winners)
+    # Long lists get shorter names, so ten winners take no more room than three.
+    limit = 300 // max(count, 3)
+    names = [ui.md(t"**{truncate_display_text(option.label or option.id, limit)}**") for option in leading]
+    nominees = Text.join(", ", names)
+    if count == 1:
+        winner = names[0]
+        return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
+    if poll.winner_count == 1:
         return tr(t"vote-card-poll-tied = Poll closed. Tie between {nominees}")
-    winner = winners[0]
-    return tr(t"vote-card-poll-won = Poll closed. Winner: {winner}")
+    if count > poll.winner_count:
+        expected = poll.winner_count
+        return tr(
+            t"vote-card-poll-won-shared = Poll closed. Winners: {nominees}. The last place was tied, so {count} choices won instead of {expected}."
+        )
+    return tr(t"vote-card-poll-won-several = Poll closed. Winners: {nominees}")

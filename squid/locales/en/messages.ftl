@@ -4342,6 +4342,10 @@ poll-command-where = Where to post. Default: this channel.
 
 poll-command-where-name = where
 
+poll-command-winners = How many choices win. More than 1 turns on multiple. Default: 1.
+
+poll-command-winners-name = winners
+
 poll-compose-edit = Edit
 
 poll-compose-final = After posting, you can still edit the question, description and closing time, but not the choices.
@@ -4355,6 +4359,8 @@ poll-compose-post = Post poll
 poll-compose-title = New poll
 
 poll-compose-weights = Role weights
+
+poll-compose-winners = How many choices win
 
 poll-compose-write = Write poll
 
@@ -4513,6 +4519,14 @@ poll-weight-form-title = Role weights
 poll-where-channel = This channel
 
 poll-where-every-server = This channel and every server's vote channel
+
+poll-winner-total =
+    { $count ->
+        [one] 1 winner
+       *[other] { $count } winners
+    }
+
+poll-winners-too-many = { $winners } winners is too many for { $count } choices. Pick fewer winners or add choices.
 
 portfolio-best = Personal bests
 
@@ -6625,6 +6639,8 @@ vote-card-poll-how-react-many = React with every choice you want.
 
 vote-card-poll-instructions = { $how } { $seen }
 
+vote-card-poll-instructions-winners = { $how } The { $winner_count } choices with the most votes win. { $seen }
+
 vote-card-poll-more-voters = { $shown } and { $more } more
 
 vote-card-poll-no-votes = No votes yet.
@@ -6662,6 +6678,10 @@ vote-card-poll-voters =
     }
 
 vote-card-poll-won = Poll closed. Winner: { $winner }
+
+vote-card-poll-won-several = Poll closed. Winners: { $nominees }
+
+vote-card-poll-won-shared = Poll closed. Winners: { $nominees }. The last place was tied, so { $count } choices won instead of { $expected }.
 
 vote-card-poll-worth = { $detail }, worth { $worth }
 

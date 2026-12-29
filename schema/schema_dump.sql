@@ -4838,10 +4838,12 @@ CREATE TABLE public.generic_vote_sessions (
     multiple_choice boolean DEFAULT false NOT NULL,
     edited_at timestamp with time zone,
     description text DEFAULT ''::text NOT NULL,
+    winner_count integer DEFAULT 1 NOT NULL,
     CONSTRAINT generic_vote_sessions_network_guild_check CHECK (((scope = 'guild'::text) OR (guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_publication_destination_check CHECK (((publication_channel_id IS NULL) = (publication_guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_scope_check CHECK ((scope = ANY (ARRAY['guild'::text, 'network'::text]))),
-    CONSTRAINT generic_vote_sessions_visibility_check CHECK ((visibility = ANY (ARRAY['anonymous_live'::text, 'visible_live'::text, 'anonymous_hidden'::text])))
+    CONSTRAINT generic_vote_sessions_visibility_check CHECK ((visibility = ANY (ARRAY['anonymous_live'::text, 'visible_live'::text, 'anonymous_hidden'::text]))),
+    CONSTRAINT generic_vote_sessions_winner_count_check CHECK (((winner_count = 1) OR ((winner_count > 1) AND multiple_choice)))
 );
 
 
@@ -4885,6 +4887,13 @@ COMMENT ON COLUMN public.generic_vote_sessions.edited_at IS 'When the question o
 --
 
 COMMENT ON COLUMN public.generic_vote_sessions.description IS 'Markdown shown under the question. Empty when the author wrote none.';
+
+
+--
+-- Name: COLUMN generic_vote_sessions.winner_count; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.generic_vote_sessions.winner_count IS 'How many options win, more if the last place is tied. Only a multiple-choice poll has several.';
 
 
 --

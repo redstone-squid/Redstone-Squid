@@ -253,6 +253,7 @@ class VoteService:
         publication_channel_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        winner_count: int = 1,
         description: str = "",
         now: Instant | None = None,
     ) -> int:
@@ -274,6 +275,9 @@ class VoteService:
         async with self._uow_factory() as uow:
             self._check_poll(question, duration_seconds)
             menu = menu.validated(VoteKind.GENERIC)
+            if not 1 <= winner_count < len(menu.options) or (winner_count > 1 and not multiple_choice):
+                msg = "A poll needs fewer winners than options, and only a multiple-choice poll can have several."
+                raise InvalidVoteConfigurationError(msg, context={"winner_count": winner_count})
             if guild_id is not None and any(alias.guild_id not in (None, guild_id) for alias in menu.aliases):
                 msg = "Poll options must belong to the poll guild."
                 raise InvalidVoteConfigurationError(msg)
@@ -303,6 +307,7 @@ class VoteService:
                 publication_guild_id=actor.guild_id if publication_channel_id is not None else None,
                 role_weights=role_weights,
                 multiple_choice=multiple_choice,
+                winner_count=winner_count,
                 description=description.strip(),
             )
             await uow.commit()

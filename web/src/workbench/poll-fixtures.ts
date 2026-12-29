@@ -34,6 +34,8 @@ const closed: Poll = {
     visibility: "visible_live",
     scope: "network",
     multiple_choice: false,
+    winner_count: 1,
+    winning_option_ids: ["1"],
     edited_at: null,
     deadline: "2026-01-15T18:00:00Z",
     voting_ended_at: "2026-01-15T18:00:00Z",
@@ -52,7 +54,12 @@ export function pollScenarios(): Record<"open" | "several" | "hidden" | "closed"
     status: "open",
     result: "pending",
     voters: null,
-    poll: { ...closed.poll, visibility: "anonymous_live", voting_ended_at: null },
+    poll: {
+      ...closed.poll,
+      visibility: "anonymous_live",
+      winning_option_ids: null,
+      voting_ended_at: null,
+    },
   } as const;
   return {
     open: {
@@ -79,6 +86,7 @@ export function pollScenarios(): Record<"open" | "several" | "hidden" | "closed"
         question: "Which doors should we feature?",
         description: "",
         multiple_choice: true,
+        winner_count: 2,
         edited_at: "2026-01-14T09:30:00Z",
       },
       own_selection: { option_ids: ["1", "3"] },

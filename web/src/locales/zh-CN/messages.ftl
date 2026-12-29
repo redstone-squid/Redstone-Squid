@@ -3036,6 +3036,7 @@ poll-turnout-several = { $count ->
 poll-people = { NUMBER($count) } 人已投票
 poll-share = { NUMBER($share, style: "percent") } · { NUMBER($count) } 票
 poll-winner = 获胜
+poll-winners = { NUMBER($count) } 个获胜名额
 poll-tied = 平局
 poll-own-option = 你的选择
 poll-your-vote = 你的投票

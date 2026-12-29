@@ -266,6 +266,10 @@ class GenericVoteSession(Base, kw_only=True):
             "scope = 'guild' OR guild_id IS NULL",
             name="generic_vote_sessions_network_guild_check",
         ),
+        CheckConstraint(
+            "winner_count = 1 OR (winner_count > 1 AND multiple_choice)",
+            name="generic_vote_sessions_winner_count_check",
+        ),
         Index("generic_vote_sessions_deadline_idx", "deadline"),
     )
     vote_session_id: Mapped[int] = mapped_column(
@@ -287,6 +291,8 @@ class GenericVoteSession(Base, kw_only=True):
     """Whether publication is limited to the owning guild or spans configured vote channels."""
     multiple_choice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     """Whether a voter may select more than one option."""
+    winner_count: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    """How many options win, more if the last place is tied. Only a multiple-choice poll has several."""
     edited_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     """When the question or description last changed after posting. Earlier wordings are in `review_history`."""
     publication_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)

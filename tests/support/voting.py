@@ -106,6 +106,7 @@ def poll_snapshot(
     selections: tuple[VoteSelection, ...] = (),
     deadline: Instant | None = None,
     multiple_choice: bool = False,
+    winner_count: int = 1,
 ) -> VoteSessionSnapshot:
     """Build a generic poll snapshot, which never carries thresholds."""
     return VoteSessionSnapshot(
@@ -128,6 +129,7 @@ def poll_snapshot(
             guild_id,
             scope,
             multiple_choice=multiple_choice,
+            winner_count=winner_count,
         ),
     )
 

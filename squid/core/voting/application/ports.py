@@ -88,6 +88,7 @@ class VoteRepository(Protocol):
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        winner_count: int = 1,
         description: str = "",
     ) -> int: ...
 

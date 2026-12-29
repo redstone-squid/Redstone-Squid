@@ -73,6 +73,10 @@ class VotePollSummary(BaseModel):
     """Whether the poll accepts ballots from one server or from every server."""
     multiple_choice: bool
     """Whether a ballot may select more than one option."""
+    winner_count: int
+    """How many options win, more if the last place is tied."""
+    winning_option_ids: list[str] | None
+    """The options that won, highest score first. Null until the poll closes."""
     edited_at: datetime | None
     """When the question or description last changed after voting began."""
     deadline: datetime
@@ -182,6 +186,10 @@ class VoteSessionDetail(BaseModel):
                     visibility=poll.visibility,
                     scope=poll.scope,
                     multiple_choice=poll.multiple_choice,
+                    winner_count=poll.winner_count,
+                    winning_option_ids=[option.id for option in session.leading_options()]
+                    if session.status is VoteStatus.CLOSED
+                    else None,
                     edited_at=poll.edited_at.to_stdlib() if poll.edited_at else None,
                     deadline=poll.deadline.to_stdlib(),
                     voting_ended_at=None if poll.voting_ended_at is None else poll.voting_ended_at.to_stdlib(),

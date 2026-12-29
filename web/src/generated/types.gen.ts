@@ -7268,6 +7268,8 @@ export type VotePollSummary = {
     visibility: VoteVisibility;
     scope: PollScope;
     multiple_choice: boolean;
+    winner_count: number;
+    winning_option_ids: Array<string> | null;
     edited_at: string | null;
     deadline: string;
     voting_ended_at: string | null;

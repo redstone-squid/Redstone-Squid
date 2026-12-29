@@ -63,8 +63,8 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     arguments = {
         "question": "Best door?",
         "description": r"Pick on looks\nnot speed",
-        "choices": "Red, 🔵 Blue",
-        "multiple": True,
+        "choices": "Red, 🔵 Blue, 🟢 Green",
+        "winners": 2,
         "duration": "2h15m",
         "visibility": "anonymous_hidden",
         "scope": "network",
@@ -73,7 +73,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert isinstance(screen, PollComposer)
     # Opening the form and submitting it unchanged must not lose anything either.
     prefill = screen.draft.form().prefill
-    assert (prefill["choices"], prefill["duration"]) == ("Red\n🔵 Blue", "2h15m")
+    assert (prefill["choices"], prefill["duration"]) == ("Red\n🔵 Blue\n🟢 Green", "2h15m")
     assert prefill["description"] == "Pick on looks\nnot speed"
     cog.publisher.create_and_publish.assert_not_awaited()
 
@@ -85,7 +85,8 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert from_preview.kwargs["duration_seconds"] == 8100
     assert from_preview.kwargs["visibility"] is VoteVisibility.ANONYMOUS_HIDDEN
     assert from_preview.kwargs["scope"] is PollScope.NETWORK
-    assert from_preview.kwargs["multiple_choice"]
+    # Asking for several winners turns on multiple choice.
+    assert (from_preview.kwargs["multiple_choice"], from_preview.kwargs["winner_count"]) == (True, 2)
 
     await invoke(cog, request, **arguments, preview=False)
     assert cog.publisher.create_and_publish.call_count == 2
@@ -162,6 +163,7 @@ def test_slash_options_cover_every_draft_setting() -> None:
         "description",
         "choices",
         "multiple",
+        "winners",
         "visibility",
         "duration",
         "scope",

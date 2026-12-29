@@ -184,6 +184,7 @@ class PollDraft:
     duration: str = "24h"
     scope: PollScope = PollScope.GUILD
     multiple_choice: bool = False
+    winner_count: int = 1
     role_weights: tuple[RoleWeight, ...] = ()
     """Starts as the server's defaults. A network poll ignores it."""
 
@@ -241,6 +242,16 @@ class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
     )
 
 
+def winner_total(count: int) -> Text:
+    """Say how many choices win, such as "3 winners"."""
+    return tr(t"""
+        poll-winner-total = {{ {count} ->
+            [one] 1 winner
+           *[other] {count} winners
+        }}
+        """)
+
+
 type ResolveOptions = Callable[[tuple[str, ...]], Awaitable[VoteMenu]]
 type PublishPoll = Callable[[PollDraft, VoteMenu, int], Awaitable[None]]
 
@@ -288,7 +299,12 @@ class PollComposer(Screen[None]):
     @property
     def ready(self) -> bool:
         """Whether the draft is complete enough to post."""
-        return bool(self.draft.question) and self.menu is not None and self.duration_seconds is not None
+        return (
+            bool(self.draft.question)
+            and self.menu is not None
+            and self.draft.winner_count < len(self.menu.options)
+            and self.duration_seconds is not None
+        )
 
     async def revise(self, draft: PollDraft) -> None:
         """Replace the draft, keeping what was typed even when it has a problem."""
@@ -307,8 +323,12 @@ class PollComposer(Screen[None]):
         self.shortened = fit is CardFit.SHORTENED
         if fit is CardFit.TOO_LONG:
             self.problem = CARD_TOO_LONG
-        else:
-            self.menu = menu
+            return
+        self.menu = menu
+        if (winners := draft.winner_count) >= (count := len(menu.options)):
+            self.problem = tr(
+                t"poll-winners-too-many = {winners} winners is too many for {count} choices. Pick fewer winners or add choices."
+            )
 
     def _drafted(self, draft: PollDraft, menu: VoteMenu, duration_seconds: int) -> VoteSessionSnapshot:
         """The session this draft would create, for measuring its card."""
@@ -333,12 +353,13 @@ class PollComposer(Screen[None]):
                 role_weights=draft.role_weights if local else (),
                 multiple_choice=draft.multiple_choice,
                 description=draft.description,
+                winner_count=draft.winner_count,
             ),
         )
 
     async def post(self) -> None:
         """Publish the poll, or keep the draft open and say what is in the way."""
-        if not self.draft.question or self.menu is None or self.duration_seconds is None:
+        if not self.ready or self.menu is None or self.duration_seconds is None:
             return
         self.problem = None
         try:
@@ -396,6 +417,7 @@ class PollComposer(Screen[None]):
             *((ui.status(self.problem, tone=ui.Tone.DANGER),) if self.problem is not None else ()),
             *((ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),) if self.shortened else ()),
             *(self._preview() if started else ()),
+            *(self._winners() if started else ()),
             *((scope,) if started and self._allow_network else ()),
             # The control that moves the author forward leads the row.
             ui.action_row(
@@ -406,12 +428,32 @@ class PollComposer(Screen[None]):
             ),
         )
 
+    def _winners(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
+        """How many choices win, for a multiple-choice poll with enough choices to have several."""
+        if not self.draft.multiple_choice or self.menu is None:
+            return ()
+        most = len(self.menu.options) - 1
+        if most == 1 and self.ready:
+            return ()
+        return (
+            ui.choices(
+                *(ui.choice(winner_total(count), key=count) for count in range(1, most + 1)),
+                selection=(self.draft.winner_count,) if self.draft.winner_count <= most else (),
+                on_change=self._winners_changed,
+                placeholder=tr(t"poll-compose-winners = How many choices win"),
+            ),
+        )
+
     def _preview(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         draft = self.draft
         body: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
         if self.duration_seconds is not None:
             body.append(poll_deadline(Instant.now().add(seconds=self.duration_seconds)))
-        body.append(voting_instructions(draft.visibility, multiple_choice=draft.multiple_choice))
+        body.append(
+            voting_instructions(
+                draft.visibility, multiple_choice=draft.multiple_choice, winner_count=draft.winner_count
+            )
+        )
         if self.menu is not None:
             rows = self.menu.rows()
             body.insert(0, poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows))
@@ -444,7 +486,12 @@ class PollComposer(Screen[None]):
         await self.revise(replace(self.draft, scope=PollScope(event.selected[0])))
 
     async def _multiple_changed(self, event: ui.ToggleEvent[Request]) -> None:
-        await self.revise(replace(self.draft, multiple_choice=event.value))
+        # Only a multiple-choice poll has several winners.
+        winner_count = self.draft.winner_count if event.value else 1
+        await self.revise(replace(self.draft, multiple_choice=event.value, winner_count=winner_count))
+
+    async def _winners_changed(self, event: ui.ChoiceEvent[Request, int]) -> None:
+        await self.revise(replace(self.draft, winner_count=event.selected[0]))
 
     async def _weight_edited(self, event: ui.SubmitEvent[Request]) -> None:
         form = _RoleWeightForm.from_submission(event)

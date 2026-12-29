@@ -428,6 +428,8 @@ class GenericPoll:
     """When the question or description last changed after posting."""
     description: str = ""
     """Markdown shown under the question. Empty when the author wrote none."""
+    winner_count: int = 1
+    """How many options win, more if the last place is tied. Only a multiple-choice poll has several."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -677,6 +679,21 @@ class VoteSessionSnapshot:
         for selection in self.selections:
             result[selection.option_id] += selection.weight
         return dict(result)
+
+    def leading_options(self) -> tuple[VoteOption, ...]:
+        """Return the options that win a poll if voting ends now, highest score first.
+
+        Everything tied for the last place wins, so there can be more than the poll asked for.
+        There are fewer when fewer options have votes.
+        """
+        if self.poll is None:
+            return ()
+        scores = {option_id: round_score(score) for option_id, score in self.weighted_tallies().items()}
+        if not scores:
+            return ()
+        lowest = sorted(scores.values(), reverse=True)[: self.poll.winner_count][-1]
+        leading = [option for option in self.menu.options if scores.get(option.id, 0) >= lowest]
+        return tuple(sorted(leading, key=lambda option: scores[option.id], reverse=True))
 
 
 @dataclass(frozen=True, slots=True)

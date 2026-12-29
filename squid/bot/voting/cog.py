@@ -116,6 +116,12 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 name=tr(t"poll-command-multiple-name = multiple"),
                 description=tr(t"poll-command-multiple = Let people pick more than one choice. Default: no."),
             ),
+            "winners": Option(
+                name=tr(t"poll-command-winners-name = winners"),
+                description=tr(
+                    t"poll-command-winners = How many choices win. More than 1 turns on multiple. Default: 1."
+                ),
+            ),
             "duration": Option(
                 name=tr(t"poll-command-duration-name = duration"),
                 description=tr(t"poll-command-duration = Voting time, like 30m, 2h15m or 2 days. Default: 24h."),
@@ -144,6 +150,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         description: app_commands.Range[str, 1, MAX_POLL_DESCRIPTION_LENGTH] | None = None,
         choices: app_commands.Range[str, 1, 1000] = DEFAULT_POLL_CHOICES,
         multiple: bool = False,
+        winners: app_commands.Range[int, 1, 9] = 1,
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
         scope: str = PollScope.GUILD,
@@ -202,6 +209,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 scope=draft.scope,
                 role_weights=draft.role_weights,
                 multiple_choice=draft.multiple_choice,
+                winner_count=draft.winner_count,
             )
 
         composer = PollComposer(
@@ -219,7 +227,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             choices=choices,
             visibility=VoteVisibility(visibility),
             scope=PollScope(scope),
-            multiple_choice=multiple,
+            multiple_choice=multiple or winners > 1,
+            winner_count=winners,
             role_weights=tuple(
                 await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
             ),

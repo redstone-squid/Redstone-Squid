@@ -3181,6 +3181,10 @@ poll-share = { $count ->
    *[other] { NUMBER($share, style: "percent") } · { NUMBER($count) } votes
 }
 poll-winner = Winner
+poll-winners = { $count ->
+    [one] { NUMBER($count) } winner
+   *[other] { NUMBER($count) } winners
+}
 poll-tied = Tied
 poll-own-option = Your pick
 poll-your-vote = Your vote

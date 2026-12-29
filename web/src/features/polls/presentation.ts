@@ -25,13 +25,14 @@ export function pollTurnout({ poll, tallies }: Poll): string {
 }
 
 /** Each option's votes, in the poll's order, or null while the poll keeps its results hidden. */
-export function pollResults({ options, tallies, status, voters, own_selection }: Poll) {
+export function pollResults({ options, tallies, poll, voters, own_selection }: Poll) {
   if (tallies === null) return null;
-  const most = Math.max(...Object.values(tallies.raw), 0);
-  const tied = Object.values(tallies.raw).filter((votes) => votes === most).length > 1;
+  const winners = poll.winning_option_ids ?? [];
+  // With several places to win, everything tied for the last one wins too.
+  const tied = poll.winner_count === 1 && winners.length > 1;
   return options.map(({ id, label }) => {
     const votes = tallies.raw[id] ?? 0;
-    const won = status === "closed" && votes > 0 && votes === most;
+    const won = winners.includes(id);
     return {
       id,
       label: label ?? id,

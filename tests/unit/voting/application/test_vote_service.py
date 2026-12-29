@@ -129,6 +129,7 @@ class FakeVoteRepository:
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        winner_count: int = 1,
         description: str = "",
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))

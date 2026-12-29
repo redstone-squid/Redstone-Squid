@@ -96486,6 +96486,22 @@
           "multiple_choice": {
             "type": "boolean"
           },
+          "winner_count": {
+            "type": "integer"
+          },
+          "winning_option_ids": {
+            "oneOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "edited_at": {
             "oneOf": [
               {
@@ -96522,7 +96538,9 @@
           "question",
           "scope",
           "visibility",
-          "voting_ended_at"
+          "voting_ended_at",
+          "winner_count",
+          "winning_option_ids"
         ],
         "title": "VotePollSummary"
       },

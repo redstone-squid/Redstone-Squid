@@ -246,6 +246,7 @@ class PostgresVoteRepository:
         publication_guild_id: int | None = None,
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
+        winner_count: int = 1,
         description: str = "",
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
@@ -263,6 +264,7 @@ class PostgresVoteRepository:
                 visibility=visibility,
                 scope=scope,
                 multiple_choice=multiple_choice,
+                winner_count=winner_count,
                 deadline=deadline,
             )
         )
@@ -1116,6 +1118,7 @@ class PostgresVoteRepository:
                     generic.multiple_choice,
                     generic.edited_at,
                     generic.description,
+                    generic.winner_count,
                 )
         return targets, polls
 

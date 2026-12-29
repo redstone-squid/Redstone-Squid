@@ -15,6 +15,7 @@ from squid.core.voting.domain import (
     Voter,
     VoteSelection,
     VoteSessionSnapshot,
+    VoteStatus,
     VoteVisibility,
 )
 from squid_i18n import Text, mention
@@ -84,8 +85,10 @@ def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
     return ui.note(tr(t"vote-card-poll-role-weights = Role weights: {roles}"))
 
 
-def voting_instructions(visibility: VoteVisibility, *, multiple_choice: bool = False) -> ui.semantic.Note:
-    """Explain how to vote on an open poll and what others will see of it."""
+def voting_instructions(
+    visibility: VoteVisibility, *, multiple_choice: bool = False, winner_count: int = 1
+) -> ui.semantic.Note:
+    """Explain how to vote on an open poll, how many choices win if several do, and what others will see."""
     match visibility, multiple_choice:
         case VoteVisibility.VISIBLE_LIVE, False:
             how = tr(t"vote-card-poll-how-react = React to vote.")
@@ -102,6 +105,12 @@ def voting_instructions(visibility: VoteVisibility, *, multiple_choice: bool = F
             t"vote-card-poll-seen-hidden = Votes are anonymous, and results appear when the poll closes."
         ),
     }[visibility]
+    if winner_count > 1:
+        return ui.note(
+            tr(
+                t"vote-card-poll-instructions-winners = {how} The {winner_count} choices with the most votes win. {seen}"
+            )
+        )
     return ui.note(tr(t"vote-card-poll-instructions = {how} {seen}"))
 
 
@@ -147,8 +156,14 @@ def voter_names(snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int])
 def poll_tally(
     snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}, *, ref: ui.Ref | None = None
 ) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-    """The choices with each one's share, votes and as many visible voters as fit, then the turnout."""
+    """The choices with each one's share, votes and as many visible voters as fit, then the turnout.
+
+    A closed poll with several winners marks each of them.
+    """
     choices = poll_options(snapshot)
+    if snapshot.status is VoteStatus.CLOSED and snapshot.poll is not None and snapshot.poll.winner_count > 1:
+        won = {option.id for option in snapshot.leading_options()}
+        choices = [(key, f"{label} 🏆" if key in won else label, emoji) for key, label, emoji in choices]
     raw = snapshot.raw_tallies()
     if not snapshot.selections:
         # Rows of zeroes say nothing a closed card's outcome or this line does not.
@@ -239,7 +254,7 @@ class CardFit(Enum):
             None,
             *poll_tally(voted),
             poll_deadline(poll.deadline),
-            voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice),
+            voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice, winner_count=poll.winner_count),
             poll_weights(poll.role_weights),
         )
         for fit, strict in ((cls.WHOLE, True), (cls.SHORTENED, False)):
