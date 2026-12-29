@@ -311,6 +311,16 @@ class RedstoneSquid(Bot):
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         self.interaction_metrics.observe(interaction)
         await self.ui.dispatch_unmatched_control(interaction)
+        if interaction.type is not discord.InteractionType.autocomplete:
+            await self._remember_dm_locale(interaction)
+
+    async def _remember_dm_locale(self, interaction: discord.Interaction) -> None:
+        """Keep the user's language for direct messages, which Discord sends without one."""
+        user = ActingContext.direct(UserActor(discord_user_id=interaction.user.id))
+        try:
+            await self.open(user).notifications.record_dm_locale(str(interaction.locale))
+        except Exception:
+            logger.warning("Could not store a user's Discord language", exc_info=True)
 
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
         await self.reactions.dispatch_add(payload)

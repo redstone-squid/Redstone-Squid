@@ -158,6 +158,8 @@ class NotificationRepository(Protocol):
 
     async def cleanup(self, *, retention_days: int) -> int: ...
 
+    async def record_dm_locale(self, discord_id: int, locale: str) -> None: ...
+
     async def claim_deliveries(self, *, limit: int) -> Sequence[PendingNotificationDelivery]: ...
 
     async def complete_delivery(self, delivery: PendingNotificationDelivery) -> bool: ...
@@ -334,6 +336,13 @@ class NotificationService:
             result = await uow.notifications.cleanup(retention_days=retention_days)
             await uow.commit()
             return result
+
+    async def record_dm_locale(self, locale: str) -> None:
+        """Remember the language of the user's Discord client if they have DMs on."""
+        discord_id = self._actor.require_discord_user_id()
+        async with self._uow_factory() as uow:
+            await uow.notifications.record_dm_locale(discord_id, locale)
+            await uow.commit()
 
     async def claim_deliveries(self, *, limit: int = 20) -> Sequence[PendingNotificationDelivery]:
         """Reserve ready Discord DMs and commit their claim tokens before returning."""

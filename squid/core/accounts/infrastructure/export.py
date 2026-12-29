@@ -271,8 +271,8 @@ SECTIONS = (
     ),
     Section(
         "notification_preferences",
-        {"web_enabled": "boolean", "dm_enabled": "boolean", "dm_suspended_at": "timestamp?"},
-        "SELECT web_enabled, dm_enabled, dm_suspended_at FROM notification_profiles WHERE account_id = :account",
+        {"web_enabled": "boolean", "dm_enabled": "boolean", "dm_suspended_at": "timestamp?", "dm_locale": "string?"},
+        "SELECT web_enabled, dm_enabled, dm_suspended_at, dm_locale FROM notification_profiles WHERE account_id = :account",
     ),
     Section(
         "notification_subscriptions",

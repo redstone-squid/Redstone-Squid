@@ -365,6 +365,7 @@ class PostgresNotificationRepository:
                         # Re-enabling DMs clears a suspension; leaving them off preserves it,
                         # so a bounce is not forgotten by an unrelated web-inbox toggle.
                         "dm_suspended_at": None if dm_enabled else NotificationProfile.dm_suspended_at,
+                        "dm_locale": NotificationProfile.dm_locale if dm_enabled else None,
                         "updated_at": func.now(),
                         "revision": NotificationProfile.revision + 1,
                     },
@@ -583,6 +584,22 @@ class PostgresNotificationRepository:
         removed = await session.scalar(select(func.count()).select_from(removed_rows))
         return removed or 0
 
+    async def record_dm_locale(self, discord_id: int, locale: str) -> None:
+        account_id = (
+            select(AccountIdentity.account_id)
+            .where(AccountIdentity.provider == IdentityProvider.DISCORD, AccountIdentity.subject == str(discord_id))
+            .scalar_subquery()
+        )
+        await self._active_session().execute(
+            update(NotificationProfile)
+            .where(
+                NotificationProfile.account_id == account_id,
+                NotificationProfile.dm_enabled,
+                NotificationProfile.dm_locale.is_distinct_from(locale),
+            )
+            .values(dm_locale=locale)
+        )
+
     # DM claims reserve work; completion and failure apply only to the current claim.
 
     async def claim_deliveries(self, *, limit: int) -> Sequence[PendingNotificationDelivery]:
@@ -592,11 +609,12 @@ class PostgresNotificationRepository:
             return ()
         # Read the address after claiming so a relinked account gets its new identity.
         details = {
-            delivery_id: (int(subject), kind, dict(payload))
-            for delivery_id, subject, kind, payload in await session.execute(
+            delivery_id: (int(subject), locale, kind, dict(payload))
+            for delivery_id, subject, locale, kind, payload in await session.execute(
                 select(
                     NotificationDeliveryRecord.id,
                     AccountIdentity.subject,
+                    NotificationProfile.dm_locale,
                     InboxNotification.kind,
                     InboxNotification.payload,
                 )
@@ -605,6 +623,7 @@ class PostgresNotificationRepository:
                     AccountIdentity,
                     AccountIdentity.id == _most_recent_discord_identity_id(NotificationDeliveryRecord.account_id),
                 )
+                .outerjoin(NotificationProfile, NotificationProfile.account_id == NotificationDeliveryRecord.account_id)
                 .where(NotificationDeliveryRecord.id.in_([row.id for row in rows]))
             )
         }
@@ -618,11 +637,12 @@ class PostgresNotificationRepository:
                 attempts=row.attempts,
                 kind=kind,
                 payload=payload,
+                dm_locale=dm_locale,
             )
             for row in rows
             # An identity unlinked since the claim leaves its row to expire and be rechecked.
             if (detail := details.get(row.id)) is not None
-            for discord_id, kind, payload in [detail]
+            for discord_id, dm_locale, kind, payload in [detail]
         )
 
     async def complete_delivery(self, delivery: PendingNotificationDelivery) -> bool:
@@ -674,6 +694,7 @@ class PostgresNotificationRepository:
             .values(
                 dm_enabled=False,
                 dm_suspended_at=func.now(),
+                dm_locale=None,
                 updated_at=func.now(),
                 revision=NotificationProfile.revision + 1,
             )

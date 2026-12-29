@@ -70,6 +70,8 @@ class NotificationProfile(AuditTimestampsMixin, Revisioned, Base, kw_only=True):
     web_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"), default=False)
     dm_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"), default=False)
     dm_suspended_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+    dm_locale: Mapped[str | None] = mapped_column(Text, default=None)
+    """Language of the user's Discord client when they last used the bot. Kept only while DMs are on."""
 
 
 class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):

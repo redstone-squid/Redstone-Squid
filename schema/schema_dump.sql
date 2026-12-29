@@ -5360,6 +5360,7 @@ CREATE TABLE public.notification_profiles (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     revision bigint DEFAULT 1 NOT NULL,
+    dm_locale text,
     CONSTRAINT notification_profiles_revision_positive CHECK ((revision > 0))
 );
 
@@ -5369,6 +5370,13 @@ CREATE TABLE public.notification_profiles (
 --
 
 COMMENT ON TABLE public.notification_profiles IS 'Channel preferences for an account. Consent is recorded on the account itself.';
+
+
+--
+-- Name: COLUMN notification_profiles.dm_locale; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.notification_profiles.dm_locale IS 'Language of the user''s Discord client when they last used the bot. Kept only while DMs are on.';
 
 
 --

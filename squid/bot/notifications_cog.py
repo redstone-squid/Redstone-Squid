@@ -108,9 +108,9 @@ class NotificationCog(Cog["squid.bot.app.RedstoneSquid"]):
                     await self.bot.open(attempt).notifications.complete_delivery(delivery)
 
     async def _recipient_localization(self, delivery: PendingNotificationDelivery) -> Localization:
-        """Use the language chosen in personal settings. Discord doesn't say which one the recipient's client uses."""
+        """Use the language chosen in personal settings, else the one the recipient's client last used."""
         recipient = ActingContext.direct(UserActor(discord_user_id=delivery.discord_id))
-        return localization_for(await self.bot.open(recipient).settings.personal_locale())
+        return localization_for(await self.bot.open(recipient).settings.personal_locale(), delivery.dm_locale)
 
     async def _thumbnail(self, context: ActingContext, delivery: PendingNotificationDelivery) -> str | None:
         """Find an image of an approved build, or give up so the message still goes out."""

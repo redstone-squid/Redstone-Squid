@@ -90,6 +90,7 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
             attempts=1,
             kind=NotificationKind.BUILD_CONFIRMED,
             payload={"build_id": 42},
+            dm_locale="zh-CN",
         )
     )
     async with discord.Client(intents=discord.Intents.none()) as client:
@@ -102,7 +103,7 @@ async def worker(mocker: MockerFixture) -> AsyncIterator[DeliveryWorker]:
         serve(
             client,
             bot_application(
-                settings=mocker.Mock(spec=SettingsService, personal_locale=mocker.AsyncMock(return_value="zh-CN")),
+                settings=mocker.Mock(spec=SettingsService, personal_locale=mocker.AsyncMock(return_value=None)),
                 builds=mocker.Mock(
                     spec=BuildService,
                     get=mocker.AsyncMock(return_value=replace(example_door(), submission_status=BuildStatus.APPROVED)),

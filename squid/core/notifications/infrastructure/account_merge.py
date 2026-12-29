@@ -37,6 +37,7 @@ def _merge_notification_profile_statement(*, survivor: int, absorbed: int) -> In
             NotificationProfile.web_enabled,
             NotificationProfile.dm_enabled,
             NotificationProfile.dm_suspended_at,
+            NotificationProfile.dm_locale,
             NotificationProfile.created_at,
             NotificationProfile.updated_at,
         ],
@@ -45,6 +46,7 @@ def _merge_notification_profile_statement(*, survivor: int, absorbed: int) -> In
             NotificationProfile.web_enabled,
             NotificationProfile.dm_enabled,
             NotificationProfile.dm_suspended_at,
+            NotificationProfile.dm_locale,
             NotificationProfile.created_at,
             NotificationProfile.updated_at,
         ).where(NotificationProfile.account_id == absorbed),
@@ -61,6 +63,7 @@ def _merge_notification_profile_statement(*, survivor: int, absorbed: int) -> In
                 (or_(healthy_survivor, healthy_absorbed), None),
                 else_=func.coalesce(NotificationProfile.dm_suspended_at, statement.excluded.dm_suspended_at),
             ),
+            "dm_locale": func.coalesce(NotificationProfile.dm_locale, statement.excluded.dm_locale),
         },
     )
 

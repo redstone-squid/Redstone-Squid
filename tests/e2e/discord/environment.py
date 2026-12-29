@@ -71,6 +71,10 @@ class CommandTestBot(RedstoneSquid):
                 partial(commands.Bot.load_extension, self), partial(commands.Bot.unload_extension, self)
             )
 
+    @override
+    async def _remember_dm_locale(self, interaction: discord.Interaction) -> None:
+        """Skip the background write, whose actor would replace the command's in the shared services."""
+
 
 @asynccontextmanager
 async def command_environment(

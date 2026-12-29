@@ -67,5 +67,5 @@ Inbox notifications are retained for 90 days by default; the runtime setting `no
 the window. Their source events are kept, because materialization reads earlier events, for example to notify
 followers only on a build's first confirmation. `SQUID_NOTIFICATION_PUBLIC_SITE_URL` controls links in DMs.
 
-DMs use the language chosen in personal settings, or English when it follows Discord, which doesn't tell the bot a
-recipient's language outside an interaction. Only approved builds show an image.
+DMs use the language chosen in personal settings, else the one the recipient's Discord client reported when they last
+used the bot, else English. Only approved builds show an image.

@@ -681,6 +681,8 @@ class PendingNotificationDelivery:
     attempts: int
     kind: NotificationKind
     payload: dict[str, object]
+    dm_locale: str | None = None
+    """Language of the recipient's Discord client when they last used the bot."""
 
     @property
     def message(self) -> NotificationMessage:
