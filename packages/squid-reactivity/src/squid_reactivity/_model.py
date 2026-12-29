@@ -9,7 +9,7 @@ subscribers and call the model's on_state_commit() once for the changed fields.
 import functools
 from collections.abc import Callable, Collection, Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from typing import Any, ClassVar, Self, overload, override
+from typing import Any, ClassVar, Literal, Self, overload, override
 
 from squid_reactivity._access import ReactiveStateOwner, _active, _check_write
 from squid_reactivity._cells import _MISSING, CellAddress, SubscriberRegistry, _Cell, _Missing
@@ -275,6 +275,7 @@ def state[KeyT, ValueT](
     *,
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> Mapping[KeyT, ValueT]: ...
 
 
@@ -284,6 +285,7 @@ def state[ValueT](
     *,
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> Sequence[ValueT]: ...
 
 
@@ -293,6 +295,7 @@ def state[ValueT](
     *,
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> AbstractSet[ValueT]: ...
 
 
@@ -302,6 +305,7 @@ def state[ValueT](
     *,
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> ValueT: ...
 
 
@@ -311,6 +315,7 @@ def state[KeyT, ValueT](
     factory: Callable[[], dict[KeyT, ValueT]],
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> Mapping[KeyT, ValueT]: ...
 
 
@@ -320,6 +325,7 @@ def state[ValueT](
     factory: Callable[[], list[ValueT]],
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> Sequence[ValueT]: ...
 
 
@@ -329,6 +335,7 @@ def state[ValueT](
     factory: Callable[[], set[ValueT]],
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> AbstractSet[ValueT]: ...
 
 
@@ -338,11 +345,12 @@ def state[ValueT](
     factory: Callable[[], ValueT],
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> ValueT: ...
 
 
 @overload
-def state(*, persist: bool = False, opaque: bool = False) -> Any: ...
+def state(*, persist: bool = False, opaque: bool = False, init: Literal[False] = False) -> Any: ...
 
 
 def state(
@@ -351,6 +359,7 @@ def state(
     factory: Callable[[], Any] | None = None,
     persist: bool = False,
     opaque: bool = False,
+    init: Literal[False] = False,
 ) -> Any:
     """Declare a reactive field whose assignments participate in transactions.
 
@@ -368,6 +377,7 @@ def state(
         persist: Include the field in export_state() and accept it in restore_state().
             Code that saves a model stores only these fields, so their values must
             survive that code's serialization.
+        init: Tells type checkers that the field is not an argument of ``__init__``.
         opaque: Hold a collaborator such as a service or session. Compare changes
             by identity. An opaque field cannot be persisted.
     """
