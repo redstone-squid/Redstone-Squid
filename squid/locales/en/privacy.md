@@ -38,12 +38,13 @@ Our own cookies keep you signed in, protect the site and remember your preferenc
 
 - Published builds and closed votes stay. Notifications are deleted after about 90 days, and error reports after about a week.
 - Indexed posts stay even if you delete them on Discord. Turning indexing off only stops new ones.
+- Starboard reactions, and votes made on Discord without an account, are stored under your Discord ID and stay too.
 - Other account data stays until you delete your account.
 
 ## Your choices
 
 - Notifications and automatic indexing are off by default.
 - You can ask for credit on a build.
-- In your account settings on the website, you can download your data or delete your account. Deleting it removes your profile, linked accounts and unsubmitted drafts. Your builds stay, with or without your name. Indexed posts and backups are not erased with it.
+- In your account settings on the website, you can download your data or delete your account. Deleting it removes your profile, linked accounts and unsubmitted drafts. Your builds stay, with or without your name. Indexed posts, starboard reactions, votes and backups are not erased with it.
 
 For questions or requests, ask staff on our [Discord server](https://discord.gg/Khj8MyA). We update the date above when this policy changes.
