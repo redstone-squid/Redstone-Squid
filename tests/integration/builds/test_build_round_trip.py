@@ -412,12 +412,12 @@ async def test_listing_filters_doors_and_entrances_by_opening(
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     builds: dict[str, Build] = {}
-    openings: dict[str, tuple[int | None, int | None, int | None, DoorOrientationLiteral | None]] = {
+    openings: dict[str, tuple[int | None, int | None, int | None, DoorOrientationLiteral]] = {
         "square": (3, 3, None, "Door"),
         "deep": (3, 3, 2, "Door"),
         "wide": (4, 2, 1, "Door"),
         "skydoor": (3, 4, 1, "Skydoor"),
-        "unknown": (None, None, None, None),
+        "unknown": (None, None, None, "Door"),
     }
     for name, (width, height, depth, orientation) in openings.items():
         door = _make_build(BuildCategory.DOOR, account_id)

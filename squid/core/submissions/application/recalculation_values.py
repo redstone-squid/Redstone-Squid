@@ -82,7 +82,7 @@ class RecalculationProposal:
             raise ValidationError(message)
         state = BuildState.of(build)
         current = state.spec
-        stated = found.with_door_type(None).restrictions if found.door is not None else found.restrictions
+        stated = found.with_door_type("Door").restrictions if found.door is not None else found.restrictions
         restrictions: dict[str, Any] = {
             name: tuple(stated[name] or values) for name, values in current.restrictions.items()
         }
@@ -143,7 +143,7 @@ class RecalculationProposal:
             )
         if (door := spec.door) is not None:
             inferred_door = found.door
-            orientation = _found(inferred_door.orientation, door.orientation) if inferred_door else door.orientation
+            orientation = inferred_door.orientation if inferred_door else door.orientation
             # Other restrictions found replace the build's, but a trapdoor stays one unless its orientation changes.
             trapdoor = found.has_trapdoor_restriction or (
                 current.has_trapdoor_restriction and orientation == door.orientation
