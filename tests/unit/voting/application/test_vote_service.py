@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from unittest.mock import AsyncMock, Mock
@@ -183,6 +183,11 @@ class FakeVoteRepository:
             and (not filters.statuses or session.status in filters.statuses)
         )
         return offset_page([session] if visible and session else [], offset=selector.offset, page_size=page_size)
+
+    async def list_network_polls(
+        self, statuses: Collection[VoteStatus], *, selector: PageSelector, page_size: int
+    ) -> Page[VoteSessionSnapshot]:
+        raise NotImplementedError
 
     async def cast_vote(
         self,

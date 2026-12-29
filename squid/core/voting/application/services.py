@@ -1,7 +1,7 @@
 """Voting application services."""
 
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import replace
 from typing import Literal
 
@@ -368,6 +368,20 @@ class VoteService:
         async with self._uow_factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_VIEW_PENDING, uow=uow)
             return await uow.votes.list_reviews(filters, sort=sort, selector=selector, page_size=page_size)
+
+    async def list_network_polls(
+        self,
+        statuses: Collection[VoteStatus] = (),
+        *,
+        selector: PageSelector = FIRST_PAGE,
+        page_size: int = 20,
+    ) -> Page[VoteSessionSnapshot]:
+        """Page the polls open to every server, newest first. No `statuses` means any.
+
+        Anyone may read them. Server polls are left out, since their channel may be private.
+        """
+        async with self._uow_factory() as uow:
+            return await uow.votes.list_network_polls(statuses, selector=selector, page_size=page_size)
 
     async def cast_vote(
         self,

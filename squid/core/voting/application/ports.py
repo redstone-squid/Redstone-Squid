@@ -1,6 +1,6 @@
 """Voting application ports."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Literal, Protocol
 
 from whenever import Instant
@@ -119,6 +119,10 @@ class VoteRepository(Protocol):
     ) -> Page[VoteSessionSnapshot]:
         """Read one page of build review sessions in display order."""
         ...
+
+    async def list_network_polls(
+        self, statuses: Collection[VoteStatus], *, selector: PageSelector, page_size: int
+    ) -> Page[VoteSessionSnapshot]: ...
 
     async def cast_vote(
         self,

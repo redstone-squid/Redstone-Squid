@@ -3889,6 +3889,16 @@ export type PageSquidApiV1SchemasVotesReviewVoteSummary = {
 };
 
 /**
+ * Page[VoteSessionDetail]
+ */
+export type PageSquidApiV1SchemasVotesVoteSessionDetail = {
+    items: Array<VoteSessionDetail>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[RecalculationProposalResponse]
  */
 export type PageSquidApiV1SubmissionRecalculationsRecalculationProposalResponse = {
@@ -23495,6 +23505,53 @@ export type VoteSessionListResponses = {
 };
 
 export type VoteSessionListResponse = VoteSessionListResponses[keyof VoteSessionListResponses];
+
+export type NetworkPollsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: Array<VoteStatus> | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+        /**
+         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
+         */
+        cursor?: string | null;
+    };
+    url: '/v1/vote-sessions/polls';
+};
+
+export type NetworkPollsListErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type NetworkPollsListError = NetworkPollsListErrors[keyof NetworkPollsListErrors];
+
+export type NetworkPollsListResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidApiV1SchemasVotesVoteSessionDetail;
+};
+
+export type NetworkPollsListResponse = NetworkPollsListResponses[keyof NetworkPollsListResponses];
 
 export type VoteSessionGetData = {
     body?: never;

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import UserActor
+from squid.core.actors import AnonymousActor, UserActor
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.models import PermissionGrant
 from squid.core.sync.models import DiscordSyncQueueItem
@@ -47,6 +47,8 @@ async def test_polls_recheck_grants_and_queue_their_result_once_closed(
     with pytest.raises(AuthorizationError):
         await create(replace(operator, credential_scopes=frozenset({"vote.poll.cast"})), PollScope.GUILD)
     session_id = await create(operator, PollScope.GUILD)
+    # Anyone may list network polls, but a server poll's channel may be private.
+    assert (await service(actor=AnonymousActor()).list_network_polls()).total == 0
     reviewer = UserActor(account_id=moderator.id, guild_id=10, capabilities=frozenset({"vote.poll.close_any"}))
     async with sessions.begin() as session:
         await session.execute(delete(PermissionGrant).where(PermissionGrant.subject_account_id == moderator.id))

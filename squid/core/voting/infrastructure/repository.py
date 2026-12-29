@@ -1,7 +1,7 @@
 """SQLAlchemy voting repository."""
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from itertools import batched
 from typing import Any
 
@@ -479,6 +479,22 @@ class PostgresVoteRepository:
             selector,
             page_size=page_size,
         )
+        return page.with_items(await self._snapshots(session, page.items))
+
+    async def list_network_polls(
+        self, statuses: Collection[VoteStatus], *, selector: PageSelector, page_size: int
+    ) -> Page[VoteSessionSnapshot]:
+        session = self._active_session()
+        statement = (
+            select(VoteSession)
+            .options(*_LOAD_MENU)
+            .join(GenericVoteSession, GenericVoteSession.vote_session_id == VoteSession.id)
+            .where(GenericVoteSession.scope == PollScope.NETWORK)
+        )
+        if statuses:
+            statement = statement.where(VoteSession.status.in_(statuses))
+        order = KeysetOrder("newest", VoteSession.id, VoteSession.id, descending=True)
+        page = await order.page(session, statement, selector, page_size=page_size)
         return page.with_items(await self._snapshots(session, page.items))
 
     async def transition_poll(

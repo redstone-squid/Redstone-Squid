@@ -95,6 +95,34 @@ async def list_review_votes(
 
 
 @get(
+    "/polls",
+    responses=responses(400, 422),
+    operation_id="network_polls_list",
+    security=[ANONYMOUS, SERVICE, WEB, DEVICE],
+    opt=contract(cli=transport_only()),
+)
+async def list_network_polls(
+    votes: Votes,
+    caller: CurrentCaller,
+    status: FromQuery[list[VoteStatus] | None] = None,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+    cursor: CursorParam = None,
+) -> Page[VoteSessionDetail]:
+    """Page the polls that every server can vote in, newest first.
+
+    Repeat `status` to include any selected value. Read one poll to learn whether the caller may
+    vote in it; `viewer` is always null here.
+    """
+    page = await votes.list_network_polls(
+        status or (), selector=resolve_selector(offset=offset, cursor=cursor), page_size=page_size
+    )
+    return Page[VoteSessionDetail].from_domain(
+        page, lambda session: VoteSessionDetail.from_domain(session, caller_account_id=caller.account_id)
+    )
+
+
+@get(
     "/{vote_session_id:int}",
     responses=responses(404, 422, 503),
     operation_id="vote_session_get",
@@ -215,5 +243,5 @@ router = Router(
     },
     path="/vote-sessions",
     tags=["vote sessions"],
-    route_handlers=[list_review_votes, get_vote_session, cast_vote, clear_vote],
+    route_handlers=[list_review_votes, list_network_polls, get_vote_session, cast_vote, clear_vote],
 )
