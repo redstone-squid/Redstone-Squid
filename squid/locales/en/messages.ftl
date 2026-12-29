@@ -6695,11 +6695,11 @@ vote-controls-mine = My vote
 
 vote-controls-review-poll = Review poll
 
+vote-controls-see-voters = See all voters
+
 vote-controls-vote = Vote
 
 vote-controls-website = Open on website
-
-vote-controls-who-voted = Who voted
 
 vote-message-not-open = That message is not an open vote.
 

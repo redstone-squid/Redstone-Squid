@@ -2,7 +2,6 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from functools import partial
 from typing import TYPE_CHECKING, Self, override
 
 import discord
@@ -36,7 +35,7 @@ from squid.bot.voting.poll_composer import (
 from squid.bot.voting.poll_list import PollListScreen
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
-from squid.bot.voting.poll_voters import PollVotersScreen
+from squid.bot.voting.poll_voters import SEE_VOTERS, PollVotersScreen
 from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.bot.voting.reactions import VoteReactionHandler
 from squid.bot.voting.spec import VotingExports, extension
@@ -48,12 +47,11 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteStatus, VoteVisibility
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, PressEvent, Request, Response
+from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
 
 if TYPE_CHECKING:
     import squid.bot.app
-    from squid.bot.app import RedstoneSquid
 
 
 class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
@@ -263,9 +261,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         if snapshot.names_voters and snapshot.selections:
             actions.append(
                 ui.action(
-                    tr(t"vote-controls-who-voted = Who voted"),
-                    partial(self._show_voters, message.id),
-                    key="who-voted",
+                    SEE_VOTERS,
+                    PollVotersScreen.open.bind(poll_id=snapshot.id),
+                    key="see-voters",
                 )
             )
         account_id = await self.bot.account_ids.resolve(lambda: application.accounts, request.user.id)
@@ -290,16 +288,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             )
         return actions
 
-    async def _show_voters(self, message_id: int, event: PressEvent[RedstoneSquid]) -> None:
-        """List the votes as they are now, which may have changed since the button appeared."""
-        application = self.bot.current_application()
-        snapshot = await application.votes.get_session_for_message(message_id)
-        if snapshot is None or not snapshot.names_voters or not snapshot.selections:
-            gone = tr(t"poll-voters-none = There are no votes to show on this poll right now.")
-            await event.context.respond(text_node(gone), audience="personal")
-            return
-        await event.context.respond(await PollVotersScreen.load(application.accounts, snapshot))
-
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
     ctx = bot.extension_manager.setup_context(extension)
@@ -314,6 +302,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         withdraw_vote,
         PollManageScreen.open,
         PollReviewScreen.open,
+        PollVotersScreen.open,
     )
 
 

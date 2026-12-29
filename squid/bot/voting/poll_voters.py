@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Self, override
 
 import squid_ui as ui
 from squid.bot.frame import ScreenFrame
+from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.voting.poll_display import poll_options, vote_count, voter_names
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.i18n import tr
@@ -16,6 +17,10 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 if TYPE_CHECKING:
     from squid.core.accounts.application import AccountService
+
+router = AppRoutes()
+
+SEE_VOTERS = tr(t"vote-controls-see-voters = See all voters")
 
 NAMES_PER_BLOCK = 100
 """How many names stay together when a long list is split. This many, with the longest question
@@ -52,9 +57,15 @@ class PollVotersScreen(Screen[None]):
         self._snapshot = snapshot
         self._discord_ids = discord_ids
 
+    @router.route("/polls/{poll_id}/voters")
     @classmethod
-    async def load(cls, accounts: AccountService, snapshot: VoteSessionSnapshot) -> Self:
-        return cls(snapshot, await poll_discord_ids(accounts, snapshot))
+    async def open(cls, request: AppRequest, poll_id: int) -> Self:
+        """List the votes as they are now, which may have changed since the button appeared."""
+        application = request.client.current_application()
+        snapshot = await application.votes.get_session(poll_id)
+        if snapshot is None or not snapshot.names_voters or not snapshot.selections:
+            raise ScreenUnavailable(tr(t"poll-voters-none = There are no votes to show on this poll right now."))
+        return cls(snapshot, await poll_discord_ids(application.accounts, snapshot))
 
     @override
     def render(self) -> ScreenFrame:

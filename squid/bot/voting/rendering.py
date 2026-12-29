@@ -15,6 +15,7 @@ from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
 from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
 from squid.bot.voting.poll_display import (
     ANONYMOUS_REACTIONS,
+    CHOICE_VOTER_LIMIT,
     poll_card,
     poll_choices,
     poll_deadline,
@@ -257,7 +258,15 @@ def render_generic_poll(
         *_poll_body(snapshot, discord_ids),
         poll_weights(poll.role_weights),
     )
-    return render_payload([card, *vote_controls(snapshot, poll_url)])
+    if not (snapshot.names_voters and snapshot.selections):
+        return render_payload([card, *vote_controls(snapshot, poll_url)])
+    crowded = max(snapshot.raw_tallies().values()) > CHOICE_VOTER_LIMIT
+
+    def controls(ctx: ui.LayoutContext) -> Sequence[ui.semantic.Actions]:
+        see_voters = crowded or ctx.plan["choices"].shortened
+        return vote_controls(snapshot, poll_url, see_voters=see_voters)
+
+    return render_payload([card, ui.context(controls, key="controls")])
 
 
 def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:

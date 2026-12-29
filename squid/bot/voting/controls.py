@@ -19,6 +19,7 @@ from squid.bot.voting.actors import describe_rejection, resolve_actor
 from squid.bot.voting.poll_display import poll_options
 from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
+from squid.bot.voting.poll_voters import SEE_VOTERS, PollVotersScreen
 from squid.core.actors import UserActor
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
@@ -48,12 +49,15 @@ CHOICE_LABEL_LIMIT = 80
 """Characters Discord allows on a button. The card lists each choice in full."""
 
 
-def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) -> tuple[ui.semantic.Actions, ...]:
+def vote_controls(
+    snapshot: VoteSessionSnapshot, poll_url: str | None = None, *, see_voters: bool = False
+) -> tuple[ui.semantic.Actions, ...]:
     """The control rows a vote card ends with, or nothing when it has none.
 
     Anonymous cards never show who voted, so My vote is where a voter can see or
     withdraw their ballot. In a multiple-choice poll it is also where they vote.
-    Visible polls keep reactions and skip it.
+    Visible polls keep reactions and skip it. *see_voters* adds a button that lists every voter,
+    for a card that cannot name them all.
     """
     controls: list[ui.semantic.Action | ui.semantic.Link] = []
     if snapshot.is_open and snapshot.is_anonymous:
@@ -62,6 +66,8 @@ def vote_controls(snapshot: VoteSessionSnapshot, poll_url: str | None = None) ->
             if snapshot.multiple_choice
             else ui.action(tr(t"vote-controls-mine = My vote"), my_vote.bind(), key="mine")
         )
+    if see_voters:
+        controls.append(ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id), key="voters"))
     target = snapshot.target
     if snapshot.is_open and isinstance(target, BuildVoteTarget | BuildEditVoteTarget) and target.submission_id:
         controls.append(RecordImpact.review_action(target.build_id, submission=target.submission_id, vote=snapshot.id))

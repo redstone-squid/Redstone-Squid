@@ -158,6 +158,10 @@ Pass less common commands as `more=(...)` to keep them behind a "…" button at 
 and wrap related ones in `ui.action_group(...)` to separate them in the menu.
 The menu costs as many components as the buttons, so it tidies a screen but does not help it fit.
 
+To offer the rest of something that was cut to fit, read `ctx.plan["key"].shortened` in a
+[`ui.context`](plans/completed/layout-introspection/README.md#contextual-api), as
+[poll cards](../squid/bot/voting/rendering.py) do for **See all voters**.
+
 - End a screen with one row of controls. Put the main action first, then secondary actions such
   as Undo, and the action that leaves the screen, such as Cancel or Back, last.
 - Put a note about the main action, such as "Publishing is final", just above that last row.
