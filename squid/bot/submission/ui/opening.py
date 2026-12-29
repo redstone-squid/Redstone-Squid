@@ -4,6 +4,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from squid.bot.actors import command_session
 from squid.bot.submission.build_card import BuildCard
 from squid.bot.submission.ui.build_edit import BuildEditScreen, BuildEditWorkspace
 from squid.bot.ui import error_node, tr
@@ -29,6 +30,7 @@ async def prepare_build_editor(
 
     show_build_editor checks access before presentation. Moderators can edit attribution.
     """
+    session = session or command_session.get()
     client = request.client
     prepared: BuildEditScreen | None = None
 
@@ -116,7 +118,7 @@ async def show_build_editor(request: Request[Any, RedstoneSquid], screen: BuildE
             audience="personal",
         )
         return None
-    identity = (request.user.id, screen.build.id)
+    identity = (request.invoker.id, screen.build.id)
     key = SessionKey.custom(
         "build-edit", identity if screen.session_id is None else (*identity, str(screen.session_id))
     )

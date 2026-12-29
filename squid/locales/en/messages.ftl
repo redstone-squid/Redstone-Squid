@@ -3440,6 +3440,10 @@ impersonation-command-inspect = inspect
 
 impersonation-command-inspect-help = Inspect a debugging session
 
+impersonation-command-run = run
+
+impersonation-command-run-help = Run a slash command as the selected member
+
 impersonation-command-start = start
 
 impersonation-command-start-help = Start a debugging session for a guild member
@@ -3450,6 +3454,8 @@ impersonation-command-stop-help = End a debugging session
 
 impersonation-details = Target account { $target_id }. Session end { $ends }.
 
+impersonation-file-help = Attachment to pass to the command
+
 impersonation-group-description = Manage account debugging sessions
 
 impersonation-group-name = impersonate
@@ -3457,6 +3463,10 @@ impersonation-group-name = impersonate
 impersonation-option-build = build
 
 impersonation-option-build-help = Build ID
+
+impersonation-option-command = command
+
+impersonation-option-command-help = Command and options, e.g. search query="piston door"
 
 impersonation-option-draft = draft
 

@@ -3,6 +3,7 @@
 from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -19,6 +20,9 @@ from squid_ui.ext.discord import Deferral, Request
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
+
+command_session: ContextVar[UUID | None] = ContextVar("command_session", default=None)
+"""Session retained by screens opened through /impersonate run."""
 
 _ACTOR_ATTRIBUTE = "_squid_actor"
 """Memo shared by a prefix command and its parent-group permission checks."""
@@ -99,8 +103,17 @@ def has_manage_server(member: discord.Member) -> bool:
 @asynccontextmanager
 async def discord_interaction_scope(request: Request[Any, RedstoneSquid]) -> AsyncGenerator[None]:
     """Bind the caller's resolved actor while handling a command or mounted interaction and its result."""
-    actor = await request.client.actors.resolve(request)
-    with current_acting_context.set(ActingContext.direct(actor)):
+    session = command_session.get()
+    if session is None:
+        context = ActingContext.direct(await request.client.actors.resolve(request))
+    elif request.root is not None:
+        context, member = await request.client.actors.command_context(request, session, "command:control")
+        request.acting_user = member
+    else:
+        context = invocation_context()
+        if context.session_id != session or context.operator.require_discord_user_id() != request.invoker.id:
+            raise AuthorizationError
+    with current_acting_context.set(context):
         yield
 
 
@@ -130,18 +143,28 @@ class DiscordActorResolver:
         self, request: Request[Any, RedstoneSquid], session_id: UUID | None, operation: str
     ) -> ActingContext:
         """Resolve a private workspace callback against the session it opened with."""
-        operator = await self.resolve(request, refresh=True)
+        if session_id is None:
+            return await self._operator_context(request)
+        context, _ = await self.command_context(request, session_id, operation)
+        return context
+
+    async def _operator_context(self, request: Request[Any, RedstoneSquid]) -> ActingContext:
+        operator = await self.resolve(replace(request, acting_user=None), refresh=True)
         active = current_acting_context.get()
         if (
             active is not None
             and isinstance(active.operator, UserActor)
             and active.operator.discord_user_id == operator.discord_user_id
         ):
-            operator_context = replace(active, operator=operator, effective=operator, session_id=None)
-        else:
-            operator_context = ActingContext.direct(operator)
-        if session_id is None:
-            return operator_context
+            return replace(active, operator=operator, effective=operator, session_id=None)
+        return ActingContext.direct(operator)
+
+    async def command_context(
+        self, request: Request[Any, RedstoneSquid], session_id: UUID, operation: str
+    ) -> tuple[ActingContext, discord.Member]:
+        """Authenticate the native caller before lending the selected member's identity."""
+        operator_context = await self._operator_context(request)
+        operator = operator_context.operator.require_user()
         guild = request.guild
         channel = request.channel
         if (
@@ -166,7 +189,7 @@ class DiscordActorResolver:
         except (discord.NotFound, discord.Forbidden) as error:
             raise AuthorizationError from error
         effective = replace(await self.resolve(member, account_id=account.id), audit_use_id=resolved.use_id)
-        return replace(operator_context, effective=effective, session_id=session_id)
+        return replace(operator_context, effective=effective, session_id=session_id), member
 
     def _accounts(self) -> AccountService:
         # Resolution runs before anyone is known to act, so it reads accounts as its own worker.
@@ -195,6 +218,13 @@ class DiscordActorResolver:
             memoize = False
         elif isinstance(source, Request):
             user, guild = source.user, source.guild
+            active = current_acting_context.get()
+            if source.acting_user is not None and active is not None and active.session_id is not None:
+                effective = active.effective.require_user()
+                if user.id != effective.discord_user_id or guild is None or guild.id != effective.guild_id:
+                    raise AuthorizationError
+                if not refresh and account_id is None:
+                    return effective
             memoize = False
         else:
             user, guild = source.author, source.guild

@@ -12,7 +12,7 @@ Grant `account.session.impersonate` globally to operators trusted to exercise an
 
 ## Discord
 
-Use `/impersonate start` with the member and debugging reason. Open a workspace with `/impersonate draft` or `/impersonate build` and the session UUID. Use `/impersonate inspect` and `/impersonate stop` in the same guild. Other commands run normally.
+Use `/impersonate start` with the member and debugging reason. Run a slash command immediately with `/impersonate run`, the session UUID and a command such as `search query="piston door"`. Use English command and option names, quotes around spaces, mentions or IDs for Discord objects and the file fields for attachments. Replies are private. Writes and publications are real. Session commands cannot be nested. Use `/impersonate inspect` and `/impersonate stop` in the same guild. Other commands run normally.
 
 Squid binds the workspace to the operator's Discord identity and guild. The selected member supplies the linked Squid account, roles and channel visibility. The original interaction receives the private reply. Draft and build recovery buttons carry the session ID, including after a bot restart. Native Discord actions such as reactions retain the identity Discord delivers.
 

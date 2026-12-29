@@ -1608,15 +1608,25 @@ impersonation-command-draft = 草稿
 impersonation-command-draft-help = 在调试会话中打开草稿
 impersonation-command-inspect = 检查
 impersonation-command-inspect-help = 检查调试会话
+impersonation-command-run = 执行
+
+impersonation-command-run-help = 以所选成员的身份执行斜杠命令
+
 impersonation-command-start = 开始
 impersonation-command-start-help = 启动一个& Gild 成员的调试会话
 impersonation-command-stop = 停止
 impersonation-command-stop-help = 结束调试会话
 impersonation-details = 目标账户{ $target_id }.会话结束{ $ends }.
+impersonation-file-help = 传给命令的附件
+
 impersonation-group-description = 管理账户调试会话
 impersonation-group-name = 代操作
 impersonation-option-build = 作品
 impersonation-option-build-help = 作品 ID
+impersonation-option-command = 命令
+
+impersonation-option-command-help = 命令及其选项，例如 search query="piston door"
+
 impersonation-option-draft = 草稿
 impersonation-option-draft-help = 提交草案UUID
 impersonation-option-member = 成员

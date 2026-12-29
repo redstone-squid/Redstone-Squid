@@ -9,6 +9,7 @@ from uuid import UUID
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.accounts.identity import ensure_account
+from squid.bot.actors import command_session
 from squid.bot.chrome import CHROME
 from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.submission import draft
@@ -158,6 +159,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
         cls, request: AppRequest, draft_id: UUID, session: UUID | None = None
     ) -> Self | DraftRecoveryScreen | None:
         """Open one of the opener's drafts."""
+        session = session or command_session.get()
         resolve_actor = partial(request.client.actors.bind_request_actor, request, session, f"draft:{draft_id}")
         await ensure_account(request, resolve_actor=resolve_actor)
         try:
@@ -178,7 +180,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
             logging.getLogger(__name__).exception("Could not open draft %s", draft_id)
             return await DraftRecoveryScreen.load(request, draft_id)
         screen.session_id = session
-        key = (request.user.id, str(draft_id))
+        key = (request.invoker.id, str(draft_id))
         screen.session_key = SessionKey.custom("draft", key if session is None else (*key, str(session)))
         return screen
 

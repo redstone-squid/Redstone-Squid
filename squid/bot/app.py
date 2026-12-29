@@ -18,7 +18,13 @@ from squid.bootstrap import create_bot_runtime
 # Note that every import to a package that imports back RedstoneSquid (even if it is just in TYPE_CHECKING)
 # will create an import cycle from the view of a static type checker, which slows down type checking significantly.
 from squid.bot._types import MessageableChannel
-from squid.bot.actors import AccountIdCache, DiscordActorResolver, discord_interaction_scope, invocation_context
+from squid.bot.actors import (
+    AccountIdCache,
+    DiscordActorResolver,
+    command_session,
+    discord_interaction_scope,
+    invocation_context,
+)
 from squid.bot.diagnostics.gateway import GatewayHistory
 from squid.bot.errors import UI_ERRORS, SquidCommandTree
 from squid.bot.events.spec import extension as domain_events_extension
@@ -224,7 +230,11 @@ class RedstoneSquid(Bot):
         self.ui: DiscordUIRuntime[RedstoneSquid] = install(
             self,
             Config(
-                defaults=replace(HOST_DEFAULTS, interaction_scope=discord_interaction_scope),
+                defaults=replace(
+                    HOST_DEFAULTS,
+                    interaction_scope=discord_interaction_scope,
+                    presentation_variables=(*HOST_DEFAULTS.presentation_variables, command_session),
+                ),
                 bus=self.topic_bus,
                 profiler=self.layout_profiler,
                 localization=localization_resolver,

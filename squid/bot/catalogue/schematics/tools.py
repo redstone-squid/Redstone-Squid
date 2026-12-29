@@ -219,7 +219,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _schematic_render(self, event: ui.PressEvent) -> None:
         request = cast(AppRequest, event.context)
-        request.client.command_limits.check(request.user.id, cost=4)
+        request.client.command_limits.check(request.invoker.id, cost=4)
         if await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE) is None:
             return
         try:
@@ -243,7 +243,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _submit_recipe(self, event: ActionEvent, recipe: VideoRenderRequest) -> None:
         request = cast(AppRequest, event.context)
-        request.client.command_limits.check(request.user.id, cost=4)
+        request.client.command_limits.check(request.invoker.id, cost=4)
         context = invocation_context()
         stored = await self._primary(event, BUILD_SCHEMATIC_VIEW_PRIVATE)
         if stored is None:
@@ -383,7 +383,7 @@ class SchematicTools(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _convert_output(self, event: ui.PressEvent | ui.SubmitEvent, request: ConvertRequest) -> None:
         source = cast(AppRequest, event.context)
-        source.client.command_limits.check(source.user.id, cost=4)
+        source.client.command_limits.check(source.invoker.id, cost=4)
         stored = await self._primary(event, BUILD_SCHEMATIC_DOWNLOAD_PRIVATE)
         if stored is None:
             return

@@ -80,7 +80,7 @@ async def resolve_locale(
 async def personal_localization(request: Request[Any, RedstoneSquid]) -> Localization:
     """Choose the reader's language even if they are acting on behalf of another account."""
     assert request.interaction is not None
-    reader = UserActor(discord_user_id=request.user.id)
+    reader = UserActor(discord_user_id=request.invoker.id)
     preference = await request.client.open(ActingContext.direct(reader)).settings.personal_locale()
     return localization_for(preference, str(request.interaction.locale))
 

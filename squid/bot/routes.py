@@ -51,10 +51,10 @@ async def deliver(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any
     if (
         context is None
         or not isinstance(context.operator, UserActor)
-        or context.operator.discord_user_id != request.user.id
+        or context.operator.discord_user_id != request.invoker.id
     ):
         actor = UserActor(
-            discord_user_id=request.user.id,
+            discord_user_id=request.invoker.id,
             guild_id=request.guild.id if request.guild and not user_install_only(request.interaction) else None,
         )
         context = ActingContext.direct(actor)
@@ -64,7 +64,7 @@ async def deliver(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any
         trace_span("ui.route", attributes),
         correlation_scope(),
     ):
-        request.client.command_limits.check(request.user.id)
+        request.client.command_limits.check(request.invoker.id)
         async with watch_acknowledgement(
             request.interaction, latency=request.runtime.defaults.discord_latency, on_timeout=acknowledge
         ):
