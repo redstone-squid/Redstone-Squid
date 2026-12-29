@@ -31,15 +31,18 @@ class SemanticCapture:
         consume(len(self.references))
 
     @cached_property
+    def _positions(self) -> Mapping[SemanticRef, int]:
+        return {reference: i for i, reference in enumerate(self.references)}
+
+    @cached_property
     def index(self) -> TreeIndex:
-        positions = {ref: i for i, ref in enumerate(self.references)}
         matches: list[Match[object]] = []
         parents: list[int | None] = []
         ends: list[int] = []
         for i, reference in enumerate(self.references):
             unit = self._graph.units[reference]
             key = reference.keys[-1]
-            parent = positions[unit.parent] if unit.parent is not None else None
+            parent = self._positions[unit.parent] if unit.parent is not None else None
             owner = ROOT
             if parent is not None:
                 ancestor = matches[parent]
@@ -86,7 +89,7 @@ class SemanticCapture:
         """
         if isinstance(target, Match):
             return self.references[self.index.index(target)]
-        ref, key = target if isinstance(target, tuple) else (target, None)
+        ref, *keys = target if isinstance(target, tuple) else (target,)
         places = self._referenced.get(ref, ())
         if len(places) > 1:
             for owner in owners:
@@ -99,25 +102,36 @@ class SemanticCapture:
             raise LayoutError(message)
         if not places:
             return None
-        return places[0][0] if key is None else self._inside(*places[0], key)
+        found, owner = places[0]
+        for key in keys:
+            if (inside := self._inside(found, owner, key)) is None:
+                return None
+            found = inside
+        return found
 
     def _inside(self, container: SemanticRef, owner: ComponentPath, key: Key) -> SemanticRef | None:
-        """Find the outermost item that `owner` gave this key within an element it drew."""
+        """Find the element that `owner` gave this key, not looking into the others that it gave one."""
+        if container not in self._positions:
+            # Nothing is drawn inside an option of a menu.
+            return None
         found: list[SemanticRef] = []
-        for match, reference in zip(self.index.matches, self.references, strict=True):
-            if match.owner != owner or reference.keys[: len(container.keys)] != container.keys:
-                continue
-            if reference != container and match.key == key:
-                found.append(reference)
-            if isinstance(match.node, Choices):
-                found += [
-                    SemanticRef((*reference.keys, choice.key)) for choice in match.node.choices if choice.key == key
-                ]
-        outermost = min((len(reference.keys) for reference in found), default=0)
-        found = [reference for reference in found if len(reference.keys) == outermost]
+        start = i = self._positions[container]
+        while i < self.index.ends[start]:
+            match, reference = self.index.matches[i], self.references[i]
+            if match.owner != owner:
+                i = self.index.ends[i]
+            elif i != start and match.key is not None:
+                if match.key == key:
+                    found.append(reference)
+                i = self.index.ends[i]
+            elif isinstance(match.node, Choices):
+                found += [SemanticRef((*reference.keys, key)) for choice in match.node.choices if choice.key == key]
+                i = self.index.ends[i]
+            else:
+                i += 1
         if len(found) > 1:
             paths = ", ".join(path_text(reference.keys) for reference in found)
-            message = f"several items have the key {key!r}: {paths}"
+            message = f"several elements have the key {key!r}: {paths}"
             raise LayoutError(message)
         return found[0] if found else None
 

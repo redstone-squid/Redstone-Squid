@@ -3,13 +3,15 @@
 from dataclasses import dataclass, field, replace
 from typing import Self
 
+from squid_ui.paths import Key
+
 
 @dataclass(frozen=True, slots=True)
 class Ref:
     """Points at the element drawn with it as ``ref=``.
 
     Declare it on a component, attach it in render, and use it in place of the element.
-    A key after it finds one item inside that element::
+    Keys after it find an element inside that one, each looked up inside the one before::
 
         class Results(ui.Component):
             rows = ui.ref()
@@ -20,8 +22,12 @@ class Ref:
             async def _add(self, event):
                 ...
                 event.reveal(self.rows, new.id)
+                event.reveal(self.rows, new.id, "price")
 
-    Each instance of the component gets its own. A ref holds no results: `LayoutContext.plan`
+    A key matches the next element that has one, however many without a key are in between.
+    It does not reach into a child component, which has keys of its own.
+
+    Each instance of the component gets its own ref. A ref holds no results: `LayoutContext.plan`
     looks them up.
     """
 
@@ -39,8 +45,8 @@ class Ref:
         return self._name
 
 
-type Pointer = Ref | tuple[Ref, str]
-"""An element, or the item with a key inside it."""
+type Pointer = Ref | tuple[Ref, *tuple[Key, ...]]
+"""An element, or one inside it."""
 
 
 def ref() -> Ref:

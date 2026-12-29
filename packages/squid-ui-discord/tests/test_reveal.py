@@ -156,9 +156,9 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
     class Pair(Rows):
         @override
         async def _reveal(self, event: ui.PressEvent) -> None:
-            event.reveal(self.rows, "left-actions-2")
-            event.reveal(self.rows, "right-actions-1")
-            event.reveal(self.rows, "left-actions-0")
+            event.reveal(self.rows, "left", "actions-2")
+            event.reveal(self.rows, "right", "actions-1")
+            event.reveal(self.rows, "left", "actions-0")
 
         @override
         def render(self) -> ui.LayoutNode:
@@ -169,7 +169,7 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
                         *(
                             ui.actions(
                                 ui.action(str(i), self._noop, key=f"{name}-{i}"),
-                                key=f"{name}-actions-{i}",
+                                key=f"actions-{i}",
                                 overflow="menu",
                             ).unbreakable()
                             for i in range(3)
@@ -193,6 +193,10 @@ async def test_latest_commands_win_per_region_and_independent_regions_move_toget
 
 async def test_reveal_selects_both_nested_region_coordinates() -> None:
     class Nested(Rows):
+        @override
+        async def _reveal(self, event: ui.PressEvent) -> None:
+            event.reveal(self.rows, "inner", "actions-2")
+
         @override
         def render(self) -> ui.LayoutNode:
             return ui.stack(

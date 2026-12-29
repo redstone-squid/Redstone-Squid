@@ -301,8 +301,8 @@ class SectionEditorScreen(Screen[None]):
                 ):
                     continue
                 groups.append(
-                    ui.stack(
-                        *self._picker(section_answers, field, self.showcase_tags.get(field.id)), key=field.id
+                    ui.scope(
+                        field.id, *self._picker(section_answers, field, self.showcase_tags.get(field.id))
                     ).unbreakable()
                 )
             elif field.value_kind is ValueKind.COMMUNITY_TAG_LIST:
@@ -423,7 +423,7 @@ class SectionEditorScreen(Screen[None]):
                 if query
                 else tr(t"draft-options-unavailable = No choices are available.")
             )
-            return [*header, ui.paragraph(message, key=f"pick_{field.id}"), *([controls] if query else [])]
+            return [*header, ui.paragraph(message, key="pick"), *([controls] if query else [])]
         multiple = field.value_kind in {ValueKind.STRING_LIST, ValueKind.SHOWCASE_TAG_LIST}
         first = next((option.value for option in options if option.value in selected), None)
         label = field.label
@@ -445,7 +445,7 @@ class SectionEditorScreen(Screen[None]):
                 ),
                 on_change=partial(self._select_value, field.id),
                 selection=tuple(selected),
-                key=f"pick_{field.id}",
+                key="pick",
                 placeholder=tr(t"draft-editor-choose-field = Choose {label}…"),
                 minimum=1 if field.required and not multiple else 0,
                 maximum=len(set(selected).union(option.value for option in options)) if multiple else 1,
@@ -493,11 +493,11 @@ class SectionEditorScreen(Screen[None]):
 
     async def _search_options(self, field_id: str, event: SubmitEvent) -> None:
         self.picker_queries = {**self.picker_queries, field_id: str(event.values.get("query") or "").strip()}
-        event.reveal(self.form, f"pick_{field_id}")
+        event.reveal(self.form, field_id, "pick")
 
     async def _clear_search(self, field_id: str, event: ui.ActionEventView) -> None:
         self.picker_queries = {**self.picker_queries, field_id: ""}
-        event.reveal(self.form, f"pick_{field_id}")
+        event.reveal(self.form, field_id, "pick")
 
     async def _select_value(self, field_id: str, event: ui.ChoiceEvent) -> None:
         ws = self.workspace

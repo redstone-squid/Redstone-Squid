@@ -351,8 +351,8 @@ class LayoutContext:
             match target:
                 case Match():
                     message = f"{target.path!r} is not in this layout"
-                case (ref, key):
-                    message = f"nothing with key={key!r} was drawn inside ref={ref}"
+                case (ref, *keys):
+                    message = f"nothing was drawn at {ref}[{', '.join(map(repr, keys))}]"
                 case _:
                     message = f"no element was drawn with ref={target}"
             raise LayoutError(message)

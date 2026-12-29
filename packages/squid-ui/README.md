@@ -189,7 +189,8 @@ first section, so a menu keeps its page and a pager its place when text is added
 - an element can move, or one of its kind can appear above it, and it must keep its page or open entry;
 - a pager or menu changes what it lists and should start again at the first page, as with
   `key=f"collection-{collection.id}"`;
-- the element is a row that `event.reveal(ref, key)` or `ctx.plan[ref, key]` looks up;
+- `event.reveal(ref, key)` or `ctx.plan[ref, key]` looks the element up. More keys go further in, as in
+  `ctx.plan[self.rows, row.id, "price"]`, without counting elements that have no key;
 - it is a menu option or form field, where the key is the submitted value's name;
 - a control uses `NAVIGATION_MODE` or another mode that accepts presses made before a redraw. Rendering
   one without a key raises `LayoutError`, because its place may since belong to another control.
