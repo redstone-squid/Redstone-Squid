@@ -115,6 +115,8 @@ class Component(Reactive, Renderable[RenderTargetT, ContextT], ABC, Generic[Rend
             step: int
             count: int = ui.state(0)
 
+    Those after `_: KW_ONLY` are passed by name, which lets a subclass add a required one.
+
     render describes the current layout without changing state. State changes
     request another render, but planning and delivery belong to the frontend.
 
