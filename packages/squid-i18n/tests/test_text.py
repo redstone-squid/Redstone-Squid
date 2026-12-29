@@ -57,11 +57,26 @@ def test_markdown_template_formats_bound_code_without_parsing_its_delimiters() -
     assert discord_text(value.document(NEUTRAL)) == "**Path:** `` a`b **literal** ``"
 
 
-def test_authored_subtext_is_rejected_but_interpolated_text_is_not() -> None:
-    with pytest.raises(ValueError, match="subtext"):
-        md("Saved.\n-# Reopen later.").resolve()
-    reply = "-# a reader's message"
-    assert md(t"{reply}").resolve() == reply
+@pytest.mark.parametrize(
+    "written",
+    [
+        "||spoiler|| __underline__ ***both*** ~~struck~~ snake_case",
+        "-# small **print**\n# Heading\n## Smaller",
+        "> quoted\n> twice\n\n>>> the rest\n- of it",
+        "- one\n  - nested\n5. five\n5. six",
+        "|a|b|\n|-|-|\n***\n    indented  \nnext",
+        "```py\nx = 1\n``` `code` [link](https://example.com) <https://example.com>",
+        "<@1> <@!2> <@&3> <#4> </build submit:5> <a:squid:6> <t:7> <t:8:R> @everyone",
+    ],
+)
+def test_authored_discord_markdown_is_repeated_as_written(written: str) -> None:
+    # Unmatched markers are escaped, which Discord shows the same way.
+    assert discord_text(md(written).document(NEUTRAL)).replace("\\", "") == written
+
+
+def test_interpolated_text_cannot_add_formatting() -> None:
+    reply = "-# a **reader's** message"
+    assert discord_text(md(t"{reply}").document(NEUTRAL)) == r"\-# a \*\*reader's\*\* message"
 
 
 def test_discord_only_styles_render_for_discord_and_fall_back_in_commonmark() -> None:

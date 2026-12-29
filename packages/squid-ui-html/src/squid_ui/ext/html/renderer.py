@@ -51,6 +51,7 @@ hr { inline-size: 100%; margin: 0; border: 0; border-block-start: 1px solid Gray
 img { max-inline-size: 100%; block-size: auto; vertical-align: middle }
 figure > img, details > img { display: block }
 pre { overflow: auto }
+.squid-spoiler:not(:hover):not(:active) { background: CanvasText; color: transparent }
 .squid-bg-dark-blue { background: #002b36; color: white }
 .squid-bg-orange { background: #cb4b16; color: white }
 .squid-bg-marble-blue { background: #586e75; color: white }

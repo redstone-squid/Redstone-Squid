@@ -72,22 +72,10 @@ def user_inline_text(content: str) -> Text:
 
 
 def user_markdown_paragraph(content: str) -> ui.LayoutNode[ComponentsV2Target, Request]:
-    """Render user Markdown in its own Discord text component, or an excerpt when it does not fit.
-
-    Unsupported Markdown such as pasted Discord subtext is shown literally.
-    """
+    """Render user Markdown in its own Discord text component, or an excerpt when it does not fit."""
     # Finding an exact fit beside a card's other fields can stall the bot for seconds.
     excerpts = (truncate_display_text(content, limit) for limit in (2000, 500, 100) if len(content) > limit)
-    paragraphs = []
-    for excerpt in (content, *excerpts):
-        text = ui.md(excerpt)
-        try:
-            # Markdown normally parses during layout, too late to recover just this field.
-            text.document(current_localization())
-        except ValueError:
-            text = ui.plain(excerpt)
-        paragraphs.append(ui.paragraph(text))
-    primary, *alternates = paragraphs
+    primary, *alternates = (ui.paragraph(ui.md(text)) for text in (content, *excerpts))
     return ui.fallback(primary, *alternates) if alternates else primary
 
 

@@ -169,7 +169,8 @@ To offer the rest of something that was cut to fit, give it a `ref` and read `ct
 
 ## Emoji
 
-Text is CommonMark and rejects Discord's `-#`. Use `ui.note` for small print; it marks every line.
+Text is Discord's Markdown, so CommonMark-only syntax such as tables shows as written. Use
+`ui.note` for small print; it marks every line.
 Inside one block, such as a list entry, `ui.subtext` puts small lines under the main one.
 `ui.underline` marks words where bold already means something else. Targets without
 underline show italics. `ui.strikethrough` marks superseded values, such as a beaten time.

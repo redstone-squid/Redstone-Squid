@@ -51,8 +51,9 @@ class UnsupportedText:
 _SHORTENABLE = frozenset(
     {
         "text",
+        "source",
+        "escape",
         "sequence",
-        "inline",
         "strong",
         "em",
         "u",
@@ -63,6 +64,7 @@ _SHORTENABLE = frozenset(
         "code_inline",
         "softbreak",
         "hardbreak",
+        "linebreak",
         "link",
     }
 )

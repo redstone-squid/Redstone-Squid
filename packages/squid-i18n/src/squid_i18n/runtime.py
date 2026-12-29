@@ -17,7 +17,7 @@ from fluent_compiler.compiler import CompiledFtl, compile_messages
 from fluent_compiler.resource import FtlResource
 from fluent_compiler.types import FluentNone, FluentNumber, fluent_date, fluent_number
 
-from squid_i18n import text, tree
+from squid_i18n import parsing, text, tree
 from squid_i18n.compiler import parse_resource, supplement
 from squid_i18n.errors import CatalogError, ResolutionError
 from squid_i18n.expressions import (
@@ -360,7 +360,7 @@ def render_message(message: text._Translation, localization: text.Localization) 
                 if not message.markdown:
                     nodes = tuple(tree.literal(part) if isinstance(part, str) else part for part in parts)
                 else:
-                    nodes = tree.parse(parts)
+                    nodes = parsing.parse(parts)
                 return text._Document(nodes)
         except CatalogError, TypeError, ValueError, ArithmeticError:
             pass

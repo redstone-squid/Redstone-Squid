@@ -13,7 +13,20 @@ from squid_ui.ext.slack import scene
 from squid_ui.ext.slack.limits import SlackComponentLimits
 from squid_ui.planning.controls import Option
 
-_LITERAL = frozenset({"text", "mention", "emoji", "discord_markup", "timestamp", "softbreak", "hardbreak"})
+_LITERAL = frozenset(
+    {
+        "text",
+        "source",
+        "escape",
+        "linebreak",
+        "mention",
+        "emoji",
+        "discord_markup",
+        "timestamp",
+        "softbreak",
+        "hardbreak",
+    }
+)
 _EMOJI_CODE = re.compile(r":[a-z0-9_+'-]+:")
 _UNSTYLED = scene.SlackSpan("")
 _STYLES = {
@@ -76,7 +89,7 @@ def spans(nodes: Sequence[tree.Node]) -> tuple[scene.SlackSpan, ...] | None:
             if not tree.plain(node).strip():
                 # Slack drops an empty link, and nobody can see a blank one.
                 return visit(tree.literal((attrs.get("title") or "").strip() or attrs["href"]), style)
-        elif node.kind not in ("inline", "sequence", "subtext"):
+        elif node.kind not in ("sequence", "subtext"):
             return False
         return all(visit(child, style) for child in node.children)
 

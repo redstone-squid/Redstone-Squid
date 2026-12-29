@@ -1,31 +1,25 @@
-"""Immutable text structure and library-backed Markdown parsing and serialization."""
+"""Immutable text structure and its serialization to Markdown."""
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from html import unescape
-from types import SimpleNamespace
 
-from markdown_it import MarkdownIt
-from markdown_it.token import Token
-from mdformat.plugins import PARSER_EXTENSIONS
-from mdformat.renderer import MDRenderer, RenderContext, RenderTreeNode
-
-# Rule configuration is fixed. Each parse owns its tokens and environment.
-_MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"])
-# Discord subtext is not CommonMark, so an authored marker would print escaped.
-_SUBTEXT = re.compile(r"^[ \t]*-#", re.MULTILINE)
 _BARE_URL = re.compile(r"https?://[^\s<>]+")
 # Discord does not unescape backslashes in bare URLs, so encode what could format or mention.
 _URL_ENCODING = str.maketrans({char: f"%{ord(char):02X}" for char in "*|~`\\[]@"})
+_SPECIAL = re.compile(r"[\\`*_~|\[\]]|<(?=[^\s<])")
+# Markers that only format at the start of a line.
+_LINE_MARKER = re.compile(r"^([ \t]*)(#{1,3}(?=[ \t])|-#|>|[-+](?=[ \t])|\d+(?=\.[ \t]))", re.MULTILINE)
+_UNSAFE_SCHEMES = ("javascript:", "vbscript:", "file:", "data:")
 
 
 @dataclass(frozen=True, slots=True)
 class Node:
-    """A literal, inline style, or block with independently composed children.
+    """A piece of text, an inline style, or a block with independently composed children.
 
-    A hidden paragraph belongs to a list whose items have no blank lines between them.
+    ``text`` is literal and gets escaped. ``source`` is authored and is repeated as written.
+    ``markup`` holds the delimiter or prefix the node is written with.
     """
 
     kind: str
@@ -35,110 +29,31 @@ class Node:
     attrs: tuple[tuple[str, str], ...] = ()
     markup: str = ""
     info: str = ""
+    """A mention or timestamp as its author wrote it, a code block's language, or "written" on an authored style."""
     block: bool = False
-    hidden: bool = False
 
 
 def literal(content: str) -> Node:
     return Node("text", content)
 
 
-def parse(parts: Sequence[str | Node]) -> tuple[Node, ...]:
-    return _parse(tuple(parts))
+def valid_link(destination: str) -> bool:
+    """Whether a link destination is free of schemes that run code or read local files."""
+    # Browsers ignore control characters and spaces within a scheme.
+    return not re.sub(r"[\x00-\x20]", "", destination).lower().startswith(_UNSAFE_SCHEMES)
 
 
-@lru_cache(maxsize=2048)
-def _parse(parts: tuple[str | Node, ...]) -> tuple[Node, ...]:
-    """Parse only authored strings, inserting captured nodes after parsing."""
-    prefix = "squidTextSlot"
-    authored = "".join(part for part in parts if isinstance(part, str))
-    # Markdown resolves character references before we restore captured nodes.
-    decoded = unescape(authored)
-    while prefix in authored or prefix in decoded:
-        prefix += "X"
-    slots: dict[str, Node] = {}
-    source: list[str] = []
-    for part in parts:
-        if isinstance(part, str):
-            source.append(part)
-        else:
-            marker = f"{prefix}{len(slots)}End"
-            slots[marker] = part
-            source.append(marker)
-    if _SUBTEXT.search("".join(source)):
-        msg = "Markdown has no Discord subtext (-#). Put small print in a note instead"
-        raise ValueError(msg)
-    pattern = re.compile("(" + "|".join(map(re.escape, slots)) + ")") if slots else None
+def escape_literal(content: str, *, line_start: bool = True) -> str:
+    """Escape text so that Discord shows it as written."""
+    content = _SPECIAL.sub(r"\\\g<0>", content)
 
-    def substitute(content: str) -> tuple[Node, ...]:
-        return tuple(
-            slots[part] if part in slots else literal(part)
-            for part in (pattern.split(content) if pattern else [content])
-            if part
-        )
+    def mark(match: re.Match[str]) -> str:
+        if not line_start and match.start() == 0:
+            return match[0]
+        # A number is escaped at the period that makes it a list item.
+        return f"{match[0]}\\" if match[2].isdigit() else f"{match[1]}\\{match[2]}"
 
-    def freeze(tokens: Sequence[Token]) -> tuple[Node, ...]:
-        roots: list[Node] = []
-        stack: list[tuple[Token, list[Node]]] = []
-        for token in tokens:
-            for key, value in token.attrs.items():
-                if any(marker in str(value) for marker in slots):
-                    destination = "".join(plain(node) for node in substitute(str(value)))
-                    if key in {"href", "src"} and not valid_link(destination):
-                        msg = "Unsafe Markdown destination"
-                        raise ValueError(msg)
-                    token.attrs[key] = destination
-            if token.nesting == 1:
-                stack.append((token, roots))
-                roots = []
-                continue
-            if token.nesting == -1:
-                opening, parent = stack.pop()
-                parent.append(
-                    Node(
-                        opening.type.removesuffix("_open"),
-                        children=tuple(roots),
-                        tag=opening.tag,
-                        attrs=tuple((key, str(value)) for key, value in opening.attrs.items()),
-                        markup=opening.markup,
-                        block=opening.block,
-                        hidden=opening.hidden,
-                    )
-                )
-                roots = parent
-                continue
-            # Older markdown-it-py leaves decoded entities and escapes as
-            # text_special tokens inside image descriptions.
-            if token.type in {"text", "text_special"}:
-                roots.extend(substitute(token.content))
-            else:
-                children = freeze(token.children) if token.children is not None else ()
-                content = token.content
-                if token.type in {"code_inline", "fence", "code_block"}:
-                    content = "".join(plain(node) for node in substitute(content))
-                if token.type == "fence" and prefix in token.info:
-                    info = "".join(plain(node) for node in substitute(token.info))
-                    if any(char in info for char in "\r\n`"):
-                        msg = "Markdown fence information must be a single line without backticks"
-                        raise ValueError(msg)
-                    token.info = info
-                attrs = tuple((key, str(value)) for key, value in token.attrs.items())
-                if any(marker in value for _, value in attrs for marker in slots):
-                    msg = "Use a link constructor for dynamic destinations"
-                    raise ValueError(msg)
-                roots.append(
-                    Node(token.type, content, children, token.tag, attrs, token.markup, token.info, token.block)
-                )
-        return tuple(roots)
-
-    parsed = _MARKDOWN.parse("".join(source))
-    nodes = freeze(parsed)
-    if len(nodes) == 1 and nodes[0].kind == "paragraph":
-        return nodes[0].children[0].children
-    return nodes
-
-
-_LINE_BLOCKS = frozenset({"paragraph", "heading"})
+    return _LINE_MARKER.sub(mark, content)
 
 
 def plain(node: Node) -> str:
@@ -150,8 +65,7 @@ def plain(node: Node) -> str:
         return f":{node.content}:"
     if node.kind == "command":
         return f"/{node.content}"
-    content = "".join(plain(child) for child in node.children) if node.children else node.content
-    return content + "\n" if node.kind in _LINE_BLOCKS else content
+    return "".join(plain(child) for child in node.children) if node.children else node.content
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,8 +110,6 @@ def code_runs(nodes: Sequence[Node]) -> list[tuple[str, CodeStyle]]:
                 style = replace(style, underline=True)
         for child in node.children:
             visit(child, style)
-        if node.kind in _LINE_BLOCKS:
-            add("\n", style)
 
     for node in nodes:
         visit(node, CodeStyle())
@@ -205,7 +117,7 @@ def code_runs(nodes: Sequence[Node]) -> list[tuple[str, CodeStyle]]:
 
 
 # Nodes whose text is a name, address or source rather than prose.
-_OPAQUE = frozenset({"code_inline", "code_block", "fence", "link", "image"})
+_OPAQUE = frozenset({"code_inline", "fence", "link"})
 
 
 def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tuple[Node, ...]:
@@ -216,10 +128,13 @@ def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tup
     """
     result: list[Node] = []
     run: list[str] = []
+    kinds: set[str] = set()
 
     def flush() -> None:
         content = "".join(run)
+        kind = "source" if "source" in kinds else "text"
         run.clear()
+        kinds.clear()
         end = 0
         # Markdown has break nodes, but literal and translated values can
         # contain newlines. Give the pattern one line at a time in both cases.
@@ -229,18 +144,19 @@ def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tup
                     continue
                 start = line.start() + match.start()
                 if start > end:
-                    result.append(literal(content[end:start]))
-                result.append(replace(style, children=(literal(match[0]),)))
+                    result.append(Node(kind, content[end:start]))
+                result.append(replace(style, children=(Node(kind, match[0]),)))
                 end = line.start() + match.end()
         if end < len(content):
-            result.append(literal(content[end:]))
+            result.append(Node(kind, content[end:]))
 
     def visit(items: Sequence[Node]) -> None:
         for node in items:
             if node.kind == "sequence":
                 visit(node.children)
-            elif node.kind == "text":
+            elif node.kind in ("text", "source"):
                 run.append(node.content)
+                kinds.add(node.kind)
             else:
                 flush()
                 keep = node.kind in _OPAQUE or node.kind == style.kind or not node.children
@@ -251,233 +167,172 @@ def restyle(nodes: Sequence[Node], pattern: re.Pattern[str], style: Node) -> tup
     return tuple(result)
 
 
-def valid_link(destination: str) -> bool:
-    return _MARKDOWN.validateLink(destination)
-
-
-def _discord_url(url: str) -> Node:
-    return Node("html_inline", url.translate(_URL_ENCODING))
-
-
-def _destination_nodes(nodes: Sequence[Node], discord: bool, escape: Callable[[str], str] | None) -> tuple[Node, ...]:
-    result: list[Node] = []
-    for node in nodes:
-        if discord and node.kind == "text" and (urls := list(_BARE_URL.finditer(node.content))):
-            pieces: list[Node] = []
-            end = 0
-            for url in urls:
-                # Punctuation after a URL belongs to the sentence.
-                address = url[0].rstrip(".,:;\"')]")
-                pieces += literal(node.content[end : url.start()]), _discord_url(address)
-                end = url.start() + len(address)
-            pieces.append(literal(node.content[end:]))
-            result.extend(_destination_nodes([piece for piece in pieces if piece.content], discord, escape))
-            continue
-        if discord and node.kind == "colored":
-            msg = "Discord can only show colored text inside a code block"
-            raise ValueError(msg)
-        if not discord and node.kind == "u":
-            # CommonMark has no underline. Emphasis keeps it visible, even inside bold.
-            node = replace(node, kind="em", tag="em", markup="*")
-        elif not discord and node.kind in {"subtext", "spoiler", "colored"}:
-            node = Node("sequence", children=node.children)
-        if node.kind == "image":
-            # mdformat's image renderer drops code spans and hard breaks,
-            # and leaves literal brackets unescaped. An image is a link
-            # prefixed with !, so use the ordinary link renderer for its label.
-            attrs = dict(node.attrs)
-            attrs["href"] = attrs.pop("src")
-            result.append(Node("html_inline", "!"))
-            node = Node("link", children=node.children, tag="a", attrs=tuple(attrs.items()))
-        if node.kind == "mention":
-            prefix = {"user": "@", "role": "@&", "channel": "#"}[dict(node.attrs)["kind"]]
-            node = Node("html_inline", f"<{prefix}{node.content}>") if discord else literal(plain(node))
-        elif node.kind == "command":
-            attrs = dict(node.attrs)
-            node = (
-                Node("html_inline", f"</{node.content}:{attrs['id']}>")
-                if discord
-                else Node("code_inline", plain(node), tag="code", markup="`")
-            )
-        elif node.kind == "discord_markup":
-            node = Node("html_inline", node.content) if discord else literal(node.content)
-        elif node.kind == "emoji":
-            attrs = dict(node.attrs)
-            node = (
-                Node("html_inline", f"<{attrs['animated']}:{node.content}:{attrs['id']}>")
-                if discord
-                else literal(plain(node))
-            )
-        elif node.kind == "timestamp":
-            attrs = dict(node.attrs)
-            node = Node("html_inline", f"<t:{attrs['unix']}:{attrs['style']}>") if discord else literal(node.content)
-        elif (
-            discord
-            and node.kind == "link"
-            and _BARE_URL.fullmatch("".join(map(plain, node.children)))
-            and _BARE_URL.fullmatch(destination := dict(node.attrs)["href"])
-        ):
-            # Discord prints [url](url) literally, but links a bare URL by itself.
-            node = _discord_url(destination)
-        else:
-            content = node.content.replace("\0", "\ufffd")
-            if discord and node.kind == "text":
-                content = content.replace("@", "@\u200b").replace("<#", "<\u200b#")
-            children = _destination_nodes(node.children, discord, escape) if node.children else ()
-            if content != node.content or children != node.children:
-                node = replace(node, content=content, children=children)
-        if escape is not None and node.kind == "text":
-            escaped = escape(node.content)
-            # A custom escaper bypasses mdformat's literal renderer. Adjacent
-            # text nodes can form a link even when neither is a link by itself.
-            escaped = re.sub(r"\\.|[\[\]]", lambda m: m[0] if m[0].startswith("\\") else "\\" + m[0], escaped)
-            if escaped != node.content:
-                node = replace(node, content=escaped)
-        result.append(node)
-    return tuple(result)
-
-
-def tokens(nodes: Sequence[Node]) -> list[Token]:
-    result: list[Token] = []
-    for node in nodes:
-        if node.kind == "sequence":
-            result.extend(tokens(node.children))
-            continue
-        container = node.kind in {
-            "strong",
-            "em",
-            "u",
-            "subtext",
-            "spoiler",
-            "s",
-            "link",
-            "paragraph",
-            "heading",
-            "blockquote",
-            "bullet_list",
-            "ordered_list",
-            "list_item",
-            "table",
-            "thead",
-            "tbody",
-            "tr",
-            "th",
-            "td",
-        }
-        token = Token(node.kind + ("_open" if container else ""), node.tag, 1 if container else 0)
-        token.content = node.content
-        token.attrs = dict(node.attrs)
-        token.markup = node.markup
-        token.info = node.info
-        token.block = node.block
-        token.hidden = node.hidden
-        if "start" in token.attrs:
-            # mdformat counts from an ordered list's first number.
-            token.attrs["start"] = int(token.attrs["start"])
-        if node.kind in {"inline", "image"}:
-            token.children = tokens(node.children)
-        result.append(token)
-        if container:
-            result.extend(tokens(node.children))
-            result.append(Token(node.kind + "_close", node.tag, -1))
-    return result
-
-
 def markdown(nodes: Sequence[Node], *, discord: bool = False, escape: Callable[[str], str] | None = None) -> str:
+    """Serialize nodes as Discord Markdown, or without what only Discord understands.
+
+    ``escape`` replaces the escaping of literal text.
+    """
     # The callback can be stateful or own a mounted view. Cache its output,
     # never the callable or its owner.
-    return _markdown(_destination_nodes(nodes, discord, escape), escape is not None)
+    if escape is None:
+        return _cached_markdown(tuple(nodes), discord)
+    return _Writer(discord, escape).join(nodes)
 
 
 @lru_cache(maxsize=2048)
-def _markdown(nodes: tuple[Node, ...], escaped: bool) -> str:
-    """Serialize a composed tree without interpreting literal nodes as markup."""
+def _cached_markdown(nodes: tuple[Node, ...], discord: bool) -> str:
+    return _Writer(discord).join(nodes)
 
-    def flatten(items: Sequence[Node]) -> list[Node]:
-        return [child for item in items for child in (flatten(item.children) if item.kind == "sequence" else [item])]
 
-    stream: list[Token] = []
-    pending: list[Node] = []
-
-    def flush() -> None:
-        if pending:
-            inline = Token("inline", "", 0)
-            inline.children = tokens(pending)
-            stream.extend([Token("paragraph_open", "p", 1), inline, Token("paragraph_close", "p", -1)])
-            pending.clear()
-
-    for node in flatten(nodes):
-        if node.block:
-            flush()
-            stream.extend(tokens((node,)))
+def _flatten(nodes: Sequence[Node]) -> Iterator[Node]:
+    for node in nodes:
+        if node.kind == "sequence":
+            yield from _flatten(node.children)
         else:
-            pending.append(node)
-    flush()
-    # mdformat rewrites leading spaces and trailing newlines even in html_inline
-    # tokens. Restore Discord markup after serialization so copied messages survive
-    # unchanged, including when nested inside authored formatting.
-    prefix = "squidRawSlot"
-    while prefix in repr(nodes):
-        prefix += "X"
-    raw: dict[str, str] = {}
-    subtext_line, subtext_end = prefix + "SubtextLine", prefix + "SubtextEnd"
+            yield node
 
-    def protect_raw(items: Sequence[Token]) -> None:
-        for token in items:
-            if token.type == "html_inline":
-                marker = f"{prefix}{len(raw)}End"
-                raw[marker] = token.content
-                token.content = marker
-            if token.type == "link_open" and isinstance(title := token.attrs.get("title"), str):
-                # mdformat escapes the quotes in titles, but Markdown also
-                # consumes backslash escapes and character references.
-                token.attrs["title"] = title.replace("\\", "\\\\").replace("&", "&amp;")
-            if token.children:
-                protect_raw(token.children)
 
-    def render_children(node: RenderTreeNode, context: RenderContext) -> str:
-        return "".join(child.render(context) for child in node.children)
+@dataclass(frozen=True, slots=True)
+class _Writer:
+    discord: bool
+    escape: Callable[[str], str] | None = None
 
-    def render_style(node: RenderTreeNode, context: RenderContext) -> str:
-        content = render_children(node, context)
-        body = content.strip()
+    def join(self, nodes: Sequence[Node], *, line_start: bool = True) -> str:
+        """Write sibling nodes, putting blocks and Discord subtext on lines of their own."""
+        written = ""
+        broken = False
+        for node in _flatten(nodes):
+            # A code fence can sit within a line.
+            own_line = (node.block and node.kind != "fence") or (node.kind == "subtext" and self.discord)
+            at_start = written.endswith("\n") if written else line_start
+            if own_line and written and not at_start:
+                written = written.rstrip(" \t") + "\n"
+                at_start = True
+            content = self.write(node, line_start=at_start or broken)
+            if not content:
+                continue
+            if broken and not content.startswith("\n"):
+                content = "\n" + content.lstrip(" \t")
+            # A subtext marker covers its whole line, so what follows needs a new one.
+            broken = node.kind == "subtext" and self.discord
+            written += content
+        return written
+
+    def write(self, node: Node, *, line_start: bool) -> str:
+        attrs = dict(node.attrs)
+        match node.kind:
+            case "text":
+                return self._literal(node.content, line_start=line_start)
+            case "source" | "linebreak" | "softbreak":
+                return node.content
+            case "hardbreak":
+                return "\n"
+            case "escape":
+                return node.markup
+            case "strong" | "em" | "u" | "s" | "spoiler":
+                return self._style(node, line_start=line_start)
+            case "subtext":
+                content = self.join(node.children, line_start=line_start)
+                if not self.discord:
+                    return content
+                mark = node.markup or "-# "
+                return "\n".join(mark + line if line.strip() else line for line in content.split("\n"))
+            case "colored":
+                if self.discord:
+                    msg = "Discord can only show colored text inside a code block"
+                    raise ValueError(msg)
+                return self.join(node.children, line_start=line_start)
+            case "code_inline":
+                ticks = node.markup
+                if ticks and ticks not in re.findall("`+", node.content):
+                    return f"{ticks}{node.content}{ticks}"
+                longest = max(map(len, re.findall("`+", node.content)), default=0)
+                pad = " " if longest else ""
+                ticks = "`" * (longest + 1)
+                return f"{ticks}{pad}{node.content}{pad}{ticks}"
+            case "fence":
+                content = node.content.replace("```", "``\u200b`")
+                return f"{node.markup}{content}{attrs['close']}"
+            case "link":
+                return self._link(node)
+            case "mention":
+                if not self.discord:
+                    return self._literal(plain(node), line_start=line_start)
+                prefix = {"user": "@", "role": "@&", "channel": "#"}[attrs["kind"]]
+                return node.info or f"<{prefix}{node.content}>"
+            case "command":
+                return f"</{node.content}:{attrs['id']}>" if self.discord else f"`{plain(node)}`"
+            case "emoji":
+                if not self.discord:
+                    return self._literal(plain(node), line_start=line_start)
+                return f"<{attrs['animated']}:{node.content}:{attrs['id']}>"
+            case "timestamp":
+                if not self.discord:
+                    return self._literal(node.content, line_start=line_start)
+                return node.info or f"<t:{attrs['unix']}:{attrs['style']}>"
+            case "discord_markup":
+                return node.content if self.discord else self._literal(node.content, line_start=line_start)
+            case _:
+                # Blocks are their prefix followed by their content.
+                return node.markup + self.join(node.children, line_start=True)
+
+    def _style(self, node: Node, *, line_start: bool) -> str:
+        content = self.join(node.children, line_start=line_start)
+        mark = node.markup
+        if not self.discord:
+            if node.kind == "spoiler":
+                return content
+            # Only Discord has underline. Emphasis keeps it visible, even inside bold.
+            if node.kind == "u":
+                mark = "*"
+        body = content if node.info == "written" else content.strip()
         if not body:
             return content
         # A captured value can put whitespace next to a delimiter, which
         # turns emphasis markers into visible punctuation.
         left, _, right = content.partition(body)
-        mark = "~~" if node.type == "s" else node.markup
         return f"{left}{mark}{body}{mark}{right}"
 
-    def render_subtext(node: RenderTreeNode, context: RenderContext) -> str:
-        lines = render_children(node, context).split("\n")
-        return "\n".join(subtext_line + line if line.strip() else line for line in lines) + subtext_end
+    def _link(self, node: Node) -> str:
+        attrs = dict(node.attrs)
+        href = attrs["href"]
+        if node.markup == "<":
+            return f"<{href}>"
+        label = "".join(map(plain, node.children))
+        if self.discord and _BARE_URL.fullmatch(label) and _BARE_URL.fullmatch(href):
+            # Discord prints [url](url) literally, but links a bare URL by itself.
+            return href.translate(_URL_ENCODING)
+        if re.search(r"[\s<>]", href) or href.count("(") != href.count(")"):
+            href = re.sub(r"[\s<>()]", lambda match: f"%{ord(match[0]):02X}", href)
+        title = "" if (text := attrs.get("title")) is None else ' "{}"'.format(text.replace('"', "'"))
+        return f"[{self.join(node.children, line_start=False)}]({href}{title})"
 
-    def render_literal(node: RenderTreeNode, context: RenderContext) -> str:
-        return node.content
+    def _literal(self, content: str, *, line_start: bool) -> str:
+        if not self.discord:
+            return self._escaped(content, line_start=line_start)
+        written: list[str] = []
+        end = 0
+        for url in _BARE_URL.finditer(content):
+            # Punctuation after a URL belongs to the sentence.
+            address = url[0].rstrip(".,:;\"')]")
+            written.append(self._inert(content[end : url.start()], line_start=line_start and end == 0))
+            written.append(address.translate(_URL_ENCODING))
+            end = url.start() + len(address)
+        written.append(self._inert(content[end:], line_start=line_start and end == 0))
+        return "".join(written)
 
-    protect_raw(stream)
-    # Our parser enables strikethrough and tables. The full GFM plugin
-    # treats an ordinary link labelled [x] as a task-list checkbox.
-    renderers: dict[str, Callable[[RenderTreeNode, RenderContext], str]] = {
-        **dict.fromkeys(("em", "strong", "u", "s", "spoiler"), render_style),
-        "subtext": render_subtext,
-    }
-    if escaped:
-        renderers.update(text=render_literal, paragraph=render_children)
-    plugin = SimpleNamespace(
-        RENDERERS=renderers, POSTPROCESSORS={"text": PARSER_EXTENSIONS["gfm"].POSTPROCESSORS["text"]}
-    )
-    plugins = [plugin, PARSER_EXTENSIONS["tables"]]
-    rendered = MDRenderer().render(stream, {"parser_extension": plugins}, {}, finalize=False)
-    if subtext_end in rendered:
-        # Discord subtext marks a whole line, so give subtext lines of their own.
-        rendered = re.sub(f"[ \t]*(\n?){subtext_line}", lambda m: "\n-# " if m.start() or m[1] else "-# ", rendered)
-        rendered = re.sub(f"{subtext_end}[ \t]*+(?!\n|$)", "\n", rendered)
-        rendered = re.sub(f"{subtext_end}[ \t]*", "", rendered)
-    if raw:
-        return re.sub("|".join(map(re.escape, raw)), lambda match: raw[match[0]], rendered)
-    return rendered
+    def _inert(self, content: str, *, line_start: bool) -> str:
+        """Escape literal text for Discord, where it must not mention anyone either."""
+        content = content.replace("@", "@\u200b").replace("<#", "<\u200b#")
+        return self._escaped(content, line_start=line_start)
+
+    def _escaped(self, content: str, *, line_start: bool) -> str:
+        if not content:
+            return ""
+        if self.escape is None:
+            return escape_literal(content, line_start=line_start)
+        # Adjacent text nodes can form a link even when neither is a link by itself.
+        return re.sub(r"\\.|[\[\]]", lambda m: m[0] if m[0].startswith("\\") else "\\" + m[0], self.escape(content))
 
 
 def formatted(node: Node) -> bool:

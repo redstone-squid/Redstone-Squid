@@ -17,7 +17,7 @@ from string.templatelib import Template
 from types import MappingProxyType
 from typing import Literal, LiteralString, Protocol, Self, override, runtime_checkable
 
-from squid_i18n import runtime, tree
+from squid_i18n import parsing, runtime, tree
 from squid_i18n.compiler import Declaration, compile_template
 from squid_i18n.errors import DeclarationError
 from squid_i18n.expressions import DEVELOPER_OPTIONS, DateTimeExpression, NumberExpression, capture_number
@@ -384,7 +384,7 @@ class Text:
                     nodes.extend(runtime.render_message(part, localization).nodes)
                 case _Markdown():
                     nodes.extend(
-                        tree.parse(
+                        parsing.parse(
                             [
                                 item
                                 if isinstance(item, str)
@@ -594,8 +594,7 @@ def md(value: str | Template, /, **values: object) -> Text:
     return Text._from_parts((_Markdown(tuple(parts)),))
 
 
-# A spoiler has no HTML element; targets that cannot hide it refuse it.
-_STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "s": "s", "spoiler": "", "subtext": "small"}
+_STYLE_TAGS = {"strong": "strong", "em": "em", "u": "u", "s": "s", "spoiler": "span", "subtext": "small"}
 # Subtext has no inline delimiter; Markdown output marks its lines instead.
 _STYLE_MARKUP = {"strong": "**", "em": "*", "u": "__", "s": "~~", "spoiler": "||", "subtext": ""}
 
@@ -627,7 +626,7 @@ def discord_text(value: _Document | _SceneText, *, escape: Callable[[str], str] 
         return tree.markdown(value.nodes, discord=True, escape=escape)
     if value.markup is Markup.DISCORD_MARKDOWN:
         return value.content
-    nodes = (tree.literal(value.content),) if value.markup is Markup.PLAIN else tree.parse([value.content])
+    nodes = (tree.literal(value.content),) if value.markup is Markup.PLAIN else parsing.parse([value.content])
     return tree.markdown(nodes, discord=True, escape=escape)
 
 

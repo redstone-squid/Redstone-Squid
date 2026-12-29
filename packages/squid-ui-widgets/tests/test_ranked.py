@@ -44,7 +44,7 @@ def test_a_mounted_ranking_hands_every_row_to_a_controlled_pager() -> None:
     harness = wt.driving(_leaderboard().build_component())
 
     pager = engine.find(harness.nodes, List)
-    assert _listing(harness.nodes) == ["1\\. **Ada** — 30", "2\\. **Grace** — 20", "3\\. **Edsger** — 10"]
+    assert _listing(harness.nodes) == ["1. **Ada** — 30", "2. **Grace** — 20", "3. **Edsger** — 10"]
     assert pager.page_size == 2
     assert pager.markers is False
     assert isinstance(pager.page, Controlled) and pager.page.value == 0
@@ -67,9 +67,9 @@ def test_a_routed_ranking_plans_its_page_and_numbers_rows_globally() -> None:
     first = wt.routed(_leaderboard(), target=ROUTED_TARGET)
     second = wt.routed(_leaderboard(), widgets.RankedListState(1), target=ROUTED_TARGET)
 
-    assert "1\\. **Ada** — 30\n2\\. **Grace** — 20" in first.texts()
+    assert "1. **Ada** — 30\n2. **Grace** — 20" in first.texts()
     assert any("Page 1 of 2" in text for text in first.texts())
-    assert "3\\. **Edsger** — 10" in second.texts()
+    assert "3. **Edsger** — 10" in second.texts()
     assert any("Page 2 of 2" in text for text in second.texts())
     assert [route.state for route in first.routes] == [widgets.RankedListState(0), widgets.RankedListState(1)]
 
@@ -100,7 +100,7 @@ def test_a_label_and_value_may_be_read_off_an_arbitrary_entry() -> None:
         ).build_component()
     )
 
-    assert _listing(harness.nodes) == ["1\\. **Ada** — 30", "2\\. **Grace** — 20"]
+    assert _listing(harness.nodes) == ["1. **Ada** — 30", "2. **Grace** — 20"]
 
 
 def test_top_n_caps_the_listing_and_explicit_entries_keep_their_keys() -> None:
@@ -117,7 +117,7 @@ def test_top_n_caps_the_listing_and_explicit_entries_keep_their_keys() -> None:
     )
 
     assert [item.key for item in engine.find(harness.nodes, List).items] == ["ada", "grace"]
-    assert _listing(harness.nodes) == ["1\\. **Ada** — 30", "2\\. **Grace** — 20"]
+    assert _listing(harness.nodes) == ["1. **Ada** — 30", "2. **Grace** — 20"]
 
 
 @pytest.mark.parametrize("kwargs", [{"top_n": 0}, {"page_size": 0}])
