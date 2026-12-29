@@ -111,7 +111,14 @@ class LibraryScreen(Screen[None, Any, RedstoneSquid]):
                 raise ValidationError(tr(t"library-invalid = Enter a collection link or ID.")) from exc
             detail = await app.collections.get(identifier, include_private=True)
             screen._open(_CollectionView(site, partial(app.collections.get, identifier, include_private=True), detail))
+        else:
+            screen.opened_from = LibraryScreen.open_index.bind()
         return screen
+
+    @router.route("/library")
+    @classmethod
+    async def open_index(cls, request: AppRequest) -> Self:
+        return await cls.open(request)
 
     def _open(self, view: _CollectionView) -> None:
         self.opened = view

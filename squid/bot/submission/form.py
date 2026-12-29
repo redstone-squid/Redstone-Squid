@@ -33,6 +33,7 @@ from squid.core.versions.domain import MinecraftVersion
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord import Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 router = AppRoutes()
 
@@ -77,6 +78,10 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
                 on_submit=self._create,
             ),
         )
+
+    @override
+    def resume_at(self) -> RouteRef | None:
+        return None if self.created else self.opened_from
 
     async def _create(self, event: ui.SubmitEvent[AppRequest]) -> None:
         request = event.context

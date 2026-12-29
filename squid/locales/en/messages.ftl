@@ -6023,6 +6023,8 @@ ui-chrome-range-footer = { $first }–{ $last }
 
 ui-chrome-redo = Redo
 
+ui-chrome-screen-closed = This screen has closed.
+
 ui-chrome-slot-capacity = { $count }/{ $capacity }
 
 ui-chrome-slot-count = { $count }

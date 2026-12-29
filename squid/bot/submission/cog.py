@@ -460,6 +460,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         __name__,
         SaveBuildScreen.open,
         open_saved_search,
+        LibraryScreen.open_index,
         similar_builds,
         HistoryScreen.open,
         BuildRecordsScreen.open,

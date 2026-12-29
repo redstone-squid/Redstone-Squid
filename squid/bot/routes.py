@@ -1,6 +1,7 @@
 """Endpoint declarations and delivery policy for Discord extensions."""
 
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any, cast
 
 from squid.bot.actors import user_install_only
@@ -10,6 +11,7 @@ from squid.core.observability import TraceSurface, correlation_scope, trace_span
 from squid_i18n import TextLike
 from squid_ui import Conditional
 from squid_ui.content.text import localization_scope
+from squid_ui.errors import LayoutInvariantError
 from squid_ui.ext.discord import Audience, Request, Response, ResponseSpec, Screen, ScreenNode, endpoint_response_spec
 from squid_ui.ext.discord.acknowledgement import watch_acknowledgement
 from squid_ui.routing import Proceed, RouteMatch, Router
@@ -73,6 +75,8 @@ async def deliver(request: AppRequest, match: AppMatch, proceed: Proceed) -> Any
             except ScreenUnavailable as error:
                 result = Response[Any](text_node(error.message))
             if isinstance(result, Screen):
+                with suppress(LayoutInvariantError):  # The address is too long for a button.
+                    result.opened_from = match.endpoint.bind(**match.arguments)
                 return await request.respond(result)
             if isinstance(result, Response):
                 audience = cast(Audience, request.audience or policy.audience)

@@ -25,7 +25,7 @@ from squid_ui.ext.discord.response import Abandoned, Presented, Rejected, Respon
 from squid_ui.ext.discord.session_specs import SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.interactions import ActionEvent as PortableActionEvent
-from squid_ui.routing import Endpoint
+from squid_ui.routing import Endpoint, RouteRef
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.tasks import anyio, task_is_within
 
@@ -103,6 +103,8 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
     policy: ClassVar[ResponseSpec] = ResponseSpec(audience="personal", access=invoker_only)
     __response_spec__: ClassVar[ResponseSpec]
     session_key: Hashable | None = None
+    opened_from: RouteRef | None = None
+    """The address that opened this screen, set by the application's route delivery."""
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
@@ -178,8 +180,18 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
 
     @property
     def expired(self) -> bool:
-        """Whether this screen timed out, including during its final render."""
-        return self.close_reason is CloseReason.TIMEOUT
+        """Whether this screen timed out or the bot stopped, including during its final render."""
+        reason = self.close_reason
+        return reason is not None and reason.expired
+
+    def resume_at(self) -> RouteRef | None:
+        """Where the Continue button on this screen goes once it has expired.
+
+        By default, the address the screen was opened from, if any. Override it to follow the
+        reader to another tab or item, or return None to leave the button out, such as when the
+        screen has finished its work or offers its own way back.
+        """
+        return self.opened_from
 
     async def wait(self) -> Completed[ResultT] | Cancelled:
         """Observe closure without cancelling it when this waiter is cancelled."""
@@ -239,6 +251,7 @@ class Screen[ResultT = None, OwnerT = Any, ClientT: discord.Client = discord.Cli
             raise RuntimeError(msg)
         state.root = root
         root.on_finish(self._screen_root_finished)
+        root.resume_at = self.resume_at
         if type(self).answer_outsider is not Screen.answer_outsider:
             root.answer_outsider = self._screen_answer_outsider
         if state.parent is not None:

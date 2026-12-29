@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any, Literal, Self, override
+from typing import Any, Literal, Self, cast, override
 
 import anyio
 import discord
@@ -44,6 +44,7 @@ from squid_i18n import md_tr, timestamp_text
 from squid_ui.ext.discord import ActionEvent, PressEvent, Request, ResponseSpec, Screen, SessionSpec, SubmitEvent
 from squid_ui.ext.discord.modal import EntityField
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 router = AppRoutes()
 
@@ -168,6 +169,10 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
             except ValueError as error:
                 raise ScreenUnavailable(tr(t"navigation-tab-unavailable = That account tab is unavailable.")) from error
         return screen
+
+    @override
+    def resume_at(self) -> RouteRef:
+        return AccountWorkspace.open.bind(tab=cast(AccountTab, self._tabs.machine_state.selected))
 
     def focus_targets(self) -> frozenset[AccountTab]:
         tabs: set[AccountTab] = {"profile", "accounts", "builds"}

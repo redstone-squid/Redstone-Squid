@@ -6,6 +6,7 @@ action: submitting a draft, or reviewing and saving changes to a saved build.
 """
 
 from functools import partial
+from typing import override
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
@@ -21,6 +22,7 @@ from squid.bot.submission.ui.sections import (
 from squid.core.i18n import tr
 from squid_i18n import Text, md_tr
 from squid_ui.ext.discord import PressEvent, Request, Screen, ScreenResultEvent
+from squid_ui.routing import RouteRef
 
 
 class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
@@ -34,6 +36,11 @@ class BuildEditorScreen[ResultT, WorkspaceT: AnswerWorkspace](Screen[ResultT]):
     def __init__(self, workspace: WorkspaceT) -> None:
         self.workspace = workspace
         self.additions = EditorAdditions(workspace)
+
+    @override
+    def resume_at(self) -> RouteRef | None:
+        """Editors explain what happened to the answers and offer their own way back."""
+        return None
 
     @property
     def addition_target(self) -> ui.TextLike:

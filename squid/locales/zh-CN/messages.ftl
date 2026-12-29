@@ -2474,6 +2474,7 @@ ui-chrome-approved-count = 已批准：{ $count }/{ $total }
 ui-chrome-approximate-total-footer = 第 { $first }–{ $last } 项，共约 { $total } 项
 ui-chrome-changed-elsewhere = 此内容已被他人更改，请重试。
 ui-chrome-continue = 继续
+ui-chrome-screen-closed = 此界面已关闭。
 ui-chrome-end-of-entries = 此方向没有更多条目了。
 ui-chrome-entry-removed = 找不到该条目。
 ui-chrome-full = 已满

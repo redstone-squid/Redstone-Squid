@@ -146,7 +146,9 @@ replacement, runtime shutdown, and service failure. The first accepted reason st
 fixed even if another caller closes the root or cleanup fails. Cleanup errors remain
 observable through `root.wait()`.
 
-Use `screen.expired` to render a timeout-specific message. The screen's `outcome` is
+Use `screen.expired` to render a message for a timeout or shutdown. Controls that go to a route
+stay usable then. Return a `RouteRef` from `screen.resume_at()`, or set `screen.opened_from`, to
+end the closed message with a Continue button. The screen's `outcome` is
 separate: saving can produce `Completed(value)` and cancelling can produce
 `Cancelled(USER)`, while both close the message with `CloseReason.CLOSED`.
 

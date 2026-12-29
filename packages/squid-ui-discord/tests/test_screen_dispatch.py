@@ -13,8 +13,9 @@ from squid_ui.ext.discord import CloseReason, Everyone, MessageRoot, Owner
 from squid_ui.ext.discord.actions import ActionResponder
 from squid_ui.ext.discord.primitives import Button, Row, Text
 from squid_ui.ext.discord.target_types import ComponentsV2Target
-from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness
+from squid_ui.ext.discord.testing import delivered_to, interaction_harness, message_harness, query
 from squid_ui.interactions import ActionMiddleware, ActionProceed, ActionRequest
+from squid_ui.routing import RouteRef
 
 
 class Panel(Component[ComponentsV2Target]):
@@ -169,3 +170,15 @@ async def test_timeout_preserves_accepted_shutdown_reason() -> None:
     await root.finish(reason=CloseReason.PARENT_CLOSED)
     await root.handle_timeout()
     assert root.close_reason is CloseReason.PARENT_CLOSED
+
+
+@pytest.mark.parametrize("reason", [CloseReason.TIMEOUT, CloseReason.SHUTDOWN, CloseReason.CLOSED])
+async def test_an_expired_message_offers_the_way_back(reason: CloseReason) -> None:
+    root = MessageRoot(Panel(), access=Everyone())
+    root.resume_at = lambda: RouteRef("ui:/place", "ui>/place")
+    message = message_harness()
+    await root.send(delivered_to(message))
+    await root.finish(reason=reason)
+    view = message.edit.await_args.kwargs["view"]
+    assert query(view, 'Button[label="Complete"][disabled=true]').exists()
+    assert query(view, 'Button[custom_id="ui>/place"][disabled=false]').exists() is reason.expired

@@ -1,7 +1,7 @@
 """Private display, indexing and notification settings for the Discord reader."""
 
 from functools import partial
-from typing import Any, Literal, Self, override
+from typing import Any, Literal, Self, cast, override
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
@@ -18,6 +18,7 @@ from squid.core.i18n import localization_for, tr
 from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
 from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 # The account workspace links back here.
 lazy from squid.bot.accounts.workspace import AccountWorkspace
@@ -70,6 +71,10 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
         actor = await request.client.actors.resolve(request, refresh=True)
         show_server = actor.guild_id is not None and bool((await Grants.load(request, *SERVER_GRANTS)).held)
         return cls(request, account_id=actor.account_id, show_server=show_server, tab=tab or "display")
+
+    @override
+    def resume_at(self) -> RouteRef:
+        return PersonalSettings.open.bind(tab=cast(SettingsTab, self.tabs.machine_state.selected))
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:

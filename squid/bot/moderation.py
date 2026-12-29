@@ -40,6 +40,7 @@ from squid_ui.ext.discord import (
     ScreenResultEvent,
 )
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 router = AppRoutes()
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
@@ -275,6 +276,10 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
             self.cancel(event)
         else:
             self.cancelled = True
+
+    @override
+    def resume_at(self) -> RouteRef | None:
+        return None if self.done or self.cancelled else self.opened_from
 
     async def _merge(self, event: PressEvent[RedstoneSquid]) -> None:
         request = event.context

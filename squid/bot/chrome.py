@@ -307,6 +307,7 @@ CHROME = ui.chrome.Chrome(
     ),
     session_expiring=tr(t"bot-ui-this-session-is-about-to-expire = This session is about to expire."),
     continue_session=tr(t"bot-ui-continue-session = Continue Session"),
+    screen_closed=tr(t"ui-chrome-screen-closed = This screen has closed."),
     sent_privately=tr(t"bot-ui-sent-by-direct-message = Sent by direct message."),
     dm_unavailable=tr(
         t"bot-ui-this-reply-is-too-private-for-a = This reply is too private for a channel, and your "

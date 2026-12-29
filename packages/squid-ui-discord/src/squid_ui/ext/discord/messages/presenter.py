@@ -18,7 +18,7 @@ import anyio
 
 import discord
 from squid_reactivity.transactions import TransactionCommit
-from squid_ui.authoring.semantic import Document, Status
+from squid_ui.authoring.semantic import Document, LayoutNode, Status
 from squid_ui.content.text import Text, TextLike, discord_text
 from squid_ui.errors import LayoutInvariantError, LayoutSearchExhaustedError, UnsolvableLayoutError
 from squid_ui.ext.discord import delivery as deliver
@@ -56,6 +56,7 @@ from squid_ui.ext.discord.rendering.classic import ClassicRenderer
 from squid_ui.ext.discord.rendering.pipeline import MountedRenderer, RenderedMessage
 from squid_ui.ext.discord.rendering.v2 import V2Renderer
 from squid_ui.ext.discord.target_types import DiscordTarget
+from squid_ui.factories.controls import action, action_row
 from squid_ui.interactions import ActionBinding, PressEvent
 from squid_ui.planning.explain import Explanation, explain
 from squid_ui.planning.planner import plan as plan_document
@@ -73,6 +74,7 @@ from squid_ui.profiling import (
     TraceResult,
     TraceStatus,
 )
+from squid_ui.routing import RouteRef
 from squid_ui.runtime.loading import prepare_delivery_reads
 from squid_ui.runtime.owner import RenderCandidate
 from squid_ui.runtime.tasks import unwrap_single_error
@@ -149,6 +151,7 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self._document_tree: ComponentTree[RenderTargetT, Any] | None = None
         self._document_status: TextLike | None = None
         self._document: Document[RenderTargetT, Any] | None = None
+        self._closing: tuple[LayoutNode[Any, Any], ...] = ()
 
     def note_action_commit(self, commit: TransactionCommit) -> None:
         # Direct subscriptions already invalidate every affected render cache. A write to
@@ -208,19 +211,39 @@ class _Presenter[RenderTargetT: DiscordTarget]:
         self.publication.stage_only(candidate)
         return candidate
 
-    def stage_terminal(self, *, keep_routed: bool) -> _Candidate[RenderTargetT]:
-        """Stage the disabled view a closing root leaves behind, replacing any staged render."""
+    def stage_terminal(self, *, expired: bool) -> _Candidate[RenderTargetT]:
+        """Stage the disabled view a closing root leaves behind, replacing any staged render.
+
+        An expired root keeps its routed controls and ends with a way to continue, if it has one.
+        """
         self.publication.supersede()
-        if self.publication.status is MessageRootStatus.RENEWAL_ARMED:
+        destination = self.root.resume_at() if expired and self.root.resume_at is not None else None
+        if self.publication.status is MessageRootStatus.RENEWAL_ARMED and destination is None:
             return self.draw(self.plan_renewal(), disabled=True)
-        return self.stage(disabled=True, keep_routed=keep_routed)
+        if destination is not None:
+            self._closing, self._document_tree = self._resume_nodes(destination), None
+            try:
+                return self.stage(disabled=True, keep_routed=True)
+            except UnsolvableLayoutError, LayoutSearchExhaustedError:
+                # The screen already fills its messages, so show it without the button.
+                self._closing, self._document_tree = (), None
+        return self.stage(disabled=True, keep_routed=expired)
+
+    def _resume_nodes(self, destination: RouteRef) -> tuple[LayoutNode[Any, Any], ...]:
+        chrome = self.root.chrome
+        # Only the pressed message can be replaced. A screen spread over several opens anew instead.
+        in_place = destination.in_place_id is not None and len(self.publication.messages) <= 1
+        return (
+            Status(chrome.screen_closed),
+            action_row(action(chrome.continue_step, destination, key="__squid_resume", in_place=in_place)),
+        )
 
     def _document_for(self, tree: ComponentTree[RenderTargetT, Any]) -> Document[RenderTargetT, Any]:
         """Build the authored document once for an identical runtime tree and status."""
         status = self.root.status
         if tree is self._document_tree and status == self._document_status and self._document is not None:
             return self._document
-        nodes = tree.nodes if status is None else (*tree.nodes, Status(status))
+        nodes = (*tree.nodes, *self._closing) if status is None or self._closing else (*tree.nodes, Status(status))
         document = Document(nodes, tree.assets, tree.document_key)
         self._document_tree = tree
         self._document_status = status

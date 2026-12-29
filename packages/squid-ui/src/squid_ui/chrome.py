@@ -200,6 +200,8 @@ class Chrome:
     """Status shown while an ephemeral session waits for an explicit renewal click."""
     continue_session: TextLike = "Continue Session"
     """Framework-owned action that renews an expiring ephemeral session."""
+    screen_closed: TextLike = "This screen has closed."
+    """Status shown above Continue when a screen times out or the bot restarts."""
     changed_elsewhere: TextLike = "Someone else changed this while you were working. Try again."
     """Wording for a shared-state conflict: what the action read moved before it committed."""
     sent_privately: TextLike = "Sent by direct message."

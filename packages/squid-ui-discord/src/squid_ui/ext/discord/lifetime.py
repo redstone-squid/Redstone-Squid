@@ -39,6 +39,11 @@ class CloseReason(StrEnum):
     SHUTDOWN = "shutdown"
     FAILURE = "failure"
 
+    @property
+    def expired(self) -> bool:
+        """Whether the message went idle or the bot stopped, so its reader may want to pick it up again."""
+        return self in (CloseReason.TIMEOUT, CloseReason.SHUTDOWN)
+
 
 class DiscordUIRuntimeMissing(SquidUiError, LookupError):
     """Nothing was installed on the client this source names.

@@ -20,6 +20,7 @@ from squid.runtime import BotApplication
 from squid_i18n import Text
 from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
+from squid_ui.routing import RouteRef
 
 router = AppRoutes()
 
@@ -74,6 +75,10 @@ class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
     def __init__(self, build: Build, acting: Acting) -> None:
         self.build = build
         self.acting = acting
+
+    @override
+    def resume_at(self) -> RouteRef | None:
+        return None if self.sent else self.opened_from
 
     @router.route("/builds/{build_id}/report")
     @classmethod

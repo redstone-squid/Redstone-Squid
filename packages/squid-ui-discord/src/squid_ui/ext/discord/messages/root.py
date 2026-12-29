@@ -67,6 +67,7 @@ from squid_ui.profiling import (
     TraceResult,
     TraceStatus,
 )
+from squid_ui.routing import RouteRef
 from squid_ui.runtime.definition import Component
 from squid_ui.runtime.histories import HistoryRecorder
 from squid_ui.runtime.owner import ComponentRuntime
@@ -249,6 +250,8 @@ class MessageRoot[
         self.access = access
         self.answer_outsider: OutsiderAnswer | None = None
         """Answers a press by someone the access policy calls an outsider; a Screen sets it."""
+        self.resume_at: Callable[[], RouteRef | None] | None = None
+        """Where Continue goes when this root expires; a Screen sets it."""
         self.resolving = False
         """Whether a Screen has staged the result that will close this root."""
         self.on_error = config.on_error
@@ -734,7 +737,8 @@ class MessageRoot[
 
         Cancellation before acceptance leaves the panel unchanged. After acceptance,
         cancelling this caller only stops its wait. Use ``wait()`` to observe completion
-        later, including failures. On a timeout, controls that go to a route stay usable.
+        later, including failures. When the panel expired rather than being closed, controls that
+        go to a route stay usable and `resume_at` can add a Continue button.
 
         Inside an action transaction, use ``event.finish_on_success()`` for the current
         panel or ``event.on_success(other_panel.finish)`` for another. Immediate closure
@@ -821,7 +825,7 @@ class MessageRoot[
         self._close_reason = reason
         if not delete and disable and (self.handle is not None or interaction is not None):
             with self._shutdown_failures:
-                candidate = self._presenter.stage_terminal(keep_routed=reason is CloseReason.TIMEOUT)
+                candidate = self._presenter.stage_terminal(expired=reason.expired)
         # Session callbacks are one-shot. Keeping a bound method here would
         # retain its entire session manager through a finished root.
         callbacks, self._finishing_hooks = self._finishing_hooks, []
