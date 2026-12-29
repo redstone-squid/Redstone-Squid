@@ -27,7 +27,7 @@ from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
 from squid.bot.message_actions import MessageAction
 from squid.bot.routes import AppRequest
-from squid.bot.submission.form import BUILD_KINDS, BuildKindScreen, open_submission_form, start_variation
+from squid.bot.submission.form import BUILD_KINDS, BuildKindScreen, open_submission_form, start_split, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
     review_attachments,
@@ -501,6 +501,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         HistoryScreen.open,
         BuildRecordsScreen.open,
         review_impact,
+        start_split,
         start_variation,
         LineageScreen.open,
         BuildBrowseScreen.open_index,

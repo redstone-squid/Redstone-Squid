@@ -233,6 +233,7 @@ class DraftEditor(Protocol):
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        split_revision: int | None = None,
         draft_id: UUID | None = None,
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft: ...

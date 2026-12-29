@@ -11,13 +11,13 @@ from squid.bot.catalogue import build
 from squid.bot.catalogue.build_label import build_label, build_reference, build_subtitle
 from squid.bot.catalogue.discovery import open_build
 from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes, ScreenUnavailable
-from squid.bot.submission.form import start_variation
+from squid.bot.submission.form import start_split, start_variation
 from squid.bot.ui import truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.models import Build
 from squid.core.i18n import tr
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_EDIT
 from squid_i18n import Text
 from squid_ui.ext.discord import ResponseSpec, Screen
 
@@ -57,6 +57,8 @@ class BuildLineage(ui.Reactive):
                 tr(t"build-variation-action = Submit a variation"),
                 start_variation.bind(build_id=view.id),
             )
+            if BUILD_SUBMISSION_EDIT in self.grants:
+                yield ui.action(tr(t"build-split-action = Split into new draft"), start_split.bind(build_id=view.id))
 
 
 class LineageScreen(Screen[None, Any, RedstoneSquid]):

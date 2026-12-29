@@ -29,7 +29,7 @@ from squid.core.edits.domain import (
 )
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
 from squid.core.permissions.application import PermissionService
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_EDIT
 from squid.core.submissions.application.build_target import ApprovedSubmissionTags, preview_build
 from squid.core.submissions.application.drafts import (
     DraftRepository,
@@ -174,20 +174,27 @@ class BuildDraftEditor:
         locale: str | None,
         *,
         iteration_note: str | None = None,
+        split_revision: int | None = None,
         draft_id: UUID | None = None,
         origin: SubmissionOrigin = SubmissionOrigin.WEB,
     ) -> StoredDraft:
-        """Save an edit draft of a build, or with `iteration_note`, a new build based on it."""
+        """Start an edit, a linked variation, or an independent draft split from a published revision."""
         build = await self._load_editable(build_id)
         if build.category.value.lower() != category:
             message = "Draft category must match the source build."
             raise ValidationError(message)
-        if iteration_note is None:
+        if iteration_note is None and split_revision is None:
             return await self.drafts.create(await self._compose_edit(build, capabilities, locale, draft_id))
         if build.submission_status is not BuildStatus.APPROVED:
             raise BuildNotFoundError(build_id)
-        note = iteration_note.strip()
-        if not note or len(note) > 500:
+        if split_revision is not None:
+            await self.permissions.require(self._actor, BUILD_SUBMISSION_EDIT)
+            if iteration_note is not None:
+                raise ValidationError
+            if build.revision != split_revision:
+                raise BuildRevisionMismatchError(build_id, expected=split_revision, current=build.revision)
+        note = iteration_note.strip() if iteration_note is not None else None
+        if note is not None and (not note or len(note) > 500):
             message = "Describe what changed in 1 to 500 characters."
             raise ValidationError(message)
         source = replace(
@@ -217,7 +224,7 @@ class BuildDraftEditor:
             origin=origin,
             client_capabilities=capabilities,
             locale=locale,
-            predecessor_id=build.id,
+            predecessor_id=build.id if note else None,
             iteration_note=note,
             initial_answers=prefill.answers,
             draft_id=draft_id,

@@ -50,6 +50,7 @@ BUILD_KINDS: dict[BuildCategoryLiteral, Text] = {
 
 class VariationScreen(Screen[None, Any, RedstoneSquid]):
     build: Build
+    split: bool = False
 
     policy = ResponseSpec(audience="personal", timeout=600)
     created: bool = ui.state(False)
@@ -63,6 +64,16 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
             )
         label = build_reference(self.build)
         identifier = self.build.id
+        if self.split:
+            return (
+                ui.heading(tr(t"split-title = Split build #{identifier!s} · {label}")),
+                ui.paragraph(
+                    tr(
+                        t"split-details = Copy measurements and credit names into a separate draft. Add evidence and a completion date for the new build. Edit the original separately to remove anything that belongs only to the copy."
+                    )
+                ),
+                ui.action_row(ui.action(tr(t"split-create = Create independent draft"), self._split)),
+            )
         title = tr(t"variation-describe = Describe your changes")
         return (
             ui.heading(tr(t"variation-title = Variation of #{identifier!s} · {label}")),
@@ -92,7 +103,12 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
         return None if self.created else self.opened_from
 
     async def _create(self, event: ui.SubmitEvent[AppRequest]) -> None:
-        request = event.context
+        await self._draft(event.context, str(event.values["changes"]))
+
+    async def _split(self, event: ui.PressEvent[AppRequest]) -> None:
+        await self._draft(event.context, None)
+
+    async def _draft(self, request: AppRequest, note: str | None) -> None:
         await ensure_account(request)
         actor = await request.client.actors.resolve(request, refresh=True)
         application = request.client.application_for(actor)
@@ -106,7 +122,8 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
             category,
             manifest.capabilities_for(category),
             None,
-            iteration_note=str(event.values["changes"]),
+            iteration_note=note,
+            split_revision=self.build.revision if self.split else None,
             origin=SubmissionOrigin.DISCORD,
         )
         self.created = True
@@ -116,6 +133,11 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
 @router.route("/builds/{build_id}/variation")
 async def start_variation(request: AppRequest, build_id: int) -> VariationScreen:
     return VariationScreen(await request.client.current_application().build_queries.get_public(build_id))
+
+
+@router.route("/builds/{build_id}/split")
+async def start_split(request: AppRequest, build_id: int) -> VariationScreen:
+    return VariationScreen(await request.client.current_application().build_queries.get_public(build_id), split=True)
 
 
 class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
