@@ -34,7 +34,6 @@ from squid.core.permissions.domain.models import GuildListFilters
 from squid.core.permissions.models import PermissionRole
 from squid_i18n import mention
 from squid_ui.ext.discord import ResponseSpec, Screen, SessionSpec
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 type ActorProvider = Callable[[], Awaitable[Actor]]
 
@@ -80,16 +79,19 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
         )
         self.roles = RolesTab(self)
         self.audit = AuditTab(self)
-        tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = []
-        if PERM_SUBJECT_INSPECT in grants or self.may_grant or self.may_manage_roles:
-            tabs.append(widgets.Tab("subject", tr(t"access-subject = Member or role access"), self.subject))
-        if self.may_manage_roles:
-            tabs.append(widgets.Tab("roles", tr(t"access-roles-tab = Bot roles"), self.roles))
-        if PERM_AUDIT_VIEW in grants:
-            tabs.append(widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit))
-        if PERM_NODE_VIEW in grants and PERM_SUBJECT_INSPECT not in grants:
-            tabs.append(widgets.Tab("reference", tr(t"access-permission-list = Find a bot action"), ReferenceTab(self)))
-        self.tabs = widgets.Tabs(tabs, key="access-tabs", on_change=self._tab_changed)
+        self.tabs = widgets.Tabs(
+            (
+                (PERM_SUBJECT_INSPECT in grants or self.may_grant or self.may_manage_roles)
+                and widgets.Tab("subject", tr(t"access-subject = Member or role access"), self.subject),
+                self.may_manage_roles and widgets.Tab("roles", tr(t"access-roles-tab = Bot roles"), self.roles),
+                PERM_AUDIT_VIEW in grants and widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit),
+                PERM_NODE_VIEW in grants
+                and PERM_SUBJECT_INSPECT not in grants
+                and widgets.Tab("reference", tr(t"access-permission-list = Find a bot action"), ReferenceTab(self)),
+            ),
+            key="access-tabs",
+            on_change=self._tab_changed,
+        )
 
     @property
     def may_grant(self) -> bool:

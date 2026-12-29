@@ -11,7 +11,7 @@ import squid_ui_widgets as widgets
 from squid.bot.access.shared import DENIED, ROLE_GRANTS, AssignmentForm, scope_field, scope_guild, without_fields
 from squid.bot.app import RedstoneSquid
 from squid.bot.lookup import pick
-from squid.bot.routes import AppNode, AppRequest
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
 from squid.bot.utils.accounts import get_or_create_discord_account_id
 from squid.bot.utils.permissions import Grants, requires_grant
@@ -373,12 +373,13 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         return self._roles.grants
 
     @override
-    def render(self) -> tuple[AppNode, ...]:
+    def render(self) -> AppContent:
         data = self._roles.data.latest_value
         role = data.role(self._role_id)
         if role is None:
             return ()
-        nodes: list[AppNode] = [
+        names = self._names()
+        return (
             ui.entity_picker(
                 entity_type=ui.entity.EntityType.MENTIONABLE
                 if self._roles.access.guild_id is not None
@@ -387,19 +388,15 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
                 selection=self._recipients,
                 on_change=self._select,
                 placeholder=tr(t"access-recipients = Select members and Discord roles"),
-            )
-        ]
-        if self._recipients:
-            names = self._names()
-            nodes.append(ui.note(Text.join(", ", names)))
-            nodes.append(
-                ui.form_trigger(
-                    tr(t"access-apply-role = Apply role assignment"),
-                    self._form(role, names),
-                    on_submit=partial(self._apply, role, data.revision, self._recipients),
-                )
-            )
-        return tuple(nodes)
+            ),
+            bool(names) and ui.note(Text.join(", ", names)),
+            bool(names)
+            and ui.form_trigger(
+                tr(t"access-apply-role = Apply role assignment"),
+                self._form(role, names),
+                on_submit=partial(self._apply, role, data.revision, self._recipients),
+            ),
+        )
 
     async def _select(self, event: ui.EntityEvent) -> None:
         self._recipients = tuple(event.selected)

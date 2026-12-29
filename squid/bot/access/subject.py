@@ -384,12 +384,11 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             revision=revision,
         )
 
-    def _subject_forms(self, current: int) -> tuple[AppNode, ...]:
+    def _subject_forms(self, current: int) -> AppContent:
         may_grant, may_manage_roles = self._access.may_grant, self._access.may_manage_roles
-        if not (may_grant or may_manage_roles):
-            return ()
-        nodes: list[AppNode] = [
-            ui.actions(
+        return (
+            (may_grant or may_manage_roles)
+            and ui.actions(
                 may_grant
                 and ui.action(
                     tr(t"access-choose-permission = Change one action"),
@@ -405,32 +404,33 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 ),
                 overflow="menu",
             ),
-        ]
-        if may_grant and self._selected_pattern is not None:
-            pattern, revision = self._selected_pattern
-            nodes.extend(
-                (
-                    ui.note(CATALOGUE[pattern].description if pattern in CATALOGUE else pattern),
-                    ui.form_trigger(
-                        tr(t"access-view-change-direct-rule = Set or remove this permission"),
-                        without_fields(_RuleForm().spec(), "pattern"),
-                        on_submit=partial(self._change_rule, target=self._access_target(revision), pattern=pattern),
-                    ),
-                )
-            )
-        if may_manage_roles and self._selected_role is not None:
-            role, revision = self._selected_role
-            nodes.extend(
-                (
-                    ui.note(role.name),
-                    ui.form_trigger(
-                        tr(t"access-view-change-role-assignment = Assign or remove this role"),
-                        AssignmentForm().spec(),
-                        on_submit=partial(self._change_assignment, target=self._access_target(revision), role=role),
-                    ),
-                )
-            )
-        return tuple(nodes)
+            *(self._rule_form(*self._selected_pattern) if may_grant and self._selected_pattern is not None else ()),
+            *(
+                self._assignment_form(*self._selected_role)
+                if may_manage_roles and self._selected_role is not None
+                else ()
+            ),
+        )
+
+    def _rule_form(self, pattern: str, revision: int) -> AppContent:
+        return (
+            ui.note(CATALOGUE[pattern].description if pattern in CATALOGUE else pattern),
+            ui.form_trigger(
+                tr(t"access-view-change-direct-rule = Set or remove this permission"),
+                without_fields(_RuleForm().spec(), "pattern"),
+                on_submit=partial(self._change_rule, target=self._access_target(revision), pattern=pattern),
+            ),
+        )
+
+    def _assignment_form(self, role: PermissionRole, revision: int) -> AppContent:
+        return (
+            ui.note(role.name),
+            ui.form_trigger(
+                tr(t"access-view-change-role-assignment = Assign or remove this role"),
+                AssignmentForm().spec(),
+                on_submit=partial(self._change_assignment, target=self._access_target(revision), role=role),
+            ),
+        )
 
     async def _choose_permission(self, event: PressEvent[RedstoneSquid]) -> None:
         revision = self._chosen.report.latest_value.revision

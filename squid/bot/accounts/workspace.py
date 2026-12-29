@@ -296,22 +296,6 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
         can_refresh = ACCOUNT_IDENTITY_REFRESH in self.grants and any(
             identity.provider is IdentityProvider.JAVA for identity in linked.editor.account.identities
         )
-        controls: list[ui.semantic.Action[Request] | ui.semantic.FormTrigger[Request]] = [self._link_control()]
-        if can_refresh:
-            controls.append(
-                ui.action(
-                    tr(t"account-workspace-refresh-minecraft = Refresh Minecraft"),
-                    self._refresh_identity,
-                )
-            )
-        if ACCOUNT_IDENTITY_REFRESH_ANY in self.grants:
-            controls.append(
-                ui.form_trigger(
-                    tr(t"account-refresh-member-action = Refresh member"),
-                    _RefreshMemberForm().spec(),
-                    on_submit=self._refresh_member_identity,
-                )
-            )
         return [
             linked,
             ui.section(
@@ -327,7 +311,21 @@ class AccountWorkspace(Screen[None, Any, RedstoneSquid]):
                 ),
                 title=ui.heading(tr(t"account-link-heading = Connect Minecraft")),
             ),
-            ui.actions(*controls, overflow=ui.semantic.ControlOverflow.WRAP),
+            ui.actions(
+                self._link_control(),
+                can_refresh
+                and ui.action(
+                    tr(t"account-workspace-refresh-minecraft = Refresh Minecraft"),
+                    self._refresh_identity,
+                ),
+                ACCOUNT_IDENTITY_REFRESH_ANY in self.grants
+                and ui.form_trigger(
+                    tr(t"account-refresh-member-action = Refresh member"),
+                    _RefreshMemberForm().spec(),
+                    on_submit=self._refresh_member_identity,
+                ),
+                overflow=ui.semantic.ControlOverflow.WRAP,
+            ),
             *self._merge_nodes(),
         ]
 

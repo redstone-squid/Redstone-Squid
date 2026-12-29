@@ -65,12 +65,11 @@ def links_field(links: tuple[ProfileLink, ...]) -> ui.semantic.Field:
 
 def own_profile_fields(profile: AccountProfile) -> list[ui.semantic.Field]:
     """Render pronouns and links; the account panel renders identity visibility separately."""
-    fields: list[ui.semantic.Field] = []
-    if profile.pronouns:
-        fields.append(ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
-    if profile.links:
-        fields.append(links_field(profile.links))
-    return fields
+    fields = (
+        profile.pronouns and ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns),
+        bool(profile.links) and links_field(profile.links),
+    )
+    return [field for field in fields if field]
 
 
 def own_profile_avatar(profile: AccountProfile, identities: tuple[AccountIdentity, ...]) -> tuple[str, ...]:
@@ -92,22 +91,19 @@ def public_profile_fields(profile: PublicCreatorProfile) -> list[ui.semantic.Fie
     Takes an already-filtered `PublicCreatorProfile` rather than filtering here, so the bot and
     the API cannot disagree about visibility.
     """
-    fields: list[ui.semantic.Field] = []
-    if profile.pronouns:
-        fields.append(ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns))
-    if profile.links:
-        fields.append(links_field(profile.links))
-    if profile.identities:
-        fields.append(
-            ui.field(
-                tr(t"bot-profile-render-linked-accounts = Linked accounts"),
-                Text.join("\n", (_public_identity_label(identity) for identity in profile.identities)),
-            )
-        )
-    if profile.aliases:
-        full, short = credited_names(profile.aliases)
-        fields.append(ui.field(tr(t"bot-profile-render-creator-credit = Creator credit"), full, fallbacks=(short,)))
-    return fields
+    full, short = credited_names(profile.aliases)
+    fields = (
+        profile.pronouns and ui.field(tr(t"bot-profile-render-pronouns = Pronouns"), profile.pronouns),
+        bool(profile.links) and links_field(profile.links),
+        bool(profile.identities)
+        and ui.field(
+            tr(t"bot-profile-render-linked-accounts = Linked accounts"),
+            Text.join("\n", (_public_identity_label(identity) for identity in profile.identities)),
+        ),
+        bool(profile.aliases)
+        and ui.field(tr(t"bot-profile-render-creator-credit = Creator credit"), full, fallbacks=(short,)),
+    )
+    return [field for field in fields if field]
 
 
 def _public_identity_label(identity: IdentityDetails) -> Text:

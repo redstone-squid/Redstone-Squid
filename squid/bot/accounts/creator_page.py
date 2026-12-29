@@ -10,7 +10,7 @@ from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_count
 from squid.bot.follows import follow_control
-from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
+from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import card_node, tr, truncate_display_text
 from squid.core.accounts.application import AccountService
 from squid.core.accounts.domain import PublicCreatorProfile
@@ -18,7 +18,6 @@ from squid.core.accounts.domain.models import CreditedNameOwner
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.search.application.completion import render_value
 from squid_ui.ext.discord import ChoiceEvent, Everyone, PressEvent, ResponseSpec, Screen
-from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 router = AppRoutes()
 
@@ -63,7 +62,7 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
         return self.profile.canonical_public_id or self.profile.public_id
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> AppContent:
         profile = self.profile
         if profile.hidden:
             card = card_node(
@@ -77,23 +76,22 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                 fields=public_profile_fields(profile),
                 media=() if profile.avatar_url is None else (profile.avatar_url,),
             )
-        nodes: list[ui.LayoutNode[ComponentsV2Target, AppRequest]] = [card]
-        if not profile.hidden and len(profile.aliases) > 1:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            truncate_display_text(alias.name, 95),
-                            key=index,
-                            description=build_count(alias.build_count),
-                        )
-                        for index, alias in enumerate(profile.aliases)
-                    ),
-                    placeholder=tr(t"creator-name-portfolio = Explore a credited name"),
-                    on_change=self._open_name,
-                ).windowed()
-            )
-        nodes.append(
+        return (
+            card,
+            not profile.hidden
+            and len(profile.aliases) > 1
+            and ui.choices(
+                *(
+                    ui.choice(
+                        truncate_display_text(alias.name, 95),
+                        key=index,
+                        description=build_count(alias.build_count),
+                    )
+                    for index, alias in enumerate(profile.aliases)
+                ),
+                placeholder=tr(t"creator-name-portfolio = Explore a credited name"),
+                on_change=self._open_name,
+            ).windowed(),
             ui.actions(
                 not profile.hidden
                 and ui.action(
@@ -108,9 +106,8 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
                 not profile.hidden
                 and follow_control(SubscriptionTarget(SubscriptionKind.CREATOR, creator_id=self.public_id)),
                 overflow=ui.semantic.ControlOverflow.WRAP,
-            )
+            ),
         )
-        return tuple(nodes)
 
     async def _open_name(self, event: ChoiceEvent[RedstoneSquid, int]) -> None:
         """Show one name's builds, including builds by others who share it."""
@@ -128,27 +125,23 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
         self.owners = owners
 
     @override
-    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+    def render(self) -> AppContent:
         credit = self.name
-        nodes: list[ui.LayoutNode[ComponentsV2Target, AppRequest]] = [
-            ui.heading(tr(t"portfolio-credit-title = Credited as {credit}"))
-        ]
-        if self.owners:
-            nodes.append(
-                ui.choices(
-                    *(
-                        ui.choice(
-                            truncate_display_text(owner.name, 95),
-                            key=owner.account_id,
-                            description=build_count(owner.build_count),
-                        )
-                        for owner in self.owners
-                    ),
-                    placeholder=tr(t"credit-profiles = Creators credited under this name"),
-                    on_change=self._profile,
-                ).windowed()
-            )
-        nodes.append(
+        return (
+            ui.heading(tr(t"portfolio-credit-title = Credited as {credit}")),
+            bool(self.owners)
+            and ui.choices(
+                *(
+                    ui.choice(
+                        truncate_display_text(owner.name, 95),
+                        key=owner.account_id,
+                        description=build_count(owner.build_count),
+                    )
+                    for owner in self.owners
+                ),
+                placeholder=tr(t"credit-profiles = Creators credited under this name"),
+                on_change=self._profile,
+            ).windowed(),
             ui.action_row(
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
@@ -156,9 +149,8 @@ class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
                 ui.action(tr(t"creator-page-builds = Builds"), self._builds),
-            )
+            ),
         )
-        return tuple(nodes)
 
     async def _profile(self, event: ChoiceEvent[RedstoneSquid, UUID]) -> None:
         await CreatorPage.open(event.context, public_id=event.selected[0])

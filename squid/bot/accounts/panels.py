@@ -201,7 +201,7 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
         heading = ui.heading(tr(t"account-view-linked-accounts = Linked accounts"))
         if not identities:
             return (ui.section(ui.paragraph(md_tr(t"account-view-none-yet = _None yet._")), title=heading),)
-        nodes: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
+        return (
             ui.section(
                 ui.paginated(
                     *(ui.fields(ui.field(_identity_label(linked), self._detail(linked))) for linked in identities),
@@ -221,10 +221,8 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
                 selection=(identity.id,) if identity is not None else (),
                 on_change=self._select,
             ).windowed(),
-        ]
-        if identity is not None:
-            nodes.append(self._identity_actions(identity))
-        return nodes
+            identity is not None and self._identity_actions(identity),
+        )
 
     def _identity_actions(self, identity: AccountIdentity) -> ui.LayoutNode[ComponentsV2Target, Request]:
         return ui.action_row(
