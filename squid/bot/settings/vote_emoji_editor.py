@@ -16,15 +16,18 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 
 class VoteEmojiEditor(Screen[VoteMenu]):
+    guild: discord.Guild
+    kind: VoteKind
+    menu: VoteMenu | None
+
     policy = ResponseSpec(timeout=300, session=SessionSpec("vote-emoji-editor"))
     rows: Mapping[str, tuple[VoteOption, VoteAlias]] = ui.state(factory=dict)
     """Each emoji and the option it selects, under an ID made for this editor."""
     listing = ui.ref()
 
-    def __init__(self, guild: discord.Guild, kind: VoteKind, menu: VoteMenu | None) -> None:
-        self.guild = guild
-        self.kind = kind
-        self.rows = {} if menu is None else {uuid4().hex: row for row in menu.rows()}
+    @override
+    def setup(self) -> None:
+        self.rows = {} if self.menu is None else {uuid4().hex: row for row in self.menu.rows()}
 
     def _form(self, row: tuple[VoteOption, VoteAlias] | None = None) -> ui.forms.FormSpec[Request]:
         option, alias = (None, None) if row is None else row

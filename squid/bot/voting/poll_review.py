@@ -1,7 +1,7 @@
 """Settle polls that ended while some of their votes could not be counted."""
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
@@ -49,6 +49,12 @@ class _Queue:
 class PollReviewScreen(Screen[None]):
     """The polls a staff member can settle, or the poll itself when only one is waiting."""
 
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[UserActor]]
+    _: KW_ONLY
+    recount: FinalRecount
+    poll_id: int | None = None
+
     policy = ResponseSpec(
         audience="personal", timeout=600, session=SessionSpec("poll-review", scope=ScopeKind.USER_GUILD)
     )
@@ -56,18 +62,8 @@ class PollReviewScreen(Screen[None]):
     settled: Text | None = ui.state(None)
     """The last decision and its poll, which has left the list and may have made way for another."""
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[UserActor]],
-        *,
-        recount: FinalRecount,
-        poll_id: int | None = None,
-    ) -> None:
-        self._client = client
-        self._resolve_actor = actor
-        self._recount = recount
-        self._poll_id = poll_id
+    @override
+    def setup(self) -> None:
         self.navigation = widgets.Navigation()
         self._browser = widgets.Browser[VoteSessionSnapshot, ComponentsV2Target, Request](
             lambda: self.queue.latest_value.polls,
@@ -98,15 +94,15 @@ class PollReviewScreen(Screen[None]):
 
     @ui.resource
     async def queue(self) -> _Queue:
-        actor = await self._resolve_actor()
+        actor = await self.actor()
         assert actor.guild_id is not None
-        pending = await self._client.application_for(actor).votes.pending_reviews(actor.guild_id)
+        pending = await self.client.application_for(actor).votes.pending_reviews(actor.guild_id)
         return _Queue(
             actor,
             tuple(
                 poll
                 for poll in pending
-                if self._poll_id in (None, poll.id) and poll.can_review_poll(actor, recount_only=True)
+                if self.poll_id in (None, poll.id) and poll.can_review_poll(actor, recount_only=True)
             ),
         )
 
@@ -230,7 +226,7 @@ class PollReviewScreen(Screen[None]):
         )
 
     async def _count_again(self, snapshot: VoteSessionSnapshot, event: ui.ActionEvent[Request]) -> None:
-        result = await (await self._votes()).retry_poll_count(snapshot, recount=self._recount)
+        result = await (await self._votes()).retry_poll_count(snapshot, recount=self.recount)
         if result.rejection is None and not result.just_closed:
             await event.notice(tr(t"poll-review-still-unreadable = I still couldn't count every vote."))
             await self.queue.reload()
@@ -247,13 +243,13 @@ class PollReviewScreen(Screen[None]):
 
     async def _votes(self) -> VoteService:
         """Voting as the caller with their current roles."""
-        return self._client.application_for(await self._resolve_actor()).votes
+        return self.client.application_for(await self.actor()).votes
 
     async def _show(self, event: ui.interactions.ActionResponder, result: CastVoteResult, done: Text) -> None:
         if result.rejection is None:
             self.settled = done
             assert result.session is not None
-            await self._client.refresh_posts("vote_session", str(result.session.id))
+            await self.client.refresh_posts("vote_session", str(result.session.id))
         else:
             await event.notice(
                 tr(t"poll-review-changed = Someone else changed this poll, or you can no longer review it.")

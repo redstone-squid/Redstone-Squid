@@ -75,8 +75,10 @@ class RoleList:
 class RolesTab(ui.Component[ComponentsV2Target, AppRequest]):
     """List the guild's bot roles. A role opens to subtabs for its settings, actions and recipients."""
 
-    def __init__(self, access: AccessScreen) -> None:
-        self.access = access
+    access: AccessScreen
+
+    @override
+    def setup(self) -> None:
         self._browser = widgets.Browser[PermissionRole, ComponentsV2Target, AppRequest](
             lambda: self.data.latest_value.roles,
             key="roles",
@@ -357,27 +359,26 @@ class _RoleWorkspace(ui.Component[ComponentsV2Target, AppRequest]):
 class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
     """Assign one bot role to, or remove it from, several members and Discord roles at once."""
 
-    _recipients: tuple[ui.entity.EntityRef, ...] = ui.state(())
+    roles: RolesTab
+    role_id: int
 
-    def __init__(self, roles: RolesTab, role_id: int) -> None:
-        self._roles = roles
-        self._role_id = role_id
+    _recipients: tuple[ui.entity.EntityRef, ...] = ui.state(())
 
     @property
     def grants(self) -> Grants:
-        return self._roles.grants
+        return self.roles.grants
 
     @override
     def render(self) -> AppContent:
-        data = self._roles.data.latest_value
-        role = data.role(self._role_id)
+        data = self.roles.data.latest_value
+        role = data.role(self.role_id)
         if role is None:
             return ()
         names = self._names()
         return (
             ui.entity_picker(
                 entity_type=ui.entity.EntityType.MENTIONABLE
-                if self._roles.access.guild_id is not None
+                if self.roles.access.guild_id is not None
                 else ui.entity.EntityType.USER,
                 maximum=25,
                 selection=self._recipients,
@@ -397,7 +398,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         self._recipients = tuple(event.selected)
 
     def _names(self) -> tuple[ui.TextLike, ...]:
-        guild = self._roles.access.guild
+        guild = self.roles.access.guild
         names: list[ui.TextLike] = []
         for ref in self._recipients:
             if ref.kind is ui.entity.EntityKind.ROLE:
@@ -410,7 +411,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
     def _form(self, role: PermissionRole, names: tuple[ui.TextLike, ...]) -> ui.forms.FormSpec[Request[Any, Any]]:
         fields = AssignmentForm().spec()
         items = tuple(fields.items)
-        if self._roles.access.guild_id is not None and PERM_GRANT_GLOBAL in self.grants:
+        if self.roles.access.guild_id is not None and PERM_GRANT_GLOBAL in self.grants:
             items += (scope_field(),)
         name = role.name[:24]
         count = len(names)
@@ -425,7 +426,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
         event: SubmitEvent[RedstoneSquid],
     ) -> None:
         guild = event.context.guild
-        guild_id = self._roles.access.guild_id
+        guild_id = self.roles.access.guild_id
         assert (guild.id if guild else None) == guild_id
         client = event.context.client
         user_ids = [int(ref.id) for ref in recipients if ref.kind is not ui.entity.EntityKind.ROLE]
@@ -476,7 +477,7 @@ class _RoleRecipients(ui.Component[ComponentsV2Target, AppRequest]):
             }}
             """)
         self._recipients = ()
-        await self._roles.access.save(
+        await self.roles.access.save(
             BULK_ASSIGNMENT_EDIT, AssignmentBatch(assignments=tuple(values.values())), revision, label
         )
         await event.notice(label)

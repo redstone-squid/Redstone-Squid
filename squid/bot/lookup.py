@@ -1,7 +1,7 @@
 """Search named domain objects in a child screen, keeping identifiers inside the selection."""
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import replace
+from dataclasses import KW_ONLY, replace
 from typing import Any, override
 
 import squid_ui as ui
@@ -130,14 +130,12 @@ async def suggestion_picker(
 
 
 class LookupScreen(Screen[Suggestion, Any, RedstoneSquid]):
-    policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("domain-lookup"))
+    title: ui.TextLike
+    picker: widgets.SearchPicker[Suggestion, AppRequest]
+    _: KW_ONLY
+    confirm: ui.TextLike | None
 
-    def __init__(
-        self, title: ui.TextLike, picker: widgets.SearchPicker[Suggestion, AppRequest], *, confirm: ui.TextLike | None
-    ) -> None:
-        self.title = title
-        self.picker = picker
-        self.confirm = confirm
+    policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("domain-lookup"))
 
     @override
     async def on_load(self) -> None:

@@ -228,6 +228,9 @@ class SubjectAccess(ui.Reactive):
 class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     """Inspect one member or Discord role, and change its rules and bot roles."""
 
+    access: AccessScreen
+    subject: Subject | None
+
     _shown: SubjectAccess | None = ui.state(None, opaque=True)
     """The chosen subject, or `None` until the viewer picks one."""
     _scope_key: str = ui.state("guild")
@@ -235,15 +238,15 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
     _selected_role: tuple[PermissionRole, int] | None = ui.state(None)
     _action: str | None = ui.state(None)
 
-    def __init__(self, access: AccessScreen, subject: Subject | None) -> None:
-        self._access = access
+    @override
+    def setup(self) -> None:
         # Where this tab sits, recorded at render for the Back steps its handlers open.
         self._scope: widgets.navigation.Scope = ()
-        self._shown = None if subject is None else SubjectAccess(access, subject)
+        self._shown = None if self.subject is None else SubjectAccess(self.access, self.subject)
 
     @property
     def grants(self) -> Grants:
-        return self._access.grants
+        return self.access.grants
 
     @property
     def _chosen(self) -> SubjectAccess:
@@ -267,7 +270,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         return ui.stack(
             *(self._inspection(report) if report.inspected else ()),
             *self._subject_forms(report.revision),
-            not self._access.may_grant
+            not self.access.may_grant
             and PERM_SUBJECT_INSPECT in self.grants
             and ui.actions(
                 ui.action(tr(t"access-find = Find a bot action"), self._choose_permission),
@@ -279,7 +282,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         if report.problem is not None:
             return (ui.note(report.problem),)
         shown = self._chosen
-        server = self._access.guild_name
+        server = self.access.guild_name
         count = len(report.allowed)
         selected = next((d for d in report.decisions if d.node == self._action), None)
         return (
@@ -293,13 +296,13 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     @property
     def _scope_id(self) -> int | None:
-        return scope_guild(self._scope_key, self._access.guild_id)
+        return scope_guild(self._scope_key, self.access.guild_id)
 
     def _target_controls(self) -> AppContent:
         chosen = self._shown is not None
         subject = self._shown.subject.label if self._shown is not None else ""
-        server = self._access.guild_name if self._scope_id is not None else ALL_SERVERS
-        in_guild = self._access.guild_id is not None
+        server = self.access.guild_name if self._scope_id is not None else ALL_SERVERS
+        in_guild = self.access.guild_id is not None
         return (
             ui.heading(
                 md_tr(t"access-target = {subject} in {server}") if chosen else tr(t"access-who = Whose access?")
@@ -342,8 +345,8 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             subject = Subject(account_id=account, discord_role_id=None, label=mention(target.id), member_id=target.id)
         if (previous := self._shown) is not None:
             for browser in (previous.privileges, previous.direct):
-                self._access.navigation.leave(browser)
-        self._shown = SubjectAccess(self._access, subject)
+                self.access.navigation.leave(browser)
+        self._shown = SubjectAccess(self.access, subject)
         await self._reset_selection()
 
     async def _change_scope(self, event: ui.ChoiceEvent) -> None:
@@ -351,7 +354,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         await self._reset_selection()
 
     async def _reset_selection(self) -> None:
-        access = self._access
+        access = self.access
         access.confirmation.pending = None
         self._action = None
         self._selected_role = None
@@ -366,7 +369,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             self._selected_role = None
             self._selected_pattern = None
 
-        self._access.navigation.enter(
+        self.access.navigation.enter(
             self,
             scope=self._scope,
             is_open=lambda: self._selected_role is not None or self._selected_pattern is not None,
@@ -385,7 +388,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         )
 
     def _subject_forms(self, current: int) -> AppContent:
-        may_grant, may_manage_roles = self._access.may_grant, self._access.may_manage_roles
+        may_grant, may_manage_roles = self.access.may_grant, self.access.may_manage_roles
         return (
             (may_grant or may_manage_roles)
             and ui.actions(
@@ -448,7 +451,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
         revision = self._chosen.report.latest_value.revision
 
         async def selected(source: ActionEvent, item: Suggestion) -> None:
-            roles = await self._access.roles_in_guild(await self._access.admin())
+            roles = await self.access.roles_in_guild(await self.access.admin())
             role = next((role for role in roles if str(role.id) == item.value), None)
             if role is None:
                 await source.notice(tr(t"access-role-unavailable = That role is no longer available."))
@@ -477,7 +480,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             effect=effect,
             account_id=target.account_id,
             discord_role_id=target.discord_role_id,
-            guild_id=self._access.guild_id,
+            guild_id=self.access.guild_id,
             scope_guild_id=target.scope_guild_id,
             reason=str(event.values.get("reason") or "") or None,
         )
@@ -505,7 +508,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
             present=event.values["operation"] == "assign",
             account_id=target.account_id,
             discord_role_id=target.discord_role_id,
-            guild_id=self._access.guild_id,
+            guild_id=self.access.guild_id,
             scope_guild_id=target.scope_guild_id,
             reason=str(event.values.get("reason") or "") or None,
         )
@@ -517,9 +520,9 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     def _review_change(self, review: AccessChange) -> None:
         verb = _CHANGES[review.operation]
-        where = self._access.scope_name(review.values.scope_guild_id)
+        where = self.access.scope_name(review.values.scope_guild_id)
         rule = isinstance(review.values, GrantValues)
-        self._access.confirmation.ask(
+        self.access.confirmation.ask(
             tr(t"access-ui-review-access-change = Review access change"),
             ui.fields(
                 ui.field(tr(t"access-ui-change = Change"), verb),
@@ -555,9 +558,9 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     async def _confirm_change(self, review: AccessChange, event: ActionEvent[RedstoneSquid]) -> None:
         rule = isinstance(review.values, GrantValues)
-        guild = self._access.guild
+        guild = self.access.guild
         role_id = review.values.discord_role_id
-        in_guild = self._access.guild_id is not None
+        in_guild = self.access.guild_id is not None
         if (in_guild and guild is None) or (role_id is not None and (guild is None or guild.get_role(role_id) is None)):
             await event.notice(
                 tr(
@@ -572,7 +575,7 @@ class SubjectTab(ui.Component[ComponentsV2Target, AppRequest]):
                 await event.notice(tr(t"access-ui-this-member-has-left-the-server = This member has left the server."))
                 return
         label = Text.join(" · ", (_CHANGES[review.operation], review.item, review.subject))
-        await self._access.save(GRANT_EDIT if rule else ASSIGNMENT_EDIT, review.values, review.revision, label)
+        await self.access.save(GRANT_EDIT if rule else ASSIGNMENT_EDIT, review.values, review.revision, label)
         await event.notice(label)
 
 

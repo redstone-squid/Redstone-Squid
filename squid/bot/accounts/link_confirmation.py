@@ -1,6 +1,7 @@
 """Confirm a Minecraft identity link and resolve Discord accounts for user actions."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from typing import override
 
 import squid_ui as ui
@@ -45,6 +46,13 @@ LINK_CONFIRMATION_TIMEOUT_SECONDS = 120.0
 class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
     """A user-owned notice that publishes consent only after the accepting action commits."""
 
+    _: KW_ONLY
+    user_id: int
+    title: ui.TextLike
+    summary: ui.TextLike
+    fields: tuple[ui.semantic.Field, ...]
+    accept_label: ui.TextLike
+
     policy = ResponseSpec(
         session=SessionSpec(
             "link-confirmation",
@@ -56,21 +64,6 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
         ),
         timeout=LINK_CONFIRMATION_TIMEOUT_SECONDS,
     )
-
-    def __init__(
-        self,
-        *,
-        user_id: int,
-        title: ui.TextLike,
-        summary: ui.TextLike,
-        fields: tuple[ui.semantic.Field, ...],
-        accept_label: ui.TextLike,
-    ) -> None:
-        self.user_id = user_id
-        self._title = title
-        self._summary = summary
-        self._fields = fields
-        self._accept_label = accept_label
 
     @classmethod
     def from_preview(
@@ -130,13 +123,13 @@ class LinkConfirmation(Screen[PrivacyNoticeReceipt]):
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
         return (
             ui.section(
-                ui.paragraph(self._summary).truncate(),
-                bool(self._fields) and ui.fields(*self._fields),
-                title=ui.heading(self._title),
+                ui.paragraph(self.summary).truncate(),
+                bool(self.fields) and ui.fields(*self.fields),
+                title=ui.heading(self.title),
             ),
             ui.actions(
                 ui.action(
-                    self._accept_label,
+                    self.accept_label,
                     self._accept,
                     tone=ui.Tone.SUCCESS,
                 ),

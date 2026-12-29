@@ -28,11 +28,10 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
     Hidden profiles omit credited names.
     """
 
-    policy = ResponseSpec(audience="personal", access=Everyone(), timeout=300)
+    profile: PublicCreatorProfile
+    fallback_name: ui.TextLike
 
-    def __init__(self, profile: PublicCreatorProfile, fallback_name: ui.TextLike) -> None:
-        self.profile = profile
-        self.fallback_name = fallback_name
+    policy = ResponseSpec(audience="personal", access=Everyone(), timeout=300)
 
     @classmethod
     async def load(cls, accounts: AccountService, public_id: UUID, fallback_name: ui.TextLike) -> Self:
@@ -117,12 +116,11 @@ class CreatorPage(Screen[None, Any, RedstoneSquid]):
 class CreditedNamePage(Screen[None, Any, RedstoneSquid]):
     """A shareable credit card. The same spelling can belong to several people."""
 
-    policy = ResponseSpec(audience="personal", access=Everyone(), timeout=300)
+    alias_id: int
+    name: str
+    owners: tuple[CreditedNameOwner, ...]
 
-    def __init__(self, alias_id: int, name: str, owners: tuple[CreditedNameOwner, ...]) -> None:
-        self.alias_id = alias_id
-        self.name = name
-        self.owners = owners
+    policy = ResponseSpec(audience="personal", access=Everyone(), timeout=300)
 
     @override
     def render(self) -> AppContent:

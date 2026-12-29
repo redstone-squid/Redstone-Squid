@@ -53,11 +53,10 @@ async def deliver(
 class _Matches(Screen[object]):
     """Choose one of several matches for typed text."""
 
-    policy = ResponseSpec(audience="personal", timeout=120, session=SessionSpec("command-matches"))
+    target: str
+    matches: tuple[tuple[str, object], ...]
 
-    def __init__(self, target: str, matches: tuple[tuple[str, object], ...]) -> None:
-        self.target = target
-        self.matches = matches
+    policy = ResponseSpec(audience="personal", timeout=120, session=SessionSpec("command-matches"))
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:

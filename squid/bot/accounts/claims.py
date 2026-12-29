@@ -1,6 +1,7 @@
 """The semantic review workspace for creator credit claims."""
 
 from collections.abc import Awaitable, Callable, Collection
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
@@ -37,18 +38,14 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
     their credits to the claimant.
     """
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        *,
-        actor: Callable[[], Awaitable[Actor]],
-        grants: Grants,
-        confirmation: Confirmation,
-    ) -> None:
-        self._client = client
-        self._actor = actor
-        self.grants = grants
-        self.confirmation = confirmation
+    client: RedstoneSquid
+    _: KW_ONLY
+    actor: Callable[[], Awaitable[Actor]]
+    grants: Grants
+    confirmation: Confirmation
+
+    @override
+    def setup(self) -> None:
         self.browser = widgets.Browser[ClaimReview, ComponentsV2Target, Request](
             PageSource(self._pending),
             key="claims",
@@ -62,12 +59,12 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
         )
 
     async def _pending(self, selector: PageSelector, page_size: int) -> Page[ClaimReview]:
-        accounts = self._client.application_for(await self._actor()).accounts
+        accounts = self.client.application_for(await self.actor()).accounts
         return await accounts.claim_review_page(selector=selector, page_size=page_size)
 
     @override
     def render(self) -> tuple[_Node, ...]:
-        site = self._client.notification_site_url
+        site = self.client.notification_site_url
         if not site:
             return (self.browser,)
         history = ui.link(
@@ -92,10 +89,10 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
             return
 
         async def resolve(live: ActionEvent, staff_account_id: int) -> None:
-            actor = await self._actor()
+            actor = await self.actor()
             if actor.require_account_id() != staff_account_id:
                 raise AuthorizationError
-            accounts = self._client.application_for(actor).accounts
+            accounts = self.client.application_for(actor).accounts
             try:
                 if approve:
                     resolved = await accounts.approve_alias_claim(
@@ -132,12 +129,11 @@ class ClaimReviewComponent(ui.Component[ComponentsV2Target, Request]):
 class _ClaimDecision(ui.Component[ComponentsV2Target, Request]):
     """One opened claim: its details, the credits to approve, and the decisions."""
 
+    queue: ClaimReviewComponent
+    review: ClaimReview
+
     included: tuple[UUID, ...] | None = ui.state(None)
     """The credits chosen to approve, or `None` for all of them."""
-
-    def __init__(self, queue: ClaimReviewComponent, review: ClaimReview) -> None:
-        self.queue = queue
-        self.review = review
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:

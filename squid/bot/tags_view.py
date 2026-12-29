@@ -4,7 +4,7 @@ Tags are put on a build from the build's own editor, not here.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
 from typing import Any, Literal, Self, override
 
@@ -77,21 +77,20 @@ class TagsScreen(Screen[None, Any, RedstoneSquid]):
     fits one page.
     """
 
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    _: KW_ONLY
+    actor_account_id: int | None
+    grants: Grants
+
     policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("tags"))
     _actor_account_id: int | None = ui.state(None)
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        *,
-        actor_account_id: int | None,
-        grants: Grants,
-    ) -> None:
-        self.edits = EditController(client, actor, self.library.reload)
-        self._actor_account_id = actor_account_id
-        self.grants = grants
-        self.confirmation = Confirmation(grants)
+    @override
+    def setup(self) -> None:
+        self.edits = EditController(self.client, self.actor, self.library.reload)
+        self._actor_account_id = self.actor_account_id
+        self.confirmation = Confirmation(self.grants)
         self.navigation = widgets.Navigation()
         self._published = {
             (kind, group): self._tag_list(kind, group) for kind, groups in _GROUPS.items() for group in groups

@@ -1,6 +1,7 @@
 """Manage notification channels, follows, and the notification inbox."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, cast, override
 from uuid import UUID
@@ -56,16 +57,15 @@ def _kind_label(kind: SubscriptionKind) -> ui.TextLike:
 class NotificationPanel(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
     """Compose notification workflows with one revision-aware edit history."""
 
-    def __init__(
-        self,
-        *,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        account_id: int,
-    ) -> None:
-        self.account_id = account_id
-        self.edits = EditController(client, actor, self._refresh)
-        self.settings = NotificationSettings(self.edits, account_id)
+    _: KW_ONLY
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    account_id: int
+
+    @override
+    def setup(self) -> None:
+        self.edits = EditController(self.client, self.actor, self._refresh)
+        self.settings = NotificationSettings(self.edits, self.account_id)
         self.preferences = NotificationPreferencesControls(self.settings, self.edits)
         self.subscriptions = NotificationSubscriptions(self.settings, self.edits)
         self.inbox = NotificationInbox(self.edits)
@@ -122,17 +122,16 @@ class NotificationSettings(ui.Reactive):
 class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
     """Edit delivery preferences using the shared settings revision."""
 
-    def __init__(self, settings: NotificationSettings, edits: EditController) -> None:
-        self._settings = settings
-        self.edits = edits
+    settings: NotificationSettings
+    edits: EditController
 
     @property
     def web_enabled(self) -> bool:
-        return self._settings.preferences is not None and self._settings.preferences.web_enabled
+        return self.settings.preferences is not None and self.settings.preferences.web_enabled
 
     @property
     def dm_enabled(self) -> bool:
-        return self._settings.preferences is not None and self._settings.preferences.dm_enabled
+        return self.settings.preferences is not None and self.settings.preferences.dm_enabled
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request[Any, RedstoneSquid]], ...]:
@@ -171,14 +170,14 @@ class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[A
         await self._save_preferences((self.web_enabled, event.value))
 
     async def _save_preferences(self, after: tuple[bool, bool]) -> None:
-        await self._settings.save(
+        await self.settings.save(
             PREFERENCES_EDIT,
             EditValues.of({"web_enabled": after[0], "dm_enabled": after[1]}),
             tr(t"notification-history-preferences = Change notification preferences"),
         )
 
     def suspension_note(self) -> ui.TextLike | None:
-        if self._settings.preferences is None or self._settings.preferences.dm_suspended_at is None:
+        if self.settings.preferences is None or self.settings.preferences.dm_suspended_at is None:
             return None
         return tr(
             t"notifications-dm-delivery-suspended = Discord rejected a DM, so DMs are "
@@ -189,24 +188,23 @@ class NotificationPreferencesControls(ui.Component[ComponentsV2Target, Request[A
 class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, RedstoneSquid]]):
     """Own follow forms and the selection of subscriptions to remove."""
 
+    settings: NotificationSettings
+    edits: EditController
+
     selected_ids: tuple[int, ...] = ui.state(())
     filter_tag: Suggestion | None = ui.state(None)
     filter_tag_type: TagValueType = ui.state(TagValueType.TEXT)
-
-    def __init__(self, settings: NotificationSettings, edits: EditController) -> None:
-        self._settings = settings
-        self.edits = edits
 
     def reconcile_selection(self) -> None:
         self.selected_ids = tuple(
             selected
             for selected in self.selected_ids
-            if any(follow.subscription.id == selected for follow in self._settings.follows)
+            if any(follow.subscription.id == selected for follow in self.settings.follows)
         )
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request[Any, RedstoneSquid]]:
-        follows = self._settings.follows
+        follows = self.settings.follows
         selection = (
             ui.choices(
                 *(
@@ -251,7 +249,7 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
                         t"notifications-following-help = Follow creators or records to hear about new builds and records."
                     )
                 ),
-                not self._settings.follows
+                not self.settings.follows
                 and ui.note(tr(t"notifications-following-empty = Nothing followed yet. Add your first follow below.")),
                 title=ui.heading(tr(t"notifications-following-heading = Your follows")),
             ),
@@ -278,14 +276,14 @@ class NotificationSubscriptions(ui.Component[ComponentsV2Target, Request[Any, Re
     async def _unfollow(self, event: PressEvent[RedstoneSquid]) -> None:
         await event.acknowledge()
         if self.selected_ids:
-            await self._settings.save(
+            await self.settings.save(
                 SUBSCRIPTIONS_EDIT,
                 EditValues.of({"states": {str(key): False for key in self.selected_ids}}),
                 tr(t"notification-history-unfollow = Unfollow"),
             )
 
     async def _save_follow(self, target: SubscriptionTarget) -> None:
-        await self._settings.save(
+        await self.settings.save(
             SUBSCRIPTIONS_EDIT,
             EditValues.of({"create": SubscriptionTargetValues.of(target).model_dump(mode="json")}),
             tr(t"notification-history-follow = Follow"),
@@ -437,11 +435,13 @@ class NotificationInbox(ui.Component[ComponentsV2Target, Request[Any, RedstoneSq
     Selection applies to the visible page only; picks on other pages are ignored.
     """
 
+    edits: EditController
+
     selected_inbox_ids: tuple[int, ...] = ui.state(())
     unread_count: int = ui.state(0)
 
-    def __init__(self, edits: EditController) -> None:
-        self.edits = edits
+    @override
+    def setup(self) -> None:
         self.session = widgets.BrowseSession[InboxEntry](
             PageSource(self._read), identity=lambda entry: str(entry.id), pagination=ui.pages.auto(size=INBOX_PAGE_SIZE)
         )

@@ -45,12 +45,11 @@ class ListedPoll:
 class PollListScreen(Screen[None]):
     """The polls a member can open in this server, linked to their cards."""
 
+    polls: Sequence[ListedPoll]
+
     policy = ResponseSpec(
         audience="personal", timeout=600, session=SessionSpec("poll-list", scope=ScopeKind.USER_GUILD)
     )
-
-    def __init__(self, polls: Sequence[ListedPoll]) -> None:
-        self._polls = polls
 
     @classmethod
     async def open(cls, request: AppRequest) -> Self:
@@ -79,7 +78,7 @@ class PollListScreen(Screen[None]):
     @override
     def render(self) -> ScreenFrame:
         title = tr(t"poll-list-title = Polls in this server")
-        if not self._polls:
+        if not self.polls:
             command = self.mention("poll")
             return ScreenFrame(
                 title=title,
@@ -90,6 +89,6 @@ class PollListScreen(Screen[None]):
             (tr(t"poll-list-open = Open"), True),
             (tr(t"poll-list-recent = Recently ended"), False),
         ):
-            if group := [poll.row() for poll in self._polls if poll.snapshot.is_open is is_open]:
+            if group := [poll.row() for poll in self.polls if poll.snapshot.is_open is is_open]:
                 rows += [ui.heading(heading, level=3).keep_with_next(), *group]
         return ScreenFrame(title=title, body=ui.paginated(*rows, page_size=12))

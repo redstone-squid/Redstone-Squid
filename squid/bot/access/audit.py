@@ -30,8 +30,10 @@ class AuditLog:
 class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
     """The guild's recent permission changes."""
 
-    def __init__(self, access: AccessScreen) -> None:
-        self._access = access
+    access: AccessScreen
+
+    @override
+    def setup(self) -> None:
         self._browser = widgets.Browser[PermissionAuditEntry, ComponentsV2Target, AppRequest](
             lambda: self._shown.rows,
             key="permission-audit",
@@ -49,7 +51,7 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
     @ui.resource
     async def log(self) -> AuditLog | None:
         """The recent changes, or `None` when the viewer may no longer see them."""
-        access = self._access
+        access = self.access
         if not await access.grants.allows(PERM_AUDIT_VIEW):
             return None
         admin = await access.admin()
@@ -75,7 +77,7 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
 
     def _subject(self, row: PermissionAuditEntry) -> ui.TextLike:
         if row.subject_kind == "discord_role" and row.subject_id is not None:
-            guild = self._access.bot.get_guild(row.subject_guild_id) if row.subject_guild_id else None
+            guild = self.access.bot.get_guild(row.subject_guild_id) if row.subject_guild_id else None
             role = guild.get_role(row.subject_id) if guild else None
             return role.name if role else tr(t"access-audit-deleted-discord-role = Deleted Discord role")
         return self._shown.accounts.get(row.subject_id or 0) or tr(t"access-audit-unknown-member = Unknown member")
@@ -123,6 +125,6 @@ class AuditTab(ui.Component[ComponentsV2Target, AppRequest]):
             ui.field(tr(t"access-view-reason = Reason"), row.reason or tr(t"access-audit-no-reason = None recorded")),
             ui.field(
                 tr(t"access-audit-scope = Scope"),
-                self._access.scope_name(row.scope_guild_id or (None if row.subject_kind else row.subject_guild_id)),
+                self.access.scope_name(row.scope_guild_id or (None if row.subject_kind else row.subject_guild_id)),
             ),
         )

@@ -1,6 +1,7 @@
 """Stage, validate, and preview creator profile edits before saving."""
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import KW_ONLY
 from typing import Any, cast, override
 
 import squid_ui as ui
@@ -32,19 +33,16 @@ def _link_count(count: int) -> ui.text.Text:
 class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
     """Own a profile draft and its local history until save or cancel."""
 
+    profile: AccountProfile
+    _: KW_ONLY
+    save: Callable[[ProfileUpdate], Awaitable[None]]
+    close: Callable[[], None]
+
     _active: bool = ui.state(True)
     history = ui.runtime.history(limit=20)
 
-    def __init__(
-        self,
-        profile: AccountProfile,
-        *,
-        save: Callable[[ProfileUpdate], Awaitable[None]],
-        close: Callable[[], None],
-    ) -> None:
-        self._profile = profile
-        self._save = save
-        self._close = close
+    @override
+    def setup(self) -> None:
         self.editor = self._build_profile_editor()
 
     @override
@@ -65,7 +63,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
 
     async def _cancel(self, event: PressEvent) -> None:
         self._active = False
-        self._close()
+        self.close()
         event.transaction.after_commit(lambda _: self.history.clear())
 
     def _build_profile_editor(self) -> widgets.ComponentDriver[widgets.EditorState, ComponentsV2Target, Request]:
@@ -136,11 +134,11 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
         )
         initial: widgets.EditorValues = {
             "profile": {
-                "display_name": self._profile.display_name,
-                "pronouns": self._profile.pronouns,
-                "bio": self._profile.bio,
+                "display_name": self.profile.display_name,
+                "pronouns": self.profile.pronouns,
+                "bio": self.profile.bio,
             },
-            "links": tuple({"label": link.label, "url": link.url} for link in self._profile.links),
+            "links": tuple({"label": link.label, "url": link.url} for link in self.profile.links),
         }
         self.history.clear()
         driver = editor.build_component(initial=initial, on_commit=self._profile_committed)
@@ -181,7 +179,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
         return ()
 
     def _profile_preview(self, values: widgets.EditorValues) -> ui.LayoutNode[ComponentsV2Target, Request]:
-        draft = self._raw_profile_update(values).apply(self._profile)
+        draft = self._raw_profile_update(values).apply(self.profile)
         fields = own_profile_fields(draft)
         return ui.section(
             draft.bio and ui.paragraph(draft.bio).truncate(),
@@ -195,7 +193,7 @@ class ProfileEditor(ui.Component[ComponentsV2Target, Request]):
         values: widgets.EditorValues,
         _changed: frozenset[str],
     ) -> None:
-        await self._save(self._profile_update(values))
+        await self.save(self._profile_update(values))
         self.history.clear()
         self._active = False
-        self._close()
+        self.close()

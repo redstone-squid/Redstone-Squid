@@ -41,10 +41,9 @@ class MessageActionSource(Protocol):
 class MessageActionsScreen(Screen[None]):
     """The actions every loaded cog offers on one message."""
 
-    policy = ResponseSpec(audience="personal", timeout=600)
+    actions: Sequence[MessageAction]
 
-    def __init__(self, actions: Sequence[MessageAction]) -> None:
-        self._actions = actions
+    policy = ResponseSpec(audience="personal", timeout=600)
 
     @classmethod
     async def load(cls, request: AppRequest, message: discord.Message) -> Self:
@@ -54,14 +53,14 @@ class MessageActionsScreen(Screen[None]):
 
     @override
     def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
-        if not self._actions:
+        if not self.actions:
             return text_node(
                 tr(
                     t"message-actions-none = There's nothing you can do with this message. "
                     t"Try a poll, a build post or a starboard message."
                 )
             )
-        return ScreenFrame(title=tr(t"message-actions-title = Squid actions"), body=(), actions=self._actions)
+        return ScreenFrame(title=tr(t"message-actions-title = Squid actions"), body=(), actions=self.actions)
 
 
 class MessageActionsCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):

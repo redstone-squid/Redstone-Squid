@@ -1,6 +1,7 @@
 """Render command discovery, focused command help, and project links."""
 
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import KW_ONLY
 from typing import TYPE_CHECKING, Any, Protocol, Self, cast, override
 
 import discord
@@ -80,16 +81,19 @@ class HelpScreen(Screen):
     A command named on open is shown as one step above the directory.
     """
 
+    bot: HelpClient
+    commands_: Sequence[AnyCommand]
+    command: str | None
+    _: KW_ONLY
+    guild: Snowflake | None = None
+
     policy = ResponseSpec(timeout=300, audience="public", session=SessionSpec("help"))
 
     _focus: str | None = ui.state(None)
 
-    def __init__(
-        self, bot: HelpClient, commands_: Sequence[AnyCommand], command: str | None, *, guild: Snowflake | None = None
-    ) -> None:
-        self._bot = bot
-        self._guild = guild
-        self._commands = tuple(_public_commands(commands_))
+    @override
+    def setup(self) -> None:
+        self._commands = tuple(_public_commands(self.commands_))
         self.navigation = widgets.Navigation()
         parents = {_parent_name(item) for item in self._commands}
         self._subcommands = {
@@ -102,8 +106,8 @@ class HelpScreen(Screen):
             title=tr(t"help-redstone-squid-help = Redstone Squid help"),
             empty=tr(t"help-no-commands-are-available = No commands are available."),
         )
-        if command is not None:
-            self._focus = command
+        if self.command is not None:
+            self._focus = self.command
             self.navigation.enter(self, scope=(), is_open=lambda: self._focus is not None, close=self._unfocus)
 
     def _unfocus(self) -> None:
@@ -133,7 +137,7 @@ class HelpScreen(Screen):
         """Mention a slash command so the reader can run it, or show other commands' names as code."""
         app_command = getattr(command, "app_command", command)
         if isinstance(app_command, app_commands.Command):
-            return self._bot.tree.mention(app_command, guild=self._guild)
+            return self.bot.tree.mention(app_command, guild=self.guild)
         return inline_code(f"/{command.qualified_name}")
 
     def _detail(self, command: AnyCommand) -> Sequence[ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]]:
@@ -157,14 +161,14 @@ class HelpScreen(Screen):
                 ui.paragraph(md_tr(t"help-command-unavailable = No command named `{needle}` is available.")),
                 title=ui.heading(tr(t"help-command-not-found = Command not found")),
             )
-        project_url = self._bot.source_code_url or PROJECT_URL
+        project_url = self.bot.source_code_url or PROJECT_URL
         return ScreenFrame(
             body=body,
             actions=(
-                self._bot.user is not None
+                self.bot.user is not None
                 and ui.link(
                     tr(t"help-invite = Invite"),
-                    f"https://discord.com/oauth2/authorize?client_id={self._bot.user.id}",
+                    f"https://discord.com/oauth2/authorize?client_id={self.bot.user.id}",
                 ),
                 ui.link(tr(t"help-source = Source"), project_url),
                 ui.link(

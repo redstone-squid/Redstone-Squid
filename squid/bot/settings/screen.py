@@ -1,7 +1,7 @@
 """Interactive Components V2 rendering for server settings."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast, override
 
@@ -102,32 +102,29 @@ class SettingsPanel(Screen):
 
     policy = ResponseSpec(timeout=SESSION_SECONDS, session=SessionSpec("settings", scope=ScopeKind.USER_GUILD))
 
-    def __init__(
-        self,
-        *,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[Actor]],
-        guild: discord.Guild,
-        grants: Grants,
-        personal_settings: RouteRef,
-        owner_guild_id: int | None = None,
-    ) -> None:
-        self._personal_settings = personal_settings
-        self._guild = guild
-        self._owner_guild_id = owner_guild_id
-        self.settings = SettingsEditor(client, guild.id, grants, actor)
+    _: KW_ONLY
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    guild: discord.Guild
+    initial_grants: Grants
+    personal_settings: RouteRef
+    owner_guild_id: int | None = None
+
+    @override
+    def setup(self) -> None:
+        self.settings = SettingsEditor(self.client, self.guild.id, self.initial_grants, self.actor)
         self.edits = self.settings.edits
-        self.server = ServerSettings(self.settings, guild, editable=SETTINGS_SERVER_EDIT in grants)
-        self.confirmation = Confirmation(grants)
+        self.server = ServerSettings(self.settings, self.guild, editable=SETTINGS_SERVER_EDIT in self.initial_grants)
+        self.confirmation = Confirmation(self.initial_grants)
         self.voting = VotingSettings(
             self.settings,
             self.confirmation,
-            guild,
-            editable=SETTINGS_VOTING_EDIT in grants,
-            owner_guild_id=owner_guild_id,
+            self.guild,
+            editable=SETTINGS_VOTING_EDIT in self.initial_grants,
+            owner_guild_id=self.owner_guild_id,
         )
-        shows_server = SETTINGS_SERVER_VIEW in grants or SETTINGS_SERVER_EDIT in grants
-        shows_voting = SETTINGS_SERVER_VIEW in grants or SETTINGS_VOTING_EDIT in grants
+        shows_server = SETTINGS_SERVER_VIEW in self.initial_grants or SETTINGS_SERVER_EDIT in self.initial_grants
+        shows_voting = SETTINGS_SERVER_VIEW in self.initial_grants or SETTINGS_VOTING_EDIT in self.initial_grants
         self.tabs = widgets.Tabs[ComponentsV2Target, Request](
             (
                 shows_server and widgets.Tab("server", tr(t"settings-tab-server = Server"), self.server),
@@ -151,7 +148,7 @@ class SettingsPanel(Screen):
             actions=(
                 ui.action(
                     tr(t"personal-settings = Personal settings"),
-                    self._personal_settings,
+                    self.personal_settings,
                     in_place=True,
                 ),
             ),
@@ -184,14 +181,14 @@ class SettingsPanel(Screen):
         settings = (await self.settings.saved).settings
         application = await self.edits.application()
         boards = (
-            await application.starboards.list_for_guild(self._guild.id)
+            await application.starboards.list_for_guild(self.guild.id)
             if await self.settings.grants.allows(STARBOARD_BOARD_VIEW)
             else ()
         )
         role_id = None
-        if self._guild.id == self._owner_guild_id:
+        if self.guild.id == self.owner_guild_id:
             role_id = (await application.settings.get_runtime()).redstoner_role_id
-        return GuildPermissionDiagnostics(self._guild, settings, boards, redstoner_role_id=role_id)
+        return GuildPermissionDiagnostics(self.guild, settings, boards, redstoner_role_id=role_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,21 +238,21 @@ class SettingsEditor(ui.Reactive):
 class ServerSettings(ui.Component[ComponentsV2Target, Request]):
     """Edit publication channels and language from the shared guild snapshot."""
 
-    def __init__(self, settings: SettingsEditor, guild: discord.Guild, *, editable: bool) -> None:
-        self._settings = settings
-        self._guild = guild
-        self._editable = editable
+    settings: SettingsEditor
+    guild: discord.Guild
+    _: KW_ONLY
+    editable: bool
 
     @property
     def grants(self) -> Grants:
-        return self._settings.grants
+        return self.settings.grants
 
     @property
     def locale_override(self) -> str | None:
-        return self._settings.snapshot.locale
+        return self.settings.snapshot.locale
 
     def channel_id(self, setting: ScalarChannelSetting) -> int | None:
-        return getattr(self._settings.snapshot, CHANNEL_FIELDS[setting])
+        return getattr(self.settings.snapshot, CHANNEL_FIELDS[setting])
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -264,7 +261,7 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
                 t"bot-settings-view-change-as-many-as-you-like-an = Change as many as you like; an emptied "
                 t"picker clears that setting."
             )
-            if self._editable
+            if self.editable
             else None
         )
         return (
@@ -273,8 +270,8 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
                 ui.fields(*self._server_fields()),
                 title=ui.heading(tr(t"bot-settings-view-server-settings = Server settings")),
             ),
-            *(self._channel_picker(setting) for setting in CHANNEL_SETTINGS if self._editable),
-            self._editable
+            *(self._channel_picker(setting) for setting in CHANNEL_SETTINGS if self.editable),
+            self.editable
             and ui.choices(
                 *(
                     ui.choice(
@@ -319,16 +316,16 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
 
     async def set_channel(self, setting: ScalarChannelSetting, channel_id: int | None) -> None:
         setting_label = SETTING_LABELS[setting]
-        await self._settings.save(
+        await self.settings.save(
             EditValues.of({CHANNEL_FIELDS[setting]: channel_id}),
             md_tr(t"bot-settings-view-changed = Changed {setting_label}"),
         )
 
     async def set_locale(self, locale: str | None, *, message_root: MessageRoot) -> None:
-        if self._settings.localization.root is None:
-            self._settings.localization.fallback = message_root.localization.locale
-        self._settings.localization.root = message_root
-        await self._settings.save(
+        if self.settings.localization.root is None:
+            self.settings.localization.fallback = message_root.localization.locale
+        self.settings.localization.root = message_root
+        await self.settings.save(
             EditValues.of({"locale": locale}),
             tr(t"bot-settings-view-changed-the-bot-language = Changed the bot language"),
         )
@@ -350,7 +347,7 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
     def _channel_display(self, channel_id: int | None) -> ui.TextLike:
         if channel_id is None:
             return md_tr(t"bot-settings-view-not-set = _Not set_")
-        if self._guild.get_channel_or_thread(channel_id) is None:
+        if self.guild.get_channel_or_thread(channel_id) is None:
             return md_tr(
                 t"bot-settings-view-not-found = _Not found_ ({channel_id!s})",
             )
@@ -360,30 +357,22 @@ class ServerSettings(ui.Component[ComponentsV2Target, Request]):
 class VotingSettings(ui.Component[ComponentsV2Target, Request]):
     """Own voting kind selection and configuration forms."""
 
-    kind: VoteKind = ui.state(VoteKind.BUILD)
+    settings: SettingsEditor
+    confirmation: Confirmation
+    guild: discord.Guild
+    _: KW_ONLY
+    editable: bool
+    owner_guild_id: int | None
 
-    def __init__(
-        self,
-        settings: SettingsEditor,
-        confirmation: Confirmation,
-        guild: discord.Guild,
-        *,
-        editable: bool,
-        owner_guild_id: int | None,
-    ) -> None:
-        self._settings = settings
-        self._confirmation = confirmation
-        self._guild = guild
-        self._editable = editable
-        self._owner_guild_id = owner_guild_id
+    kind: VoteKind = ui.state(VoteKind.BUILD)
 
     @property
     def grants(self) -> Grants:
-        return self._settings.grants
+        return self.settings.grants
 
     @property
     def configuration(self) -> VoteConfiguration:
-        return self._settings.snapshot.voting[self.kind]
+        return self.settings.snapshot.voting[self.kind]
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -401,7 +390,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 selection=(self.kind.value,),
                 on_change=self._kind_changed,
             ),
-            self._editable
+            self.editable
             and ui.entity_picker(
                 entity_type=ui.entity.EntityType.ROLE,
                 on_change=self._role_changed,
@@ -410,13 +399,13 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 placeholder=tr(t"bot-settings-view-choose-a-role = Choose a role"),
             ),
             ui.actions(
-                self._editable
+                self.editable
                 and ui.action(
                     tr(t"bot-settings-view-edit-emojis = Edit emojis"),
                     self._edit_emojis,
                     emphasis=ui.semantic.Emphasis.STRONG,
                 ),
-                self._editable and ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset),
+                self.editable and ui.action(tr(t"bot-settings-view-reset = Reset"), self._reset),
                 overflow="menu",
             ),
         )
@@ -432,7 +421,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
                 tr(t"bot-settings-view-that-role-selection-is-invalid = That role selection is invalid.")
             )
             return
-        role = self._guild.get_role(role_id)
+        role = self.guild.get_role(role_id)
         if role is None:
             await event.notice(tr(t"bot-settings-view-that-role-has-been-deleted = That role has been deleted."))
             return
@@ -450,8 +439,8 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     @requires_grant(SETTINGS_VOTING_EDIT)
     async def _edit_emojis(self, event: ui.PressEvent) -> None:
-        snapshot = self._settings.snapshot
-        revision, kind = self._settings.revision, self.kind
+        snapshot = self.settings.snapshot
+        revision, kind = self.settings.revision, self.kind
         before = snapshot.voting[kind]
         menu = (
             before.preset.menu
@@ -459,7 +448,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
             else (
                 replace(
                     DEFAULT_VOTE_MENU,
-                    aliases=tuple(replace(alias, guild_id=self._guild.id) for alias in DEFAULT_VOTE_MENU.aliases),
+                    aliases=tuple(replace(alias, guild_id=self.guild.id) for alias in DEFAULT_VOTE_MENU.aliases),
                 )
                 if kind is not VoteKind.GENERIC
                 else None
@@ -473,13 +462,13 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         async def selected(result: ScreenResultEvent[VoteMenu]) -> None:
             if not await self.grants.confirm(result, SETTINGS_VOTING_EDIT):
                 return
-            after = replace(before, preset=EmojiPreset(self._guild.id, kind, result.value))
+            after = replace(before, preset=EmojiPreset(self.guild.id, kind, result.value))
             values = snapshot.model_copy(update={"voting": snapshot.voting | {kind: after}})
-            await self._settings.edits.bind(GUILD_EDIT, EditTarget.guild_settings(self._guild.id), revision).save(
+            await self.settings.edits.bind(GUILD_EDIT, EditTarget.guild_settings(self.guild.id), revision).save(
                 EditValues.of({"voting": values.model_dump(mode="json")["voting"]}), KIND_LABELS[kind]
             )
 
-        await parent.open_child(source, VoteEmojiEditor(self._guild, kind, menu), on_result=selected)
+        await parent.open_child(source, VoteEmojiEditor(self.guild, kind, menu), on_result=selected)
 
     @requires_grant(SETTINGS_VOTING_EDIT)
     async def _role_weight_submitted(self, event: ui.SubmitEvent, role_id: int) -> None:
@@ -500,7 +489,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         async def confirmed(_event: ui.ActionEvent[Any]) -> None:
             await self._save_voting(kind, VoteConfiguration(None, ()))
 
-        self._confirmation.ask(
+        self.confirmation.ask(
             tr(t"settings-voting-reset-title = Reset voting"),
             md_tr(t"settings-voting-reset-question = Remove the emojis and role multipliers set for **{kind_label}**?"),
             confirm=tr(t"bot-settings-view-reset = Reset"),
@@ -513,15 +502,15 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         before = self.configuration
         weights = tuple(weight for weight in before.weights if weight.role_id != role_id)
         if multiplier is not None:
-            weights += (RoleWeight(self._guild.id, self.kind, role_id, multiplier),)
+            weights += (RoleWeight(self.guild.id, self.kind, role_id, multiplier),)
         await self._save_voting(
             self.kind, replace(before, weights=tuple(sorted(weights, key=lambda weight: weight.role_id)))
         )
 
     async def _save_voting(self, kind: VoteKind, after: VoteConfiguration) -> None:
-        snapshot = self._settings.snapshot
+        snapshot = self.settings.snapshot
         value = snapshot.model_copy(update={"voting": snapshot.voting | {kind: after}})
-        await self._settings.save(EditValues.of({"voting": value.model_dump(mode="json")["voting"]}), KIND_LABELS[kind])
+        await self.settings.save(EditValues.of({"voting": value.model_dump(mode="json")["voting"]}), KIND_LABELS[kind])
 
     def _voting_fields(self) -> list[ui.semantic.Field]:
         preset = self.configuration.preset
@@ -560,7 +549,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
         )
 
     def _role_display(self, role_id: int) -> ui.TextLike:
-        role = self._guild.get_role(role_id)
+        role = self.guild.get_role(role_id)
         if role is None:
             return md_tr(
                 t"bot-settings-view-deleted-role = _Deleted role_ ({role_id!s})",
@@ -570,7 +559,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
     def _scope_note(self) -> ui.TextLike | None:
         if self.kind is VoteKind.GENERIC:
             return tr(t"settings-poll-weighting-explained = Defaults for new polls. Authors can change them per poll.")
-        if self.kind not in {VoteKind.BUILD, VoteKind.BUILD_EDIT} or self._owner_guild_id in (None, self._guild.id):
+        if self.kind not in {VoteKind.BUILD, VoteKind.BUILD_EDIT} or self.owner_guild_id in (None, self.guild.id):
             return None
         return tr(
             t"settings-review-weighting-explained = Build reviews are weighted by "
@@ -579,7 +568,7 @@ class VotingSettings(ui.Component[ComponentsV2Target, Request]):
 
     async def _kind_changed(self, event: ui.ChoiceEvent) -> None:
         self.kind = VoteKind(event.selected[0])
-        await self._settings.saved.reload()
+        await self.settings.saved.reload()
 
 
 class _VoteWeightForm(ui.forms.Form[Request[Any, Any]]):

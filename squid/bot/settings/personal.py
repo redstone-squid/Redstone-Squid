@@ -1,5 +1,6 @@
 """Private display, indexing and notification settings for the Discord reader."""
 
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Literal, Self, cast, override
 
@@ -39,29 +40,28 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
     notifications ask for one.
     """
 
+    request: AppRequest
+    _: KW_ONLY
+    account_id: int | None
+    show_server: bool
+    tab: SettingsTab
+
     policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("personal-settings"))
 
-    def __init__(
-        self,
-        request: AppRequest,
-        *,
-        account_id: int | None,
-        show_server: bool,
-        tab: SettingsTab,
-    ) -> None:
-        self.show_server = show_server
+    @override
+    def setup(self) -> None:
         self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
             (
-                widgets.Tab("display", tr(t"personal-display = Display"), DisplayPreferences(request)),
-                widgets.Tab("indexing", tr(t"personal-indexing = Indexing"), IndexingPreference(request)),
+                widgets.Tab("display", tr(t"personal-display = Display"), DisplayPreferences(self.request)),
+                widgets.Tab("indexing", tr(t"personal-indexing = Indexing"), IndexingPreference(self.request)),
                 widgets.Tab(
                     "notifications",
                     tr(t"account-workspace-notifications = Notifications"),
-                    PersonalNotifications(request, account_id),
+                    PersonalNotifications(self.request, self.account_id),
                 ),
             ),
             key="settings-tabs",
-            initial=tab,
+            initial=self.tab,
             title=tr(t"personal-settings = Personal settings"),
         )
 
@@ -98,11 +98,9 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
 
 
 class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
+    request: AppRequest
     locale: str | None = ui.state(None)
     titles: BaselinePreferences | None = ui.state(None, opaque=True)
-
-    def __init__(self, request: AppRequest) -> None:
-        self.request = request
 
     @override
     async def on_load(self) -> None:
@@ -166,10 +164,8 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
 
 
 class IndexingPreference(ui.Component[ComponentsV2Target, AppRequest]):
+    request: AppRequest
     enabled: bool | None = ui.state(None)
-
-    def __init__(self, request: AppRequest) -> None:
-        self.request = request
 
     @override
     async def on_load(self) -> None:
@@ -202,13 +198,16 @@ class IndexingPreference(ui.Component[ComponentsV2Target, AppRequest]):
 
 
 class PersonalNotifications(ui.Component[ComponentsV2Target, AppRequest]):
+    request: AppRequest
+    account_id: int | None
     panel: NotificationPanel | None = ui.state(None, opaque=True)
 
-    def __init__(self, request: AppRequest, account_id: int | None) -> None:
-        self.client = request.client
-        self.actor = partial(request.client.actors.resolve, request, refresh=True)
-        if account_id is not None:
-            self.panel = NotificationPanel(client=self.client, actor=self.actor, account_id=account_id)
+    @override
+    def setup(self) -> None:
+        self.client = self.request.client
+        self.actor = partial(self.request.client.actors.resolve, self.request, refresh=True)
+        if self.account_id is not None:
+            self.panel = NotificationPanel(client=self.client, actor=self.actor, account_id=self.account_id)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, AppRequest]:
@@ -243,7 +242,7 @@ async def open_server_settings(request: AppRequest) -> SettingsPanel:
         client=request.client,
         actor=partial(request.client.actors.resolve, request, refresh=True),
         guild=guild,
-        grants=await Grants.load(request, *SERVER_GRANTS),
+        initial_grants=await Grants.load(request, *SERVER_GRANTS),
         owner_guild_id=request.client.owner_server_id,
         personal_settings=PersonalSettings.open.bind(),
     )

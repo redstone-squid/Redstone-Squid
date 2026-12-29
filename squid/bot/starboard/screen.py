@@ -1,7 +1,7 @@
 """The starboard settings screen: a server's boards, and one page of settings for each."""
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import replace
+from dataclasses import KW_ONLY, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, Self, cast, override
 
@@ -102,24 +102,20 @@ class StarboardScreen(Screen):
     Grants held at open choose the visible controls. Each change rechecks them first.
     """
 
+    client: RedstoneSquid
+    _: KW_ONLY
+    guild_id: int
+    grants: Grants
+    actor: Callable[[], Awaitable[Actor]]
+    validate_channel: ChannelValidator
+    role_label: Callable[[int], ui.TextLike]
+
     policy = ResponseSpec(timeout=300, session=SessionSpec("starboard", scope=ScopeKind.USER_GUILD))
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        *,
-        guild_id: int,
-        grants: Grants,
-        actor: Callable[[], Awaitable[Actor]],
-        validate_channel: ChannelValidator,
-        role_label: Callable[[int], ui.TextLike],
-    ) -> None:
-        self._guild_id = guild_id
-        self.grants = grants
-        self.validate_channel = validate_channel
-        self.role_label = role_label
-        self.edits = EditController(client, actor, self.boards.reload)
-        self.confirmation = Confirmation(grants)
+    @override
+    def setup(self) -> None:
+        self.edits = EditController(self.client, self.actor, self.boards.reload)
+        self.confirmation = Confirmation(self.grants)
         self.navigation = widgets.Navigation()
         # Kept for the session, so a board keeps its tab across saves.
         self._editors: dict[int, _BoardEditor] = {}
@@ -140,7 +136,7 @@ class StarboardScreen(Screen):
     @ui.resource
     async def boards(self) -> Mapping[int, StarboardSnapshot]:
         starboards = (await self.edits.application()).starboards
-        boards = {snapshot.id: snapshot for snapshot in await starboards.snapshots(self._guild_id)}
+        boards = {snapshot.id: snapshot for snapshot in await starboards.snapshots(self.guild_id)}
         # The frame needs an open board's controls, and components cannot be created while rendering.
         for board_id in boards.keys() - self._editors.keys():
             self._editors[board_id] = _BoardEditor(self, board_id)
@@ -178,7 +174,7 @@ class StarboardScreen(Screen):
         identity = await (await self.edits.application()).starboards.reserve_id()
         created = StarboardConfig(
             id=identity,
-            guild_id=self._guild_id,
+            guild_id=self.guild_id,
             channel_id=channel_id,
             name=form.name,
             required=form.required,
@@ -199,12 +195,14 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
     The screen's frame shows its `name` and `actions`.
     """
 
-    def __init__(self, screen: StarboardScreen, board_id: int) -> None:
-        self._screen = screen
-        self._board_id = board_id
+    screen: StarboardScreen
+    board_id: int
+
+    @override
+    def setup(self) -> None:
         # The board can be deleted while this editor's Back steps remain.
         self._emojis = widgets.Browser[StarboardEmoji, ComponentsV2Target, Request](
-            lambda: board.aliases() if (board := screen.boards.latest_value.get(board_id)) else (),
+            lambda: board.aliases() if (board := self.screen.boards.latest_value.get(self.board_id)) else (),
             key="emojis",
             identity=lambda item: item.emoji,
             label=lambda item: item.emoji,
@@ -213,10 +211,10 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
             empty=tr(t"starboard-no-emojis = No emojis, so no message can reach this starboard."),
         )
         self._weights = widgets.Browser[tuple[int, float], ComponentsV2Target, Request](
-            lambda: board.weights if (board := screen.boards.latest_value.get(board_id)) else (),
+            lambda: board.weights if (board := self.screen.boards.latest_value.get(self.board_id)) else (),
             key="weights",
             identity=lambda item: str(item[0]),
-            label=lambda item: screen.role_label(item[0]),
+            label=lambda item: self.screen.role_label(item[0]),
             summary=_weight_row,
             detail=self._weight_detail,
             empty=tr(t"starboard-no-weights = Everyone's reaction counts the same."),
@@ -234,11 +232,11 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
 
     @property
     def grants(self) -> Grants:
-        return self._screen.grants
+        return self.screen.grants
 
     @property
     def _snapshot(self) -> StarboardSnapshot:
-        return self._screen.boards.latest_value[self._board_id]
+        return self.screen.boards.latest_value[self.board_id]
 
     @property
     def name(self) -> str:
@@ -473,7 +471,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
         )
 
     async def _save(self, before: StarboardSnapshot, after: StarboardSnapshot) -> None:
-        edits = self._screen.edits
+        edits = self.screen.edits
         await edits.bind(STARBOARD_EDIT, EditTarget.starboard(before.id), before.revision).save(
             BoardValues.capture(after).values(), tr(t"starboard-history-edit = Edit starboard")
         )
@@ -498,7 +496,7 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
     @requires_grant(STARBOARD_BOARD_EDIT)
     async def _set_destination(self, before: StarboardSnapshot, event: ui.EntityEvent[Any]) -> None:
         channel_id = int(event.selected[0].id)
-        await self._screen.validate_channel(channel_id)
+        await self.screen.validate_channel(channel_id)
         await self._save(before, _with_settings(before, {"channel_id": channel_id}))
 
     @requires_grant(STARBOARD_BOARD_EDIT)
@@ -548,13 +546,13 @@ class _BoardEditor(ui.Component[ComponentsV2Target, Request]):
     @requires_grant(STARBOARD_BOARD_DELETE)
     async def _request_delete(self, snapshot: StarboardSnapshot, event: ui.ActionEvent[Any]) -> None:
         board_name = snapshot.config().name
-        delete = self._screen.edits.bind(STARBOARD_DELETE, EditTarget.starboard(snapshot.id), snapshot.revision)
+        delete = self.screen.edits.bind(STARBOARD_DELETE, EditTarget.starboard(snapshot.id), snapshot.revision)
         title = tr(t"bot-starboard-screen-delete-starboard = Delete starboard")
 
         async def confirmed(_event: ui.ActionEvent[Any]) -> None:
             await delete.save(EditValues.of({}), title)
 
-        self._screen.confirmation.ask(
+        self.screen.confirmation.ask(
             title,
             md_tr(t"starboard-delete-confirmation = Delete **{board_name}** and stop posting new messages to it?"),
             confirm=tr(t"bot-starboard-screen-delete = Delete"),

@@ -198,7 +198,7 @@ def make_component_panel(
         client=FakeClient.serving(bot_application(settings=settings, edits=Edits())),
         actor=actor,
         guild=make_guild(channels=channels if channels is not None else {12: "general"}),
-        grants=grants(*EVERYTHING),
+        initial_grants=grants(*EVERYTHING),
     )
     bot = make_layout_bot()
     message_root = DiscordUIRuntime.of(bot).defaults.mount(panel, access=Owner(1), timeout=300)

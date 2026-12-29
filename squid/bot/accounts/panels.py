@@ -7,6 +7,7 @@ reads the notice.
 """
 
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import TYPE_CHECKING, Any, Protocol, override
 
@@ -89,10 +90,9 @@ class AccountEditor(ui.Reactive):
 class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
     """Show the creator profile, edit it, and choose whether it is public."""
 
-    _profile_editor: ProfileEditor | None = ui.state(None, opaque=True)
+    editor: AccountEditor
 
-    def __init__(self, editor: AccountEditor) -> None:
-        self.editor = editor
+    _profile_editor: ProfileEditor | None = ui.state(None, opaque=True)
 
     @override
     def render(self) -> ui.DocumentLike[ComponentsV2Target, Request]:
@@ -175,20 +175,13 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
 class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
     """List linked identities, choose which appear on the profile, and unlink them."""
 
-    selected_id: int | None = ui.state(None)
+    editor: AccountEditor
+    _: KW_ONLY
+    actor_id: int
+    discord_username: str | None = None
+    on_access_changed: Callable[[], Awaitable[None]] | None = None
 
-    def __init__(
-        self,
-        editor: AccountEditor,
-        *,
-        actor_id: int,
-        discord_username: str | None = None,
-        on_access_changed: Callable[[], Awaitable[None]] | None = None,
-    ) -> None:
-        self.editor = editor
-        self._actor_id = actor_id
-        self._discord_username = discord_username
-        self._on_access_changed = on_access_changed
+    selected_id: int | None = ui.state(None)
 
     @property
     def selected(self) -> AccountIdentity | None:
@@ -267,14 +260,14 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             EditValues.of({"identity_id": identity.id}), tr(t"account-history-unlink = Unlink identity")
         )
         self.selected_id = None
-        if identity.discord_id == self._actor_id and self._on_access_changed is not None:
-            await self._on_access_changed()
+        if identity.discord_id == self.actor_id and self.on_access_changed is not None:
+            await self.on_access_changed()
 
     def _picker_label(self, identity: AccountIdentity) -> ui.TextLike:
         provider = provider_label(identity.provider)
         name = identity.private_name or identity.subject
-        if identity.provider is IdentityProvider.DISCORD and identity.discord_id == self._actor_id:
-            name = self._discord_username or identity.private_name
+        if identity.provider is IdentityProvider.DISCORD and identity.discord_id == self.actor_id:
+            name = self.discord_username or identity.private_name
             if name is None:
                 return tr(t"account-view-current-discord = Your Discord account")
         return md_tr(t"account-view-account-option = {provider} — {name}")
@@ -302,7 +295,7 @@ class LinkedAccounts(ui.Component[ComponentsV2Target, Request]):
             t"account-linked-identity-remove-warning = Remove {identity_label}? Any build credit you hold "
             t"is unaffected.",
         )
-        if identity.provider is IdentityProvider.DISCORD and identity.discord_id == self._actor_id:
+        if identity.provider is IdentityProvider.DISCORD and identity.discord_id == self.actor_id:
             consequence = tr(
                 t"account-discord-unlink-warning = This is the Discord account you "
                 t"are using now. The bot will stop recognising you here."

@@ -117,33 +117,37 @@ class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
 class ReviewInbox(Screen[None, Any, RedstoneSquid]):
     """One tab for each review queue the viewer may see, starting from the inbox they opened."""
 
+    moderation: BuildModeration
+    first: Inbox
+    grants: Grants
+    site: str | None = None
+
     policy = ResponseSpec(audience="personal", timeout=900)
 
-    def __init__(self, moderation: BuildModeration, first: Inbox, grants: Grants, site: str | None = None):
-        self.site = site
-        self.grants = grants
-        self.media = _QueueSource(moderation, Queue.MEDIA)
+    @override
+    def setup(self) -> None:
+        self.media = _QueueSource(self.moderation, Queue.MEDIA)
         self.queues = {
             queue: widgets.BrowseSession[ReviewItem](
-                self.media if queue == Queue.MEDIA else _QueueSource(moderation, queue),
+                self.media if queue == Queue.MEDIA else _QueueSource(self.moderation, queue),
                 identity=lambda item: str(item.build.id),
                 pagination=ui.pages.auto(size=PAGE_SIZE),
                 initial=ui.sources.Batch(
                     ui.sources.Position(offset=0),
-                    first.items,
-                    next=ui.sources.Position(offset=PAGE_SIZE) if first.total > PAGE_SIZE else None,
-                    item_count=first.total,
+                    self.first.items,
+                    next=ui.sources.Position(offset=PAGE_SIZE) if self.first.total > PAGE_SIZE else None,
+                    item_count=self.first.total,
                 )
-                if queue == first.category
+                if queue == self.first.category
                 else None,
             )
             for queue in Queue
-            if (BUILD_SUBMISSION_VIEW_PENDING if queue == Queue.PENDING else BUILD_SUBMISSION_EDIT) in grants
+            if (BUILD_SUBMISSION_VIEW_PENDING if queue == Queue.PENDING else BUILD_SUBMISSION_EDIT) in self.grants
         }
         self.tabs = widgets.Tabs[Any, AppRequest](
             tuple(widgets.Tab(queue.value, QUEUES[queue], partial(self._queue, queue)) for queue in self.queues),
             key="queue",
-            initial=first.category.value,
+            initial=self.first.category.value,
         )
 
     @router.route("/review")
@@ -243,13 +247,16 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
     Opened from the review inbox, it closes once answered. From `/merge` it stays to show the outcome.
     """
 
+    initial_pair: DuplicatePair
+
     policy = ResponseSpec(audience="personal", timeout=300)
     pair: DuplicatePair = ui.state(opaque=True)
     done: bool = ui.state(False)
     cancelled: bool = ui.state(False)
 
-    def __init__(self, pair: DuplicatePair):
-        self.pair = pair
+    @override
+    def setup(self) -> None:
+        self.pair = self.initial_pair
 
     @router.route("/review/{duplicate}/into/{keep}")
     @classmethod

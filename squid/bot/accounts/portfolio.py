@@ -1,5 +1,6 @@
 """Private drill-downs from shared creator and credit cards."""
 
+from dataclasses import KW_ONLY
 from functools import partial
 from typing import Any, Self, override
 from uuid import UUID
@@ -28,12 +29,16 @@ type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
 
 class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
+    name: str
+    portfolio: Portfolio
+    query: str
+    _: KW_ONLY
+    credited_name: bool = False
+
     policy = ResponseSpec(audience="personal", timeout=600)
 
-    def __init__(self, name: str, portfolio: Portfolio, query: str, *, credited_name: bool = False) -> None:
-        self.name = name
-        self.portfolio = portfolio
-        self.query = query
+    @override
+    def setup(self) -> None:
         tabs: list[widgets.Tab[ComponentsV2Target, AppRequest]] = []
         # Each tab pages over entry indices, so only the shown page's rows are drawn and planned.
         self.sessions: dict[str, widgets.BrowseSession[int]] = {}
@@ -41,13 +46,13 @@ class PortfolioScreen(Screen[None, Any, RedstoneSquid]):
             (
                 "best",
                 tr(t"portfolio-credit-bests = Best under this name")
-                if credited_name
+                if self.credited_name
                 else tr(t"portfolio-best = Personal bests"),
-                len(portfolio.bests),
+                len(self.portfolio.bests),
             ),
-            ("current", tr(t"portfolio-current = Current records"), len(portfolio.current)),
-            ("former", tr(t"portfolio-former = Former records"), len(portfolio.former)),
-            ("people", tr(t"portfolio-people = Collaborators"), len(portfolio.builds.collaborators)),
+            ("current", tr(t"portfolio-current = Current records"), len(self.portfolio.current)),
+            ("former", tr(t"portfolio-former = Former records"), len(self.portfolio.former)),
+            ("people", tr(t"portfolio-people = Collaborators"), len(self.portfolio.builds.collaborators)),
         ):
             if not count:
                 continue

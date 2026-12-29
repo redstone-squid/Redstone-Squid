@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from typing import TYPE_CHECKING, Any, Self, override
 
 import anyio
@@ -99,27 +100,19 @@ type PanelPublisher = Callable[[], Awaitable[None]]
 class RedstonerScreen(Screen):
     """A Redstoner deployment screen that ends when replaced or timed out."""
 
-    policy = ResponseSpec(timeout=300, session=SessionSpec("redstoner", scope=ScopeKind.USER_GUILD))
+    _: KW_ONLY
+    guild_id: int
+    role_id: int
+    source_channel_id: int
+    grants: Grants
+    publish_panel: PanelPublisher
 
-    def __init__(
-        self,
-        *,
-        guild_id: int,
-        role_id: int,
-        source_channel_id: int,
-        grants: Grants,
-        publish_panel: PanelPublisher,
-    ) -> None:
-        self._guild_id = guild_id
-        self._role_id = role_id
-        self._source_channel_id = source_channel_id
-        self.grants = grants
-        self._publish_panel = publish_panel
+    policy = ResponseSpec(timeout=300, session=SessionSpec("redstoner", scope=ScopeKind.USER_GUILD))
 
     @override
     def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
-        role_mention = ui.mention(self._role_id, kind="role")
-        source_channel_mention = ui.mention(self._source_channel_id, kind="channel")
+        role_mention = ui.mention(self.role_id, kind="role")
+        source_channel_mention = ui.mention(self.source_channel_id, kind="channel")
         return (
             ui.section(
                 ui.fields(
@@ -131,7 +124,7 @@ class RedstonerScreen(Screen):
                         tr(t"give-redstoner-source-channel = Source channel"),
                         md_tr(t"give-redstoner-value-2 = {source_channel_mention}"),
                     ),
-                    ui.field(tr(t"give-redstoner-server = Server"), str(self._guild_id)),
+                    ui.field(tr(t"give-redstoner-server = Server"), str(self.guild_id)),
                 ),
                 title=ui.heading(tr(t"give-redstoner-redstoner-automation = Redstoner automation")),
             ),
@@ -147,7 +140,7 @@ class RedstonerScreen(Screen):
         denied=tr(t"redstoner-deploy-forbidden = You are no longer allowed to deploy Redstoner controls."),
     )
     async def _deploy(self, event: ui.PressEvent) -> None:
-        await self._publish_panel()
+        await self.publish_panel()
         await event.notice(tr(t"give-redstoner-redstoner-role-controls = Redstoner role controls deployed."))
 
 

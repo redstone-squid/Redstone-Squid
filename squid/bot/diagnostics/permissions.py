@@ -1,7 +1,7 @@
 """Explain Discord permissions for configured posting channels and role assignment."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import override
 
 import discord
@@ -35,27 +35,26 @@ class PermissionFinding:
 class GuildPermissionDiagnostics(ui.Component[ComponentsV2Target, Request]):
     """Show a snapshot of effective permissions for posting channels and role assignment."""
 
-    def __init__(
-        self,
-        guild: discord.Guild,
-        settings: GuildSettings,
-        boards: Sequence[StarboardConfig],
-        *,
-        redstoner_role_id: int | None = None,
-    ) -> None:
-        self.guild = guild
+    guild: discord.Guild
+    settings: GuildSettings
+    boards: Sequence[StarboardConfig]
+    _: KW_ONLY
+    redstoner_role_id: int | None = None
+
+    @override
+    def setup(self) -> None:
         findings = [
             self.channel(
-                tr(t"permission-posting-channel = {key} posting"), getattr(settings, field), voting=key == "Vote"
+                tr(t"permission-posting-channel = {key} posting"), getattr(self.settings, field), voting=key == "Vote"
             )
             for key, field in CHANNEL_FIELDS.items()
         ]
-        for board in boards:
+        for board in self.boards:
             if board.enabled:
                 name = board.name
                 findings.append(self.channel(tr(t"permission-starboard = Starboard: {name}"), board.channel_id))
-        if redstoner_role_id is not None:
-            findings.append(self.role(redstoner_role_id))
+        if self.redstoner_role_id is not None:
+            findings.append(self.role(self.redstoner_role_id))
         self.findings = tuple(findings)
 
     def channel(self, title: Text, channel_id: int | None, *, voting: bool = False) -> PermissionFinding:

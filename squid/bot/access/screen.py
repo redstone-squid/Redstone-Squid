@@ -1,6 +1,7 @@
 """The access workspace, which composes the tabs its viewer may use."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from typing import Any, override
 
 import discord
@@ -47,46 +48,46 @@ class AccessScreen(Screen[None, Any, RedstoneSquid]):
     and delegation limits.
     """
 
+    bot: RedstoneSquid
+    _: KW_ONLY
+    guild_id: int | None
+    account_id: int | None
+    discord_role_id: int | None
+    subject_label: ui.TextLike
+    member_id: int | None = None
+    target_chosen: bool = True
+    guild_name: ui.TextLike
+    grants: Grants
+    actor: ActorProvider
+
     policy = ResponseSpec(nav=ui.nav.jump, timeout=300, session=SessionSpec("access"))
 
-    def __init__(
-        self,
-        bot: RedstoneSquid,
-        *,
-        guild_id: int | None,
-        account_id: int | None,
-        discord_role_id: int | None,
-        subject_label: ui.TextLike,
-        member_id: int | None = None,
-        target_chosen: bool = True,
-        guild_name: ui.TextLike,
-        grants: Grants,
-        actor: ActorProvider,
-    ) -> None:
-        self.bot = bot
-        self.actor = actor
-        self.guild_id = guild_id
-        self.guild_name = guild_name
-        self.grants = grants
-        self.edits = EditController(bot, actor, self._reload)
-        self.confirmation = Confirmation(grants)
+    @override
+    def setup(self) -> None:
+        self.edits = EditController(self.bot, self.actor, self._reload)
+        self.confirmation = Confirmation(self.grants)
         self.navigation = widgets.Navigation()
         self.subject = SubjectTab(
             self,
-            Subject(account_id=account_id, discord_role_id=discord_role_id, label=subject_label, member_id=member_id)
-            if target_chosen
+            Subject(
+                account_id=self.account_id,
+                discord_role_id=self.discord_role_id,
+                label=self.subject_label,
+                member_id=self.member_id,
+            )
+            if self.target_chosen
             else None,
         )
         self.roles = RolesTab(self)
         self.audit = AuditTab(self)
         self.tabs = widgets.Tabs(
             (
-                (PERM_SUBJECT_INSPECT in grants or self.may_grant or self.may_manage_roles)
+                (PERM_SUBJECT_INSPECT in self.grants or self.may_grant or self.may_manage_roles)
                 and widgets.Tab("subject", tr(t"access-subject = Member or role access"), self.subject),
                 self.may_manage_roles and widgets.Tab("roles", tr(t"access-roles-tab = Bot roles"), self.roles),
-                PERM_AUDIT_VIEW in grants and widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit),
-                PERM_NODE_VIEW in grants
-                and PERM_SUBJECT_INSPECT not in grants
+                PERM_AUDIT_VIEW in self.grants and widgets.Tab("audit", tr(t"access-history = Audit log"), self.audit),
+                PERM_NODE_VIEW in self.grants
+                and PERM_SUBJECT_INSPECT not in self.grants
                 and widgets.Tab("reference", tr(t"access-permission-list = Find a bot action"), ReferenceTab(self)),
             ),
             key="access-tabs",

@@ -19,10 +19,9 @@ if TYPE_CHECKING:
 class ReferenceTab(ui.Component[ComponentsV2Target, AppRequest]):
     """Look up what a bot action does, for viewers who cannot inspect members."""
 
-    _action: str | None = ui.state(None)
+    access: AccessScreen
 
-    def __init__(self, access: AccessScreen) -> None:
-        self._access = access
+    _action: str | None = ui.state(None)
 
     @override
     def render(self) -> AppContent:

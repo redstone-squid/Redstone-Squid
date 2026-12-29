@@ -1,7 +1,7 @@
 """Correct or end a poll after posting it."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import KW_ONLY, replace
 from typing import TYPE_CHECKING, Any, Self, cast, override
 
 import discord
@@ -43,6 +43,12 @@ _NEW_DURATION = ui.forms.DurationField(
 class PollManageScreen(Screen[None]):
     """An open poll's author or staff rewording it, moving its closing time, or ending it."""
 
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[UserActor]]
+    initial_snapshot: VoteSessionSnapshot
+    _: KW_ONLY
+    recount: FinalRecount
+
     policy = ResponseSpec(
         audience="personal", timeout=600, session=SessionSpec("poll-manage", scope=ScopeKind.USER_GUILD)
     )
@@ -51,18 +57,9 @@ class PollManageScreen(Screen[None]):
     ended: Text | None = ui.state(None)
     """How this screen ended the poll."""
 
-    def __init__(
-        self,
-        client: RedstoneSquid,
-        actor: Callable[[], Awaitable[UserActor]],
-        snapshot: VoteSessionSnapshot,
-        *,
-        recount: FinalRecount,
-    ) -> None:
-        self._client = client
-        self._resolve_actor = actor
-        self._recount = recount
-        self.snapshot = snapshot
+    @override
+    def setup(self) -> None:
+        self.snapshot = self.initial_snapshot
         self.confirmation = Confirmation()
 
     @router.route("/polls/{poll_id}/manage")
@@ -185,7 +182,7 @@ class PollManageScreen(Screen[None]):
 
     async def _close(self, event: ui.ActionEvent[Any]) -> None:
         # Counts reactions added while the bot was offline before the result is fixed.
-        result = await (await self._votes()).close(self.snapshot.id, recount=self._recount)
+        result = await (await self._votes()).close(self.snapshot.id, recount=self.recount)
         await self._apply(
             event,
             result,
@@ -205,7 +202,7 @@ class PollManageScreen(Screen[None]):
 
     async def _votes(self) -> VoteService:
         """Voting as the caller with their current roles."""
-        return self._client.application_for(await self._resolve_actor()).votes
+        return self.client.application_for(await self.actor()).votes
 
     async def _apply(
         self, event: ui.interactions.ActionResponder, result: CastVoteResult, ended: Text | None = None
@@ -214,9 +211,9 @@ class PollManageScreen(Screen[None]):
         if result.rejection is None and result.session is not None:
             self.snapshot = result.session
             self.ended = ended
-            await self._client.refresh_posts("vote_session", str(result.session.id))
+            await self.client.refresh_posts("vote_session", str(result.session.id))
             return
-        current = await self._client.current_application().votes.get_session(self.snapshot.id)
+        current = await self.client.current_application().votes.get_session(self.snapshot.id)
         self.snapshot = current or self.snapshot
         if self.snapshot.is_open:
             await event.notice(

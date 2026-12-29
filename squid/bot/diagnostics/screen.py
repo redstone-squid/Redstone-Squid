@@ -7,6 +7,7 @@ recent report IDs and offer refresh without replacing the report being read.
 import dataclasses
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import KW_ONLY
 from typing import Any, Protocol, override
 
 import squid_ui as ui
@@ -78,27 +79,23 @@ ERROR_CHROME = dataclasses.replace(
 class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
     """Check for report changes without replacing the browser the reader is using."""
 
-    def __init__(
-        self,
-        open_reports: Callable[[], Awaitable[ErrorReportOperations]],
-        shown: tuple[ErrorReport, ...],
-        *,
-        work_lost_only: bool,
-        refresh: Callable[[ui.PressEvent], Awaitable[None]],
-        list_actions: Callable[[], tuple[_ListAction, ...]],
-    ) -> None:
-        self._open_reports = open_reports
-        self._shown = tuple(report.id for report in shown)
-        self._work_lost_only = work_lost_only
-        self._refresh = refresh
-        self._list_actions = list_actions
+    open_reports: Callable[[], Awaitable[ErrorReportOperations]]
+    shown: tuple[ErrorReport, ...]
+    _: KW_ONLY
+    work_lost_only: bool
+    refresh: Callable[[ui.PressEvent], Awaitable[None]]
+    list_actions: Callable[[], tuple[_ListAction, ...]]
+
+    @override
+    def setup(self) -> None:
+        self._shown = tuple(report.id for report in self.shown)
         self._monitor = self.own(ErrorReportRefresh(self._check))
 
     async def _check(self) -> bool:
-        reports = await self._open_reports()
+        reports = await self.open_reports()
         page = await reports.recent(
             page_size=RECENT_LIMIT,
-            filters=ErrorReportFilters(work_lost_only=self._work_lost_only),
+            filters=ErrorReportFilters(work_lost_only=self.work_lost_only),
         )
         return tuple(report.id for report in page.items) != self._shown
 
@@ -125,10 +122,10 @@ class _ReportUpdates(ui.Component[ComponentsV2Target, Request]):
             ui.actions(
                 ui.action(
                     tr(t"diagnostics-view-refresh-reports = Refresh reports"),
-                    self._refresh,
+                    self.refresh,
                     tone=ui.Tone.INFO if isinstance(status, ui.resources.Ready) and changed else ui.Tone.NEUTRAL,
                 ),
-                *self._list_actions(),
+                *self.list_actions(),
                 overflow="menu",
             ),
         ]
@@ -218,6 +215,12 @@ class _ReportDetail(ui.StatelessComponent[ComponentsV2Target, Request]):
 class ErrorReportScreen(Screen[int]):
     """Browse reports and complete with the number removed when clearing them."""
 
+    open_reports: Callable[[], Awaitable[ErrorReportOperations]]
+    _: KW_ONLY
+    reference: str | None = None
+    can_clear: bool = False
+    authorize_clear: Callable[[], Awaitable[bool]] | None = None
+
     policy = ResponseSpec(
         nav=ui.nav.jump,
         timeout=SESSION_SECONDS,
@@ -242,39 +245,29 @@ class ErrorReportScreen(Screen[int]):
     _updates: _ReportUpdates | None = ui.state(None, opaque=True)
     _browser: widgets.Browser[ErrorReport, ComponentsV2Target, Request] | None = ui.state(None, opaque=True)
 
-    def __init__(
-        self,
-        open_reports: Callable[[], Awaitable[ErrorReportOperations]],
-        *,
-        reference: str | None = None,
-        can_clear: bool = False,
-        authorize_clear: Callable[[], Awaitable[bool]] | None = None,
-    ) -> None:
-        self._open_reports = open_reports
-        self._reference = reference
-        self._can_clear = can_clear
-        self._authorize_clear = authorize_clear
+    @override
+    def setup(self) -> None:
         self._detail: ErrorReport | None = None
         self._matches = 1
 
     @override
     async def on_load(self) -> None:
         """Load a requested reference or the recent-report list when the screen mounts."""
-        if self._reference is not None:
-            reports = await self._open_reports()
-            self._detail, self._matches = await reports.lookup(self._reference, prefix=True)
+        if self.reference is not None:
+            reports = await self.open_reports()
+            self._detail, self._matches = await reports.lookup(self.reference, prefix=True)
             return
         await self._load_recent()
 
     async def _load_recent(self) -> None:
-        reports = await self._open_reports()
+        reports = await self.open_reports()
         page = await reports.recent(
             page_size=RECENT_LIMIT,
             filters=ErrorReportFilters(work_lost_only=self.work_lost_only),
         )
         self._reports = page.items
         self._updates = _ReportUpdates(
-            self._open_reports,
+            self.open_reports,
             self._reports,
             work_lost_only=self.work_lost_only,
             refresh=self._refresh_reports,
@@ -329,7 +322,7 @@ class ErrorReportScreen(Screen[int]):
             on=self.work_lost_only,
             on_change=self._toggle_filter,
         )
-        if not self._can_clear:
+        if not self.can_clear:
             return (filter_toggle,)
         return (
             filter_toggle,
@@ -361,13 +354,13 @@ class ErrorReportScreen(Screen[int]):
         )
 
     async def _clear(self, event: widgets.TransitionEvent[widgets.DecisionState, Request]) -> None:
-        if self._authorize_clear is None or not await self._authorize_clear():
+        if self.authorize_clear is None or not await self.authorize_clear():
             self._clear_decision = None
             await event.source.notice(
                 tr(t"diagnostics-clear-forbidden = You are no longer allowed to clear error reports.")
             )
             return
-        reports = await self._open_reports()
+        reports = await self.open_reports()
         self.cleared_count = await reports.clear_all()
         self._clear_decision = None
         self.complete(event.source, self.cleared_count)

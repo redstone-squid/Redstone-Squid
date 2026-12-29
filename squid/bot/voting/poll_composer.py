@@ -2,7 +2,7 @@
 
 import csv
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 from typing import Any, cast, override
 
 import discord
@@ -262,6 +262,14 @@ class PollComposer(Screen[None]):
     Call `revise` before showing the screen so the first render has a preview.
     """
 
+    resolve_options: ResolveOptions
+    publish: PublishPoll
+    _: KW_ONLY
+    author_discord_id: int
+    guild_id: int
+    channel_id: int
+    allow_network: bool = False
+
     policy = ResponseSpec(
         timeout=3600,  # Long enough to renew: a private message can only be edited for 15 minutes.
         expiry=RenewEphemeral(),
@@ -278,23 +286,6 @@ class PollComposer(Screen[None]):
     """Whether the card will have to cut the description short."""
     posted: bool = ui.state(False)
     discarded: bool = ui.state(False)
-
-    def __init__(
-        self,
-        resolve_options: ResolveOptions,
-        publish: PublishPoll,
-        *,
-        author_discord_id: int,
-        guild_id: int,
-        channel_id: int,
-        allow_network: bool = False,
-    ) -> None:
-        self._resolve_options = resolve_options
-        self._publish = publish
-        self._author_discord_id = author_discord_id
-        self._guild_id = guild_id
-        self._channel_id = channel_id
-        self._allow_network = allow_network
 
     @property
     def ready(self) -> bool:
@@ -315,7 +306,7 @@ class PollComposer(Screen[None]):
         self.shortened = False
         try:
             self.duration_seconds = parse_poll_duration(draft.duration)
-            menu = await self._resolve_options(parse_poll_choices(draft.choices))
+            menu = await self.resolve_options(parse_poll_choices(draft.choices))
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
             return
@@ -349,7 +340,7 @@ class PollComposer(Screen[None]):
                 draft.question,
                 draft.visibility,
                 now.add(seconds=duration_seconds),
-                self._guild_id,
+                self.guild_id,
                 role_weights=draft.role_weights if local else (),
                 multiple_choice=draft.multiple_choice,
                 description=draft.description,
@@ -363,7 +354,7 @@ class PollComposer(Screen[None]):
             return
         self.problem = None
         try:
-            await self._publish(self.draft, self.menu, self.duration_seconds)
+            await self.publish(self.draft, self.menu, self.duration_seconds)
         except InvalidVoteConfigurationError as error:
             self.problem = Text(error.message)
         else:
@@ -371,7 +362,7 @@ class PollComposer(Screen[None]):
 
     def posted_notice(self) -> ui.semantic.Status:
         """Confirm the poll. A worker sends its card, so there is no message to link yet."""
-        channel = mention(self._channel_id, kind="channel")
+        channel = mention(self.channel_id, kind="channel")
         return ui.status(
             tr(t"poll-posted = Posting your poll in {channel}."),
             tone=ui.Tone.SUCCESS,
@@ -418,7 +409,7 @@ class PollComposer(Screen[None]):
             self.shortened and ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),
             *(self._preview() if started else ()),
             *(self._winners() if started else ()),
-            started and self._allow_network and scope,
+            started and self.allow_network and scope,
             # The control that moves the author forward leads the row.
             ui.action_row(
                 *((post, edit) if self.ready else (edit, post)),
@@ -451,7 +442,7 @@ class PollComposer(Screen[None]):
             poll_card(
                 draft.question,
                 draft.description,
-                self._author_discord_id,
+                self.author_discord_id,
                 None,
                 rows is not None
                 and poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows),
@@ -500,7 +491,7 @@ class PollComposer(Screen[None]):
         weights = tuple(weight for weight in self.draft.role_weights if weight.role_id != role_id)
         if form.multiplier is not None:
             try:
-                weights += (RoleWeight(self._guild_id, VoteKind.GENERIC, role_id, form.multiplier),)
+                weights += (RoleWeight(self.guild_id, VoteKind.GENERIC, role_id, form.multiplier),)
             except InvalidVoteConfigurationError:
                 await event.notice(
                     tr(t"settings-vote-multiplier-invalid = A vote multiplier must be a positive number, such as 1.5.")

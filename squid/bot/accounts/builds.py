@@ -54,14 +54,13 @@ class _Builds:
 class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
     """Show drafts, submissions in review, published builds, credited names and claims."""
 
-    def __init__(self, client: RedstoneSquid, actor: Callable[[], Awaitable[Actor]], public_id: UUID) -> None:
-        self._client = client
-        self._actor = actor
-        self._public_id = public_id
+    client: RedstoneSquid
+    actor: Callable[[], Awaitable[Actor]]
+    public_id: UUID
 
     @ui.resource
     async def builds(self) -> _Builds:
-        app = self._client.application_for(await self._actor())
+        app = self.client.application_for(await self.actor())
         viewer = app.viewer_queries
         async with task_group() as tasks:
             session = tasks.start_soon(viewer.session)
@@ -124,11 +123,11 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
             ui.action_row(
                 ui.action(
                     tr(t"creator-portfolio = Portfolio"),
-                    PortfolioScreen.open.bind(public_id=self._public_id),
+                    PortfolioScreen.open.bind(public_id=self.public_id),
                 ),
                 ui.action(
                     tr(t"account-builds-catalogue = Browse in catalogue"),
-                    BuildBrowseScreen.open_creator_builds.bind(public_id=self._public_id),
+                    BuildBrowseScreen.open_creator_builds.bind(public_id=self.public_id),
                 ),
             ),
         )
@@ -161,10 +160,10 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
                     _ClaimForm().spec(),
                     on_submit=self._claim,
                 ),
-                bool(self._client.notification_site_url)
+                bool(self.client.notification_site_url)
                 and ui.link(
                     tr(t"account-my-requests = My requests"),
-                    f"{self._client.notification_site_url}/me/requests",
+                    f"{self.client.notification_site_url}/me/requests",
                 ),
                 overflow=ui.semantic.ControlOverflow.WRAP,
             ),
@@ -189,7 +188,7 @@ class BuildsPanel(ui.Component[ComponentsV2Target, AppRequest]):
         await self._submit_claim(event, item.value)
 
     async def _submit_claim(self, event: ActionEvent, name: str) -> None:
-        claim = await self._client.application_for(await self._actor()).accounts.request_alias_claim(name)
+        claim = await self.client.application_for(await self.actor()).accounts.request_alias_claim(name)
         await self.builds.reload()
         claim_id = claim.id
         alias_name = claim.alias_name

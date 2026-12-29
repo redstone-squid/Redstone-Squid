@@ -95,6 +95,9 @@ class Starred:
 class StarsScreen(Screen[None, Any, RedstoneSquid]):
     """List a board's posts by score. Only pass boards the reader can open."""
 
+    client: RedstoneSquid
+    boards: Sequence[ReadableBoard]
+
     policy = ResponseSpec(audience="personal", timeout=300, session=SessionSpec("stars"))
 
     board: ReadableBoard = ui.state(opaque=True)
@@ -102,10 +105,10 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
     drawn: Starred | None = ui.state(None, opaque=True)
     """The random post being shown instead of the list."""
 
-    def __init__(self, client: RedstoneSquid, boards: Sequence[ReadableBoard]) -> None:
-        self._client = client
-        self._boards = {str(board.config.id): board for board in boards}
-        self.board = boards[0]
+    @override
+    def setup(self) -> None:
+        self._boards = {str(board.config.id): board for board in self.boards}
+        self.board = self.boards[0]
         self.navigation = widgets.Navigation()
         self._browser = widgets.Browser[Starred, ComponentsV2Target, Request](
             PageSource(self._page),
@@ -120,7 +123,7 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _page(self, selector: PageSelector, page_size: int) -> Page[Starred]:
         board = self.board
-        page = await self._client.current_application().starboards.top_posts(
+        page = await self.client.current_application().starboards.top_posts(
             board.config.id, since=self.period.since, selector=selector, page_size=page_size
         )
         read = [partial(self._read, board, post) for post in page.items]
@@ -128,7 +131,7 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _read(self, board: ReadableBoard, post: StarredPost) -> Starred:
         try:
-            message = (await self._client.lookup_message(post.channel_id, post.origin_message_id)).message
+            message = (await self.client.lookup_message(post.channel_id, post.origin_message_id)).message
         except discord.HTTPException:
             message = None
         # The channel may have become private after the post was made.
@@ -201,7 +204,7 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
 
     async def _draw(self, event: ui.PressEvent) -> None:
         board = self.board
-        post = await self._client.current_application().starboards.random_post(board.config.id, since=self.period.since)
+        post = await self.client.current_application().starboards.random_post(board.config.id, since=self.period.since)
         if post is None:
             await event.notice(tr(t"stars-nothing-to-draw = There are no messages to pick from yet."))
             return

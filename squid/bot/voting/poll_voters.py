@@ -51,11 +51,10 @@ async def poll_discord_ids(accounts: AccountService, snapshot: VoteSessionSnapsh
 class PollVotersScreen(Screen[None]):
     """Every voter in a poll under the choices they made. The card names only the first few."""
 
-    policy = ResponseSpec(audience="personal", timeout=600)
+    snapshot: VoteSessionSnapshot
+    discord_ids: Mapping[Voter, int]
 
-    def __init__(self, snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int]) -> None:
-        self._snapshot = snapshot
-        self._discord_ids = discord_ids
+    policy = ResponseSpec(audience="personal", timeout=600)
 
     @router.route("/polls/{poll_id}/voters")
     @classmethod
@@ -69,12 +68,12 @@ class PollVotersScreen(Screen[None]):
 
     @override
     def render(self) -> ScreenFrame:
-        poll = self._snapshot.poll
+        poll = self.snapshot.poll
         assert poll is not None
-        votes = self._snapshot.raw_tallies()
-        voters = voter_names(self._snapshot, self._discord_ids)
+        votes = self.snapshot.raw_tallies()
+        voters = voter_names(self.snapshot, self.discord_ids)
         blocks: list[ui.LayoutNode[ComponentsV2Target, Request]] = []
-        for option_id, label, emoji in poll_options(self._snapshot):
+        for option_id, label, emoji in poll_options(self.snapshot):
             if not (count := votes.get(option_id, 0)):
                 continue
             choice = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
