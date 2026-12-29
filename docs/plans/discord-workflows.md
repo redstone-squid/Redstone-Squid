@@ -5,16 +5,6 @@ A press or selection is a user action. A redraw can also come from a live update
 The gallery shows the delivered control labels and the fields in a modal. Discord's mobile menus,
 scroll position, native pickers, and the distance between two separate messages need a client walkthrough.
 
-## Where people still have to backtrack
-
-| Goal | Path and obstacle | Suggested change |
-| --- | --- | --- |
-| Continue from an inferred candidate | Review → choose the candidate, even when there is only one → choose its kind if missing → Open candidate draft → Open draft. The first Open creates the draft and leaves the user on the candidate screen. | Select a sole candidate on entry and open its editor when creation succeeds. Keep a reopen action if presentation fails. See [candidate review](../../squid/bot/submission/ui/inference.py). |
-| Follow a record discovered in search | Search records → select a result. The ordinary record detail offers Follow, but the search detail omits it. The reader must find the record again via the records browser. | Share the record follow control between both details, retaining scope and identity. See [record browser](../../squid/bot/catalogue/record_browser.py) and [search results](../../squid/bot/catalogue/search/results.py). |
-| Verify a server repair | Settings → Diagnostics → repair the channel or role in Discord → return to Diagnostics. Selecting the current tab leaves the old findings in place, so the admin visits Server and then Diagnostics again. | Add **Run checks again** beside the findings and preserve the selected finding if it still exists. See [settings navigation](../../squid/bot/settings/screen.py). |
-| Propose a tag as a new member | Tags → Propose → read the account requirement → run `/account` → set up the account → reopen Tags and return to Propose. The existing screen remembers the original account ID. | Start account setup at Propose, refresh the actor on return, and keep that tab selected. See [tag contribution](../../squid/bot/tags_view.py). |
-| Correct the kind of a new build | Omit kind in `/submit` → the editor opens a Door. Someone entering an extender has to restart the command to change that choice. | Offer a kind choice when omitted, or preserve common answers when switching kind in the draft. See [submission intake](../../squid/bot/submission/form.py). |
-
 ## Paths to replay after changing a screen
 
 | Person and task | Sequence to check manually | Related tests |

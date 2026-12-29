@@ -5913,6 +5913,10 @@ submit-door-size-format = Write it as width x height x depth, such as `2x2x1` or
 
 submit-inapplicable-options = Options do not apply
 
+submit-kind-heading = What are you submitting?
+
+submit-kind-opened = Draft created. Reopen it from the Builds tab of { $account }.
+
 submit-name-help = An optional name for the build.
 
 submit-pattern-options-only = Patterns can only be supplied for doors and extenders.

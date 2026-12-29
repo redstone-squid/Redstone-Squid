@@ -1,6 +1,6 @@
 """Create or resume a submission draft from supplied slash-command options."""
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from typing import Any, override
@@ -30,12 +30,22 @@ from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.versions.domain import MinecraftVersion
-from squid_i18n import md_tr, tr
+from squid_i18n import Text, md_tr, tr
 from squid_ui.ext.discord import Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import RouteRef
 
 router = AppRoutes()
+
+type SubmissionForm = DraftEditorScreen | ui.LayoutNode[ComponentsV2Target, Request]
+
+BUILD_KINDS: dict[BuildCategoryLiteral, Text] = {
+    "Door": tr(t"command-build-submit-choice-category-door = Door"),
+    "Extender": tr(t"command-build-submit-choice-category-extender = Extender"),
+    "Utility": tr(t"command-build-submit-choice-category-utility = Utility"),
+    "Entrance": tr(t"command-build-submit-choice-category-entrance = Entrance"),
+    "Other": tr(t"command-build-submit-choice-category-other = Other"),
+}
 
 
 class VariationScreen(Screen[None, Any, RedstoneSquid]):
@@ -110,10 +120,42 @@ async def start_variation(request: AppRequest, build_id: int) -> VariationScreen
     return VariationScreen(await request.client.current_application().build_queries.get_public(build_id))
 
 
+class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
+    """Ask what a new build is, then open its draft with the options already given to the command."""
+
+    policy = ResponseSpec(audience="personal", timeout=600)
+    opened: bool = ui.state(False)
+
+    def __init__(
+        self,
+        open_form: Callable[[AppRequest, BuildCategoryLiteral], Awaitable[SubmissionForm]],
+        kinds: Sequence[BuildCategoryLiteral],
+    ) -> None:
+        self._open_form = open_form
+        self.kinds = kinds
+
+    @override
+    def render(self) -> tuple[ui.LayoutNode[ComponentsV2Target, AppRequest], ...]:
+        if self.opened:
+            account = self.mention("account")
+            return (ui.note(tr(t"submit-kind-opened = Draft created. Reopen it from the Builds tab of {account}.")),)
+        return (
+            ui.heading(tr(t"submit-kind-heading = What are you submitting?")),
+            ui.action_row(
+                *(ui.action(BUILD_KINDS[kind], partial(self._choose, kind), key=kind.lower()) for kind in self.kinds)
+            ),
+        )
+
+    async def _choose(self, kind: BuildCategoryLiteral, event: ui.PressEvent[AppRequest]) -> None:
+        form = await self._open_form(event.context, kind)
+        self.opened = isinstance(form, DraftEditorScreen)
+        await event.context.respond(form, audience="personal")
+
+
 async def open_submission_form(
     request: AppRequest,
+    category: BuildCategoryLiteral,
     *,
-    category: BuildCategoryLiteral = "Door",
     name: str | None = None,
     door_size: str | None = None,
     door_type: DoorTypeLiteral | None = None,
@@ -127,7 +169,7 @@ async def open_submission_form(
     file_2: discord.Attachment | None = None,
     file_3: discord.Attachment | None = None,
     file_4: discord.Attachment | None = None,
-) -> DraftEditorScreen | ui.LayoutNode[ComponentsV2Target, Request] | None:
+) -> SubmissionForm:
     """Submit a build. Every option is optional; fill in the rest in the form that opens."""
     uploader_account_id = await ensure_account(request)
 

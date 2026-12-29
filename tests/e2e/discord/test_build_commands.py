@@ -41,9 +41,11 @@ async def test_submit_a_named_door_and_find_it_in_private_drafts() -> None:
         # The other member has a consented account but owns no drafts.
         accounts.seed_account(other.id, account_id=9, consent=PrivacyNoticeReceipt.grant_current())
 
-        submitted = await author.slash(channel, "submit", name="Aurora", opening_size="2x2")
+        submitted = await author.slash(channel, "submit", name="Aurora")
         assert submitted.response is not None
         assert submitted.response.ephemeral
+        chosen = await author.click(submitted.response.message, label="Door")
+        assert chosen.followups or chosen.response is not None
 
         listed = await author.slash(channel, "open", address="/drafts")
         assert listed.response is not None

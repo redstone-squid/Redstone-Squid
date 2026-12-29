@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Mapping
 from enum import StrEnum
+from functools import partial
 from typing import TYPE_CHECKING, Any, Self, override
 
 import discord
@@ -23,7 +24,7 @@ from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_t
 from squid.bot.catalogue.search.results import SearchScreen
 from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
-from squid.bot.submission.form import open_submission_form, start_variation
+from squid.bot.submission.form import BUILD_KINDS, BuildKindScreen, open_submission_form, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
     review_attachments,
@@ -328,13 +329,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "category": Option(
                 name=tr(t"command-build-submit-category-name = kind"),
                 description=tr(t"submit-category-help = The kind of build to submit."),
-                choices=[
-                    Choice("Door", tr(t"command-build-submit-choice-category-door = Door")),
-                    Choice("Extender", tr(t"command-build-submit-choice-category-extender = Extender")),
-                    Choice("Utility", tr(t"command-build-submit-choice-category-utility = Utility")),
-                    Choice("Entrance", tr(t"command-build-submit-choice-category-entrance = Entrance")),
-                    Choice("Other", tr(t"command-build-submit-choice-category-other = Other")),
-                ],
+                choices=[Choice(kind, label) for kind, label in BUILD_KINDS.items()],
             ),
             "name": Option(
                 name=tr(t"command-build-submit-name-name = name"),
@@ -415,7 +410,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self,
         request: Request[Self, BotT],
         *,
-        category: BuildCategoryLiteral = "Door",
+        category: BuildCategoryLiteral | None = None,
         name: str | None = None,
         door_size: str | None = None,
         door_type: DoorTypeLiteral | None = None,
@@ -431,9 +426,8 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         file_4: discord.Attachment | None = None,
     ) -> None:
         """Open a retained draft with the supplied form values and attachments."""
-        form = await open_submission_form(
-            request,
-            category=category,
+        open_form = partial(
+            open_submission_form,
             name=name,
             door_size=door_size,
             door_type=door_type,
@@ -448,8 +442,14 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             file_3=file_3,
             file_4=file_4,
         )
-        if form is not None:
-            await request.respond(form)
+        if category is None and (door_size is not None or door_type is not None):
+            category = "Door"
+        if category is not None:
+            await request.respond(await open_form(request, category))
+        else:
+            await request.respond(
+                BuildKindScreen(open_form, tuple(BUILD_KINDS) if patterns is None else ("Door", "Extender"))
+            )
 
 
 async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
