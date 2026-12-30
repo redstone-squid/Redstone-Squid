@@ -4392,8 +4392,6 @@ poll-compose-network = Posts to all servers.
 
 poll-compose-post = Post poll
 
-poll-compose-schedule = Schedule poll
-
 poll-compose-title = New poll
 
 poll-compose-weights = Vote weights
@@ -4551,8 +4549,6 @@ poll-scheduled = Scheduled for { $when } in { $channel }. Manage it in /polls.
 poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days.
 
 poll-start-button = Schedule
-
-poll-start-change = Change time
 
 poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00. Clear to post now.
 
