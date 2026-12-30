@@ -105,6 +105,39 @@ async def stop_impersonation(
     await application.impersonation.stop(caller.browser_binding(), session_id)
 
 
+@dataclass(frozen=True)
+class TimeZonePreference:
+    time_zone: str | None
+    """IANA name, such as Europe/Berlin, or null when none is saved."""
+
+
+@get("/settings/time-zone", operation_id="time_zone_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
+@private_response
+async def time_zone(caller: CurrentCaller, application: Application) -> TimeZonePreference:
+    """Return the signed-in account's saved time zone."""
+    return TimeZonePreference(await application.settings.time_zone())
+
+
+@post(
+    "/settings/time-zone",
+    operation_id="time_zone_set",
+    dependencies={"_reservation": Provide(reserve_session_change)},
+    security=[WEB_WRITE],
+    opt=contract(cli=browser_only()),
+)
+@private_response
+async def set_time_zone(
+    data: JSONBody[TimeZonePreference],
+    caller: CurrentCaller,
+    application: Application,
+    *,
+    _reservation: NamedDependency[SkipValidation[None]],
+) -> TimeZonePreference:
+    """Save the account's time zone. Accepts a city name as well. Null clears it."""
+    caller.browser_binding()
+    return TimeZonePreference(await application.settings.save_time_zone(data.time_zone))
+
+
 @get("/title-baseline", operation_id="title_baseline_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
 @private_response
 async def title_baseline(caller: CurrentCaller, application: Application) -> BaselinePreferences:

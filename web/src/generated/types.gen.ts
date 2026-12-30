@@ -6844,6 +6844,13 @@ export type TileableSummary = {
 };
 
 /**
+ * TimeZonePreference
+ */
+export type TimeZonePreference = {
+    time_zone: string | null;
+};
+
+/**
  * TimelineEntry
  */
 export type TimelineEntry = {
@@ -19546,6 +19553,66 @@ export type TitleBaselineSetResponses = {
 };
 
 export type TitleBaselineSetResponse = TitleBaselineSetResponses[keyof TitleBaselineSetResponses];
+
+export type TimeZoneGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/settings/time-zone';
+};
+
+export type TimeZoneGetErrors = {
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TimeZoneGetError = TimeZoneGetErrors[keyof TimeZoneGetErrors];
+
+export type TimeZoneGetResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: TimeZonePreference;
+};
+
+export type TimeZoneGetResponse = TimeZoneGetResponses[keyof TimeZoneGetResponses];
+
+export type TimeZoneSetData = {
+    body: TimeZonePreference;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/settings/time-zone';
+};
+
+export type TimeZoneSetErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TimeZoneSetError = TimeZoneSetErrors[keyof TimeZoneSetErrors];
+
+export type TimeZoneSetResponses = {
+    /**
+     * Document created, URL follows
+     */
+    201: TimeZonePreference;
+};
+
+export type TimeZoneSetResponse = TimeZoneSetResponses[keyof TimeZoneSetResponses];
 
 export type CatalogueStatsData = {
     body?: never;

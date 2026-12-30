@@ -755,6 +755,7 @@ const baselineOption = {
   kinds: ["Door"],
 };
 const titleBaselines = new Map<string, number[] | null>();
+const timeZones = new Map<string, string | null>();
 /** Sessions that have claimed CircuitSage's unowned credit. */
 const claimed = new Set<string>();
 /** Each session's subscription to the fixture creator. */
@@ -1385,6 +1386,18 @@ async function routeRequest(request: Request): Promise<Response> {
       );
     }
     return problem(request, 422, "VALIDATION_ERROR");
+  }
+  if (url.pathname === "/v1/settings/time-zone") {
+    const user = cookie(request, "__Host-squid_session");
+    if (request.method === "POST") {
+      if (user === undefined || session(request).user === null)
+        return problem(request, 401, "AUTHENTICATION_REQUIRED");
+      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+      const { time_zone } = (await request.json()) as { time_zone: string | null };
+      timeZones.set(user, time_zone);
+      return json({ time_zone }, 201);
+    }
+    return json({ time_zone: (user === undefined ? undefined : timeZones.get(user)) ?? null });
   }
   if (url.pathname === "/v1/title-baseline") {
     const user = cookie(request, "__Host-squid_session");

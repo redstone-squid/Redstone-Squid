@@ -24,9 +24,11 @@ from squid.api.v1.search import router as search_router
 from squid.api.v1.session import (
     inspect_impersonation,
     session_snapshot,
+    set_time_zone,
     set_title_baseline,
     start_impersonation,
     stop_impersonation,
+    time_zone,
     title_baseline,
 )
 from squid.api.v1.settings import router as settings_router
@@ -66,6 +68,8 @@ router = Router(
         session_snapshot,
         title_baseline,
         set_title_baseline,
+        time_zone,
+        set_time_zone,
         catalogue_stats,
         start_impersonation,
         inspect_impersonation,

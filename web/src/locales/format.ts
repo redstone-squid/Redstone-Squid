@@ -144,3 +144,8 @@ export function select(
 }
 
 export { pseudoText } from "./pseudo";
+
+/** IANA zones to choose from. Leaves out `Etc/GMT+1` and the like, whose signs are reversed. */
+export function timeZoneNames(): string[] {
+  return Intl.supportedValuesOf("timeZone").filter((zone) => !zone.startsWith("Etc/"));
+}

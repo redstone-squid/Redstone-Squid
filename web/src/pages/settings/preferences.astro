@@ -1,6 +1,6 @@
 ---
 import Preferences from "@/features/settings/Preferences.svelte";
-import { titleBaselineGet, titleBaselineSet } from "@/generated/sdk.gen";
+import { timeZoneGet, timeZoneSet, titleBaselineGet, titleBaselineSet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import { LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -11,7 +11,10 @@ import { handleSettingsPost } from "@/server/settings";
 
 requireSession(Astro);
 const { locale, requestedPath, theme, contrast, shortcuts } = Astro.locals;
-const baselines = await load(titleBaselineGet({ client: Astro.locals.api }));
+const [baselines, { time_zone: timeZone }] = await Promise.all([
+  load(titleBaselineGet({ client: Astro.locals.api })),
+  load(timeZoneGet({ client: Astro.locals.api })),
+]);
 
 const result = await handleSettingsPost(Astro, "preferences", {
   baseline: async (form) => {
@@ -23,6 +26,17 @@ const result = await handleSettingsPost(Astro, "preferences", {
     );
     return { done: "saved", fragment: "titles" };
   },
+  "time-zone": async (form) => {
+    const zone = form.text("time_zone");
+    await load(
+      timeZoneSet({
+        client: Astro.locals.api,
+        headers: form.headers,
+        body: { time_zone: zone === "" ? null : zone },
+      }),
+    );
+    return { done: "saved", fragment: "time-zone" };
+  },
 });
 if (result instanceof Response) return result;
 ---
@@ -30,6 +44,7 @@ if (result instanceof Response) return result;
 <SettingsLayout notices={{ saved: m.settingsSaved }} error={result.failure?.message ?? null}>
   <Preferences
     {baselines}
+    {timeZone}
     {theme}
     {contrast}
     {shortcuts}
