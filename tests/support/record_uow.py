@@ -47,16 +47,8 @@ class FakeCandidates:
     async def trapdoor(self) -> CandidateTag | None:
         raise NotImplementedError
 
-    async def list_for_door_widths(
-        self,
-        height: int,
-        depth: int,
-        orientation: str,
-        version_id: int | None,
-        *,
-        edition: str = "Java",
-        minimum: int,
-        maximum: int | None,
+    async def list_for_door_opening(
+        self, opening: Opening, orientation: str, version_id: int | None = None, *, edition: str = "Java"
     ) -> Sequence[CandidateBuild]:
         return tuple(
             candidate
@@ -64,15 +56,7 @@ class FakeCandidates:
             if candidate.door is not None
             and candidate.door.orientation == orientation
             and (version_id is None or version_id in candidate.version_ids)
-            and (
-                candidate.parameterization is not None
-                or (
-                    candidate.door_opening is not None
-                    and candidate.door_opening[1:] == (height, depth)
-                    and candidate.door_opening[0] >= minimum
-                    and (maximum is None or candidate.door_opening[0] <= maximum)
-                )
-            )
+            and (candidate.parameterization is not None or candidate.door_opening == opening)
         )
 
 

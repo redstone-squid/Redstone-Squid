@@ -25,7 +25,7 @@ them below the winning ranges.
 
 A door still fails its whole category when it definitely supports openings the solver can't compare,
 such as a width and height that both vary with a depth of `x*y`. Leaving it out could name the wrong
-winner. Registered width ranges (`squid/core/door_ranges`) still fail on any unresolved opening.
+winner.
 
 ## 2. Expandable records
 

@@ -114,7 +114,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         await session.flush()
         family_id, fixed_id = family.id, fixed.id
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-        candidates = await uow.record_candidates.list_for_door_widths(3, 1, "Door", None, minimum=6, maximum=6)
+        candidates = await uow.record_candidates.list_for_door_opening((6, 3, 1), "Door")
         assert {candidate.candidate.build_id for candidate in candidates} == {family_id, fixed_id}
         loaded = next(candidate for candidate in candidates if candidate.candidate.build_id == family_id)
         assert loaded.parameterization == expansion_document()
@@ -122,7 +122,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         assert loaded.candidate.timing_variants == ()
         assert loaded.candidate.completion_at is None
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-        candidates = await uow.record_candidates.list_for_door_widths(3, 1, "Door", None, minimum=9999, maximum=9999)
+        candidates = await uow.record_candidates.list_for_door_opening((9999, 3, 1), "Door")
         assert [candidate.candidate.build_id for candidate in candidates] == [family_id]
     async with SqlAlchemyUnitOfWork(sessions, TEST_WORKER) as uow:
-        assert await uow.record_candidates.list_for_door_widths(3, 1, "Skydoor", None, minimum=6, maximum=6) == ()
+        assert await uow.record_candidates.list_for_door_opening((6, 3, 1), "Skydoor") == ()

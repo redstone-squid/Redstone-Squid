@@ -1731,14 +1731,6 @@ export type DoorHolderPeriod = {
 export type DoorKind = 'fixed' | 'expandable' | 'tileable';
 
 /**
- * DoorLineAnalysis
- */
-export type DoorLineAnalysis = {
-    analysis: SmallestRegionAnalysis;
-    configurations: Array<DoorRegionConfiguration>;
-};
-
-/**
  * DoorMeasurements
  */
 export type DoorMeasurements = {
@@ -1824,48 +1816,6 @@ export type DoorPointResult = {
 };
 
 /**
- * DoorRangeQuery
- */
-export type DoorRangeQuery = {
-    edition?: 'Java' | 'Bedrock';
-    orientation?: 'Door' | 'Skydoor';
-    type_ids?: Array<number>;
-    restriction_ids?: Array<number>;
-    restriction_values?: Array<[
-        number,
-        'exact' | 'at_most' | 'at_least',
-        string
-    ] | unknown>;
-    version_id?: number | null;
-    follow_current_version?: boolean;
-    axis?: 'width';
-    criterion?: 'smallest';
-    height: number;
-    depth?: number;
-    minimum?: number;
-    maximum?: number | null;
-};
-
-/**
- * DoorRangeReference
- */
-export type DoorRangeReference = {
-    query_id: number;
-};
-
-/**
- * DoorRangeResult
- */
-export type DoorRangeResult = {
-    query: DoorRangeQuery;
-    evaluated_at: string;
-    analysis: SmallestRegionAnalysis;
-    configurations: Array<DoorRegionConfiguration>;
-    labels?: RangeLabels;
-    holders?: Array<RecordHolderSummary>;
-};
-
-/**
  * DoorRecordQuery
  */
 export type DoorRecordQuery = {
@@ -1896,16 +1846,6 @@ export type DoorRegionAttempt = {
     snapshot_digest: string | null;
     result: DoorRegionResult | null;
     retired: boolean;
-};
-
-/**
- * DoorRegionConfiguration
- */
-export type DoorRegionConfiguration = {
-    id: number;
-    build_id: number;
-    branch_index: number | null;
-    diagnostics?: Array<ExpansionDiagnostic>;
 };
 
 /**
@@ -3048,16 +2988,6 @@ export type InstallationResponse = {
 export type IntakeStatus = 'pending' | 'ready' | 'failed' | 'discarded';
 
 /**
- * IntegerProgression
- */
-export type IntegerProgression = {
-    minimum?: number;
-    maximum?: number | null;
-    period?: number;
-    residue?: number;
-};
-
-/**
  * IssueAttachment
  */
 export type IssueAttachment = {
@@ -3172,8 +3102,6 @@ export type LiveDoorRecord = {
     configurations: Array<LiveDoorConfiguration>;
     frontier_configurations?: FrontierResolution | null;
 };
-
-export type LiveRecordLookup = DoorPointQuery | DoorRangeQuery;
 
 /**
  * MapNameRequest
@@ -3969,16 +3897,6 @@ export type PageSquidCoreCollectionsServiceCollectionSummary = {
 };
 
 /**
- * Page[RangeRegistration]
- */
-export type PageSquidCoreDoorRangesApplicationSnapshotsRangeRegistration = {
-    items: Array<RangeRegistration>;
-    total: number;
-    next: PageAnchor | null;
-    prev: PageAnchor | null;
-};
-
-/**
  * Page[RecomputeItem]
  */
 export type PageSquidCoreRecordsApplicationInspectionRecomputeItem = {
@@ -4521,37 +4439,12 @@ export type PublicSpanRecord = {
 };
 
 /**
- * PublishedDoorPoint
- */
-export type PublishedDoorPoint = {
-    query_id: number;
-    query: DoorRangeQuery;
-    opening: [
-        number,
-        number,
-        number
-    ];
-    status: PublishedPointStatus;
-    publication: RangeAttemptSummary | null;
-    latest: RangeAttemptSummary | null;
-    region: SmallestRecordRegion | null;
-    configurations: Array<DoorRegionConfiguration>;
-    last_checked_at?: string | null;
-    refresh_pending?: boolean;
-};
-
-/**
  * PublishedPerformance
  */
 export type PublishedPerformance = {
     volume: number | null;
     timings: Array<number | null>;
 };
-
-/**
- * PublishedPointStatus
- */
-export type PublishedPointStatus = 'published' | 'not_published' | 'outside_query';
 
 export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
 
@@ -4563,86 +4456,6 @@ export type QueueLinks = {
     pending_path: string | null;
     history_path: string | null;
     submit_path: string | null;
-};
-
-/**
- * RangeAttempt
- */
-export type RangeAttempt = {
-    id: number;
-    query_id: number;
-    generation: number;
-    rules_revision_id: number;
-    started_at: string;
-    completed_at: string | null;
-    is_active: boolean;
-    result: DoorLineAnalysis | null;
-    error: string | null;
-    snapshot_hash: string | null;
-    captured_at: string | null;
-    resolved_version_id?: number | null;
-};
-
-/**
- * RangeAttemptSummary
- */
-export type RangeAttemptSummary = {
-    id: number;
-    generation: number;
-    rules_revision_id: number;
-    started_at: string;
-    completed_at: string | null;
-    captured_at: string | null;
-    snapshot_hash: string | null;
-    analysis_status: RegionAnalysisStatus | null;
-    error: string | null;
-    resolved_version_id?: number | null;
-};
-
-/**
- * RangeLabels
- */
-export type RangeLabels = {
-    types?: Array<RangeTag>;
-    restrictions?: Array<RangeTag>;
-    version?: string | null;
-};
-
-/**
- * RangePublication
- */
-export type RangePublication = {
-    query_id: number;
-    query: DoorRangeQuery;
-    active: RangeAttempt | null;
-    latest: RangeAttempt | null;
-    last_checked_at?: string | null;
-    refresh_pending?: boolean;
-    labels?: RangeLabels;
-    holders?: Array<RecordHolderSummary>;
-};
-
-/**
- * RangeRegistration
- */
-export type RangeRegistration = {
-    query_id: number;
-    query: DoorRangeQuery;
-    published_at: string | null;
-    last_checked_at: string | null;
-    refresh_pending: boolean;
-    labels?: RangeLabels;
-};
-
-/**
- * RangeTag
- */
-export type RangeTag = {
-    id: number;
-    name: string;
-    slug: string;
-    operator?: string | null;
-    value?: string | null;
 };
 
 /**
@@ -5183,7 +4996,6 @@ export type RecordView = {
     published_at?: string | null;
     previous_publication_at?: string | null;
     viewer?: RecordViewer | null;
-    range_query_id?: number | null;
     opening_regions?: OpeningRegions | null;
     spans?: Array<SpanRecordLink>;
     contenders?: CategorySearch | null;
@@ -5271,7 +5083,7 @@ export type RecordsFilter = {
 /**
  * RegionAnalysisStatus
  */
-export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded' | 'timed_out';
+export type RegionAnalysisStatus = 'exact' | 'unsupported' | 'limit_exceeded';
 
 /**
  * RelatedTag
@@ -6266,24 +6078,6 @@ export type SimpleIssue = {
      */
     code: 'invalid_value' | 'required' | 'wrong_type' | 'unknown_field' | 'removed_field' | 'unknown_option' | 'incompatible_fields';
     params: EmptyParams;
-};
-
-/**
- * SmallestRecordRegion
- */
-export type SmallestRecordRegion = {
-    domain: IntegerProgression;
-    resolution: RecordResolution;
-    holder_configuration_ids?: Array<number>;
-};
-
-/**
- * SmallestRegionAnalysis
- */
-export type SmallestRegionAnalysis = {
-    status: RegionAnalysisStatus;
-    regions?: Array<SmallestRecordRegion>;
-    diagnostic?: string | null;
 };
 
 /**
@@ -16940,7 +16734,7 @@ export type RecordsSetVersionAliasResponses = {
 export type RecordsSetVersionAliasResponse = RecordsSetVersionAliasResponses[keyof RecordsSetVersionAliasResponses];
 
 export type RecordsLookupData = {
-    body: LiveRecordLookup;
+    body: DoorPointQuery;
     path?: never;
     query?: never;
     url: '/v1/records/lookup';
@@ -16971,7 +16765,7 @@ export type RecordsLookupResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: DoorPointResult | DoorRangeResult;
+    200: DoorPointResult;
 };
 
 export type RecordsLookupResponse = RecordsLookupResponses[keyof RecordsLookupResponses];
@@ -17331,262 +17125,6 @@ export type RecordsOpeningGetResponses = {
 };
 
 export type RecordsOpeningGetResponse = RecordsOpeningGetResponses[keyof RecordsOpeningGetResponses];
-
-export type RecordsListDoorRangesData = {
-    body?: never;
-    headers?: {
-        'If-None-Match'?: string;
-    };
-    path?: never;
-    query?: {
-        orientation?: Array<'Door' | 'Skydoor'> | null;
-        height?: Array<number> | null;
-        depth?: Array<number> | null;
-        /**
-         * Maximum number of items to return.
-         */
-        page_size?: number;
-        /**
-         * Number of items to skip. Excludes cursor.
-         */
-        offset?: number | null;
-        sort?: ChronologicalSort;
-        /**
-         * An opaque cursor from a page's `next` or `prev`. Send it with the same sort. Excludes offset.
-         */
-        cursor?: string | null;
-    };
-    url: '/v1/records/ranges/door';
-};
-
-export type RecordsListDoorRangesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsListDoorRangesError = RecordsListDoorRangesErrors[keyof RecordsListDoorRangesErrors];
-
-export type RecordsListDoorRangesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PageSquidCoreDoorRangesApplicationSnapshotsRangeRegistration;
-};
-
-export type RecordsListDoorRangesResponse = RecordsListDoorRangesResponses[keyof RecordsListDoorRangesResponses];
-
-export type RecordsRegisterDoorRangesData = {
-    body: DoorRangeQuery;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path?: never;
-    query?: never;
-    url: '/v1/records/ranges/door';
-};
-
-export type RecordsRegisterDoorRangesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetail;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetail;
-    /**
-     * Conflict
-     */
-    409: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsRegisterDoorRangesError = RecordsRegisterDoorRangesErrors[keyof RecordsRegisterDoorRangesErrors];
-
-export type RecordsRegisterDoorRangesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: DoorRangeReference;
-};
-
-export type RecordsRegisterDoorRangesResponse = RecordsRegisterDoorRangesResponses[keyof RecordsRegisterDoorRangesResponses];
-
-export type RecordsGetDoorRangesData = {
-    body?: never;
-    path: {
-        query_id: number;
-    };
-    query?: never;
-    url: '/v1/records/ranges/door/{query_id}';
-};
-
-export type RecordsGetDoorRangesErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsGetDoorRangesError = RecordsGetDoorRangesErrors[keyof RecordsGetDoorRangesErrors];
-
-export type RecordsGetDoorRangesResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: RangePublication;
-};
-
-export type RecordsGetDoorRangesResponse = RecordsGetDoorRangesResponses[keyof RecordsGetDoorRangesResponses];
-
-export type RecordsRefreshDoorRangesData = {
-    body?: never;
-    headers?: {
-        /**
-         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
-         */
-        'Idempotency-Key'?: string | null;
-    };
-    path: {
-        query_id: number;
-    };
-    query?: never;
-    url: '/v1/records/ranges/door/{query_id}/refresh';
-};
-
-export type RecordsRefreshDoorRangesErrors = {
-    /**
-     * Bad Request
-     */
-    400: ProblemDetail;
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetail;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetail;
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Conflict
-     */
-    409: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsRefreshDoorRangesError = RecordsRefreshDoorRangesErrors[keyof RecordsRefreshDoorRangesErrors];
-
-export type RecordsRefreshDoorRangesResponses = {
-    /**
-     * Request accepted, processing continues off-line
-     */
-    202: DoorRangeReference;
-};
-
-export type RecordsRefreshDoorRangesResponse = RecordsRefreshDoorRangesResponses[keyof RecordsRefreshDoorRangesResponses];
-
-export type RecordsGetDoorRangePointData = {
-    body?: never;
-    path: {
-        query_id: number;
-        width: number;
-    };
-    query?: never;
-    url: '/v1/records/ranges/door/{query_id}/at/{width}';
-};
-
-export type RecordsGetDoorRangePointErrors = {
-    /**
-     * Not Found
-     */
-    404: ProblemDetail;
-    /**
-     * Unprocessable Content
-     */
-    422: ValidationProblemDetail;
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-    /**
-     * Internal Server Error
-     */
-    500: ProblemDetail;
-    /**
-     * Service Unavailable
-     */
-    503: ProblemDetail;
-};
-
-export type RecordsGetDoorRangePointError = RecordsGetDoorRangePointErrors[keyof RecordsGetDoorRangePointErrors];
-
-export type RecordsGetDoorRangePointResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: PublishedDoorPoint;
-};
-
-export type RecordsGetDoorRangePointResponse = RecordsGetDoorRangePointResponses[keyof RecordsGetDoorRangePointResponses];
 
 export type RecordsRecomputeData = {
     body?: never;

@@ -20,17 +20,9 @@ from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import (
     DoorParameterization,
     ExpansionBranch,
-    ExpansionParameter,
     ExpansionTiming,
 )
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
-from squid.core.door_ranges.application.analysis import DoorRangeQuery, RangeLabels
-from squid.core.door_ranges.application.ports import (
-    RangePublicationRepository,
-    RangePublicationUnitOfWork,
-)
-from squid.core.door_ranges.application.publication import RangePublicationService
-from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import (
     PublicRecordQueryService,
@@ -41,7 +33,6 @@ from squid.core.records.application.candidates import CandidateBuild, CandidateT
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.ports import (
-    DoorRangeRegistry,
     PublicRecordUnitOfWork,
     RecomputeLease,
     RecordCandidateRepository,
@@ -60,7 +51,6 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease, RecordTagRole
-from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from tests.support.catalogue import catalogue_name
 from tests.support.database import TEST_WORKER
 from tests.support.record_uow import FakeCandidates, FakeRuns, RecordScope
@@ -293,8 +283,6 @@ async def test_public_record_query_preserves_holder_order(public_records: MagicM
     public_records.record_queries.list_title_criteria.return_value = ()
     public_records.record_queries.category_tags.return_value = {}, ()
     public_records.record_queries.refresh_pending.return_value = False
-    public_records.door_ranges = create_autospec(DoorRangeRegistry, instance=True)
-    public_records.door_ranges.list_registered.return_value = ()
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))
     service = PublicRecordQueryService(builds, uow_factory=lambda: public_records)
 
@@ -344,48 +332,6 @@ async def test_process_queue_publishes_and_acknowledges_one_kind_per_batch() -> 
     assert result.rebuild is not None
     assert result.rebuild.run_ids == (1, 2)
     assert runs.completed == (BuildKind.DOOR, BuildKind.EXTENDER)
-
-
-async def test_width_lookup_filters_tags_and_versions_without_writes() -> None:
-    fixed = _door(1, volume=1, opening=10, restrictions=())
-    family = replace(
-        fixed,
-        candidate=replace(fixed.candidate, build_id=2),
-        parameterization=DoorParameterization(
-            parameters=(
-                ExpansionParameter(
-                    name="n", minimum=1, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)
-                ),
-            ),
-            branches=(ExpansionBranch(opening_width="n", opening_height="2", opening_depth="1", volume="10n"),),
-        ),
-    )
-    wrong_version = replace(family, candidate=replace(family.candidate, build_id=3), version_ids=frozenset({4}))
-    wrong_type = replace(family, candidate=replace(family.candidate, build_id=4), types=())
-    candidates = FakeCandidates((fixed, family, wrong_version, wrong_type))
-    scope = create_autospec(RangePublicationUnitOfWork, instance=True)
-    scope.__aenter__.return_value = scope
-    scope.record_candidates = candidates
-    scope.door_ranges = create_autospec(RangePublicationRepository, instance=True)
-    scope.door_ranges.labels.return_value = (RangeLabels(),)
-    service = RangePublicationService(
-        create_autospec(PermissionService, instance=True),
-        uow_factory=lambda: scope,
-        analyzer=SubprocessRangeAnalyzer(),
-        builds=FakePublicBuilds(()),
-        publishing=anyio.CapacityLimiter(1),
-        live_lookups=anyio.CapacityLimiter(2),
-        actor=AnonymousActor(),
-    )
-    result = await service.lookup(DoorRangeQuery(height=2, type_ids=frozenset({20}), version_id=3))
-    assert result.analysis.status is RegionAnalysisStatus.EXACT
-    assert [(r.domain.minimum, r.domain.maximum, r.resolution.holder_ids) for r in result.analysis.regions] == [
-        (1, 1, (2,)),
-        (2, 2, (1,)),
-        (3, None, (2,)),
-    ]
-    assert {c.build_id for c in result.configurations} == {1, 2}
-    scope.commit.assert_not_awaited()
 
 
 def _expanding_door(*, steps: tuple[int, ...] = (1,), maximum_kind: str = "unbounded") -> CandidateBuild:

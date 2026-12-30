@@ -32,7 +32,6 @@ from squid.core.collections.infrastructure.repository import PostgresCollectionR
 from squid.core.collections.infrastructure.saved_filters import PostgresSavedFilterRepository
 from squid.core.conversations.infrastructure import PostgresCaseForum, PostgresConversations
 from squid.core.diagnostics.infrastructure.repository import PostgresErrorReportRepository
-from squid.core.door_ranges.infrastructure.repository import PostgresRangePublicationRepository
 from squid.core.edits.domain import ConcurrentEditError
 from squid.core.edits.infrastructure import PostgresEditRepository
 from squid.core.errors import InvalidStateError
@@ -274,10 +273,6 @@ class SqlAlchemyUnitOfWork(SessionUnitOfWork):
     @cached_property
     def record_previews(self) -> PostgresPreviewReader:
         return PostgresPreviewReader(self._active_session, self.record_settings, self.record_publication)
-
-    @cached_property
-    def door_ranges(self) -> PostgresRangePublicationRepository:
-        return PostgresRangePublicationRepository(self._active_session)
 
     @cached_property
     def record_candidates(self) -> PostgresRecordCandidateRepository:

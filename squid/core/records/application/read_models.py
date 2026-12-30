@@ -538,8 +538,7 @@ class PublicRecordDetail:
     named by `gaps`: builds that could take the record once their missing facts are
     known. `releases` lists the title's runs of releases with the same outcome, and
     `criteria` the other criteria of its category, and `contenders` the builds listing that
-    competes in it, when the listing can say it. `range_query_id` names a registered
-    door range query whose widths include this record's opening, and `opening_regions`
+    competes in it, when the listing can say it. `opening_regions`
     compares a smallest door record across opening sizes. `published_at` is set when
     the page shows what Squid published at that time. Hidden builds are left out. The
     REST API serializes this type as it is, so a new field changes the published contract.
@@ -570,7 +569,6 @@ class PublicRecordDetail:
     published_at: datetime | None = None
     previous_publication_at: datetime | None = None
     viewer: RecordViewer | None = None
-    range_query_id: int | None = None
     opening_regions: OpeningRegions | None = None
     spans: tuple[SpanRecordLink, ...] = ()
     contenders: CategorySearch | None = None

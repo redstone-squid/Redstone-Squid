@@ -4964,8 +4964,6 @@ records-no-titles-need-review = Every active record title uses known terms.
 
 records-opening-or-length = Opening size or extender length
 
-records-opening-width-invalid = Opening width must be a positive 32-bit integer.
-
 records-parameterized-record-restriction = Parameterized record restriction is missing a category value.
 
 records-patterns = Pattern IDs or extender type names

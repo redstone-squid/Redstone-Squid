@@ -21,7 +21,6 @@ EXPECTED_QUEUES = {
     "domain_events.discord",
     "notification_deliveries",
     "record_recomputation",
-    "door_range_recomputation",
     "schematic_jobs",
     "schematic_renders",
     "search_embeddings",

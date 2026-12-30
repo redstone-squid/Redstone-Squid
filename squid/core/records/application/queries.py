@@ -1,10 +1,9 @@
 """Public catalogue queries for published and retired records."""
 
 from collections import defaultdict
-from collections.abc import Hashable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Hashable, Sequence
+from dataclasses import replace
 from datetime import datetime
-from typing import Self
 
 from pydantic import TypeAdapter
 
@@ -23,7 +22,6 @@ from squid.core.records.application.doors.span_records import StoredSpanRecord
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
-    RangeCoverage,
     RecordBuildReader,
 )
 from squid.core.records.application.read_models import (
@@ -44,7 +42,6 @@ from squid.core.records.application.read_models import (
     SpanRecordLink,
 )
 from squid.core.records.domain import (
-    BuildKind,
     RecordCriterion,
     RecordVersionShortcut,
 )
@@ -53,7 +50,6 @@ from squid.core.records.domain.categories import CategoryIdentity, CategorySearc
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.versions.domain import Edition
 from squid_i18n import current_localization
 
 # Tag and credit edits change listings without a publication, so a cached answer still expires.
@@ -275,7 +271,6 @@ class PublicRecordQueryService:
             criteria = await uow.record_queries.list_title_criteria(record_id)
             contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
-            ranges = await _RegisteredRanges.load(uow) if result.build_kind is BuildKind.DOOR else _RegisteredRanges()
             regions: DoorRegionResult | None = None
             spans: tuple[StoredSpanRecord, ...] = ()
             identity = result.category
@@ -342,7 +337,6 @@ class PublicRecordQueryService:
             contenders=contenders and replace(contenders, version_id=result.version_id),
             changed_at=result.changed_at,
             refresh_pending=pending,
-            range_query_id=ranges.covering(result.category, result.version_id),
             opening_regions=opening_regions if opening_regions and opening_regions.builds else None,
             spans=tuple(SpanRecordLink(record.id, record.display_name(), record.span) for record in spans),
         )
@@ -405,30 +399,3 @@ async def _series_spans(
             continue
         links[series_id].append(SpanRecordLink(record.id, record.display_name(), record.span))
     return {series_id: tuple(found) for series_id, found in links.items()}
-
-
-@dataclass(frozen=True, slots=True)
-class _RegisteredRanges:
-    """Registered door range queries and each edition's up-to-date release."""
-
-    ranges: Sequence[tuple[int, RangeCoverage]] = ()
-    current: Mapping[Edition, int | None] = field(default_factory=dict)
-
-    @classmethod
-    async def load(cls, uow: PublicRecordUnitOfWork) -> Self:
-        ranges = await uow.door_ranges.list_registered()
-        editions: set[Edition] = {coverage.edition for _, coverage in ranges}
-        return cls(
-            ranges, {edition: await uow.record_settings.active_current_version_id(edition) for edition in editions}
-        )
-
-    def covering(self, category: CategoryIdentity, version_id: int | None) -> int | None:
-        """Return the newest registered range query whose widths include a door record's opening."""
-        return max(
-            (
-                query_id
-                for query_id, coverage in self.ranges
-                if coverage.covers(category, version_id, current_version_id=self.current[coverage.edition])
-            ),
-            default=None,
-        )

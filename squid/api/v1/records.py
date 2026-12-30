@@ -7,7 +7,7 @@ from typing import Annotated
 
 from litestar import Request, Router, get, post, put
 from litestar.di import NamedDependency, Provide
-from litestar.params import FromPath, FromQuery, JSONBody, PathParameter, QueryParameter
+from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter
 from litestar.response import Stream
 from msgspec import Meta
 from pydantic import RootModel, SkipValidation
@@ -27,11 +27,9 @@ from squid.api.dependencies import (
     Application,
     CurrentCaller,
     PublicRecords,
-    RangePublications,
     RecordAdministration,
     Records,
     get_public_records,
-    get_range_publication,
     get_record_administration,
     get_records,
 )
@@ -56,14 +54,9 @@ from squid.core.builds.application.queries import MeasuredBuilds
 from squid.core.builds.domain import (
     AttachmentKind,
     DoorOpeningFilter,
-    DoorOrientationLiteral,
     DoorTypeLiteral,
     ExtenderDirectionLiteral,
 )
-from squid.core.door_ranges.application.analysis import DoorRangeQuery, DoorRangeResult
-from squid.core.door_ranges.application.points import PublishedDoorPoint
-from squid.core.door_ranges.application.ports import RangeListFilters
-from squid.core.door_ranges.application.snapshots import RangePublication, RangeRegistration
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
@@ -490,10 +483,6 @@ def _check_moments(at: datetime | None, as_published_at: datetime | None) -> Non
             request_instant(moment)
 
 
-class LiveRecordLookup(RootModel[DoorPointQuery | DoorRangeQuery]):
-    """An opening selects point results. A height selects a width range."""
-
-
 class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):
     """An opening selects award history. Filters alone select the regional publication."""
 
@@ -507,12 +496,10 @@ class PublishedRecordLookup(RootModel[DoorPointQuery | DoorRecordQuery]):
     opt=contract(cli=transport_only()),
 )
 async def lookup_record(
-    data: JSONBody[LiveRecordLookup], application: Application, caller: CurrentCaller
-) -> DoorPointResult | DoorRangeResult:
-    """Calculate live door records. Supply an opening for one record or a height and optional width bounds for a range."""
-    if isinstance(data.root, DoorPointQuery):
-        return await application.door_record_queries.lookup(data.root)
-    return await application.range_publication.lookup(data.root)
+    data: JSONBody[DoorPointQuery], application: Application, caller: CurrentCaller
+) -> DoorPointResult:
+    """Calculate who holds a door record at one opening, from today's approved builds."""
+    return await application.door_record_queries.lookup(data)
 
 
 @get(
@@ -630,121 +617,6 @@ async def lookup_published_record(
     if isinstance(data.root, DoorPointQuery):
         return await application.door_record_queries.history(data.root)
     return await application.door_record_queries.current(data.root)
-
-
-@get(
-    "/ranges/door",
-    responses=responses(400, 422, 503),
-    response_class=ListResponse,
-    operation_id="records_list_door_ranges",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def list_door_ranges(
-    publications: RangePublications,
-    caller: CurrentCaller,
-    orientation: FromQuery[list[DoorOrientationLiteral] | None] = None,
-    height: FromQuery[list[Annotated[int, Meta(ge=1, le=2**31 - 1)]] | None] = None,
-    depth: FromQuery[list[Annotated[int, Meta(ge=1, le=2**31 - 1)]] | None] = None,
-    page_size: PageSizeParam = 20,
-    offset: OffsetParam = None,
-    sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
-    cursor: CursorParam = None,
-) -> Page[RangeRegistration]:
-    """List registered door range queries newest first, with the names of their tags and version."""
-    page = await publications.list_page(
-        RangeListFilters(tuple(orientation or ()), tuple(height or ()), tuple(depth or ())),
-        selector=resolve_selector(offset=offset, cursor=cursor, sort=sort),
-        page_size=page_size,
-    )
-    return Page[RangeRegistration].from_domain(page)
-
-
-@get(
-    "/ranges/door/{query_id:int}",
-    responses=responses(404, 422, 503),
-    operation_id="records_get_door_ranges",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def get_door_ranges(
-    query_id: FromPath[int], publications: RangePublications, caller: CurrentCaller
-) -> RangePublication:
-    """Read a registered query's active publication and latest computation attempt."""
-    publication = await publications.get(query_id)
-    if publication is None:
-        raise RecordNotFoundError(query_id)
-    return publication
-
-
-@dataclass(frozen=True, slots=True)
-class DoorRangeReference:
-    query_id: int
-
-
-@post(
-    "/ranges/door",
-    status_code=200,
-    responses=responses(400, 401, 403, 409, 422, 503),
-    operation_id="records_register_door_ranges",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    before_request=reserve_idempotent_before_request,
-    guards=[requires(RECORD_ENTRY_REBUILD)],
-    security=[SERVICE, WEB_WRITE, DEVICE],
-    opt=contract(cli=transport_only(), scopes=("record.entry.rebuild",)),
-)
-async def register_door_ranges(
-    data: JSONBody[DoorRangeQuery], publications: RangePublications, caller: CurrentCaller
-) -> DoorRangeReference:
-    """Register a query for automatic publication, reusing equivalent registrations.
-
-    Only a new registration queues initial computation. Use refresh to request
-    another attempt for an existing query.
-    """
-    return DoorRangeReference(await publications.register(data))
-
-
-@post(
-    "/ranges/door/{query_id:int}/refresh",
-    status_code=202,
-    responses=responses(400, 401, 403, 404, 409, 422, 503),
-    operation_id="records_refresh_door_ranges",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    before_request=reserve_idempotent_before_request,
-    guards=[requires(RECORD_ENTRY_REBUILD)],
-    security=[SERVICE, WEB_WRITE, DEVICE],
-    opt=contract(cli=transport_only(), scopes=("record.entry.rebuild",)),
-)
-async def refresh_door_ranges(
-    query_id: FromPath[int], publications: RangePublications, caller: CurrentCaller
-) -> DoorRangeReference:
-    """Queue recomputation; the current publication remains readable until replacement."""
-    if not await publications.request_refresh(query_id):
-        raise RecordNotFoundError(query_id)
-    return DoorRangeReference(query_id)
-
-
-@get(
-    "/ranges/door/{query_id:int}/at/{width:int}",
-    responses=responses(404, 422, 500, 503),
-    operation_id="records_get_door_range_point",
-    dependencies={"publications": Provide(get_range_publication, sync_to_thread=False)},
-    security=[ANONYMOUS],
-    opt=contract(cli=transport_only()),
-)
-async def get_door_range_point(
-    query_id: FromPath[int],
-    width: Annotated[int, PathParameter(ge=1, le=2**31 - 1)],
-    publications: RangePublications,
-    caller: CurrentCaller,
-) -> PublishedDoorPoint:
-    """Read one opening from saved regions, with publication and latest-attempt origin."""
-    point = await publications.get_point(query_id, width)
-    if point is None:
-        raise RecordNotFoundError(query_id)
-    return point
 
 
 @post(
@@ -889,11 +761,6 @@ router = Router(
         list_opening_records,
         get_opening_record,
         save_opening_record,
-        list_door_ranges,
-        get_door_ranges,
-        register_door_ranges,
-        refresh_door_ranges,
-        get_door_range_point,
         recompute_record,
         inspect_record,
         request_backstop,

@@ -83,21 +83,12 @@ class StoredRecord:
 
 
 class DoorCandidateReader(Protocol):
-    async def list_for_door_widths(
-        self,
-        height: int,
-        depth: int,
-        orientation: str,
-        version_id: int | None,
-        *,
-        edition: Edition = "Java",
-        minimum: int,
-        maximum: int | None,
+    async def list_for_door_opening(
+        self, opening: Opening, orientation: str, version_id: int | None = None, *, edition: Edition = "Java"
     ) -> Sequence[CandidateBuild]:
-        """Read a consistent width population; call first in a fresh unit of work.
+        """Read fixed doors at `opening` and every door with formulas, which may or may not reach it.
 
-        Fixed doors retain their opening dimensions. Families have no fixed
-        opening and still require domain analysis before competing.
+        Call first in a fresh unit of work, so later reads share its snapshot.
         """
         ...
 
@@ -112,7 +103,7 @@ class RecordCandidateRepository(DoorCandidateReader, Protocol):
     async def list_for_door_openings(
         self, openings: Collection[Opening], orientations: Collection[str], *, edition: Edition
     ) -> Sequence[CandidateBuild]:
-        """`list_for_door_widths` for separate openings, in every version of an edition."""
+        """`list_for_door_opening` for several openings, in every version of an edition."""
         ...
 
     async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:
@@ -307,28 +298,6 @@ class RecordDiagnosticsRepository(Protocol):
     async def list_drift(self, *, selector: PageSelector, page_size: int) -> Page[RecordDrift]: ...
 
 
-class RangeCoverage(Protocol):
-    """A registered door range query, as far as a record page links to it."""
-
-    @property
-    def edition(self) -> Edition: ...
-
-    def covers(
-        self, identity: CategoryIdentity, version_id: int | None, *, current_version_id: int | None = None
-    ) -> bool:
-        """Whether the query includes this door category at `version_id`.
-
-        `current_version_id` is the edition's up-to-date release, for queries that follow it.
-        """
-        ...
-
-
-class DoorRangeRegistry(Protocol):
-    async def list_registered(self) -> Sequence[tuple[int, RangeCoverage]]:
-        """Return every registered door range query with its ID, oldest first."""
-        ...
-
-
 class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
     @property
     def record_settings(self) -> RecordVersionReader: ...
@@ -338,9 +307,6 @@ class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
 
     @property
     def record_queries(self) -> RecordQueryRepository: ...
-
-    @property
-    def door_ranges(self) -> DoorRangeRegistry: ...
 
     @property
     def record_regions(self) -> DoorRegionReader: ...

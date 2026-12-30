@@ -47,8 +47,6 @@ from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import Conversations
 from squid.core.diagnostics.application import ErrorReportService
-from squid.core.door_ranges.application.publication import RangePublicationService
-from squid.core.door_ranges.application.snapshots import RangePublication
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditResult
 from squid.core.errors import NotFoundError
@@ -569,15 +567,6 @@ class MockVotes(VoteService):
         return None
 
 
-class MockRangePublication(RangePublicationService):
-    def __init__(self) -> None:
-        pass
-
-    @override
-    async def get(self, query_id: int) -> RangePublication | None:
-        return None
-
-
 class MockRecords(RecordService):
     def __init__(self) -> None:
         """Publish no records."""
@@ -896,7 +885,6 @@ def build_application(
     idempotency: IdempotencyService | None = None,
     accounts: AccountService | None = None,
     error_reports: ErrorReportService | None = None,
-    range_publication: RangePublicationService | None = None,
     door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
     permission_admin: PermissionAdministrationService | None = None,
@@ -953,7 +941,6 @@ def build_application(
         record_administration=MockRecordAdministration(),
         public_records=MockPublicRecords(),
         catalogue_stats=catalogue_stats or MockCatalogueStats(),
-        range_publication=range_publication or MockRangePublication(),
         door_record_queries=door_record_queries or unconfigured(DoorRecordQueryService),
         opening_records=unconfigured(OpeningRecordService),
         submission_forms=MockSubmissionForms(),
@@ -1005,7 +992,6 @@ def build_app(
     idempotency: IdempotencyService | None = None,
     accounts: AccountService | None = None,
     error_reports: ErrorReportService | None = None,
-    range_publication: RangePublicationService | None = None,
     door_record_queries: DoorRecordQueryService | None = None,
     versions: VersionService | None = None,
     permission_admin: PermissionAdministrationService | None = None,
@@ -1025,7 +1011,6 @@ def build_app(
         idempotency=idempotency,
         accounts=accounts,
         error_reports=error_reports,
-        range_publication=range_publication,
         door_record_queries=door_record_queries,
         versions=versions,
         permission_admin=permission_admin,

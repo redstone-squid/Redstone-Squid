@@ -11,6 +11,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir EXTENSIONS/pg_trgm.sql
 \ir EXTENSIONS/unaccent.sql
 \ir EXTENSIONS/vector.sql
+\ir public/TRIGGER_FUNCTIONS/advance_record_input_generation.sql
 \ir public/FUNCTIONS/backfill_build_compatibility.sql
 \ir public/FUNCTIONS/begin_build_edit.sql
 \ir public/FUNCTIONS/build_credit_accounts.sql
@@ -33,7 +34,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_identity_credited_builds.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_metadata_search_projection.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_record_tag_change.sql
-\ir public/TRIGGER_FUNCTIONS/enqueue_registered_door_ranges.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_starboard_sync.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_submission_status.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_timeline_search.sql
@@ -51,7 +51,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/refresh_compatibility_after_version_claim.sql
 \ir public/TRIGGER_FUNCTIONS/refresh_tag_translation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_build_history_mutation.sql
-\ir public/TRIGGER_FUNCTIONS/reject_door_range_snapshot_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reject_submission_finalization_input_update.sql
 \ir public/TRIGGER_FUNCTIONS/reject_title_ledger_mutation.sql
 \ir public/TRIGGER_FUNCTIONS/reserve_tag_slug.sql
@@ -134,12 +133,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/domain_event_deliveries.sql
 \ir public/TABLES/domain_events.sql
 \ir public/SEQUENCES/domain_events_id_seq.sql
-\ir public/TABLES/door_range_recompute_queue.sql
-\ir public/TABLES/door_range_registrations.sql
-\ir public/SEQUENCES/door_range_registrations_id_seq.sql
-\ir public/TABLES/door_range_runs.sql
-\ir public/SEQUENCES/door_range_runs_id_seq.sql
-\ir public/TABLES/door_range_snapshots.sql
 \ir public/TABLES/door_region_attempts.sql
 \ir public/TABLES/door_region_queries.sql
 \ir public/SEQUENCES/door_region_queries_id_seq.sql

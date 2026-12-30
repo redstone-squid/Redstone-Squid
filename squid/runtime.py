@@ -52,7 +52,6 @@ from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.diagnostics.application import ErrorReportService
 from squid.core.diagnostics.log_capture import captured, install_log_capture
-from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.edits.application import EditRunner
 from squid.core.events.application import DomainEventService
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
@@ -172,7 +171,6 @@ class ApiApplication:
     door_record_queries: DoorRecordQueryService
     opening_records: OpeningRecordService
     catalogue_stats: CatalogueStatsService
-    range_publication: RangePublicationService
     schematics: SchematicService
     search: SearchService
     tags: TagService
@@ -272,7 +270,6 @@ class WorkerApplication:
     votes: VoteService
     ballot_recounter: BallotRecounter | None
     """Recounts a poll from its cards before the deadline closes it; None without a Discord token."""
-    range_publication: RangePublicationService
     records: RecordComputationService
     events: DomainEventService
     notifications: NotificationService

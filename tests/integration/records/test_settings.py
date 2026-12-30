@@ -1,6 +1,5 @@
 """Current records follow the latest Java release in the catalogue."""
 
-from collections.abc import Sequence
 from functools import partial
 
 import anyio
@@ -10,19 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.actors import ActingContext, AnonymousActor, UserActor, WorkerActor
+from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import BuildVersion, Door
-from squid.core.door_ranges.application.analysis import DoorRangeQuery, analyze_door_widths
-from squid.core.door_ranges.application.publication import RangePublicationService
-from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
-from squid.core.door_ranges.models import DoorRangeRecomputeQueueItem
 from squid.core.errors import ConflictError, NotFoundError
-from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService
-from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch
-from squid.core.records.application.doors.lines import DoorLineAnalysis
 from squid.core.records.application.read_models import RecordEditionReleases, RecordListFilters, RecordReleaseAlias
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
@@ -37,7 +29,6 @@ from squid.core.versions.domain import VersionCorrection
 from squid.core.versions.models import Version
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
-from tests.support.public_builds import NoPublicBuilds
 from tests.support.releases import declared
 
 
@@ -55,7 +46,6 @@ async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publicatio
 
     async with factory() as uow:
         revision = await uow.record_settings.active_rules_revision_id()
-        query_id = await uow.door_ranges.register(DoorRangeQuery(height=3))
         await uow.record_settings.refresh_current_version()
         leases = [await uow.record_queue.claim(limit=10)]
         await uow.commit()
@@ -65,7 +55,6 @@ async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publicatio
         assert alias.version_id == current_id
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
         assert kinds == set(BuildKind)
-        assert await session.get(DoorRangeRecomputeQueueItem, query_id) is not None
 
     async with factory() as uow:
         leases.extend([await uow.record_queue.claim(limit=10) for _ in range(len(BuildKind) - 1)])
@@ -87,91 +76,6 @@ async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publicatio
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
         alias = await session.get(RecordVersionAlias, ("Java", "up_to_date"))
         assert alias is not None
-
-
-async def test_current_ranges_follow_the_pin_without_changing_fixed_queries(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    sessions = migrated_session_factory
-    factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
-    async with sessions.begin() as session:
-        first = Version(edition="Java", label="1.21.0", sort_order=102100)
-        second = Version(edition="Java", label="1.22.0", sort_order=102200)
-        session.add(first)
-        await session.flush()
-        first_id = first.id
-    async with factory() as uow:
-        await uow.record_settings.refresh_current_version()
-        await uow.commit()
-
-    class PinChangingAnalyzer:
-        changed = False
-
-        async def analyze(self, sources: Sequence[CandidateBuild], query: DoorRangeQuery) -> DoorLineAnalysis:
-            if query.follow_current_version and not self.changed:
-                async with sessions.begin() as session:
-                    session.add(second)
-                    await session.flush()
-                    self.second_id = second.id
-                async with factory() as uow:
-                    await uow.record_settings.refresh_current_version()
-                    await uow.commit()
-                self.changed = True
-            return analyze_door_widths(sources, height=query.height)
-
-    analyzer = PinChangingAnalyzer()
-    publisher = partial(
-        RangePublicationService,
-        PermissionService(uow_factory=factory),
-        uow_factory=factory,
-        analyzer=analyzer,
-        builds=NoPublicBuilds(),
-        live_lookups=anyio.CapacityLimiter(2),
-        publishing=anyio.CapacityLimiter(1),
-    )
-    fixed = await publisher(actor=AnonymousActor()).publish(DoorRangeQuery(height=3, version_id=first_id))
-    current = await publisher(actor=AnonymousActor()).publish(DoorRangeQuery(height=3, follow_current_version=True))
-    assert current.query_id != fixed.query_id
-    assert current.active is None
-    assert current.latest is not None
-    assert current.latest.resolved_version_id == first_id
-    assert fixed.active is not None
-    assert fixed.active.resolved_version_id == first_id
-
-    await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue()
-
-    current = await publisher(actor=AnonymousActor()).get(current.query_id)
-    fixed = await publisher(actor=AnonymousActor()).get(fixed.query_id)
-    assert current is not None
-    assert current.active is not None
-    assert current.active.resolved_version_id == analyzer.second_id
-    assert fixed is not None
-    assert fixed.active is not None
-    assert fixed.active.resolved_version_id == first_id
-
-
-async def test_current_range_without_a_pin_stays_pending(
-    migrated_session_factory: async_sessionmaker[AsyncSession],
-) -> None:
-    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    publisher = partial(
-        RangePublicationService,
-        PermissionService(uow_factory=factory),
-        uow_factory=factory,
-        analyzer=SubprocessRangeAnalyzer(),
-        builds=NoPublicBuilds(),
-        live_lookups=anyio.CapacityLimiter(2),
-        publishing=anyio.CapacityLimiter(1),
-    )
-    query_id = await publisher(actor=UserActor(is_bot_owner=True, account_id=7)).register(
-        DoorRangeQuery(height=3, follow_current_version=True)
-    )
-    assert await publisher(actor=WorkerActor(worker_name="test-worker")).process_queue() == (0, 1)
-    publication = await publisher(actor=AnonymousActor()).get(query_id)
-    assert publication is not None
-    assert publication.active is None
-    assert publication.latest is not None
-    assert publication.latest.error == "current_version_unset"
 
 
 async def test_moving_a_server_alias_keeps_the_original_release_result(

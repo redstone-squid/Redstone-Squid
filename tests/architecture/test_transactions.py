@@ -106,11 +106,8 @@ CROSS_PACKAGE_TRANSACTIONS = {
     ): "Reads build and record counts from one snapshot.",
     (
         "catalogue_exports.CatalogueExportUnitOfWork",
-        ("builds", "door_ranges", "records", "search"),
+        ("builds", "records", "search"),
     ): "Reads builds, records and search from one export snapshot.",
-    ("door_ranges.application.ports.RangePublicationUnitOfWork", ("door_ranges", "records")): (
-        "Publishes ranges from the record candidates and rules they were computed from."
-    ),
     (
         "minecraft_auth.application.ports.MinecraftAuthorizationUnitOfWork",
         ("accounts", "minecraft_auth"),
@@ -123,10 +120,6 @@ CROSS_PACKAGE_TRANSACTIONS = {
         "posts.application.ports.PostUnitOfWork",
         ("messages", "posts"),
     ): "Recording an accepted send links its message and post atomically.",
-    (
-        "records.application.ports.PublicRecordUnitOfWork",
-        ("door_ranges", "records"),
-    ): "Reads registered door ranges beside records.",
     (
         "records.application.preview.PreviewUnitOfWork",
         ("builds", "records"),

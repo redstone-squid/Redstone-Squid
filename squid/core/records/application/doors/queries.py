@@ -112,18 +112,11 @@ class DoorRecordQueryService:
         except anyio.WouldBlock as error:
             raise ServiceUnavailableError(context={"reason": "point_capacity"}) from error
         try:
-            width, height, depth = query.opening
             async with self._uow_factory() as uow:
                 # This first read pins a read-only snapshot. Read the version pin
                 # in the same snapshot so a release change cannot mix two scopes.
-                sources = await uow.record_candidates.list_for_door_widths(
-                    height,
-                    depth,
-                    query.orientation,
-                    None,
-                    edition=query.edition,
-                    minimum=width,
-                    maximum=width,
+                sources = await uow.record_candidates.list_for_door_opening(
+                    query.opening, query.orientation, edition=query.edition
                 )
                 version_id = None
                 if query.scope is RecordVersionShortcut.UP_TO_DATE:

@@ -81,8 +81,6 @@ from squid.core.collections.saved_filters import SavedFilterService
 from squid.core.collections.service import CollectionService
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.diagnostics.application import ErrorReportService
-from squid.core.door_ranges.application.publication import RangePublicationService
-from squid.core.door_ranges.infrastructure.analyzer import SubprocessRangeAnalyzer
 from squid.core.edits.application import EditExecutor
 from squid.core.events.application import DomainEventService
 from squid.core.events.infrastructure.listener import DomainEventWakeListener
@@ -290,14 +288,6 @@ class Infrastructure:
 
     @cached_property
     def door_point_lookups(self) -> anyio.CapacityLimiter:
-        return anyio.CapacityLimiter(2)
-
-    @cached_property
-    def range_publishing(self) -> anyio.CapacityLimiter:
-        return anyio.CapacityLimiter(1)
-
-    @cached_property
-    def range_live_lookups(self) -> anyio.CapacityLimiter:
         return anyio.CapacityLimiter(2)
 
     @cached_property
@@ -599,19 +589,6 @@ class Services:
     @cached_property
     def records(self) -> RecordServices:
         return RecordServices(self)
-
-    @cached_property
-    def range_publication(self) -> RangePublicationService:
-        return RangePublicationService(
-            self.permissions,
-            uow_factory=self.uow_factory,
-            analyzer=SubprocessRangeAnalyzer(),
-            builds=self.build_queries,
-            publishing=self.infra.range_publishing,
-            live_lookups=self.infra.range_live_lookups,
-            attempts=lambda attempt: self.infra.open(attempt).range_publication,
-            actor=self.context.effective,
-        )
 
     @cached_property
     def public_records(self) -> PublicRecordQueryService:
@@ -928,7 +905,6 @@ def create_api_applications(
             catalogue_stats=CatalogueStatsService(uow_factory=services.read_uow_factory),
             door_record_queries=services.door_record_queries,
             opening_records=services.opening_records,
-            range_publication=services.range_publication,
             schematics=services.schematics,
             search=services.search,
             tags=services.tags,
@@ -1089,7 +1065,6 @@ def create_worker_runtime(config: RuntimeConfig, db: DatabaseEngine | None = Non
             artifacts=infra.artifacts,
             votes=services.votes,
             ballot_recounter=services.rest_ballot_recounter,
-            range_publication=services.range_publication,
             records=services.records.computation,
             events=services.domain_events,
             notifications=services.notifications,

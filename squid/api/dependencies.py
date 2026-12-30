@@ -10,7 +10,6 @@ from squid.core.auth.application.web import WebSessionService
 from squid.core.builds.application import BuildQueryService, BuildService
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.diagnostics.application import ErrorReportService
-from squid.core.door_ranges.application.publication import RangePublicationService
 from squid.core.errors import ServiceUnavailableError
 from squid.core.media.errors import DraftMediaUnavailableError
 from squid.core.minecraft_auth.application import InstallationCredentialService, PlayerAuthorizationService
@@ -54,10 +53,6 @@ def get_record_administration(application: Application) -> RecordAdministrationS
 
 def get_permission_admin(application: Application) -> PermissionAdministrationService:
     return application.permission_admin
-
-
-def get_range_publication(application: Application) -> RangePublicationService:
-    return application.range_publication
 
 
 def get_public_records(application: Application) -> PublicRecordQueryService:
@@ -144,7 +139,6 @@ BuildCommands = NamedDependency[SkipValidation[BuildService]]
 BuildQueries = NamedDependency[SkipValidation[BuildQueryService]]
 CurrentCaller = NamedDependency[SkipValidation[Caller]]
 Records = NamedDependency[SkipValidation[RecordService]]
-RangePublications = NamedDependency[SkipValidation[RangePublicationService]]
 RecordAdministration = NamedDependency[SkipValidation[RecordAdministrationService]]
 PermissionAdmin = NamedDependency[SkipValidation[PermissionAdministrationService]]
 PublicRecords = NamedDependency[SkipValidation[PublicRecordQueryService]]

@@ -132,25 +132,16 @@ class PostgresRecordCandidateRepository:
             else None
         )
 
-    async def list_for_door_widths(
-        self,
-        height: int,
-        depth: int,
-        orientation: str,
-        version_id: int | None,
-        *,
-        edition: Edition = "Java",
-        minimum: int,
-        maximum: int | None,
+    async def list_for_door_opening(
+        self, opening: Opening, orientation: str, version_id: int | None = None, *, edition: Edition = "Java"
     ) -> Sequence[CandidateBuild]:
-        """Read fixed doors in a width interval and all potentially matching families."""
+        """Read fixed doors at `opening` and every door with formulas."""
+        width, height, depth = opening
         fixed_domain = and_(
-            Door.door_width >= minimum,
+            Door.door_width == width,
             Door.door_height == height,
             func.coalesce(Door.door_depth, 1) == depth,
         )
-        if maximum is not None:
-            fixed_domain = and_(fixed_domain, Door.door_width <= maximum)
         versions: tuple[ColumnElement[bool], ...] = ()
         if version_id is not None:
             versions = (
@@ -160,8 +151,7 @@ class PostgresRecordCandidateRepository:
         return tuple(
             candidate
             for candidate in await self._families_and(fixed_domain, Door.orientation == orientation, *versions)
-            if (opening := candidate.door_opening) is None
-            or (opening[1:] == (height, depth) and minimum <= opening[0] <= (maximum or opening[0]))
+            if candidate.door_opening in (None, opening)
         )
 
     async def list_for_door_openings(

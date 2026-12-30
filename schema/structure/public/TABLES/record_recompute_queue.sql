@@ -44,7 +44,7 @@ CREATE INDEX record_recompute_queue_ready_idx ON public.record_recompute_queue U
 
 CREATE INDEX record_recompute_queue_title_idx ON public.record_recompute_queue USING btree (title_id);
 
-CREATE TRIGGER record_recompute_queue_enqueue_ranges AFTER INSERT OR UPDATE OF enqueued_at ON public.record_recompute_queue FOR EACH ROW EXECUTE FUNCTION public.enqueue_registered_door_ranges();
+CREATE TRIGGER record_recompute_queue_advance_generation AFTER INSERT OR UPDATE OF enqueued_at ON public.record_recompute_queue FOR EACH ROW EXECUTE FUNCTION public.advance_record_input_generation();
 
 CREATE TRIGGER record_recompute_queue_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.record_recompute_queue FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'id');
 

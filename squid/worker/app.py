@@ -240,7 +240,6 @@ class DatabaseWorker:
                 critical=False,
                 run_immediately=False,
             ),
-            WorkerJobSpec("record-ranges", maintenance_interval, self._process_record_ranges),
             WorkerJobSpec("due-votes", maintenance_interval, self._close_due_votes),
             WorkerJobSpec("stale-build-locks", max(maintenance_interval, 300), self._clean_stale_build_locks),
             WorkerJobSpec(
@@ -383,10 +382,6 @@ class DatabaseWorker:
 
     async def _queue_record_backstop(self, context: ActingContext) -> None:
         await self._open(context).records.queue_backstop()
-
-    async def _process_record_ranges(self, context: ActingContext) -> None:
-        with trace_span("squid.worker.door_ranges", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
-            await self._open(context).range_publication.process_queue()
 
     async def _close_due_votes(self, context: ActingContext) -> None:
         with trace_span("squid.worker.close_due_votes", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
