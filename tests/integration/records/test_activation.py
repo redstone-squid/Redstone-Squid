@@ -14,7 +14,6 @@ from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.results import (
     CategoryCandidates,
     ComputedRecordResult,
-    HolderHistoryEntry,
 )
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.domain import (
@@ -24,6 +23,7 @@ from squid.core.records.domain import (
     RecordResolution,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.frontier import HolderPeriod
 from squid.core.records.timeline_models import TimelineTitle
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.catalogue import formatted_title
@@ -56,7 +56,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         title=formatted_title("Smallest 2x3 Door"),
         resolution=RecordResolution(holder_ids=(build_ids[-1],)),
         history=tuple(
-            HolderHistoryEntry(
+            HolderPeriod(
                 build_ids=(candidate.build_id,),
                 held_from=candidate.completion_at,
                 held_until=candidates[index + 1].completion_at if index + 1 < len(candidates) else None,

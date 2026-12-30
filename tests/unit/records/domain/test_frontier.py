@@ -33,7 +33,7 @@ def test_history_closes_only_points_displaced_by_a_new_performance() -> None:
         (160, (5,), ()),
     ]
     history = reconstruct_frontier_history(candidates, METHODS)
-    assert [(period.holder_ids, period.held_until) for period in history] == [
+    assert [(period.build_ids, period.held_until) for period in history] == [
         ((1,), None),
         ((2,), candidates[5].completion_at),
         ((4,), candidates[5].completion_at),
@@ -92,7 +92,10 @@ def test_unknown_measurements_only_earn_endpoints_that_beat_measured_performance
     measured = [entrant(7, 5, 6, 1, year=2021), entrant(8, 10, 2, 1, year=2021)]
     candidates = initial + measured
     assert [p.holder_ids for p in resolve_frontier(candidates, METHODS).points] == [(7,), (2,), (8,)]
-    assert [(p.volume, p.holder_ids, p.held_until) for p in reconstruct_frontier_history(candidates, METHODS)] == [
+    assert [
+        (p.performance and p.performance.volume, p.build_ids, p.held_until)
+        for p in reconstruct_frontier_history(candidates, METHODS)
+    ] == [
         (5, (1,), measured[0].completion_at),
         (8, (2,), None),
         (None, (3,), measured[1].completion_at),
@@ -141,7 +144,7 @@ def test_sweep_matches_each_volume_budget_and_history_replay(measurements: list[
         dated = [c for c in candidates if c.completion_at is not None and c.completion_at <= date]
         current = resolve_frontier(dated, METHODS)
         assert sorted(
-            (p.volume, p.holder_ids)
+            (p.performance and p.performance.volume, p.build_ids)
             for p in periods
             if p.held_from <= date and (p.held_until is None or date < p.held_until)
         ) == [(p.volume, p.holder_ids) for p in current.points]

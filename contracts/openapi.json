@@ -75124,19 +75124,12 @@
         "properties": {
           "periods": {
             "items": {
-              "$ref": "#/components/schemas/DoorHolderPeriod"
+              "$ref": "#/components/schemas/HolderPeriod"
             },
             "type": "array"
           },
           "complete": {
             "type": "boolean"
-          },
-          "frontier_periods": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPeriod"
-            },
-            "type": "array",
-            "default": []
           }
         },
         "type": "object",
@@ -75145,45 +75138,6 @@
           "periods"
         ],
         "title": "DoorHolderHistory"
-      },
-      "DoorHolderPeriod": {
-        "properties": {
-          "build_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "held_from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "held_until": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "configuration_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_ids",
-          "configuration_ids",
-          "held_from",
-          "held_until"
-        ],
-        "title": "DoorHolderPeriod"
       },
       "DoorKind": {
         "type": "string",
@@ -79126,11 +79080,11 @@
             "$ref": "#/components/schemas/FrontierGainKind"
           },
           "point": {
-            "$ref": "#/components/schemas/PublishedPerformance"
+            "$ref": "#/components/schemas/Performance"
           },
           "displaced": {
             "items": {
-              "$ref": "#/components/schemas/PublishedPerformance"
+              "$ref": "#/components/schemas/Performance"
             },
             "type": "array",
             "default": []
@@ -79152,62 +79106,6 @@
           "attributed"
         ],
         "title": "FrontierGainKind"
-      },
-      "FrontierPeriod": {
-        "properties": {
-          "volume": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timings": {
-            "items": {
-              "oneOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array"
-          },
-          "holder_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "held_from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "held_until": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "held_from",
-          "holder_ids",
-          "timings",
-          "volume"
-        ],
-        "title": "FrontierPeriod"
       },
       "FrontierPoint": {
         "properties": {
@@ -79767,6 +79665,60 @@
           "subject"
         ],
         "title": "HolderDetail"
+      },
+      "HolderPeriod": {
+        "properties": {
+          "build_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "held_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "held_until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configuration_ids": {
+            "oneOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "performance": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Performance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_ids",
+          "held_from"
+        ],
+        "title": "HolderPeriod"
       },
       "IdentityDetail": {
         "properties": {
@@ -83787,6 +83739,39 @@
         ],
         "title": "PendingVersionResultsView"
       },
+      "Performance": {
+        "properties": {
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timings",
+          "volume"
+        ],
+        "title": "Performance"
+      },
       "PermissionDomainDetail": {
         "properties": {
           "domain": {
@@ -85577,39 +85562,6 @@
           "tag_links"
         ],
         "title": "PublicSpanRecord"
-      },
-      "PublishedPerformance": {
-        "properties": {
-          "volume": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timings": {
-            "items": {
-              "oneOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "timings",
-          "volume"
-        ],
-        "title": "PublishedPerformance"
       },
       "PublishedRecordLookup": {
         "oneOf": [

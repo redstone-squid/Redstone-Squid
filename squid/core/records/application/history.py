@@ -6,9 +6,8 @@ from datetime import datetime
 from itertools import groupby
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.application.computation.results import HolderHistoryEntry
 from squid.core.records.domain.door_evidence import LiveDoorRecord
-from squid.core.records.domain.frontier import FrontierPeriod, reconstruct_frontier_history
+from squid.core.records.domain.frontier import HolderPeriod, reconstruct_frontier_history
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, ConfigurationCandidate, RecordCriterion
 from squid.core.records.domain.resolution import resolve_record
 
@@ -17,7 +16,7 @@ def reconstruct_history(
     criterion: RecordCriterion,
     methods: Sequence[str],
     candidates: Sequence[Candidate],
-) -> tuple[HolderHistoryEntry, ...]:
+) -> tuple[HolderPeriod, ...]:
     """Reconstruct holder changes from today's facts and known completion dates.
 
     Builds completed at the same time enter together, and undated builds are
@@ -28,16 +27,16 @@ def reconstruct_history(
         criterion,
         methods,
         candidates,
-        lambda holders, date: HolderHistoryEntry(tuple(sorted({c.build_id for c in holders})), date, None),
+        lambda holders, date: HolderPeriod(tuple(sorted({c.build_id for c in holders})), date),
     )
 
 
-def _holder_periods[C: Candidate, P: HolderHistoryEntry](
+def _holder_periods[C: Candidate](
     criterion: RecordCriterion,
     methods: Sequence[str],
     candidates: Sequence[C],
-    period_for: Callable[[tuple[C, ...], datetime], P],
-) -> tuple[P, ...]:
+    period_for: Callable[[tuple[C, ...], datetime], HolderPeriod],
+) -> tuple[HolderPeriod, ...]:
     # A depth contender cannot start a holder period. Replaying its hypothetical
     # result at every completion date would only reconstruct discarded gaps.
     needs_volume = criterion in (
@@ -55,7 +54,7 @@ def _holder_periods[C: Candidate, P: HolderHistoryEntry](
     )
     entrants = {c.entrant_id: c for c in dated}
     active: list[C] = []
-    periods: list[P] = []
+    periods: list[HolderPeriod] = []
     for completion_at, group in groupby(dated, key=_known_completion):
         active.extend(group)
         resolution = resolve_record(criterion, active, methods)
@@ -76,17 +75,9 @@ def _known_completion(candidate: Candidate) -> datetime:
 
 
 @dataclass(frozen=True, slots=True)
-class DoorHolderPeriod(HolderHistoryEntry):
-    """Winning configurations when this holder period began."""
-
-    configuration_ids: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class DoorHolderHistory:
-    periods: tuple[DoorHolderPeriod, ...]
+    periods: tuple[HolderPeriod, ...]
     complete: bool
-    frontier_periods: tuple[FrontierPeriod, ...] = ()
 
     @classmethod
     def reconstruct(cls, record: LiveDoorRecord) -> DoorHolderHistory:
@@ -96,11 +87,10 @@ class DoorHolderHistory:
             c.membership is PointStatus.UNRESOLVED for c in record.configurations
         )
         if record.criterion is RecordCriterion.FRONTIER:
-            frontier = reconstruct_frontier_history(supported, DOOR_TIMING_METHODS)
-            return cls((), complete, frontier)
+            return cls(reconstruct_frontier_history(supported, DOOR_TIMING_METHODS), complete)
 
-        def period_for(holders: tuple[ConfigurationCandidate, ...], date: datetime) -> DoorHolderPeriod:
+        def period_for(holders: tuple[ConfigurationCandidate, ...], date: datetime) -> HolderPeriod:
             builds = tuple(sorted({c.build_id for c in holders}))
-            return DoorHolderPeriod(builds, date, None, tuple(c.configuration_id for c in holders))
+            return HolderPeriod(builds, date, configuration_ids=tuple(c.configuration_id for c in holders))
 
         return cls(_holder_periods(record.criterion, DOOR_TIMING_METHODS, supported, period_for), complete)

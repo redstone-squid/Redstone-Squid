@@ -237,7 +237,7 @@ def preview_record(
         volumes = [c.fixed_volume for c in proposed.category.candidates if c.fixed_volume is not None]
         if not volumes or mine.get("volume", (None,))[0] in (None, min(volumes)):
             omitted.append(primary_time)
-    if proposed.frontier is not None and build_id not in {e.build_id for e in proposed.frontier_candidates}:
+    if proposed.frontier is not None and build_id not in proposed.frontier_entrants:
         if mine.get("volume") is None:
             omitted.append(RecordFact.FIXED_VOLUME)
         if timing_key not in mine:

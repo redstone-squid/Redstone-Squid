@@ -385,7 +385,7 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
         assert record.resolution.holder_ids == ((1,) if record.criterion is RecordCriterion.FIRST else (2,))
         assert not record.history_complete
         if record.criterion is RecordCriterion.FRONTIER:
-            assert [period.holder_ids for period in record.frontier_history] == [(1,)]
+            assert [period.build_ids for period in record.history] == [(1,)]
             continue
         assert [period.build_ids for period in record.history] == [(1,)]
         assert record.history[0].held_from == fixed.candidate.completion_at

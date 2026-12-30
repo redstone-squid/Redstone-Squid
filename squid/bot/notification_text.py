@@ -5,7 +5,8 @@ from squid.core.conversations.domain import EventKind
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedBuild
-from squid.core.records.domain.events import FrontierGainKind, PublishedPerformance
+from squid.core.records.domain.events import FrontierGainKind
+from squid.core.records.domain.frontier import Performance
 from squid_i18n import Text, discord_markup, md_tr, strikethrough
 
 _EXCERPT = 1000
@@ -92,7 +93,7 @@ def notification_summary(message: NotificationMessage, *, opening: bool = True) 
                     return tr(t"notifications-case-reply-submitter = The submitter wrote about {build}.")
 
 
-def _performance_text(point: PublishedPerformance) -> Text:
+def _performance_text(point: Performance) -> Text:
     volume = point.volume
     ticks = point.timings[0] if point.timings else None
     if volume is None:

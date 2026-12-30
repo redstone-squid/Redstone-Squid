@@ -23,6 +23,21 @@ def timing_rank(timings: Sequence[int | None]) -> tuple[tuple[bool, int], ...]:
 
 
 @dataclass(frozen=True, slots=True)
+class Performance:
+    """The measured volume and ranked timings of a frontier point."""
+
+    volume: int | None
+    timings: tuple[int | None, ...]
+
+    def dominates(self, other: Performance) -> bool:
+        return (
+            self != other
+            and volume_rank(self.volume) <= volume_rank(other.volume)
+            and timing_rank(self.timings) <= timing_rank(other.timings)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class FrontierPoint:
     """Configurations achieving one undominated performance at this opening."""
 
@@ -30,6 +45,10 @@ class FrontierPoint:
     timings: tuple[int | None, ...]
     holder_ids: tuple[int, ...]
     tied_ids: tuple[int, ...]
+
+    @property
+    def performance(self) -> Performance:
+        return Performance(self.volume, self.timings)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,23 +139,30 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
 
 
 @dataclass(frozen=True, slots=True)
-class FrontierPeriod:
-    """The time during which a dated performance had a place on the frontier."""
+class HolderPeriod:
+    """A time when the same builds held a record, reconstructed from completion dates.
 
-    volume: int | None
-    timings: tuple[int | None, ...]
-    holder_ids: tuple[int, ...]
+    A frontier has one period for each `performance`, and these overlap. Other records have at
+    most one period at a time. `configuration_ids` are the winning door configurations when the
+    period began, or None for a record that compares whole builds.
+    """
+
+    build_ids: tuple[int, ...]
     held_from: datetime
     held_until: datetime | None = None
+    configuration_ids: tuple[int, ...] | None = None
+    performance: Performance | None = None
 
 
-def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Sequence[str]) -> tuple[FrontierPeriod, ...]:
+def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Sequence[str]) -> tuple[HolderPeriod, ...]:
     """Insert dated performances in batches, closing only the points each batch beats."""
     by_date: dict[datetime, list[Candidate]] = defaultdict(list)
     for candidate in candidates:
         if candidate.completion_at is not None:
             by_date[candidate.completion_at].append(candidate)
-    periods: list[FrontierPeriod] = []
+    periods: list[HolderPeriod] = []
+    # The timing rank of each period's performance, by the same index.
+    ranks: list[tuple[tuple[bool, int], ...]] = []
     volumes: list[tuple[bool, int]] = []
     active: dict[tuple[bool, int], int] = {}
     for date, batch in sorted(by_date.items()):
@@ -148,12 +174,12 @@ def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Seque
             # A matching performance at a later date adds a tie but leaves the
             # original holder's period intact.
             affordable = bisect_right(volumes, volume) - 1
-            if affordable >= 0 and timing_rank(periods[active[volumes[affordable]]].timings) <= rank:
+            if affordable >= 0 and ranks[active[volumes[affordable]]] <= rank:
                 continue
             end = start
             while end < len(volumes):
                 period_index = active[volumes[end]]
-                if timing_rank(periods[period_index].timings) < rank:
+                if ranks[period_index] < rank:
                     break
                 periods[period_index] = replace(periods[period_index], held_until=date)
                 del active[volumes[end]]
@@ -161,5 +187,6 @@ def reconstruct_frontier_history(candidates: Iterable[Candidate], methods: Seque
             volumes[start:end] = [volume]
             active[volume] = len(periods)
             holders = tuple(sorted({owners[id] for id in point.holder_ids}))
-            periods.append(FrontierPeriod(point.volume, point.timings, holders, date))
+            periods.append(HolderPeriod(holders, date, performance=point.performance))
+            ranks.append(rank)
     return tuple(periods)

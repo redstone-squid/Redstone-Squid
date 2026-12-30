@@ -8,7 +8,6 @@ from squid.core.records.application.computation.progress import record_rebuild_c
 from squid.core.records.application.computation.results import (
     CategoryCandidates,
     ComputedRecordResult,
-    HolderHistoryEntry,
 )
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
@@ -27,6 +26,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
+from squid.core.records.domain.frontier import HolderPeriod
 from squid.core.records.domain.resolution import resolve_record
 from squid.core.records.domain.rules import timing_methods
 
@@ -120,7 +120,7 @@ class RecordCalculator:
             )
             if not resolution and not include_empty:
                 continue
-            periods: tuple[HolderHistoryEntry, ...] = ()
+            periods: tuple[HolderPeriod, ...] = ()
             history_complete = False
             if history and evidence is not None:
                 chronology = DoorHolderHistory.reconstruct(evidence.evaluation)

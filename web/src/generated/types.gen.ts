@@ -1710,19 +1710,8 @@ export type DoorExpansionReviewRequest = {
  * DoorHolderHistory
  */
 export type DoorHolderHistory = {
-    periods: Array<DoorHolderPeriod>;
+    periods: Array<HolderPeriod>;
     complete: boolean;
-    frontier_periods?: Array<FrontierPeriod>;
-};
-
-/**
- * DoorHolderPeriod
- */
-export type DoorHolderPeriod = {
-    build_ids: Array<number>;
-    held_from: string;
-    held_until: string | null;
-    configuration_ids: Array<number>;
 };
 
 /**
@@ -2730,25 +2719,14 @@ export type FormalHeading = {
 export type FrontierGain = {
     build_id: number;
     kind: FrontierGainKind;
-    point: PublishedPerformance;
-    displaced?: Array<PublishedPerformance>;
+    point: Performance;
+    displaced?: Array<Performance>;
 };
 
 /**
  * FrontierGainKind
  */
 export type FrontierGainKind = 'improved' | 'restored' | 'attributed';
-
-/**
- * FrontierPeriod
- */
-export type FrontierPeriod = {
-    volume: number | null;
-    timings: Array<number | null>;
-    holder_ids: Array<number>;
-    held_from: string;
-    held_until?: string | null;
-};
 
 /**
  * FrontierPoint
@@ -2872,6 +2850,17 @@ export type HolderDetail = {
     guild_id: string | null;
     guild_name: string | null;
     decision: DecisionDetail;
+};
+
+/**
+ * HolderPeriod
+ */
+export type HolderPeriod = {
+    build_ids: Array<number>;
+    held_from: string;
+    held_until?: string | null;
+    configuration_ids?: Array<number> | null;
+    performance?: Performance | null;
 };
 
 /**
@@ -4022,6 +4011,14 @@ export type PendingVersionResultsView = {
 };
 
 /**
+ * Performance
+ */
+export type Performance = {
+    volume: number | null;
+    timings: Array<number | null>;
+};
+
+/**
  * PermissionDomainDetail
  */
 export type PermissionDomainDetail = {
@@ -4436,14 +4433,6 @@ export type PublicSpanRecord = {
     tag_links: Array<TagLink>;
     changed_at: string;
     retired: boolean;
-};
-
-/**
- * PublishedPerformance
- */
-export type PublishedPerformance = {
-    volume: number | null;
-    timings: Array<number | null>;
 };
 
 export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;

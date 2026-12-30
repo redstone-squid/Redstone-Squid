@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult, FrontierEntrant
+from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult
 from squid.core.records.domain import RecordCriterion, TitleFormatter
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
@@ -21,7 +21,6 @@ def compute_frontier_record(
 ) -> ComputedRecordResult:
     """Resolve the frontier; without `history`, leave its chronology empty."""
     configs = evidence.evaluation.configurations if evidence else ()
-    configuration_points = None
     if evidence is None:
         candidates = category.candidates
         points = resolve_frontier(candidates, methods)
@@ -32,19 +31,8 @@ def compute_frontier_record(
         points = BuildCredit(candidates).frontier(configuration_points)
 
     chronology = reconstruct_frontier_history(candidates, methods) if history else ()
-    entrants = tuple(
-        FrontierEntrant(
-            c.build_id,
-            c.fixed_volume,
-            timings if timings is not None else (None,) * len(methods),
-            configs[c.entrant_id].branch_index if configs else None,
-            configs[c.entrant_id].parameters if configs else (),
-            c.completion_at,
-        )
-        for c in candidates
-        if (timings := ranked_timings(c, methods)) is not None or c.fixed_volume is not None
-    )
-    complete = all(e.completion_at is not None for e in entrants) and all(
+    entrants = tuple(c for c in candidates if c.fixed_volume is not None or ranked_timings(c, methods) is not None)
+    complete = all(c.completion_at is not None for c in entrants) and all(
         c.membership is not PointStatus.UNRESOLVED for c in configs
     )
     return ComputedRecordResult(
@@ -56,7 +44,6 @@ def compute_frontier_record(
         history_complete=complete,
         door_evidence=evidence,
         frontier=points,
-        frontier_configurations=configuration_points,
-        frontier_history=chronology,
-        frontier_candidates=entrants,
+        history=chronology,
+        frontier_entrants=frozenset(c.build_id for c in entrants),
     )

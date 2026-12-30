@@ -5,22 +5,7 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import ClassVar
 
-from squid.core.records.domain.frontier import FrontierPoint, timing_rank, volume_rank
-
-
-@dataclass(frozen=True, slots=True)
-class PublishedPerformance:
-    """The measured volume and ranked timings of a frontier performance."""
-
-    volume: int | None
-    timings: tuple[int | None, ...]
-
-    def dominates(self, other: PublishedPerformance) -> bool:
-        return (
-            self != other
-            and volume_rank(self.volume) <= volume_rank(other.volume)
-            and timing_rank(self.timings) <= timing_rank(other.timings)
-        )
+from squid.core.records.domain.frontier import FrontierPoint, Performance
 
 
 class FrontierGainKind(StrEnum):
@@ -35,8 +20,8 @@ class FrontierGain:
 
     build_id: int
     kind: FrontierGainKind
-    point: PublishedPerformance
-    displaced: tuple[PublishedPerformance, ...] = ()
+    point: Performance
+    displaced: tuple[Performance, ...] = ()
 
     @classmethod
     def compare(
@@ -46,11 +31,9 @@ class FrontierGain:
         previous_eligible: Iterable[tuple[int, int | None, tuple[int | None, ...]]],
     ) -> tuple[FrontierGain, ...]:
         """Classify a gain from the previous publication, including its beaten entrants."""
-        old = {PublishedPerformance(point.volume, point.timings): set(point.holder_ids) for point in previous}
-        new = {PublishedPerformance(point.volume, point.timings): set(point.holder_ids) for point in current}
-        entrants = {
-            (build_id, PublishedPerformance(volume, timings)) for build_id, volume, timings in previous_eligible
-        }
+        old = {point.performance: set(point.holder_ids) for point in previous}
+        new = {point.performance: set(point.holder_ids) for point in current}
+        entrants = {(build_id, Performance(volume, timings)) for build_id, volume, timings in previous_eligible}
         removed = tuple(point for point in old if point not in new)
         gains: list[FrontierGain] = []
         for point, holders in new.items():

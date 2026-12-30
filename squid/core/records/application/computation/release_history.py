@@ -8,11 +8,10 @@ from datetime import datetime
 from itertools import pairwise
 
 from squid.core.records.application.computation.results import ComputedRecordResult
-from squid.core.records.application.history import DoorHolderPeriod
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.results import RecordHolder, RecordOutcome
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution
+from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution, volume_rank
 from squid.core.records.domain.models import RecordCriterion
 from squid.core.versions.domain import Edition
 
@@ -124,32 +123,37 @@ class ReleaseHistory:
         """Yield each dated holder period with the outcome it implies."""
         if record.frontier is not None:
             # Frontier history dates each point. Slice it where any point starts or ends.
-            history = record.frontier_history
+            history = record.history
             dates = sorted({p.held_from for p in history} | {p.held_until for p in history if p.held_until})
             for start, end in pairwise((*dates, None)):
                 assert start is not None
                 active = sorted(
-                    (p for p in history if p.held_from <= start and (p.held_until is None or p.held_until > start)),
-                    key=lambda p: (p.volume is None, p.volume or 0),
+                    (
+                        (p.performance, p.build_ids)
+                        for p in history
+                        if p.performance is not None
+                        and p.held_from <= start
+                        and (p.held_until is None or p.held_until > start)
+                    ),
+                    key=lambda held: volume_rank(held[0].volume),
                 )
                 if active:
-                    holders = sorted({id_ for p in active for id_ in p.holder_ids})
+                    holders = sorted({id_ for _, build_ids in active for id_ in build_ids})
                     yield (
                         start,
                         end,
                         RecordOutcome(
                             tuple(RecordHolder(id_, {}) for id_ in holders),
                             frontier=FrontierResolution(
-                                tuple(FrontierPoint(p.volume, p.timings, p.holder_ids, ()) for p in active)
+                                tuple(FrontierPoint(p.volume, p.timings, build_ids, ()) for p, build_ids in active)
                             ),
                         ),
                     )
             return
         candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
         for period in record.history:
-            configurations = period.configuration_ids if isinstance(period, DoorHolderPeriod) else None
             holders = tuple(
-                RecordHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=configurations))
+                RecordHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=period.configuration_ids))
                 for id_ in period.build_ids
             )
             yield period.held_from, period.held_until, RecordOutcome(holders)
