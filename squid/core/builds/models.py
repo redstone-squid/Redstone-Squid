@@ -39,7 +39,6 @@ from whenever import Instant
 
 from squid.config import EMBEDDING_DIMENSION
 from squid.core.builds.domain import (
-    BuildCategory,
     BuildStatus,
     EditAccess,
     Info,
@@ -68,7 +67,7 @@ from squid.core.builds.domain.door_form import (
 )
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
-from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
+from squid.core.builds.domain.models import BuildKind, PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import (
@@ -126,7 +125,7 @@ class Build(Base, kw_only=True):
             "(locked_at IS NOT NULL AND lock_token IS NOT NULL AND lock_expires_at IS NOT NULL)",
             name="builds_lock_lease_complete",
         ),
-        CheckConstraint("category IN ('Door','Extender','Utility','Entrance','Other')", name="builds_category_check"),
+        CheckConstraint("category IN ('door','extender','utility','entrance','other')", name="builds_category_check"),
         CheckConstraint("revision > 0", name="builds_revision_positive"),
         CheckConstraint("reported_volume > 0", name="builds_reported_volume_positive"),
         CheckConstraint("timing_convention IN ('oldest', 'mid', 'newest')", name="builds_timing_convention_check"),
@@ -215,9 +214,7 @@ class Build(Base, kw_only=True):
     sponsor_address: Mapped[str | None] = mapped_column(Text, default=None, compare=False)
     sponsor_description: Mapped[str | None] = mapped_column(Text, default=None, compare=False)
     sponsor_website_url: Mapped[str | None] = mapped_column(Text, default=None, compare=False)
-    category: Mapped[BuildCategory] = mapped_column(
-        StrEnumText(BuildCategory), nullable=False, init=False, compare=False
-    )
+    category: Mapped[BuildKind] = mapped_column(StrEnumText(BuildKind), nullable=False, init=False, compare=False)
     submitter_account_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("accounts.id", name="builds_submitter_account_id_fkey", ondelete="RESTRICT"),
@@ -724,7 +721,7 @@ class Build(Base, kw_only=True):
         copied.effective_version_names = self.effective_version_names
         return copied
 
-    def recategorized(self, category: BuildCategory) -> Build:
+    def recategorized(self, category: BuildKind) -> Build:
         """Create an unsaved copy in another category, keeping the facts both categories share."""
         original = self.copy_for_edit()
         shared = {item.name for item in fields(Build) if item.init and item.compare} - {"category"}
@@ -802,7 +799,7 @@ class Entrance(Build, kw_only=True):
     )
     __mapper_args__ = {
         "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.ENTRANCE,
+        "polymorphic_identity": BuildKind.ENTRANCE,
     }
 
     build_id: Mapped[int] = mapped_column(
@@ -919,7 +916,7 @@ class Door(Entrance, kw_only=True):
     __tablename__ = "doors"
     __mapper_args__ = {
         "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.DOOR,
+        "polymorphic_identity": BuildKind.DOOR,
     }
 
     build_id: Mapped[int] = mapped_column(
@@ -1004,7 +1001,7 @@ class Door(Entrance, kw_only=True):
             else ExpandableDoor(details.parameterization, example)
         )
         # Nothing may compare the door by its example.
-        super()._apply_measurements(BuildSpec(category=BuildCategory.DOOR))
+        super()._apply_measurements(BuildSpec(category=BuildKind.DOOR))
 
 
 class Extender(Build, kw_only=True):
@@ -1013,7 +1010,7 @@ class Extender(Build, kw_only=True):
     __tablename__ = "extenders"
     __mapper_args__ = {
         "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.EXTENDER,
+        "polymorphic_identity": BuildKind.EXTENDER,
     }
 
     build_id: Mapped[int] = mapped_column(
@@ -1078,7 +1075,7 @@ class Utility(Build, kw_only=True):
     __tablename__ = "utilities"
     __mapper_args__ = {
         "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.UTILITY,
+        "polymorphic_identity": BuildKind.UTILITY,
     }
 
     build_id: Mapped[int] = mapped_column(
@@ -1096,7 +1093,7 @@ class OtherBuild(Build, kw_only=True):
     __tablename__ = "other_builds"
     __mapper_args__ = {
         "polymorphic_load": "selectin",
-        "polymorphic_identity": BuildCategory.OTHER,
+        "polymorphic_identity": BuildKind.OTHER,
     }
 
     build_id: Mapped[int] = mapped_column(
@@ -1400,12 +1397,12 @@ class BuildLink(Base):
     build: Mapped[Build] = relationship(back_populates="links", lazy="raise_on_sql", init=False, repr=False)
 
 
-BUILD_CLASS_BY_CATEGORY: Mapping[BuildCategory, type[Build]] = {
-    BuildCategory.DOOR: Door,
-    BuildCategory.EXTENDER: Extender,
-    BuildCategory.UTILITY: Utility,
-    BuildCategory.ENTRANCE: Entrance,
-    BuildCategory.OTHER: OtherBuild,
+BUILD_CLASS_BY_CATEGORY: Mapping[BuildKind, type[Build]] = {
+    BuildKind.DOOR: Door,
+    BuildKind.EXTENDER: Extender,
+    BuildKind.UTILITY: Utility,
+    BuildKind.ENTRANCE: Entrance,
+    BuildKind.OTHER: OtherBuild,
 }
 
 

@@ -39,7 +39,7 @@ CREATE TABLE public.builds (
     timing_convention text,
     release_declaration jsonb DEFAULT '{"editions": [{"claims": [], "edition": "Java"}]}'::jsonb NOT NULL,
     record_eligible boolean DEFAULT true NOT NULL,
-    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['Door'::text, 'Extender'::text, 'Utility'::text, 'Entrance'::text, 'Other'::text]))),
+    CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['door'::text, 'extender'::text, 'utility'::text, 'entrance'::text, 'other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
     CONSTRAINT builds_display_name_valid CHECK (((display_name IS NULL) OR ((display_name = btrim(display_name)) AND (display_name <> ''::text) AND (char_length(display_name) <= 120)))),
     CONSTRAINT builds_iteration_check CHECK ((((predecessor_id IS NULL) AND (iteration_note IS NULL)) OR ((predecessor_id IS NOT NULL) AND (iteration_note IS NOT NULL) AND ((length(btrim(iteration_note)) >= 1) AND (length(btrim(iteration_note)) <= 500))))),

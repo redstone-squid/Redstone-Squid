@@ -19,6 +19,7 @@ from squid.core.actors import UserActor
 from squid.core.builds.application import BuildListSort, BuildQueryService
 from squid.core.builds.application.queries import CatalogueBuildRow
 from squid.core.builds.domain import BuildStatus, Credit
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build, Door
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.collections.listing_filters import BuildsFilter
@@ -33,7 +34,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordSummary, RecordPage
 from squid.core.records.application.results import RecordStatus
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
 from squid.core.schematics.application import SchematicService
 from squid.core.search.application import SearchService

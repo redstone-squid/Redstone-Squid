@@ -53,7 +53,7 @@ from squid.core.builds.models import Build
 from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.records.application.preview import BuildProposal, RecordPreview
-from squid.core.records.domain.models import BuildKind
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.submissions.application.build_target import ResolvedTags
 from squid_i18n import Text
 from squid_reactivity.topics import Topic
@@ -119,7 +119,7 @@ class BuildEditWorkspace(ui.Reactive):
         self.showcase_only = showcase_only
         self.is_moderator = is_moderator
         self.may_edit_credits = is_moderator or build.submission_status is BuildStatus.APPROVED
-        self.category = build.category.value.lower()
+        self.category = build.category.value
         self._load_options = load_options
         self.option_sets = dict(option_sets)
         # Undo restores answers only. Restoring a revision could let an old modal
@@ -396,7 +396,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         if self.projection.latest_ready is None and self._seed is None:
             return self._restart(tr(t"search-build-load-failed = Could not load this build."))
         ws = self.workspace
-        if self.build.category.value.lower() != ws.category:
+        if self.build.category.value != ws.category:
             return self._restart(_CATEGORY_CHANGED)
         has_changes = bool(ws.changes())
         if self.conflict:
@@ -419,7 +419,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             description = self.restored
         else:
             description = tr(t"build-editor-staging-hint = Changes appear on the card above. Review them to save.")
-        impacts = has_changes and not self.conflict and ws.category in BuildKind
+        impacts = has_changes and not self.conflict and ws.category in RECORD_KINDS
         hint = self.add_hint()
         return (
             not self.confirming and self.card,
@@ -643,7 +643,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         current = await (await self.controller.application()).builds.get(self._build_id)
         if current is None:
             raise LookupError(self._build_id)
-        if current.category.value.lower() != self.workspace.category:
+        if current.category.value != self.workspace.category:
             await self.projection.reload()
             return
         self.workspace.reset(current)
@@ -670,7 +670,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
         self._restored_revision = self.workspace.revision
 
     async def _may_event(self, event: ui.interactions.ActionResponder) -> bool:
-        if self.build.category.value.lower() != self.workspace.category:
+        if self.build.category.value != self.workspace.category:
             await event.notice(_CATEGORY_CHANGED)
             return False
         if not await self.may_edit():

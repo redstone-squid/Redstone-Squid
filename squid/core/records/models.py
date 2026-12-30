@@ -36,12 +36,13 @@ from sqlalchemy.orm import InstrumentedAttribute, Mapped, mapped_column, relatio
 from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, FormattedTitle, StoredTitleTerm
 from squid.core.persistence.base import Base
 from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.spans import SpanShape

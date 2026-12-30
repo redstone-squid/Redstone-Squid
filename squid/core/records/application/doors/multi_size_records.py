@@ -5,11 +5,11 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Protocol, Self
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName, FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.spans import SpanFormula
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.holdings import MultiSizeHolding, MultiSizeRecordRef
 from squid.core.records.domain.models import RecordRelease

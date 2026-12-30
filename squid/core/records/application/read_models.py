@@ -18,13 +18,14 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.expansion import ExpansionFormulas
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.pagination import Page
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.results import RecordHolderPeriod, RecordInScope, RecordStatus
-from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import MissingFact, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
 from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.holdings import MultiSizeRecordRef, RecordRef

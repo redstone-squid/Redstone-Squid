@@ -13,6 +13,7 @@ from squid.core.actors import UserActor, WorkerActor
 from squid.core.builds.application.queries import ExpandableSummary
 from squid.core.builds.domain import BuildStatus, DoorOpeningFilter
 from squid.core.builds.domain.door_form import ExpandableDoor
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.cache import TtlCache
 from squid.core.permissions.application.services import PermissionService
@@ -20,7 +21,7 @@ from squid.core.records.application import RecordComputationService, RecordServi
 from squid.core.records.application.doors.any_opening import NoHolderReason, OpeningRecordQuery, OpeningRecordService
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagAssignment, TagDefinition

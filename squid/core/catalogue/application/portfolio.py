@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Self
 
 from squid.core.builds.application.queries import CreatorBuilds, PublicBuildSummary
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.records.domain import RecordFact
 from squid.core.records.domain.holdings import BuildHoldings, Holding
@@ -46,16 +46,16 @@ class Portfolio:
         series: dict[tuple[str, Edition | None, RecordFact], list[Milestone]] = defaultdict(list)
         for build in sorted(summaries, key=lambda b: (b.created_at is None, b.created_at, b.id)):
             if build.details_need_verification or build.category not in (
-                BuildCategory.DOOR,
-                BuildCategory.ENTRANCE,
-                BuildCategory.EXTENDER,
-                BuildCategory.UTILITY,
+                BuildKind.DOOR,
+                BuildKind.ENTRANCE,
+                BuildKind.EXTENDER,
+                BuildKind.UTILITY,
             ):
                 continue
             if build.scaling is not None:
                 # Its measurements are one example's, so they aren't a best at anything.
                 continue
-            if build.category is BuildCategory.UTILITY and not any(
+            if build.category is BuildKind.UTILITY and not any(
                 (definition := OFFICIAL_TAGS.get(tag.key))
                 and definition.kind == TagSemanticKind.PATTERN
                 and build.category.value in definition.applies_to

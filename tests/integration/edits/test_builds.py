@@ -29,8 +29,9 @@ from squid.core.builds.application.edits import BUILD_EDIT, BUILD_STATUS_EDIT, B
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditedName, CreditKind, CreditRole, ProviderIdentity
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
@@ -175,7 +176,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
         await uow.commit()
 
     target = EditTarget.build(door.id)
-    request = EditValues.of({"category": "Extender", "extender": {"extension_length": 5}})
+    request = EditValues.of({"category": "extender", "extender": {"extension_length": 5}})
     command = EditCommand(BUILD_CATEGORY_EDIT, (Revision(target, door.revision),), request)
     with pytest.raises(AuthorizationError):
         await edits.execute(command)
@@ -190,7 +191,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
                 semantic_kind=TagSemanticKind.PATTERN,
                 value_type=TagValueType.NONE,
                 moderation_status=TagModerationStatus.APPROVED,
-                applicabilities=[TagApplicability(build_kind="Extender")],
+                applicabilities=[TagApplicability(build_kind="extender")],
             )
         )
 
@@ -1013,7 +1014,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
         (FieldOperation(uuid4(), "display_name", FieldOperationKind.SET, "Hidden way in"),),
     )
     await drafts.apply_change(draft.snapshot.id, renamed, locale="en")
-    assert (await editor.preview(draft.snapshot.id, "en")).category is BuildCategory.ENTRANCE
+    assert (await editor.preview(draft.snapshot.id, "en")).category is BuildKind.ENTRANCE
     stored = await drafts.get_accessible(draft.snapshot.id)
     async with migrated_session_factory.begin() as session:
         session.add(
@@ -1025,7 +1026,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
                 semantic_kind=TagSemanticKind.PATTERN,
                 moderation_status=TagModerationStatus.APPROVED,
                 value_type=TagValueType.NONE,
-                applicabilities=[TagApplicability(build_kind="Door")],
+                applicabilities=[TagApplicability(build_kind="door")],
             )
         )
     # The record preview names both a moved edit and a new draft by the draft's category.
@@ -1042,7 +1043,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
         vote = await VoteService(uow_factory=factory, actor=actor).get_session(result.review_vote_id)
         assert vote is not None
         assert isinstance(vote.target, BuildEditVoteTarget)
-        assert vote.target.patch["category"] == "Entrance"
+        assert vote.target.patch["category"] == "entrance"
         assert await builds(actor=WorkerActor(worker_name="events.core.vote_session.closed")).apply_reviewed_edit(
             vote.target, author_account_id=account_id, vote_id=vote.id
         )

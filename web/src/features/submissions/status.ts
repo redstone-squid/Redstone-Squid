@@ -1,8 +1,13 @@
 import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
-import { recordFactLabel } from "@/locales/vocabulary.gen";
-import type { SubmissionChange, SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
+import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
+import type {
+  BuildKind,
+  SubmissionChange,
+  SubmissionView,
+  VoteSessionDetail,
+} from "@/generated/types.gen";
 
 const FIELD_LABELS: Record<string, () => string> = {
   category: m.draftCategory,
@@ -46,6 +51,9 @@ function display(key: string, value: unknown): string | null {
   if (typeof value === "number" && key.endsWith("_time")) return durationText(value);
   if (typeof value === "number" && key === "reported_volume")
     return m.buildBlocks({ count: value });
+  // Older submissions capitalise the kind.
+  if (typeof value === "string" && key === "category")
+    return buildKindLabel(value.toLowerCase() as BuildKind);
   if (typeof value === "string" || typeof value === "number") return String(value);
   // A build's dimensions are [width, height, depth] in edits and an object in submitted facts.
   if (key === "dimensions" && Array.isArray(value) && value.length === 3) {

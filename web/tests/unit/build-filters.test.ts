@@ -33,7 +33,7 @@ it("shows the builds page's opening and tags, each removable on its own", () => 
 
 it("shows every filter an extender category link sets, each removable", () => {
   const href = contendersHref({
-    category: "Extender",
+    category: "extender",
     edition: "Java",
     extender_direction: "Upward",
     length: 6,

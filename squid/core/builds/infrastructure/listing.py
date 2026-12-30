@@ -31,13 +31,13 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits, p
 from squid.core.builds.domain import (
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
-    BuildCategory,
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
     DoorOrientation,
 )
 from squid.core.builds.domain.door_openings import DoorMatch
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
 from squid.core.builds.domain.tags import UnresolvedTagKind
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
@@ -148,7 +148,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
             .where(Entrance.build_id == Build.id, *conditions)
         )
         matches = or_(fixed.exists(), Build.id.in_([family.build_id for family in families]))
-        statement = statement.where(Build.category.in_((BuildCategory.DOOR, BuildCategory.ENTRANCE)), matches)
+        statement = statement.where(Build.category.in_((BuildKind.DOOR, BuildKind.ENTRANCE)), matches)
     assigned = (
         select(TagAssignment.tag_id)
         .join(TagDefinition, TagDefinition.id == TagAssignment.tag_id)

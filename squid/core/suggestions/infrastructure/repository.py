@@ -170,7 +170,7 @@ class PostgresSuggestionRepository:
                 authority=row.authority,
                 edition=row.edition,
                 restriction_type=row.restriction_type,
-                applies_to=tuple(sorted(kind.lower() for kind in row.applies_to or ())),
+                applies_to=tuple(sorted(row.applies_to or ())),
                 aliases=tuple(row.aliases or ()),
                 description=row.description if row.semantic_kind == "showcase" else None,
                 build_count=row.build_count if row.semantic_kind == "showcase" else None,

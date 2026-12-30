@@ -33,7 +33,7 @@ async def _credited_build(
         build_id = (
             await session.execute(
                 insert(builds)
-                .values(submission_status=1, submitter_account_id=submitter_id, category="Other")
+                .values(submission_status=1, submitter_account_id=submitter_id, category="other")
                 .returning(builds.c.id)
             )
         ).scalar_one()

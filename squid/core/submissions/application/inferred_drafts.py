@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
@@ -17,7 +17,7 @@ async def materialize_candidate(
     drafts: SubmissionDraftService,
     forms: SubmissionFormService,
     *,
-    category: BuildCategory | None = None,
+    category: BuildKind | None = None,
 ) -> StoredDraft:
     """Open a draft using the candidate ID and prefill it only at revision zero.
 

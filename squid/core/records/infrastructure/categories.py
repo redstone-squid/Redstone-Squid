@@ -6,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.timeline_models import RecordCategory
 from squid.core.tags.models import TagDefinition

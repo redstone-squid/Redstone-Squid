@@ -10,7 +10,13 @@ import {
   readBuildsState,
   type BuildsState,
 } from "@/features/catalogue/builds/builds-route";
-import { ATTACHMENTS, MEASUREMENTS, type Bound, type CatalogueFilters } from "./catalogue-filters";
+import {
+  kindTab,
+  ATTACHMENTS,
+  MEASUREMENTS,
+  type Bound,
+  type CatalogueFilters,
+} from "./catalogue-filters";
 import {
   CRITERION_COLUMNS,
   readEdition,
@@ -115,14 +121,14 @@ export function listingHref(filter: ListingFilter): string {
   if (filter.listing === "builds")
     return buildsRoute.href({
       query: {
-        kind: filter.kind,
+        kind: kindTab(filter.kind),
         edition: filter.edition === null ? null : lowercase(filter.edition),
         version: filter.version,
         ...shared,
         sort: buildSort(filter),
       },
     });
-  const kind = filter.kind ?? "all";
+  const kind = kindTab(filter.kind) ?? "all";
   const series = kind !== "all" && filter.view === "series";
   const criteria = CRITERION_COLUMNS.filter((criterion) =>
     filter.record_criteria.includes(criterion),

@@ -33,7 +33,7 @@ async def prefill_submission(
     origin: SubmissionOrigin,
 ) -> SubmissionPrefill:
     """Resolve display labels to stable option keys without guessing missing facts."""
-    category = source.category.value.lower() if source.category is not None else None
+    category = source.category.value if source.category is not None else None
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
     manifest = await forms.manifest(locale=None)
@@ -52,7 +52,7 @@ def project_submission(
     origin: SubmissionOrigin,
 ) -> SubmissionPrefill:
     """Project facts and retain unresolved field names for correction."""
-    category = source.category.value.lower() if source.category is not None else None
+    category = source.category.value if source.category is not None else None
     if category is None:
         return SubmissionPrefill(None, {}, ("category",))
     values = answers_from_spec(source)

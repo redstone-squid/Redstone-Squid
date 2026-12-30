@@ -10,10 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.read_models import RecordListFilters
 from squid.core.records.application.results import RecordResult
-from squid.core.records.domain import BuildKind, Ranking, RecordCriterion
+from squid.core.records.domain import Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape
 from squid.core.records.domain.events import RecordChange, RecordChangeKind
 from squid.core.records.domain.frontier import Frontier, FrontierPoint

@@ -22,10 +22,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, MultiRange, Range
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.results import RecordResult
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
 from squid.core.records.domain.holdings import headline_records

@@ -2,7 +2,8 @@
 
 import pytest
 
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.conversations.reasons import ReasonChoice, ReasonUse, check_reasons, suggested_reasons
 from squid.core.errors import ValidationError
@@ -24,14 +25,14 @@ from squid.core.errors import ValidationError
 )
 def test_unsuitable_reasons_are_refused(choices: list[ReasonChoice], use: ReasonUse, message: str | None) -> None:
     with pytest.raises(ValidationError):
-        check_reasons(choices, use, message, category=BuildCategory.DOOR)
+        check_reasons(choices, use, message, category=BuildKind.DOOR)
 
 
 def test_squid_gives_its_own_reasons_and_staff_point_at_fields() -> None:
     duplicate = ReasonChoice(code="duplicate", build_id=3)
-    assert check_reasons([duplicate], ReasonUse.REJECT, None, category=BuildCategory.DOOR, system=True) == (duplicate,)
+    assert check_reasons([duplicate], ReasonUse.REJECT, None, category=BuildKind.DOOR, system=True) == (duplicate,)
     incomplete = ReasonChoice(code="incomplete", fields=["description", "opening_width"])
-    assert check_reasons([incomplete], ReasonUse.REQUEST_CHANGES, None, category=BuildCategory.DOOR) == (incomplete,)
+    assert check_reasons([incomplete], ReasonUse.REQUEST_CHANGES, None, category=BuildKind.DOOR) == (incomplete,)
 
 
 def test_a_build_missing_evidence_and_credits_suggests_those_reasons() -> None:

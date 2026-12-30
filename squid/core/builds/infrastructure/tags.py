@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import normalize_tag_name
-from squid.core.builds.domain.models import RestrictionTypeLiteral
+from squid.core.builds.domain.models import BuildKind, RestrictionTypeLiteral
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAlias, TagApplicability, TagAssignment, TagDefinition
@@ -41,7 +41,7 @@ class PostgresBuildTags:
                     TagDefinition.authority == "official",
                     TagDefinition.semantic_kind == "pattern",
                     TagDefinition.moderation_status == "approved",
-                    TagDefinition.applicabilities.any(build_kind="Door"),
+                    TagDefinition.applicabilities.any(build_kind=BuildKind.DOOR),
                 )
             )
         ).all()

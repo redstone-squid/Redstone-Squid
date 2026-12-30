@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from squid.core.builds.domain.compatibility import BuildEditions
+from squid.core.builds.domain.models import BuildKind
 from squid.core.permissions.domain.catalogue import TAG_PROPOSAL_LIST
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.queries import TagEntry
@@ -181,7 +182,7 @@ def tag_sources(
         SuggestionSource(
             id="door_types",
             # Door types are patterns declared applicable to doors, not a separate kind.
-            provider=TagProvider(repository, TagSemanticKind.PATTERN.value, cache, build_kind="Door"),
+            provider=TagProvider(repository, TagSemanticKind.PATTERN.value, cache, build_kind=BuildKind.DOOR),
             kind=SourceKind.ENUMERABLE,
             kind_label="pattern",
         ),

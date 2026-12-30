@@ -8,9 +8,10 @@ import squid_ui as ui
 import squid_ui_widgets as widgets
 from squid.bot.routes import AppRequest
 from squid.bot.ui import tr
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import baseline_search_option
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.search.application.completion import render_value
 from squid_i18n import md_tr
 from squid_ui.authoring.semantic import Fields, Paragraph, Stack
@@ -61,7 +62,7 @@ def search_help(
     """Build the tabbed search reference shown above the catalogue's active view."""
     if records:
         criteria = ", ".join(title.value for title in RecordCriterion)
-        kinds = ", ".join(kind.value for kind in BuildKind)
+        kinds = ", ".join(RECORD_KINDS)
         scopes = ", ".join(scope.value for scope in RecordVersionShortcut)
         fields = (
             _entry(
@@ -109,7 +110,7 @@ def search_help(
             ),
         )
     else:
-        categories = ", ".join(kind.value for kind in BuildCategory)
+        categories = ", ".join(BuildKind)
         fields = (
             ui.paragraph(
                 md_tr(

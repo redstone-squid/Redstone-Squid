@@ -8,7 +8,7 @@ from squid.core.records.domain.formatting import (
     TitleFormatter,
 )
 from squid.core.records.domain.models import (
-    BuildKind,
+    RECORD_KINDS,
     Candidate,
     MissingFact,
     Ranking,
@@ -29,7 +29,7 @@ from squid.core.records.domain.ranking import (
 )
 
 __all__ = [
-    "BuildKind",
+    "RECORD_KINDS",
     "Candidate",
     "DoorCategory",
     "ExtenderCategory",

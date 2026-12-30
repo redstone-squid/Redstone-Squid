@@ -3,11 +3,12 @@ from datetime import UTC, datetime
 import pytest
 from whenever import Instant
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import Door, Entrance, Extender, Utility
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.domain import BuildKind, RecordCriterion, TimingVariant
+from squid.core.records.domain import RecordCriterion, TimingVariant
 from squid.core.records.infrastructure.candidates import door_candidate, extender_candidate, pattern_candidate
 from squid.core.tags.models import (
     TagAssignment,

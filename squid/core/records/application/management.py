@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from squid.core.actors import Actor
+from squid.core.builds.domain.models import BuildKind
+from squid.core.errors import ValidationError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
@@ -21,9 +23,9 @@ from squid.core.records.application.ports import (
     RecordUnitOfWork,
 )
 from squid.core.records.application.read_models import RecordReleaseAlias
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.models import RecomputeTarget
+from squid.core.records.domain.models import RECORD_KINDS, RecomputeTarget
 from squid.core.records.errors import NoMatchingRecordCategoryError, RecordNotFoundError
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
@@ -63,6 +65,9 @@ class RecordAdministrationService:
     async def request_audit(self, *, kinds: Sequence[BuildKind]) -> None:
         """Queue a full recompute of `kinds` that reports every unexplained difference as drift."""
         await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
+        if any(kind not in RECORD_KINDS for kind in kinds):
+            msg = "Only doors, entrances, extenders and utilities have records."
+            raise ValidationError(msg)
         async with self._uow_factory() as uow:
             await uow.record_queue.request_full(kinds, target=RecomputeTarget.AUDIT)
             await uow.commit()

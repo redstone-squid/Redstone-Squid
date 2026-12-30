@@ -35,7 +35,7 @@ async def test_tags_completions_match_names_and_aliases_without_reloading(by_id:
     reader = TagReader()
     source = SuggestionSource(
         id="patterns",
-        provider=TagProvider(reader, "pattern", build_kind="Door", authority=None, by_id=by_id, cache=TtlCache()),
+        provider=TagProvider(reader, "pattern", build_kind="door", authority=None, by_id=by_id, cache=TtlCache()),
         kind=SourceKind.ENUMERABLE,
     )
     service = SuggestionService(SuggestionRegistry.of((source,)), actor=AnonymousActor())
@@ -52,4 +52,4 @@ async def test_tags_completions_match_names_and_aliases_without_reloading(by_id:
         assert (await service.suggest(SuggestionRequest(source="patterns", query=query))).items[0] == seamless
     numbered = await service.suggest(SuggestionRequest(source="patterns", query="42"))
     assert numbered.items == ((seamless,) if by_id else ())
-    assert reader.calls == [("pattern", "Door", None)]
+    assert reader.calls == [("pattern", "door", None)]

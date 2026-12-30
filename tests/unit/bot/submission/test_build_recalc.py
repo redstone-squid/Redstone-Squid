@@ -21,7 +21,8 @@ from squid.core.accounts.domain import IdentityProvider, PrivacyNoticeReceipt
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
 from squid.core.builds.application.inference import BuildInferenceInput
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.domain import CheckMode, Decision, PermissionCheck, PermissionNode, Reason
@@ -258,7 +259,7 @@ class Proposals(ActorBound, RecalculationProposalService):
 
 
 async def test_production_recalculation_retains_candidates_without_submitting(monkeypatch: pytest.MonkeyPatch) -> None:
-    candidate = BuildSpec(dimensions=(9, None, None)).with_category(BuildCategory.DOOR)
+    candidate = BuildSpec(dimensions=(9, None, None)).with_category(BuildKind.DOOR)
     run_id = uuid4()
     inference = RetainedInference(InferenceCandidate(uuid4(), run_id, 1, candidate, ()))
     now = Instant.now()

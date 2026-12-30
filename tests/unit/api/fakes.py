@@ -32,7 +32,7 @@ from squid.core.builds.application import BuildCompatibilityService, BuildServic
 from squid.core.builds.application.queries import BuildListSort, PublicBuildSummary
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildSpec, Info
-from squid.core.builds.domain.models import BuildStatus
+from squid.core.builds.domain.models import BuildKind, BuildStatus
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import build_submission_manifest
 from squid.core.builds.models import Build
@@ -95,7 +95,6 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
 )
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategorySearch
 from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.reports.application import CatalogueReports

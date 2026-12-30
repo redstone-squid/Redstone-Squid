@@ -28,6 +28,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits, p
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import FixedDoor
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
@@ -46,7 +47,7 @@ from squid.core.persistence.provenance import bind_work_attribution
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.metrics import MetricUnit, snapshot_values
-from squid.core.records.domain import BuildKind, RecordVersionShortcut
+from squid.core.records.domain import RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.spans import SpanShape
@@ -464,7 +465,7 @@ class SearchProjectionLoader:
                 extra={"build_id": build.id},
                 exc_info=True,
             )
-            title = f"{build.category or 'Build'} #{build.id}"
+            title = f"{build.category.value.capitalize() if build.category else 'Build'} #{build.id}"
         description = build.description
         approved_assignments = tuple(
             assignment for assignment in build.tags if assignment.definition.moderation_status == "approved"

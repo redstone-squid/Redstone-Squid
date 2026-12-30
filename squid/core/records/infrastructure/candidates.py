@@ -19,11 +19,12 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import DoorFormKind, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import (
@@ -37,13 +38,7 @@ from squid.core.builds.models import (
 )
 from squid.core.catalogue.domain import TitleTerm
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
-from squid.core.records.domain import (
-    BuildKind,
-    Candidate,
-    DoorCategory,
-    ExtenderCategory,
-    TimingVariant,
-)
+from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory, TimingVariant
 from squid.core.records.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.infrastructure.loading import assignment_display_options, definition_display_options
@@ -77,7 +72,7 @@ class PostgresRecordCandidateRepository:
         # The entrances table also holds each door's timing and opening facts.
         rows = await session.scalars(
             select(model)
-            .where(_competes(model), model.category == BuildCategory(kind.value.title()))
+            .where(_competes(model), model.category == kind)
             .options(defer(model.embedding), selectinload(model.tags).options(*assignment_display_options()))
         )
         builds = tuple(rows.unique())
@@ -122,7 +117,7 @@ class PostgresRecordCandidateRepository:
             .where(
                 Build.id == build_id,
                 _competes(Build),
-                Build.category.in_((BuildCategory.ENTRANCE, BuildCategory.UTILITY)),
+                Build.category.in_((BuildKind.ENTRANCE, BuildKind.UTILITY)),
             )
             .options(defer(Build.embedding), selectinload(Build.tags).options(*assignment_display_options()))
         )

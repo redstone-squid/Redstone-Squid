@@ -84,7 +84,7 @@
     recordsRoute(tag.edition ?? "Java").href({
       query: {
         ...filter,
-        kind: tag.applies_to.length === 1 && tag.applies_to[0] === "Door" ? null : "all",
+        kind: tag.applies_to.length === 1 && tag.applies_to[0] === "door" ? null : "all",
       },
     }),
   );

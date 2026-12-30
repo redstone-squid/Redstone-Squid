@@ -35,7 +35,7 @@ from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.errors import AuthorizationError
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
-from squid.core.records.domain.models import BuildKind
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import DraftRole, draft_actor_id
 from squid.core.submissions.domain.finalization import (
@@ -211,7 +211,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
                 header,
                 ui.note(self._tips()),
                 self.card,
-                self.impact if ws.category in BuildKind else None,
+                self.impact if ws.category in RECORD_KINDS else None,
                 ui.section(
                     *self._controls(phase),
                     accent=ui.Tone.WARNING if phase is Phase.NEEDS_CHANGES else ui.AccentRole.BRAND,

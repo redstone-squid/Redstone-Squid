@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.doors.region_computation import ComputedDoorRegions
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import ScopedCategory
 
 

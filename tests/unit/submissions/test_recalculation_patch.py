@@ -6,8 +6,9 @@ import pytest
 from whenever import Instant
 
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, DoorSpec
+from squid.core.builds.domain import BuildSpec, BuildStatus, DoorSpec
 from squid.core.builds.domain.expansion import ExpansionFormulas
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import BuildUnresolvedTag, Door
@@ -23,7 +24,7 @@ def proposal(spec: BuildSpec) -> RecalculationProposal:
 def test_missing_inferred_dimensions_preserve_existing_values() -> None:
     build = Door(id=12, width=7, height=8, depth=9, door_width=2, door_height=3, door_depth=1)
     spec = BuildSpec(
-        category=BuildCategory.DOOR,
+        category=BuildKind.DOOR,
         dimensions=(10, None, None),
         details=DoorSpec(door_dimensions=(4, None, None)),
     )
@@ -35,7 +36,7 @@ def test_missing_inferred_dimensions_preserve_existing_values() -> None:
 def test_partial_recalculation_keeps_opening_and_closing_in_one_convention() -> None:
     build = Door(id=12, timing_convention=TimingConvention.OLDEST, normal_opening_time=10)
     inferred = BuildSpec(
-        category=BuildCategory.DOOR,
+        category=BuildKind.DOOR,
         timing_convention=TimingConvention.MID,
         details=DoorSpec(normal_closing_time=12, closing_reset_time=2),
     )
@@ -52,13 +53,13 @@ def test_partial_recalculation_keeps_opening_and_closing_in_one_convention() -> 
 
 def test_recalculation_preserves_identity_owner_and_moderation_status() -> None:
     build = Door(id=12, submitter_account_id=7, submission_status=BuildStatus.APPROVED)
-    spec = BuildSpec(description="Updated explanation").with_category(BuildCategory.DOOR)
+    spec = BuildSpec(description="Updated explanation").with_category(BuildKind.DOOR)
     build.apply_spec(proposal(spec).applied_to(build).spec)
     assert (build.id, build.submitter_account_id, build.submission_status, build.category) == (
         12,
         7,
         BuildStatus.APPROVED,
-        BuildCategory.DOOR,
+        BuildKind.DOOR,
     )
     assert build.description == "Updated explanation"
     assert "submission_status" not in BuildState.of(build).document()
@@ -66,16 +67,16 @@ def test_recalculation_preserves_identity_owner_and_moderation_status() -> None:
 
 def test_inferred_category_change_requires_a_different_target() -> None:
     with pytest.raises(ValidationError, match="category"):
-        proposal(BuildSpec().with_category(BuildCategory.EXTENDER)).applied_to(Door())
+        proposal(BuildSpec().with_category(BuildKind.EXTENDER)).applied_to(Door())
 
 
 def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> None:
     document = ExpansionFormulas(raw_description="n x 3 expandable")
     build = Door(id=12)
-    found = proposal(BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)))
+    found = proposal(BuildSpec(category=BuildKind.DOOR, details=DoorSpec(parameterization=document)))
     build.apply_spec(found.applied_to(build).spec)
     assert build.formulas == document
-    noted = proposal(BuildSpec(description="note").with_category(BuildCategory.DOOR))
+    noted = proposal(BuildSpec(description="note").with_category(BuildKind.DOOR))
     build.apply_spec(noted.applied_to(build).spec)
     assert build.formulas == document
 
@@ -88,7 +89,7 @@ def test_found_restrictions_replace_unresolved_names_of_their_kind() -> None:
             UnresolvedTags(restrictions=(("component_restrictions", "Odd"), ("animated_restrictions", "Smooth")))
         ),
     )
-    spec = BuildSpec(component_restrictions=("Seamless",)).with_category(BuildCategory.DOOR)
+    spec = BuildSpec(component_restrictions=("Seamless",)).with_category(BuildKind.DOOR)
     edited = proposal(spec).applied_to(build).spec
     assert edited.component_restrictions == ("Seamless",)
     assert edited.unresolved.restrictions == (("animated_restrictions", "Smooth"),)

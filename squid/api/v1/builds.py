@@ -78,7 +78,6 @@ from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildTagChoices, CreatorChoice
 from squid.core.builds.domain import (
     AttachmentKind,
-    BuildCategory,
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
@@ -88,6 +87,7 @@ from squid.core.builds.domain import (
 )
 from squid.core.builds.domain.door_openings import OpeningCheck
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import (
     BuildNotFoundError,
 )
@@ -236,7 +236,7 @@ BuildFilters = NamedDependency[SkipValidation[BuildListFilters]]
 
 def build_filters(
     category: Annotated[
-        list[BuildCategory] | None,
+        list[BuildKind] | None,
         QueryParameter(description="Build category, for example Door. Repeat category to match any selected value."),
     ] = None,
     version_id: Annotated[
@@ -524,7 +524,7 @@ async def get_build_form(
     content = SavedBuildFormResponse.model_validate(
         {
             "revision": build.revision,
-            "category": build.category.value.lower(),
+            "category": build.category.value,
             "manifest": FormManifestResponse.from_domain(manifest),
             "answers": saved.answers,
             "unresolved": saved.unresolved,

@@ -18,7 +18,7 @@ const tag = (
   kind: "restriction",
   value_type: "none",
   group: null,
-  applies_to: ["Door"],
+  applies_to: ["door"],
   restriction_type: "wiring-placement",
   record_operator: "present",
   canonical_unit: null,

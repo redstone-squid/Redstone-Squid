@@ -13,7 +13,7 @@ result without overwriting a newer claim.
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from enum import StrEnum
@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, PositiveInt
 from pydantic import ValidationError as SchemaValidationError
 from whenever import Instant
 
-from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.models import BuildKind, PublicBuildStatus
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import Build
@@ -37,8 +37,8 @@ from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.models import (
     DOOR_SIZE_PATTERN,
+    RECORD_KINDS,
     RELEASE_KEY,
-    BuildKind,
     RecordCriterion,
     RecordVersionShortcut,
 )
@@ -467,7 +467,7 @@ class RecordSubscriptionFilter:
             raise ValidationError(
                 tr(t"notifications-record-filter-predicate-limit = a record filter must contain at least one predicate")
             )
-        _validate_values(self.build_kinds, BuildKind, "build kind")
+        _validate_values(self.build_kinds, RECORD_KINDS, "build kind")
         _validate_values(self.criteria, RecordCriterion, "record criterion")
         invalid_versions = sorted(key for key in self.version_scopes if RECORD_SCOPE_PATTERN.fullmatch(key) is None)
         if invalid_versions:
@@ -702,7 +702,7 @@ def _string_set(value: object, name: str) -> frozenset[str]:
     return frozenset(cast(str, item) for item in items)
 
 
-def _validate_values(values: frozenset[str], allowed: type[StrEnum], name: str) -> None:
+def _validate_values(values: frozenset[str], allowed: Collection[str], name: str) -> None:
     value = min((key for key in values if key not in allowed), default=None)
     if value is not None:
         raise ValidationError(md_tr(t"notifications-domain-unsupported = unsupported {name}: {value}"))

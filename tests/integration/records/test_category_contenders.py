@@ -13,12 +13,13 @@ from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus, StoredDoorOrientation
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.ports import RecordBuildReader
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordListFilters
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import RecordCategoryMembership
 from squid.core.records.timeline_models import RecordCategory

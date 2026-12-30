@@ -43,15 +43,15 @@ BEGIN
         INTO door_count, extender_count, utility_count, entrance_count, other_count;
 
         expected_table := CASE build_category
-            WHEN 'Door' THEN 'doors'
-            WHEN 'Extender' THEN 'extenders'
-            WHEN 'Utility' THEN 'utilities'
-            WHEN 'Entrance' THEN 'entrances'
-            WHEN 'Other' THEN 'other_builds'
+            WHEN 'door' THEN 'doors'
+            WHEN 'extender' THEN 'extenders'
+            WHEN 'utility' THEN 'utilities'
+            WHEN 'entrance' THEN 'entrances'
+            WHEN 'other' THEN 'other_builds'
         END;
 
         IF NOT (
-            door_count + extender_count + utility_count + entrance_count + other_count = CASE WHEN build_category = 'Door' THEN 2 ELSE 1 END
+            door_count + extender_count + utility_count + entrance_count + other_count = CASE WHEN build_category = 'door' THEN 2 ELSE 1 END
             AND CASE expected_table
                 WHEN 'doors' THEN door_count
                 WHEN 'extenders' THEN extender_count

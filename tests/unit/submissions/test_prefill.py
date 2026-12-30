@@ -2,7 +2,8 @@
 
 from uuid import uuid4
 
-from squid.core.builds.domain import BuildCategory, BuildSpec, UnresolvedTags
+from squid.core.builds.domain import BuildSpec, UnresolvedTags
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
@@ -17,7 +18,7 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
         component_restrictions=("Observerless",),
         compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.21.0"),)),)),
         version_spec="Java 1.21, some snapshot",
-    ).with_category(BuildCategory.DOOR)
+    ).with_category(BuildKind.DOOR)
     result = project_submission(
         draft,
         build_submission_manifest(),
@@ -46,7 +47,7 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
 
 def test_invalid_inferred_values_are_flagged_for_correction() -> None:
     result = project_submission(
-        BuildSpec(category=BuildCategory.OTHER, dimensions=(-1, None, None)),
+        BuildSpec(category=BuildKind.OTHER, dimensions=(-1, None, None)),
         build_submission_manifest(),
         {},
         origin=SubmissionOrigin.DISCORD,
@@ -65,7 +66,7 @@ def test_unknown_restrictions_retain_their_categories_through_normalization() ->
                 ("miscellaneous_restrictions", "Other"),
             )
         ),
-    ).with_category(BuildCategory.DOOR)
+    ).with_category(BuildKind.DOOR)
     manifest = build_submission_manifest()
     projected = project_submission(source, manifest, {}, origin=SubmissionOrigin.DISCORD)
     assert projected.unresolved == ()

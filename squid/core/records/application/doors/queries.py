@@ -9,6 +9,7 @@ from typing import Protocol
 import anyio
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ServiceUnavailableError
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import (
@@ -24,7 +25,7 @@ from squid.core.records.application.doors.region_publications import (
 )
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.ports import DoorCandidateReader, RecordVersionReader
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 

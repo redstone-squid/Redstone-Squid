@@ -1,13 +1,14 @@
 ---
+import { buildKindLabel } from "@/locales/vocabulary.gen";
 import { pathId } from "@/server/path-id";
 import { buildRoute } from "@/navigation/builds";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
 import HumanCheck from "@/features/catalogue/HumanCheck.svelte";
-import { buildName, categoryLabel } from "@/features/catalogue/builds/presentation";
+import { buildName } from "@/features/catalogue/builds/presentation";
 import ReportKindField from "@/features/catalogue/builds/ReportKindField.svelte";
 import { buildsGet, catalogueReportSubmit } from "@/generated/sdk.gen";
-import type { BuildCategory, ReportKind } from "@/generated/types.gen";
+import type { BuildKind, ReportKind } from "@/generated/types.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { load } from "@/server/api";
@@ -42,7 +43,7 @@ const kinds: Record<Exclude<ReportKind, "better_build">, { label: string; descri
   },
   invalid: { label: m.buildReportInvalid(), description: m.buildReportInvalidHint() },
 };
-const categories: BuildCategory[] = ["Door", "Extender", "Utility", "Entrance", "Other"];
+const categories: BuildKind[] = ["door", "extender", "utility", "entrance", "other"];
 let failure: string | null = null;
 let sent = false;
 let values = { kind: "", category: "", note: "" };
@@ -108,7 +109,7 @@ const buildPath = buildRoute({ id });
             category={values.category}
             categories={categories
               .filter((category) => category !== build.category)
-              .map((category) => ({ value: category, label: categoryLabel(category) }))}
+              .map((category) => ({ value: category, label: buildKindLabel(category) }))}
           />
           <TextareaField
             name="note"

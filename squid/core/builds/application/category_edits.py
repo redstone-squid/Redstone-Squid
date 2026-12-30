@@ -11,7 +11,8 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import PreparedBuildEdit
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.application.services import BuildService, category_issues
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildEditValidationError, BuildNotFoundError
 from squid.core.builds.models import Build
 from squid.core.edits.application import EditUnitOfWork
@@ -29,16 +30,16 @@ class BuildCategoryChange(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    category: BuildCategory
+    category: BuildKind
     door: DoorChanges | None = None
     extender: ExtenderChanges | None = None
 
     @model_validator(mode="after")
     def validate_details(self) -> Self:
-        if self.door is not None and self.category is not BuildCategory.DOOR:
+        if self.door is not None and self.category is not BuildKind.DOOR:
             msg = "Door details must match the selected category."
             raise PydanticCustomError(_INVALID_VALUE, msg)
-        if self.extender is not None and self.category is not BuildCategory.EXTENDER:
+        if self.extender is not None and self.category is not BuildKind.EXTENDER:
             msg = "Extender details must match the selected category."
             raise PydanticCustomError(_INVALID_VALUE, msg)
         return self

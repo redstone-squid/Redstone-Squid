@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import { voteResultLabel } from "@/locales/review";
   import { submissionRoute } from "@/navigation/builds";
-  import { buildHref, categoryLabel } from "@/features/catalogue/builds/presentation";
+  import { buildHref } from "@/features/catalogue/builds/presentation";
   import type { ReviewVoteSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { catalogueReference } from "@/locales/openings";
@@ -47,7 +48,7 @@
         <MetaList
           size="xs"
           items={[
-            ...(vote.build ? [categoryLabel(vote.build.category)] : []),
+            ...(vote.build ? [buildKindLabel(vote.build.category)] : []),
             vote.closed_at != null
               ? m.reviewDecidedOn({ date: vote.closed_at })
               : waitingSince(vote.created_at),

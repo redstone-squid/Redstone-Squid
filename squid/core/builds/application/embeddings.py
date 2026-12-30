@@ -77,7 +77,7 @@ def _embedding_text(build: Build) -> str:
     """Describe staged build facts without traversing ORM relationships or private metadata."""
     unresolved = build.unresolved
     values: dict[str, object] = {
-        "category": build.category.value,
+        "category": build.category.value.capitalize(),
         "name": build.display_name,
         "description": build.description,
         "creators": build.creators_ign,

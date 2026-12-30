@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Self, get_args
 
-from .models import BuildCategory
+from .models import BuildKind
 
 type RestrictionField = Literal[
     "wiring_placement_restrictions",
@@ -41,7 +41,7 @@ RESTRICTION_FIELD_BY_TYPE: dict[str, RestrictionField] = {
 """The restriction list that holds each restriction type's tags."""
 
 REGULAR_PATTERN = "Regular"
-REGULAR_CATEGORIES = frozenset({BuildCategory.DOOR, BuildCategory.EXTENDER})
+REGULAR_CATEGORIES = frozenset({BuildKind.DOOR, BuildKind.EXTENDER})
 """Categories whose builds get the Regular pattern when they are saved without one."""
 
 IMPLICIT_RESTRICTION_KEYS = frozenset({"locational", "directional"})

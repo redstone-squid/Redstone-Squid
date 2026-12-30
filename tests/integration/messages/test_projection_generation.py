@@ -14,7 +14,7 @@ async def _seed(session: AsyncSession) -> int:
         await session.execute(
             text(
                 "INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated) "
-                "VALUES (0, 'Utility', :account_id, false) RETURNING id"
+                "VALUES (0, 'utility', :account_id, false) RETURNING id"
             ),
             {"account_id": account_id},
         )
@@ -106,7 +106,7 @@ async def test_generations_are_unique_across_resources(
                 await session.execute(
                     text(
                         "INSERT INTO builds (submission_status, category, submitter_account_id, ai_generated) "
-                        "VALUES (0, 'Utility', :account_id, false) RETURNING id"
+                        "VALUES (0, 'utility', :account_id, false) RETURNING id"
                     ),
                     {"account_id": account_id},
                 )

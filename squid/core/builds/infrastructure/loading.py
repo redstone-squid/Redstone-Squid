@@ -13,10 +13,10 @@ from sqlalchemy.orm import aliased, raiseload, selectinload
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import Account, AccountIdentity, AccountProfile
-from squid.core.builds.domain import BuildCategory, BuildStatus, Credit
+from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.domain.compatibility import VersionCompatibility, VersionResultStatus
 from squid.core.builds.domain.credits import CreditRole, read_creditee
-from squid.core.builds.domain.models import PublicBuildPreview
+from squid.core.builds.domain.models import BuildKind, PublicBuildPreview
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
     Build,
@@ -314,7 +314,7 @@ class BuildLoader:
 
     @staticmethod
     def _populate(sql_build: Build, values: _CrossContextValues) -> Build:
-        category = BuildCategory(sql_build.category)
+        category = BuildKind(sql_build.category)
         if not isinstance(sql_build, BUILD_CLASS_BY_CATEGORY[category]):
             msg = f"Unsupported persisted build category: {sql_build.category}."
             raise TypeError(msg)

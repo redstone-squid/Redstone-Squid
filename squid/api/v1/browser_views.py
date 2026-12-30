@@ -17,8 +17,8 @@ from squid.api.v1.schemas.builds import BuildDetail, BuildMedia, BuildSchematicO
 from squid.api.v1.schemas.schematics import SchematicSummary
 from squid.core.accounts.domain.profiles import PublicCreatorProfile
 from squid.core.auth.application.viewer import SessionCounts, SessionUser
-from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.baseline import ExpectedRestriction, baseline_search_option
 from squid.core.collections.saved_filters import SavedFilterDetail
@@ -120,7 +120,7 @@ class PublicTagFields(BaseModel):
     kind: TagSemanticKind = Field(validation_alias="semantic_kind")
     value_type: TagValueType
     group: PatternGroup | None = Field(validation_alias="pattern_group")
-    applies_to: list[BuildCategory]
+    applies_to: list[BuildKind]
     restriction_type: str | None
     record_operator: RecordOperator | None
     canonical_unit: str | None
@@ -290,7 +290,7 @@ class BrowserViews:
         targets: list[FieldOption] = []
         if build is not None and (detail.can_reject or conversation is not None):
             manifest = await self.application.submission_forms.edit_manifest(locale=locale_for_request(request))
-            category = build.category.value.lower()
+            category = build.category.value
             targets = [FieldOption(id=field.id, label=field.label) for field in manifest.fields_for(category)]
         if detail.as_voter:
             detail = replace(

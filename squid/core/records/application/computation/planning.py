@@ -4,6 +4,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
 from squid.core.records.application.computation.affected import ScopeCategories, Threshold
@@ -18,10 +19,7 @@ from squid.core.records.application.restrictions import (
     restriction_combinations,
     restriction_values,
 )
-from squid.core.records.domain import (
-    BuildKind,
-    TitleFormatter,
-)
+from squid.core.records.domain import TitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr

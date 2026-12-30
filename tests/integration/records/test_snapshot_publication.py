@@ -19,6 +19,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.auth.application.viewer import ViewerQueries
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BuildVersion, Door, Entrance, Utility
@@ -27,8 +28,9 @@ from squid.core.records.application.computation.batch import ComputationBatch, R
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreviews
 from squid.core.records.application.results import RecordResult
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.records.infrastructure.reads import release_outcome_at
 from squid.core.records.models import (
     RecordCategoryMembership,
@@ -270,7 +272,7 @@ async def test_tag_changes_advance_all_input_generations(
         )
         assert after == {kind: generation + 1 for kind, generation in before.items()}
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
-        assert kinds == set(BuildKind)
+        assert kinds == set(RECORD_KINDS)
 
 
 async def test_preview_saved_draft_and_historical_edit_without_publishing(

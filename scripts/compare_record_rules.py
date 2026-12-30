@@ -10,10 +10,10 @@ from pydantic import TypeAdapter
 from squid.bootstrap import Infrastructure
 from squid.config import load_worker_process_config
 from squid.core.actors import ActingContext
+from squid.core.builds.domain.models import BuildKind
 from squid.core.persistence.engine import DatabaseEngine
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.rules_review import ResultChange, RulesReview
-from squid.core.records.domain import BuildKind
 
 
 async def capture() -> RulesReview:

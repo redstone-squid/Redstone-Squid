@@ -11,7 +11,8 @@ from whenever import Instant
 from squid.bot.submission import ingestion
 from squid.core.actors import Actor, UserActor
 from squid.core.builds.application.inference import BuildInferenceInput
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.finalization import (
@@ -154,7 +155,7 @@ def message(*, files: bool = False) -> discord.Message:
 
 
 def candidate() -> InferenceCandidate:
-    return InferenceCandidate(uuid4(), uuid4(), 7, BuildSpec().with_category(BuildCategory.DOOR), ())
+    return InferenceCandidate(uuid4(), uuid4(), 7, BuildSpec().with_category(BuildKind.DOOR), ())
 
 
 async def test_complete_candidate_uses_shared_finalization(monkeypatch: pytest.MonkeyPatch) -> None:

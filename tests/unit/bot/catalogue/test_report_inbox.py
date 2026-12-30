@@ -11,7 +11,8 @@ from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
 from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain.titles import FormalHeading
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_RESOLVE
@@ -27,7 +28,7 @@ from tests.support.services import bot_application
 CONTEXT = ActingContext.direct(UserActor(account_id=1))
 
 
-def _report(kind: ReportKind, *, note: str | None = None, category: BuildCategory | None = None) -> CatalogueReport:
+def _report(kind: ReportKind, *, note: str | None = None, category: BuildKind | None = None) -> CatalogueReport:
     if kind is ReportKind.BETTER_BUILD:
         report = CatalogueReport(record_id=40, kind=kind, note=note, reporter_id=3)
     else:
@@ -80,12 +81,12 @@ async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
 
 
 async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> None:
-    wrong = _group(ReportKind.WRONG_CATEGORY, _report(ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER))
+    wrong = _group(ReportKind.WRONG_CATEGORY, _report(ReportKind.WRONG_CATEGORY, category=BuildKind.EXTENDER))
     data = _group(ReportKind.INCORRECT_DATA, _report(ReportKind.INCORRECT_DATA, note="It is 3x3"))
     screen, reports = _screen(wrong, data)
     async with stage(screen) as ui:
         ui.assert_within_limits()
-        assert ui.has_text("**Extender** — <@555>")
+        assert ui.has_text("**Piston extender** — <@555>")
         assert ui.is_visible(selector='Button[custom_id="ui:/builds/12/category"]')
         assert all(ui.is_visible(name) for name in ("Mark fixed", "Dismiss"))
         await ui.press("Next")

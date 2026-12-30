@@ -113,7 +113,7 @@ class TitleToken:
         if self.tag_id is not None:
             return dict(self.translations).get(current_localization().locale or "en", self.value)
         # The record vocabulary imports the catalogue grammar during package initialization.
-        from squid.core.vocabulary import RECORD_CRITERIA, SEARCH_BUILD_KINDS
+        from squid.core.vocabulary import BUILD_KINDS, RECORD_CRITERIA
 
         key = _key(self.value)
         if self.section is TitleSection.CRITERION:
@@ -122,8 +122,9 @@ class TitleToken:
                     return label.resolve()
         if self.section in {TitleSection.FIXED_NOUN, TitleSection.ORIENTATION}:
             kind = "extender" if key == "piston extender" else key
-            if kind in SEARCH_BUILD_KINDS:
-                return SEARCH_BUILD_KINDS[kind].resolve()
+            for build_kind, label in BUILD_KINDS.items():
+                if build_kind == kind:
+                    return label.resolve()
         if self.section in {TitleSection.WIRING, TitleSection.SIZE} and (
             match := re.fullmatch(r"(\d+) (wide|high)", key)
         ):

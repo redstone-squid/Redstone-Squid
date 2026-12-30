@@ -7,7 +7,8 @@ from uuid import uuid4
 import pytest
 from whenever import Instant
 
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
+from squid.core.builds.domain import BuildSpec, DoorSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin, build_submission_manifest
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -67,7 +68,7 @@ async def test_materialization_reuses_identity_without_overwriting_corrections()
         uuid4(),
         uuid4(),
         7,
-        BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(door_dimensions=(3, None, None))),
+        BuildSpec(category=BuildKind.DOOR, details=DoorSpec(door_dimensions=(3, None, None))),
         (source,),
     )
     first = await materialize_candidate(
@@ -104,7 +105,7 @@ async def test_unknown_category_requires_explicit_selection() -> None:
         candidate,
         cast(SubmissionDraftService, drafts),
         cast(SubmissionFormService, Forms()),
-        category=BuildCategory.EXTENDER,
+        category=BuildKind.EXTENDER,
     )
     assert result.snapshot.category == "extender"
     assert candidate.spec.category is None
@@ -113,7 +114,7 @@ async def test_unknown_category_requires_explicit_selection() -> None:
 async def test_expansion_reaches_the_form_answers() -> None:
     document = expansion_document()
     candidate = InferenceCandidate(
-        uuid4(), uuid4(), 7, BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)), ()
+        uuid4(), uuid4(), 7, BuildSpec(category=BuildKind.DOOR, details=DoorSpec(parameterization=document)), ()
     )
     stored = await materialize_candidate(
         candidate,

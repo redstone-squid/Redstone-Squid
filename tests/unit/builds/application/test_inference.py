@@ -132,7 +132,7 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     assert str(build.source_messages[0].created_at) == "2026-01-01T00:00:00Z"
     assert build.spec.category is not None
     assert build.spec.compatibility is not None
-    assert build.spec.category.value == "Door"
+    assert build.spec.category.value == "door"
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.door_dimensions == (3, 4, 1)
     assert build.spec.dimensions == (8, 9, 10)

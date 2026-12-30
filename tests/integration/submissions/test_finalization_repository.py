@@ -12,8 +12,9 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.media.domain import MediaKind
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -99,7 +100,7 @@ def _payload(draft: StoredDraft, *media_upload_ids: UUID) -> NormalizedSubmissio
         schema_id=draft.snapshot.schema_id,
         schema_revision=draft.snapshot.schema_revision,
         spec=BuildSpec(
-            category=BuildCategory.OTHER,
+            category=BuildKind.OTHER,
             display_name="Test build",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),

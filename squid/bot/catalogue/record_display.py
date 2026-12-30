@@ -10,10 +10,11 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.ui import tr
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.records.application.metrics import RecordMetric
 from squid.core.records.application.read_models import PublicRecordSummary
-from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.search.application.results import RecordSearchHit
 from squid.core.vocabulary import BUILD_KINDS, VERSION_SCOPES
 from squid_i18n import Text

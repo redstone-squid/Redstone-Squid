@@ -1753,7 +1753,6 @@ build-wiring-placement-restrictions = Wiring placement restrictions
 build-animation-restrictions = Animation restrictions
 build-component-restrictions = Component restrictions
 build-miscellaneous-restrictions = Miscellaneous restrictions
-build-category-other = Other
 build-more-records = More records
 build-similar = Similar builds
 build-records = Records held

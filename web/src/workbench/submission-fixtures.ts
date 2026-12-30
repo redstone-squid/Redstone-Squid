@@ -1,5 +1,6 @@
 import { getLocale, type Locale } from "@/locales/locale";
 import * as m from "@/locales/messages-workbench.gen";
+import { buildKindLabel } from "@/locales/vocabulary.gen";
 import { storyCredits } from "@/locales/messages-patterns.gen";
 import { buildDetailScenarios, buildScenarios } from "./fixtures";
 import type {
@@ -604,7 +605,7 @@ export function doorManifest(locale: Locale): FormManifestResponse {
     categories: [
       {
         code: "other",
-        label: m.buildCategoryOther(locale),
+        label: buildKindLabel("other", locale),
         section_order: [
           "build_size",
           "versions",

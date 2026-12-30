@@ -12,7 +12,8 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import Actor, UserActor, WorkerActor
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError
@@ -46,7 +47,7 @@ from tests.support.submission_targets import (
 
 class PreparedBuilds:
     async def prepare(self, submission: NormalizedSubmission) -> Build:
-        return submission_build(BuildCategory.OTHER, submission.owner_account_id, draft_id=submission.source_draft_id)
+        return submission_build(BuildKind.OTHER, submission.owner_account_id, draft_id=submission.source_draft_id)
 
 
 async def claimed_submission(
@@ -149,7 +150,7 @@ async def test_iteration_receipt_preserves_lineage_and_review_visibility(
     sessions = migrated_session_factory
     factory = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     owner = await seed_account_and_version(sessions)
-    parent = submission_build(BuildCategory.OTHER, owner)
+    parent = submission_build(BuildKind.OTHER, owner)
     parent.submission_status = BuildStatus.APPROVED
     async with factory() as uow, uow.builds.editing(actor=owner, source="test"):
         await uow.builds.save(parent)

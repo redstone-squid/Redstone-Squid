@@ -10,7 +10,11 @@
   import { pageQueryClient } from "@/ui/lib/query-client";
   import Picker from "@/ui/overlays/Picker.svelte";
   import type { PickerItem } from "@/ui/overlays/props";
-  import { DOOR_TYPES, EXTENDER_DIRECTIONS } from "@/features/catalogue/filters/catalogue-filters";
+  import {
+    DOOR_TYPES,
+    EXTENDER_DIRECTIONS,
+    kindTab,
+  } from "@/features/catalogue/filters/catalogue-filters";
   import { categoryRecordsHref } from "@/features/catalogue/filters/category-links";
   import { recordHref } from "./presentation";
   import { recordsRoute } from "./records-route";
@@ -60,7 +64,7 @@
   const listing = $derived(
     record.contenders
       ? categoryRecordsHref(record.contenders)
-      : recordsRoute(record.edition).href({ query: { kind: record.build_kind } }),
+      : recordsRoute(record.edition).href({ query: { kind: kindTab(record.build_kind) } }),
   );
 
   const orientationLabel = ({ value, name }: RecordVariant): string => {

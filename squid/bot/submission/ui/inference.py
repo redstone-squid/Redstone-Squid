@@ -12,10 +12,11 @@ from squid.bot.submission.ingestion import admit_candidates
 from squid.bot.submission.ui import controls as build_controls
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.ui import tr
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import SquidError
 from squid.core.submissions.application.inference_runs import InferenceCandidate
 from squid.core.submissions.application.inferred_drafts import materialize_candidate
+from squid.core.vocabulary import BUILD_KINDS
 from squid_i18n import md_tr
 from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
 
@@ -101,7 +102,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
         content: AppContent = (
             candidate.spec.category is None
             and ui.choices(
-                *(ui.choice(item.value, key=item.value, emoji=BUILD_CATEGORY_EMOJI[item]) for item in BuildCategory),
+                *(ui.choice(BUILD_KINDS[item], key=item.value, emoji=BUILD_CATEGORY_EMOJI[item]) for item in BuildKind),
                 selection=(self.category,) if self.category else (),
                 on_change=self._category,
             ),
@@ -182,7 +183,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
                 current,
                 application.submission_drafts,
                 application.submission_forms,
-                category=BuildCategory(self.category) if self.category else None,
+                category=BuildKind(self.category) if self.category else None,
             )
         except SquidError as error:
             self.notice = error.public_text()
@@ -195,7 +196,7 @@ class InferenceCandidatesScreen(Screen[None, Any, "RedstoneSquid"]):
 def _candidate_label(number: int, candidate: InferenceCandidate) -> ui.TextLike:
     if candidate.spec.category is None:
         return md_tr(t"inference-candidate-uncategorized = Candidate {number}: choose a build kind")
-    category = candidate.spec.category.value
+    category = BUILD_KINDS[candidate.spec.category]
     return md_tr(t"inference-candidate = Candidate {number}: {category}")
 
 

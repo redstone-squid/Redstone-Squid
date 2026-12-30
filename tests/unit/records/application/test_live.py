@@ -14,10 +14,11 @@ from squid.core.builds.domain.expansion import (
     ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorComparison, DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.history import DoorHolderHistory
-from squid.core.records.domain import BuildKind, Candidate, RecordCriterion, TimingVariant
+from squid.core.records.domain import Candidate, RecordCriterion, TimingVariant
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

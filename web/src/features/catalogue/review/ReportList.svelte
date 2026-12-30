@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import { buildEditRoute, buildRoute } from "@/navigation/builds";
-  import { buildName, categoryLabel } from "@/features/catalogue/builds/presentation";
+  import { buildName } from "@/features/catalogue/builds/presentation";
   import { recordDestination } from "@/features/catalogue/records/presentation";
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
@@ -46,7 +47,7 @@
   }
   const detail = (report: GroupedReport) =>
     [
-      report.category != null && m.reportsBelongsIn({ category: categoryLabel(report.category) }),
+      report.category != null && m.reportsBelongsIn({ category: buildKindLabel(report.category) }),
       m.reportsFiledBy({
         reporter: report.reporter ?? m.reportsAnonymous(),
         date: new Date(report.created_at),

@@ -10,6 +10,7 @@ from squid.bot.catalogue.build_records import BuildRecords, BuildRecordsScreen, 
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Door
@@ -17,7 +18,7 @@ from squid.core.records.application.metrics import MetricUnit, RecordHolderSumma
 from squid.core.records.application.preview import MetricDelta, PreviewHolder, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.results import RecordHolderPeriod
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordRelease
+from squid.core.records.domain import RecordCriterion, RecordFact, RecordRelease
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import serve

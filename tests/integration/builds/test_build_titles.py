@@ -10,11 +10,11 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor
 from squid.core.builds.application.queries import BuildQueryService
 from squid.core.builds.domain import BuildListFilters, BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application import PermissionService
 from squid.core.records.application import PublicRecordQueryService, RecordComputationService
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.holdings import BuildHoldings
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

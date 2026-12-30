@@ -19,7 +19,7 @@ from squid.core.builds.application.issues import IssueDecision, issue_build
 from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.archive import preview_type, retained_bytes
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.conversations.domain import MESSAGE_LIMIT
 from squid.core.conversations.reasons import ReasonChoice
@@ -43,7 +43,7 @@ class ReportInput(BaseModel):
     build_id: int = Field(gt=0)
     kind: ReportKind
     note: str | None = Field(default=None, max_length=2000)
-    category: BuildCategory | None = None
+    category: BuildKind | None = None
     """Required for wrong_category: where the build belongs instead."""
     human_proof: str | None = Field(default=None, max_length=2048)
     """A Cloudflare Turnstile token. Required without a sign-in."""
@@ -61,7 +61,7 @@ class Report(BaseModel):
 
     id: int
     kind: ReportKind
-    category: BuildCategory | None
+    category: BuildKind | None
     note: str | None
     created_at: Instant
 

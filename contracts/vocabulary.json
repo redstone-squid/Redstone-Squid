@@ -12,7 +12,8 @@
       "door": "Door",
       "entrance": "Entrance",
       "extender": "Piston extender",
-      "utility": "Utility"
+      "utility": "Utility",
+      "other": "Other"
     },
     "version_scope": {
       "all_time": "All time",
@@ -83,13 +84,6 @@
       "cc_by_nc_4_0": "CC BY-NC 4.0",
       "cc0_1_0": "CC0 1.0",
       "all_rights_reserved": "All rights reserved"
-    },
-    "search_build_kind": {
-      "door": "Door",
-      "entrance": "Entrance",
-      "extender": "Piston extender",
-      "utility": "Utility",
-      "other": "Other"
     },
     "record_state": {
       "current": "Current",
@@ -221,7 +215,8 @@
       "door": "门",
       "entrance": "入口",
       "extender": "活塞伸缩器",
-      "utility": "实用装置"
+      "utility": "实用装置",
+      "other": "其他"
     },
     "version_scope": {
       "all_time": "所有版本",
@@ -292,13 +287,6 @@
       "cc_by_nc_4_0": "CC BY-NC 4.0",
       "cc0_1_0": "CC0 1.0",
       "all_rights_reserved": "保留所有权利"
-    },
-    "search_build_kind": {
-      "door": "门",
-      "entrance": "入口",
-      "extender": "活塞伸缩器",
-      "utility": "实用装置",
-      "other": "其他"
     },
     "record_state": {
       "current": "当前",

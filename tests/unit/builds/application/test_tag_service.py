@@ -72,7 +72,7 @@ async def test_pattern_aliases_use_the_door_catalogue() -> None:
         ["Glass"],
     )
     repository.resolve_tags.assert_awaited_once_with(
-        build_kind="Door", restrictions=(), patterns=["LAMP DOOR", "Glass"]
+        build_kind="door", restrictions=(), patterns=["LAMP DOOR", "Glass"]
     )
 
 

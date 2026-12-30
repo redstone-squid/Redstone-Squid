@@ -1,7 +1,7 @@
 import type { PatternGroup, TagFamily, TagSummary } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
-import { categoryLabel } from "@/features/catalogue/builds/presentation";
+import { buildKindLabel } from "@/locales/vocabulary.gen";
 
 /**
  * How the pattern and restriction pages arrange tags: the door rules' sections, and restriction
@@ -34,7 +34,7 @@ const RESTRICTION_TYPES = ["wiring-placement", "animated", "component", "miscell
  * are left out, so a filter hides the sections it empties.
  */
 export function patternSections(patterns: TagSummary[]): PatternSection[] {
-  const entrance = (tag: TagSummary) => !tag.applies_to.includes("Door");
+  const entrance = (tag: TagSummary) => !tag.applies_to.includes("door");
   return [
     ...PATTERN_GROUPS.map((group) => ({
       group,
@@ -78,7 +78,7 @@ export function restrictionSections(restrictions: TagSummary[]): RestrictionSect
 
 /** The build kinds a tag covers, or null for doors alone, which is what most tags cover. */
 export function appliesToText(tag: Pick<TagSummary, "applies_to">): string | null {
-  if (tag.applies_to.length === 0 || (tag.applies_to.length === 1 && tag.applies_to[0] === "Door"))
+  if (tag.applies_to.length === 0 || (tag.applies_to.length === 1 && tag.applies_to[0] === "door"))
     return null;
-  return m.tagsAppliesTo({ kinds: formatList(tag.applies_to.map(categoryLabel)) });
+  return m.tagsAppliesTo({ kinds: formatList(tag.applies_to.map((kind) => buildKindLabel(kind))) });
 }

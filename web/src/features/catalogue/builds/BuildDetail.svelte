@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { kindTab } from "@/features/catalogue/filters/catalogue-filters";
+  import { buildKindLabel } from "@/locales/vocabulary.gen";
   import { buildRoute } from "@/navigation/builds";
   import BuildActions from "./BuildActions.svelte";
   import BuildLabel from "./BuildLabel.svelte";
@@ -10,7 +12,7 @@
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
-  import { buildKind, buildsRoute } from "./builds-route";
+  import { buildsRoute } from "./builds-route";
   import {
     categoryName,
     categoryRecordsHref,
@@ -27,7 +29,7 @@
   import { heldRecords } from "@/features/catalogue/records/held-records";
   import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
   import RestrictionGroups from "@/features/catalogue/records/RestrictionGroups.svelte";
-  import { buildTitle, categoryLabel } from "./presentation";
+  import { buildTitle } from "./presentation";
   import { editionLabel } from "@/features/catalogue/releases";
 
   /**
@@ -81,7 +83,7 @@
     const current = { label: buildTitle(build) };
     if (parent) return { label: m.navBreadcrumbs(), items: [parent, current] };
     const [first] = categories;
-    const name = first ? categoryName(first) : categoryLabel(build.category);
+    const name = first ? categoryName(first) : buildKindLabel(build.category);
     const category = first
       ? {
           label: named
@@ -89,7 +91,10 @@
             : name,
           href: contendersHref(first),
         }
-      : { label: name, href: buildsRoute.href({ query: { kind: buildKind(build.category) } }) };
+      : {
+          label: name,
+          href: buildsRoute.href({ query: { kind: kindTab(build.category) } }),
+        };
     return {
       label: m.navBreadcrumbs(),
       items: [{ label: m.navBuilds(), href: buildsRoute.href() }, category, current],

@@ -6,12 +6,12 @@ from sqlalchemy import func, not_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.application.inspection import RecomputeItem
 from squid.core.records.application.ports import RecomputeLease
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.models import RecordRecomputeQueueItem
 from squid.core.records.timeline_models import Record

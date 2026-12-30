@@ -35,8 +35,9 @@ from squid.core.builds.domain.expansion_math import (
     scale_formula,
     substitute_formula,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.domain.models import BuildKind, Candidate
+from squid.core.records.domain.models import Candidate
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,

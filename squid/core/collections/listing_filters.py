@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from squid.core.builds.application.queries import BuildListSort
 from squid.core.builds.domain.models import (
     AttachmentKind,
-    BuildCategory,
+    BuildKind,
     BuildListFilters,
     DoorOrientation,
     ExtenderDirectionLiteral,
@@ -16,7 +16,7 @@ from squid.core.builds.domain.models import (
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.filters import MeasurementBounds, SetMatchMode
 from squid.core.records.application.read_models import RecordListFilters, RecordListSort
-from squid.core.records.domain.models import BuildKind, RecordCriterion
+from squid.core.records.domain.models import RecordCriterion
 from squid.core.versions.domain import Edition
 
 Measurement = Literal[
@@ -98,7 +98,7 @@ class BuildsFilter(_ListingFilter):
     @override
     def criteria(self) -> BuildListFilters:
         return BuildListFilters(
-            categories=() if self.kind is None else (BuildCategory(self.kind.value.capitalize()),),
+            categories=() if self.kind is None else (self.kind,),
             version=self.version,
             edition=self.edition,
             query=self.q,

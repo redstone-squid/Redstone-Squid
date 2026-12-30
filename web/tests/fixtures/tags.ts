@@ -8,7 +8,7 @@ const base = {
   authority: "official",
   value_type: "none",
   group: null,
-  applies_to: ["Door"],
+  applies_to: ["door"],
   restriction_type: null,
   record_operator: "present",
   canonical_unit: null,
@@ -76,7 +76,7 @@ const fixtureTags: TagSummary[] = [
     name: "Zero tick",
     kind: "restriction",
     restriction_type: "miscellaneous",
-    applies_to: ["Door", "Entrance"],
+    applies_to: ["door", "entrance"],
     build_count: 1,
   },
   {

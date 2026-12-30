@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.events.models import DomainEvent
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.results import (
@@ -16,12 +16,7 @@ from squid.core.records.application.computation.results import (
     ComputedRecordResult,
 )
 from squid.core.records.application.computation.snapshots import PriorPublication
-from squid.core.records.domain import (
-    BuildKind,
-    Candidate,
-    Ranking,
-    RecordCriterion,
-)
+from squid.core.records.domain import Candidate, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.frontier import HolderPeriod
 from squid.core.records.timeline_models import Record
@@ -94,7 +89,7 @@ async def _doors(sessions: async_sessionmaker[AsyncSession], count: int) -> list
     builds = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     build_ids: list[int] = []
     for _ in range(count):
-        build = submission_build(BuildCategory.DOOR, owner)
+        build = submission_build(BuildKind.DOOR, owner)
         await transact(builds, lambda uow, build=build: uow.builds.save(build), commit=True)
         assert build.id is not None
         build_ids.append(build.id)

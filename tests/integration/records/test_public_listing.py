@@ -19,6 +19,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
     StoredDoorOrientation,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.models import BuildCredit, BuildLink, Door
 from squid.core.filters import MatchMode, SetMatchMode
@@ -39,7 +40,7 @@ from squid.core.records.application.read_models import (
     RecordVariants,
 )
 from squid.core.records.application.results import RecordStatus
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import DoorShape
 from squid.core.records.timeline_models import TimelineOutcomeBuild
 from squid.core.schematics.models import BuildSchematic, SchematicFile

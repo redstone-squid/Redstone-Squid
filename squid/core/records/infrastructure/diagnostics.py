@@ -6,11 +6,12 @@ from collections.abc import Callable, Sequence
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.inspection import RecordDrift, RecordMissingFacts, RecordNameDiagnostic
 from squid.core.records.application.ports import StoredRecord
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.infrastructure.publication import category_memberships
 from squid.core.records.infrastructure.reads import record_in_scope, titled_records
 from squid.core.records.models import RecordDrift as RecordDriftRow

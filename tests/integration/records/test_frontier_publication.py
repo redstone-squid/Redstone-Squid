@@ -13,13 +13,14 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
 from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.timeline_models import TimelinePublication, TimelinePublishedOutcome
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

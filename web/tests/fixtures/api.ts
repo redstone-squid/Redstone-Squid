@@ -73,7 +73,7 @@ const builds = [
     catalogue_name: fixtureName("Copper Bolt 5×5"),
     given_name: "Thunderbolt",
     status: "approved",
-    category: "Door",
+    category: "door",
     dimensions: { width: 9, height: 7, depth: 4 },
     creators: [
       { name: "CircuitSage", account_id: null },
@@ -112,7 +112,7 @@ const builds = [
     catalogue_name: fixtureName("Observerless Iris"),
     given_name: null,
     status: "approved",
-    category: "Entrance",
+    category: "entrance",
     dimensions: { width: 12, height: 12, depth: 5 },
     creators: [{ name: "Space Builder", account_id: null }],
     tags: [],
@@ -137,7 +137,7 @@ const builds = [
     catalogue_name: fixtureName("Slim Piston Extender"),
     given_name: null,
     status: "approved",
-    category: "Extender",
+    category: "extender",
     dimensions: { width: 3, height: 5, depth: 8 },
     creators: [{ name: "CircuitSage", account_id: null }],
     tags: [],
@@ -200,7 +200,7 @@ const detail: BuildDetail = {
     },
   ],
   details: {
-    category: "Door",
+    category: "door",
     form: { kind: "fixed" },
     door_dimensions: { width: 5, height: 5, depth: 1 },
     orientation: "Door",
@@ -354,7 +354,7 @@ const SAVED_OPENING_ID = 77;
 function openingRecord(width: number, volume: number, height = 3): OpeningRecord {
   return {
     category: {
-      category: "Door",
+      category: "door",
       edition: "Java",
       opening: `${width}x${height}x1`,
       door_orientation: "Door",
@@ -510,7 +510,7 @@ const doors = [
 ];
 
 function buildPage(url: URL): BuildsListResponse {
-  const rows = url.searchParams.get("category") === "Door" ? doors : builds;
+  const rows = url.searchParams.get("category") === "door" ? doors : builds;
   const offset = Number(url.searchParams.get("offset") ?? 0);
   const size = Number(url.searchParams.get("page_size") ?? 20);
   const end = offset + size;
@@ -761,7 +761,7 @@ const baselineOption = {
   name: "No Slime Blocks",
   opposite: "Slime Blocks",
   aliases: ["Slimeless"],
-  kinds: ["Door"],
+  kinds: ["door"],
 };
 const titleBaselines = new Map<string, number[] | null>();
 const timeZones = new Map<string, string | null>();

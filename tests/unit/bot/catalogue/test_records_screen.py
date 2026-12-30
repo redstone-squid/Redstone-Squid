@@ -9,6 +9,7 @@ import pytest
 from squid.bot.catalogue.records import RecordsScreen
 from squid.bot.utils.permissions import Grants
 from squid.core.actors import ActingContext, Actor, UserActor, current_acting_context
+from squid.core.builds.domain.models import BuildKind
 from squid.core.permissions.domain import PermissionNode
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import (
@@ -18,8 +19,9 @@ from squid.core.records.application import (
     RecordNameDiagnostic,
     RecordService,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
+from squid.core.records.domain import RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.suggestions.domain import Suggestion
 from squid_ui.ext.discord import Owner
 from squid_ui.ext.discord.testing import assert_within_limits, commit_render, delivered_to, message_harness, stage
@@ -75,7 +77,7 @@ class ComputationRecorder(ActorBound, RecordAdministrationService):
         self.actors: list[Actor] = []
 
     @override
-    async def rebuild(self, *, kinds: Sequence[BuildKind] = tuple(BuildKind)) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = RECORD_KINDS) -> RebuildSummary:
         self.actors.append(self.acting_actor())
         self.rebuild_calls.append(tuple(kinds))
         return RebuildSummary((), records=4, changed=3, retired=1, with_gaps=1)
@@ -165,7 +167,7 @@ async def test_rebuild_includes_every_record_kind() -> None:
         await submit(screen._tabs, "Rebuild all records", {"kind": None})
     assert harness.computation.actors == [context.effective]
 
-    assert harness.computation.rebuild_calls == [tuple(BuildKind)]
+    assert harness.computation.rebuild_calls == [RECORD_KINDS]
 
 
 async def test_revoked_rebuild_permission_prevents_the_write() -> None:

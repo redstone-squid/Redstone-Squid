@@ -16,12 +16,12 @@ from squid.core.builds.application.queries import (
     PublicBuildStatus,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import (
     ExpansionFormulas,
     ExpansionTiming,
     ExpansionVariant,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import (
@@ -42,14 +42,7 @@ from squid.core.records.application.read_models import (
     RecordHolderChange,
 )
 from squid.core.records.application.results import RecordInScope, RecordResult
-from squid.core.records.domain import (
-    BuildKind,
-    Candidate,
-    DoorCategory,
-    Ranking,
-    RecordCriterion,
-    TimingVariant,
-)
+from squid.core.records.domain import Candidate, DoorCategory, Ranking, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RecordRelease, RecordTagRole
 from tests.support.catalogue import catalogue_name
@@ -86,7 +79,7 @@ def _public_build(build_id: int) -> PublicBuildSummary:
         catalogue_name=catalogue_name(f"Build {build_id}"),
         given_name=None,
         status=PublicBuildStatus.APPROVED,
-        category=BuildCategory.DOOR,
+        category=BuildKind.DOOR,
         dimensions=PublicBuildDimensions(width=2, height=3, depth=4),
         creators=(),
         tags=(),

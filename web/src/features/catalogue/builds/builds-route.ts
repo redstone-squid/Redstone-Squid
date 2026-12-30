@@ -1,4 +1,4 @@
-import type { BuildCategory, BuildKind, BuildListSort } from "@/generated/types.gen";
+import type { BuildListSort } from "@/generated/types.gen";
 import { isReleaseNumber } from "@/features/catalogue/releases";
 import { fromLowercase, integer, lowercase, oneOf, scalar } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
@@ -45,7 +45,7 @@ export type BuildsState = CatalogueFilters & {
   version?: string;
   edition?: (typeof EDITIONS)[number];
   /** Null lists every kind, including builds filed as other. */
-  kind: BuildKind | null;
+  kind: (typeof BUILD_KINDS)[number] | null;
   sort: BuildSort;
 };
 
@@ -63,18 +63,6 @@ export const buildsFields = {
 };
 
 export const buildsRoute = defineRoute("/builds", buildsFields);
-
-const CATEGORIES = {
-  door: "Door",
-  entrance: "Entrance",
-  extender: "Extender",
-  utility: "Utility",
-} as const satisfies Record<BuildKind, BuildCategory>;
-
-const KINDS = Object.fromEntries(
-  Object.entries(CATEGORIES).map(([kind, category]) => [category, kind]),
-) as Partial<Record<BuildCategory, BuildKind>>;
-export const buildKind = (category: BuildCategory): BuildKind | undefined => KINDS[category];
 
 /**
  * The listing named by the query: every build for missing or unknown values, newest first or by
@@ -98,7 +86,7 @@ export function readBuildsState(params: URLSearchParams): BuildsState {
 /** The `/v1/builds` filters and order for `state`. */
 export function buildsQuery(state: BuildsState) {
   return {
-    category: state.kind === null ? undefined : [CATEGORIES[state.kind]],
+    category: state.kind === null ? undefined : [state.kind],
     ...catalogueFilterQuery(state),
     q: state.q === "" ? undefined : state.q,
     edition: state.edition,

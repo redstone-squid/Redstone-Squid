@@ -19,7 +19,7 @@ const record = (regions: HeldRegion[]) => ({
   release: null,
   criterion: "smallest" as const,
   contenders: {
-    category: "Door" as const,
+    category: "door" as const,
     edition: "Java" as const,
     opening: "8x8x1",
     pattern_slug: ["regular"],

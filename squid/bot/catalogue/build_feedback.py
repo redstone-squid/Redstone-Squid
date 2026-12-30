@@ -13,10 +13,12 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.routes import AppContent, AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr
 from squid.core.builds.application import BuildQueryService
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.compatibility import PendingVersionResults
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build
 from squid.core.reports.domain import ReportKind
+from squid.core.vocabulary import BUILD_KINDS
 from squid.runtime import BotApplication
 from squid_i18n import Text
 from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen
@@ -112,12 +114,12 @@ class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
         category = ui.forms.FormSpec(
             tr(t"build-report-wrong-category-title = Report the wrong build kind"),
             (
-                ui.forms.ChoiceField[BuildCategory](
+                ui.forms.ChoiceField[BuildKind](
                     key="category",
                     label=tr(t"build-report-category = Which build kind does it belong to?"),
                     options=tuple(
-                        ui.forms.ChoiceOption(c.value, c.value, c)
-                        for c in BuildCategory
+                        ui.forms.ChoiceOption(c.value, BUILD_KINDS[c], c)
+                        for c in BuildKind
                         if c is not self.build.category
                     ),
                 ),
@@ -158,12 +160,12 @@ class BuildReportScreen(Screen[None, Any, RedstoneSquid]):
         await self._send(event, ReportKind.INCORRECT_DATA)
 
     async def _wrong_category(self, event: ui.SubmitEvent[Any]) -> None:
-        await self._send(event, ReportKind.WRONG_CATEGORY, BuildCategory(str(event.values["category"])))
+        await self._send(event, ReportKind.WRONG_CATEGORY, BuildKind(str(event.values["category"])))
 
     async def _invalid(self, event: ui.SubmitEvent[Any]) -> None:
         await self._send(event, ReportKind.INVALID)
 
-    async def _send(self, event: ui.SubmitEvent[Any], kind: ReportKind, category: BuildCategory | None = None) -> None:
+    async def _send(self, event: ui.SubmitEvent[Any], kind: ReportKind, category: BuildKind | None = None) -> None:
         assert self.build.id is not None
         reports = (await self.acting()).catalogue_reports
         await reports.submit(self.build.id, kind, note=cast(str | None, event.values.get("note")), category=category)

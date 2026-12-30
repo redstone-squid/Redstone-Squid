@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import InvalidStateError, JSONValue
 from squid.core.i18n import tr
@@ -21,7 +22,6 @@ from squid.core.submissions.domain.finalization import (
     SubmissionArtifactReadiness,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionCategory,
 )
 from squid.core.submissions.domain.normalization import normalize_submission
 
@@ -189,7 +189,7 @@ def _tags_issues(
     category: str,
 ) -> tuple[SubmissionAttentionIssue, ...]:
     fields = ["restrictions", "showcase_tags", "community_tags", "measurements"]
-    if category in {SubmissionCategory.DOOR.value, SubmissionCategory.EXTENDER.value}:
+    if category in {BuildKind.DOOR.value, BuildKind.EXTENDER.value}:
         fields.append("patterns")
     issues: list[SubmissionAttentionIssue] = []
     for field_id in fields:

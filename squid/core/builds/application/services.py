@@ -51,7 +51,7 @@ _edit_manifest = cache(build_edit_manifest)
 def category_issues(build: Build) -> tuple[ValidationIssue, ...]:
     """What the form of a newly chosen category still needs from a build."""
     manifest = _edit_manifest()
-    category = build.category.value.lower()
+    category = build.category.value
     fields = {field.id for field in manifest.fields_for(category)}
     # A reclassification can preserve facts the destination form does not ask for.
     answers = {key: value for key, value in BuildAnswers.of(build).answers.items() if key in fields}
@@ -514,7 +514,7 @@ class BuildService:
         build = await self.stage(build, state)
         problems = (
             _edit_manifest().transition_issues(
-                category.value.lower(), before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
+                category.value, before, BuildAnswers.of(build).answers, origin=SubmissionOrigin.DISCORD
             )
             if build.category is category
             else category_issues(build)

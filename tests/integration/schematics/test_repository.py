@@ -58,7 +58,7 @@ async def schematic_tables(async_session_factory: async_sessionmaker[AsyncSessio
         await session.execute(
             text("""
             INSERT INTO builds (id, submitter_account_id, category, submission_status, ai_generated)
-            VALUES (1, :account, 'Other', 0, false), (2, :account, 'Other', 0, false)
+            VALUES (1, :account, 'other', 0, false), (2, :account, 'other', 0, false)
         """),
             {"account": account.id},
         )

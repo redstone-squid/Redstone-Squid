@@ -12,7 +12,7 @@ from pydantic import Field, TypeAdapter
 
 from squid.core.actors import Actor, WorkerActor
 from squid.core.answer_cache import AnswerCache, AnswerSharing
-from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildCategory, BuildListFilters, BuildStatus, OpeningChoice
+from squid.core.builds.domain import EMPTY_BUILD_FILTERS, BuildListFilters, BuildStatus, OpeningChoice
 from squid.core.builds.domain.credits import CreditAttribution, CreditKind, CreditRole, NoOne, ProviderIdentity
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningAxisRange, OpeningCheck
@@ -21,6 +21,7 @@ from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import (
     AttachmentKind,
+    BuildKind,
     DoorOrientation,
     EditAccess,
     ExtenderDirectionLiteral,
@@ -306,7 +307,7 @@ class PublicBuildSummary:
     catalogue_name: CatalogueName
     given_name: str | None
     status: PublicBuildStatus
-    category: BuildCategory
+    category: BuildKind
     dimensions: PublicBuildDimensions
     creators: tuple[PublicBuildCreator, ...]
     tags: tuple[PublicBuildTag, ...]
@@ -477,17 +478,15 @@ _ENTRANCE_MEASUREMENTS = ("door_width", "door_height", "door_depth", *ENTRANCE_T
 _EXTENDER_MEASUREMENTS = ("extension_length", *EXTENDER_TIMINGS)
 
 
-def measurement_fields(category: BuildCategory) -> tuple[str, ...]:
-    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+def measurement_fields(category: BuildKind) -> tuple[str, ...]:
+    if category in (BuildKind.DOOR, BuildKind.ENTRANCE):
         return _BUILD_MEASUREMENTS + _ENTRANCE_MEASUREMENTS
-    if category is BuildCategory.EXTENDER:
+    if category is BuildKind.EXTENDER:
         return _BUILD_MEASUREMENTS + _EXTENDER_MEASUREMENTS
     return _BUILD_MEASUREMENTS
 
 
-def iteration_measurements(
-    category: BuildCategory, fields: Mapping[str, int | None]
-) -> dict[tuple[str, str], int | None]:
+def iteration_measurements(category: BuildKind, fields: Mapping[str, int | None]) -> dict[tuple[str, str], int | None]:
     values = {}
     for field_name in measurement_fields(category):
         label = field_name.replace("door_", "opening ").removeprefix("normal_").replace("_", " ").capitalize()

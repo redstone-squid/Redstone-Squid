@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from squid.core.builds.domain import BuildCategory, BuildSpec, ShowcaseTag
+from squid.core.builds.domain import BuildSpec, ShowcaseTag
 from squid.core.builds.domain.credits import (
     Credit,
     CreditAttribution,
@@ -17,6 +17,7 @@ from squid.core.builds.domain.credits import (
     ProviderIdentity,
     name_credits,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build, Door
@@ -26,7 +27,6 @@ from squid.core.submissions.application.build_target import SubmissionBuildPrepa
 from squid.core.submissions.domain import (
     NormalizedSubmission,
     SchematicRightsPolicy,
-    SubmissionCategory,
     SubmissionSchematicVisibility,
     SubmissionTags,
     VerifiedSubmissionArtifacts,
@@ -115,13 +115,13 @@ def _definition(
         restriction_type=restriction_type,
         value_type=value_type,
         moderation_status=TagModerationStatus.APPROVED,
-        applicabilities=[TagApplicability(build_kind=BuildCategory.DOOR)],
+        applicabilities=[TagApplicability(build_kind=BuildKind.DOOR)],
     )
 
 
-def _submission(category: SubmissionCategory) -> NormalizedSubmission:
+def _submission(category: BuildKind) -> NormalizedSubmission:
     spec = BuildSpec(
-        category=category.build_category,
+        category=category,
         display_name="Workshop prototype",
         description="A synchronized submission",
         credits=tuple(name_credits(["Builder"], legacy=True)),
@@ -162,25 +162,13 @@ def _with(
     return replace(submission, spec=changed)
 
 
-@pytest.mark.parametrize(
-    ("submission_category", "build_category"),
-    [
-        (SubmissionCategory.DOOR, BuildCategory.DOOR),
-        (SubmissionCategory.EXTENDER, BuildCategory.EXTENDER),
-        (SubmissionCategory.UTILITY, BuildCategory.UTILITY),
-        (SubmissionCategory.ENTRANCE, BuildCategory.ENTRANCE),
-        (SubmissionCategory.OTHER, BuildCategory.OTHER),
-    ],
-)
+@pytest.mark.parametrize("category", BuildKind)
 async def test_adapter_creates_every_category_with_direct_account_ownership(
-    submission_category: SubmissionCategory,
-    build_category: BuildCategory,
+    category: BuildKind,
 ) -> None:
     builds = FakeBuilds()
 
-    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(
-        _submission(submission_category)
-    )
+    result = await SubmissionBuildPreparation(builds, FakeTags(), FakeVersions()).prepare(_submission(category))
 
     build, arguments = builds.calls[0]
     assert isinstance(result, Build)
@@ -188,15 +176,15 @@ async def test_adapter_creates_every_category_with_direct_account_ownership(
     assert arguments["submitter_account_id"] == 17
     assert arguments["source_submission_draft_id"] == DRAFT_ID
     assert build.submitter_discord_id is None
-    assert build.category is build_category
+    assert build.category is category
     assert build.display_name == "Workshop prototype"
     assert build.dimensions == (8, 9, 10)
     assert build.versions == ["Java 26.1.2"]
 
 
 def test_payload_details_must_match_the_spec_category() -> None:
-    payload = encode_submission(_submission(SubmissionCategory.ENTRANCE))
-    payload["spec"] = {**cast(dict, payload["spec"]), "category": "Extender"}
+    payload = encode_submission(_submission(BuildKind.ENTRANCE))
+    payload["spec"] = {**cast(dict, payload["spec"]), "category": "extender"}
 
     with pytest.raises(DataIntegrityError, match="persisted normalized submission"):
         decode_submission(payload)
@@ -207,7 +195,7 @@ async def test_adapter_preserves_tags_timings_rights_and_opaque_artifact_origin(
     pattern = _definition("regular", TagSemanticKind.PATTERN)
     showcase = _definition("showcase_compact", TagSemanticKind.SHOWCASE)
     submission = replace(
-        _submission(SubmissionCategory.DOOR),
+        _submission(BuildKind.DOOR),
         tags=SubmissionTags(
             restriction_keys=(restriction.stable_key,),
             restriction_proposals=("Novel restriction",),
@@ -276,7 +264,7 @@ async def test_adapter_persists_the_verified_public_sponsor_snapshot() -> None:
         website_url="https://example.test/server",
     )
     submission = replace(
-        _submission(SubmissionCategory.OTHER),
+        _submission(BuildKind.OTHER),
         origin=SubmissionOrigin.PAPER,
         sponsor_attribution=True,
         source_installation_id=INSTALLATION_ID,
@@ -302,7 +290,7 @@ async def test_adapter_persists_the_verified_public_sponsor_snapshot() -> None:
 
 async def test_retry_returns_existing_build_after_a_tags_option_is_retired() -> None:
     pattern = _definition("regular", TagSemanticKind.PATTERN)
-    submission = replace(_submission(SubmissionCategory.DOOR), tags=SubmissionTags(pattern_keys=(pattern.stable_key,)))
+    submission = replace(_submission(BuildKind.DOOR), tags=SubmissionTags(pattern_keys=(pattern.stable_key,)))
     builds = FakeBuilds()
     tags = FakeTags((pattern,))
     versions = FakeVersions()
@@ -331,7 +319,7 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
         ),
         Credit(who=CreditedName("Alex"), role=CreditRole.CONTRIBUTOR),
     )
-    submission = _with(_submission(SubmissionCategory.OTHER), credits=credits)
+    submission = _with(_submission(BuildKind.OTHER), credits=credits)
     decoded = decode_submission(encode_submission(submission))
     assert decoded.spec.credits == credits
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)
@@ -342,7 +330,7 @@ async def test_typed_credits_survive_durable_payload_and_build_preparation() -> 
 
 async def test_expansion_survives_finalization_payload_and_build_preparation() -> None:
     document = expansion_document()
-    submission = _with(_submission(SubmissionCategory.DOOR), details={"parameterization": document})
+    submission = _with(_submission(BuildKind.DOOR), details={"parameterization": document})
     decoded = decode_submission(encode_submission(submission))
     assert decoded == submission
     build = await SubmissionBuildPreparation(FakeBuilds(), FakeTags(), FakeVersions()).prepare(decoded)

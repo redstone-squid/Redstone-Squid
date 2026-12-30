@@ -2164,16 +2164,6 @@ command-build-submit-build-size-name = build_dimensions
 
 command-build-submit-category-name = kind
 
-command-build-submit-choice-category-door = Door
-
-command-build-submit-choice-category-entrance = Entrance
-
-command-build-submit-choice-category-extender = Extender
-
-command-build-submit-choice-category-other = Other
-
-command-build-submit-choice-category-utility = Utility
-
 command-build-submit-choice-door-type-door = Door
 
 command-build-submit-choice-door-type-skydoor = Skydoor
@@ -6455,6 +6445,8 @@ vocabulary-build-kind-entrance = Entrance
 
 vocabulary-build-kind-extender = Piston extender
 
+vocabulary-build-kind-other = Other
+
 vocabulary-build-kind-utility = Utility
 
 vocabulary-build-status-approved = Approved
@@ -6546,8 +6538,6 @@ vocabulary-restriction-type-component = Components
 vocabulary-restriction-type-miscellaneous = Miscellaneous
 
 vocabulary-restriction-type-wiring-placement = Wiring placement
-
-vocabulary-search-build-kind-other = Other
 
 vocabulary-search-field-created-at = Submitted
 

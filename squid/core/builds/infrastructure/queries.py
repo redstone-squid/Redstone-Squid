@@ -54,7 +54,6 @@ from squid.core.builds.domain import (
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
-    BuildCategory,
     BuildListFilters,
     BuildStatus,
     Credit,
@@ -66,6 +65,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.credits import NO_ONE_KINDS
 from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.door_openings import DoorMatch
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
 from squid.core.builds.domain.tags import UnresolvedTagKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
@@ -151,7 +151,7 @@ def _catalogue_listing() -> Select[*tuple[Any, ...]]:
 def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment], **fields: Any) -> Build:
     """Use the domain's title formatter for both the compact listing and full summaries."""
     try:
-        category = BuildCategory(row["category"])
+        category = BuildKind(row["category"])
         status = BuildStatus(row["submission_status"])
     except (TypeError, ValueError) as exc:
         msg = "A public build has invalid category or status metadata."
@@ -168,11 +168,11 @@ def _catalogue_build(row: Mapping[str, Any], assignments: Sequence[TagAssignment
         display_name=row["display_name"],
         ai_generated=row["ai_generated"],
     )
-    if category in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+    if category in (BuildKind.DOOR, BuildKind.ENTRANCE):
         fields.update(door_width=row["door_width"], door_height=row["door_height"], door_depth=row["door_depth"])
-    if category is BuildCategory.DOOR:
+    if category is BuildKind.DOOR:
         return Door(**fields, orientation=row["door_orientation"], scaling=row["door_scaling"])
-    if category is BuildCategory.EXTENDER:
+    if category is BuildKind.EXTENDER:
         return Extender(**fields, orientation=row["extender_orientation"], extension_length=row["extension_length"])
     return BUILD_CLASS_BY_CATEGORY[category](**fields)
 
@@ -202,14 +202,14 @@ def _public_summary_from_selected_row(
         "submission_time": row["submission_time"],
         "edited_time": row["edited_time"],
     }
-    if row["category"] in (BuildCategory.DOOR, BuildCategory.ENTRANCE):
+    if row["category"] in (BuildKind.DOOR, BuildKind.ENTRANCE):
         fields.update(
             normal_opening_time=row["normal_opening_time"],
             normal_closing_time=row["normal_closing_time"],
             normal_closing_time_approximate=row["normal_closing_time_approximate"],
             normal_opening_time_approximate=row["normal_opening_time_approximate"],
         )
-    elif row["category"] == BuildCategory.EXTENDER:
+    elif row["category"] == BuildKind.EXTENDER:
         fields["extender_type"] = row["extender_type"]
     build = _catalogue_build(row, assignments, **fields)
     build.retained_preview = retained_preview
@@ -419,7 +419,7 @@ class PostgresBuildQueries:
 
     async def approved_measurements(self, build_id: int) -> dict[tuple[str, str], int | None] | None:
         columns = {column.key: column for model in (Build, Entrance, Extender) for column in model.__table__.c}
-        names = dict.fromkeys(name for category in BuildCategory for name in measurement_fields(category))
+        names = dict.fromkeys(name for category in BuildKind for name in measurement_fields(category))
         row = (
             (
                 await self._active_session().execute(
@@ -433,11 +433,7 @@ class PostgresBuildQueries:
             .mappings()
             .one_or_none()
         )
-        return (
-            None
-            if row is None
-            else iteration_measurements(BuildCategory(row["category"]), cast(Mapping[str, Any], row))
-        )
+        return None if row is None else iteration_measurements(BuildKind(row["category"]), cast(Mapping[str, Any], row))
 
     async def approved_successors(self, build_id: int) -> Sequence[int]:
         return (

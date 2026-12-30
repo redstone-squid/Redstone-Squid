@@ -18,7 +18,6 @@ from squid.core.builds.application.queries import BuildListSort, ExpandableSumma
 from squid.core.builds.application.tag_service import BuildTagService
 from squid.core.builds.application.tags import apply_build_tags, replace_showcase_tags
 from squid.core.builds.domain import (
-    BuildCategory,
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
@@ -35,6 +34,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
     ExpansionVariant,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
@@ -70,7 +70,7 @@ KNOWN_RESTRICTIONS = {
 KNOWN_PATTERNS = ("Regular", "Full Lamp")
 OBSERVERLESS_ALIAS = "No Observers"
 
-_ALL_BUILD_KINDS = tuple(category.value for category in BuildCategory)
+_ALL_BUILD_KINDS = tuple(category.value for category in BuildKind)
 
 
 def _official_tag(
@@ -153,7 +153,7 @@ async def _seed_catalogue(session_factory: async_sessionmaker[AsyncSession]) -> 
         return account.id
 
 
-def _make_build(category: BuildCategory, account_id: int) -> Build:
+def _make_build(category: BuildKind, account_id: int) -> Build:
     """A fully populated build whose tag names all resolve."""
     common: dict[str, Any] = {
         "submission_status": BuildStatus.PENDING,
@@ -181,7 +181,7 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
         "description": "A build with every mappable field populated.",
         "ai_generated": False,
     }
-    if category is BuildCategory.DOOR:
+    if category is BuildKind.DOOR:
         return Door(
             **common,
             patterns=["Regular", "Full Lamp"],
@@ -194,9 +194,9 @@ def _make_build(category: BuildCategory, account_id: int) -> Build:
             visible_opening_time=10,
             visible_closing_time=13,
         )
-    if category is BuildCategory.ENTRANCE:
+    if category is BuildKind.ENTRANCE:
         return Entrance(**common, door_height=3, normal_opening_time=5, visible_closing_time=12)
-    if category is BuildCategory.EXTENDER:
+    if category is BuildKind.EXTENDER:
         return Extender(
             **common,
             patterns=["Full Lamp"],
@@ -243,7 +243,7 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         await session.flush()
         public_id = creator.public_account_id
     assert public_id is not None
-    first = _make_build(BuildCategory.UTILITY, account_id)
+    first = _make_build(BuildKind.UTILITY, account_id)
     first.credits = [replace(name_credits(["Shared"])[0], proposed_account_id=public_id)]
     await _resolve_and_save(migrated_session_factory, factory, first)
     pending = await transact(factory, lambda uow: uow.builds.get(first.id))
@@ -260,7 +260,7 @@ async def test_approval_and_claims_attribute_only_selected_credits(
         lambda uow: uow.accounts.request_claim(name="Shared", account_id=account_id),
         commit=True,
     )
-    second = _make_build(BuildCategory.UTILITY, account_id)
+    second = _make_build(BuildKind.UTILITY, account_id)
     second.credits = name_credits(["Shared"])
     await _resolve_and_save(migrated_session_factory, factory, second)
     await transact(factory, lambda uow: uow.builds.approve(second), commit=True)
@@ -304,8 +304,8 @@ async def test_listing_combines_selections_within_each_field(
 ) -> None:
     account = await _seed_catalogue(migrated_session_factory)
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
-    door = _make_build(BuildCategory.DOOR, account)
-    utility = _make_build(BuildCategory.UTILITY, account)
+    door = _make_build(BuildKind.DOOR, account)
+    utility = _make_build(BuildKind.UTILITY, account)
     door.credits = name_credits(["Alice", "Bob"])
     utility.credits = name_credits(["Alice"])
     utility.component_restrictions = []
@@ -330,7 +330,7 @@ async def test_listing_combines_selections_within_each_field(
             return {build.id for build in page.items}
 
         both = {door.id, utility.id}
-        assert await listed(BuildListFilters(categories=(BuildCategory.DOOR, BuildCategory.UTILITY))) == both
+        assert await listed(BuildListFilters(categories=(BuildKind.DOOR, BuildKind.UTILITY))) == both
         alice = await uow.accounts.get_alias_by_name("Alice")
         bob = await uow.accounts.get_alias_by_name("Bob")
         assert alice is not None
@@ -352,7 +352,7 @@ async def test_source_messages_round_trip(
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
 
-    build = _make_build(BuildCategory.OTHER, account_id)
+    build = _make_build(BuildKind.OTHER, account_id)
     request_id = 1_291_550_870_810_394_625
     attachment_id = request_id - (1 << 22)
     request_time = Instant.from_timestamp(1_728_000_123_456, unit="millisecond")
@@ -420,13 +420,13 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         "unknown": (None, None, None, "Door"),
     }
     for name, (width, height, depth, orientation) in openings.items():
-        door = _make_build(BuildCategory.DOOR, account_id)
+        door = _make_build(BuildKind.DOOR, account_id)
         assert isinstance(door, Door)
         door.door_width, door.door_height, door.door_depth = width, height, depth
         door.orientation = orientation
         builds[name] = door
     builds["entrance"] = Entrance(submitter_account_id=account_id, door_width=3, door_height=3)
-    builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
+    builds["extender"] = _make_build(BuildKind.EXTENDER, account_id)
     formulas = ExpansionFormulas(
         parameters=(
             ExpansionParameter(name="n", minimum=5, maximum_kind="unbounded", initial_steps=(), repeating_steps=(2,)),
@@ -447,7 +447,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         await _resolve_and_save(migrated_session_factory, repository, build)
     names = {build.id: name for name, build in builds.items()}
 
-    async def listed(expression: str, categories: tuple[BuildCategory, ...] = ()) -> set[str]:
+    async def listed(expression: str, categories: tuple[BuildKind, ...] = ()) -> set[str]:
         filters = BuildListFilters(categories=categories, door_opening=DoorOpeningFilter.parse(expression))
         async with repository() as uow:
             page = await uow.build_queries.list_page(
@@ -457,7 +457,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
 
     assert await listed("") == set(builds)
     assert await listed("3x3") == {"square", "deep", "entrance"}
-    assert await listed("3x3", (BuildCategory.DOOR,)) == {"square", "deep"}
+    assert await listed("3x3", (BuildKind.DOOR,)) == {"square", "deep"}
     assert await listed("3x3x1") == {"square", "entrance"}
     assert await listed("any x any x 2+") == {"deep"}
     assert await listed("wide") == {"wide", "skydoor", "expandable"}
@@ -472,7 +472,7 @@ async def test_listing_filters_doors_and_entrances_by_opening(
 
     async def smallest(opening: str, measurements: MeasurementBounds = ()) -> list[tuple[str, int | None]]:
         filters = BuildListFilters(
-            categories=(BuildCategory.DOOR,),
+            categories=(BuildKind.DOOR,),
             door_opening=DoorOpeningFilter.parse(opening),
             measurements=measurements,
         )
@@ -520,8 +520,8 @@ _VIDEO_URLS = st.lists(
 
 
 @st.composite
-def _build_values(draw: st.DrawFn) -> tuple[BuildCategory, dict[str, object]]:
-    category = draw(st.sampled_from(list(BuildCategory)))
+def _build_values(draw: st.DrawFn) -> tuple[BuildKind, dict[str, object]]:
+    category = draw(st.sampled_from(list(BuildKind)))
     values: dict[str, object] = {
         "width": draw(st.none() | st.integers(min_value=1, max_value=100)),
         "height": draw(st.none() | st.integers(min_value=1, max_value=100)),
@@ -542,13 +542,13 @@ def _build_values(draw: st.DrawFn) -> tuple[BuildCategory, dict[str, object]]:
         ),
         "ai_generated": draw(st.booleans()),
     }
-    if category is BuildCategory.DOOR:
+    if category is BuildKind.DOOR:
         values["door_width"] = draw(st.integers(min_value=1, max_value=10))
         values["door_height"] = draw(st.integers(min_value=1, max_value=10))
         values["orientation"] = draw(st.sampled_from(["Door", "Skydoor"]))
         values["patterns"] = draw(st.lists(st.sampled_from(list(KNOWN_PATTERNS)), max_size=2, unique=True))
         values["normal_opening_time"] = draw(st.none() | st.integers(min_value=0, max_value=10_000))
-    elif category is BuildCategory.EXTENDER:
+    elif category is BuildKind.EXTENDER:
         values["extension_length"] = draw(st.none() | st.integers(min_value=1, max_value=30))
         values["patterns"] = draw(st.lists(st.sampled_from(list(KNOWN_PATTERNS)), max_size=2, unique=True))
     return category, values
@@ -567,7 +567,7 @@ async def seeded_factory(
 @given(values=_build_values())
 async def test_round_trip_property(
     seeded_factory: tuple[async_sessionmaker[AsyncSession], int],
-    values: tuple[BuildCategory, dict[str, object]],
+    values: tuple[BuildKind, dict[str, object]],
 ) -> None:
     """Compare each generated build after tag resolution and save.
 
@@ -626,7 +626,7 @@ async def test_showcase_tags_are_replaced_by_key_beside_resolved_restrictions(
 ) -> None:
     account_id = await _seed_catalogue(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = _make_build(BuildCategory.UTILITY, account_id)
+    build = _make_build(BuildKind.UTILITY, account_id)
     await _resolve_and_save(migrated_session_factory, repository, build)
     assert build.id is not None
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
@@ -653,7 +653,7 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
         assert definition is not None
         definition.edition = "Bedrock"
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
-    build = _make_build(BuildCategory.DOOR, account)
+    build = _make_build(BuildKind.DOOR, account)
     build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
     await _resolve_and_save(migrated_session_factory, repository, build)
 

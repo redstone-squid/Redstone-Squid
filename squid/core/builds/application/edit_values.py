@@ -8,15 +8,9 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
 from squid.core.builds.application.input import normalize_extender_orientation
-from squid.core.builds.domain import (
-    BuildCategory,
-    BuildSpec,
-    MediaLink,
-    ShowcaseTag,
-    UnresolvedTags,
-    read_showcase_tags,
-)
+from squid.core.builds.domain import BuildSpec, MediaLink, ShowcaseTag, UnresolvedTags, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS
 from squid.core.builds.models import Build
 from squid.core.edits.domain import EditValues
@@ -89,10 +83,11 @@ class BuildState:
         """
         document = self.document()
         if (category := changes.get("category", document["category"])) != document["category"]:
-            if category not in BuildCategory:
+            if category not in BuildKind:
                 message = f"Unknown build category: {category}"
                 raise ValidationError(message)
-            return self.recategorized(BuildCategory(category)).edited(changes)
+            kind = BuildKind(category)
+            return self.recategorized(kind).edited({**changes, "category": kind.value})
         if unknown := sorted(changes.keys() - document.keys()):
             message = "Unknown or uneditable build fields: {fields}".format(fields=", ".join(unknown))
             raise ValidationError(message)
@@ -149,7 +144,7 @@ class BuildState:
             spec, showcase_tags, self.verified or verified, eligible, CommunityTag.read(merged["new_community_tags"])
         )
 
-    def recategorized(self, category: BuildCategory) -> Self:
+    def recategorized(self, category: BuildKind) -> Self:
         return replace(self, spec=self.spec.with_category(category))
 
     def diff(self, other: BuildState) -> dict[str, JSONValue]:

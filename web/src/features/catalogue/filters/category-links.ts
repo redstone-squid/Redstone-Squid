@@ -1,15 +1,15 @@
+import { kindTab } from "@/features/catalogue/filters/catalogue-filters";
 import type { CategorySearch, RecordRelease } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
-import { doorOrientationLabel } from "@/locales/vocabulary.gen";
-import { buildKind, buildsRoute } from "@/features/catalogue/builds/builds-route";
+import { buildKindLabel, doorOrientationLabel } from "@/locales/vocabulary.gen";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { releaseNumber } from "@/features/catalogue/releases";
 import { lowercase } from "@/navigation/query";
-import { categoryLabel } from "@/features/catalogue/builds/presentation";
 import { recordsRoute, restrictionQuery } from "@/features/catalogue/records/records-route";
 
 // Every dimension of the category becomes a filter the visitor can remove.
 const categoryQuery = (search: CategorySearch) => ({
-  kind: buildKind(search.category),
+  kind: kindTab(search.category),
   opening: search.opening ?? undefined,
   door_type: search.door_orientation == null ? undefined : lowercase(search.door_orientation),
   direction: search.extender_direction == null ? undefined : lowercase(search.extender_direction),
@@ -50,6 +50,6 @@ export const categoryRecordsHref = (search: CategorySearch): string =>
 export const categoryName = (search: CategorySearch): string => {
   const kind =
     (search.door_orientation == null ? undefined : doorOrientationLabel(search.door_orientation)) ??
-    categoryLabel(search.category);
+    buildKindLabel(search.category);
   return search.opening == null ? kind : m.catalogueCategoryName({ opening: search.opening, kind });
 };

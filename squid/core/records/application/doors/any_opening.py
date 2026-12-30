@@ -14,6 +14,7 @@ from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain import DOOR_ORIENTATIONS, DoorOrientation, StoredDoorOrientation
 from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.expansion_evaluation import PointStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.cache import TtlCache
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -33,7 +34,7 @@ from squid.core.records.application.read_models import (
     RecordViewer,
     SavedRecord,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut, RulesTitleFormatter
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut, RulesTitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
 from squid.core.records.domain.holdings import MultiSizeRecordRef
 from squid.core.records.domain.models import RecordTagRole

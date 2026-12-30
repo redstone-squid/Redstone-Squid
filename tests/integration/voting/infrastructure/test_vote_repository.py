@@ -135,7 +135,7 @@ async def referenced_rows(vote_schema: None, async_session_factory: async_sessio
         await session.execute(
             insert(Build).values(
                 id=BUILD_ID,
-                category="Other",
+                category="other",
                 submission_status=BuildStatus.PENDING,
                 submitter_account_id=AUTHOR_ACCOUNT_IDS[0],
             )

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from squid.core.builds.domain import ShowcaseTag, read_showcase_tags
 from squid.core.builds.domain.community import CommunityTag
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.binding import restriction_keys, spec_from_answers
 from squid.core.errors import InvalidStateError, JSONValue
@@ -16,7 +17,6 @@ from squid.core.submissions.domain.finalization import (
     NormalizedSubmission,
     SchematicRightsPolicy,
     SubmissionArtifactReadiness,
-    SubmissionCategory,
     SubmissionSchematicLicense,
     SubmissionSchematicVisibility,
     SubmissionTags,
@@ -52,7 +52,7 @@ def normalize_submission(
         rights_attested=visibility is not SubmissionSchematicVisibility.REVIEWER_ONLY
         and _required_bool(answers, "rights_attestation"),
     )
-    spec = spec_from_answers(SubmissionCategory(draft.category).build_category, answers)
+    spec = spec_from_answers(BuildKind(draft.category), answers)
     return NormalizedSubmission(
         source_draft_id=draft.id,
         owner_account_id=draft.owner_account_id,

@@ -62,7 +62,7 @@ def test_editors_requiring_a_revision_return_428_when_the_header_is_missing(
     mocker.patch.object(PermissionService, "require")
     mocker.patch.object(AccountService, "resolve_public_id", return_value=2)
 
-    category = client.put("/v1/builds/42/category", json={"category": "Extender"})
+    category = client.put("/v1/builds/42/category", json={"category": "extender"})
     clear = client.delete(f"/v1/accounts/{TEST_UUID}/profile")
 
     assert category.status_code == 428, category.text

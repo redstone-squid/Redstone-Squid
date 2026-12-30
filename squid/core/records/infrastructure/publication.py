@@ -12,13 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import SQLColumnExpression
 from whenever import Instant
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ServiceUnavailableError
 from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.results import RecordResult
-from squid.core.records.domain import BuildKind, FormattedTitle, MissingFact, RecordCriterion
+from squid.core.records.domain import FormattedTitle, MissingFact, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
 from squid.core.records.domain.frontier import Frontier

@@ -6,9 +6,10 @@ from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
-from squid.core.builds.domain import RESTRICTION_FIELDS, BuildCategory, BuildSpec, RestrictionField, ShowcaseTag
+from squid.core.builds.domain import RESTRICTION_FIELDS, BuildSpec, RestrictionField, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import creator_names
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -21,20 +22,6 @@ RESTRICTION_PROPOSAL_FIELDS: dict[str, RestrictionField] = {
     "animation_restriction_proposals": "animated_restrictions",
     "component_restriction_proposals": "component_restrictions",
 }
-
-
-class SubmissionCategory(StrEnum):
-    """Stable categories accepted by the submission protocol."""
-
-    DOOR = "door"
-    EXTENDER = "extender"
-    UTILITY = "utility"
-    ENTRANCE = "entrance"
-    OTHER = "other"
-
-    @property
-    def build_category(self) -> BuildCategory:
-        return BuildCategory(self.value.title())
 
 
 class SubmissionSchematicVisibility(StrEnum):
@@ -242,8 +229,8 @@ class NormalizedSubmission:
     """The release the capture was exported from, when known."""
 
     @property
-    def category(self) -> SubmissionCategory:
-        return SubmissionCategory(cast(BuildCategory, self.spec.category).value.lower())
+    def category(self) -> BuildKind:
+        return cast(BuildKind, self.spec.category)
 
     @property
     def creators(self) -> tuple[str, ...]:

@@ -15,13 +15,14 @@ from squid.core.builds.domain import BuildListFilters, BuildStatus, DoorOpeningF
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import ExpansionBuildDimensions
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import BuildCredit, Door
 from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import RecordComputationService, RecordService
 from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters, VolumeRange
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.models import MultiSizeRecordHolder
 from squid.core.search.application import SearchService

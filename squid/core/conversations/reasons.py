@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.form import build_edit_manifest
 from squid.core.builds.models import Build
 from squid.core.errors import ValidationError
@@ -175,7 +175,7 @@ def check_reasons(
     use: ReasonUse,
     message: str | None,
     *,
-    category: BuildCategory,
+    category: BuildKind,
     system: bool = False,
 ) -> tuple[ReasonChoice, ...]:
     """Validate the reasons for one decision on a build in `category`.
@@ -189,7 +189,7 @@ def check_reasons(
     """
     if use is ReasonUse.REQUEST_CHANGES and not choices:
         raise ValidationError(tr(t"reason-required = Give at least one reason."))
-    known = frozenset(field.id for field in build_edit_manifest().fields_for(category.value.lower()))
+    known = frozenset(field.id for field in build_edit_manifest().fields_for(category.value))
     seen: dict[str, ReasonChoice] = {}
     for choice in choices:
         reason = REASONS.get(choice.code)

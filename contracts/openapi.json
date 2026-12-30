@@ -10086,7 +10086,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildCategory"
+                    "$ref": "#/components/schemas/BuildKind"
                   },
                   "type": "array"
                 },
@@ -13659,7 +13659,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildCategory"
+                    "$ref": "#/components/schemas/BuildKind"
                   },
                   "type": "array"
                 },
@@ -14802,7 +14802,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildCategory"
+                    "$ref": "#/components/schemas/BuildKind"
                   },
                   "type": "array"
                 },
@@ -15945,7 +15945,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildCategory"
+                    "$ref": "#/components/schemas/BuildKind"
                   },
                   "type": "array"
                 },
@@ -17322,7 +17322,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/components/schemas/BuildCategory"
+                    "$ref": "#/components/schemas/BuildKind"
                   },
                   "type": "array"
                 },
@@ -69405,22 +69405,10 @@
         ],
         "title": "BrowserSession"
       },
-      "BuildCategory": {
-        "type": "string",
-        "enum": [
-          "Door",
-          "Extender",
-          "Utility",
-          "Entrance",
-          "Other"
-        ],
-        "title": "BuildCategory",
-        "description": "The categories of the builds."
-      },
       "BuildCategoryChange": {
         "properties": {
           "category": {
-            "$ref": "#/components/schemas/BuildCategory"
+            "$ref": "#/components/schemas/BuildKind"
           },
           "door": {
             "oneOf": [
@@ -69764,7 +69752,7 @@
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
           "category": {
-            "$ref": "#/components/schemas/BuildCategory"
+            "$ref": "#/components/schemas/BuildKind"
           },
           "dimensions": {
             "$ref": "#/components/schemas/PublicBuildDimensions"
@@ -70242,7 +70230,7 @@
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
           "category": {
-            "$ref": "#/components/schemas/BuildCategory"
+            "$ref": "#/components/schemas/BuildKind"
           },
           "dimensions": {
             "$ref": "#/components/schemas/PublicBuildDimensions"
@@ -70710,10 +70698,11 @@
           "door",
           "entrance",
           "extender",
-          "utility"
+          "utility",
+          "other"
         ],
         "title": "BuildKind",
-        "description": "A kind of redstone build recognized by the rules."
+        "description": "What a build is. The rules define records for every kind but `OTHER`."
       },
       "BuildLastEdit": {
         "properties": {
@@ -71062,7 +71051,7 @@
           "category": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCategory"
+                "$ref": "#/components/schemas/BuildKind"
               },
               {
                 "type": "null"
@@ -72014,7 +72003,7 @@
       "CategorySearch": {
         "properties": {
           "category": {
-            "$ref": "#/components/schemas/BuildCategory"
+            "$ref": "#/components/schemas/BuildKind"
           },
           "edition": {
             "type": "string",
@@ -74839,8 +74828,8 @@
           },
           "category": {
             "type": "string",
-            "const": "Door",
-            "default": "Door"
+            "const": "door",
+            "default": "door"
           },
           "form": {
             "oneOf": [
@@ -77039,8 +77028,8 @@
           },
           "category": {
             "type": "string",
-            "const": "Entrance",
-            "default": "Entrance"
+            "const": "entrance",
+            "default": "entrance"
           }
         },
         "type": "object",
@@ -78175,8 +78164,8 @@
         "properties": {
           "category": {
             "type": "string",
-            "const": "Extender",
-            "default": "Extender"
+            "const": "extender",
+            "default": "extender"
           },
           "orientation": {
             "oneOf": [
@@ -79112,8 +79101,8 @@
           "category": {
             "type": "string",
             "enum": [
-              "Utility",
-              "Other"
+              "utility",
+              "other"
             ]
           }
         },
@@ -79380,7 +79369,7 @@
           "category": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCategory"
+                "$ref": "#/components/schemas/BuildKind"
               },
               {
                 "type": "null"
@@ -85167,7 +85156,7 @@
             "$ref": "#/components/schemas/PublicBuildStatus"
           },
           "category": {
-            "$ref": "#/components/schemas/BuildCategory"
+            "$ref": "#/components/schemas/BuildKind"
           },
           "dimensions": {
             "$ref": "#/components/schemas/PublicBuildDimensions"
@@ -87988,7 +87977,7 @@
           "category": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCategory"
+                "$ref": "#/components/schemas/BuildKind"
               },
               {
                 "type": "null"
@@ -88084,7 +88073,7 @@
           "category": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCategory"
+                "$ref": "#/components/schemas/BuildKind"
               },
               {
                 "type": "null"
@@ -92572,7 +92561,7 @@
           },
           "applies_to": {
             "items": {
-              "$ref": "#/components/schemas/BuildCategory"
+              "$ref": "#/components/schemas/BuildKind"
             },
             "type": "array"
           },
@@ -93086,7 +93075,7 @@
           },
           "applies_to": {
             "items": {
-              "$ref": "#/components/schemas/BuildCategory"
+              "$ref": "#/components/schemas/BuildKind"
             },
             "type": "array"
           },

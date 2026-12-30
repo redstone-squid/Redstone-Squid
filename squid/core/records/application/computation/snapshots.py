@@ -4,10 +4,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
-from squid.core.records.domain.models import BuildKind
 from squid.core.versions.domain import Edition
 
 

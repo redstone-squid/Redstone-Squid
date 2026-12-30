@@ -27,7 +27,7 @@ export async function loadBuildListing(
     Promise.all([
       load(buildsList({ client, query: { ...query, opening, ...address } })),
       load(buildsChoices({ client, query: { ...filters, opening } })),
-      filters.category?.includes("Door") ? load(buildsOpenings({ client, query: filters })) : [],
+      filters.category?.includes("door") ? load(buildsOpenings({ client, query: filters })) : [],
     ]);
   let openingError: string | undefined;
   const [listing, choices, openings] = await loadAll(requested).catch((caught: unknown) => {

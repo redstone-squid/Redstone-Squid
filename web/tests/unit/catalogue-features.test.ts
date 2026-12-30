@@ -396,7 +396,7 @@ it("explains the discrepancy between exact volumes on the build detail", () => {
 
 it("shows each family's physical dimensions independently of the sample and door opening", () => {
   const { door } = buildDetailScenarios();
-  if (door.details.category !== "Door") throw new Error("Expected door fixture");
+  if (door.details.category !== "door") throw new Error("Expected door fixture");
   render(BuildDetailPage, {
     build: {
       ...door,
@@ -452,7 +452,7 @@ it("shows an expandable door at the opening asked for, and links to the nearest 
 
 it("brackets compound opening formulas and drops a depth of one", () => {
   const { door } = buildDetailScenarios();
-  if (door.details.category !== "Door") throw new Error("Expected door fixture");
+  if (door.details.category !== "door") throw new Error("Expected door fixture");
   render(BuildDetailPage, {
     build: {
       ...door,
@@ -481,7 +481,7 @@ it("brackets compound opening formulas and drops a depth of one", () => {
 
 it("shows extender timings and length without offering an unavailable edit", () => {
   const { extender, door } = buildDetailScenarios();
-  if (extender.details.category !== "Extender" || !door.viewer)
+  if (extender.details.category !== "extender" || !door.viewer)
     throw new Error("Expected extender and viewer fixtures");
   render(BuildDetailPage, {
     build: {
@@ -603,7 +603,7 @@ it("links a record without a holder to its release's contenders", () => {
   render(RecordDetail, {
     record: recordDetail(smallest, [], {
       contenders: {
-        category: "Door",
+        category: "door",
         edition: "Java",
         opening: "3x3x1",
         pattern_slug: ["regular"],
@@ -622,7 +622,7 @@ it("links a record without a holder to its release's contenders", () => {
 
 describe("build category links", () => {
   const category = (edition: "Java" | "Bedrock") => ({
-    category: "Door" as const,
+    category: "door" as const,
     edition,
     opening: "3x3x1",
     door_orientation: "Door" as const,

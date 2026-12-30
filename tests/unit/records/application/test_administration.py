@@ -6,11 +6,11 @@ from unittest.mock import Mock, create_autospec
 import pytest
 
 from squid.core.actors import ActingContext, UserActor
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import AuthorizationError
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_REBUILD
 from squid.core.records.application import RecordAdministrationService, RecordComputationService
-from squid.core.records.domain import BuildKind
 
 
 async def test_rebuild_denial_precedes_pin_and_computation() -> None:

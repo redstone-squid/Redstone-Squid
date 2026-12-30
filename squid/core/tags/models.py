@@ -40,7 +40,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 from whenever import Instant
 
-from squid.core.builds.domain.models import RESTRICTIONS, BuildCategory
+from squid.core.builds.domain.models import RESTRICTIONS, BuildKind
 from squid.core.edits.revisions import Revisioned
 from squid.core.pagination import Page, PageSelector, collection_page
 from squid.core.persistence.base import Base
@@ -304,10 +304,10 @@ class TagDefinition(SlugMixin, AuditTimestampsMixin, Revisioned, Base, kw_only=T
         return [tag.id for tag in self.broader_tags]
 
     @property
-    def applies_to(self) -> list[BuildCategory]:
+    def applies_to(self) -> list[BuildKind]:
         if not self.applicabilities and self.semantic_kind == TagSemanticKind.SHOWCASE:
-            return list(BuildCategory)
-        return sorted(BuildCategory(item.build_kind) for item in self.applicabilities)
+            return list(BuildKind)
+        return sorted(BuildKind(item.build_kind) for item in self.applicabilities)
 
     @property
     def rules_order(self) -> tuple[int, bool, int, str]:

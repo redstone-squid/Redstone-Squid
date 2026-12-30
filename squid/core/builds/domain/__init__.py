@@ -10,7 +10,6 @@ from squid.core.builds.domain.credits import (
 )
 from squid.core.builds.domain.measurements import Dimensions, EntranceSpec
 from squid.core.builds.domain.models import (
-    BUILD_TYPES,
     DOOR_ORIENTATIONS,
     EMPTY_BUILD_FILTERS,
     EXTENDER_DIRECTIONS,
@@ -19,8 +18,7 @@ from squid.core.builds.domain.models import (
     RESTRICTIONS,
     STORED_DOOR_ORIENTATIONS,
     AttachmentKind,
-    BuildCategory,
-    BuildCategoryLiteral,
+    BuildKind,
     BuildListFilters,
     BuildStatus,
     DoorOrientation,
@@ -46,7 +44,6 @@ from squid.core.builds.domain.tags import (
 
 __all__ = [
     "ANY_DOOR_OPENING",
-    "BUILD_TYPES",
     "DOOR_ORIENTATIONS",
     "EMPTY_BUILD_FILTERS",
     "EXTENDER_DIRECTIONS",
@@ -56,8 +53,7 @@ __all__ = [
     "RESTRICTION_FIELDS",
     "STORED_DOOR_ORIENTATIONS",
     "AttachmentKind",
-    "BuildCategory",
-    "BuildCategoryLiteral",
+    "BuildKind",
     "BuildListFilters",
     "BuildSpec",
     "BuildStatus",

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import anyio
 
 from squid.core.actors import ActingContext, Actor
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.batch import ComputationBatch, QueueProcessSummary, RebuildSummary
 from squid.core.records.application.computation.calculator import RecordCalculator
@@ -25,13 +26,9 @@ from squid.core.records.application.ports import (
     StoredRecord,
 )
 from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
-from squid.core.records.domain import (
-    BuildKind,
-    RecordCriterion,
-    TitleFormatter,
-)
+from squid.core.records.domain import RecordCriterion, TitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
-from squid.core.records.domain.models import RecomputeTarget, RecordRelease
+from squid.core.records.domain.models import RECORD_KINDS, RecomputeTarget, RecordRelease
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.worker_context import worker_execution
@@ -75,7 +72,7 @@ class RecordComputationService(RecordCalculator):
         super().__init__(formatter, category_limit)
         self._compute_limiter = compute_limiter
 
-    async def rebuild(self, *, kinds: Sequence[BuildKind] = tuple(BuildKind)) -> RebuildSummary:
+    async def rebuild(self, *, kinds: Sequence[BuildKind] = RECORD_KINDS) -> RebuildSummary:
         """Recompute and publish every record of `kinds`, without reporting drift."""
         summary = RebuildSummary()
         for kind in kinds:
@@ -361,5 +358,5 @@ class RecordComputationService(RecordCalculator):
         """Queue the scheduled full recompute of every kind that checks the affected sets."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:
-            await uow.record_queue.request_full(tuple(BuildKind), target=RecomputeTarget.AUDIT)
+            await uow.record_queue.request_full(RECORD_KINDS, target=RecomputeTarget.AUDIT)
             await uow.commit()

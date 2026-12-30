@@ -3,11 +3,12 @@ from decimal import Decimal
 
 import pytest
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateTag
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.rules_review import RulesReview, SmallestHolder
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.domain import BuildKind, DoorCategory, ranking
+from squid.core.records.domain import DoorCategory, ranking
 from squid.core.records.domain.models import RecordTagRole
 from tests.unit.records.application.test_live import NOW, family, fixed
 

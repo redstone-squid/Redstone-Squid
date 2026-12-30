@@ -14,13 +14,17 @@ import {
   trimmedText,
 } from "@/navigation/query";
 
-/** Build kinds in tab order. */
+/** Build kinds in tab order. Builds of no recognized kind have no tab. */
 export const BUILD_KINDS = [
   "door",
   "entrance",
   "extender",
   "utility",
 ] as const satisfies readonly BuildKind[];
+
+/** The tab for `kind`, or null when it has none. */
+export const kindTab = (kind: BuildKind | null) =>
+  BUILD_KINDS.find((each) => each === kind) ?? null;
 
 /** Door types in choice order. */
 export const DOOR_TYPES = ["Door", "Skydoor", "Trapdoor"] as const;

@@ -12,10 +12,11 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
     ExpansionVariant,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.lines import DoorLineAnalysis, analyze_door_line
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.domain import BuildKind, Candidate
+from squid.core.records.domain import Candidate
 from squid.core.records.domain.regions.openings import OpeningLine
 from squid.core.records.domain.regions.widths import DEFAULT_REGION_LIMITS, RegionAnalysisStatus
 

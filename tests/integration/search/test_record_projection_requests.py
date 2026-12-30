@@ -12,9 +12,9 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import WorkerActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind
 from squid.core.records.timeline_models import TimelineCurrent
 from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.results import RecordSearchHit

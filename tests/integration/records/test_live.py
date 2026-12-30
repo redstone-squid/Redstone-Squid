@@ -13,9 +13,9 @@ from squid.core.builds.domain.expansion import (
     ExpansionTiming,
     ExpansionVariant,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import BuildUnresolvedTag, Door, Extender
-from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from tests.support.build_edits import build_edit_session
 

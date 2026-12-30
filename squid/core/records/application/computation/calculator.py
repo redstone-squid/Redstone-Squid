@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application.computation.frontier import compute_frontier_record
 from squid.core.records.application.computation.planning import EditionRecordPlan, RecordPlanner, ReleaseGroup
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
@@ -17,13 +18,7 @@ from squid.core.records.application.doors.live import (
     resolve_door_configurations,
 )
 from squid.core.records.application.history import DoorHolderHistory, reconstruct_history
-from squid.core.records.domain import (
-    BuildKind,
-    FormattedTitle,
-    RecordCriterion,
-    RulesTitleFormatter,
-    TitleFormatter,
-)
+from squid.core.records.domain import FormattedTitle, RecordCriterion, RulesTitleFormatter, TitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import HolderPeriod
 from squid.core.records.domain.ranking import resolve_record

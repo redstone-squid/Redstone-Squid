@@ -15,6 +15,7 @@ from squid.core.builds.domain import (
     read_showcase_tags,
 )
 from squid.core.builds.domain.compatibility import BuildEditions, CompatibilityChoice
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import IMPLICIT_RESTRICTION_KEYS, RESTRICTION_FIELD_BY_TYPE
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form.binding import restriction_keys, spec_from_answers
@@ -25,7 +26,6 @@ from squid.core.submissions.domain.finalization import (
     NormalizedSubmission,
     SubmissionAttentionIssue,
     SubmissionAttentionReason,
-    SubmissionCategory,
 )
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind, coerce_assignment_value
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -385,7 +385,7 @@ def preview_build(
         definitions: Approved tag definitions keyed by stable key, as public_definitions returns.
     """
 
-    build_category = SubmissionCategory(category).build_category
+    build_category = BuildKind(category)
     tags = ResolvedTags.of_answers(
         answers, {key: tag for key, tag in definitions.items() if build_category in tag.applies_to}
     )

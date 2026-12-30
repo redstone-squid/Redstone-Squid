@@ -13,7 +13,7 @@ describe("builds page state", () => {
       new URLSearchParams("kind=door&opening=nxn&tag=flush&sort=fastest"),
     );
     expect(buildsQuery(state)).toMatchObject({
-      category: ["Door"],
+      category: ["door"],
       opening: "nxn",
       tag_slug: ["flush"],
       sort: "fastest_open",
@@ -36,7 +36,7 @@ describe("builds page state", () => {
       ),
     );
     expect(buildsQuery(state)).toMatchObject({
-      category: ["Door"],
+      category: ["door"],
       q: "piston",
       edition: "Bedrock",
       version: "1.21.50",

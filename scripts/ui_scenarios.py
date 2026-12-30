@@ -28,6 +28,7 @@ from squid.bot.voting.poll_manage import PollManageScreen
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain import FormalHeading
@@ -35,7 +36,6 @@ from squid.core.i18n import localization_for
 from squid.core.permissions.domain.catalogue import VOTE_POLL_CLOSE_ANY, VOTE_POLL_RECOUNT
 from squid.core.records.application.preview import BuildProposal, PreviewRecord, RecordPreview, RecordPreviews
 from squid.core.records.domain import RecordCriterion
-from squid.core.records.domain.models import BuildKind
 from squid.core.submissions.application.intake import SuppliedAttachment
 from squid.core.submissions.domain.intake import IntakeStatus
 from squid.core.voting.application import VoteService

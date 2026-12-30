@@ -6,11 +6,12 @@ from decimal import Decimal, localcontext
 
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.catalogue.domain.titles import TitleTag
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
-from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
+from squid.core.records.domain import Candidate, DoorCategory, ExtenderCategory
 from squid.core.records.domain.door_comparison import EnteredConfiguration
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion

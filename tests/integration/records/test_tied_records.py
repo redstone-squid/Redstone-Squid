@@ -11,9 +11,10 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordFact
+from squid.core.records.domain import MissingFact, RecordCriterion, RecordFact
 from squid.core.records.infrastructure.reads import build_holdings
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

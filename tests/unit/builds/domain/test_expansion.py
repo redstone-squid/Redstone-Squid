@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from squid.core.builds.application.edit_schema import BuildChanges
 from squid.core.builds.application.edit_values import BuildState
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
+from squid.core.builds.domain import BuildSpec, DoorSpec
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
     ExpansionEvidence,
@@ -11,6 +11,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionParameter,
     ExpansionVariant,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build, Door, OtherBuild
 from squid.core.errors import ValidationError as SquidValidationError
 from tests.support.expansion import expansion_document
@@ -44,7 +45,7 @@ def test_invalid_structured_domain_is_rejected(values: dict[str, object]) -> Non
 
 def test_stored_spec_and_built_door_keep_expansion() -> None:
     document = expansion_document()
-    spec = BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document))
+    spec = BuildSpec(category=BuildKind.DOOR, details=DoorSpec(parameterization=document))
     build = Build.from_spec(BuildSpec.from_json(spec.to_json()))
     assert isinstance(build, Door)
     assert build.form == ExpandableDoor(document)

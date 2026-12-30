@@ -15,7 +15,8 @@ from squid.core.actors import UserActor
 from squid.core.builds.application import BuildService
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.ports import BuildUnitOfWork
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
 from squid.core.errors import AuthorizationError
@@ -46,14 +47,14 @@ async def prepared_proposal(
 ) -> tuple[UnitOfWorkFactory[SqlAlchemyUnitOfWork], RecalculationProposal, Build, UserActor, EditPolicy]:
     owner = await seed_account_and_version(sessions)
     builds = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
-    build = submission_build(BuildCategory.DOOR, owner)
+    build = submission_build(BuildKind.DOOR, owner)
     await transact(
         builds,
         lambda uow: uow.builds.save(build),
         commit=True,
     )
     before = BuildState.of(build).document()
-    spec = BuildSpec(dimensions=(9, None, None)).with_category(BuildCategory.DOOR)
+    spec = BuildSpec(dimensions=(9, None, None)).with_category(BuildKind.DOOR)
     now = Instant.now()
     proposal = RecalculationProposal(
         uuid4(),

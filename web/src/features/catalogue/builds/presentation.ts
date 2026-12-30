@@ -3,7 +3,6 @@ import { previewUrl } from "./media";
 import { measurement } from "@/features/catalogue/measurements";
 import { editionLabel, releaseRangeText } from "@/features/catalogue/releases";
 import type {
-  BuildCategory,
   CatalogueName,
   ExpansionVariant,
   ExpansionBuildDimensions,
@@ -16,7 +15,7 @@ import type {
 import { formatList } from "@/locales/format";
 import { withOpening } from "@/locales/openings";
 import { editionSummary } from "@/locales/releases";
-import { buildKindLabel, buildStatusLabel } from "@/locales/vocabulary.gen";
+import { buildStatusLabel } from "@/locales/vocabulary.gen";
 import { buildRoute } from "@/navigation/builds";
 
 /**
@@ -159,8 +158,3 @@ export function catalogueVolume(build: PublicBuildSummary): string | null {
     ? null
     : measurement(m.buildBlocks({ count: volume }), build.volume_approximate);
 }
-
-export const categoryLabel = (category: BuildCategory): string =>
-  category === "Other"
-    ? m.buildCategoryOther()
-    : buildKindLabel(category.toLowerCase() as Lowercase<Exclude<BuildCategory, "Other">>);

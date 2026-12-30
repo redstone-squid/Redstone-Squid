@@ -3,7 +3,8 @@
 from collections.abc import Callable
 
 from squid.core.builds.application.queries import CatalogueBuildRow, PublicBuildSummary
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain import CatalogueName
 from squid.core.i18n import tr
@@ -18,11 +19,11 @@ type LabelledBuild = (
 )
 
 BUILD_CATEGORY_EMOJI = {
-    BuildCategory.DOOR: "🚪",
-    BuildCategory.EXTENDER: "↕️",
-    BuildCategory.UTILITY: "🔧",
-    BuildCategory.ENTRANCE: "🗝️",
-    BuildCategory.OTHER: "📦",
+    BuildKind.DOOR: "🚪",
+    BuildKind.EXTENDER: "↕️",
+    BuildKind.UTILITY: "🔧",
+    BuildKind.ENTRANCE: "🗝️",
+    BuildKind.OTHER: "📦",
 }
 
 

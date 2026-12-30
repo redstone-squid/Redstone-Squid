@@ -10,8 +10,8 @@ from whenever import Instant
 
 from squid.core.errors import NotFoundError, ValidationError
 from squid.core.records.application.read_models import RecordReleaseAlias
-from squid.core.records.domain import BuildKind, RecordVersionShortcut
-from squid.core.records.domain.models import RecomputeTarget, RecordRelease
+from squid.core.records.domain import RecordVersionShortcut
+from squid.core.records.domain.models import RECORD_KINDS, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
 from squid.core.records.models import RecordVersionAlias, RulesRevision
 from squid.core.versions.domain import Edition
@@ -23,7 +23,6 @@ RANKING_VERSION = "19"
 
 TITLE_FORMAT_VERSION = "9"
 
-RECORD_KINDS = tuple(BuildKind)
 """The build kinds that have records."""
 
 

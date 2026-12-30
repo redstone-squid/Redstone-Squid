@@ -9,8 +9,8 @@ from time import monotonic
 
 import anyio
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.observability import record_gauge
-from squid.core.records.domain import BuildKind
 from squid.core.records.errors import RecordRebuildTimeoutError
 
 _IDLE_TIMEOUT = 15 * 60

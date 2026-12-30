@@ -10,7 +10,8 @@ from squid.core.actors import Actor, AnonymousActor, WorkerActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT
 from squid.core.builds.application.queries import private_build_submitter
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.edits.application import EditRunner
@@ -112,7 +113,7 @@ class CatalogueReports:
         kind: ReportKind,
         *,
         note: str | None = None,
-        category: BuildCategory | None = None,
+        category: BuildKind | None = None,
         human_proof: str | None = None,
     ) -> int:
         """File a report, or update the caller's open report of the same kind on that build.

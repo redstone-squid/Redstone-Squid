@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Door
-from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from tests.support.database import TEST_WORKER
 

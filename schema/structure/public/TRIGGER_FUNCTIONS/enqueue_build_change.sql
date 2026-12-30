@@ -10,14 +10,14 @@ DECLARE
 BEGIN
     IF TG_TABLE_NAME = 'builds' THEN
         target_build_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END;
-        target_kind := lower(CASE WHEN TG_OP = 'DELETE' THEN OLD.category ELSE NEW.category END);
+        target_kind := CASE WHEN TG_OP = 'DELETE' THEN OLD.category ELSE NEW.category END;
         IF TG_OP = 'UPDATE' THEN
-            previous_kind := lower(OLD.category);
+            previous_kind := OLD.category;
         END IF;
     ELSE
         -- When the row is going away with its build, the build's own trigger queues the deletion.
         target_build_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.build_id ELSE NEW.build_id END;
-        SELECT lower(category) INTO target_kind FROM public.builds WHERE id = target_build_id;
+        SELECT category INTO target_kind FROM public.builds WHERE id = target_build_id;
         build_exists := FOUND;
     END IF;
 

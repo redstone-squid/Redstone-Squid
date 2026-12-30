@@ -1,6 +1,7 @@
 """Ranking rules shared by record computation and release history."""
 
-from squid.core.records.domain.models import BuildKind, RecordCriterion, timing_methods
+from squid.core.builds.domain.models import BuildKind
+from squid.core.records.domain.models import RecordCriterion, timing_methods
 
 __all__ = ["record_criteria", "timing_methods"]
 

@@ -177,7 +177,7 @@ class _EntranceMeasurements(BaseModel):
 
 
 class EntranceDetails(_EntranceMeasurements):
-    category: Literal["Entrance"] = "Entrance"
+    category: Literal["entrance"] = "entrance"
 
 
 class FixedForm(BaseModel):
@@ -235,7 +235,7 @@ type DoorFormDetails = Annotated[FixedForm | ExpandableForm | TileableForm, Fiel
 class DoorDetails(_EntranceMeasurements):
     """Facts owned by doors. `form` says whether the measurements are the door's own or an example's."""
 
-    category: Literal["Door"] = "Door"
+    category: Literal["door"] = "door"
     form: DoorFormDetails
     orientation: StoredDoorOrientation
     patterns: list[str]
@@ -246,7 +246,7 @@ class ExtenderDetails(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["Extender"] = "Extender"
+    category: Literal["extender"] = "extender"
     orientation: str | None
     patterns: list[str]
     extension_length: int | None
@@ -266,7 +266,7 @@ class GeneralDetails(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["Utility", "Other"]
+    category: Literal["utility", "other"]
 
 
 type OpeningAxisSample = Annotated[int, Field(ge=1, le=2**31 - 1)] | None
@@ -371,7 +371,7 @@ def _details(build: Build) -> BuildDetails:
                 retraction_reset_time_approximate=build.retraction_reset_time_approximate,
             )
         case _:
-            return GeneralDetails(category=cast(Literal["Utility", "Other"], build.category.value))
+            return GeneralDetails(category=cast(Literal["utility", "other"], build.category.value))
 
 
 @dataclass(frozen=True, slots=True)

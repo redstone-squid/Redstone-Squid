@@ -18,11 +18,12 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
-from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion, TimingVariant
+from squid.core.records.domain import Candidate, DoorCategory, RecordCriterion, TimingVariant
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.models import RecordTagRole
 from tests.support.database import TEST_WORKER

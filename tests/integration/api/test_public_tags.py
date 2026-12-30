@@ -30,7 +30,7 @@ async def test_restriction_listing_loads_applicability_for_both_tiers(
                 value_type=TagValueType.NONE,
                 restriction_type="wiring-placement",
                 moderation_status=TagModerationStatus.APPROVED,
-                applicabilities=[TagApplicability(build_kind="Door")],
+                applicabilities=[TagApplicability(build_kind="door")],
             )
             for key, name in (("test_broad_tier", "Test broad tier"), ("test_narrow_tier", "Test narrow tier"))
         )
@@ -52,6 +52,6 @@ async def test_restriction_listing_loads_applicability_for_both_tiers(
 
     assert response.status_code == 200
     items = {tag["id"]: tag for tag in response.json()["items"]}
-    assert items[broader.id]["applies_to"] == ["Door"]
-    assert items[narrower.id]["applies_to"] == ["Door"]
+    assert items[broader.id]["applies_to"] == ["door"]
+    assert items[narrower.id]["applies_to"] == ["door"]
     assert items[narrower.id]["broader"] == [broader.id]

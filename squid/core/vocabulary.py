@@ -9,6 +9,7 @@ from collections.abc import Mapping
 
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import (
+    BuildKind,
     BuildStatus,
     DoorOrientation,
     ExtenderDirectionLiteral,
@@ -18,7 +19,7 @@ from squid.core.builds.domain.opening_filter import OpeningShape
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
-from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
+from squid.core.records.domain.models import RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.schematics.domain.models import SchematicLicense
 from squid.core.tags.domain import PatternGroup
 from squid_i18n import Text
@@ -37,6 +38,7 @@ BUILD_KINDS: Mapping[BuildKind, Text] = {
     BuildKind.ENTRANCE: tr(t"vocabulary-build-kind-entrance = Entrance"),
     BuildKind.EXTENDER: tr(t"vocabulary-build-kind-extender = Piston extender"),
     BuildKind.UTILITY: tr(t"vocabulary-build-kind-utility = Utility"),
+    BuildKind.OTHER: tr(t"vocabulary-build-kind-other = Other"),
 }
 
 VERSION_SCOPES: Mapping[RecordVersionShortcut, Text] = {
@@ -114,12 +116,6 @@ SUBMISSION_ORIGINS: Mapping[SubmissionOrigin, Text] = {
     SubmissionOrigin.PAPER: tr(t"vocabulary-submission-origin-paper = Paper plugin"),
     SubmissionOrigin.FABRIC: tr(t"vocabulary-submission-origin-fabric = Fabric mod"),
 }
-
-SEARCH_BUILD_KINDS: Mapping[str, Text] = {
-    **{kind.value: label for kind, label in BUILD_KINDS.items()},
-    "other": tr(t"vocabulary-search-build-kind-other = Other"),
-}
-"""Build kinds as search filters them, where `other` matches builds of no recognized kind."""
 
 RECORD_STATES: Mapping[str, Text] = {
     "current": tr(t"vocabulary-record-state-current = Current"),
@@ -266,7 +262,6 @@ VOCABULARY: Mapping[str, Mapping[str, Text]] = {
     "credit_role": {role.value: label for role, label in CREDIT_ROLES.items()},
     "submission_origin": {origin.value: label for origin, label in SUBMISSION_ORIGINS.items()},
     "schematic_license": {license.value: license.label for license in SchematicLicense},
-    "search_build_kind": SEARCH_BUILD_KINDS,
     "record_state": RECORD_STATES,
     "search_field": SEARCH_FIELDS,
     "search_field_description": SEARCH_FIELD_DESCRIPTIONS,

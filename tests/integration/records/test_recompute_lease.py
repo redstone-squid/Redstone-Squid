@@ -12,8 +12,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
-from squid.core.builds.domain import BuildCategory
-from squid.core.records.domain import BuildKind
+from squid.core.builds.domain.models import BuildKind
 from tests.support.build_edits import transact_build_edit
 from tests.support.database import TEST_WORKER
 from tests.support.submission_targets import seed_account_and_version, submission_build
@@ -134,7 +133,7 @@ async def test_build_changes_queue_one_item_per_build(
 
     ids: list[int] = []
     for _ in range(2):
-        build = submission_build(BuildCategory.DOOR, owner)
+        build = submission_build(BuildKind.DOOR, owner)
         await transact_build_edit(builds, lambda uow, build=build: uow.builds.save(build), commit=True)
         assert build.id is not None
         ids.append(build.id)

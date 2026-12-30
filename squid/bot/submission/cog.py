@@ -27,7 +27,7 @@ from squid.bot.errors import handle_context_error
 from squid.bot.i18n import to_locale_str
 from squid.bot.message_actions import MessageAction
 from squid.bot.routes import AppRequest
-from squid.bot.submission.form import BUILD_KINDS, BuildKindScreen, open_submission_form, start_split, start_variation
+from squid.bot.submission.form import BuildKindScreen, open_submission_form, start_split, start_variation
 from squid.bot.submission.message_intake import BuildMessageIntake
 from squid.bot.submission.ui.attachment_review import (
     review_attachments,
@@ -44,8 +44,9 @@ from squid.bot.submission.ui.source_preview import preview_build_source
 from squid.bot.ui import truncate_display_text
 from squid.bot.utils.autocomplete import suggests
 from squid.core.builds.domain import BuildStatus, DoorOrientation
-from squid.core.builds.domain.models import BuildCategoryLiteral
+from squid.core.builds.domain.models import BuildKind
 from squid.core.search.domain import SearchMode, SearchScope
+from squid.core.vocabulary import BUILD_KINDS
 from squid_i18n import md_tr, tr
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Deferral, Option, PressEvent, Request
 
@@ -365,7 +366,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "category": Option(
                 name=tr(t"command-build-submit-category-name = kind"),
                 description=tr(t"submit-category-help = The kind of build to submit."),
-                choices=[Choice(kind, label) for kind, label in BUILD_KINDS.items()],
+                choices=[Choice(kind.value, label) for kind, label in BUILD_KINDS.items()],
             ),
             "name": Option(
                 name=tr(t"command-build-submit-name-name = name"),
@@ -446,7 +447,7 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         self,
         request: Request[Self, BotT],
         *,
-        category: BuildCategoryLiteral | None = None,
+        category: str | None = None,
         name: str | None = None,
         door_size: str | None = None,
         door_type: DoorOrientation | None = None,
@@ -479,12 +480,14 @@ class BuildCommands[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             file_4=file_4,
         )
         if category is None and (door_size is not None or door_type is not None):
-            category = "Door"
+            category = BuildKind.DOOR
         if category is not None:
-            await request.respond(await open_form(request, category))
+            await request.respond(await open_form(request, BuildKind(category)))
         else:
             await request.respond(
-                BuildKindScreen(open_form, tuple(BUILD_KINDS) if patterns is None else ("Door", "Extender"))
+                BuildKindScreen(
+                    open_form, tuple(BUILD_KINDS) if patterns is None else (BuildKind.DOOR, BuildKind.EXTENDER)
+                )
             )
 
 

@@ -13,6 +13,7 @@ from squid.core.builds.application.queries import (
     PublicBuildSummary,
 )
 from squid.core.builds.domain.expansion import ExpansionFormulas
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.pagination import Page, PageSelector
@@ -43,7 +44,7 @@ from squid.core.records.application.read_models import (
     SavedRecord,
 )
 from squid.core.records.application.results import RecordInScope
-from squid.core.records.domain import BuildKind, FormattedTitle, MissingFact, RecordCriterion
+from squid.core.records.domain import FormattedTitle, MissingFact, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.holdings import BuildHoldings

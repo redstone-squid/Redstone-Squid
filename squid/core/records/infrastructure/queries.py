@@ -45,6 +45,7 @@ from squid.core.builds.domain import (
     DoorOpeningFilter,
     RestrictionTypeLiteral,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS
 from squid.core.builds.infrastructure.listing import door_opening_conditions, filter_measurements, has_attachments
 from squid.core.builds.models import Build, BuildCredit
@@ -70,7 +71,7 @@ from squid.core.records.application.read_models import (
     SavedRecord,
 )
 from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease

@@ -7,7 +7,7 @@ from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, f
 from sqlalchemy.orm import Mapped, mapped_column
 from whenever import Instant
 
-from squid.core.builds.domain import BuildCategory
+from squid.core.builds.domain.models import BuildKind
 from squid.core.persistence.base import Base
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.reports.domain import ReportKind, ReportStatus
@@ -66,7 +66,7 @@ class CatalogueReport(Base, kw_only=True):
         BigInteger, ForeignKey("records.id", ondelete="CASCADE"), default=None
     )
     kind: Mapped[ReportKind] = mapped_column(StrEnumText(ReportKind))
-    category: Mapped[BuildCategory | None] = mapped_column(StrEnumText(BuildCategory), default=None)
+    category: Mapped[BuildKind | None] = mapped_column(StrEnumText(BuildKind), default=None)
     """The category the reporter thinks the build belongs in."""
     note: Mapped[str | None] = mapped_column(String(2000), default=None)
     # None for a signed-out visitor or a deleted account.

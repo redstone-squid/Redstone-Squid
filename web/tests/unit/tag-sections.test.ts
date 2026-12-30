@@ -21,7 +21,7 @@ function tag(id: number, fields: Partial<TagSummary>): TagSummary {
     kind: "restriction",
     value_type: "none",
     group: null,
-    applies_to: ["Door"],
+    applies_to: ["door"],
     restriction_type: null,
     aliases: [],
     description: null,
@@ -52,15 +52,15 @@ it("keeps all tiers in rules order in a single family", () => {
 });
 
 it("lists entrance-only patterns separately and drops empty groups after filtering", () => {
-  const shared = tag(1, { kind: "pattern", group: "modifier", applies_to: ["Door", "Entrance"] });
-  const entrance = tag(2, { kind: "pattern", group: "modifier", applies_to: ["Entrance"] });
+  const shared = tag(1, { kind: "pattern", group: "modifier", applies_to: ["door", "entrance"] });
+  const entrance = tag(2, { kind: "pattern", group: "modifier", applies_to: ["entrance"] });
   expect(patternSections([entrance, shared])).toEqual([
     { group: "modifier", patterns: [shared] },
     { group: "entrance", patterns: [entrance] },
   ]);
   expect(patternSections([entrance])).toEqual([{ group: "entrance", patterns: [entrance] }]);
   expect(appliesToText(shared)).toContain("Entrance");
-  expect(appliesToText({ applies_to: ["Door"] })).toBeNull();
+  expect(appliesToText({ applies_to: ["door"] })).toBeNull();
   expect(appliesToText({ applies_to: [] })).toBeNull();
 });
 

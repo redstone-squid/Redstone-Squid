@@ -13,20 +13,13 @@ from typing import Any, cast
 
 from pydantic import ValidationError as PydanticValidationError
 
-from squid.core.builds.domain import (
-    BuildCategory,
-    BuildSpec,
-    DoorOrientation,
-    DoorSpec,
-    EntranceSpec,
-    ExtenderSpec,
-    MediaLink,
-)
+from squid.core.builds.domain import BuildSpec, DoorOrientation, DoorSpec, EntranceSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
@@ -150,7 +143,7 @@ def restriction_keys(answers: Mapping[str, JSONValue]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(keys))
 
 
-def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSONValue]) -> BuildSpec:
+def spec_from_answers(category: BuildKind | None, answers: Mapping[str, JSONValue]) -> BuildSpec:
     """Return a spec of `category` from the non-catalogue answers.
 
     Accepts incomplete drafts: a missing, blank or wrongly typed answer becomes an unknown value.

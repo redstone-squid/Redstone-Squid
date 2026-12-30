@@ -1697,7 +1697,6 @@ build-wiring-placement-restrictions = 布线位置限制
 build-animation-restrictions = 动画限制
 build-component-restrictions = 元件限制
 build-miscellaneous-restrictions = 其他限制
-build-category-other = 其他
 build-more-records = 更多纪录
 build-similar = 相似作品
 build-records = 保持的纪录

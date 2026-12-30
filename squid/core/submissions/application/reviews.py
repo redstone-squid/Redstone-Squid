@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import JsonValue
 from whenever import Instant
 
-from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.models import BuildKind, PublicBuildStatus
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.catalogue.domain.titles import CatalogueName
 
@@ -114,6 +114,9 @@ def reviewed_submission(
         if key == "compatibility":
             # Saving a build marks the claims that carry on, which is not a change to them.
             before, value = _unmarked(before), _unmarked(value)
+        if key == "category" and isinstance(before, str) and isinstance(value, str):
+            # Snapshots and older submissions capitalise the kind.
+            before, value = BuildKind(before).value, BuildKind(value).value
         if key.endswith("_approximate"):
             before, value = bool(before), bool(value)
         if before != value:

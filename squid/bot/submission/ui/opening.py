@@ -65,7 +65,7 @@ async def prepare_build_editor(
         await client.refresh_posts("build", str(build_id))
 
     manifest = await opener.submission_forms.edit_manifest(locale=None)
-    category = build.category.value.lower()
+    category = build.category.value
 
     async def load_options(source: str) -> tuple[ChoiceOption, ...]:
         forms = client.application_for(await actor()).submission_forms

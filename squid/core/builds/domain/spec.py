@@ -24,7 +24,7 @@ from squid.core.builds.domain.measurements import (
     DoorMeasurements,
     EntranceSpec,
 )
-from squid.core.builds.domain.models import BuildCategory, DoorOrientation, MediaTypeLiteral
+from squid.core.builds.domain.models import BuildKind, DoorOrientation, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
 from squid.core.builds.domain.timing import EXTENDER_TIMINGS, TimingConvention
@@ -171,7 +171,7 @@ class BuildSpec:
     kept in `unresolved` so they are not lost.
     """
 
-    category: BuildCategory | None = None
+    category: BuildKind | None = None
     display_name: str | None = None
     description: str | None = None
     dimensions: Dimensions = UNKNOWN_DIMENSIONS
@@ -253,7 +253,7 @@ class BuildSpec:
             reported_volume_approximate=self.reported_volume_approximate,
         )
 
-    def with_category(self, category: BuildCategory | None) -> Self:
+    def with_category(self, category: BuildKind | None) -> Self:
         """Choose a category, keeping common fields and the details both categories share.
 
         A door and an entrance share their opening and timings. An undecided category keeps
@@ -329,13 +329,13 @@ def _is_trapdoor(name: str) -> bool:
     return (tag := OFFICIAL_TAGS.named(name)) is not None and tag.has(Trait.TRAPDOOR)
 
 
-def _details_type(category: BuildCategory | None) -> type[EntranceSpec] | type[ExtenderSpec] | None:
+def _details_type(category: BuildKind | None) -> type[EntranceSpec] | type[ExtenderSpec] | None:
     match category:
-        case BuildCategory.DOOR:
+        case BuildKind.DOOR:
             return DoorSpec
-        case BuildCategory.ENTRANCE:
+        case BuildKind.ENTRANCE:
             return EntranceSpec
-        case BuildCategory.EXTENDER:
+        case BuildKind.EXTENDER:
             return ExtenderSpec
         case _:
             return None

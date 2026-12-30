@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
 from squid.core.versions.domain import Edition, MinecraftVersion
@@ -47,13 +48,8 @@ DOOR_SIZE_PATTERN = r"^[1-9][0-9]*x[1-9][0-9]*(x[1-9][0-9]*)?$"
 """A door opening size as record categories spell it, such as `3x3`, or `3x3x2` when deeper than 1."""
 
 
-class BuildKind(StrEnum):
-    """A kind of redstone build recognized by the rules."""
-
-    DOOR = "door"
-    ENTRANCE = "entrance"
-    EXTENDER = "extender"
-    UTILITY = "utility"
+RECORD_KINDS = tuple(kind for kind in BuildKind if kind is not BuildKind.OTHER)
+"""The kinds of build that the rules define records for."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -116,7 +116,7 @@ export function reviewFixtures() {
         record: null,
         kind: "wrong_category",
         reports: [
-          { ...report, id: 1, kind: "wrong_category", category: "Entrance", note: null },
+          { ...report, id: 1, kind: "wrong_category", category: "entrance", note: null },
           {
             ...report,
             id: 2,

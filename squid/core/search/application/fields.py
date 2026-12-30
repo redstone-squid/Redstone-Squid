@@ -8,10 +8,11 @@ from decimal import Decimal, DecimalException
 from difflib import get_close_matches
 from enum import StrEnum
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TIMING_FIELDS
 from squid.core.errors import InvalidStateError, ValidationError
 from squid.core.i18n import tr
-from squid.core.records.domain.models import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.search.domain.fields import FieldDefinition, FieldGroup, FieldType, FreeTextWeight, TextMatch
 from squid.core.search.domain.query import (
     ACCOUNT_ID_STORAGE,
@@ -37,14 +38,6 @@ class RecordState(StrEnum):
 
     CURRENT = "current"
     RETIRED = "retired"
-
-
-class SearchBuildKind(StrEnum):
-    DOOR = BuildKind.DOOR.value
-    ENTRANCE = BuildKind.ENTRANCE.value
-    EXTENDER = BuildKind.EXTENDER.value
-    UTILITY = BuildKind.UTILITY.value
-    OTHER = "other"
 
 
 class FieldRegistry:
@@ -407,11 +400,11 @@ DEFAULT_FIELD_REGISTRY = FieldRegistry(
             "kind",
             FieldType.TEXT,
             scopes=CATALOGUE_SCOPES,
-            scoped_enums=((SearchScope.BUILDS, SearchBuildKind), (SearchScope.RECORDS, SearchBuildKind)),
-            value_scopes=((SearchBuildKind.OTHER, SearchScope.BUILDS),),
+            scoped_enums=((SearchScope.BUILDS, BuildKind), (SearchScope.RECORDS, BuildKind)),
+            value_scopes=((BuildKind.OTHER, SearchScope.BUILDS),),
             group=FieldGroup.CLASSIFICATION,
             examples=("kind:door",),
-            vocabulary="search_build_kind",
+            vocabulary="build_kind",
         ),
         FieldDefinition(
             "criterion",

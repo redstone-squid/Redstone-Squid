@@ -20,8 +20,8 @@ from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimension
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.submission.ui.sections import field_names
 from squid.bot.ui import error_node
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientation
-from squid.core.builds.domain.models import BuildCategoryLiteral
+from squid.core.builds.domain import BuildSpec, DoorOrientation
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
 from squid.core.builds.models import Build
@@ -30,7 +30,8 @@ from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.identity import discord_uuid7
 from squid.core.versions.domain import MinecraftVersion
-from squid_i18n import Text, md_tr, tr
+from squid.core.vocabulary import BUILD_KINDS
+from squid_i18n import md_tr, tr
 from squid_ui.ext.discord import Request, ResponseSpec, Screen
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import RouteRef
@@ -38,14 +39,6 @@ from squid_ui.routing import RouteRef
 router = AppRoutes()
 
 type SubmissionForm = DraftEditorScreen | ui.LayoutNode[ComponentsV2Target, Request]
-
-BUILD_KINDS: dict[BuildCategoryLiteral, Text] = {
-    "Door": tr(t"command-build-submit-choice-category-door = Door"),
-    "Extender": tr(t"command-build-submit-choice-category-extender = Extender"),
-    "Utility": tr(t"command-build-submit-choice-category-utility = Utility"),
-    "Entrance": tr(t"command-build-submit-choice-category-entrance = Entrance"),
-    "Other": tr(t"command-build-submit-choice-category-other = Other"),
-}
 
 
 class VariationScreen(Screen[None, Any, RedstoneSquid]):
@@ -115,7 +108,7 @@ class VariationScreen(Screen[None, Any, RedstoneSquid]):
         editor = application.submission_finalization.editor
         if editor is None:
             raise ScreenUnavailable(tr(t"variation-unavailable = Variations are unavailable."))
-        category = self.build.category.value.lower()
+        category = self.build.category.value
         manifest = await application.submission_forms.manifest(locale=None)
         draft = await editor.create(
             self.build.id,
@@ -143,8 +136,8 @@ async def start_split(request: AppRequest, build_id: int) -> VariationScreen:
 class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
     """Ask what a new build is, then open its draft with the options already given to the command."""
 
-    open_form: Callable[[AppRequest, BuildCategoryLiteral], Awaitable[SubmissionForm]]
-    kinds: Sequence[BuildCategoryLiteral]
+    open_form: Callable[[AppRequest, BuildKind], Awaitable[SubmissionForm]]
+    kinds: Sequence[BuildKind]
 
     policy = ResponseSpec(audience="personal", timeout=600)
     opened: bool = ui.state(False)
@@ -159,7 +152,7 @@ class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
             ui.action_row(*(ui.action(BUILD_KINDS[kind], partial(self._choose, kind)) for kind in self.kinds)),
         )
 
-    async def _choose(self, kind: BuildCategoryLiteral, event: ui.PressEvent[AppRequest]) -> None:
+    async def _choose(self, kind: BuildKind, event: ui.PressEvent[AppRequest]) -> None:
         form = await self.open_form(event.context, kind)
         self.opened = isinstance(form, DraftEditorScreen)
         await event.context.respond(form, audience="personal")
@@ -167,7 +160,7 @@ class BuildKindScreen(Screen[None, Any, RedstoneSquid]):
 
 async def open_submission_form(
     request: AppRequest,
-    category: BuildCategoryLiteral,
+    category: BuildKind,
     *,
     name: str | None = None,
     door_size: str | None = None,
@@ -186,20 +179,18 @@ async def open_submission_form(
     """Submit a build. Every option is optional; fill in the rest in the form that opens."""
     uploader_account_id = await ensure_account(request)
 
-    if category != "Door" and (door_size is not None or door_type is not None):
+    if category is not BuildKind.DOOR and (door_size is not None or door_type is not None):
         return error_node(
             tr(t"submit-inapplicable-options = Options do not apply"),
             tr(t"submit-door-options-only = Door size and orientation can only be supplied for doors."),
         )
-    if category not in {"Door", "Extender"} and patterns is not None:
+    if category not in {BuildKind.DOOR, BuildKind.EXTENDER} and patterns is not None:
         return error_node(
             tr(t"submit-inapplicable-options = Options do not apply"),
             tr(t"submit-pattern-options-only = Patterns can only be supplied for doors and extenders."),
         )
-    category_code = category.lower()
-    spec = BuildSpec(display_name=optional_text(name) if name is not None else None).with_category(
-        BuildCategory(category)
-    )
+    category_code = category.value
+    spec = BuildSpec(display_name=optional_text(name) if name is not None else None).with_category(category)
     if door_size is not None:
         try:
             door_dimensions = parse_hallway_dimensions(door_size)

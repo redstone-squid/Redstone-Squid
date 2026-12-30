@@ -16,10 +16,11 @@ from whenever import Instant
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
-from squid.core.builds.domain import BuildCategory, UnresolvedTags
+from squid.core.builds.domain import UnresolvedTags
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.tags import (
     REGULAR_CATEGORIES,
     REGULAR_PATTERN,
@@ -41,7 +42,7 @@ from squid.core.records.application.preview import (
     RecordKey,
     RecordPreview,
 )
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import DoorShape, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.infrastructure.candidates import (
@@ -56,7 +57,6 @@ from squid.core.records.timeline_models import Record, RecordCategory
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
-from squid.core.submissions.domain.finalization import SubmissionCategory
 from squid.core.tags.domain import TagModerationStatus, TagSemanticKind
 from squid.core.tags.infrastructure.loading import definition_display_options
 from squid.core.tags.models import TagAssignment, TagDefinition
@@ -139,7 +139,7 @@ class PostgresPreviewReader:
                     original = BuildAnswers(subject.edit_source.answers, build.unresolved)
                     labels = tuple(ChoiceOption(d.stable_key, d.display_name) for d in approved.values())
                     options = {"approved_restrictions": labels, "approved_patterns": labels}
-                    category = SubmissionCategory(subject.snapshot.category).build_category
+                    category = BuildKind(subject.snapshot.category)
                     changes = state.diff(
                         original.edited(state.recategorized(category), subject.snapshot.answers, options)
                     )
@@ -238,8 +238,8 @@ class PostgresPreviewReader:
             releases[release_id] = RecordRelease.from_version(release_id, version.release)
             if version.edition == "Bedrock":
                 bedrock = frozenset((release_id,))
-        if build.category is not BuildCategory.OTHER:
-            kind = BuildKind(build.category.value.lower())
+        if build.category is not BuildKind.OTHER:
+            kind = build.category
             generation = await self._publication.input_generation(kind)
             sources = await cache.get(kind, generation, partial(candidates.list_confirmed, kind))
             candidate = next((source for source in sources if source.candidate.build_id == build_id), None)
@@ -351,7 +351,7 @@ def _historical_build(
         build = Extender(**details)
     elif details := history.get("entrances"):
         build = Entrance(**details)
-    elif common.get("category") == BuildCategory.UTILITY:
+    elif common.get("category") == "Utility":
         build = Utility()
     else:
         return None

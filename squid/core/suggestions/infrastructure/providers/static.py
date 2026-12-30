@@ -4,7 +4,8 @@ from collections.abc import Callable, Iterable, Sequence
 from functools import cache
 
 from squid.core.i18n import SUPPORTED_LOCALES
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.suggestions.application import Candidate
 from squid.core.suggestions.application.registry import SuggestionSource
@@ -71,7 +72,7 @@ def static_sources() -> tuple[SuggestionSource, ...]:
         ),
         SuggestionSource(
             id="build_kinds",
-            provider=StaticProvider.of([kind.value for kind in BuildKind], kind="build_kind"),
+            provider=StaticProvider.of(RECORD_KINDS, kind="build_kind"),
             kind=SourceKind.ENUMERABLE,
             kind_label="build_kind",
         ),

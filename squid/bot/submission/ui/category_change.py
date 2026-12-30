@@ -12,13 +12,14 @@ from squid.bot.submission.ui.expandable_size import expansion_summary, tile_summ
 from squid.core.actors import Actor
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_schema import DoorChanges, ExtenderChanges
-from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.door_form import TileableDoor
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.edits.domain import EditTarget, EditValues, RevisionConflictError
 from squid.core.i18n import tr
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY
+from squid.core.vocabulary import BUILD_KINDS
 from squid_i18n import Text
 from squid_ui.ext.discord import PressEvent, ResponseSpec, Screen, ScreenNode, SessionSpec
 
@@ -66,7 +67,7 @@ class BuildCategoryEditor(Screen[int]):
     def render(self) -> tuple[ScreenNode, ...]:
         if self.outcome is not None:
             return (ui.status(tr(t"build-category-saved = Build kind changed.")),)
-        current = self.build.category.value
+        current = BUILD_KINDS[self.build.category]
         build_id = self.build.id
         change = self.change
         saved = Text.join("\n", (tr(t"build-category-current = Current build kind: {current}"), *_facts(self.build)))
@@ -83,8 +84,8 @@ class BuildCategoryEditor(Screen[int]):
             not self.conflict
             and ui.choices(
                 *(
-                    ui.choice(category.value, key=category.value, emoji=BUILD_CATEGORY_EMOJI[category])
-                    for category in BuildCategory
+                    ui.choice(BUILD_KINDS[category], key=category.value, emoji=BUILD_CATEGORY_EMOJI[category])
+                    for category in BuildKind
                     if category is not self.build.category
                 ),
                 on_change=self._choose,
@@ -97,7 +98,7 @@ class BuildCategoryEditor(Screen[int]):
 
     def _staged(self, change: BuildCategoryChange) -> tuple[ScreenNode, ...]:
         """The build as the chosen kind, with the steps left before saving it."""
-        destination = change.category.value
+        destination = BUILD_KINDS[change.category]
         staged = Build.from_spec(change.spec(self.build))
         return (
             ui.paragraph(
@@ -133,7 +134,7 @@ class BuildCategoryEditor(Screen[int]):
         )
 
     async def _choose(self, event: ui.ChoiceEvent) -> None:
-        category = BuildCategory(event.selected[0])
+        category = BuildKind(event.selected[0])
         if category is not self.build.category and (self.change is None or self.change.category is not category):
             self.change = BuildCategoryChange(category=category)
 
@@ -141,7 +142,7 @@ class BuildCategoryEditor(Screen[int]):
         base = self.change
         if base is None:
             return
-        if base.category is BuildCategory.DOOR:
+        if base.category is BuildKind.DOOR:
             door = base.door or DoorChanges()
             staged = Build.from_spec(base.spec(self.build))
             assert isinstance(staged, Door)
@@ -177,7 +178,7 @@ class BuildCategoryEditor(Screen[int]):
                     ),
                 )
 
-        elif base.category is BuildCategory.EXTENDER:
+        elif base.category is BuildKind.EXTENDER:
             extender = base.extender or ExtenderChanges()
             fields = (
                 ui.forms.ChoiceField(
@@ -222,7 +223,7 @@ class BuildCategoryEditor(Screen[int]):
 
     async def _timings(self, event: PressEvent) -> None:
         base = self.change
-        if base is None or base.category is not BuildCategory.DOOR:
+        if base is None or base.category is not BuildKind.DOOR:
             return
         door = base.door or DoorChanges()
         labels = {

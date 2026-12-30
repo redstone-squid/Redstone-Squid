@@ -9,7 +9,8 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.application.edits import BUILD_STATUS_EDIT, BuildStatusEdit
-from squid.core.builds.domain import BuildCategory, BuildStatus
+from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import OtherBuild
 from squid.core.conversations.domain import EventKind, Subject
 from squid.core.conversations.reasons import ReasonChoice
@@ -18,7 +19,7 @@ from squid.core.errors import AuthenticationError, AuthorizationError, NotFoundE
 from squid.core.pagination import FIRST_PAGE
 from squid.core.permissions.application import PermissionService
 from squid.core.records.application.queries import PublicRecordQueryService
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.records.timeline_models import Record
@@ -61,7 +62,7 @@ async def test_reports_group_by_build_and_kind_until_resolved(
     assert again == first
     await reports(actor=as_(staff.id).effective).submit(build.id, ReportKind.INCORRECT_DATA, note="Slower")
     await reports(actor=as_(member.id).effective).submit(
-        build.id, ReportKind.WRONG_CATEGORY, category=BuildCategory.EXTENDER
+        build.id, ReportKind.WRONG_CATEGORY, category=BuildKind.EXTENDER
     )
 
     builds.get_many.return_value = [build]

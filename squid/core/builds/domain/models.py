@@ -16,6 +16,7 @@ from typing import (
     cast,
     get_args,
     overload,
+    override,
 )
 
 from squid.core.builds.domain.door_openings import DoorMatch
@@ -42,8 +43,6 @@ RecordCategoryLiteral = Literal["Smallest", "Fastest", "First"]
 RECORD_CATEGORIES: Sequence[RecordCategoryLiteral] = cast(
     Sequence[RecordCategoryLiteral], get_args(RecordCategoryLiteral)
 )
-BuildCategoryLiteral = Literal["Door", "Extender", "Utility", "Entrance", "Other"]
-BUILD_TYPES: Sequence[BuildCategoryLiteral] = cast(Sequence[BuildCategoryLiteral], get_args(BuildCategoryLiteral))
 StoredDoorOrientation = Literal["Door", "Skydoor"]
 STORED_DOOR_ORIENTATIONS = cast(Sequence[StoredDoorOrientation], get_args(StoredDoorOrientation))
 FLIPPABLE_ORIENTATIONS: tuple[StoredDoorOrientation, ...] = ("Skydoor",)
@@ -155,19 +154,25 @@ class EditAccess(Enum):
         return cls.FULL if may_edit_any or account_id in maintainers else cls.NONE
 
 
-class BuildCategory(StrEnum):
-    """The categories of the builds."""
+class BuildKind(StrEnum):
+    """What a build is. The rules define records for every kind but `OTHER`."""
 
-    DOOR = "Door"
-    EXTENDER = "Extender"
-    UTILITY = "Utility"
-    ENTRANCE = "Entrance"
-    OTHER = "Other"
+    DOOR = "door"
+    ENTRANCE = "entrance"
+    EXTENDER = "extender"
+    UTILITY = "utility"
+    OTHER = "other"
+
+    @override
+    @classmethod
+    def _missing_(cls, value: object) -> BuildKind | None:
+        # Edit history, events and older submissions capitalise the kind.
+        return cls._value2member_map_.get(value.lower()) if isinstance(value, str) else None  # type: ignore
 
 
 @dataclass(frozen=True, slots=True)
 class BuildListFilters:
-    categories: tuple[BuildCategory, ...] = ()
+    categories: tuple[BuildKind, ...] = ()
     version_ids: tuple[int, ...] = ()
     version: str | None = None
     """A compatible release's number, such as 1.21.5, in `edition` when that is set."""

@@ -20,9 +20,10 @@ from squid.core.builds.application import BuildService
 from squid.core.builds.application.locks import BuildLockService, BuildLockTracker
 from squid.core.builds.application.restrictions import RestrictionService
 from squid.core.builds.application.tag_service import BuildTagService
-from squid.core.builds.domain import BuildCategory, BuildListFilters, BuildStatus
+from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.builds.domain.compatibility import CompatibilityChoice, PendingVersionResults
 from squid.core.builds.domain.credits import Credit, CreditKind, CreditRole, ProviderIdentity
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
@@ -169,7 +170,7 @@ async def test_submission_target_persists_only_the_exact_canonical_source_versio
         await transact(repository, lambda uow: uow.builds.get_by_source_submission_draft_id(unknown_draft_id)) is None
     )
 
-    invalid_build = submission_build(BuildCategory.OTHER, account_id)
+    invalid_build = submission_build(BuildKind.OTHER, account_id)
     invalid_build.release_declaration = declared("Java 1.21.99")
     with pytest.raises(InvalidBuildError, match="Unknown Java release"):
         await transact(
@@ -322,7 +323,7 @@ async def test_account_merge_transfers_submission_and_minecraft_authorization_ow
     grant_id = uuid.UUID("66666666-6666-6666-6666-666666666666")
     installation_secret_hash = bytes.fromhex("11" * 32)
     seeded_at = Instant.now()
-    build = submission_build(BuildCategory.UTILITY, absorbed.id)
+    build = submission_build(BuildKind.UTILITY, absorbed.id)
     build.versions = []
     await transact(
         partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER),
@@ -585,7 +586,7 @@ async def test_review_outcome_notifies_every_maintainer(
             ]
         )
         creator_id = creator.id
-    build = submission_build(BuildCategory.OTHER, submitter_id)
+    build = submission_build(BuildKind.OTHER, submitter_id)
     build.submission_status = BuildStatus.REJECTED
     build.credits = [
         Credit(who=ProviderIdentity(kind=CreditKind.DISCORD, name="Creator", subject="700000000000000011")),
@@ -667,7 +668,7 @@ async def test_compatibility_tracks_attestations_failures_and_breaking_releases(
     account = await seed_account_and_version(migrated_session_factory)
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     starting_version = "Java 1.21.0"
-    build = submission_build(BuildCategory.DOOR, account)
+    build = submission_build(BuildKind.DOOR, account)
     build.release_declaration = declared(starting_version)
     build.compatibility_attestation = CompatibilityChoice(starting_version, "synergy")
     await transact(repository, lambda uow: uow.builds.save(build.copy_for_edit()), commit=True)

@@ -2,14 +2,9 @@
 
 import pytest
 
-from squid.core.builds.domain import (
-    BuildCategory,
-    BuildSpec,
-    BuildStatus,
-    DoorSpec,
-    ExtenderSpec,
-)
+from squid.core.builds.domain import BuildSpec, BuildStatus, DoorSpec, ExtenderSpec
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild, Utility
 from tests.support.tags import assign_tags, official_tag
 
@@ -47,8 +42,8 @@ def sample_build() -> Door:
 
 class TestBuildValidation:
     def test_category_is_a_fact_of_the_type(self, sample_build: Door) -> None:
-        assert sample_build.category is BuildCategory.DOOR
-        assert Extender().category is BuildCategory.EXTENDER
+        assert sample_build.category is BuildKind.DOOR
+        assert Extender().category is BuildKind.EXTENDER
 
 
 class TestBuildFromSpec:
@@ -57,14 +52,14 @@ class TestBuildFromSpec:
     @pytest.mark.parametrize(
         ("category", "expected_type"),
         [
-            (BuildCategory.DOOR, Door),
-            (BuildCategory.EXTENDER, Extender),
-            (BuildCategory.UTILITY, Utility),
-            (BuildCategory.ENTRANCE, Entrance),
-            (BuildCategory.OTHER, OtherBuild),
+            (BuildKind.DOOR, Door),
+            (BuildKind.EXTENDER, Extender),
+            (BuildKind.UTILITY, Utility),
+            (BuildKind.ENTRANCE, Entrance),
+            (BuildKind.OTHER, OtherBuild),
         ],
     )
-    def test_produces_the_category_subclass(self, category: BuildCategory, expected_type: type[Build]) -> None:
+    def test_produces_the_category_subclass(self, category: BuildKind, expected_type: type[Build]) -> None:
         spec = BuildSpec(dimensions=(3, None, None), credits=tuple(name_credits(["Alice"], legacy=True)))
         build = Build.from_spec(spec.with_category(category))
         assert type(build) is expected_type
@@ -96,7 +91,7 @@ def replace_door(build: Door, **changes: object) -> Door:
 
 
 def test_spec_json_round_trip_keeps_category_details() -> None:
-    door = BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(door_dimensions=(3, 3, 1)))
+    door = BuildSpec(category=BuildKind.DOOR, details=DoorSpec(door_dimensions=(3, 3, 1)))
     undecided_extender = BuildSpec(details=ExtenderSpec())
     assert BuildSpec.from_json(door.to_json()) == door
     assert BuildSpec.from_json(undecided_extender.to_json()) == undecided_extender

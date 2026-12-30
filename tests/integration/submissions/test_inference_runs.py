@@ -10,7 +10,8 @@ from whenever import Instant
 
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.builds.application.inference import InferredSpec
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
+from squid.core.builds.domain import BuildSpec, DoorSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import AuthorizationError, ConflictError, JSONValue
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from tests.support.database import TEST_WORKER
@@ -41,7 +42,7 @@ async def test_completed_run_replays_original_candidates_and_rejects_changed_inp
                 InferredSpec(BuildSpec(), ()),
                 InferredSpec(
                     BuildSpec(
-                        category=BuildCategory.DOOR,
+                        category=BuildKind.DOOR,
                         details=DoorSpec(door_dimensions=(3, None, None), parameterization=expansion_document()),
                     ),
                     (),
@@ -152,7 +153,7 @@ async def test_uncategorized_candidates_wait_for_staff_review(
     owner = await seed_account_and_version(sessions)
     repository = partial(SqlAlchemyUnitOfWork, sessions, TEST_WORKER)
     uncategorized, categorized = uuid4(), uuid4()
-    for run, spec in ((uncategorized, BuildSpec()), (categorized, BuildSpec(category=BuildCategory.DOOR))):
+    for run, spec in ((uncategorized, BuildSpec()), (categorized, BuildSpec(category=BuildKind.DOOR))):
         claim = await transact(
             repository,
             lambda uow, run=run: uow.inference_runs.begin(run, owner, {"purpose": "submission"}, capacity=1000),

@@ -7,8 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
 from squid.core.accounts.models import Account
-from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus
+from squid.core.builds.domain import BuildSpec, BuildStatus
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
@@ -46,7 +47,7 @@ async def seed_account_and_version(session_factory: async_sessionmaker[AsyncSess
 
 
 def submission_build(
-    category: BuildCategory,
+    category: BuildKind,
     account_id: int,
     *,
     draft_id: UUID | None = None,
@@ -64,9 +65,9 @@ def submission_build(
         "height": 4,
         "depth": 5,
     }
-    if category is BuildCategory.DOOR:
+    if category is BuildKind.DOOR:
         return Door(**common, door_width=2, door_height=3, orientation="Door")
-    if category is BuildCategory.EXTENDER:
+    if category is BuildKind.EXTENDER:
         return Extender(**common, orientation="Upward", extension_length=3, extender_type="Regular")
     return BUILD_CLASS_BY_CATEGORY[category](**common)
 
@@ -81,7 +82,7 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
         schema_id="build_submission.v1",
         schema_revision=CURRENT_SUBMISSION_SCHEMA_REVISION,
         spec=BuildSpec(
-            category=BuildCategory.OTHER,
+            category=BuildKind.OTHER,
             display_name="Version integrity test",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),

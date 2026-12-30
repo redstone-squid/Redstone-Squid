@@ -5,12 +5,13 @@ from unittest.mock import Mock
 import anyio
 
 from squid.core.builds.domain.expansion import ExpansionParameter
+from squid.core.builds.domain.models import BuildKind
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
+from squid.core.records.domain import Candidate, DoorCategory, RecordCriterion
 from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import family, fixed, variant
 

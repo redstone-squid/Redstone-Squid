@@ -13,6 +13,7 @@ from whenever import Instant
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.domain import PRIVACY_NOTICE_VERSION, IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
+from squid.core.builds.domain.models import BuildKind
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import (
     InboxListFilters,
@@ -39,7 +40,7 @@ from squid.core.permissions.models import (
     PermissionRolePattern,
 )
 from squid.core.persistence.base import Base
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.timeline_models import Record
 from squid.core.unit_of_work import UnitOfWorkFactory

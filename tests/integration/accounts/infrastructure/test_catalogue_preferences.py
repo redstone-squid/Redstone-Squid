@@ -66,7 +66,7 @@ async def test_title_preference_survives_discord_link_and_shared_titles_follow_r
         """)
             )
         ).scalar_one()
-        await session.execute(text("INSERT INTO tag_applicabilities VALUES (:id, 'Door')"), {"id": tag_id})
+        await session.execute(text("INSERT INTO tag_applicabilities VALUES (:id, 'door')"), {"id": tag_id})
 
     factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test")
     settings = partial(SettingsService, uow_factory=factory, permissions=PermissionService(uow_factory=factory))

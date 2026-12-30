@@ -57,6 +57,7 @@ from squid.core.builds.domain import (
     DoorOrientation,
     ExtenderDirectionLiteral,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.exports import ExportFormat
 from squid.core.filters import MatchMode, SetMatchMode
@@ -84,7 +85,8 @@ from squid.core.records.application.read_models import (
     RecordVariants,
 )
 from squid.core.records.application.results import RecordStatus
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.records.errors import RecordNotFoundError
 from squid.core.validation import FieldErrorCode, SimpleIssue
 from squid.core.versions.domain import Edition
@@ -662,7 +664,7 @@ async def inspect_record(
 
 @dataclass(frozen=True, slots=True)
 class RecomputeRequest:
-    kinds: tuple[BuildKind, ...] = tuple(BuildKind)
+    kinds: tuple[BuildKind, ...] = RECORD_KINDS
 
 
 @post(

@@ -14,14 +14,7 @@ from whenever import Instant
 
 from squid.core.builds.application.inference_expansion import InferredDoorExpansion
 from squid.core.builds.application.inference_source import SourceNotes, is_approximate, read_ticks, read_volume
-from squid.core.builds.domain import (
-    BuildCategory,
-    BuildSpec,
-    MediaLink,
-    RestrictionField,
-    RestrictionTypeLiteral,
-    UnresolvedTags,
-)
+from squid.core.builds.domain import BuildSpec, MediaLink, RestrictionField, RestrictionTypeLiteral, UnresolvedTags
 from squid.core.builds.domain.credits import (
     Credit,
     CreditAttribution,
@@ -30,7 +23,7 @@ from squid.core.builds.domain.credits import (
     read_creditee,
 )
 from squid.core.builds.domain.measurements import EntranceSpec
-from squid.core.builds.domain.models import MediaTypeLiteral
+from squid.core.builds.domain.models import BuildKind, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import CategorySpec, DoorSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
@@ -227,16 +220,16 @@ class InferredBuild(BaseModel):
     )
 
     @property
-    def category(self) -> BuildCategory | None:
+    def category(self) -> BuildKind | None:
         match self.build_category:
             case "Piston Door":
-                return BuildCategory.DOOR
+                return BuildKind.DOOR
             case "Entrance":
-                return BuildCategory.ENTRANCE
+                return BuildKind.ENTRANCE
             case "Piston Extender":
-                return BuildCategory.EXTENDER
+                return BuildKind.EXTENDER
             case "Utility":
-                return BuildCategory.UTILITY
+                return BuildKind.UTILITY
             case None:
                 return None
 
@@ -247,7 +240,7 @@ class InferredBuild(BaseModel):
         the door expansion against.
         """
         match self.category:
-            case BuildCategory.DOOR:
+            case BuildKind.DOOR:
                 orientation = self.door_orientation or "Normal"
                 return self._with_opening(
                     DoorSpec(
@@ -255,9 +248,9 @@ class InferredBuild(BaseModel):
                         parameterization=self.door_expansion.to_domain(sources) if self.door_expansion else None,
                     )
                 )
-            case BuildCategory.ENTRANCE:
+            case BuildKind.ENTRANCE:
                 return self._with_opening(EntranceSpec())
-            case BuildCategory.EXTENDER:
+            case BuildKind.EXTENDER:
                 return ExtenderSpec(
                     orientation=self.extender_orientation,
                     extension_length=self.extension_length,

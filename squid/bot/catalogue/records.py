@@ -14,10 +14,11 @@ from squid.bot.lookup import pick
 from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
+from squid.core.builds.domain.models import BuildKind
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
 from squid.core.records.application import RecordMissingFacts, RecordNameDiagnostic
-from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
+from squid.core.records.domain.models import RECORD_KINDS
 from squid.core.suggestions.domain import Suggestion
 from squid.core.versions.domain import Edition
 from squid.core.vocabulary import BUILD_KINDS, RECORD_FACTS
@@ -324,7 +325,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
     async def _rebuild[ContextT](self, event: ui.SubmitEvent[ContextT]) -> None:
         form = _RebuildForm.from_submission(event)
         kind = form.kind
-        kinds = (kind,) if kind is not None else tuple(BuildKind)
+        kinds = (kind,) if kind is not None else RECORD_KINDS
         await self.client.current_application().record_administration.rebuild(kinds=kinds)
         self.gaps.invalidate()
         self.titles.invalidate()
@@ -392,5 +393,9 @@ class _RebuildForm(ui.forms.Form[AppRequest]):
     kind = ui.forms.ChoiceField[BuildKind, Literal[False]](
         label=tr(t"bot-submission-records-build-kind = Build kind"),
         required=False,
-        options=tuple(ui.forms.ChoiceOption(kind.value, label, kind) for kind, label in BUILD_KINDS.items()),
+        options=tuple(
+            ui.forms.ChoiceOption(kind.value, label, kind)
+            for kind, label in BUILD_KINDS.items()
+            if kind in RECORD_KINDS
+        ),
     )

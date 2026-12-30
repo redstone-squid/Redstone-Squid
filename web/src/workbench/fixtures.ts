@@ -75,7 +75,7 @@ function build(
     catalogue_name: fixtureName(title),
     given_name: null,
     status: "approved",
-    category: "Door",
+    category: "door",
     dimensions: { width: 9, height: 7, depth: 4 },
     creators: [],
     tags: [],
@@ -108,7 +108,7 @@ export function buildFixtures(): PublicBuildSummary[] {
       preview: image("/fixtures/iris-door.svg"),
     }),
     build(3, m.storySlimExtender(), {
-      category: "Extender",
+      category: "extender",
       creators: creators("CircuitSage"),
       dimensions: { width: 3, height: 5, depth: 8 },
       opening_time: null,
@@ -166,7 +166,7 @@ export function buildScenarios() {
       preview: image("https://media.fixture.invalid/broken.png"),
     },
     unknownMeasurements: build(5, m.storySlimExtender(), {
-      category: "Extender",
+      category: "extender",
       creators: creators("CircuitSage"),
       dimensions: { width: null, height: 5, depth: null },
       opening_time: null,
@@ -611,7 +611,7 @@ export function holderChanges(): RecordHolderChange[] {
 /** A door record at one opening, held by an expandable door, and one nobody holds. */
 export function openingRecords(): OpeningRecord[] {
   const base: OpeningRecord = {
-    category: { category: "Door", edition: "Java", opening: "5x3x1", door_orientation: "Door" },
+    category: { category: "door", edition: "Java", opening: "5x3x1", door_orientation: "Door" },
     criterion: "smallest",
     catalogue_name: fixtureName(m.storySmallestFlushDoor()),
     record_id: null,
@@ -890,7 +890,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       ],
       unofficial_tags: [m.storyUnofficialTag()],
       details: {
-        category: "Door",
+        category: "door",
         form: { kind: "fixed" },
         door_dimensions: { width: 5, height: 5, depth: 1 },
         orientation: m.storyOrientationFlush(),
@@ -934,7 +934,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       status: "pending",
       preview: image("/fixtures/slim-extender.svg"),
       details: {
-        category: "Extender",
+        category: "extender",
         orientation: null,
         patterns: [],
         extension_length: 3,

@@ -15,6 +15,7 @@ from squid.core.builds.application.services import BuildService
 from squid.core.builds.domain import BuildStatus, UnresolvedTags
 from squid.core.builds.domain.credits import Credit, CreditedName, NoOne
 from squid.core.builds.domain.edit_policy import BuildEditDecision
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildNotFoundError, BuildRevisionMismatchError
 from squid.core.builds.form import SubmissionOrigin
 from squid.core.builds.form.manifest import LOCATION_FIELDS
@@ -41,7 +42,6 @@ from squid.core.submissions.application.forms import SubmissionFormService
 from squid.core.submissions.application.prefill import prefill_submission
 from squid.core.submissions.domain import DraftRevisionConflictError, DraftStatus
 from squid.core.submissions.domain.build_edit import DraftEditResult, DraftEditSource, DraftFileEdit, EditFileSelection
-from squid.core.submissions.domain.finalization import SubmissionCategory
 from squid.core.submissions.errors import DraftCategoryFixedError, DraftStateConflictError
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -180,7 +180,7 @@ class BuildDraftEditor:
     ) -> StoredDraft:
         """Start an edit, a linked variation, or an independent draft split from a published revision."""
         build = await self._load_editable(build_id)
-        if build.category.value.lower() != category:
+        if build.category.value != category:
             message = "Draft category must match the source build."
             raise ValidationError(message)
         if iteration_note is None and split_revision is None:
@@ -272,7 +272,7 @@ class BuildDraftEditor:
         """Return `state` in an edit draft's category, edited by its answers."""
         source = draft.edit_source
         assert source is not None
-        state = state.recategorized(SubmissionCategory(draft.snapshot.category).build_category)
+        state = state.recategorized(BuildKind(draft.snapshot.category))
         answers = draft.snapshot.answers
         # Editing an unofficial name also rebuilds the corresponding list of approved names.
         options = {
@@ -331,7 +331,7 @@ class BuildDraftEditor:
             submission_id = await self._submission_of(uow, build)
         return await self.drafts.compose(
             owner_account_id=self._actor.require_account_id(),
-            category=build.category.value.lower(),
+            category=build.category.value,
             origin=SubmissionOrigin.WEB,
             client_capabilities=capabilities,
             locale=locale,
@@ -381,7 +381,7 @@ class BuildDraftEditor:
         already has the category.
         """
         actor = self._actor
-        build_category = SubmissionCategory(category).build_category
+        build_category = BuildKind(category)
         async with self.factory() as uow:
             current = await uow.submission_drafts.lock_edit(draft_id)
             await self.drafts.get_accessible_in(uow, draft_id, actor)
@@ -425,8 +425,8 @@ class BuildDraftEditor:
         self, uow: BuildDraftUnitOfWork, build: Build, source: DraftEditSource, category: str
     ) -> DraftEditSource:
         """Read the saved build again as answers to the form of `category`."""
-        own = build.category.value.lower()
-        moved = build if category == own else build.recategorized(SubmissionCategory(category).build_category)
+        own = build.category.value
+        moved = build if category == own else build.recategorized(BuildKind(category))
         return DraftEditSource(
             build.id,
             build.revision,
@@ -476,7 +476,7 @@ class BuildDraftEditor:
             file_edit = await uow.submission_drafts.file_edit(
                 draft_id, build.id, files or EditFileSelection(), author_account_id=actor.linked_account_id
             )
-            moves = current.snapshot.category != build.category.value.lower()
+            moves = current.snapshot.category != build.category.value
             if answers == source.answers and not moves and file_edit is None:
                 result = DraftEditResult(
                     build_id=build.id,

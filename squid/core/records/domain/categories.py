@@ -8,17 +8,16 @@ from typing import Self, cast
 from squid.core.builds.domain import (
     EXTENDER_DIRECTIONS,
     STORED_DOOR_ORIENTATIONS,
-    BuildCategory,
     BuildListFilters,
     DoorOpeningFilter,
     DoorOrientation,
     ExtenderDirectionLiteral,
     StoredDoorOrientation,
 )
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import SetMatchMode
-from squid.core.records.domain.models import BuildKind
 from squid.core.versions.domain import Edition
 
 
@@ -83,7 +82,7 @@ class CategorySearch:
     narrows to a release record's.
     """
 
-    category: BuildCategory
+    category: BuildKind
     edition: Edition
     opening: str | None = None
     door_orientation: DoorOrientation | None = None
@@ -167,7 +166,7 @@ class CategoryIdentity:
         if self.restriction_values or not shape.pattern_ids or any(tag_id not in slugs for tag_id in tag_ids):
             return None
         search = CategorySearch(
-            BuildCategory.EXTENDER,
+            BuildKind.EXTENDER,
             self.edition,
             pattern_slug=tuple(slugs[tag_id] for tag_id in shape.pattern_ids),
             restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids if tag_id != trapdoor_id),
@@ -180,11 +179,11 @@ class CategoryIdentity:
             )
             # The depth keeps 3x3 apart from 3x3x2, which is another category.
             opening = "x".join(map(str, shape.opening))
-            return replace(search, category=BuildCategory.DOOR, opening=opening, door_orientation=door_type)
+            return replace(search, category=BuildKind.DOOR, opening=opening, door_orientation=door_type)
         if isinstance(shape, PatternShape):
             if shape.opening:
-                return replace(search, category=BuildCategory.ENTRANCE, opening="x".join(map(str, shape.opening)))
-            return replace(search, category=BuildCategory.UTILITY)
+                return replace(search, category=BuildKind.ENTRANCE, opening="x".join(map(str, shape.opening)))
+            return replace(search, category=BuildKind.UTILITY)
         if shape.pattern_names or shape.length is None or shape.orientation not in EXTENDER_DIRECTIONS:
             return None
         direction = cast(ExtenderDirectionLiteral, shape.orientation)

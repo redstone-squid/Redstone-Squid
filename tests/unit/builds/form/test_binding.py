@@ -1,7 +1,8 @@
 """Build form answers read from a spec and back."""
 
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec, ExtenderSpec, MediaLink
+from squid.core.builds.domain import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.credits import name_credits
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form import build_edit_manifest
@@ -10,7 +11,7 @@ from squid.core.builds.form.binding import answers_from_spec, spec_from_answers
 
 def _door() -> BuildSpec:
     return BuildSpec(
-        category=BuildCategory.DOOR,
+        category=BuildKind.DOOR,
         display_name="Vault",
         timing_convention=TimingConvention.MID,
         dimensions=(9, 8, None),
@@ -31,7 +32,7 @@ def _door() -> BuildSpec:
 
 def test_door_and_extender_round_trip_through_answers() -> None:
     extender = BuildSpec(
-        category=BuildCategory.EXTENDER,
+        category=BuildKind.EXTENDER,
         compatibility=BuildCompatibility((EditionClaims("Bedrock"),)),
         details=ExtenderSpec(
             orientation="Upward", extension_length=3, retraction_time=6, extension_reset_time=2, retraction_reset_time=4
@@ -58,8 +59,8 @@ def test_a_malformed_link_drops_only_itself() -> None:
 
 def test_incomplete_answers_become_unknown_values() -> None:
     spec = spec_from_answers(
-        BuildCategory.DOOR, {"display_name": "  ", "opening_width": True, "movement_orientation": "sideways"}
+        BuildKind.DOOR, {"display_name": "  ", "opening_width": True, "movement_orientation": "sideways"}
     )
     assert spec.display_name is None
     assert spec.details == DoorSpec()
-    assert spec_from_answers(BuildCategory.EXTENDER, {"movement_orientation": "sideways"}).details == ExtenderSpec()
+    assert spec_from_answers(BuildKind.EXTENDER, {"movement_orientation": "sideways"}).details == ExtenderSpec()

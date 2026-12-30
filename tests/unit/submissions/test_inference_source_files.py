@@ -7,7 +7,8 @@ from pydantic import TypeAdapter
 from whenever import Instant
 
 from squid.core.builds.application.inference import InferredSpec
-from squid.core.builds.domain import BuildCategory, BuildSpec
+from squid.core.builds.domain import BuildSpec
+from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import JSONValue
 from squid.core.messages.domain import MessageSnapshot
 from squid.core.submissions.domain.source_files import SubmissionSourceFile
@@ -42,7 +43,7 @@ def test_source_message_ownership_survives_retained_input_roundtrip() -> None:
 @pytest.mark.parametrize("origin", [None, 10, 20, 30])
 def test_candidate_files_follow_primary_message_ownership(origin: int | None) -> None:
     source = SubmissionSourceFile(uuid4(), "image.png", "image/png", "https://example.com/image.png", 4, origin)
-    door = BuildSpec().with_category(BuildCategory.DOOR)
+    door = BuildSpec().with_category(BuildKind.DOOR)
     inferred = (InferredSpec(door, (MessageSnapshot(10),)), InferredSpec(door, (MessageSnapshot(20),)))
     encoded = TypeAdapter(SubmissionSourceFile).dump_python(source, mode="json")
     if origin is None:
@@ -71,7 +72,7 @@ def test_candidate_files_follow_primary_message_ownership(origin: int | None) ->
 def test_two_builds_from_one_message_keep_its_files_shared() -> None:
     source = SubmissionSourceFile(uuid4(), "image.png", "image/png", "https://example.com/image.png", 4, 10)
     stored = TypeAdapter(InferredSpec).dump_python(
-        InferredSpec(BuildSpec().with_category(BuildCategory.DOOR), (MessageSnapshot(10),)), mode="json"
+        InferredSpec(BuildSpec().with_category(BuildKind.DOOR), (MessageSnapshot(10),)), mode="json"
     )
     row = SubmissionInferenceRun(
         id=uuid4(),

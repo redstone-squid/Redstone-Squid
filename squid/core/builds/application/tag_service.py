@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.core.builds.application.tags import TagResolution
 from squid.core.builds.domain import RestrictionTypeLiteral, normalize_tag_name
+from squid.core.builds.domain.models import BuildKind
 from squid.core.concurrency import run_all
 from squid.core.tags.models import TagDefinition
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
@@ -97,7 +98,7 @@ class BuildTagService:
 
     async def validate_door_types(self, door_types: list[str]) -> tuple[list[str], list[str]]:
         """Split door pattern names into recognized display names and unrecognized input."""
-        resolution = await self.resolve_tags(build_kind="Door", restrictions=(), patterns=door_types)
+        resolution = await self.resolve_tags(build_kind=BuildKind.DOOR, restrictions=(), patterns=door_types)
         return _validated_names(
             door_types, [item.definition for item in resolution.assignments], resolution.unknown_patterns
         )

@@ -11,9 +11,9 @@ from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.models import Door
-from squid.core.records.domain import BuildKind
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER

@@ -874,7 +874,7 @@ def _sections_for(
 
 def _tag_applies(key: str, category: str) -> bool:
     tag = OFFICIAL_TAGS.get(key)
-    return tag is None or category in (kind.lower() for kind in tag.applies_to)
+    return tag is None or category in tag.applies_to
 
 
 def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:

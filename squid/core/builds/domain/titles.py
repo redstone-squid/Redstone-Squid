@@ -101,7 +101,7 @@ def format_build_category(build: Build) -> FormattedTitle:
             )
         case Utility() | Entrance() | OtherBuild():
             return formatter.format_generic(
-                None if patterns and isinstance(build, Entrance | Utility) else build.category.value,
+                None if patterns and isinstance(build, Entrance | Utility) else build.category.value.capitalize(),
                 size=_opening_size(build.door_dimensions)
                 if isinstance(build, Entrance) and (build.door_width or build.door_height)
                 else None,

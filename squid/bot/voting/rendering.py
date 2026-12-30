@@ -31,10 +31,12 @@ from squid.bot.voting.poll_display import (
 from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import Build
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
+from squid.core.vocabulary import BUILD_KINDS
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     VoteMessage,
@@ -192,6 +194,8 @@ def _edit_value(field: str, value: object) -> Text:
         return Text(format_dimensions(tuple(side if isinstance(side, int) else None for side in value)))
     if field == "parameterization":
         return expansion_summary(ExpansionFormulas.model_validate(value))
+    if field == "category" and isinstance(value, str):
+        return BUILD_KINDS[BuildKind(value)]
     if field == "tile":
         return tile_summary(_TILE.validate_python(value))
     if field == "reported_volume" and isinstance(value, int):

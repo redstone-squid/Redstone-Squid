@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordFact
+from squid.core.records.domain import MissingFact, RecordCriterion, RecordFact
 from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecomputeTarget
 

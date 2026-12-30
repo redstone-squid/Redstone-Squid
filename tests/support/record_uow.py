@@ -3,6 +3,7 @@
 from collections.abc import Collection, Mapping, Sequence
 
 from squid.core.builds.domain.expansion import ExpansionFormulas
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.openings import Opening
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
@@ -11,7 +12,7 @@ from squid.core.records.application.computation.snapshots import PriorPublicatio
 from squid.core.records.application.inspection import RecomputeItem
 from squid.core.records.application.ports import RecomputeLease, RecordDiagnosticsRepository, RecordQueryRepository
 from squid.core.records.application.read_models import RecordReleaseAlias
-from squid.core.records.domain import BuildKind, FormattedTitle, RecordCriterion
+from squid.core.records.domain import FormattedTitle, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.models import RecomputeTarget
 from tests.support.unit_of_work import PublishingFakeUnitOfWork

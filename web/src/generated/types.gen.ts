@@ -284,17 +284,10 @@ export type BrowserSession = {
 };
 
 /**
- * BuildCategory
- *
- * The categories of the builds.
- */
-export type BuildCategory = 'Door' | 'Extender' | 'Utility' | 'Entrance' | 'Other';
-
-/**
  * BuildCategoryChange
  */
 export type BuildCategoryChange = {
-    category: BuildCategory;
+    category: BuildKind;
     door?: DoorChanges | null;
     extender?: ExtenderChanges | null;
 };
@@ -353,7 +346,7 @@ export type BuildDetail = {
     catalogue_name: CatalogueName;
     given_name: string | null;
     status: PublicBuildStatus;
-    category: BuildCategory;
+    category: BuildKind;
     dimensions: PublicBuildDimensions;
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
@@ -426,7 +419,7 @@ export type BuildEditReview = {
     catalogue_name: CatalogueName;
     given_name: string | null;
     status: PublicBuildStatus;
-    category: BuildCategory;
+    category: BuildKind;
     dimensions: PublicBuildDimensions;
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
@@ -495,9 +488,9 @@ export type BuildIndexingRequest = {
 /**
  * BuildKind
  *
- * A kind of redstone build recognized by the rules.
+ * What a build is. The rules define records for every kind but `OTHER`.
  */
-export type BuildKind = 'door' | 'entrance' | 'extender' | 'utility';
+export type BuildKind = 'door' | 'entrance' | 'extender' | 'utility' | 'other';
 
 /**
  * BuildLastEdit
@@ -591,7 +584,7 @@ export type BuildSize = {
  * BuildSpec
  */
 export type BuildSpec = {
-    category?: BuildCategory | null;
+    category?: BuildKind | null;
     display_name?: string | null;
     description?: string | null;
     dimensions?: [
@@ -818,7 +811,7 @@ export type CategoryFormResponse = {
  * CategorySearch
  */
 export type CategorySearch = {
-    category: BuildCategory;
+    category: BuildKind;
     edition: 'Java' | 'Bedrock';
     opening?: string | null;
     door_orientation?: 'Door' | 'Skydoor' | 'Trapdoor' | null;
@@ -1635,7 +1628,7 @@ export type DoorDetails = {
     visible_closing_time_approximate?: boolean;
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
-    category?: 'Door';
+    category?: 'door';
     form: FixedForm | ExpandableForm | TileableForm;
     orientation: 'Door' | 'Skydoor';
     patterns: Array<string>;
@@ -2219,7 +2212,7 @@ export type EntranceDetails = {
     visible_closing_time_approximate?: boolean;
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
-    category?: 'Entrance';
+    category?: 'entrance';
 };
 
 /**
@@ -2478,7 +2471,7 @@ export type ExtenderChanges = {
  * ExtenderDetails
  */
 export type ExtenderDetails = {
-    category?: 'Extender';
+    category?: 'extender';
     orientation: string | null;
     patterns: Array<string>;
     extension_length: number | null;
@@ -2723,7 +2716,7 @@ export type FrontierPoint = {
  * GeneralDetails
  */
 export type GeneralDetails = {
-    category: 'Utility' | 'Other';
+    category: 'utility' | 'other';
 };
 
 /**
@@ -2778,7 +2771,7 @@ export type GrantRequest = {
 export type GroupedReport = {
     id: number;
     kind: ReportKind;
-    category: BuildCategory | null;
+    category: BuildKind | null;
     note: string | null;
     created_at: string;
     reporter: string | null;
@@ -4375,7 +4368,7 @@ export type PublicBuildSummary = {
     catalogue_name: CatalogueName;
     given_name: string | null;
     status: PublicBuildStatus;
-    category: BuildCategory;
+    category: BuildKind;
     dimensions: PublicBuildDimensions;
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
@@ -5174,7 +5167,7 @@ export type Replacement = {
 export type Report = {
     id: number;
     kind: ReportKind;
-    category: BuildCategory | null;
+    category: BuildKind | null;
     note: string | null;
     created_at: string;
 };
@@ -5196,7 +5189,7 @@ export type ReportInput = {
     build_id: number;
     kind: ReportKind;
     note?: string | null;
-    category?: BuildCategory | null;
+    category?: BuildKind | null;
     human_proof?: string | null;
 };
 
@@ -6418,7 +6411,7 @@ export type TagDetail = {
     kind: TagSemanticKind;
     value_type: TagValueType;
     group: PatternGroup | null;
-    applies_to: Array<BuildCategory>;
+    applies_to: Array<BuildKind>;
     restriction_type: string | null;
     record_operator: RecordOperator | null;
     canonical_unit: string | null;
@@ -6549,7 +6542,7 @@ export type TagSummary = {
     kind: TagSemanticKind;
     value_type: TagValueType;
     group: PatternGroup | null;
-    applies_to: Array<BuildCategory>;
+    applies_to: Array<BuildKind>;
     restriction_type: string | null;
     record_operator: RecordOperator | null;
     canonical_unit: string | null;
@@ -9720,7 +9713,7 @@ export type BuildsExportData = {
         /**
          * Build category, for example Door. Repeat category to match any selected value.
          */
-        category?: Array<BuildCategory> | null;
+        category?: Array<BuildKind> | null;
         /**
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
@@ -10519,7 +10512,7 @@ export type BuildsOpeningsData = {
         /**
          * Build category, for example Door. Repeat category to match any selected value.
          */
-        category?: Array<BuildCategory> | null;
+        category?: Array<BuildKind> | null;
         /**
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
@@ -10722,7 +10715,7 @@ export type BuildsCreatorsData = {
         /**
          * Build category, for example Door. Repeat category to match any selected value.
          */
-        category?: Array<BuildCategory> | null;
+        category?: Array<BuildKind> | null;
         /**
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
@@ -10928,7 +10921,7 @@ export type BuildsChoicesData = {
         /**
          * Build category, for example Door. Repeat category to match any selected value.
          */
-        category?: Array<BuildCategory> | null;
+        category?: Array<BuildKind> | null;
         /**
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */
@@ -11178,7 +11171,7 @@ export type BuildsListData = {
         /**
          * Build category, for example Door. Repeat category to match any selected value.
          */
-        category?: Array<BuildCategory> | null;
+        category?: Array<BuildKind> | null;
         /**
          * Compatible release ID from /v1/versions. Repeat version_id and use version_match to select any or all.
          */

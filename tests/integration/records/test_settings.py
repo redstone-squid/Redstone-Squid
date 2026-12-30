@@ -11,14 +11,15 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.errors import ConflictError, NotFoundError
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.read_models import RecordEditionReleases, RecordListFilters, RecordReleaseAlias
-from squid.core.records.domain import BuildKind, RecordCriterion
+from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.models import RECORD_KINDS, RecordRelease
 from squid.core.records.models import RecordRecomputeQueueItem, RecordVersionAlias
 from squid.core.search.application import SearchQueryParser
 from squid.core.search.infrastructure.compiler import compile_query
@@ -54,12 +55,12 @@ async def test_pin_invalidates_every_kind_and_is_not_changed_by_fixed_publicatio
         assert alias is not None
         assert alias.version_id == current_id
         kinds = set((await session.scalars(select(RecordRecomputeQueueItem.build_kind))).all())
-        assert kinds == set(BuildKind)
+        assert kinds == set(RECORD_KINDS)
 
     async with factory() as uow:
-        leases.extend([await uow.record_queue.claim(limit=10) for _ in range(len(BuildKind) - 1)])
+        leases.extend([await uow.record_queue.claim(limit=10) for _ in range(len(RECORD_KINDS) - 1)])
         await uow.commit()
-    assert {lease.kind for lease in leases} == set(BuildKind)
+    assert {lease.kind for lease in leases} == set(RECORD_KINDS)
     async with factory() as uow:
         await uow.record_settings.refresh_current_version()
         category = CategoryIdentity(DoorShape("2x2", "Door"))

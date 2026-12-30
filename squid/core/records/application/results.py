@@ -6,10 +6,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Self
 
+from squid.core.builds.domain.models import BuildKind
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric, holder_metrics
-from squid.core.records.domain import BuildKind, MissingFact, Ranking, RecordCriterion, RecordFact
+from squid.core.records.domain import MissingFact, Ranking, RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import Frontier, FrontierPoint
 from squid.core.records.domain.models import RecordRelease

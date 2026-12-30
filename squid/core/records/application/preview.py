@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal, Protocol, Self
 from uuid import UUID
 
 from squid.core.builds.application.queries import BuildQueries, PublicBuildSummary
-from squid.core.builds.domain.models import PublicBuildStatus
+from squid.core.builds.domain.models import BuildKind, PublicBuildStatus
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import JSONValue
 from squid.core.records.application.candidates import CandidateBuild
@@ -16,7 +16,7 @@ from squid.core.records.application.computation.results import ComputedRecordRes
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
-from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact
+from squid.core.records.domain import RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.records.domain.models import RecordRelease
