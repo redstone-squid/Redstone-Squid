@@ -50,7 +50,7 @@ impl Locale {
                 "Enter Java or Bedrock. For both, separate editions with ;. Optional releases: Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
             }
             (Self::ZhCn, MessageKey::FormCompatibility) => {
-                "输入 Java 或 Bedrock，两个版本用 ; 分隔。可指定发布版本，例如 Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
+                "输入 Java 或 Bedrock；两者都支持时用 ; 分隔。可指定版本，例如 Java 1.20.4, 1.21.0..1.21.2, !1.21.1; Bedrock 1.20.0+"
             }
             (Self::En, MessageKey::VersionLine) => {
                 "squid {version} ({target}; submission protocol {minimum}..={maximum})"
@@ -81,7 +81,7 @@ impl Locale {
             (Self::En, MessageKey::ProfileRemovalCancelled) => "kept profile {name}",
             (Self::ZhCn, MessageKey::ProfileRemovalCancelled) => "已保留配置 {name}",
             (Self::En, MessageKey::ProfileListEmpty) => "no profiles configured",
-            (Self::ZhCn, MessageKey::ProfileListEmpty) => "尚未配置任何配置文件",
+            (Self::ZhCn, MessageKey::ProfileListEmpty) => "尚未添加任何配置",
             (Self::En, MessageKey::ProfileDetails) => {
                 "{active}{name}\n  origin: {origin}\n  locale: {locale}\n  editor: {editor}\n  update checks: {update_checks}\n  custom CA: {ca_certificate}"
             }
@@ -131,7 +131,7 @@ impl Locale {
             (Self::En, MessageKey::ProfileNotFound) => "profile {name} was not found",
             (Self::ZhCn, MessageKey::ProfileNotFound) => "找不到配置 {name}",
             (Self::En, MessageKey::NoActiveProfile) => "no active profile is configured",
-            (Self::ZhCn, MessageKey::NoActiveProfile) => "尚未选择活动配置",
+            (Self::ZhCn, MessageKey::NoActiveProfile) => "尚未选择当前配置",
             (Self::En, MessageKey::SuggestedProfileAdd) => {
                 "run squid profile add <name> --origin <url> --trust, then retry"
             }
@@ -194,7 +194,7 @@ impl Locale {
                 "HTTPS is required outside literal loopback development origins"
             }
             (Self::ZhCn, MessageKey::OriginHttpsRequired) => {
-                "除字面量回环开发地址外，API 来源必须使用 HTTPS"
+                "必须使用 HTTPS；仅本机回环 IP 的开发地址除外"
             }
             (Self::En, MessageKey::AuthApprovalInstructions) => {
                 "approve this CLI device in your browser:\n  {url}\n  user code: {code}\n  public-key fingerprint: {fingerprint}\nwaiting for approval…"
@@ -235,7 +235,7 @@ impl Locale {
             (Self::En, MessageKey::AuthWaitTimedOut) => {
                 "browser approval did not complete before the local wait timeout"
             }
-            (Self::ZhCn, MessageKey::AuthWaitTimedOut) => "浏览器批准未在本地等待期限内完成",
+            (Self::ZhCn, MessageKey::AuthWaitTimedOut) => "等待已超时，尚未在浏览器中完成批准",
             (Self::En, MessageKey::AuthStateFailed) => {
                 "CLI authorization state could not be read or written"
             }
@@ -272,10 +272,10 @@ impl Locale {
                 "warning: several reports share this reference; showing the newest"
             }
             (Self::ZhCn, MessageKey::ErrorReferenceAmbiguous) => {
-                "警告：多个报告共用此引用；显示最新的一个"
+                "警告：有多份报告使用此参考编号，当前显示最新的一份"
             }
             (Self::En, MessageKey::InvalidErrorReference) => "the error reference is not usable",
-            (Self::ZhCn, MessageKey::InvalidErrorReference) => "错误引用不可用",
+            (Self::ZhCn, MessageKey::InvalidErrorReference) => "错误参考编号无效",
             (Self::En, MessageKey::DraftCreated) => "created draft {draft_id} for {category}",
             (Self::ZhCn, MessageKey::DraftCreated) => "已为 {category} 创建草稿 {draft_id}",
             (Self::En, MessageKey::DraftChanged) => {
@@ -332,7 +332,7 @@ impl Locale {
                 "continue this synchronized draft on the Redstone Squid website"
             }
             (Self::ZhCn, MessageKey::SuggestedContinueOnWeb) => {
-                "请在 Redstone Squid 网站上继续编辑此同步草稿"
+                "请在红石鱿鱼网站上继续编辑此同步草稿"
             }
             (Self::En, MessageKey::FormInteractionRequired) => {
                 "interactive form editing requires a terminal"
@@ -350,7 +350,7 @@ impl Locale {
                 "finalization is still running after the local wait timeout"
             }
             (Self::ZhCn, MessageKey::FinalizationWaitTimedOut) => {
-                "本地等待超时后，最终处理仍在运行"
+                "本地等待已超时，但最终处理仍在进行"
             }
             (Self::En, MessageKey::SuggestedCheckStatus) => {
                 "run squid draft status with this draft ID"
@@ -397,7 +397,7 @@ impl Locale {
             (Self::En, MessageKey::MediaWaitTimedOut) => {
                 "media processing is still running after the local wait timeout"
             }
-            (Self::ZhCn, MessageKey::MediaWaitTimedOut) => "本地等待超时后，媒体处理仍在运行",
+            (Self::ZhCn, MessageKey::MediaWaitTimedOut) => "本地等待已超时，但媒体处理仍在进行",
             (Self::En, MessageKey::SuggestedCheckMediaStatus) => {
                 "run squid media status with this draft and upload ID"
             }
