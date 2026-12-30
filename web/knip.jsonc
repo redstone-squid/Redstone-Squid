@@ -12,6 +12,7 @@
     "src/layouts/browser-telemetry.ts",
     "src/layouts/remember-time-zone.ts",
     "src/ui/overlays/dropdown-position.ts",
+    "src/ui/overlays/tooltip.ts",
     "src/layouts/appearance-switch.ts",
     "src/layouts/navigation.ts",
     "src/features/notifications/bell.ts",

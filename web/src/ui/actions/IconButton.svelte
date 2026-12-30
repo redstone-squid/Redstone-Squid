@@ -7,8 +7,8 @@
 
   /**
    * A `Button` that shows only an icon, named by `label`. `quiet` has no border and is round;
-   * the others are square, to match the fields and buttons beside them. Add a `Tooltip` when
-   * the icon alone could be misread.
+   * the others are square, to match the fields and buttons beside them. Hovering or focusing it
+   * shows `label` as a tooltip.
    *
    * `iconClass` styles the icon, such as filling it. `badge` is a short count on the top end
    * corner, such as unread notifications; it is hidden from assistive technology, so say it in
@@ -40,6 +40,7 @@
     className,
   )}
   iconSize={iconSizes[size]}
+  data-tooltip={rest.label}
   {...rest}
   >{#if badge !== undefined}<span
       data-badge

@@ -12,7 +12,6 @@
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash from "@lucide/svelte/icons/trash-2";
   import Button from "@/ui/actions/Button.svelte";
-  import IconButton from "@/ui/actions/IconButton.svelte";
   import CheckField from "@/ui/forms/CheckField.svelte";
   import TextField from "@/ui/forms/TextField.svelte";
   import Dialog from "@/ui/overlays/Dialog.svelte";
@@ -23,7 +22,6 @@
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import Sheet from "@/ui/overlays/Sheet.svelte";
-  import Tooltip from "@/ui/overlays/Tooltip.svelte";
   import DraftDialog from "@/workbench/DraftDialog.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -378,24 +376,4 @@
       {m.storyAModeratorChecksTheEvidenceBeforeTheRecord()}
     </p>
   </Variant>
-</Story>
-
-<Story name="Tooltip" source="overlays/Tooltip" description={m.storyTooltipDescription()}>
-  <div class="flex flex-wrap gap-3">
-    <Tooltip content={m.storyEdit()}>
-      {#snippet children(props)}<IconButton
-          {...props}
-          icon={Pencil}
-          label={m.storyEdit()}
-        />{/snippet}
-    </Tooltip>
-    <Tooltip content={m.storyDelete()} placement="bottom">
-      {#snippet children(props)}<IconButton
-          {...props}
-          variant="danger"
-          icon={Trash}
-          label={m.storyDelete()}
-        />{/snippet}
-    </Tooltip>
-  </div>
 </Story>

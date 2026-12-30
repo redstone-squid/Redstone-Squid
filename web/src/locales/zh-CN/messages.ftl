@@ -975,7 +975,6 @@ story-creator-help = 设计这个作品的人，即使提交者另有其人。
 story-about-creator = 关于作者
 story-door-size-help = 宽和高按门洞计算，不含周围的框架。
 story-about-door-size = 关于门的尺寸
-story-tooltip-description = 为仅含图标的按钮显示名称。
 story-edit = 编辑
 story-delete = 删除
 story-show-changelog = 显示更改日志

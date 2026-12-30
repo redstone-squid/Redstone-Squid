@@ -1000,7 +1000,6 @@ story-creator-help = Whoever designed the build, even if someone else submitted 
 story-about-creator = About creator
 story-door-size-help = Width and height count the opening, not the frame around it.
 story-about-door-size = About door size
-story-tooltip-description = Names an icon-only button.
 story-edit = Edit
 story-delete = Delete
 story-show-changelog = Show changelog

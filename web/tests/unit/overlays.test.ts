@@ -11,7 +11,6 @@ import Menu from "@/ui/overlays/Menu.svelte";
 import Picker from "@/ui/overlays/Picker.svelte";
 import Popover from "@/ui/overlays/Popover.svelte";
 import DialogHarness from "./fixtures/DialogHarness.svelte";
-import TooltipHarness from "./fixtures/TooltipHarness.svelte";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -198,22 +197,6 @@ describe("Popover", () => {
     expect(trigger).toHaveAttribute("popovertarget", panel.id);
     expect(panel).toHaveAttribute("popover", "auto");
     expect(panel).toHaveTextContent("Checked first.");
-  });
-});
-
-describe("Tooltip", () => {
-  it("shows its content when the trigger gets keyboard focus and hides on Escape", async () => {
-    const user = userEvent.setup();
-    render(TooltipHarness);
-    await user.tab();
-    const trigger = screen.getByRole("button", { name: "Edit build" });
-    expect(await screen.findByRole("tooltip", { hidden: true })).toHaveTextContent("Edit build");
-    // The tooltip repeats the name, so it must not be read again as a description.
-    expect(trigger).not.toHaveAttribute("aria-describedby");
-    await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(screen.queryByRole("tooltip", { hidden: true })).not.toBeInTheDocument(),
-    );
   });
 });
 

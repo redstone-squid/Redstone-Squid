@@ -17,7 +17,6 @@
   import Menu from "@/ui/overlays/Menu.svelte";
   import Popover from "@/ui/overlays/Popover.svelte";
   import Sheet from "@/ui/overlays/Sheet.svelte";
-  import Tooltip from "@/ui/overlays/Tooltip.svelte";
   import ResultsView from "@/ui/patterns/ResultsView.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -175,14 +174,7 @@
     <Popover trigger={{ label: m.storyMotionPopover() }}>{m.storyMotionChecksEvidence()}</Popover>
     <Menu trigger={{ label: m.navMenu() }} label={m.storyBuildActions()} items={menuItems} />
     <Menu trigger={{ label: m.navLanguage() }} label={m.navLanguage()} items={linkItems} nojs />
-    <Tooltip content={m.storyStatusHelp()}>
-      {#snippet children(props)}<IconButton
-          {...props}
-          variant="quiet"
-          icon={Info}
-          label={m.storyStatusHelp()}
-        />{/snippet}
-    </Tooltip>
+    <IconButton variant="quiet" icon={Info} label={m.storyStatusHelp()} />
   </div>
 </Story>
 

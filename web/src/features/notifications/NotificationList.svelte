@@ -16,7 +16,6 @@
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import { announce } from "@/ui/feedback/announcer";
   import { focusAfterRemoval } from "@/ui/lib/focus";
-  import Tooltip from "@/ui/overlays/Tooltip.svelte";
   import {
     notificationHref,
     notificationLook,
@@ -146,17 +145,14 @@
     <input type="hidden" name="intent" {value} />
     <input type="hidden" name="id" value={item.id} />
     <input type="hidden" name="return" value={returnTo} />
-    <Tooltip content={name}>
-      {#snippet children(props)}<IconButton
-          {...props}
-          type="submit"
-          variant="quiet"
-          size="xs"
-          {icon}
-          label={name}
-          pending={changes[item.id]?.pending === true}
-        />{/snippet}
-    </Tooltip>
+    <IconButton
+      type="submit"
+      variant="quiet"
+      size="xs"
+      {icon}
+      label={name}
+      pending={changes[item.id]?.pending === true}
+    />
   </form>
 {/snippet}
 

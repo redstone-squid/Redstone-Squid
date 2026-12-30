@@ -37,17 +37,26 @@ const budgets: EntryBudget[] = [
       "src/layouts/DocumentHead.astro?astro&type=script&index=2&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=3&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=4&lang.ts",
+      "src/layouts/DocumentHead.astro?astro&type=script&index=5&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=1&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=2&lang.ts",
       "src/layouts/NotificationBell.astro?astro&type=script&index=0&lang.ts",
     ],
     label: "Shared page scripts",
-    // Most of this is the header search, the link hover cards, and Vite's helper for
+    // Most of this is the header search, the link hover cards, tooltips, and Vite's helper for
     // loading the rest on demand: the key listener, the visitor's place in a listing, and
     // updating the page in place.
-    initialKiB: 8,
-    completeKiB: 15,
+    initialKiB: 10,
+    completeKiB: 17,
+    renderer: false,
+  },
+  {
+    // The site's tooltips, on workbench pages too.
+    entries: ["src/workbench/WorkbenchLayout.astro?astro&type=script&index=0&lang.ts"],
+    label: "Workbench page script",
+    initialKiB: 2,
+    completeKiB: 2,
     renderer: false,
   },
   // Each workbench page hydrates its group's stories as one island.
