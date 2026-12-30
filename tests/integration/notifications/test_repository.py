@@ -61,6 +61,10 @@ _TABLES = [
     Base.metadata.tables["notification_profiles"],
     # Record follows reference titles and name a scope.
     Base.metadata.tables["versions"],
+    # Storing a category looks up the trapdoor tag.
+    Base.metadata.tables["tag_units"],
+    Base.metadata.tables["tag_definitions"],
+    Base.metadata.tables["tag_slugs"],
     Base.metadata.tables["record_categories"],
     Base.metadata.tables["record_timeline_titles"],
     Base.metadata.tables["notification_subscriptions"],

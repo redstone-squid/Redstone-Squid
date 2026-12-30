@@ -245,7 +245,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
             RecordReleaseAlias("example-server", older_release),
         ),
         (newer_release, older_release),
-        ("all_time", "up_to_date", str(newer_id), "another-server", str(older_id), "example-server"),
+        ("all_time", "up_to_date", "42.1.0", "another-server", "42.0.0", "example-server"),
     )
     current = await smallest("up_to_date")
     assert current[1] == newer_id
@@ -267,8 +267,8 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
         async with sessions() as session:
             return set(await session.scalars(select(SearchDocument.source_key).where(compile_query(query))))
 
-    # Search indexes a title at each alias target.
-    assert await indexed_matches("example-server") == {f"record:{original[0]}@{older_id}"}
+    # The all-time holder is the same at this release, so one document covers both.
+    assert await indexed_matches("example-server") == {f"record:{original[0]}"}
 
     async with factory() as uow:
         await uow.record_settings.set_version_alias("Java", "example-server", newer_id)
