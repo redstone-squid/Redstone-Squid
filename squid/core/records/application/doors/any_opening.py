@@ -475,7 +475,7 @@ def _by_category(
     sources: Sequence[CandidateBuild],
 ) -> list[_Standing]:
     """Compare `sources` in each category the filters name that some door belongs to."""
-    patterns = {tags[slug].id for slug in filters.pattern_slugs}
+    patterns = frozenset(tags[slug].id for slug in filters.pattern_slugs)
     restrictions = tuple(tags[slug] for slug in filters.restriction_slugs)
     choices = [(tag,) for tag in restrictions] if filters.restriction_match is SetMatchMode.ANY else [restrictions]
     groups: dict[tuple[str, frozenset[int]], list[CandidateBuild]] = defaultdict(list)

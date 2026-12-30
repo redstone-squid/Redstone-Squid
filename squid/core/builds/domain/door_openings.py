@@ -84,8 +84,13 @@ class SupportedOpenings:
     """The smallest openings of the variants that aren't in `grids`."""
 
     @classmethod
-    @lru_cache(maxsize=2048)
     def of(cls, formulas: DoorParameterization) -> Self:
+        # Pydantic generates the hash of this frozen document at runtime.
+        return cls._search(formulas)  # pyright: ignore[reportArgumentType]
+
+    @classmethod
+    @lru_cache(maxsize=2048)
+    def _search(cls, formulas: DoorParameterization) -> Self:
         expansion = NormalizedExpansion.from_source(NormalizedExpansion.from_source(formulas).settled())
         parameters = expansion.source.parameters
         grids: list[OpeningGrid] = []

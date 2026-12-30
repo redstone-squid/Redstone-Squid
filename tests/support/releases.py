@@ -9,11 +9,13 @@ def declared(*names: str) -> dict[str, JSONValue]:
     """A stored declaration of releases such as "Java 1.21.0", each the newest when declared."""
     releases = [MinecraftVersion.parse(name) for name in names]
     claims = {
-        edition: tuple(
-            ReleaseClaim("exact", release.number, onward=True) for release in releases if release.edition == edition
+        edition: EditionClaims(
+            edition,
+            tuple(
+                ReleaseClaim("exact", release.number, onward=True) for release in releases if release.edition == edition
+            ),
         )
         for edition in EDITIONS
+        if any(release.edition == edition for release in releases)
     }
-    return BuildCompatibility(
-        tuple(EditionClaims(edition, selected) for edition, selected in claims.items() if selected)
-    ).to_json()
+    return BuildCompatibility(tuple(claims.values())).to_json()

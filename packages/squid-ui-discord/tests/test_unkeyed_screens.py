@@ -1,6 +1,7 @@
 """Only rows, and controls that accept old presses, need keys."""
 
 from functools import partial
+from typing import override
 
 import pytest
 
@@ -19,6 +20,7 @@ class Rows(ui.Component):
     async def remove(self, removed: int, event: ui.PressEvent) -> None:
         self.rows = tuple(row for row in self.rows if row != removed)
 
+    @override
     def render(self) -> ui.LayoutNode:
         rows = (
             ui.stack(
@@ -49,6 +51,7 @@ async def test_a_pager_keeps_its_page_when_content_appears_above_it_or_its_first
 class OldPresses(ui.Component):
     async def go(self, event: ui.PressEvent) -> None: ...
 
+    @override
     def render(self) -> ui.LayoutNode:
         return ui.action_row(ui.action("Go", self.go, mode=ui.NAVIGATION_MODE))
 

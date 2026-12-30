@@ -1,12 +1,13 @@
 """Who can open the record comparison from a review card."""
 
-from typing import override
+from typing import cast, override
 from unittest.mock import Mock
 
 import discord
 import pytest
 
 import squid_ui.ext.discord as sd
+from squid.bot.routes import AppRequest
 from squid.bot.submission.ui.impact import vote_impact
 from squid.core.builds.application import BuildQueryService
 from squid.core.builds.models import Build, OtherBuild
@@ -49,7 +50,7 @@ async def test_an_open_review_is_compared_for_whoever_sees_its_card(
     )
     interaction.client = bot
     async with bot.ui.running():
-        await vote_impact(await sd.request(interaction), 12)
+        await vote_impact(cast(AppRequest, await sd.request(interaction)), 12)
         sent = [
             call.kwargs["view"].to_components()
             for send in (

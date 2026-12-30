@@ -137,8 +137,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
                     off_label=tr(t"account-view-hidden-2 = Hidden"),
                 ),
                 # Strangers see a filtered projection, so check visibility changes on the real page.
-                self.editor.account.public_account_id is not None
-                and ui.action(
+                ui.action(
                     tr(t"account-view-public-page = View public page"),
                     CreatorPage.open.bind(public_id=self.editor.account.public_account_id),
                 ),
@@ -146,9 +145,7 @@ class ProfilePanel(ui.Component[ComponentsV2Target, Request]):
             ),
         )
 
-    def _joined(self) -> ui.LayoutNode[ComponentsV2Target, Request] | None:
-        if self.editor.account.created_at is None:
-            return None
+    def _joined(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
         joined = timestamp_text(self.editor.account.created_at.to_stdlib(), style="D")
         return ui.note(md_tr(t"account-joined = Joined {joined}"))
 

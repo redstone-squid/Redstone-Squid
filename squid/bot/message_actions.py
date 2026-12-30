@@ -5,13 +5,14 @@ slot: its cog implements `MessageActionSource`, next to the code that checks and
 """
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, Self, override, runtime_checkable
+from typing import Any, Protocol, Self, override, runtime_checkable
 
 import discord
 from discord import app_commands
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
+from squid.bot.app import RedstoneSquid
 from squid.bot.frame import ScreenFrame
 from squid.bot.routes import AppRequest
 from squid.bot.ui import text_node
@@ -20,10 +21,7 @@ from squid_ui.ext.discord import Cog, Request, ResponseSpec, Screen
 from squid_ui.ext.discord.commands import to_locale_str
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 
-if TYPE_CHECKING:
-    import squid.bot.app
-
-type MessageAction = ui.semantic.Action[Request]
+type MessageAction = ui.semantic.Action[AppRequest]
 
 
 @runtime_checkable
@@ -38,7 +36,7 @@ class MessageActionSource(Protocol):
         ...
 
 
-class MessageActionsScreen(Screen[None]):
+class MessageActionsScreen(Screen[None, Any, RedstoneSquid]):
     """The actions every loaded cog offers on one message."""
 
     actions: Sequence[MessageAction]
@@ -52,7 +50,7 @@ class MessageActionsScreen(Screen[None]):
         return cls([action for source in sources for action in await source.message_actions(request, message)])
 
     @override
-    def render(self) -> ui.LayoutNode[ComponentsV2Target, Request]:
+    def render(self) -> ui.LayoutNode[ComponentsV2Target, AppRequest]:
         if not self.actions:
             return text_node(
                 tr(
@@ -63,7 +61,7 @@ class MessageActionsScreen(Screen[None]):
         return ScreenFrame(title=tr(t"message-actions-title = Squid actions"), body=(), actions=self.actions)
 
 
-class MessageActionsCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
+class MessageActionsCog[BotT: RedstoneSquid](Cog[BotT]):
     """Own the **Squid actions** message menu."""
 
     @sd.context_menu(
@@ -76,5 +74,5 @@ class MessageActionsCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         return await MessageActionsScreen.load(request, message)
 
 
-async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
+async def setup(bot: RedstoneSquid) -> None:
     await bot.add_cog(MessageActionsCog(bot))

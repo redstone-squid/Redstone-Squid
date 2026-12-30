@@ -259,7 +259,9 @@ class SectionEditorScreen(Screen[None]):
             return (ui.status(tr(t"draft-editor-section-gone = This section is no longer part of the form.")),)
         # Follow the form's field order: a picker where its field is, and each modal group where it starts.
         chunks = {chunk.fields[0].id: chunk for chunk in modal_chunks(section)}
-        groups = [node for field in section.fields for node in self._field(field, chunks.get(field.id))]
+        groups: list[ui.Conditional[ScreenNode]] = [
+            node for field in section.fields for node in self._field(field, chunks.get(field.id))
+        ]
         has_credits = any(field.value_kind is ValueKind.CREDIT_LIST for field in section.fields)
         return (
             ui.section(

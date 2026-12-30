@@ -526,9 +526,9 @@ async def build_titles(
     group_of: dict[tuple[int, int, bool], str] = {}
     standings: dict[int, list[tuple[str, CategoryIdentity]]] = defaultdict(list)
     for (build_id, title_id, tied), result in held.items():
-        if (named := titles.get(title_id)) is None:
+        if (definition := titles.get(title_id)) is None:
             continue
-        title = named[0]
+        title = definition[0]
         group = "tied" if tied else "held" if result.all_time or result.releases else "former"
         group_of[build_id, title_id, tied] = group
         if group != "tied":

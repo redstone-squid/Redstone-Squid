@@ -87,8 +87,8 @@ async def family_members(session: AsyncSession, document_ids: Collection[int]) -
                 span.depth,
             ),
             len(query.restriction_ids),
-            version is None,
-            None if version is None else RecordRelease.from_version(version.id, version.release),
+            span.version_id is None,
+            None if span.version_id is None else RecordRelease.from_version(version.id, version.release),
         )
     return members
 

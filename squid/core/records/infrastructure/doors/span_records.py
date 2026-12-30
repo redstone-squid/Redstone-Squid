@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import Any
 
 from sqlalchemy import Select, Text, cast, delete, func, insert, select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -122,7 +123,7 @@ class PostgresSpanRecords:
                     if row is not None and not row.retired:
                         row.title_parts = parts
                     continue
-                values = {
+                values: dict[str, Any] = {
                     "result": result.model_dump(mode="json"),
                     "formulas": [formula.model_dump() for formula in item.analysis.formulas],
                     "version_id": versions[query_id],

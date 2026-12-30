@@ -198,7 +198,7 @@ class StarsScreen(Screen[None, Any, RedstoneSquid]):
         self.board = self._boards[event.selected[0]]
         self._browser.session.reset(PageSource(self._page))
 
-    async def _choose_period(self, event: ui.ChoiceEvent) -> None:
+    async def _choose_period(self, event: ui.ChoiceEvent[Any, Period]) -> None:
         self.period = Period(event.selected[0])
         self._browser.session.reset(PageSource(self._page))
 

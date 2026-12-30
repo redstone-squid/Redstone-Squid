@@ -138,7 +138,9 @@ def test_delivered_forms_win_only_ties() -> None:
         if delivered:
             session.apply_updates(result.session_updates)
         return {
-            identity.path[-1]: key for identity, key in result.report.selected_offers if identity.path[-1] in ("a", "b")
+            str(identity.path[-1]): key
+            for identity, key in result.report.selected_offers
+            if identity.path[-1] in ("a", "b")
         }
 
     session = PresentationState()

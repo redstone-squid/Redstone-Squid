@@ -4,7 +4,7 @@ from enum import StrEnum
 from itertools import combinations
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from squid.core.builds.domain.expansion_evaluation import NormalizedBranch
@@ -28,13 +28,11 @@ class SpanShape(StrEnum):
     """Any width and height."""
 
 
-class OpeningSpan(BaseModel):
+class OpeningSpan(BaseModel, frozen=True, extra="forbid"):
     """Openings of one depth, named by what stays fixed among them.
 
     `size` is the shared height or width in blocks. Square and unrestricted spans have none.
     """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
 
     shape: SpanShape
     size: int | None = Field(default=None, ge=1, le=2**31 - 1)

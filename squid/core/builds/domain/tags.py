@@ -89,9 +89,12 @@ class UnresolvedTags:
 
     def entries(self) -> Iterator[UnresolvedEntry]:
         """Yield each name with its kind and, for a restriction, its field."""
-        yield from (("restriction", field_name, name) for field_name, name in self.restrictions)
-        yield from (("pattern", None, name) for name in self.patterns)
-        yield from (("showcase", None, name) for name in self.showcase)
+        for field_name, name in self.restrictions:
+            yield "restriction", field_name, name
+        for name in self.patterns:
+            yield "pattern", None, name
+        for name in self.showcase:
+            yield "showcase", None, name
 
     def add(
         self,

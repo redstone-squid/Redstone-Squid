@@ -799,7 +799,7 @@ class PostgresVoteRepository:
             events.append({"change": removal})
         elif freed and await self._takes_multiple(session, row):
             # Elsewhere the cast that follows says enough, because it replaces the option before it.
-            events += [{"change": removal, "option_identifier": vote.option_identifier} for vote in freed]
+            events.extend({"change": removal, "option_identifier": vote.option_identifier} for vote in freed)
         weight = max((pick.weight for pick in wanted.values() if pick is not None), default=None)
         for option_id, pick in wanted.items():
             vote = held.get(option_id)
@@ -807,7 +807,7 @@ class PostgresVoteRepository:
                 if vote is not None and weight is not None:
                     vote.weight = weight
                 continue
-            values = {
+            values: dict[str, Any] = {
                 "option_identifier": option_id,
                 "guild_id": guild_id,
                 "emoji": pick.emoji,
@@ -816,7 +816,15 @@ class PostgresVoteRepository:
             if vote is not None and all(getattr(vote, name) == value for name, value in values.items()):
                 continue
             if vote is None and not freed:
-                session.add(Vote(vote_session_id=row.id, reasons=[], **_voter_columns(voter), **values))
+                session.add(
+                    Vote(
+                        vote_session_id=row.id,
+                        account_id=voter.account_id,
+                        discord_user_id=voter.discord_user_id,
+                        reasons=[],
+                        **values,
+                    )
+                )
             else:
                 if vote is None:
                     vote = freed.pop()

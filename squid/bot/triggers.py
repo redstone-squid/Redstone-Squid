@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any, Self, override
 
 import discord
 
@@ -43,6 +43,7 @@ class PressedControl:
                 return cls(component.label or str(component.emoji or ""))
         return None
 
+    @override
     def __str__(self) -> str:
         return " → ".join(part for part in (self.label, ", ".join(self.choices)) if part)
 

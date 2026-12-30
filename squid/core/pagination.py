@@ -205,7 +205,7 @@ def collection_page[T](
 ) -> Page[T]:
     """Seek a materialized collection by its display key and ID, or by descending ID."""
     by_id = sort.value == "id"
-    descending = by_id or sort is ChronologicalSort.NEWEST
+    descending = by_id or (isinstance(sort, ChronologicalSort) and sort is ChronologicalSort.NEWEST)
 
     def key(row: T) -> tuple[Any, ...]:
         return (identifier(row),) if by_id else (*display_key(row), identifier(row))
