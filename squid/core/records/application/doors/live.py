@@ -14,7 +14,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.domain import DOOR_ORIENTATION_NAMES, DoorOrientationLiteral
+from squid.core.builds.domain import STORED_DOOR_ORIENTATIONS, StoredDoorOrientation
 from squid.core.builds.domain.expansion_evaluation import (
     PointStatus,
 )
@@ -51,7 +51,7 @@ class DoorRecordCategory(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     edition: Edition = "Java"
-    orientation: DoorOrientationLiteral = "Door"
+    orientation: StoredDoorOrientation = "Door"
     type_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_values: Annotated[tuple[LookupThreshold, ...], Field(max_length=64)] = ()
@@ -120,7 +120,7 @@ class DoorRecordQuery(DoorRecordCategory):
         publication's version matches. Returns None for extenders.
         """
         shape = identity.shape
-        if not isinstance(shape, DoorShape) or shape.orientation not in DOOR_ORIENTATION_NAMES:
+        if not isinstance(shape, DoorShape) or shape.orientation not in STORED_DOOR_ORIENTATIONS:
             return None
         return cls.model_validate(
             {

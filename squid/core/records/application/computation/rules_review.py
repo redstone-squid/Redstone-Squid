@@ -50,9 +50,9 @@ def smallest_results(snapshot: RecordSnapshot, calculator: RecordCalculator) -> 
     editions: tuple[Edition, ...] = ("Java", "Bedrock")
     for edition in editions:
         plan = calculator.planner.plan(snapshot, edition)
-        for population in plan.populations:
-            for category, results in calculator.rank_population(
-                plan, population, only=RecordCriterion.SMALLEST, history=False
+        for release_group in plan.release_groups:
+            for category, results in calculator.rank_release_group(
+                plan, release_group, only=RecordCriterion.SMALLEST, history=False
             ):
                 if not isinstance(category.shape, DoorShape) or category.shape.opening is None:
                     continue
@@ -67,7 +67,7 @@ def smallest_results(snapshot: RecordSnapshot, calculator: RecordCalculator) -> 
                         tuple(sorted(result.ranking.tied_ids)),
                         tuple(sorted(result.ranking.gaps, key=lambda gap: (gap.build_id, gap.field))),
                     )
-                    versions = (None,) if population.releases is None else sorted(population.releases)
+                    versions = (None,) if release_group.releases is None else sorted(release_group.releases)
                     rows.extend(SmallestResult(category, version, outcome) for version in versions)
     return tuple(rows)
 

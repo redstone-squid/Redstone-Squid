@@ -222,20 +222,9 @@ export type Awaiting = 'staff' | 'author';
  * BaselinePreferences
  */
 export type BaselinePreferences = {
-    options: Array<BaselineRestriction>;
+    options: Array<ExpectedRestriction>;
     selection: Array<number> | null;
     default: Array<number>;
-};
-
-/**
- * BaselineRestriction
- */
-export type BaselineRestriction = {
-    id: number;
-    name: string;
-    opposite: string;
-    aliases: Array<string>;
-    kinds: Array<string>;
 };
 
 /**
@@ -926,7 +915,7 @@ export type ChoiceOptionResponse = {
     description?: string | null;
     build_count?: number | null;
     restriction_type?: string | null;
-    door_form?: DoorKind | null;
+    door_form?: DoorFormKind | null;
     applies_to?: Array<string>;
     value_type: 'text' | 'numeric' | 'boolean' | null;
 };
@@ -1682,17 +1671,17 @@ export type DoorExpansionReviewRequest = {
 };
 
 /**
+ * DoorFormKind
+ */
+export type DoorFormKind = 'fixed' | 'expandable' | 'tileable';
+
+/**
  * DoorHolderHistory
  */
 export type DoorHolderHistory = {
     periods: Array<HolderPeriod>;
     complete: boolean;
 };
-
-/**
- * DoorKind
- */
-export type DoorKind = 'fixed' | 'expandable' | 'tileable';
 
 /**
  * DoorMeasurements
@@ -1717,13 +1706,6 @@ export type DoorMeasurements = {
     closing_reset_time_approximate?: boolean;
     size?: BuildSize;
 };
-
-/**
- * DoorNeed
- *
- * A fact a door lacks. Those that keep it out of the most records come first.
- */
-export type DoorNeed = 'tile' | 'opening' | 'volume' | 'limits';
 
 /**
  * DoorOpeningSize
@@ -1817,8 +1799,8 @@ export type DoorRegionPublication = {
 export type DoorRegionResult = {
     schema_version?: 1;
     status: RegionAnalysisStatus;
-    regions?: Array<DoorWinningRegion>;
-    unsettled_build_ids?: Array<number>;
+    regions?: Array<WinningSizes>;
+    unclear_build_ids?: Array<number>;
     diagnostic?: string | null;
 };
 
@@ -1868,20 +1850,6 @@ export type DoorTile = {
     dimensions: PublicBuildDimensions;
     volume: number | null;
     volume_approximate: boolean;
-};
-
-/**
- * DoorWinningRegion
- */
-export type DoorWinningRegion = {
-    domain: OpeningGrid;
-    ranking: Ranking;
-    configurations: Array<[
-        number,
-        number | null
-    ]>;
-    excluded_lines?: Array<OpeningGrid>;
-    conditions?: Array<OpeningCondition>;
 };
 
 /**
@@ -2474,6 +2442,17 @@ export type ExpansionVariant = {
 };
 
 /**
+ * ExpectedRestriction
+ */
+export type ExpectedRestriction = {
+    id: number;
+    name: string;
+    opposite: string;
+    aliases: Array<string>;
+    kinds: Array<string>;
+};
+
+/**
  * ExportFormat
  */
 export type ExportFormat = 'json' | 'csv';
@@ -2810,7 +2789,7 @@ export type GroupedReport = {
  * HeldRegion
  */
 export type HeldRegion = {
-    region: DoorWinningRegion;
+    region: WinningSizes;
     volume: VolumeRange | null;
 };
 
@@ -3285,6 +3264,13 @@ export type MinecraftVersion = {
 };
 
 /**
+ * MissingDoorFact
+ *
+ * A fact a door lacks. Those that keep it out of the most records come first.
+ */
+export type MissingDoorFact = 'tile' | 'opening' | 'volume' | 'limits';
+
+/**
  * MissingFact
  */
 export type MissingFact = {
@@ -3301,7 +3287,7 @@ export type MultiSizeHolding = {
     edition: 'Java' | 'Bedrock';
     release?: RecordRelease | null;
     span: OpeningSpan;
-    regions: Array<DoorWinningRegion>;
+    regions: Array<WinningSizes>;
     build_id: number;
 };
 
@@ -3341,7 +3327,7 @@ export type MultiSizeSearchEntry = {
  * MultiSizeSearchRange
  */
 export type MultiSizeSearchRange = {
-    region: DoorWinningRegion;
+    region: WinningSizes;
     holders: Array<RecordHolderSummary>;
     volume: VolumeRange | null;
 };
@@ -3572,7 +3558,7 @@ export type OpeningRecordDetail = {
     holders: Array<PublicBuildSummary>;
     no_holder: NoHolderReason | null;
     runners_up?: Array<PublicBuildSummary>;
-    unsettled?: Array<PublicBuildSummary>;
+    unclear?: Array<PublicBuildSummary>;
     neighbours?: Array<OpeningRecord>;
     multi_size_records?: Array<MultiSizeRecordRef>;
     tag_links?: Array<TagLink>;
@@ -3606,7 +3592,7 @@ export type OpeningRecords = {
 export type OpeningRegions = {
     regions: Array<HeldRegion>;
     builds: Array<PublicBuildSummary>;
-    unsettled?: Array<PublicBuildSummary>;
+    unclear?: Array<PublicBuildSummary>;
 };
 
 /**
@@ -5277,7 +5263,7 @@ export type ReviewItem = {
     subject_id: string;
     description?: string | null;
     build?: PublicBuildSummary | null;
-    needs?: Array<DoorNeed>;
+    needs?: Array<MissingDoorFact>;
 };
 
 /**
@@ -5981,7 +5967,7 @@ export type SearchPredicate = {
  * SearchResultPage
  */
 export type SearchResultPage = {
-    title_baseline?: BaselineRestriction | null;
+    title_baseline?: ExpectedRestriction | null;
     items: Array<BuildSearchResult | RecordSearchResult | MultiSizeSearchResult | MetadataSearchResult>;
     total: number;
     /**
@@ -6068,7 +6054,7 @@ export type SessionSnapshot = {
     permissions: Array<string>;
     counts: SessionCounts;
     signed_in_at: string | null;
-    title_baseline?: BaselineRestriction | null;
+    title_baseline?: ExpectedRestriction | null;
     default_filters?: Array<SavedFilterDetail>;
 };
 
@@ -7158,6 +7144,20 @@ export type VoteVisibility = 'anonymous_live' | 'visible_live' | 'anonymous_hidd
 export type VoteVoter = {
     name: string | null;
     option_id: string;
+};
+
+/**
+ * WinningSizes
+ */
+export type WinningSizes = {
+    domain: OpeningGrid;
+    ranking: Ranking;
+    configurations: Array<[
+        number,
+        number | null
+    ]>;
+    excluded_lines?: Array<OpeningGrid>;
+    conditions?: Array<OpeningCondition>;
 };
 
 export type JsonValue2 = unknown;

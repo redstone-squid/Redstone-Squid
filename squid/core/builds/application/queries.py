@@ -21,7 +21,7 @@ from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import (
     AttachmentKind,
-    DoorTypeLiteral,
+    DoorOrientation,
     EditAccess,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
@@ -128,7 +128,7 @@ class BuildTagChoices:
     """The creators the filters name. There are too many to list the rest; see `BuildQueries.creator_choices`."""
     has_creators: bool = False
     """Whether a build the other filters leave credits anyone."""
-    door_orientations: tuple[DoorTypeLiteral, ...] = ()
+    door_orientations: tuple[DoorOrientation, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     attachments: tuple[AttachmentKind, ...] = ()
     """Media that some matching build has beside the media already required."""

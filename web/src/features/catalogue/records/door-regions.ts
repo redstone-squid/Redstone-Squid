@@ -1,5 +1,5 @@
 import { describeSizes, doorOpeningName } from "@/features/catalogue/filters/door-opening";
-import type { DoorWinningRegion, OpeningGrid, OpeningSpan, SpanShape } from "@/generated/types.gen";
+import type { WinningSizes, OpeningGrid, OpeningSpan, SpanShape } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
 type Opening = OpeningGrid["origin"];
@@ -82,7 +82,7 @@ function describeGrid(grid: OpeningGrid, shape: SpanShape): string {
  * thing that narrows them. Without a `shape` both sides are named.
  */
 export function describeRegion(
-  { domain, conditions = [], excluded_lines = [] }: DoorWinningRegion,
+  { domain, conditions = [], excluded_lines = [] }: WinningSizes,
   shape: SpanShape = "any",
 ): { opening: string; limits: string[] } {
   return {
@@ -109,7 +109,7 @@ function gridContains({ origin, steps = [] }: OpeningGrid, opening: Opening): bo
 }
 
 export const regionContains = (
-  { domain, conditions = [], excluded_lines = [] }: DoorWinningRegion,
+  { domain, conditions = [], excluded_lines = [] }: WinningSizes,
   opening: Opening,
 ): boolean =>
   gridContains(domain, opening) &&
@@ -125,7 +125,7 @@ export const regionContains = (
   });
 
 /** How many blocks an opening is from the box around a region's sizes. */
-export function regionDistance({ domain }: DoorWinningRegion, opening: Opening): number {
+export function regionDistance({ domain }: WinningSizes, opening: Opening): number {
   const { origin, steps = [] } = domain;
   return opening.reduce((sum, side, axis) => {
     const first = origin[axis] ?? 0;

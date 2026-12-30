@@ -1,4 +1,4 @@
-"""Compare one proposed candidate with the approved population at a point in time."""
+"""Compare one proposed candidate with the approved release group at a point in time."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Collection, Sequence

@@ -41,10 +41,10 @@ from squid.config import EMBEDDING_DIMENSION
 from squid.core.builds.domain import (
     BuildCategory,
     BuildStatus,
-    DoorOrientationLiteral,
     EditAccess,
     Info,
     MediaTypeLiteral,
+    StoredDoorOrientation,
     UnresolvedTags,
 )
 from squid.core.builds.domain.compatibility import CompatibilityChoice, VersionCompatibility, VersionResultStatus
@@ -60,10 +60,10 @@ from squid.core.builds.domain.credits import (
 )
 from squid.core.builds.domain.door_form import (
     DoorForm,
-    DoorKind,
-    DoorScaling,
+    DoorFormKind,
     ExpandableDoor,
     FixedDoor,
+    MultiSizeDoor,
     TileableDoor,
 )
 from squid.core.builds.domain.expansion import ExpansionFormulas
@@ -75,7 +75,7 @@ from squid.core.builds.domain.tags import (
     RESTRICTION_FIELD_BY_TYPE,
     RESTRICTION_FIELDS,
     RestrictionField,
-    UnofficialKind,
+    UnresolvedTagKind,
     normalize_tag_name,
 )
 from squid.core.builds.domain.timing import (
@@ -86,7 +86,7 @@ from squid.core.builds.domain.timing import (
     TimingConvention,
 )
 from squid.core.builds.errors import InvalidBuildError
-from squid.core.builds.persistence_types import DoorScalingJSON
+from squid.core.builds.persistence_types import MultiSizeDoorJSON
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import InvalidStateError, JSONValue
@@ -516,10 +516,10 @@ class Build(Base, kw_only=True):
         )
         return cls.catalogue_volume_order().is_(None) & case(
             (
-                scaling["kind"].astext == DoorKind.EXPANDABLE,
+                scaling["kind"].astext == DoorFormKind.EXPANDABLE,
                 func.coalesce(func.jsonb_array_length(scaling["formulas"]["branches"]), 0) == 0,
             ),
-            (scaling["kind"].astext == DoorKind.TILEABLE, scaling["tile"].astext.is_(None)),
+            (scaling["kind"].astext == DoorFormKind.TILEABLE, scaling["tile"].astext.is_(None)),
             else_=true(),
         )
 
@@ -937,13 +937,13 @@ class Door(Entrance, kw_only=True):
         ),
     )
 
-    scaling: Mapped[DoorScaling | None] = mapped_column(
-        DoorScalingJSON(),
+    scaling: Mapped[MultiSizeDoor | None] = mapped_column(
+        MultiSizeDoorJSON(),
         default=None,
         comment="How an expandable or tileable door grows, with its example. Its own measurement columns are null.",
     )
     """Set for an expandable or tileable door, whose measurement columns are then empty."""
-    orientation: Mapped[DoorOrientationLiteral] = mapped_column(Text, default="Door", server_default="Door")
+    orientation: Mapped[StoredDoorOrientation] = mapped_column(Text, default="Door", server_default="Door")
 
     @property
     def form(self) -> DoorForm:
@@ -989,9 +989,9 @@ class Door(Entrance, kw_only=True):
         details = spec.door
         assert details is not None
         # A spec turns the trapdoor type into a restriction before it gets here.
-        self.orientation = cast(DoorOrientationLiteral, details.orientation)
+        self.orientation = cast(StoredDoorOrientation, details.orientation)
         kind = spec.door_kind
-        if kind is DoorKind.FIXED:
+        if kind is DoorFormKind.FIXED:
             self.scaling = None
             super()._apply_measurements(spec)
             return
@@ -1000,7 +1000,7 @@ class Door(Entrance, kw_only=True):
         )
         self.scaling = (
             TileableDoor(details.tile, example)
-            if kind is DoorKind.TILEABLE
+            if kind is DoorFormKind.TILEABLE
             else ExpandableDoor(details.parameterization, example)
         )
         # Nothing may compare the door by its example.
@@ -1340,7 +1340,7 @@ class BuildUnresolvedTag(Base):
         init=False,
         compare=False,
     )
-    kind: Mapped[UnofficialKind] = mapped_column(Text, primary_key=True)
+    kind: Mapped[UnresolvedTagKind] = mapped_column(Text, primary_key=True)
     normalized_name: Mapped[str] = mapped_column(Text, primary_key=True)
     """The name as `normalize_tag_name` returns it; a build holds each one once per kind."""
     name: Mapped[str] = mapped_column(Text)

@@ -37,7 +37,7 @@ from whenever import Instant
 from squid.core.accounts.models import CreatorAlias
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
-    DOOR_TYPE_NAMES,
+    DOOR_ORIENTATIONS,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
     AttachmentKind,
@@ -84,7 +84,7 @@ from squid.core.records.infrastructure.reads import (
     title_definitions,
 )
 from squid.core.records.infrastructure.variants import record_variants
-from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
+from squid.core.records.models import RecordRecomputeQueueItem, RecordTitle, RecordVersionAlias
 from squid.core.records.timeline_models import (
     RecordCategory,
     TimelineCurrent,
@@ -306,9 +306,9 @@ class PostgresRecordQueries:
                 # Look up the latest wording directly. Repeating the filtered listing inside
                 # an aggregate can make PostgreSQL rescan it for every matching title.
                 latest = (
-                    select(RecordDefinition.inline_name)
-                    .where(RecordDefinition.record_id == title_id)
-                    .order_by(RecordDefinition.id.desc())
+                    select(RecordTitle.inline_name)
+                    .where(RecordTitle.record_id == title_id)
+                    .order_by(RecordTitle.id.desc())
                     .limit(1)
                     .correlate(TimelineCurrent)
                     .lateral()
@@ -599,7 +599,7 @@ class PostgresRecordQueries:
             criteria=tuple(criterion for criterion in RecordCriterion if criterion in criteria),
             series_criterion=RecordCriterion.default({RecordCriterion(criterion) for criterion in criteria}),
             openings=tuple(suggestions),
-            door_orientations=tuple(door_type for door_type in DOOR_TYPE_NAMES if door_type in orientations),
+            door_orientations=tuple(door_type for door_type in DOOR_ORIENTATIONS if door_type in orientations),
             extender_directions=tuple(direction for direction in EXTENDER_DIRECTIONS if direction in orientations),
             **await self._tag_options(filters, selection),
             creators=await self._creator_options(replace(filters, creator_name_ids=()), selection),

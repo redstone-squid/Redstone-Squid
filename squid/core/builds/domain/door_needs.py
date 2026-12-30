@@ -2,11 +2,11 @@
 
 from enum import StrEnum
 
-from squid.core.builds.domain.door_form import DoorScaling, TileableDoor
+from squid.core.builds.domain.door_form import MultiSizeDoor, TileableDoor
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 
 
-class DoorNeed(StrEnum):
+class MissingDoorFact(StrEnum):
     """A fact a door lacks. Those that keep it out of the most records come first."""
 
     TILE = "tile"
@@ -19,7 +19,7 @@ class DoorNeed(StrEnum):
     """Its smallest or largest size, or the sizes between them. Until then it competes at its smallest at most."""
 
     @classmethod
-    def of(cls, door: DoorScaling) -> tuple[DoorNeed, ...]:
+    def of(cls, door: MultiSizeDoor) -> tuple[MissingDoorFact, ...]:
         """What `door` lacks, most important first. One variant with a fact is enough."""
         if isinstance(door, TileableDoor):
             tile = door.tile

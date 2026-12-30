@@ -22,7 +22,7 @@ from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.actors import Actor
 from squid.core.builds.application.tag_review import UnofficialName
 from squid.core.builds.domain.community import CommunityTag
-from squid.core.builds.domain.tags import UnofficialKind
+from squid.core.builds.domain.tags import UnresolvedTagKind
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.concurrency import task_group
 from squid.core.edits.domain import EditTarget
@@ -498,7 +498,7 @@ _MODERATION_GRANTS = {
     "reject": TAG_PROPOSAL_REJECT,
     "archive": TAG_PROPOSAL_ARCHIVE,
 }
-_UNOFFICIAL_SOURCES: dict[UnofficialKind, str] = {
+_UNOFFICIAL_SOURCES: dict[UnresolvedTagKind, str] = {
     "restriction": "approved_restrictions",
     "pattern": "approved_patterns",
     "showcase": "approved_showcase_tags",

@@ -17,7 +17,7 @@ from pydantic import ValidationError as PydanticValidationError
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.showcase import read_showcase_tags
@@ -161,7 +161,7 @@ class ChoiceOption:
     build_count: int | None = None
     restriction_type: str | None = None
     applies_to: tuple[str, ...] = ()
-    door_form: DoorKind | None = None
+    door_form: DoorFormKind | None = None
     """The "Sizes" answer this restriction needs. Editors offer it only with that answer, or without one."""
 
     @classmethod

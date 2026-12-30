@@ -8,13 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from squid.api.pagination import PageAnchor
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.catalogue.domain.baseline import BaselineRestriction
+from squid.core.catalogue.domain.baseline import ExpectedRestriction
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
 from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.openings import WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.search.application.results import MetadataSearchHit, MultiSizeSearchHit, RecordSearchHit, RecordVariant
 from squid.core.search.domain import (
@@ -175,7 +175,7 @@ class MultiSizeSearchRange(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    region: DoorWinningRegion
+    region: WinningSizes
     holders: list[RecordHolderSummary]
     volume: VolumeRange | None
 
@@ -422,7 +422,7 @@ class SearchResultPage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title_baseline: BaselineRestriction | None = None
+    title_baseline: ExpectedRestriction | None = None
     items: list[SearchResult]
     total: int
     total_is_bounded: bool = Field(

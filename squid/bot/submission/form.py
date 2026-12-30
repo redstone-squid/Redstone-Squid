@@ -20,7 +20,7 @@ from squid.bot.submission.parse import parse_dimensions, parse_hallway_dimension
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
 from squid.bot.submission.ui.sections import field_names
 from squid.bot.ui import error_node
-from squid.core.builds.domain import BuildCategory, BuildSpec, DoorTypeLiteral
+from squid.core.builds.domain import BuildCategory, BuildSpec, DoorOrientation
 from squid.core.builds.domain.models import BuildCategoryLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
 from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
@@ -171,7 +171,7 @@ async def open_submission_form(
     *,
     name: str | None = None,
     door_size: str | None = None,
-    door_type: DoorTypeLiteral | None = None,
+    door_type: DoorOrientation | None = None,
     build_size: str | None = None,
     creators: str | None = None,
     versions: str | None = None,

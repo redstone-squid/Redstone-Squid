@@ -4,7 +4,7 @@
   import SearchResultRow from "./SearchResultRow.svelte";
   import { recordHref } from "@/features/catalogue/records/presentation";
   import type {
-    BaselineRestriction,
+    ExpectedRestriction,
     SearchResultPage,
     SuggestionItem,
   } from "@/generated/types.gen";
@@ -41,7 +41,7 @@
     people?: SuggestionItem[];
     prevHref: string | null;
     nextHref: string | null;
-    baseline: BaselineRestriction | null | undefined;
+    baseline: ExpectedRestriction | null | undefined;
   };
   let {
     url,

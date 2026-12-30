@@ -17,7 +17,7 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
-    DoorOrientationLiteral,
+    StoredDoorOrientation,
 )
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.models import BuildCredit, BuildLink, Door
@@ -342,7 +342,7 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
         session.add_all([regular, no_slime, no_observers, trapdoor])
         await session.flush()
 
-        def door(size: int, orientation: DoorOrientationLiteral, *tags: TagDefinition) -> Door:
+        def door(size: int, orientation: StoredDoorOrientation, *tags: TagDefinition) -> Door:
             build = Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
@@ -553,7 +553,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         session.add_all([full, funnel, no_slime, silent, trapdoor])
         await session.flush()
 
-        def door(size: int, orientation: DoorOrientationLiteral, creator: CreatorAlias, *tags: TagDefinition) -> Door:
+        def door(size: int, orientation: StoredDoorOrientation, creator: CreatorAlias, *tags: TagDefinition) -> Door:
             build = Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,

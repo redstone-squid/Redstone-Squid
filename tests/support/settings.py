@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import override
 
 from squid.core.cache import TtlCache
-from squid.core.catalogue.domain.baseline import BaselinePreferences, BaselineRestriction, TitleBaseline
+from squid.core.catalogue.domain.baseline import BaselinePreferences, ExpectedRestriction, TitleBaseline
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import RuntimeSetting, ServerSetting
@@ -17,7 +17,7 @@ class FakeSettingsRepository:
     def __init__(self, rows: dict[int, ServerSetting]) -> None:
         self.rows = rows
 
-    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
+    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[ExpectedRestriction, ...]:
         return ()
 
     async def discord_locale(self, discord_id: int) -> str | None:

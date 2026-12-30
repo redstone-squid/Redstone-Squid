@@ -34,7 +34,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.infrastructure.reads import RecordDefinition, TimelineTitle
+from squid.core.records.infrastructure.reads import RecordTitle, TimelineTitle
 from squid.core.search.domain.scope import SearchScope
 from squid.core.search.domain.text import close_distance
 from squid.core.search.infrastructure.compiler import restriction_names
@@ -387,16 +387,16 @@ class PostgresSuggestionRepository:
 
         Titles without a definition are omitted.
         """
-        statement = select(TimelineTitle.id, RecordDefinition).join(
-            RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id)
+        statement = select(TimelineTitle.id, RecordTitle).join(
+            RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id)
         )
         terms = query.strip()
         if terms:
-            condition = RecordDefinition.inline_name.icontains(terms, autoescape=True)
+            condition = RecordTitle.inline_name.icontains(terms, autoescape=True)
             if terms.isascii() and terms.isdecimal() and len(terms) <= 19 and int(terms) < 2**63:
                 condition = or_(condition, TimelineTitle.id == int(terms))
             statement = statement.where(condition)
-        statement = statement.order_by(RecordDefinition.inline_name, TimelineTitle.id).limit(limit)
+        statement = statement.order_by(RecordTitle.inline_name, TimelineTitle.id).limit(limit)
         rows = await self._active_session().execute(statement)
         return [(str(title_id), definition.catalogue_name.inline) for title_id, definition in rows]
 

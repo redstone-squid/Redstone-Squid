@@ -9,7 +9,7 @@ from typing import Self
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.openings import WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -112,7 +112,7 @@ class RestrictionGroup:
 class MultiSizeHolding(MultiSizeRecordRef):
     """The sizes one door wins in a record over many."""
 
-    regions: tuple[DoorWinningRegion, ...]
+    regions: tuple[WinningSizes, ...]
     build_id: int
 
 

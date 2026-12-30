@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import (
     UNKNOWN_DIMENSIONS,
@@ -24,7 +24,7 @@ from squid.core.builds.domain.measurements import (
     DoorMeasurements,
     EntranceSpec,
 )
-from squid.core.builds.domain.models import BuildCategory, DoorTypeLiteral, MediaTypeLiteral
+from squid.core.builds.domain.models import BuildCategory, DoorOrientation, MediaTypeLiteral
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
 from squid.core.builds.domain.timing import EXTENDER_TIMINGS, TimingConvention
@@ -110,7 +110,7 @@ class DoorSpec(EntranceSpec):
     `Trapdoor` is accepted as an orientation; `BuildSpec` turns it into a skydoor with the restriction.
     """
 
-    orientation: DoorTypeLiteral = "Door"
+    orientation: DoorOrientation = "Door"
     parameterization: ExpansionFormulas | None = None
     """How an expandable door expands."""
     tile: DoorMeasurements | None = None
@@ -225,20 +225,20 @@ class BuildSpec:
             raise InvalidBuildError(msg, context={"category": self.category})
         # The tags name the kind, and only that kind's facts apply.
         match self.door_kind:
-            case DoorKind.TILEABLE if self.door and self.door.parameterization is not None:
+            case DoorFormKind.TILEABLE if self.door and self.door.parameterization is not None:
                 object.__setattr__(self, "details", replace(self.door, parameterization=None))
-            case DoorKind.FIXED | DoorKind.EXPANDABLE if self.door and self.door.tile is not None:
+            case DoorFormKind.FIXED | DoorFormKind.EXPANDABLE if self.door and self.door.tile is not None:
                 object.__setattr__(self, "details", replace(self.door, tile=None))
             case _:
                 pass
 
     @property
-    def door_kind(self) -> DoorKind | None:
+    def door_kind(self) -> DoorFormKind | None:
         """Whether the door is one size, expandable or tileable; None for other builds."""
         if self.door is None:
             return None
         tags = (OFFICIAL_TAGS.named(name) for names in self.restrictions.values() for name in names)
-        return DoorKind.of(
+        return DoorFormKind.of(
             (tag.key for tag in tags if tag is not None),
             has_formulas=self.door.parameterization is not None,
             has_tile=self.door.tile is not None,
@@ -274,7 +274,7 @@ class BuildSpec:
         return any(_is_trapdoor(name) for names in self.restrictions.values() for name in names)
 
     @property
-    def door_type(self) -> DoorTypeLiteral | None:
+    def door_type(self) -> DoorOrientation | None:
         """What people call the door. A wall trapdoor is a `Door` that has the restriction."""
         if self.door is None:
             return None
@@ -284,7 +284,7 @@ class BuildSpec:
             else self.door.orientation
         )
 
-    def with_door_type(self, door_type: DoorTypeLiteral) -> Self:
+    def with_door_type(self, door_type: DoorOrientation) -> Self:
         """Set a door's orientation, and add or remove the trapdoor restriction to match."""
         assert self.door is not None
         kept = {

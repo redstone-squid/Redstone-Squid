@@ -7,10 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
-from squid.core.builds.application.moderation import BuildModeration, DoorNeeds, Queue
+from squid.core.builds.application.moderation import BuildModeration, DoorMissingFacts, Queue
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
-from squid.core.builds.domain.door_needs import DoorNeed
+from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.history_models import BuildHistoryEntry
@@ -89,8 +89,8 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
     assert (await service.inbox(Queue.MEDIA)).total == 1
     assert (await service.inbox(Queue.DUPLICATE)).total == 1
     assert (await service.door_needs(FIRST_PAGE, 20)).items == (
-        DoorNeeds(unknown_id, (DoorNeed.OPENING, DoorNeed.VOLUME)),
-        DoorNeeds(unlimited_id, (DoorNeed.VOLUME, DoorNeed.LIMITS)),
+        DoorMissingFacts(unknown_id, (MissingDoorFact.OPENING, MissingDoorFact.VOLUME)),
+        DoorMissingFacts(unlimited_id, (MissingDoorFact.VOLUME, MissingDoorFact.LIMITS)),
     )
     with pytest.raises(ValidationError):
         await service.preview(keep_id, pending_id)

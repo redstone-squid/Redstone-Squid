@@ -31,7 +31,7 @@ from squid.bot.submission.ui.sections import (
     problem_text,
 )
 from squid.core.actors import Actor
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.errors import AuthorizationError
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
@@ -250,7 +250,7 @@ class DraftEditorScreen(BuildEditorScreen[None, DraftWorkspace]):
     def _door_checks(self) -> Iterator[TextLike]:
         """Flag a size entered too roughly to rank for smallest records."""
         answers = self.workspace.answers
-        if self.workspace.category != "door" or answers.get("door_form") not in (None, DoorKind.FIXED):
+        if self.workspace.category != "door" or answers.get("door_form") not in (None, DoorFormKind.FIXED):
             return
         dimensions = [answers.get(field) for field in ("capture_width", "capture_height", "capture_depth")]
         if dimensions == [None, None, None]:

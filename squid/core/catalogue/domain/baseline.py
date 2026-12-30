@@ -16,7 +16,7 @@ from squid.core.catalogue.domain.titles import (
 
 
 @dataclass(frozen=True, slots=True)
-class BaselineRestriction:
+class ExpectedRestriction:
     id: int
     name: str
     opposite: str
@@ -52,7 +52,7 @@ class BaselineRestriction:
 
 @dataclass(frozen=True, slots=True)
 class TitleBaseline:
-    restrictions: tuple[BaselineRestriction, ...]
+    restrictions: tuple[ExpectedRestriction, ...]
 
     def render(
         self,
@@ -70,7 +70,7 @@ class TitleBaseline:
         says what it lets in: `2x2 Door (incl. Locational)`. A build may only be missing the tag,
         so its title says nothing.
         """
-        missing: list[BaselineRestriction] = []
+        missing: list[ExpectedRestriction] = []
         omit_ids: set[int] = set()
         omit_labels: set[str] = set()
         for option in self.restrictions:
@@ -109,7 +109,7 @@ class TitleBaseline:
         return (*labels, included_label(included)) if included else labels
 
 
-def _included(missing: Sequence[BaselineRestriction], stated: Sequence[str]) -> tuple[str, ...]:
+def _included(missing: Sequence[ExpectedRestriction], stated: Sequence[str]) -> tuple[str, ...]:
     """What a category without the `missing` restrictions lets in, unless its `stated` terms cover it.
 
     `Locational With Fixes` already says how far a category goes, and so does `Only Wiring Slime Blocks`.
@@ -123,7 +123,7 @@ def _included(missing: Sequence[BaselineRestriction], stated: Sequence[str]) -> 
 
 @dataclass(frozen=True)
 class BaselinePreferences:
-    options: tuple[BaselineRestriction, ...]
+    options: tuple[ExpectedRestriction, ...]
     selection: tuple[int, ...] | None
     default: tuple[int, ...]
 
@@ -132,7 +132,7 @@ class BaselinePreferences:
         return self.resolve(self.selection)
 
     @cached_property
-    def _by_id(self) -> dict[int, tuple[int, BaselineRestriction]]:
+    def _by_id(self) -> dict[int, tuple[int, ExpectedRestriction]]:
         return {option.id: (rank, option) for rank, option in enumerate(self.options)}
 
     def resolve(self, selection: tuple[int, ...] | None) -> TitleBaseline | None:
@@ -141,7 +141,7 @@ class BaselinePreferences:
         return TitleBaseline(restrictions) if restrictions else None
 
 
-def baseline_search_option() -> BaselineRestriction | None:
+def baseline_search_option() -> ExpectedRestriction | None:
     """The existing search hint describes a single implied restriction."""
     baseline = display_baseline.get()
     return baseline.restrictions[0] if baseline and len(baseline.restrictions) == 1 else None

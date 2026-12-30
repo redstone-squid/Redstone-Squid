@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 from squid.core.records.application.computation.frontier import compute_frontier_record
-from squid.core.records.application.computation.planning import EditionRecordPlan, Population, RecordPlanner
+from squid.core.records.application.computation.planning import EditionRecordPlan, RecordPlanner, ReleaseGroup
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.results import (
     CategoryCandidates,
@@ -35,21 +35,21 @@ class RecordCalculator:
         self._formatter = formatter or RulesTitleFormatter()
         self.planner = RecordPlanner(self._formatter, category_limit)
 
-    def rank_population(
+    def rank_release_group(
         self,
         plan: EditionRecordPlan,
-        population: Population,
+        release_group: ReleaseGroup,
         *,
         only: RecordCriterion | None = None,
         history: bool = True,
     ) -> Iterator[tuple[CategoryIdentity, list[ComputedRecordResult]]]:
-        scope = self.planner.scope_categories(plan.snapshot, population.version_id, plan.edition)
+        scope = self.planner.scope_categories(plan.snapshot, release_group.version_id, plan.edition)
         keys = scope.categories.keys() if plan.keys is None else plan.keys & scope.categories.keys()
         for key in sorted(keys):
             yield (
                 key,
                 self.resolve_category(
-                    plan.snapshot, population.version_id, scope.categories[key], only=only, history=history
+                    plan.snapshot, release_group.version_id, scope.categories[key], only=only, history=history
                 ),
             )
             record_rebuild_checkpoint("ranking categories")

@@ -18,7 +18,7 @@ from typing import (
     overload,
 )
 
-from squid.core.builds.domain.door_openings import DoorFamily
+from squid.core.builds.domain.door_openings import DoorMatch
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.errors import DataIntegrityError, InvalidStateError
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
@@ -44,12 +44,12 @@ RECORD_CATEGORIES: Sequence[RecordCategoryLiteral] = cast(
 )
 BuildCategoryLiteral = Literal["Door", "Extender", "Utility", "Entrance", "Other"]
 BUILD_TYPES: Sequence[BuildCategoryLiteral] = cast(Sequence[BuildCategoryLiteral], get_args(BuildCategoryLiteral))
-DoorOrientationLiteral = Literal["Door", "Skydoor"]
-DOOR_ORIENTATION_NAMES = cast(Sequence[DoorOrientationLiteral], get_args(DoorOrientationLiteral))
-FLIPPABLE_ORIENTATIONS: tuple[DoorOrientationLiteral, ...] = ("Skydoor",)
-DoorTypeLiteral = Literal["Door", "Skydoor", "Trapdoor"]
+StoredDoorOrientation = Literal["Door", "Skydoor"]
+STORED_DOOR_ORIENTATIONS = cast(Sequence[StoredDoorOrientation], get_args(StoredDoorOrientation))
+FLIPPABLE_ORIENTATIONS: tuple[StoredDoorOrientation, ...] = ("Skydoor",)
+DoorOrientation = Literal["Door", "Skydoor", "Trapdoor"]
 """The kinds of door people pick between. A trapdoor is a skydoor with the Full Trapdoor restriction."""
-DOOR_TYPE_NAMES = cast(Sequence[DoorTypeLiteral], get_args(DoorTypeLiteral))
+DOOR_ORIENTATIONS = cast(Sequence[DoorOrientation], get_args(DoorOrientation))
 """Orientations whose openings read the same either way round, so 3x4 is also 4x3."""
 ExtenderDirectionLiteral = Literal["Horizontal", "Upward", "Downward"]
 EXTENDER_DIRECTIONS = cast(Sequence[ExtenderDirectionLiteral], get_args(ExtenderDirectionLiteral))
@@ -180,7 +180,7 @@ class BuildListFilters:
     unattributed: bool = False
     """Match only credits under `creator_name_ids` that no public account owns."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
-    door_families: tuple[DoorFamily, ...] | None = None
+    door_families: tuple[DoorMatch, ...] | None = None
     """The expandable and tileable doors `door_opening` keeps. The repository fills this in; callers leave it None."""
 
     account_match: MatchMode = MatchMode.ANY
@@ -188,7 +188,7 @@ class BuildListFilters:
     version_match: MatchMode = MatchMode.ANY
     tag_match: MatchMode = MatchMode.ALL
     edition: Edition | None = None
-    door_orientations: tuple[DoorTypeLiteral, ...] = ()
+    door_orientations: tuple[DoorOrientation, ...] = ()
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     pattern_slugs: tuple[str, ...] = ()
     pattern_match: SetMatchMode = SetMatchMode.ANY

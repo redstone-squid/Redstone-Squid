@@ -205,7 +205,7 @@ class RecordComputationService(RecordCalculator):
     async def results(
         self, snapshot: RecordSnapshot, candidate: CandidateBuild, releases: Mapping[int, RecordRelease]
     ) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
-        """Resolve the approved build against the current population, including itself."""
+        """Resolve the approved build against the other approved builds."""
 
         def compute() -> tuple[tuple[TitleKey, PreviewRecord], ...]:
             rows: list[tuple[TitleKey, PreviewRecord]] = []
@@ -233,7 +233,7 @@ class RecordComputationService(RecordCalculator):
     def compute_snapshot(self, snapshot: RecordSnapshot) -> ComputationBatch:
         """Calculate a batch using only detached in-memory inputs.
 
-        Each population is ranked once. Its results are published under every version
+        Each release group is ranked once. Its results are published under every version
         scope it serves and merged into the release history.
         """
         editions: tuple[Edition, ...] = ("Java", "Bedrock")
@@ -245,14 +245,14 @@ class RecordComputationService(RecordCalculator):
         expected: set[ScopedCategory] = set()
         for plan in plans:
             ranked: set[CategoryIdentity] = set()
-            for population in plan.populations:
+            for release_group in plan.release_groups:
                 record_rebuild_checkpoint("planning categories")
-                for key, outcomes in self.rank_population(plan, population):
+                for key, outcomes in self.rank_release_group(plan, release_group):
                     ranked.add(key)
                     for record in outcomes:
-                        history.add(population.releases, record)
+                        history.add(release_group.releases, record)
                         titles.setdefault((key, record.criterion), record)
-                        records.extend(record.at_version(version) for version in population.scopes)
+                        records.extend(record.at_version(version) for version in release_group.scopes)
             keys = plan.keys if plan.keys is not None else ranked | {key for _, key in plan.snapshot.prior.live}
             affected.update((version, key) for version in plan.scopes for key in keys)
             expected.update((version, key) for version in plan.scopes for key in plan.expected_keys or ())

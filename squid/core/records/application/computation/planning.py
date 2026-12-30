@@ -29,10 +29,10 @@ from squid_i18n import md_tr
 
 
 @dataclass(frozen=True, slots=True)
-class Population:
+class ReleaseGroup:
     """Releases of one edition with the same eligible builds, so every result is the same.
 
-    `releases` is None for all-time. `scopes` lists the catalogue scopes the population
+    `releases` is None for all-time. `scopes` lists the catalogue scopes the release group
     serves, whose category members are kept: all-time and current or former alias targets.
     """
 
@@ -41,7 +41,7 @@ class Population:
 
     @property
     def version_id(self) -> int | None:
-        """The version the population is ranked at, preferring one of its scopes."""
+        """The version the release group is ranked at, preferring one of its scopes."""
         if self.scopes:
             return self.scopes[0]
         return None if self.releases is None else min(self.releases)
@@ -51,20 +51,20 @@ class Population:
 class EditionRecordPlan:
     """Work for one edition.
 
-    Each population ranks the categories in `keys`, or all of its categories when
+    Each release group ranks the categories in `keys`, or all of its categories when
     `keys` is None in a full batch. `expected_keys` is set by a backstop.
     """
 
     edition: Edition
     snapshot: RecordSnapshot
-    populations: tuple[Population, ...]
+    release_groups: tuple[ReleaseGroup, ...]
     keys: frozenset[CategoryIdentity] | None
     expected_keys: frozenset[CategoryIdentity] | None
     refresh_door_regions: bool
 
     @property
     def scopes(self) -> tuple[int | None, ...]:
-        return tuple(scope for population in self.populations for scope in population.scopes)
+        return tuple(scope for release_group in self.release_groups for scope in release_group.scopes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,24 +127,24 @@ class RecordPlanner:
         self.category_limit = category_limit
 
     def plan(self, inputs: RecordSnapshot, edition: Edition) -> EditionRecordPlan:
-        """Group releases into populations and find the categories a batch must rank.
+        """Group releases with the same eligible builds and find the categories a batch must rank.
 
-        An incremental batch works out the affected categories in every population and
+        An incremental batch works out the affected categories in every release group and
         ranks their union everywhere, so each title is complete across releases.
         """
         snapshot = inputs.for_edition(edition)
-        populations = self._populations(snapshot, edition)
+        release_groups = self._release_groups(snapshot, edition)
         keys: set[CategoryIdentity] | None = None
         expected: set[CategoryIdentity] | None = None
         if not snapshot.full:
             targets = {key for _, key in snapshot.targets}
             keys = set(targets)
             expected = set(targets) if snapshot.expected_builds is not None else None
-            for population in populations:
+            for release_group in release_groups:
                 record_rebuild_checkpoint("planning categories")
-                scope = self.scope_categories(snapshot, population.version_id, edition)
+                scope = self.scope_categories(snapshot, release_group.version_id, edition)
                 # Prior memberships are stored per version scope.
-                for version_id in population.scopes or (population.version_id,):
+                for version_id in release_group.scopes or (release_group.version_id,):
                     scoped = replace(scope, version_id=version_id)
                     keys |= scoped.affected(snapshot.changed_builds, snapshot.prior)
                     if expected is not None and snapshot.expected_builds is not None:
@@ -152,14 +152,14 @@ class RecordPlanner:
         return EditionRecordPlan(
             edition=edition,
             snapshot=snapshot,
-            populations=populations,
+            release_groups=release_groups,
             keys=None if keys is None else frozenset(keys),
             expected_keys=None if expected is None else frozenset(expected),
             refresh_door_regions=snapshot.kind is BuildKind.DOOR and (snapshot.full or bool(snapshot.changed_builds)),
         )
 
     @staticmethod
-    def _populations(snapshot: RecordSnapshot, edition: Edition) -> tuple[Population, ...]:
+    def _release_groups(snapshot: RecordSnapshot, edition: Edition) -> tuple[ReleaseGroup, ...]:
         members: dict[int, list[int]] = defaultdict(list)
         for source in snapshot.sources:
             for version in source.version_ids:
@@ -169,13 +169,13 @@ class RecordPlanner:
         for version, ids in members.items():
             groups[tuple(ids)].add(version)
         scopes = [version for version in snapshot.version_ids if version is not None]
-        populations = [Population(None, (None,) if None in snapshot.version_ids else ())]
-        populations.extend(
-            Population(frozenset(releases), tuple(v for v in scopes if v in releases)) for releases in groups.values()
+        release_groups = [ReleaseGroup(None, (None,) if None in snapshot.version_ids else ())]
+        release_groups.extend(
+            ReleaseGroup(frozenset(releases), tuple(v for v in scopes if v in releases)) for releases in groups.values()
         )
         # A scope without eligible builds still needs its records retired.
-        populations.extend(Population(frozenset({v}), (v,)) for v in scopes if v not in members)
-        return tuple(populations)
+        release_groups.extend(ReleaseGroup(frozenset({v}), (v,)) for v in scopes if v not in members)
+        return tuple(release_groups)
 
     @staticmethod
     def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:

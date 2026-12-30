@@ -20,7 +20,7 @@ from squid.api.security import requires
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.tag_review import MappingResult, ReviewedName
 from squid.core.builds.domain.community import CommunityTag, TagUse
-from squid.core.builds.domain.tags import UnofficialKind
+from squid.core.builds.domain.tags import UnresolvedTagKind
 from squid.core.builds.history import HistoryActor
 from squid.core.edits.domain import EditCommand, EditTarget, Revision
 from squid.core.pagination import ChronologicalSort
@@ -103,7 +103,7 @@ class TagProposalDetail(TagEditResponse):
 
 
 class ReviewedNameView(BaseModel):
-    kind: UnofficialKind
+    kind: UnresolvedTagKind
     name: str
     builds: int
     """How many builds hold the name; 0 for a proposal no build names yet."""
@@ -130,14 +130,14 @@ class ApproveNameRequest(BaseModel):
 
 
 class MapNameRequest(BaseModel):
-    kind: UnofficialKind
+    kind: UnresolvedTagKind
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     tag_key: str
     """The approved tag's `key`."""
 
 
 class DropNameRequest(BaseModel):
-    kind: UnofficialKind
+    kind: UnresolvedTagKind
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 

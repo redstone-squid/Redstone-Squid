@@ -14,7 +14,7 @@ from squid.core.builds.application import BuildCompatibilityService, BuildQueryS
 from squid.core.builds.application.moderation import BuildModeration
 from squid.core.builds.application.queries import PublicBuildSummary, private_build_submitter
 from squid.core.builds.application.tag_review import TagReview
-from squid.core.builds.domain.door_needs import DoorNeed
+from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.history import HistoryActor
 from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
@@ -86,7 +86,7 @@ class ReviewItem:
     subject_id: str
     description: str | None = None
     build: PublicBuildSummary | None = None
-    needs: tuple[DoorNeed, ...] = ()
+    needs: tuple[MissingDoorFact, ...] = ()
     """What the build lacks before it can hold records, most important first."""
 
 

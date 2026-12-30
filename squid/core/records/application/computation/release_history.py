@@ -1,4 +1,4 @@
-"""Share each population's results and holder periods across compatible releases."""
+"""Share each release group's results and holder periods across compatible releases."""
 
 import json
 from collections import defaultdict
@@ -37,7 +37,7 @@ class _Coverage:
     result: RecordResult
     current_releases: set[int] = field(default_factory=set)
     # Entering and leaving an outcome both toggle these releases at the boundary,
-    # so a population that keeps the outcome across a boundary leaves it unchanged.
+    # so a release group that keeps the outcome across a boundary leaves it unchanged.
     boundaries: dict[datetime, set[int]] = field(default_factory=lambda: defaultdict(set))
 
     def periods(self, category: CategoryIdentity, criterion: RecordCriterion) -> Iterable[ReleasePeriod]:
@@ -58,9 +58,9 @@ class _Coverage:
 
 @dataclass(slots=True)
 class ReleaseHistory:
-    """Merge the results of each population into periods shared across releases.
+    """Merge the results of each release group into periods shared across releases.
 
-    Every population ranks a category once. Identical outcomes at different releases
+    Every release group ranks a category once. Identical outcomes at different releases
     share a period, so a title usually needs one row for all of its releases.
     All-time periods are kept apart, with null releases.
     """
@@ -71,7 +71,7 @@ class ReleaseHistory:
     _all_time: list[ReleasePeriod] = field(default_factory=list)
 
     def add(self, releases: frozenset[int] | None, record: ComputedRecordResult) -> None:
-        """Add a population's result and its reconstructed holder periods."""
+        """Add a release group's result and its reconstructed holder periods."""
         category = record.category.identity
         if releases is None:
             self._all_time.append(

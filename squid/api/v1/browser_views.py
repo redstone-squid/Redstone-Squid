@@ -20,7 +20,7 @@ from squid.core.auth.application.viewer import SessionCounts, SessionUser
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.edit_policy import BuildEditMode
 from squid.core.builds.models import Build
-from squid.core.catalogue.domain.baseline import BaselineRestriction, baseline_search_option
+from squid.core.catalogue.domain.baseline import ExpectedRestriction, baseline_search_option
 from squid.core.collections.saved_filters import SavedFilterDetail
 from squid.core.conversations.domain import ConversationTimeline
 from squid.core.conversations.reasons import REASONS, ReasonUse
@@ -55,7 +55,7 @@ class SessionSnapshot:
     signed_in_at: Instant | None
     """When this browser signed in; irreversible changes need it within ten minutes. Null without a browser session."""
 
-    title_baseline: BaselineRestriction | None = None
+    title_baseline: ExpectedRestriction | None = None
     default_filters: tuple[SavedFilterDetail, ...] = ()
     """The saved filter that opens each listing, for the listings that have one."""
 

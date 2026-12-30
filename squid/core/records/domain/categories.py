@@ -6,14 +6,14 @@ from decimal import Decimal
 from typing import Self, cast
 
 from squid.core.builds.domain import (
-    DOOR_ORIENTATION_NAMES,
     EXTENDER_DIRECTIONS,
+    STORED_DOOR_ORIENTATIONS,
     BuildCategory,
     BuildListFilters,
     DoorOpeningFilter,
-    DoorOrientationLiteral,
-    DoorTypeLiteral,
+    DoorOrientation,
     ExtenderDirectionLiteral,
+    StoredDoorOrientation,
 )
 from squid.core.catalogue.domain.baseline import display_baseline
 from squid.core.catalogue.domain.titles import CatalogueName
@@ -86,7 +86,7 @@ class CategorySearch:
     category: BuildCategory
     edition: Edition
     opening: str | None = None
-    door_orientation: DoorTypeLiteral | None = None
+    door_orientation: DoorOrientation | None = None
     extender_direction: ExtenderDirectionLiteral | None = None
     length: int | None = None
     pattern_slug: tuple[str, ...] = ()
@@ -167,10 +167,10 @@ class CategoryIdentity:
             restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids if tag_id != trapdoor_id),
         )
         if isinstance(shape, DoorShape):
-            if shape.opening is None or shape.orientation not in DOOR_ORIENTATION_NAMES:
+            if shape.opening is None or shape.orientation not in STORED_DOOR_ORIENTATIONS:
                 return None
             door_type = (
-                "Trapdoor" if trapdoor_id in self.restriction_ids else cast(DoorOrientationLiteral, shape.orientation)
+                "Trapdoor" if trapdoor_id in self.restriction_ids else cast(StoredDoorOrientation, shape.orientation)
             )
             # The depth keeps 3x3 apart from 3x3x2, which is another category.
             opening = "x".join(map(str, shape.opening))

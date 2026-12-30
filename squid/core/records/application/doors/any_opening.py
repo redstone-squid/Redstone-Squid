@@ -11,7 +11,7 @@ from typing import Self
 import anyio
 
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.builds.domain import DOOR_TYPE_NAMES, DoorOrientationLiteral, DoorTypeLiteral
+from squid.core.builds.domain import DOOR_ORIENTATIONS, DoorOrientation, StoredDoorOrientation
 from squid.core.builds.domain.door_openings import DoorAtOpening
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.builds.domain.openings import Opening
@@ -78,7 +78,7 @@ class OpeningRecord:
 class OpeningRecordDetail(OpeningRecord):
     runners_up: tuple[PublicBuildSummary, ...] = ()
     """Who would hold it without the holders."""
-    unsettled: tuple[PublicBuildSummary, ...] = ()
+    unclear: tuple[PublicBuildSummary, ...] = ()
     """Doors that might reach this opening."""
     neighbours: tuple[OpeningRecord, ...] = ()
     """The same record one block narrower, wider, shorter and taller, where somebody holds it."""
@@ -107,7 +107,7 @@ class OpeningRecordQuery:
     opening: Opening
     pattern_slugs: tuple[str, ...]
     restriction_slugs: tuple[str, ...] = ()
-    door_type: DoorTypeLiteral = "Door"
+    door_type: DoorOrientation = "Door"
     edition: Edition = "Java"
     criterion: RecordCriterion = RecordCriterion.SMALLEST
     version: str = RecordVersionShortcut.ALL_TIME
@@ -140,14 +140,14 @@ class DoorTags:
     """The tags that name a door category at every opening."""
 
     edition: Edition
-    orientation: DoorOrientationLiteral
+    orientation: StoredDoorOrientation
     patterns: tuple[CandidateTag, ...]
     restrictions: tuple[CandidateTag, ...] = ()
 
     @classmethod
     def of_type(
         cls,
-        door_type: DoorTypeLiteral,
+        door_type: DoorOrientation,
         edition: Edition,
         patterns: tuple[CandidateTag, ...],
         restrictions: tuple[CandidateTag, ...],
@@ -196,7 +196,7 @@ class _Standing:
     tags: DoorTags
     opening: Opening
     holder_ids: tuple[int, ...]
-    unsettled_ids: tuple[int, ...]
+    unclear_ids: tuple[int, ...]
     no_holder: NoHolderReason | None
 
     @classmethod
@@ -215,8 +215,8 @@ class _Standing:
         else:
             reason = NoHolderReason.NO_DOOR
         reaching = {c.build_id for c in result.configurations if c.membership is PointStatus.SUPPORTED}
-        unsettled = {c.build_id for c in result.configurations if c.membership is PointStatus.UNRESOLVED}
-        return cls(tags, opening, result.ranking.holder_ids, tuple(sorted(unsettled - reaching)), reason)
+        unclear = {c.build_id for c in result.configurations if c.membership is PointStatus.UNRESOLVED}
+        return cls(tags, opening, result.ranking.holder_ids, tuple(sorted(unclear - reaching)), reason)
 
     @property
     def identity(self) -> CategoryIdentity:
@@ -292,7 +292,7 @@ class OpeningRecordService:
             _surroundings, query, tags, nearby, entrants, limiter=self._limiter
         )
         held = [standing for standing in around if standing.no_holder is None]
-        named = await self._summaries((here, *held), entrants, extra=(*runners_up, *here.unsettled_ids))
+        named = await self._summaries((here, *held), entrants, extra=(*runners_up, *here.unclear_ids))
         trapdoor_id = trapdoor.id if trapdoor is not None else None
         record = _record(here, query.criterion, slugs, trapdoor_id, saved, named)
         return OpeningRecordDetail(
@@ -304,7 +304,7 @@ class OpeningRecordService:
             holders=record.holders,
             no_holder=record.no_holder,
             runners_up=named.at(query.opening, runners_up),
-            unsettled=named.at(query.opening, here.unsettled_ids),
+            unclear=named.at(query.opening, here.unclear_ids),
             neighbours=tuple(_record(standing, query.criterion, slugs, trapdoor_id, saved, named) for standing in held),
             multi_size_records=tuple(record.ref() for record in wider),
             tag_links=links,
@@ -325,7 +325,7 @@ class OpeningRecordService:
             or (filters.build_kinds and BuildKind.DOOR not in filters.build_kinds)
         ):
             return OpeningRecords()
-        door_types = filters.door_orientations or tuple(DOOR_TYPE_NAMES)
+        door_types = filters.door_orientations or tuple(DOOR_ORIENTATIONS)
         edition = filters.edition
 
         async def compare() -> OpeningComparison:
@@ -439,7 +439,7 @@ def _record(
     )
 
 
-def _orientations(door_types: Collection[DoorTypeLiteral]) -> frozenset[DoorOrientationLiteral]:
+def _orientations(door_types: Collection[DoorOrientation]) -> frozenset[StoredDoorOrientation]:
     """The stored orientations of doors of `door_types`."""
     return frozenset("Skydoor" if door_type == "Trapdoor" else door_type for door_type in door_types)
 
@@ -470,7 +470,7 @@ def _surroundings(
 
 def _by_category(
     filters: RecordListFilters,
-    door_types: Sequence[DoorTypeLiteral],
+    door_types: Sequence[DoorOrientation],
     edition: Edition,
     opening: Opening,
     criterion: RecordCriterion,

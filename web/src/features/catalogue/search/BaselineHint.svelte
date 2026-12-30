@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BaselineRestriction } from "@/generated/types.gen";
+  import type { ExpectedRestriction } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Chip from "@/ui/feedback/Chip.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -12,7 +12,7 @@
    * added. Shows nothing when the visitor has no preference.
    */
   type Props = {
-    option: BaselineRestriction | null | undefined;
+    option: ExpectedRestriction | null | undefined;
     url: URL;
     query?: string;
     scope?: SearchPageScope;

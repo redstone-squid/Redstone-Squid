@@ -9,7 +9,7 @@ from sqlalchemy import ColumnElement, and_, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from squid.core.builds.domain import DOOR_TYPE_NAMES, EXTENDER_DIRECTIONS
+from squid.core.builds.domain import DOOR_ORIENTATIONS, EXTENDER_DIRECTIONS
 from squid.core.records.application.read_models import RecordVariant, RecordVariants
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
@@ -17,7 +17,7 @@ from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, 
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.models import TagDefinition, TagRelation
 
-_ORIENTATIONS = (*DOOR_TYPE_NAMES, *EXTENDER_DIRECTIONS)
+_ORIENTATIONS = (*DOOR_ORIENTATIONS, *EXTENDER_DIRECTIONS)
 
 
 class _Part(Enum):

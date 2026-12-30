@@ -28,7 +28,7 @@ from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildReader
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag, TagUse
-from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
+from squid.core.builds.domain.tags import UnresolvedTagKind, normalize_tag_name
 from squid.core.builds.errors import AliasAlreadyAddedError
 from squid.core.edits.application import EditRunner
 from squid.core.edits.domain import EditCommand, EditTarget, EditValues, Revision
@@ -55,7 +55,7 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagDefinition, TagReviewAction
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
-_KINDS: dict[UnofficialKind, TagSemanticKind] = {
+_KINDS: dict[UnresolvedTagKind, TagSemanticKind] = {
     "restriction": TagSemanticKind.RESTRICTION,
     "pattern": TagSemanticKind.PATTERN,
     "showcase": TagSemanticKind.SHOWCASE,
@@ -66,7 +66,7 @@ _KINDS: dict[UnofficialKind, TagSemanticKind] = {
 class UnofficialName:
     """One unofficial name, in its most common spelling, how many builds hold it, and a few of them."""
 
-    kind: UnofficialKind
+    kind: UnresolvedTagKind
     name: str
     builds: int
     examples: tuple[int, ...] = ()
@@ -76,7 +76,7 @@ class UnofficialName:
 class ReviewedName:
     """A name waiting on staff: held by `builds` builds, proposed as `proposal`, or both."""
 
-    kind: UnofficialKind
+    kind: UnresolvedTagKind
     name: str
     builds: int
     examples: tuple[int, ...]
@@ -97,7 +97,7 @@ class UnofficialTagQueries(Protocol):
         """Every unofficial name, most builds first."""
         ...
 
-    async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
+    async def unofficial_holders(self, kind: UnresolvedTagKind, name: str) -> Sequence[int]:
         """IDs of builds holding `name` as an unofficial name of `kind`, matched normalized."""
         ...
 
@@ -264,7 +264,7 @@ class TagReview:
             proposals=(tag_id,),
         )
 
-    async def map(self, kind: UnofficialKind, name: str, tag_key: str) -> MappingResult:
+    async def map(self, kind: UnresolvedTagKind, name: str, tag_key: str) -> MappingResult:
         """Give every build holding `name` the approved tag `tag_key` in its place.
 
         Mapping a restriction also adds the name as an alias, so later submissions resolve it.
@@ -300,7 +300,7 @@ class TagReview:
             proposals=rejected,
         )
 
-    async def drop(self, kind: UnofficialKind, name: str) -> MappingResult:
+    async def drop(self, kind: UnresolvedTagKind, name: str) -> MappingResult:
         """Take `name` off every build holding it, and reject a pending proposal of that name."""
         await self._permissions.require(self._actor, TAG_PROPOSAL_REJECT)
         rejected = await self._reject_proposals(kind, name)
@@ -313,7 +313,7 @@ class TagReview:
             proposals=rejected,
         )
 
-    async def _reject_proposals(self, kind: UnofficialKind, name: str) -> list[int]:
+    async def _reject_proposals(self, kind: UnresolvedTagKind, name: str) -> list[int]:
         if kind != "showcase":
             return []
         key = normalize_tag_name(name)
@@ -329,7 +329,7 @@ class TagReview:
 
     async def _edit_holders(
         self,
-        kind: UnofficialKind,
+        kind: UnresolvedTagKind,
         name: str,
         change: Callable[[BuildState, str], BuildState],
         tag_name: str | None,
@@ -378,7 +378,7 @@ class TagReview:
         return MappingResult(tuple(mapped), tuple(failed))
 
 
-def without_name(state: BuildState, kind: UnofficialKind, name: str) -> BuildState:
+def without_name(state: BuildState, kind: UnresolvedTagKind, name: str) -> BuildState:
     """`state` without the unofficial `name` of `kind`."""
     key = normalize_tag_name(name)
     spec = state.spec
@@ -398,7 +398,7 @@ def without_name(state: BuildState, kind: UnofficialKind, name: str) -> BuildSta
     return replace(state, spec=replace(spec, unresolved=unresolved))
 
 
-def mapped_state(state: BuildState, kind: UnofficialKind, name: str, tag: TagDefinition) -> BuildState:
+def mapped_state(state: BuildState, kind: UnresolvedTagKind, name: str, tag: TagDefinition) -> BuildState:
     """`state` with the unofficial `name` replaced by the official `tag`."""
     state = without_name(state, kind, name)
     spec = state.spec

@@ -15,20 +15,20 @@ from squid.core.tags.domain.official import Trait
 from squid.core.tags.official import OFFICIAL_TAGS
 
 
-class DoorKind(StrEnum):
+class DoorFormKind(StrEnum):
     FIXED = "fixed"
     EXPANDABLE = "expandable"
     TILEABLE = "tileable"
 
     @classmethod
-    def from_tag(cls, key: str | None) -> DoorKind | None:
+    def from_tag(cls, key: str | None) -> DoorFormKind | None:
         """The kind a restriction names, such as expandable for *infinite expandable*; None for other tags."""
         if OFFICIAL_TAGS.has(key, Trait.TILEABLE):
             return cls.TILEABLE
         return cls.EXPANDABLE if key in OFFICIAL_TAGS.expansion_keys else None
 
     @classmethod
-    def of(cls, keys: Iterable[str | None], *, has_formulas: bool, has_tile: bool) -> DoorKind:
+    def of(cls, keys: Iterable[str | None], *, has_formulas: bool, has_tile: bool) -> DoorFormKind:
         """The kind a door's restrictions name, or else the one its facts imply."""
         named = {cls.from_tag(key) for key in keys}
         for kind in (cls.TILEABLE, cls.EXPANDABLE):
@@ -41,7 +41,7 @@ class DoorKind(StrEnum):
     def with_tag(self, keys: Sequence[str]) -> tuple[str, ...]:
         """`keys` without the restrictions of other kinds, and with one that names this kind."""
         kept = tuple(key for key in keys if self.from_tag(key) in (None, self))
-        if self is DoorKind.FIXED or any(self.from_tag(key) is self for key in kept):
+        if self is DoorFormKind.FIXED or any(self.from_tag(key) is self for key in kept):
             return kept
         return (*kept, self.value)
 
@@ -85,6 +85,6 @@ class TileableDoor:
         return self.example
 
 
-type DoorScaling = ExpandableDoor | TileableDoor
+type MultiSizeDoor = ExpandableDoor | TileableDoor
 """A door that comes in more than one size."""
-type DoorForm = FixedDoor | DoorScaling
+type DoorForm = FixedDoor | MultiSizeDoor

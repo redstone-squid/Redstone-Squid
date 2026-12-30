@@ -12,7 +12,7 @@ from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
     AttachmentKind,
     DoorOpeningFilter,
-    DoorTypeLiteral,
+    DoorOrientation,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
 )
@@ -29,7 +29,7 @@ from squid.core.records.domain.categories import CategoryIdentity, CategorySearc
 from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.holdings import MultiSizeRecordRef, RecordRef
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
+from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
 from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -175,7 +175,7 @@ class RecordListFilters:
     """Current or former slugs."""
     door_opening: DoorOpeningFilter = ANY_DOOR_OPENING
     """Setting any bound keeps only door records."""
-    door_orientations: tuple[DoorTypeLiteral, ...] = ()
+    door_orientations: tuple[DoorOrientation, ...] = ()
     """Keeps only door records with one of these orientations."""
     extender_directions: tuple[ExtenderDirectionLiteral, ...] = ()
     """Keeps only extender records with one of these directions."""
@@ -260,7 +260,7 @@ class RecordCategoryChoices:
 
     criteria: tuple[RecordCriterion, ...]
     openings: tuple[str, ...]
-    door_orientations: tuple[DoorTypeLiteral, ...]
+    door_orientations: tuple[DoorOrientation, ...]
     extender_directions: tuple[ExtenderDirectionLiteral, ...]
     patterns: tuple[RecordFilterOption, ...]
     restrictions: tuple[RecordFilterOption, ...]
@@ -427,14 +427,14 @@ class VolumeRange:
 
 @dataclass(frozen=True, slots=True)
 class HeldRegion:
-    region: DoorWinningRegion
+    region: WinningSizes
     volume: VolumeRange | None
     """The holders' volume. Null when it isn't known, or every holder is hidden."""
 
     @classmethod
     def measure(
         cls,
-        region: DoorWinningRegion,
+        region: WinningSizes,
         builds: Mapping[int, PublicBuildSummary],
         formulas: Mapping[int, ExpansionFormulas],
     ) -> Self:
@@ -471,13 +471,13 @@ class OpeningRegions:
     """Who holds a door category's smallest record at each opening size.
 
     The regions come from the last exact comparison. `builds` holds their public holders;
-    a region whose holders are all hidden names none of them. `unsettled` are expandable doors
+    a region whose holders are all hidden names none of them. `unclear` are expandable doors
     that might also compete at openings their sources leave unclear.
     """
 
     regions: tuple[HeldRegion, ...]
     builds: tuple[PublicBuildSummary, ...]
-    unsettled: tuple[PublicBuildSummary, ...] = ()
+    unclear: tuple[PublicBuildSummary, ...] = ()
 
     @classmethod
     def from_result(
@@ -491,7 +491,7 @@ class OpeningRegions:
         return cls(
             tuple(HeldRegion.measure(region, builds, formulas) for region in result.regions),
             tuple(builds[build_id] for build_id in holders if build_id in builds),
-            tuple(builds[build_id] for build_id in result.unsettled_build_ids if build_id in builds),
+            tuple(builds[build_id] for build_id in result.unclear_build_ids if build_id in builds),
         )
 
 

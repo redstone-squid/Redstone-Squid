@@ -73,5 +73,5 @@
   all={regions.map(({ row }) => row)}
   spans={record.multi_size_records ?? []}
   edition={record.edition}
-  unsettled={record.opening_regions?.unsettled}
+  unclear={record.opening_regions?.unclear}
 />

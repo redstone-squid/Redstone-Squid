@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from squid.core.actors import Actor
 from squid.core.builds.application.ports import BuildUnitOfWork
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.door_needs import DoorNeed
+from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.models import Build
 from squid.core.conversations.application import ConversationRepository
@@ -55,9 +55,9 @@ class Inbox:
 
 
 @dataclass(frozen=True, slots=True)
-class DoorNeeds:
+class DoorMissingFacts:
     build_id: int
-    needs: tuple[DoorNeed, ...]
+    needs: tuple[MissingDoorFact, ...]
 
 
 class IssueSource(BaseModel):
@@ -69,7 +69,7 @@ class ModerationRepository(Protocol):
     async def inbox(self, category: Queue, offset: int) -> Inbox: ...
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
-    async def door_needs(self) -> list[DoorNeeds]: ...
+    async def door_needs(self) -> list[DoorMissingFacts]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
 
@@ -118,7 +118,7 @@ class BuildModeration:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return await uow.moderation.issues(selector, page_size)
 
-    async def door_needs(self, selector: PageSelector, page_size: int) -> Page[DoorNeeds]:
+    async def door_needs(self, selector: PageSelector, page_size: int) -> Page[DoorMissingFacts]:
         """Page published expandable and tileable doors that lack facts records need, worst first."""
         async with self._factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)

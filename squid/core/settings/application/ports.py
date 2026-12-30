@@ -3,7 +3,7 @@
 from collections.abc import Collection, Iterable, Sequence
 from typing import Protocol
 
-from squid.core.catalogue.domain.baseline import BaselineRestriction
+from squid.core.catalogue.domain.baseline import ExpectedRestriction
 from squid.core.settings.domain.runtime import RuntimeSettings
 from squid.core.settings.models import RuntimeSetting, ServerSetting
 from squid.core.unit_of_work import UnitOfWork
@@ -13,7 +13,7 @@ from squid.core.voting.application.ports import VoteRepository
 class SettingsRepository(Protocol):
     """Settings entities attached to the caller's transaction."""
 
-    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]: ...
+    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[ExpectedRestriction, ...]: ...
 
     async def discord_locale(self, discord_id: int) -> str | None: ...
 

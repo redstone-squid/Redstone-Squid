@@ -7,7 +7,7 @@ from itertools import islice, product
 from math import prod
 from typing import Self
 
-from squid.core.builds.domain.door_form import DoorScaling, TileableDoor
+from squid.core.builds.domain.door_form import MultiSizeDoor, TileableDoor
 from squid.core.builds.domain.expandable_size import AdjustableAxis, FixedAxis, OpeningAxis, read_axis
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import DoorConfiguration, NormalizedExpansion, PointStatus
@@ -159,7 +159,7 @@ class SupportedOpenings:
 
 
 @dataclass(frozen=True, slots=True)
-class DoorFamily:
+class DoorMatch:
     """An expandable or tileable door that matches an opening filter."""
 
     build_id: int
@@ -168,7 +168,7 @@ class DoorFamily:
 
     @classmethod
     def match(
-        cls, build_id: int, door: DoorScaling, wanted: DoorOpeningFilter, *, flippable: bool, tiles: bool
+        cls, build_id: int, door: MultiSizeDoor, wanted: DoorOpeningFilter, *, flippable: bool, tiles: bool
     ) -> Self | None:
         """`door` if it can be built at an opening `wanted` keeps, or None.
 

@@ -18,7 +18,7 @@ from dataclasses import replace
 from functools import lru_cache
 from typing import Final
 
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.form.fields import (
@@ -570,9 +570,9 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
         control=ControlKind.CHOICE,
         value_kind=ValueKind.STRING,
         options=(
-            ChoiceOption(DoorKind.FIXED, localize(tr(t"submissions-door-form-fixed = One size"))),
-            ChoiceOption(DoorKind.EXPANDABLE, localize(tr(t"submissions-door-form-expandable = Expandable"))),
-            ChoiceOption(DoorKind.TILEABLE, localize(tr(t"submissions-door-form-tileable = Tileable"))),
+            ChoiceOption(DoorFormKind.FIXED, localize(tr(t"submissions-door-form-fixed = One size"))),
+            ChoiceOption(DoorFormKind.EXPANDABLE, localize(tr(t"submissions-door-form-expandable = Expandable"))),
+            ChoiceOption(DoorFormKind.TILEABLE, localize(tr(t"submissions-door-form-tileable = Tileable"))),
         ),
     )
     expansion = FormField(
@@ -587,7 +587,7 @@ def _door_form(localize: Callable[[Text], str]) -> CategoryForm:
         control=ControlKind.DOOR_EXPANSION,
         value_kind=ValueKind.DOOR_EXPANSION,
         required_capability="door_expansion",
-        visible_when=VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorKind.EXPANDABLE.value),
+        visible_when=VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorFormKind.EXPANDABLE.value),
     )
     return CategoryForm(
         code="door",
@@ -635,7 +635,7 @@ def _tile_fields(localize: Callable[[Text], str]) -> tuple[FormField, ...]:
         _duration_field("tile_opening_time", tr(t"submissions-tile-opening-time = Opening time of one tile"), localize),
         _duration_field("tile_closing_time", tr(t"submissions-tile-closing-time = Closing time of one tile"), localize),
     )
-    tileable = VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorKind.TILEABLE.value)
+    tileable = VisibilityRule("door_form", VisibilityOperator.EQUALS, DoorFormKind.TILEABLE.value)
     return tuple(replace(field, visible_when=tileable) for field in fields)
 
 

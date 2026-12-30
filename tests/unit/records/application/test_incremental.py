@@ -3,7 +3,7 @@
 Publishing only affected categories must match recomputing everything. The test keeps an in-memory publication: the outcome of each live record and the
 members of each live category, as the repository stores them. Random build
 edits are applied one at a time through the affected-set path, and after each
-the publication must equal a full recompute from nothing. Populations mix
+the publication must equal a full recompute from nothing. Release groups mix
 thresholds, restrictions, sizes, versions and families, the cases where a
 change reaches categories without the changed build.
 """
@@ -157,7 +157,7 @@ def _published(computation: RecordComputationService, sources: dict[int, Candida
 @given(st.data())
 def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -> None:
     computation = _computation()
-    count = data.draw(st.integers(1, 5), label="population")
+    count = data.draw(st.integers(1, 5), label="release_group")
     sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
     publication = _published(computation, sources)
 
@@ -183,7 +183,7 @@ def test_incremental_publication_matches_a_full_recompute(data: st.DataObject) -
 @given(st.data())
 def test_one_builds_categories_match_the_full_scope(data: st.DataObject) -> None:
     planner = _computation().planner
-    count = data.draw(st.integers(1, 6), label="population")
+    count = data.draw(st.integers(1, 6), label="release_group")
     sources = {build_id: data.draw(_builds(build_id), label=f"build {build_id}") for build_id in range(1, count + 1)}
     snapshot = _snapshot(sources)
     eager = planner.scope_categories(snapshot, None, "Java").categories

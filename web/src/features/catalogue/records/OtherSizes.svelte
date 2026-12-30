@@ -8,7 +8,7 @@
   import Section from "@/ui/patterns/Section.svelte";
   import DoorSizeTable, { type DoorSizeRow } from "./DoorSizeTable.svelte";
   import { multiSizeDestination } from "./presentation";
-  import UnsettledDoors from "./UnsettledDoors.svelte";
+  import UnclearDoors from "./UnclearDoors.svelte";
 
   /**
    * A door record at other sizes: the `rows` nearest its own, `all` of them behind a summary line
@@ -20,14 +20,14 @@
     all?: DoorSizeRow[];
     spans: MultiSizeRecordRef[];
     edition: "Java" | "Bedrock";
-    unsettled?: PublicBuildSummary[];
+    unclear?: PublicBuildSummary[];
   };
-  let { rows, all = rows, spans, edition, unsettled = [] }: Props = $props();
+  let { rows, all = rows, spans, edition, unclear = [] }: Props = $props();
   // A single size that is this record's own repeats the page.
   const tabled = $derived(rows.some((row) => row.current !== true || row.href === undefined));
 </script>
 
-{#if tabled || spans.length > 0 || unsettled.length > 0}
+{#if tabled || spans.length > 0 || unclear.length > 0}
   <Section title={m.recordOtherSizes()}>
     <Layout pattern="stack" gap="md">
       {#if tabled}
@@ -50,7 +50,7 @@
           {/each}
         </Layout>
       {/if}
-      <UnsettledDoors builds={unsettled} />
+      <UnclearDoors builds={unclear} />
     </Layout>
   </Section>
 {/if}

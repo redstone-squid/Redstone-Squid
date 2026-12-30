@@ -1,6 +1,6 @@
 """Persist record wording, computation bookkeeping and door queries.
 
-Titles and their results live in `timeline_models`. RecordDefinition stores a
+Titles and their results live in `timeline_models`. RecordTitle stores a
 title's wording under one RulesRevision, identified by the rules document hash
 and calculator/formatter versions. RecordDefinitionTag stores the tags a
 definition requires. RecordCategoryMembership indexes the builds in each
@@ -106,7 +106,7 @@ class RulesRevision(Base, kw_only=True):
     )
 
 
-class RecordDefinition(Base, kw_only=True):
+class RecordTitle(Base, kw_only=True):
     """The name and tags of a record under a rules revision."""
 
     __tablename__ = "title_definitions"

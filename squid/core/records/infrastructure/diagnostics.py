@@ -13,8 +13,8 @@ from squid.core.records.application.ports import StoredRecord
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.infrastructure.publication import category_memberships
 from squid.core.records.infrastructure.reads import record_in_scope, title_definitions
-from squid.core.records.models import RecordDefinition
 from squid.core.records.models import RecordDrift as RecordDriftRow
+from squid.core.records.models import RecordTitle
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
 
 
@@ -56,11 +56,11 @@ class PostgresRecordDiagnostics:
         """List the latest names of titles with current results that contain formatter diagnostics."""
         session = self._active_session()
         statement = (
-            select(TimelineTitle.id, TimelineTitle.build_kind, RecordDefinition)
-            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
+            select(TimelineTitle.id, TimelineTitle.build_kind, RecordTitle)
+            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id))
             .where(
                 exists().where(TimelineCurrent.title_id == TimelineTitle.id),
-                RecordDefinition.title_diagnostics != [],
+                RecordTitle.title_diagnostics != [],
             )
             .order_by(TimelineTitle.id)
         )
@@ -101,8 +101,8 @@ class PostgresRecordDiagnostics:
         order = KeysetOrder("newest", RecordDriftRow.id, RecordDriftRow.id, descending=True)
         page = await order.page(
             self._active_session(),
-            select(RecordDriftRow, RecordDefinition).outerjoin(
-                RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(RecordDriftRow.record_id)
+            select(RecordDriftRow, RecordTitle).outerjoin(
+                RecordTitle, RecordTitle.id == RecordTitle.latest_id(RecordDriftRow.record_id)
             ),
             selector,
             page_size=page_size,

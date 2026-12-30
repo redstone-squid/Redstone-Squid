@@ -6,7 +6,7 @@ import squid_ui as ui
 from squid.bot.catalogue.build_label import build_reference
 from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.ui import tr
-from squid.core.records.domain.regions.openings import DoorWinningRegion
+from squid.core.records.domain.regions.openings import WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
 from squid.core.search.application.results import MultiSizeSearchHit
 from squid_i18n import Text
@@ -51,7 +51,7 @@ def span_lines(hit: MultiSizeSearchHit) -> tuple[Text, ...]:
     return tuple(lines)
 
 
-def region_text(region: DoorWinningRegion, span: OpeningSpan) -> ui.TextLike:
+def region_text(region: WinningSizes, span: OpeningSpan) -> ui.TextLike:
     """Name a region in the sizes its span leaves open, as the website does.
 
     Regions whose width and height depend on each other are only written out on the website.

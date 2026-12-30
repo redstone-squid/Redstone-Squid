@@ -20,7 +20,7 @@ from squid.core.builds.application.queries import (
     PublicBuildDimensions,
     PublicBuildSummary,
 )
-from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrientationLiteral
+from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, StoredDoorOrientation
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.door_form import DoorForm, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.edit_policy import BuildEditMode
@@ -237,7 +237,7 @@ class DoorDetails(_EntranceMeasurements):
 
     category: Literal["Door"] = "Door"
     form: DoorFormDetails
-    orientation: DoorOrientationLiteral
+    orientation: StoredDoorOrientation
     patterns: list[str]
 
 

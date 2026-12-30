@@ -70,7 +70,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.holdings import headline_records
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
-from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
+from squid.core.records.infrastructure.reads import RecordCategory, RecordTitle, RecordVersionAlias, TimelineTitle
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -435,14 +435,14 @@ class PostgresNotificationRepository:
             return {}
         latest = (
             select(
-                RecordDefinition.record_id,
-                RecordDefinition.inline_name.label("title"),
-                RecordDefinition.title_parts,
+                RecordTitle.record_id,
+                RecordTitle.inline_name.label("title"),
+                RecordTitle.title_parts,
                 TimelineTitle.edition,
             )
-            .join(TimelineTitle, TimelineTitle.id == RecordDefinition.record_id)
-            .distinct(RecordDefinition.record_id)
-            .order_by(RecordDefinition.record_id, RecordDefinition.id.desc())
+            .join(TimelineTitle, TimelineTitle.id == RecordTitle.record_id)
+            .distinct(RecordTitle.record_id)
+            .order_by(RecordTitle.record_id, RecordTitle.id.desc())
             .subquery()
         )
         credits = attributed_credits()
@@ -1105,9 +1105,9 @@ class PostgresNotificationRepository:
         if not title_ids:
             return {}
         rows = await session.execute(
-            select(TimelineTitle, RecordDefinition, RecordCategory)
+            select(TimelineTitle, RecordTitle, RecordCategory)
             .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-            .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
+            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id))
             .where(TimelineTitle.id.in_(title_ids))
         )
         facts: dict[int, _RecordGain] = {}

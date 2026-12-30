@@ -32,11 +32,11 @@ from squid.core.records.models import (
     ComputationRun,
     MaterializationSource,
     RecordCategoryMembership,
-    RecordDefinition,
     RecordDefinitionTag,
     RecordInputGeneration,
     RecordRecomputeQueueItem,
     RecordTagRole,
+    RecordTitle,
     RecordVersionAlias,
     RulesRevision,
 )
@@ -336,10 +336,10 @@ class PostgresRecordPublication:
         categories = await self._active_session().scalars(
             select(RecordCategory)
             .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
-            .join(RecordDefinition, RecordDefinition.record_id == TimelineTitle.id)
+            .join(RecordTitle, RecordTitle.record_id == TimelineTitle.id)
             .where(
                 TimelineTitle.build_kind == kind,
-                RecordDefinition.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
+                RecordTitle.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
             )
             .distinct()
         )
@@ -376,7 +376,7 @@ class PostgresRecordPublication:
         rules_revision_id: int,
         kind: BuildKind,
         writes: Sequence[_DefinitionWrite],
-    ) -> dict[tuple[RecordCriterion, int], RecordDefinition]:
+    ) -> dict[tuple[RecordCriterion, int], RecordTitle]:
         """Persist titles' wording in bulk, creating missing titles and keeping explicit public requests."""
         if not writes:
             return {}
@@ -407,7 +407,7 @@ class PostgresRecordPublication:
             )
         )
         title_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in titles}
-        statement = insert(RecordDefinition)
+        statement = insert(RecordTitle)
         statement = statement.on_conflict_do_update(
             constraint="title_definitions_identity_key",
             set_={
@@ -421,10 +421,10 @@ class PostgresRecordPublication:
                         statement.excluded.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
                         statement.excluded.materialization_source,
                     ),
-                    else_=RecordDefinition.materialization_source,
+                    else_=RecordTitle.materialization_source,
                 ),
             },
-        ).returning(RecordDefinition)
+        ).returning(RecordTitle)
         definitions = await session.scalars(
             statement,
             [write.values(rules_revision_id, title_ids[write.key]) for write in ordered],
@@ -466,14 +466,14 @@ async def category_memberships(
     by_version: dict[int | None, list[int]] = defaultdict(list)
     for version_id, category in categories:
         by_version[version_id].append(ids[category])
-    populations = {}
+    release_groups = {}
     for version_id, wanted in by_version.items():
         for chunk in batched(wanted, _CATEGORY_FILTER_LIMIT, strict=False):
             rows = await session.scalars(
                 select(model).where(model.version_id.is_not_distinct_from(version_id), model.category_id.in_(chunk))
             )
-            populations.update(((row.version_id, by_id[row.category_id]), row) for row in rows)
-    return populations
+            release_groups.update(((row.version_id, by_id[row.category_id]), row) for row in rows)
+    return release_groups
 
 
 async def _published_results(

@@ -13,7 +13,7 @@
   import { describeRegion } from "./door-regions";
   import DoorSizeTable from "./DoorSizeTable.svelte";
   import { recordsRoute } from "./records-route";
-  import UnsettledDoors from "./UnsettledDoors.svelte";
+  import UnclearDoors from "./UnclearDoors.svelte";
 
   /**
    * The page of a smallest-door record over many sizes, such as every 3 high door: each range of
@@ -82,7 +82,7 @@
     {:else}
       <EmptyState title={m.recordsRegionNoHolder()} />
     {/if}
-    <UnsettledDoors builds={record.openings.unsettled ?? []} />
+    <UnclearDoors builds={record.openings.unclear ?? []} />
   </Section>
   <DescriptionList layout="inline" size="sm" items={facts} />
 </Layout>

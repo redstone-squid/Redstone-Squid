@@ -1,6 +1,6 @@
 <script lang="ts">
   import BuildRow from "@/features/catalogue/builds/BuildRow.svelte";
-  import type { DoorNeed, ReviewItem } from "@/generated/types.gen";
+  import type { MissingDoorFact, ReviewItem } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import { buildEditRoute } from "@/navigation/builds";
   import Link from "@/ui/content/Link.svelte";
@@ -9,7 +9,7 @@
 
   /** Expandable and tileable doors with the facts each one lacks; each links to its edit form. */
   let { items, label }: { items: ReviewItem[]; label: string } = $props();
-  const NEEDS: Record<DoorNeed, () => string> = {
+  const NEEDS: Record<MissingDoorFact, () => string> = {
     tile: m.doorNeedTile,
     opening: m.doorNeedOpening,
     volume: m.doorNeedVolume,

@@ -21,7 +21,7 @@ from pydantic import (
 )
 
 from squid.api.v1.schemas.submission_media import DraftMediaLimitsResponse
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.form import (
     CategoryForm,
@@ -112,7 +112,7 @@ class ChoiceOptionResponse(StrictSchema):
     description: str | None = Field(default=None, exclude_if=lambda value: value is None)
     build_count: int | None = Field(default=None, exclude_if=lambda value: value is None)
     restriction_type: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    door_form: DoorKind | None = Field(default=None, exclude_if=lambda value: value is None)
+    door_form: DoorFormKind | None = Field(default=None, exclude_if=lambda value: value is None)
     """The `door_form` answer this restriction needs, for restrictions about how a door grows."""
     applies_to: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     value_type: OptionValueType | None

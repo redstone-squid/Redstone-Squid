@@ -49,8 +49,8 @@ from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.models import (
     MultiSizeRecordHolder,
-    RecordDefinition,
     RecordRecomputeQueueItem,
+    RecordTitle,
     RecordVersionAlias,
 )
 from squid.core.records.timeline_models import (
@@ -71,7 +71,7 @@ from squid.core.versions.models import Version
 
 __all__ = [
     "RecordCategory",
-    "RecordDefinition",
+    "RecordTitle",
     "RecordVersionAlias",
     "TimelineCurrent",
     "TimelineOutcomeBuild",
@@ -379,7 +379,7 @@ async def _name_results(session: AsyncSession, results: tuple[RecordInScope, ...
     )
 
 
-def _names(titles: Mapping[int, tuple[TimelineTitle, RecordDefinition]]) -> dict[int, CatalogueName]:
+def _names(titles: Mapping[int, tuple[TimelineTitle, RecordTitle]]) -> dict[int, CatalogueName]:
     return {
         title.id: definition.name_for_category(title.category.identity, title.base_title)
         for title, definition in titles.values()
@@ -388,13 +388,13 @@ def _names(titles: Mapping[int, tuple[TimelineTitle, RecordDefinition]]) -> dict
 
 async def title_definitions(
     session: AsyncSession, title_ids: Collection[int], *, require_all: bool = False
-) -> dict[int, tuple[TimelineTitle, RecordDefinition]]:
+) -> dict[int, tuple[TimelineTitle, RecordTitle]]:
     """Return each title with its latest wording."""
     if not title_ids:
         return {}
     rows = await session.execute(
-        select(TimelineTitle, RecordDefinition)
-        .join(RecordDefinition, RecordDefinition.id == RecordDefinition.latest_id(TimelineTitle.id))
+        select(TimelineTitle, RecordTitle)
+        .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id))
         .where(TimelineTitle.id.in_(title_ids))
         .options(joinedload(TimelineTitle.category))
     )
@@ -479,7 +479,7 @@ def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
 
     That is a named title, or some sizes of a record that covers many.
     """
-    named = select(RecordDefinition.record_id).where(RecordDefinition.record_id == TimelineCurrent.title_id)
+    named = select(RecordTitle.record_id).where(RecordTitle.record_id == TimelineCurrent.title_id)
     titles = (
         select(TimelineOutcomeBuild.build_id)
         .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
@@ -647,7 +647,7 @@ async def describe_results(
     session: AsyncSession,
     rows: Sequence[tuple[int, dict[str, object], Version | None]],
     *,
-    definitions: Mapping[int, tuple[TimelineTitle, RecordDefinition]] | None = None,
+    definitions: Mapping[int, tuple[TimelineTitle, RecordTitle]] | None = None,
 ) -> tuple[RecordInScope, ...]:
     """Name each title ID, outcome and release, adding when it changed and when its holders began.
 

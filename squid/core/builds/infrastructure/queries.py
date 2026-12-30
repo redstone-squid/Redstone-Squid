@@ -49,7 +49,7 @@ from squid.core.builds.application.queries import (
 from squid.core.builds.application.tag_review import UnofficialName
 from squid.core.builds.domain import (
     ANY_DOOR_OPENING,
-    DOOR_TYPE_NAMES,
+    DOOR_ORIENTATIONS,
     EMPTY_BUILD_FILTERS,
     EXTENDER_DIRECTIONS,
     FLIPPABLE_ORIENTATIONS,
@@ -64,10 +64,10 @@ from squid.core.builds.domain import (
     UnresolvedTags,
 )
 from squid.core.builds.domain.credits import NO_ONE_KINDS
-from squid.core.builds.domain.door_form import DoorKind
-from squid.core.builds.domain.door_openings import DoorFamily
+from squid.core.builds.domain.door_form import DoorFormKind
+from squid.core.builds.domain.door_openings import DoorMatch
 from squid.core.builds.domain.opening_filter import DoorOpeningFilter
-from squid.core.builds.domain.tags import UnofficialKind, normalize_tag_name
+from squid.core.builds.domain.tags import UnresolvedTagKind, normalize_tag_name
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.infrastructure.listing import (
     at_chosen_opening,
@@ -379,9 +379,9 @@ class PostgresBuildQueries:
         rows = result.all()
         tiles = await self._asks_for_tiles(filters)
 
-        def matching() -> tuple[DoorFamily, ...]:
+        def matching() -> tuple[DoorMatch, ...]:
             families = (
-                DoorFamily.match(
+                DoorMatch.match(
                     build_id,
                     scaling,
                     filters.door_opening,
@@ -401,7 +401,7 @@ class PostgresBuildQueries:
             .join(TagSlug, TagSlug.tag_id == TagDefinition.id)
             .where(TagSlug.slug.in_(filters.restriction_slugs))
         )
-        return any(DoorKind.from_tag(key) is DoorKind.TILEABLE for key in keys)
+        return any(DoorFormKind.from_tag(key) is DoorFormKind.TILEABLE for key in keys)
 
     async def get_summaries(self, build_ids: Sequence[int]) -> Sequence[ListedBuild]:
         """Summarize builds of any status in requested order, repeating duplicate IDs and omitting missing rows."""
@@ -789,7 +789,7 @@ class PostgresBuildQueries:
             options[TagSemanticKind.SHOWCASE],
             creators,
             bool(await session.scalar(select(credited.exists()))),
-            tuple(door_type for door_type in DOOR_TYPE_NAMES if door_type in door_types),
+            tuple(door_type for door_type in DOOR_ORIENTATIONS if door_type in door_types),
             tuple(direction for direction in EXTENDER_DIRECTIONS if direction in directions),
             tuple(attachments),
         )
@@ -824,7 +824,7 @@ class PostgresBuildQueries:
         def families(openings: Sequence[DoorOpeningFilter]) -> list[int]:
             return [
                 sum(
-                    DoorFamily.match(build_id, scaling, opening, flippable=flippable, tiles=tiles) is not None
+                    DoorMatch.match(build_id, scaling, opening, flippable=flippable, tiles=tiles) is not None
                     for build_id, scaling, flippable in doors
                 )
                 for opening in openings
@@ -957,7 +957,7 @@ class PostgresBuildQueries:
         )
         return tuple(UnofficialName(row.kind, row.name, row.builds, tuple(row.examples)) for row in rows)
 
-    async def unofficial_holders(self, kind: UnofficialKind, name: str) -> Sequence[int]:
+    async def unofficial_holders(self, kind: UnresolvedTagKind, name: str) -> Sequence[int]:
         rows = await self._active_session().scalars(
             select(BuildUnresolvedTag.build_id)
             .where(BuildUnresolvedTag.kind == kind, BuildUnresolvedTag.normalized_name == normalize_tag_name(name))
@@ -995,7 +995,7 @@ def _search_request(filters: BuildListFilters, statuses: frozenset[BuildStatus])
     )
 
 
-def _build_order(sort: BuildListSort, families: Sequence[DoorFamily]) -> KeysetOrder:
+def _build_order(sort: BuildListSort, families: Sequence[DoorMatch]) -> KeysetOrder:
     """Return the order of a sort, which for relevance is the one used without search text.
 
     Volume and time compare `families` at the listing's one opening. Other doors of more than one

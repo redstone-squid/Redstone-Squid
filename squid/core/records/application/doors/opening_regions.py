@@ -38,7 +38,7 @@ from squid.core.records.domain.regions.math import (
     RegionLimitError,
     integer_sign_intervals,
 )
-from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion, OpeningLine
+from squid.core.records.domain.regions.openings import DoorRegionResult, OpeningLine, WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.records.domain.regions.widths import (
     DEFAULT_REGION_LIMITS,
@@ -64,8 +64,8 @@ def analyze_door_regions(
     result. A door that supports openings this analysis can't compare still fails it, since
     ignoring those could name the wrong winner.
     """
-    settled, unsettled = _settle(sources)
-    return _checked(lambda: _analyze(settled, limits), unsettled)
+    settled, unclear = _settle(sources)
+    return _checked(lambda: _analyze(settled, limits), unclear)
 
 
 def analyze_door_span(
@@ -74,22 +74,22 @@ def analyze_door_span(
     """Compare doors as `analyze_door_regions` does, but only at the openings of a one-dimensional span.
 
     This can succeed where comparing every opening is unsupported, since other openings don't
-    matter. Only doors that might reach the span count as unsettled.
+    matter. Only doors that might reach the span count as unclear.
     """
     line = span.line
     assert line is not None, "A span of any width and height has no line."
-    settled, unsettled = _settle(sources, span)
-    return _checked(lambda: _analyze_line(settled, line, limits), unsettled)
+    settled, unclear = _settle(sources, span)
+    return _checked(lambda: _analyze_line(settled, line, limits), unclear)
 
 
-def _checked(analyze: Callable[[], tuple[DoorWinningRegion, ...]], unsettled: tuple[int, ...]) -> DoorRegionResult:
+def _checked(analyze: Callable[[], tuple[WinningSizes, ...]], unclear: tuple[int, ...]) -> DoorRegionResult:
     try:
         regions = analyze()
     except (RegionLimitError, ExpressionError) as error:
         return DoorRegionResult(status=RegionAnalysisStatus.LIMIT_EXCEEDED, diagnostic=str(error))
     except RegionArithmeticError as error:
         return DoorRegionResult(status=RegionAnalysisStatus.UNSUPPORTED, diagnostic=str(error))
-    return DoorRegionResult(status=RegionAnalysisStatus.EXACT, regions=regions, unsettled_build_ids=unsettled)
+    return DoorRegionResult(status=RegionAnalysisStatus.EXACT, regions=regions, unclear_build_ids=unclear)
 
 
 def _settle(
@@ -100,7 +100,7 @@ def _settle(
     With `span`, leave out the names of doors whose formulas all describe spans apart from it.
     """
     settled: list[CandidateBuild] = []
-    unsettled: list[int] = []
+    unclear: list[int] = []
     for source in sources:
         if (document := source.formulas) is not None:
             expansion = NormalizedExpansion.from_source(document)
@@ -109,14 +109,14 @@ def _settle(
                 source = replace(source, formulas=known)
                 reached = [OpeningSpan.from_branch(variant) for variant in expansion.variants if variant.opening_stated]
                 if span is None or any(other is None or other.meets(span) for other in reached):
-                    unsettled.append(source.candidate.build_id)
+                    unclear.append(source.candidate.build_id)
         settled.append(source)
-    return settled, tuple(sorted(unsettled))
+    return settled, tuple(sorted(unclear))
 
 
 def _analyze_line(
     sources: Sequence[CandidateBuild], line: OpeningLine, limits: RegionLimits
-) -> tuple[DoorWinningRegion, ...]:
+) -> tuple[WinningSizes, ...]:
     budget = ArithmeticBudget(limits.arithmetic_steps)
     families = [source for source in sources if source.formulas is not None]
     fixed: dict[Opening, list[CandidateBuild]] = defaultdict(list)
@@ -129,7 +129,7 @@ def _analyze_line(
     return _with_exact_openings(regions, set(fixed), families, fixed, limits, budget)
 
 
-def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[DoorWinningRegion, ...]:
+def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[WinningSizes, ...]:
     fixed: dict[Opening, list[CandidateBuild]] = defaultdict(list)
     families: list[CandidateBuild] = []
     points: set[Opening] = set()
@@ -184,7 +184,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[D
         msg = "Symbolic opening domains exceed the region analysis limits."
         raise RegionLimitError(msg)
 
-    regions: list[DoorWinningRegion] = []
+    regions: list[WinningSizes] = []
     # All other constructions with bounded domains and all fixed doors are
     # compared at their exact openings below.
     for line in sorted(lines, key=lambda line: (line.intercept, line.direction)):
@@ -232,7 +232,7 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[D
 
 def _line_regions(
     sources: Sequence[CandidateBuild], line: OpeningLine, limits: RegionLimits, budget: ArithmeticBudget
-) -> list[DoorWinningRegion]:
+) -> list[WinningSizes]:
     """The winning openings of `sources` along `line`, from its first positive opening."""
     result = analyze_door_line(sources, line, 1, None, limits, budget=budget)
     if result.analysis.status is not RegionAnalysisStatus.EXACT:
@@ -245,7 +245,7 @@ def _line_regions(
             winners = (result.configurations[index] for index in piece.holder_configuration_ids)
             awards[piece.ranking, tuple((w.build_id, w.variant_index) for w in winners)].append(piece.domain)
     return [
-        DoorWinningRegion(
+        WinningSizes(
             domain=line.grid(domain.minimum, domain.maximum, domain.period),
             ranking=ranking,
             configurations=configurations,
@@ -256,15 +256,15 @@ def _line_regions(
 
 
 def _with_exact_openings(
-    regions: list[DoorWinningRegion],
+    regions: list[WinningSizes],
     openings: Set[Opening],
     families: Sequence[CandidateBuild],
     fixed: Mapping[Opening, Sequence[CandidateBuild]],
     limits: RegionLimits,
     budget: ArithmeticBudget,
-) -> tuple[DoorWinningRegion, ...]:
+) -> tuple[WinningSizes, ...]:
     """Rank every door again at each of `openings` and cut out the ones with another winner."""
-    exact: list[DoorWinningRegion] = []
+    exact: list[WinningSizes] = []
     for opening in sorted(openings):
         winner = _at(opening, (*families, *fixed.get(opening, ())))
         budget.spend(len(regions))
@@ -287,7 +287,7 @@ def _with_exact_openings(
     return tuple(regions)
 
 
-def _at(opening: Opening, sources: Sequence[CandidateBuild]) -> DoorWinningRegion | None:
+def _at(opening: Opening, sources: Sequence[CandidateBuild]) -> WinningSizes | None:
     if max(opening) > 2**31 - 1 or min(opening) < 1:
         msg = "An opening exceeds the exact lookup coordinate limits."
         raise RegionLimitError(msg)
@@ -301,25 +301,25 @@ def _at(opening: Opening, sources: Sequence[CandidateBuild]) -> DoorWinningRegio
     if not result.ranking:
         return None
     configs = tuple(result.configurations[i] for i in result.holder_configuration_ids)
-    return DoorWinningRegion(
+    return WinningSizes(
         domain=OpeningGrid(origin=opening),
         ranking=result.ranking,
         configurations=tuple((c.build_id, c.variant_index) for c in configs),
     )
 
 
-def _same_award(a: DoorWinningRegion, b: DoorWinningRegion) -> bool:
+def _same_award(a: WinningSizes, b: WinningSizes) -> bool:
     return a.ranking == b.ranking and a.configurations == b.configurations
 
 
-def _coalesce(points: list[DoorWinningRegion]) -> Iterator[DoorWinningRegion]:
+def _coalesce(points: list[WinningSizes]) -> Iterator[WinningSizes]:
     """Merge exact points into lines, then parallel lines into planes and boxes."""
     pieces = points
     for _ in range(3):
-        groups: dict[tuple[object, ...], list[DoorWinningRegion]] = defaultdict(list)
+        groups: dict[tuple[object, ...], list[WinningSizes]] = defaultdict(list)
         for piece in pieces:
             groups[piece.ranking, piece.configurations, piece.domain.steps].append(piece)
-        merged: list[DoorWinningRegion] = []
+        merged: list[WinningSizes] = []
         for group in groups.values():
             group.sort(key=lambda r: r.domain.origin)
             i = 0
@@ -487,9 +487,7 @@ def _partition_grids(
                 yield OpeningGrid(origin=(x, y, z), steps=steps), participants
 
 
-def _rank_grid(
-    grid: OpeningGrid, participants: Sequence[_Variant], budget: ArithmeticBudget
-) -> Iterator[DoorWinningRegion]:
+def _rank_grid(grid: OpeningGrid, participants: Sequence[_Variant], budget: ArithmeticBudget) -> Iterator[WinningSizes]:
     budget.spend()
     surfaces: list[Polynomial] = []
     for boundary in _boundaries(grid, participants):
@@ -674,7 +672,7 @@ def _grid_value(value: DomainValue, parameters: tuple[Polynomial, ...], variable
     return Polynomial.constant(variables, poly.evaluate((0,) * len(variables)) % value.modulus)
 
 
-def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Variant]) -> DoorWinningRegion | None:
+def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Variant]) -> WinningSizes | None:
     # Rank at an undated opening. Explicitly dated configurations are checked as
     # exact points, including when a dated exception occurs at the grid's origin.
     branches_at_grid: dict[int, set[int]] = defaultdict(set)

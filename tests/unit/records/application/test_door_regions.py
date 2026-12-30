@@ -131,14 +131,14 @@ def test_unclear_growth_competes_only_where_its_source_settles_it(vague: dict[st
     (parameter,) = unclear.formulas.parameters
     document = unclear.formulas.model_copy(update={"parameters": (parameter.model_copy(update=vague),)})
     result = compare((known, replace(unclear, formulas=document)), [(n, 3, 1) for n in range(1, 20)])
-    assert result.unsettled_build_ids == (2,)
+    assert result.unclear_build_ids == (2,)
 
 
 @pytest.mark.parametrize(("axes", "domain"), [(("n", "3", "m"), None), (("n", "3", "1"), "n is odd")])
 def test_unusable_formulas_leave_the_rest_of_the_category(axes: tuple[str, str, str], domain: str | None) -> None:
     known = family(1, ("n",), ("n", "3", "1"), "10n")
     result = compare((known, family(2, ("n",), axes, "n", domain=domain)), [(n, 3, 1) for n in range(1, 9)])
-    assert result.unsettled_build_ids == (2,)
+    assert result.unclear_build_ids == (2,)
 
 
 def test_solver_limits_do_not_name_a_wrong_winner() -> None:

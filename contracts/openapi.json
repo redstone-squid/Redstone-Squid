@@ -69246,7 +69246,7 @@
         "properties": {
           "options": {
             "items": {
-              "$ref": "#/components/schemas/BaselineRestriction"
+              "$ref": "#/components/schemas/ExpectedRestriction"
             },
             "type": "array"
           },
@@ -69277,40 +69277,6 @@
           "selection"
         ],
         "title": "BaselinePreferences"
-      },
-      "BaselineRestriction": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "opposite": {
-            "type": "string"
-          },
-          "aliases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "kinds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "aliases",
-          "id",
-          "kinds",
-          "name",
-          "opposite"
-        ],
-        "title": "BaselineRestriction"
       },
       "BelowMinimum": {
         "additionalProperties": false,
@@ -72491,7 +72457,7 @@
           "door_form": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorKind"
+                "$ref": "#/components/schemas/DoorFormKind"
               },
               {
                 "type": "null"
@@ -75014,6 +74980,15 @@
         ],
         "title": "DoorExpansionReviewRequest"
       },
+      "DoorFormKind": {
+        "type": "string",
+        "enum": [
+          "fixed",
+          "expandable",
+          "tileable"
+        ],
+        "title": "DoorFormKind"
+      },
       "DoorHolderHistory": {
         "properties": {
           "periods": {
@@ -75032,15 +75007,6 @@
           "periods"
         ],
         "title": "DoorHolderHistory"
-      },
-      "DoorKind": {
-        "type": "string",
-        "enum": [
-          "fixed",
-          "expandable",
-          "tileable"
-        ],
-        "title": "DoorKind"
       },
       "DoorMeasurements": {
         "properties": {
@@ -75175,17 +75141,6 @@
         "type": "object",
         "required": [],
         "title": "DoorMeasurements"
-      },
-      "DoorNeed": {
-        "type": "string",
-        "enum": [
-          "tile",
-          "opening",
-          "volume",
-          "limits"
-        ],
-        "title": "DoorNeed",
-        "description": "A fact a door lacks. Those that keep it out of the most records come first."
       },
       "DoorOpeningSize": {
         "properties": {
@@ -75545,12 +75500,12 @@
           },
           "regions": {
             "items": {
-              "$ref": "#/components/schemas/DoorWinningRegion"
+              "$ref": "#/components/schemas/WinningSizes"
             },
             "type": "array",
             "default": []
           },
-          "unsettled_build_ids": {
+          "unclear_build_ids": {
             "items": {
               "type": "integer"
             },
@@ -75852,58 +75807,6 @@
           "volume_approximate"
         ],
         "title": "DoorTile"
-      },
-      "DoorWinningRegion": {
-        "properties": {
-          "domain": {
-            "$ref": "#/components/schemas/OpeningGrid"
-          },
-          "ranking": {
-            "$ref": "#/components/schemas/Ranking"
-          },
-          "configurations": {
-            "items": {
-              "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "oneOf": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "excluded_lines": {
-            "items": {
-              "$ref": "#/components/schemas/OpeningGrid"
-            },
-            "type": "array",
-            "default": []
-          },
-          "conditions": {
-            "items": {
-              "$ref": "#/components/schemas/OpeningCondition"
-            },
-            "type": "array",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "configurations",
-          "domain",
-          "ranking"
-        ],
-        "title": "DoorWinningRegion"
       },
       "DraftCategoryRequest": {
         "properties": {
@@ -78132,6 +78035,40 @@
         "required": [],
         "title": "ExpansionVariant"
       },
+      "ExpectedRestriction": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opposite": {
+            "type": "string"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aliases",
+          "id",
+          "kinds",
+          "name",
+          "opposite"
+        ],
+        "title": "ExpectedRestriction"
+      },
       "ExportFormat": {
         "type": "string",
         "enum": [
@@ -79499,7 +79436,7 @@
       "HeldRegion": {
         "properties": {
           "region": {
-            "$ref": "#/components/schemas/DoorWinningRegion"
+            "$ref": "#/components/schemas/WinningSizes"
           },
           "volume": {
             "oneOf": [
@@ -81091,6 +81028,17 @@
         ],
         "title": "MinecraftVersion"
       },
+      "MissingDoorFact": {
+        "type": "string",
+        "enum": [
+          "tile",
+          "opening",
+          "volume",
+          "limits"
+        ],
+        "title": "MissingDoorFact",
+        "description": "A fact a door lacks. Those that keep it out of the most records come first."
+      },
       "MissingFact": {
         "properties": {
           "build_id": {
@@ -81137,7 +81085,7 @@
           },
           "regions": {
             "items": {
-              "$ref": "#/components/schemas/DoorWinningRegion"
+              "$ref": "#/components/schemas/WinningSizes"
             },
             "type": "array"
           },
@@ -81285,7 +81233,7 @@
       "MultiSizeSearchRange": {
         "properties": {
           "region": {
-            "$ref": "#/components/schemas/DoorWinningRegion"
+            "$ref": "#/components/schemas/WinningSizes"
           },
           "holders": {
             "items": {
@@ -82070,7 +82018,7 @@
             "type": "array",
             "default": []
           },
-          "unsettled": {
+          "unclear": {
             "items": {
               "$ref": "#/components/schemas/PublicBuildSummary"
             },
@@ -82208,7 +82156,7 @@
             },
             "type": "array"
           },
-          "unsettled": {
+          "unclear": {
             "items": {
               "$ref": "#/components/schemas/PublicBuildSummary"
             },
@@ -88321,7 +88269,7 @@
           },
           "needs": {
             "items": {
-              "$ref": "#/components/schemas/DoorNeed"
+              "$ref": "#/components/schemas/MissingDoorFact"
             },
             "type": "array",
             "default": []
@@ -90961,7 +90909,7 @@
           "title_baseline": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BaselineRestriction"
+                "$ref": "#/components/schemas/ExpectedRestriction"
               },
               {
                 "type": "null"
@@ -91302,7 +91250,7 @@
           "title_baseline": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BaselineRestriction"
+                "$ref": "#/components/schemas/ExpectedRestriction"
               },
               {
                 "type": "null"
@@ -95051,6 +94999,58 @@
           "option_id"
         ],
         "title": "VoteVoter"
+      },
+      "WinningSizes": {
+        "properties": {
+          "domain": {
+            "$ref": "#/components/schemas/OpeningGrid"
+          },
+          "ranking": {
+            "$ref": "#/components/schemas/Ranking"
+          },
+          "configurations": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "excluded_lines": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningGrid"
+            },
+            "type": "array",
+            "default": []
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningCondition"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurations",
+          "domain",
+          "ranking"
+        ],
+        "title": "WinningSizes"
       },
       "JsonValue": {},
       "ValidationIssue": {

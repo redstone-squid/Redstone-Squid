@@ -13,7 +13,7 @@ from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.holdings import MultiSizeHolding, MultiSizeRecordRef
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
+from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan
 
 
@@ -58,7 +58,7 @@ class MultiSizeWin:
     """The part of a multi-size record that one build wins."""
 
     record: StoredMultiSizeRecord
-    regions: tuple[DoorWinningRegion, ...]
+    regions: tuple[WinningSizes, ...]
     category: CategoryIdentity
     """The record's category at an arbitrary size, which compares it with other records' categories."""
 

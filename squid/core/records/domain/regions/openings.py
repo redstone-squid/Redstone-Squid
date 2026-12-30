@@ -37,7 +37,7 @@ class OpeningLine:
         return OpeningGrid(origin=origin, steps=(OpeningStep(delta=(a * stride, b * stride, c * stride), last=steps),))
 
 
-class DoorWinningRegion(BaseModel):
+class WinningSizes(BaseModel):
     """Openings sharing a ranking and the configurations that earned it."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -59,7 +59,7 @@ class DoorWinningRegion(BaseModel):
             and all(condition.contains(opening) for condition in self.conditions)
         )
 
-    def covers(self, other: DoorWinningRegion) -> bool:
+    def covers(self, other: WinningSizes) -> bool:
         """Whether this region is known to have every opening of `other`.
 
         A region with exclusions or conditions is only known to cover an identical one.
@@ -76,7 +76,7 @@ class DoorWinningRegion(BaseModel):
 class DoorRegionResult(BaseModel):
     """An exact partition of awarded openings or an explicit unsuccessful analysis.
 
-    `unsettled_build_ids` are expandable doors that might support more openings than their source
+    `unclear_build_ids` are expandable doors that might support more openings than their source
     settles. They compete only where it does, as in point lookups.
     """
 
@@ -84,22 +84,24 @@ class DoorRegionResult(BaseModel):
 
     schema_version: Literal[1] = 1
     status: RegionAnalysisStatus
-    regions: tuple[DoorWinningRegion, ...] = ()
-    unsettled_build_ids: tuple[int, ...] = ()
+    regions: tuple[WinningSizes, ...] = ()
+    unclear_build_ids: tuple[int, ...] = Field(
+        default=(), validation_alias=AliasChoices("unclear_build_ids", "unsettled_build_ids")
+    )
     diagnostic: str | None = None
 
     @property
     def build_ids(self) -> tuple[int, ...]:
-        """The builds the result names: every holder, then the unsettled doors."""
+        """The builds the result names: every holder, then the unclear doors."""
         holders = (build_id for region in self.regions for build_id in region.holder_ids)
-        return tuple(dict.fromkeys((*holders, *self.unsettled_build_ids)))
+        return tuple(dict.fromkeys((*holders, *self.unclear_build_ids)))
 
     def at_depth(self, depth: int) -> Self:
         """Keep the openings of one depth.
 
         A region whose width or height changes along with its depth makes the result unsupported.
         """
-        regions: list[DoorWinningRegion] = []
+        regions: list[WinningSizes] = []
         for region in self.regions:
             grid = region.domain
             axis = next((i for i, step in enumerate(grid.steps) if step.delta[2]), None)
@@ -118,5 +120,5 @@ class DoorRegionResult(BaseModel):
                 regions.append(region.model_copy(update={"domain": grid}))
         return self.model_copy(update={"regions": tuple(regions)})
 
-    def at(self, opening: Opening) -> DoorWinningRegion | None:
+    def at(self, opening: Opening) -> WinningSizes | None:
         return next((region for region in self.regions if region.contains(opening)), None)

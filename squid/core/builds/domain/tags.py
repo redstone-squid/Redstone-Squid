@@ -26,9 +26,9 @@ type RestrictionField = Literal[
 ]
 """A build's restriction list, which also groups its unresolved restriction names."""
 
-type UnofficialKind = Literal["restriction", "pattern", "showcase"]
+type UnresolvedTagKind = Literal["restriction", "pattern", "showcase"]
 
-type UnresolvedEntry = tuple[UnofficialKind, RestrictionField | None, str]
+type UnresolvedEntry = tuple[UnresolvedTagKind, RestrictionField | None, str]
 """An unresolved name with its kind; only a restriction has a field."""
 
 RESTRICTION_FIELDS: tuple[RestrictionField, ...] = get_args(RestrictionField.__value__)

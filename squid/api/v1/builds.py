@@ -82,7 +82,7 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
-    DoorTypeLiteral,
+    DoorOrientation,
     ExtenderDirectionLiteral,
     OpeningChoice,
 )
@@ -262,7 +262,7 @@ def build_filters(
     tag_match: FromQuery[MatchMode] = MatchMode.ALL,
     q: Annotated[str, QueryParameter(max_length=1_000)] = "",
     edition: FromQuery[Edition | None] = None,
-    door_orientation: FromQuery[list[DoorTypeLiteral] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientation] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     pattern_slug: FromQuery[list[str] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,

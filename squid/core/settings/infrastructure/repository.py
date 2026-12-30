@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from squid.core.accounts.models import Account
-from squid.core.catalogue.domain.baseline import BaselineRestriction
+from squid.core.catalogue.domain.baseline import ExpectedRestriction
 from squid.core.edits.domain import Revision
 from squid.core.edits.revisions import flush_revision
 from squid.core.settings.domain.runtime import RuntimeSettings
@@ -62,7 +62,7 @@ class PostgresSettingsRepository:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[BaselineRestriction, ...]:
+    async def baseline_options(self, ids: Collection[int] | None = None) -> tuple[ExpectedRestriction, ...]:
         statement = select(TagDefinition).where(
             TagDefinition.semantic_kind == "restriction",
             TagDefinition.value_type == "none",
@@ -82,10 +82,10 @@ class PostgresSettingsRepository:
             )
         rows = (await self._active_session().scalars(statement)).unique()
         return tuple(
-            BaselineRestriction(
+            ExpectedRestriction(
                 row.id,
                 row.display_name,
-                row.opposite_names[0] if row.opposite_names else BaselineRestriction.default_opposite(row.display_name),
+                row.opposite_names[0] if row.opposite_names else ExpectedRestriction.default_opposite(row.display_name),
                 tuple(row.alias_names),
                 tuple(a.build_kind for a in row.applicabilities),
             )

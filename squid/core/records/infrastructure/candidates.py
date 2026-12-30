@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildCategory, BuildStatus
-from squid.core.builds.domain.door_form import DoorKind, ExpandableDoor, FixedDoor, TileableDoor
+from squid.core.builds.domain.door_form import DoorFormKind, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
@@ -403,7 +403,8 @@ def door_candidate(
             assert tile is not None
             candidate = _with_tile_volume(replace(candidate, completion_at=completion_at), tile.size)
             restrictions = tuple(
-                replace(tag, per_tile=DoorKind.from_tag(tag.stable_key) is DoorKind.TILEABLE) for tag in restrictions
+                replace(tag, per_tile=DoorFormKind.from_tag(tag.stable_key) is DoorFormKind.TILEABLE)
+                for tag in restrictions
             )
         case ExpandableDoor(example=example) if formulas is None:
             timing = _entrance_timing(example, door.timing_convention)

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor
-from squid.core.builds.domain import BuildStatus, DoorOrientationLiteral
+from squid.core.builds.domain import BuildStatus, StoredDoorOrientation
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.models import Build, Door, Extender
 from squid.core.records.application import RecordComputationService
@@ -64,7 +64,7 @@ async def test_contender_search_lists_each_category_membership(
             return build
 
         def door(
-            width: int, depth: int | None, *tags: TagDefinition, orientation: DoorOrientationLiteral = "Door"
+            width: int, depth: int | None, *tags: TagDefinition, orientation: StoredDoorOrientation = "Door"
         ) -> Door:
             return tagged(
                 Door(

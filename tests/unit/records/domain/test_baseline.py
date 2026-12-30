@@ -4,7 +4,7 @@ from squid.core.builds.domain.titles import format_build_category
 from squid.core.builds.models import BuildUnresolvedTag, Door, Utility
 from squid.core.catalogue.domain.baseline import (
     BaselinePreferences,
-    BaselineRestriction,
+    ExpectedRestriction,
     TitleBaseline,
     display_baseline,
 )
@@ -12,11 +12,11 @@ from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, Rul
 from squid.core.i18n import localization_for
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import MaterializationSource
-from squid.core.records.models import RecordDefinition
+from squid.core.records.models import RecordTitle
 from squid_i18n import localization_scope
 from tests.support.tags import assign_tags, official_tag
 
-SLIMELESS = BaselineRestriction(21, "No Slime Blocks", "Slime Blocks", ("Slimeless",), ("Door",))
+SLIMELESS = ExpectedRestriction(21, "No Slime Blocks", "Slime Blocks", ("Slimeless",), ("Door",))
 NO_SLIME = official_tag("No Slime Blocks", "component", id=21, translations={"zh-CN": "无黏液块"})
 NO_OBSERVERS = official_tag("No Observers", "component", translations={"zh-CN": "无侦测器"})
 
@@ -52,7 +52,7 @@ def test_record_baseline_uses_the_category_and_preserves_the_criterion() -> None
 
 
 def test_multiple_assumptions_follow_catalogue_order_and_ignore_retired_ids() -> None:
-    glass = BaselineRestriction(53, "No Glass", "Glass", (), ("Door",))
+    glass = ExpectedRestriction(53, "No Glass", "Glass", (), ("Door",))
     prefs = BaselinePreferences((glass, SLIMELESS), (999, 21, 53), ())
     title = CatalogueName(FormalHeading("Fastest 3x3 Door", None), "Fastest 3x3 Door")
     with display_baseline.set(prefs.effective):
@@ -77,7 +77,7 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
     assign_tags(door, NO_SLIME, NO_OBSERVERS)
     title = RulesTitleFormatter().format_record("smallest", format_build_category(door))
     english = title.catalogue_name
-    definition = RecordDefinition(
+    definition = RecordTitle(
         record_id=1,
         rules_revision_id=1,
         materialization_source=MaterializationSource.EAGER,

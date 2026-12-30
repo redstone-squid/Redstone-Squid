@@ -54,7 +54,7 @@ from squid.core.builds.application.queries import MeasuredBuilds
 from squid.core.builds.domain import (
     AttachmentKind,
     DoorOpeningFilter,
-    DoorTypeLiteral,
+    DoorOrientation,
     ExtenderDirectionLiteral,
 )
 from squid.core.errors import ErrorCode, ValidationError
@@ -131,7 +131,7 @@ def record_filters(
     edition: FromQuery[Edition | None] = None,
     tag_id: FromQuery[list[int] | None] = None,
     tag_slug: FromQuery[list[str] | None] = None,
-    door_orientation: FromQuery[list[DoorTypeLiteral] | None] = None,
+    door_orientation: FromQuery[list[DoorOrientation] | None] = None,
     extender_direction: FromQuery[list[ExtenderDirectionLiteral] | None] = None,
     pattern_match: FromQuery[SetMatchMode] = SetMatchMode.ANY,
     pattern_slug: FromQuery[list[str] | None] = None,
@@ -526,7 +526,7 @@ class OpeningRecordInput:
     opening: str
     pattern_slug: Annotated[list[str], Meta(min_length=1, max_length=64)]
     restriction_slug: Annotated[list[str], Meta(max_length=64)] = dataclass_field(default_factory=list)
-    door_orientation: DoorTypeLiteral = "Door"
+    door_orientation: DoorOrientation = "Door"
     edition: Edition = "Java"
     criterion: RecordCriterion = RecordCriterion.SMALLEST
     version: str = RecordVersionShortcut.ALL_TIME
@@ -559,7 +559,7 @@ async def get_opening_record(
     restriction_slug: Annotated[
         list[str] | None, QueryParameter(description="Every restriction of the category.", max_items=64)
     ] = None,
-    door_orientation: FromQuery[DoorTypeLiteral] = "Door",
+    door_orientation: FromQuery[DoorOrientation] = "Door",
     edition: FromQuery[Edition] = "Java",
     criterion: FromQuery[RecordCriterion] = RecordCriterion.SMALLEST,
     version: RecordVersionParam = RecordVersionShortcut.ALL_TIME,

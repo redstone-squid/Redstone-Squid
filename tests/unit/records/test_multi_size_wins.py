@@ -10,7 +10,7 @@ from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.multi_size_records import MultiSizeWins, StoredMultiSizeRecord
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import Ranking
-from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
+from squid.core.records.domain.regions.openings import DoorRegionResult, WinningSizes
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 
@@ -24,7 +24,7 @@ def _record(
     id_: int, span: OpeningSpan, *grids: OpeningGrid, restrictions: tuple[int, ...] = ()
 ) -> StoredMultiSizeRecord:
     regions = tuple(
-        DoorWinningRegion(domain=grid, ranking=Ranking(holder_ids=(1,)), configurations=((1, 0),)) for grid in grids
+        WinningSizes(domain=grid, ranking=Ranking(holder_ids=(1,)), configurations=((1, 0),)) for grid in grids
     )
     return StoredMultiSizeRecord(
         id=id_,

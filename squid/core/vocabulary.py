@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.models import (
     BuildStatus,
-    DoorTypeLiteral,
+    DoorOrientation,
     ExtenderDirectionLiteral,
     RestrictionTypeLiteral,
 )
@@ -50,7 +50,7 @@ OPENING_SHAPES: Mapping[OpeningShape, Text] = {
     OpeningShape.TALL: tr(t"vocabulary-opening-shape-tall = Tall"),
 }
 
-DOOR_TYPES: Mapping[DoorTypeLiteral, Text] = {
+DOOR_TYPES: Mapping[DoorOrientation, Text] = {
     "Door": tr(t"vocabulary-door-orientation-door = Door"),
     "Skydoor": tr(t"vocabulary-door-orientation-skydoor = Skydoor"),
     "Trapdoor": tr(t"vocabulary-door-orientation-trapdoor = Trapdoor"),

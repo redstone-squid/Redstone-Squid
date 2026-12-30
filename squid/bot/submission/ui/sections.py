@@ -33,7 +33,7 @@ from squid.core.builds.domain import MediaLink, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
 from squid.core.builds.form.fields import is_empty
@@ -518,7 +518,7 @@ def measures_volume(ws: AnswerWorkspace, section: EditorSection) -> bool:
     """
     return (
         ws.category == "door"
-        and ws.answers.get("door_form") in (None, DoorKind.FIXED)
+        and ws.answers.get("door_form") in (None, DoorFormKind.FIXED)
         and any(field.id == "reported_volume" for field in section.fields)
     )
 

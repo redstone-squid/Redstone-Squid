@@ -90,11 +90,11 @@ causes an individual catalogue record to exist.
 1. The [worker](../squid/core/records/application/computation/service.py) claims queued changes for one build kind. It captures the approved
    builds, both edition pins, rules revision and prior publication in a snapshot.
 2. [RecordPlanner.plan](../squid/core/records/application/computation/planning.py) partitions the snapshot by edition and groups
-   releases into **populations**: releases with the same eligible builds.
-   All-time is one more population. It lists the categories to rank: every
-   category the changes can affect in any population, ranked in every population.
+   releases into **release groups**: releases with the same eligible builds.
+   All-time is one more release group. It lists the categories to rank: every
+   category the changes can affect in any release group, ranked in every release group.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
-3. The computation ranks each population once and
+3. The computation ranks each release group once and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
    into each title's timeline.
    For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
@@ -122,7 +122,7 @@ keys a batch of changed builds can affect:
 A batch still loads every candidate of the kind and generates every category,
 but resolves and publishes only the affected ones. Memberships are kept for
 all-time and for **catalogue scopes**: every release an alias targets or once
-targeted. Other releases share their population's affected keys.
+targeted. Other releases share their release group's affected keys.
 
 ## Release aliases
 

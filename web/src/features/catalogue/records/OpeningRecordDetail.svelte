@@ -22,7 +22,7 @@
   import OtherSizes from "./OtherSizes.svelte";
   import { noHolderText, openingRecordHref } from "./presentation";
   import { recordsRoute, type RecordScope } from "./records-route";
-  import UnsettledDoors from "./UnsettledDoors.svelte";
+  import UnclearDoors from "./UnclearDoors.svelte";
 
   /**
    * A door record at an opening Squid doesn't publish: who would hold it, who comes next, the
@@ -126,7 +126,7 @@
   {:else}
     <Layout pattern="stack" gap="md">
       <EmptyState title={noHolderText(record.no_holder)} />
-      <UnsettledDoors builds={record.unsettled ?? []} />
+      <UnclearDoors builds={record.unclear ?? []} />
     </Layout>
   {/if}
   {#if (record.runners_up ?? []).length > 0}

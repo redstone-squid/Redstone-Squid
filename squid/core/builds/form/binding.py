@@ -16,15 +16,15 @@ from pydantic import ValidationError as PydanticValidationError
 from squid.core.builds.domain import (
     BuildCategory,
     BuildSpec,
+    DoorOrientation,
     DoorSpec,
-    DoorTypeLiteral,
     EntranceSpec,
     ExtenderSpec,
     MediaLink,
 )
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
-from squid.core.builds.domain.door_form import DoorKind
+from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.domain.release_claims import BuildCompatibility
@@ -145,8 +145,8 @@ def restriction_keys(answers: Mapping[str, JSONValue]) -> tuple[str, ...]:
     if answers.get("door_orientation") == "trapdoor":
         keys.append(OFFICIAL_TAGS.trapdoor.key)
     form = answers.get("door_form")
-    if isinstance(form, str) and form in DoorKind:
-        keys = DoorKind(form).with_tag(keys)
+    if isinstance(form, str) and form in DoorFormKind:
+        keys = DoorFormKind(form).with_tag(keys)
     return tuple(dict.fromkeys(keys))
 
 
@@ -222,10 +222,10 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         except KeyError, PydanticValidationError:
             expansion = None
         details = DoorSpec(
-            orientation=cast(DoorTypeLiteral, orientation.title()),
+            orientation=cast(DoorOrientation, orientation.title()),
             door_dimensions=(integer("opening_width"), integer("opening_height"), integer("opening_depth")),
-            parameterization=expansion if form in (None, DoorKind.EXPANDABLE) else None,
-            tile=tile() if form in (None, DoorKind.TILEABLE) else None,
+            parameterization=expansion if form in (None, DoorFormKind.EXPANDABLE) else None,
+            tile=tile() if form in (None, DoorFormKind.TILEABLE) else None,
         )
     elif isinstance(spec.details, EntranceSpec):
         details = EntranceSpec(

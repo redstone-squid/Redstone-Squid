@@ -35,11 +35,11 @@ from squid.core.builds.domain import (
     BuildListFilters,
     BuildStatus,
     DoorOpeningFilter,
-    DoorTypeLiteral,
+    DoorOrientation,
 )
-from squid.core.builds.domain.door_openings import DoorFamily
+from squid.core.builds.domain.door_openings import DoorMatch
 from squid.core.builds.domain.opening_filter import SUGGESTED_OPENINGS, OpeningChoice
-from squid.core.builds.domain.tags import UnofficialKind
+from squid.core.builds.domain.tags import UnresolvedTagKind
 from squid.core.builds.domain.timing import ENTRANCE_MOVEMENTS, ENTRANCE_RESETS, EXTENDER_TIMINGS, TIMING_FIELDS
 from squid.core.builds.models import (
     Build,
@@ -201,7 +201,7 @@ def filter_build_listing[S: Select[*tuple[Any, ...]]](
 
 
 def at_chosen_opening(
-    column: ColumnElement[int | None] | SQLColumnExpression[int | None], name: str, families: Iterable[DoorFamily]
+    column: ColumnElement[int | None] | SQLColumnExpression[int | None], name: str, families: Iterable[DoorMatch]
 ) -> ColumnElement[int | None]:
     """`column`, or the `DoorAtOpening` field `name` for the families measured at a filter's one opening."""
     known = {
@@ -213,7 +213,7 @@ def at_chosen_opening(
 
 
 def filter_measurements[S: Select[*tuple[Any, ...]]](
-    statement: S, measurements: MeasurementBounds, families: Sequence[DoorFamily] = ()
+    statement: S, measurements: MeasurementBounds, families: Sequence[DoorMatch] = ()
 ) -> S:
     """Apply all bounds to one build, including when it holds a record."""
     if not measurements:
@@ -274,7 +274,7 @@ def has_attachments(kinds: Sequence[AttachmentKind]) -> list[ColumnElement[bool]
 
 
 def _tag_set_conditions(
-    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, kind: UnofficialKind
+    tags: Select[int], slugs: tuple[str, ...], match: SetMatchMode, *, tiers: bool, kind: UnresolvedTagKind
 ) -> list[ColumnElement[bool]]:
     """Compare `slugs` with the build's `tags`, assigned tag IDs of one kind correlated to `Build`.
 
@@ -431,7 +431,7 @@ def _opening_set(
         yield value == 0 if condition.sign == 0 else value > 0 if condition.sign > 0 else value < 0
 
 
-def _has_door_type(types: Sequence[DoorTypeLiteral]) -> ColumnElement[bool]:
+def _has_door_type(types: Sequence[DoorOrientation]) -> ColumnElement[bool]:
     """Whether a door is one of `types`. A trapdoor is also listed under its own orientation."""
     matches = Door.orientation.in_([door_type for door_type in types if door_type != "Trapdoor"])
     return or_(matches, is_trapdoor()) if "Trapdoor" in types else matches

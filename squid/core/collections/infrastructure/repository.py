@@ -37,7 +37,7 @@ from squid.core.records.application.metrics import MetricUnit
 from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import (
-    RecordDefinition,
+    RecordTitle,
     TimelineCurrent,
     TimelineOutcome,
     record_holders,
@@ -152,7 +152,7 @@ class PostgresCollectionRepository:
             )
             .exists()
         )
-        available_record = select(RecordDefinition.id).where(RecordDefinition.record_id == e.record_id).exists()
+        available_record = select(RecordTitle.id).where(RecordTitle.record_id == e.record_id).exists()
         available_creator = (
             select(Account.id)
             .outerjoin(AccountProfile, AccountProfile.account_id == Account.id)
