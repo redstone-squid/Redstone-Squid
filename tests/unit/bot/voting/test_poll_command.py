@@ -70,6 +70,8 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
         "duration": "2h15m",
         "visibility": "anonymous_hidden",
         "scope": "network",
+        "result_channel": MagicMock(spec=discord.TextChannel, id=21),
+        "result_dm": True,
     }
     screen = await invoke(cog, request, **arguments)
     assert isinstance(screen, PollComposer)
@@ -87,6 +89,7 @@ async def test_preview_and_direct_publication_have_identical_settings(poll_conte
     assert from_preview.kwargs["duration_seconds"] == 8100
     assert from_preview.kwargs["visibility"] is VoteVisibility.ANONYMOUS_HIDDEN
     assert from_preview.kwargs["scope"] is PollScope.NETWORK
+    assert from_preview.kwargs["announcement"] == ResultAnnouncement(channel_id=21, dm_author=True)
     # Asking for several winners turns on multiple choice.
     assert (from_preview.kwargs["multiple_choice"], from_preview.kwargs["winner_count"]) == (True, 2)
 
@@ -171,6 +174,8 @@ def test_slash_options_cover_every_draft_setting() -> None:
         "multiple",
         "winners",
         "visibility",
+        "result_channel",
+        "result_dm",
         "duration",
         "scope",
         "preview",

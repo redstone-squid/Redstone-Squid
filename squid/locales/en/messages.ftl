@@ -4396,6 +4396,14 @@ poll-command-question = The poll question. Leave blank to use the editor.
 
 poll-command-question-name = question
 
+poll-command-result-channel = Where to announce the result when voting closes. Default: where the poll is.
+
+poll-command-result-channel-name = result-channel
+
+poll-command-result-dm = Also send you the result by DM. Default: no.
+
+poll-command-result-dm-name = result-dm
+
 poll-command-results = Who can see votes and when. Default: live, anonymous.
 
 poll-command-results-name = results

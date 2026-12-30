@@ -3489,3 +3489,7 @@ poll-announce-note-channel = 结果将发布到 { $channel }。
 poll-announce-note-dm = 结果只会私信给你。
 poll-announce-note-none = 不会公布结果。
 poll-announce-unavailable = 你不能在所选的结果频道发言，请选择其他频道。
+poll-command-result-channel-name = 结果频道
+poll-command-result-channel = 投票结束后在哪里公布结果。默认：投票所在的频道。
+poll-command-result-dm-name = 私信结果
+poll-command-result-dm = 同时把结果私信给你。默认：否。

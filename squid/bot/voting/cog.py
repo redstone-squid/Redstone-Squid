@@ -47,7 +47,15 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_NETWORK_CREATE,
     VOTE_POLL_CREATE,
 )
-from squid.core.voting.domain import PollScope, VoteKind, VoteMenu, Voter, VoteStatus, VoteVisibility
+from squid.core.voting.domain import (
+    PollScope,
+    ResultAnnouncement,
+    VoteKind,
+    VoteMenu,
+    Voter,
+    VoteStatus,
+    VoteVisibility,
+)
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid_ui.ext.discord import Choice, Cog, CommandResult, Option, Request, Response
 from squid_ui.ext.discord.commands import to_locale_str
@@ -157,6 +165,16 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 description=tr(t"poll-command-results = Who can see votes and when. Default: live, anonymous."),
                 choices=[Choice(value.value, label) for value, label in VISIBILITY_CHOICES],
             ),
+            "result_channel": Option(
+                name=tr(t"poll-command-result-channel-name = result-channel"),
+                description=tr(
+                    t"poll-command-result-channel = Where to announce the result when voting closes. Default: where the poll is."
+                ),
+            ),
+            "result_dm": Option(
+                name=tr(t"poll-command-result-dm-name = result-dm"),
+                description=tr(t"poll-command-result-dm = Also send you the result by DM. Default: no."),
+            ),
             "scope": Option(
                 name=tr(t"poll-command-where-name = where"),
                 description=tr(t"poll-command-where = Where to post. Default: this channel."),
@@ -179,6 +197,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         winners: app_commands.Range[int, 1, 9] = 1,
         duration: str = "24h",
         visibility: str = VoteVisibility.ANONYMOUS_LIVE,
+        result_channel: GuildMessageable | None = None,
+        result_dm: bool = False,
         scope: str = PollScope.GUILD,
         preview: bool = True,
         starts: app_commands.Range[str, 1, 64] | None = None,
@@ -283,6 +303,10 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 scope=PollScope(scope),
                 multiple_choice=multiple or winners > 1,
                 winner_count=winners,
+                announcement=ResultAnnouncement(
+                    channel_id=None if result_channel is None or result_channel.id == channel.id else result_channel.id,
+                    dm_author=result_dm,
+                ),
                 role_weights=tuple(
                     await self.bot.current_application().votes.list_role_weights(guild.id, VoteKind.GENERIC)
                 ),
