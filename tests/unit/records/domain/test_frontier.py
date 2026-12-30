@@ -6,8 +6,8 @@ from hypothesis import strategies as st
 
 from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.frontier import reconstruct_frontier_history, resolve_frontier
-from squid.core.records.domain.models import Candidate, CandidateGap, ConfigurationCandidate, RecordFact, TimingVariant
-from squid.core.records.domain.resolution import resolve_fastest_smallest, resolve_smallest_fastest
+from squid.core.records.domain.models import Candidate, ConfigurationCandidate, MissingFact, RecordFact, TimingVariant
+from squid.core.records.domain.ranking import resolve_fastest_smallest, resolve_smallest_fastest
 
 METHODS = ("opening", "closing")
 
@@ -67,10 +67,10 @@ def test_missing_evidence_only_marks_comparisons_it_can_affect() -> None:
     result = resolve_frontier(candidates, METHODS)
     assert result.as_record().holder_ids == (2, 4, 6)
     assert result.gaps == (
-        CandidateGap(1, RecordFact.CLOSING),
-        CandidateGap(4, RecordFact.FIXED_VOLUME),
-        CandidateGap(6, RecordFact.OPENING),
-        CandidateGap(7, RecordFact.COMPLETION_AT),
+        MissingFact(1, RecordFact.CLOSING),
+        MissingFact(4, RecordFact.FIXED_VOLUME),
+        MissingFact(6, RecordFact.OPENING),
+        MissingFact(7, RecordFact.COMPLETION_AT),
     )
 
 

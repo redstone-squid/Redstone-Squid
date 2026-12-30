@@ -95,7 +95,7 @@ def test_pattern_records_separate_utility_types_and_entrance_openings() -> None:
         assert len(categories) == 2
         shared = next(row for row in categories.values() if len(row.candidates) == 2)
         assert shared.identity.kind == kind
-        results = {r.criterion: r.resolution.holder_ids for r in calculator.resolve_category(snapshot, None, shared)}
+        results = {r.criterion: r.ranking.holder_ids for r in calculator.resolve_category(snapshot, None, shared)}
         assert results[RecordCriterion.SMALLEST] == (1,)
         assert results[RecordCriterion.FIRST] == (1,)
         if kind == BuildKind.UTILITY:

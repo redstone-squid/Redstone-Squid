@@ -8,11 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.application.inspection import RecordDrift, RecordGap, RecordNameDiagnostic
+from squid.core.records.application.inspection import RecordDrift, RecordMissingFacts, RecordNameDiagnostic
 from squid.core.records.application.ports import StoredRecord
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.infrastructure.publication import category_memberships
-from squid.core.records.infrastructure.reads import title_definitions, title_result
+from squid.core.records.infrastructure.reads import record_in_scope, title_definitions
 from squid.core.records.models import RecordDefinition
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
@@ -24,7 +24,7 @@ class PostgresRecordDiagnostics:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
+    async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
         """List titles whose current results missing facts could change, merging their scopes' gaps."""
         session = self._active_session()
         statement = (
@@ -41,7 +41,7 @@ class PostgresRecordDiagnostics:
             gaps[title_id].update((build_id, fact) for build_id, fact in entries)
         titles = await title_definitions(session, gaps)
         return tuple(
-            RecordGap(
+            RecordMissingFacts(
                 record_id=title_id,
                 catalogue_name=definition.name_for_category(title.category.identity, title.base_title),
                 criterion=RecordCriterion(title.base_title),
@@ -78,7 +78,7 @@ class PostgresRecordDiagnostics:
 
     async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._active_session()
-        result = await title_result(session, title_id=title_id, version=version)
+        result = await record_in_scope(session, title_id=title_id, version=version)
         if result is None:
             return None
         category = (result.version_id, result.category)
@@ -92,9 +92,9 @@ class PostgresRecordDiagnostics:
             version_id=result.version_id,
             category=result.category,
             holder_build_ids=result.holder_build_ids,
-            gaps=result.outcome.gaps,
+            gaps=result.result.ranking.gaps,
             member_build_ids=tuple(membership.build_ids) if membership else (),
-            frontier=result.outcome.frontier,
+            frontier=result.result.frontier,
         )
 
     async def list_drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int) -> Page[RecordDrift]:

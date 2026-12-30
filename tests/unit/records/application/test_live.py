@@ -79,7 +79,7 @@ def test_only_measured_fixed_opening_contributes() -> None:
 @pytest.mark.parametrize("title", [RecordCriterion.SMALLEST, RecordCriterion.FASTEST])
 def test_family_competes_in_fixed_size_category(title: RecordCriterion) -> None:
     result = lookup(fixed(), family(), title=title)
-    assert result.resolution.holder_ids == (2,)
+    assert result.ranking.holder_ids == (2,)
     assert result.holder_configuration_ids == (1,)
     configuration = result.configurations[1]
     assert configuration.parameters == (("n", 6),)
@@ -90,9 +90,9 @@ def test_family_competes_in_fixed_size_category(title: RecordCriterion) -> None:
 
 def test_undated_tie_loses_to_dated_build_and_is_reported() -> None:
     result = lookup(fixed(volume=60), family())
-    assert result.resolution
-    assert result.resolution.holder_ids == (1,)
-    assert [(gap.build_id, gap.field) for gap in result.resolution.gaps] == [(2, "completion_at")]
+    assert result.ranking
+    assert result.ranking.holder_ids == (1,)
+    assert [(gap.build_id, gap.field) for gap in result.ranking.gaps] == [(2, "completion_at")]
 
 
 def test_changing_winning_configurations_keeps_the_builds_holder_period_open() -> None:
@@ -106,7 +106,7 @@ def test_changing_winning_configurations_keeps_the_builds_holder_period_open() -
 
     result = lookup(family(dated("30", 2024), dated("10", 2025), dated("10", 2025)))
     assert result.holder_configuration_ids == (1, 2)
-    assert result.resolution.holder_ids == (2,)
+    assert result.ranking.holder_ids == (2,)
     (period,) = DoorHolderHistory.reconstruct(result).periods
     assert (period.build_ids, period.configuration_ids) == ((2,), (0,))
     assert period.held_from == NOW.replace(year=2024)
@@ -116,14 +116,14 @@ def test_changing_winning_configurations_keeps_the_builds_holder_period_open() -
 def test_unknown_membership_alone_cannot_claim_record() -> None:
     source = family(parameter=ExpansionParameter(name="n", minimum=1, initial_steps=(), repeating_steps=(1,)))
     result = lookup(source)
-    assert not result.resolution
-    assert result.resolution.holder_ids == ()
+    assert not result.ranking
+    assert result.ranking.holder_ids == ()
     assert result.configurations[0].membership is PointStatus.UNRESOLVED
 
 
 def test_unknown_primary_metric_preserves_existing_exclusion_rule() -> None:
     result = lookup(fixed(), family(branch(volume="unsupported(n)")))
-    assert result.resolution.holder_ids == (1,)
+    assert result.ranking.holder_ids == (1,)
     assert result.configurations[1].volume is None
     assert result.configurations[1].diagnostics
 
@@ -142,5 +142,5 @@ def test_frontier_credit_follows_each_familys_supported_openings() -> None:
         assert result.frontier_configurations is not None
         (point,) = result.frontier_configurations.points
         assert point.volume == 10 * width
-        assert result.resolution.holder_ids == holders
+        assert result.ranking.holder_ids == holders
         assert tuple(result.configurations[i].build_id for i in point.holder_ids) == holders

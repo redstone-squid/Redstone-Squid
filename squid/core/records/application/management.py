@@ -13,8 +13,8 @@ from squid.core.records.application.doors.any_opening import OpeningRecordQuery
 from squid.core.records.application.inspection import (
     RecomputeItem,
     RecordDrift,
-    RecordGap,
     RecordInspection,
+    RecordMissingFacts,
     RecordNameDiagnostic,
 )
 from squid.core.records.application.ports import (
@@ -89,7 +89,7 @@ class RecordService:
         self._computation = computation
         self._permissions = permissions
 
-    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
+    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
         """Return decisive facts missing from current record results."""
         await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:

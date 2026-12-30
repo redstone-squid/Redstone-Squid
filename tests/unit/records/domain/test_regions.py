@@ -9,13 +9,13 @@ from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion_math import ExpressionParser
 from squid.core.records.domain.models import Candidate
+from squid.core.records.domain.ranking import resolve_smallest
 from squid.core.records.domain.regions.widths import (
     IntegerProgression,
     RegionAnalysisStatus,
     SmallestRegionCandidate,
     smallest_record_regions,
 )
-from squid.core.records.domain.resolution import resolve_smallest
 
 PARSER = ExpressionParser(("n",))
 
@@ -40,11 +40,11 @@ def test_disconnected_unbounded_winning_ranges() -> None:
         ]
     )
     assert result.status is RegionAnalysisStatus.EXACT
-    assert [r.domain for r in result.regions if r.resolution.holder_ids == (1,)] == [
+    assert [r.domain for r in result.regions if r.ranking.holder_ids == (1,)] == [
         IntegerProgression(6, 8),
         IntegerProgression(16),
     ]
-    assert [r.domain for r in result.regions if r.resolution.holder_ids == (1, 2)] == [
+    assert [r.domain for r in result.regions if r.ranking.holder_ids == (1, 2)] == [
         IntegerProgression(5, 5),
         IntegerProgression(9, 9),
         IntegerProgression(15, 15),
@@ -65,7 +65,7 @@ def test_floor_ceiling_crossover_includes_ties_and_witnesses() -> None:
                 if c.volume is not None
             ]
         )
-        assert regions[0].resolution == expected
+        assert regions[0].ranking == expected
 
 
 def test_unknown_domain_is_not_a_no_candidate_claim() -> None:
@@ -106,7 +106,7 @@ def test_generated_regions_match_every_concrete_point(facts: list[tuple[int, int
         expected = resolve_smallest(active)
         matching = [r for r in result.regions if r.domain.contains(n)]
         assert len(matching) == 1
-        assert matching[0].resolution == expected
+        assert matching[0].ranking == expected
 
 
 @pytest.mark.parametrize(

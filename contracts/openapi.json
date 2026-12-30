@@ -71940,22 +71940,6 @@
         "title": "BuildsFilter",
         "type": "object"
       },
-      "CandidateGap": {
-        "properties": {
-          "build_id": {
-            "type": "integer"
-          },
-          "field": {
-            "$ref": "#/components/schemas/RecordFact"
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "field"
-        ],
-        "title": "CandidateGap"
-      },
       "CaseNotification": {
         "properties": {
           "kind": {
@@ -76010,8 +75994,8 @@
           "domain": {
             "$ref": "#/components/schemas/OpeningGrid"
           },
-          "resolution": {
-            "$ref": "#/components/schemas/RecordResolution"
+          "ranking": {
+            "$ref": "#/components/schemas/Ranking"
           },
           "configurations": {
             "items": {
@@ -76053,7 +76037,7 @@
         "required": [
           "configurations",
           "domain",
-          "resolution"
+          "ranking"
         ],
         "title": "DoorWinningRegion"
       },
@@ -79071,6 +79055,27 @@
         ],
         "title": "FormalHeading"
       },
+      "Frontier": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/MissingFact"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "Frontier"
+      },
       "FrontierGain": {
         "properties": {
           "build_id": {
@@ -79153,27 +79158,6 @@
           "volume"
         ],
         "title": "FrontierPoint"
-      },
-      "FrontierResolution": {
-        "properties": {
-          "points": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPoint"
-            },
-            "type": "array",
-            "default": []
-          },
-          "gaps": {
-            "items": {
-              "$ref": "#/components/schemas/CandidateGap"
-            },
-            "type": "array",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "FrontierResolution"
       },
       "GeneralDetails": {
         "properties": {
@@ -80506,8 +80490,8 @@
             "type": "string",
             "format": "date-time"
           },
-          "resolution": {
-            "$ref": "#/components/schemas/RecordResolution"
+          "ranking": {
+            "$ref": "#/components/schemas/Ranking"
           },
           "holder_configuration_ids": {
             "items": {
@@ -80524,7 +80508,7 @@
           "frontier_configurations": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FrontierResolution"
+                "$ref": "#/components/schemas/Frontier"
               },
               {
                 "type": "null"
@@ -80539,7 +80523,7 @@
           "evaluated_at",
           "holder_configuration_ids",
           "opening",
-          "resolution",
+          "ranking",
           "version_id"
         ],
         "title": "LiveDoorRecord"
@@ -81156,6 +81140,22 @@
           "patch"
         ],
         "title": "MinecraftVersion"
+      },
+      "MissingFact": {
+        "properties": {
+          "build_id": {
+            "type": "integer"
+          },
+          "field": {
+            "$ref": "#/components/schemas/RecordFact"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "field"
+        ],
+        "title": "MissingFact"
       },
       "NoHolderReason": {
         "type": "string",
@@ -83891,7 +83891,7 @@
           },
           "gaps": {
             "items": {
-              "$ref": "#/components/schemas/CandidateGap"
+              "$ref": "#/components/schemas/MissingFact"
             },
             "type": "array"
           },
@@ -85385,7 +85385,7 @@
           "frontier": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FrontierResolution"
+                "$ref": "#/components/schemas/Frontier"
               },
               {
                 "type": "null"
@@ -85617,6 +85617,34 @@
           "submit_path"
         ],
         "title": "QueueLinks"
+      },
+      "Ranking": {
+        "properties": {
+          "holder_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "tied_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "default": []
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/MissingFact"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "Ranking"
       },
       "ReadyResponse": {
         "properties": {
@@ -86628,13 +86656,13 @@
           },
           "published_gaps": {
             "items": {
-              "$ref": "#/components/schemas/CandidateGap"
+              "$ref": "#/components/schemas/MissingFact"
             },
             "type": "array"
           },
           "computed_gaps": {
             "items": {
-              "$ref": "#/components/schemas/CandidateGap"
+              "$ref": "#/components/schemas/MissingFact"
             },
             "type": "array"
           },
@@ -86653,7 +86681,7 @@
           "published_frontier": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FrontierResolution"
+                "$ref": "#/components/schemas/Frontier"
               },
               {
                 "type": "null"
@@ -86663,7 +86691,7 @@
           "computed_frontier": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FrontierResolution"
+                "$ref": "#/components/schemas/Frontier"
               },
               {
                 "type": "null"
@@ -86940,34 +86968,6 @@
           "note"
         ],
         "title": "RecordReportInput"
-      },
-      "RecordResolution": {
-        "properties": {
-          "holder_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "default": []
-          },
-          "tied_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "default": []
-          },
-          "gaps": {
-            "items": {
-              "$ref": "#/components/schemas/CandidateGap"
-            },
-            "type": "array",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "RecordResolution"
       },
       "RecordRetiredNotification": {
         "properties": {
@@ -87286,7 +87286,7 @@
           },
           "gaps": {
             "items": {
-              "$ref": "#/components/schemas/CandidateGap"
+              "$ref": "#/components/schemas/MissingFact"
             },
             "type": "array",
             "default": []
@@ -87300,7 +87300,7 @@
           "frontier": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FrontierResolution"
+                "$ref": "#/components/schemas/Frontier"
               },
               {
                 "type": "null"

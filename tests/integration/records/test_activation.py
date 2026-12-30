@@ -19,8 +19,8 @@ from squid.core.records.application.computation.snapshots import PriorPublicatio
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
+    Ranking,
     RecordCriterion,
-    RecordResolution,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.frontier import HolderPeriod
@@ -54,7 +54,7 @@ def _batch(rules_revision_id: int, build_ids: list[int]) -> ComputationBatch:
         version_id=None,
         category=record_title,
         title=formatted_title("Smallest 2x3 Door"),
-        resolution=RecordResolution(holder_ids=(build_ids[-1],)),
+        ranking=Ranking(holder_ids=(build_ids[-1],)),
         history=tuple(
             HolderPeriod(
                 build_ids=(candidate.build_id,),
@@ -117,7 +117,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
     batch = batch_with_records(batch, (replace(batch.records[0], title=formatted_title("Updated smallest door")),))
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
     # Handing the record to another build is a holder change.
-    moved = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
+    moved = replace(batch.records[0], ranking=Ranking(holder_ids=(build_ids[0],)))
     await transact(
         records, lambda uow: uow.record_publication.publish(batch_with_records(batch, (moved,))), commit=True
     )
@@ -129,7 +129,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
         [("holders_changed", [build_ids[-1]], [build_ids[0]])],
     ]
     async with records() as uow:
-        latest = await uow.record_queries.get_title_result(title_id, "all_time")
+        latest = await uow.record_queries.get_in_scope(title_id, "all_time")
     assert latest is not None
     assert latest.name.formal.first_line == "Updated smallest door"
     assert latest.holder_build_ids == (build_ids[0],)
@@ -157,7 +157,7 @@ async def test_retirement_and_revival_keep_the_title(
     assert retired.retired == 1
     async with records() as uow:
         assert (await uow.record_queries.list_published_records(page_size=1)).total == 0
-        shown = await uow.record_queries.get_title_result(title_id, "all_time")
+        shown = await uow.record_queries.get_in_scope(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert shown is not None
     assert shown.retired_at is not None
@@ -167,7 +167,7 @@ async def test_retirement_and_revival_keep_the_title(
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
         assert (await uow.record_queries.record_category_choices()).openings == ("nx(n+1)", "tall")
-        revived = await uow.record_queries.get_title_result(title_id, "all_time")
+        revived = await uow.record_queries.get_in_scope(title_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None
     assert revived.retired_at is None
@@ -187,7 +187,7 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
     )
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=5)), commit=True)
 
-    stale = replace(batch.records[0], resolution=RecordResolution(holder_ids=(build_ids[0],)))
+    stale = replace(batch.records[0], ranking=Ranking(holder_ids=(build_ids[0],)))
     await transact(
         records,
         lambda uow: uow.record_publication.publish(batch_with_records(replace(batch, input_generation=4), (stale,))),
@@ -201,7 +201,7 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
 
     async with records() as uow:
         (published,) = [
-            listed.result for listed in (await uow.record_queries.list_published_records(page_size=10)).items
+            listed.record for listed in (await uow.record_queries.list_published_records(page_size=10)).items
         ]
     assert published.holder_build_ids == (build_ids[-1],)
 

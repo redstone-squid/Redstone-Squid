@@ -19,7 +19,7 @@ from squid.core.records.application.doors.region_publications import (
     DoorRegionPublication,
     PointPublication,
 )
-from squid.core.records.domain import RecordResolution
+from squid.core.records.domain import Ranking
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
@@ -120,9 +120,9 @@ class PostgresDoorRegionReader:
         previous = None
         async for attempt, run in rows:
             region = None if attempt.result is None else DoorRegionResult.model_validate(attempt.result).at(opening)
-            resolution = region.resolution if region is not None else RecordResolution()
+            ranking = region.ranking if region is not None else Ranking()
             configurations = region.configurations if region is not None else ()
-            state = (attempt.retired, attempt.version_id, resolution, configurations)
+            state = (attempt.retired, attempt.version_id, ranking, configurations)
             if state != previous:
                 history.append(
                     PointPublication(
@@ -130,9 +130,9 @@ class PostgresDoorRegionReader:
                         run.id,
                         run.rules_revision_id,
                         attempt.version_id,
-                        resolution.holder_ids,
-                        resolution.tied_ids,
-                        resolution.gaps,
+                        ranking.holder_ids,
+                        ranking.tied_ids,
+                        ranking.gaps,
                         configurations,
                         attempt.retired,
                     )

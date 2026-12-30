@@ -64,7 +64,7 @@ class DoorPointResult:
         point = DoorRecordLookup(opening=query.opening, criterion=query.criterion, version_id=version_id)
         matches = query.matching_sources(sources, version_id)
         evaluation = evaluate_door_record(point, matches, evaluated_at=at)
-        if evaluation.resolution:
+        if evaluation.ranking:
             status = PointRecordStatus.RANKED
         elif any(c.membership in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in evaluation.configurations):
             status = PointRecordStatus.INSUFFICIENT_EVIDENCE

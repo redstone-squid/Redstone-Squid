@@ -401,7 +401,7 @@ const heldRegion = (
       origin: [width, height, 1],
       steps: widths === 0 ? [] : [{ delta: [1, 0, 0], last: widths }],
     },
-    resolution: { holder_ids: [holder] },
+    ranking: { holder_ids: [holder] },
     configurations: [[holder, widths === 0 ? null : 0]],
   },
   volume: { minimum: volume[0], maximum: volume[1] },

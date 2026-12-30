@@ -79,10 +79,10 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert region.holder_ids == (family_id,)
         assert first.at((8, 9, 2)) is None
         assert first.at((8, 8, 1)) is None
-        assert not [listed.result for listed in (await uow.record_queries.list_published_records(page_size=1)).items]
+        assert not [listed.record for listed in (await uow.record_queries.list_published_records(page_size=1)).items]
 
     unseen = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
-    assert unseen.evaluation.resolution == region.resolution
+    assert unseen.evaluation.ranking == region.ranking
 
     async with build_edit_session(sessions) as session:
         fixed = Door(
@@ -108,7 +108,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
         assert [entry.holder_ids for entry in at_nine] == [(family_id,)]
 
     challenger = await queries.lookup(DoorPointQuery(opening=(8, 8, 2)))
-    assert challenger.evaluation.resolution.holder_ids == at_eight[-1].holder_ids
+    assert challenger.evaluation.ranking.holder_ids == at_eight[-1].holder_ids
     async with build_edit_session(sessions) as session:
         family = await session.get_one(Door, family_id)
         family.submission_status = BuildStatus.REJECTED
@@ -196,10 +196,10 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
     ).process_queue()
     async with factory() as uow:
         listing = await uow.record_queries.list_published_records(page_size=20, group_by=RecordGrouping.CATEGORY)
-        assert len({listed.result.category_id for listed in listing.items}) == 3
+        assert len({listed.record.category_id for listed in listing.items}) == 3
         filters = RecordListFilters(tag_ids=(generic,))
         expandable = await uow.record_queries.list_published_records(filters=filters, page_size=20)
-        titles = {listed.result.name.inline for listed in expandable.items}
+        titles = {listed.record.name.inline for listed in expandable.items}
         assert "Smallest 4x4 Door (Expandable)" in titles
         assert "Smallest 4x4 Door (Infinitely Expandable)" in titles
         assert "Smallest 4x4 Door" not in titles

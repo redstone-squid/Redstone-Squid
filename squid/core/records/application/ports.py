@@ -21,9 +21,14 @@ from squid.core.records.application.computation.batch import ComputationBatch, R
 from squid.core.records.application.computation.snapshots import PriorPublication
 from squid.core.records.application.doors.region_publications import DoorRegionReader
 from squid.core.records.application.doors.span_records import SpanRecordReader, WonSpans
-from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordGap, RecordNameDiagnostic
+from squid.core.records.application.inspection import (
+    RecomputeItem,
+    RecordDrift,
+    RecordMissingFacts,
+    RecordNameDiagnostic,
+)
 from squid.core.records.application.read_models import (
-    ListedResult,
+    ListedRecord,
     RecordCategoryChoices,
     RecordCriterionTab,
     RecordEditionReleases,
@@ -37,11 +42,11 @@ from squid.core.records.application.read_models import (
     ReleaseRun,
     SavedRecord,
 )
-from squid.core.records.application.results import TitleResult
-from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
+from squid.core.records.application.results import RecordInScope
+from squid.core.records.domain import BuildKind, FormattedTitle, MissingFact, RecordCriterion
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
-from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWork
@@ -77,9 +82,9 @@ class StoredRecord:
     version_id: int | None
     category: CategoryIdentity
     holder_build_ids: tuple[int, ...]
-    gaps: tuple[CandidateGap, ...]
+    gaps: tuple[MissingFact, ...]
     member_build_ids: tuple[int, ...]
-    frontier: FrontierResolution | None = None
+    frontier: Frontier | None = None
 
 
 class DoorCandidateReader(Protocol):
@@ -205,9 +210,9 @@ class RecordQueryRepository(Protocol):
 
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]: ...
 
-    async def get_title_result(
+    async def get_in_scope(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> TitleResult | None:
+    ) -> RecordInScope | None:
         """Return a title's result in a scope key: `all_time`, a version ID or an alias name."""
         ...
 
@@ -273,7 +278,7 @@ class RecordQueryRepository(Protocol):
         filters: RecordListFilters,
         page_size: int,
         group_by: RecordGrouping | None = None,
-    ) -> RecordPage[ListedResult]: ...
+    ) -> RecordPage[ListedRecord]: ...
 
     async def record_category_choices(self, *, filters: RecordListFilters) -> RecordCategoryChoices: ...
 
@@ -289,7 +294,7 @@ class RecordQueryRepository(Protocol):
 class RecordDiagnosticsRepository(Protocol):
     """Gaps, stored records and drift for staff."""
 
-    async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]: ...
+    async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]: ...
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]: ...
 

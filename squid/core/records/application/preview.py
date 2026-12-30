@@ -220,7 +220,7 @@ def preview_record(
     *,
     release: RecordRelease | None,
 ) -> PreviewRecord:
-    resolution = proposed.resolution
+    ranking = proposed.ranking
     mine = preview_metrics(proposed, build_id)
     # Publication omits candidates lacking the entry metric. An incomplete proposal can still supply it.
     kind = proposed.category.identity.kind
@@ -242,7 +242,7 @@ def preview_record(
             omitted.append(RecordFact.FIXED_VOLUME)
         if timing_key not in mine:
             omitted.append(primary_time)
-    missing = tuple(dict.fromkeys((*(gap.field for gap in resolution.gaps if gap.build_id == build_id), *omitted)))
+    missing = tuple(dict.fromkeys((*(gap.field for gap in ranking.gaps if gap.build_id == build_id), *omitted)))
     outcome: PreviewOutcome
     before = existing.frontier.points if existing and existing.frontier else ()
     after = proposed.frontier.points if proposed.frontier else ()
@@ -253,19 +253,19 @@ def preview_record(
     displaced = tuple(p for p in before if (p.volume, p.timings) not in current)
     if missing:
         outcome = "undecided"
-    elif build_id in resolution.holder_ids:
+    elif build_id in ranking.holder_ids:
         shares = (
             any(build_id in p.holder_ids and len(p.holder_ids) > 1 for p in after)
             if after
-            else len(resolution.holder_ids) > 1
+            else len(ranking.holder_ids) > 1
         )
         outcome = "shares" if shares else "holds"
-    elif build_id in resolution.tied_ids:
+    elif build_id in ranking.tied_ids:
         outcome = "ties_later"
     else:
         outcome = "loses"
     holders = []
-    for holder in existing.resolution.holder_ids if existing else ():
+    for holder in existing.ranking.holder_ids if existing else ():
         assert existing is not None
         metrics = preview_metrics(existing, holder)
         deltas = []

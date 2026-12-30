@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.openings import Opening, OpeningCondition, OpeningGrid, OpeningStep
-from squid.core.records.domain.models import RecordResolution
+from squid.core.records.domain.models import Ranking
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 
 
@@ -38,19 +38,19 @@ class OpeningLine:
 
 
 class DoorWinningRegion(BaseModel):
-    """Openings sharing a record resolution and the configurations that earned it."""
+    """Openings sharing a ranking and the configurations that earned it."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     domain: OpeningGrid
-    resolution: RecordResolution
+    ranking: Ranking = Field(validation_alias=AliasChoices("ranking", "resolution"))
     configurations: tuple[tuple[int, int | None], ...]
     excluded_lines: tuple[OpeningGrid, ...] = ()
     conditions: tuple[OpeningCondition, ...] = ()
 
     @property
     def holder_ids(self) -> tuple[int, ...]:
-        return self.resolution.holder_ids
+        return self.ranking.holder_ids
 
     def contains(self, opening: Opening) -> bool:
         return (

@@ -31,7 +31,7 @@ from squid.core.builds.domain.openings import Opening, OpeningCondition, Opening
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.lines import analyze_door_line
 from squid.core.records.application.doors.live import DoorRecordLookup, evaluate_door_record
-from squid.core.records.domain.models import RecordResolution
+from squid.core.records.domain.models import Ranking
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -239,20 +239,18 @@ def _line_regions(
         message = result.analysis.diagnostic or "The line comparison failed."
         limited = result.analysis.status is RegionAnalysisStatus.LIMIT_EXCEEDED
         raise RegionLimitError(message) if limited else RegionArithmeticError(message)
-    awards: dict[tuple[RecordResolution, tuple[tuple[int, int | None], ...]], list[IntegerProgression]] = defaultdict(
-        list
-    )
+    awards: dict[tuple[Ranking, tuple[tuple[int, int | None], ...]], list[IntegerProgression]] = defaultdict(list)
     for piece in result.analysis.regions:
-        if piece.resolution:
+        if piece.ranking:
             winners = (result.configurations[index] for index in piece.holder_configuration_ids)
-            awards[piece.resolution, tuple((w.build_id, w.branch_index) for w in winners)].append(piece.domain)
+            awards[piece.ranking, tuple((w.build_id, w.branch_index) for w in winners)].append(piece.domain)
     return [
         DoorWinningRegion(
             domain=line.grid(domain.minimum, domain.maximum, domain.period),
-            resolution=resolution,
+            ranking=ranking,
             configurations=configurations,
         )
-        for (resolution, configurations), domains in awards.items()
+        for (ranking, configurations), domains in awards.items()
         for domain in merge_progressions(domains)
     ]
 
@@ -300,18 +298,18 @@ def _at(opening: Opening, sources: Sequence[CandidateBuild]) -> DoorWinningRegio
         if config.membership is PointStatus.UNRESOLVED:
             msg = f"Build {config.build_id} has unresolved membership at {opening}."
             raise RegionArithmeticError(msg)
-    if not result.resolution:
+    if not result.ranking:
         return None
     configs = tuple(result.configurations[i] for i in result.holder_configuration_ids)
     return DoorWinningRegion(
         domain=OpeningGrid(origin=opening),
-        resolution=result.resolution,
+        ranking=result.ranking,
         configurations=tuple((c.build_id, c.branch_index) for c in configs),
     )
 
 
 def _same_award(a: DoorWinningRegion, b: DoorWinningRegion) -> bool:
-    return a.resolution == b.resolution and a.configurations == b.configurations
+    return a.ranking == b.ranking and a.configurations == b.configurations
 
 
 def _coalesce(points: list[DoorWinningRegion]) -> Iterator[DoorWinningRegion]:
@@ -320,7 +318,7 @@ def _coalesce(points: list[DoorWinningRegion]) -> Iterator[DoorWinningRegion]:
     for _ in range(3):
         groups: dict[tuple[object, ...], list[DoorWinningRegion]] = defaultdict(list)
         for piece in pieces:
-            groups[piece.resolution, piece.configurations, piece.domain.steps].append(piece)
+            groups[piece.ranking, piece.configurations, piece.domain.steps].append(piece)
         merged: list[DoorWinningRegion] = []
         for group in groups.values():
             group.sort(key=lambda r: r.domain.origin)

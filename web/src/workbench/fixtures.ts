@@ -801,12 +801,12 @@ const buildSpans = (): BuildSpan[] => [
     regions: [
       {
         domain: { origin: [2, 3, 1], steps: [{ delta: [1, 0, 0], last: 3 }] },
-        resolution: { holder_ids: [1] },
+        ranking: { holder_ids: [1] },
         configurations: [[1, 0]],
       },
       {
         domain: { origin: [7, 3, 1], steps: [{ delta: [1, 0, 0], last: null }] },
-        resolution: { holder_ids: [1] },
+        ranking: { holder_ids: [1] },
         configurations: [[1, 0]],
       },
     ],

@@ -206,7 +206,7 @@ class _Standing:
         request = DoorRecordLookup(**dict(tags.filters), opening=opening, criterion=criterion)
         result = evaluate_door_record(request, sources, evaluated_at=datetime.now(UTC))
         found = {c.membership for c in result.configurations}
-        if result.resolution.holder_ids:
+        if result.ranking.holder_ids:
             reason = None
         elif PointStatus.SUPPORTED in found:
             reason = NoHolderReason.UNKNOWN_MEASUREMENT
@@ -216,7 +216,7 @@ class _Standing:
             reason = NoHolderReason.NO_DOOR
         reaching = {c.build_id for c in result.configurations if c.membership is PointStatus.SUPPORTED}
         unsettled = {c.build_id for c in result.configurations if c.membership is PointStatus.UNRESOLVED}
-        return cls(tags, opening, result.resolution.holder_ids, tuple(sorted(unsettled - reaching)), reason)
+        return cls(tags, opening, result.ranking.holder_ids, tuple(sorted(unsettled - reaching)), reason)
 
     @property
     def identity(self) -> CategoryIdentity:

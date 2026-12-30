@@ -26,7 +26,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreviews
-from squid.core.records.application.results import RecordHolder, RecordOutcome
+from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.infrastructure.reads import release_outcome_at
@@ -167,7 +167,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         )
         historical = await outcome(version_id=release_id, at=completed)
         assert historical is not None
-        assert historical.holders == (RecordHolder(build_id, {"volume": 50, "timing": None}),)
+        assert historical.measurements == {build_id: {"volume": 50, "timing": None}}
         assert await outcome(version_id=release_id) == historical
         assert await outcome(version_id=latest_id) is None
     assert newer.changed > 0
@@ -228,13 +228,13 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert await _current_volumes(session) == {100}
 
     async with factory() as uow:
-        records = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
+        records = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         assert records
         assert all(record.refresh_pending for record in records)
 
     await computation.process_queue()
     async with factory() as uow:
-        records = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
+        records = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         assert records
         assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:
@@ -424,8 +424,8 @@ async def _current_volumes(session: AsyncSession) -> set[object]:
     payloads = await session.scalars(
         select(TimelineOutcome.payload).join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcome.id)
     )
-    outcomes = [RecordOutcome.from_payload(payload) for payload in payloads]
-    return {holder.measurement.get("volume") for outcome in outcomes for holder in outcome.holders}
+    outcomes = [RecordResult.from_payload(payload) for payload in payloads]
+    return {measured.get("volume") for outcome in outcomes for measured in outcome.measurements.values()}
 
 
 async def test_typed_entrance_and_utility_publish_in_separate_categories(
@@ -458,7 +458,7 @@ async def test_typed_entrance_and_utility_publish_in_separate_categories(
     )
     await computation.rebuild(kinds=(BuildKind.ENTRANCE, BuildKind.UTILITY))
     async with factory() as uow:
-        rows = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
+        rows = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=100)).items]
         records = {(row.build_kind, row.criterion): row.holder_build_ids for row in rows}
         assert records[BuildKind.ENTRANCE, RecordCriterion.FASTEST] == (entrance.id,)
         assert records[BuildKind.UTILITY, RecordCriterion.SMALLEST] == (utility.id,)

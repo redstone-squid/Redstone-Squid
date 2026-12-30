@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from squid.core.catalogue.domain.titles import CatalogueName
-from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
-from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordFact
+from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecomputeTarget
 
 
 @dataclass(frozen=True, slots=True)
-class RecordGap:
+class RecordMissingFacts:
     """A published record that missing facts could change, and those facts."""
 
     record_id: int
@@ -78,12 +78,12 @@ class RecordInspection:
     catalogue_name: CatalogueName | None
     published_holder_ids: tuple[int, ...]
     computed_holder_ids: tuple[int, ...]
-    published_gaps: tuple[CandidateGap, ...]
-    computed_gaps: tuple[CandidateGap, ...]
+    published_gaps: tuple[MissingFact, ...]
+    computed_gaps: tuple[MissingFact, ...]
     members_gained: tuple[int, ...]
     members_lost: tuple[int, ...]
-    published_frontier: FrontierResolution | None = None
-    computed_frontier: FrontierResolution | None = None
+    published_frontier: Frontier | None = None
+    computed_frontier: Frontier | None = None
 
     @property
     def matches(self) -> bool:

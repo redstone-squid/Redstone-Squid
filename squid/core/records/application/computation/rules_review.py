@@ -10,7 +10,7 @@ from squid.core.records.application.candidates import CandidateTag
 from squid.core.records.application.computation.calculator import RecordCalculator
 from squid.core.records.application.computation.snapshots import PriorPublication, RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.domain import CandidateGap, RecordCriterion
+from squid.core.records.domain import MissingFact, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.versions.domain import Edition
 
@@ -27,7 +27,7 @@ class SmallestHolder:
 class SmallestOutcome:
     holders: tuple[SmallestHolder, ...]
     ties: tuple[int, ...]
-    gaps: tuple[CandidateGap, ...]
+    gaps: tuple[MissingFact, ...]
 
 
 @dataclass(frozen=True)
@@ -59,13 +59,13 @@ def smallest_results(snapshot: RecordSnapshot, calculator: RecordCalculator) -> 
                 for result in results:
                     measurements = []
                     candidates = {c.build_id: c for c in result.category.candidates}
-                    for build_id in sorted(result.resolution.holder_ids):
+                    for build_id in sorted(result.ranking.holder_ids):
                         volume = metric_snapshot(result, candidates[build_id]).get("volume")
                         measurements.append(SmallestHolder(build_id, volume if isinstance(volume, int) else None))
                     outcome = SmallestOutcome(
                         tuple(measurements),
-                        tuple(sorted(result.resolution.tied_ids)),
-                        tuple(sorted(result.resolution.gaps, key=lambda gap: (gap.build_id, gap.field))),
+                        tuple(sorted(result.ranking.tied_ids)),
+                        tuple(sorted(result.ranking.gaps, key=lambda gap: (gap.build_id, gap.field))),
                     )
                     versions = (None,) if population.releases is None else sorted(population.releases)
                     rows.extend(SmallestResult(category, version, outcome) for version in versions)

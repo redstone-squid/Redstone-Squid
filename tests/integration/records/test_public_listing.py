@@ -28,7 +28,7 @@ from squid.core.records.application import RecordComputationService
 from squid.core.records.application.metrics import MetricUnit, RecordMetric
 from squid.core.records.application.read_models import (
     DoorOpeningSize,
-    ListedResult,
+    ListedRecord,
     RecordFilterOption,
     RecordGrouping,
     RecordHolderChangeKind,
@@ -136,27 +136,27 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
                 assert [tag.id for tag in entry.narrower_tags] == [textile.id]
         # Suggestions offer each title once, by the ID its record page uses.
         suggested = await uow.suggestions.record_titles("", limit=100)
-        listed = [listed.result for listed in (await records.list_published_records(page_size=100)).items]
+        listed = [listed.record for listed in (await records.list_published_records(page_size=100)).items]
         assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
         one = await records.list_published_records(
             filters=RecordListFilters(record_ids=(listed[0].title_id,)), page_size=5
         )
-        assert [row.result.title_id for row in one.items] == [listed[0].title_id]
+        assert [row.record.title_id for row in one.items] == [listed[0].title_id]
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert (await records.list_published_records(filters=smallest, page_size=1)).total == 2
         catalogue = await records.list_published_records(sort=RecordListSort.CATALOGUE, filters=smallest, page_size=2)
         for offset, row in enumerate(catalogue.items):
-            assert await records.catalogue_offset(row.result.title_id, filters=smallest) == offset
+            assert await records.catalogue_offset(row.record.title_id, filters=smallest) == offset
         assert await records.catalogue_offset(-1, filters=smallest) is None
         bounded = replace(smallest, measurements=(("volume", 32, 32), ("opening_time", 10, 10)))
         assert (await records.list_published_records(filters=bounded, page_size=1)).total == 1
         unbounded = replace(bounded, measurements=(("retraction_time", 0, None),))
         assert (await records.list_published_records(filters=unbounded, page_size=1)).total == 0
         by_title = await records.list_published_records(sort=RecordListSort.TITLE, filters=smallest, page_size=1)
-        (first,) = (listed.result for listed in by_title.items)
+        (first,) = (listed.record for listed in by_title.items)
         assert by_title.next is not None
         (second,) = (
-            listed.result
+            listed.record
             for listed in (
                 await records.list_published_records(
                     selector=by_title.next.selector(), sort=RecordListSort.TITLE, filters=smallest, page_size=5
@@ -167,7 +167,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         two = next(record for record in (first, second) if record.holder_build_ids == (small_id,))
         with localization_scope(localization_for("zh-CN")):
             translated = [
-                listed.result for listed in (await records.list_published_records(filters=smallest, page_size=5)).items
+                listed.record for listed in (await records.list_published_records(filters=smallest, page_size=5)).items
             ]
             assert {r.title_id for r in translated} == {first.title_id, second.title_id}
             assert any("编织" in record.name.inline for record in translated)
@@ -207,13 +207,13 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         recent = (
             await records.list_published_records(sort=RecordListSort.RECENTLY_CHANGED, page_size=everything)
         ).items
-        changed = [listed.result.changed_at for listed in recent]
+        changed = [listed.record.changed_at for listed in recent]
         assert None not in changed
         assert changed == sorted(changed, reverse=True)  # type: ignore[type-var]
 
         all_time = RecordListFilters(version_scope=RecordVersionShortcut.ALL_TIME)
 
-        async def grouped(filters: RecordListFilters, page_size: int = 50) -> RecordPage[ListedResult]:
+        async def grouped(filters: RecordListFilters, page_size: int = 50) -> RecordPage[ListedRecord]:
             return await records.list_published_records(
                 selector=PageSelector(offset=0),
                 sort=RecordListSort.CATALOGUE,
@@ -226,8 +226,8 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         categories = await grouped(all_time, page_size=1)
         assert categories.pages == 2
         assert categories.next is not None
-        assert {listed.result.category_id for listed in categories.items} == {two.category_id}
-        criteria = [listed.result.criterion for listed in categories.items]
+        assert {listed.record.category_id for listed in categories.items} == {two.category_id}
+        criteria = [listed.record.criterion for listed in categories.items]
         assert len(criteria) > 1
         assert criteria == sorted(criteria, key=list(RecordCriterion).index)
         while True:
@@ -236,41 +236,41 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             if indexed < 100:
                 break
         search = replace(all_time, query="Woven criterion:smallest")
-        assert [listed.result.title_id for listed in (await grouped(search)).items] == [two.title_id]
+        assert [listed.record.title_id for listed in (await grouped(search)).items] == [two.title_id]
         conflict = replace(search, criteria=(RecordCriterion.FASTEST,))
         assert (await grouped(conflict)).total == 0
         three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
         sized = (await grouped(three)).items[0]
-        sized_shape = sized.result.category.shape
+        sized_shape = sized.record.category.shape
         assert isinstance(sized_shape, DoorShape)
         assert sized_shape.size == "3x3"
-        assert sized.door_opening == DoorOpeningSize(3, 3, 1)
+        assert sized_shape.opening == (3, 3, 1)
         choices = await records.record_category_choices(filters=three)
         assert choices.openings == ("2x2", "3x3", "nxn")
         assert RecordCriterion.SMALLEST in choices.criteria
         combined = replace(three, criteria=(RecordCriterion.SMALLEST, RecordCriterion.FIRST))
-        assert {listed.result.criterion for listed in (await grouped(combined)).items} == set(combined.criteria)
+        assert {listed.record.criterion for listed in (await grouped(combined)).items} == set(combined.criteria)
         # The criterion filter narrows what is listed but not the criteria on offer.
         only_first = await records.record_category_choices(filters=replace(three, criteria=(RecordCriterion.FIRST,)))
         assert only_first.criteria == choices.criteria
         square = replace(all_time, door_opening=DoorOpeningFilter.parse("2+x2+x1, square"))
-        assert len({listed.result.category_id for listed in (await grouped(square)).items}) == 2
+        assert len({listed.record.category_id for listed in (await grouped(square)).items}) == 2
         wide = replace(all_time, door_opening=DoorOpeningFilter.parse("wide"))
         assert (await grouped(wide)).total == 0
         assert (await records.list_published_records(filters=wide, page_size=1)).total == 0
 
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
-        assert [listed.result.title_id for listed in (await grouped(tagged)).items] == [two.title_id]
+        assert [listed.record.title_id for listed in (await grouped(tagged)).items] == [two.title_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.openings == ("2x2", "nxn")
         assert tagged_choices.patterns == (RecordFilterOption(pattern.slug, "Woven"),)
 
         # A title shares its all-time record's ID.
-        result = await records.get_title_result(two.title_id, RecordVersionShortcut.ALL_TIME)
+        result = await records.get_in_scope(two.title_id, RecordVersionShortcut.ALL_TIME)
         assert result is not None
         assert result.holder_build_ids == (small_id,)
         # Follows key releases without leading zeros, so lookups do too.
-        assert await records.get_title_result(two.title_id, "01") is None
+        assert await records.get_in_scope(two.title_id, "01") is None
         (period,) = result.history
         assert period.build_ids == (small_id,)
         assert period.held_until is None
@@ -380,7 +380,7 @@ async def test_exact_tag_sets_and_orientation_select_one_category_per_size(
                 ),
                 page_size=20,
             )
-        return {(record.result.name.inline, record.result.holder_build_ids) for record in page.items}
+        return {(record.record.name.inline, record.record.holder_build_ids) for record in page.items}
 
     # The 3x3 door also holds the plain No Slime category, since it meets each subset of its restrictions.
     exact_regular = RecordListFilters(
@@ -473,7 +473,7 @@ async def test_restriction_match_modes_follow_tiers(
                 ),
                 page_size=20,
             )
-        holders = {build_id for record in page.items for build_id in record.result.holder_build_ids}
+        holders = {build_id for record in page.items for build_id in record.record.holder_build_ids}
         return {build.id for build in listed.items}, holders
 
     assert await found((semi.slug,), SetMatchMode.ALL) == ({ids["full"], ids["semi"]},) * 2
@@ -498,7 +498,7 @@ async def test_restriction_match_modes_follow_tiers(
                 page_size=2,
             )
             (listed,) = page.items
-            found = await uow.record_queries.list_variants(listed.result.title_id, RecordVersionShortcut.ALL_TIME)
+            found = await uow.record_queries.list_variants(listed.record.title_id, RecordVersionShortcut.ALL_TIME)
         assert found is not None
         return found
 
@@ -618,7 +618,7 @@ async def test_pattern_restriction_showcase_and_creator_filters(
         """The builds that hold the smallest record of any matching category, sorted."""
         async with factory() as uow:
             page = await uow.record_queries.list_published_records(filters=filters, page_size=20)
-        return sorted({build_id for record in page.items for build_id in record.result.holder_build_ids})
+        return sorted({build_id for record in page.items for build_id in record.record.holder_build_ids})
 
     assert await holders() == sorted([ids["full"], ids["funnel"], ids["trapdoor"]])
     assert await holders(replace(smallest, pattern_slugs=(full.slug,))) == [ids["full"], ids["trapdoor"]]
@@ -796,7 +796,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
     )
     async with factory() as uow:
         (original,) = [
-            listed.result
+            listed.record
             for listed in (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
         ]
         assert original.holder_build_ids == (bedrock_id,)
@@ -809,11 +809,11 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
 
     async with factory() as uow:
         (current,) = [
-            listed.result
+            listed.record
             for listed in (await uow.record_queries.list_published_records(filters=java, page_size=10)).items
         ]
         (bedrock,) = (
-            listed.result
+            listed.record
             for listed in (
                 await uow.record_queries.list_published_records(filters=replace(java, edition="Bedrock"), page_size=10)
             ).items
@@ -873,7 +873,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
             *,
             offset: int = 0,
             sort: RecordListSort = RecordListSort.CATALOGUE,
-        ) -> RecordPage[ListedResult]:
+        ) -> RecordPage[ListedRecord]:
             return await uow.record_queries.list_published_records(
                 selector=PageSelector(offset=offset),
                 sort=sort,
@@ -887,11 +887,14 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         assert (first.total, first.pages, first.start) == (3, 2, 0)
         assert first.next is not None
         plain = first.items
-        assert [listed.door_opening for listed in plain] == [DoorOpeningSize(2, 2, 1), DoorOpeningSize(3, 3, 1)]
+        assert [DoorOpeningSize.from_category(listed.record.category) for listed in plain] == [
+            DoorOpeningSize(2, 2, 1),
+            DoorOpeningSize(3, 3, 1),
+        ]
         assert {listed.series_name for listed in plain} == {plain[0].series_name}
         assert "2x2" in plain[0].category_name.inline
         assert "2x2" not in plain[0].series_name.inline
-        assert {listed.series_id for listed in plain} == {min(listed.result.category_id for listed in plain)}
+        assert {listed.series_id for listed in plain} == {min(listed.record.category_id for listed in plain)}
         # A series keeps its ID when a filter leaves out its smallest size.
         three = replace(smallest, door_opening=DoorOpeningFilter.parse("3x3"))
         assert plain[0].series_id in {listed.series_id for listed in (await series(three)).items}
@@ -908,7 +911,7 @@ async def test_series_group_sizes_under_one_heading(migrated_session_factory: as
         frontier = replace(smallest, criteria=(RecordCriterion.FRONTIER,))
         (two, three_points) = (await series(frontier)).items
         # Listings skip the rest of the evidence, but series show each size's frontier.
-        frontiers = (two.result.outcome.frontier, three_points.result.outcome.frontier)
+        frontiers = (two.record.result.frontier, three_points.record.result.frontier)
         assert [[p.volume for p in f.points] if f else None for f in frontiers] == [[32], [48]]
 
 
@@ -949,7 +952,7 @@ async def test_undated_holder_does_not_inherit_the_dated_holders_start(
     async with factory() as uow:
         fastest = RecordListFilters(criteria=(RecordCriterion.FASTEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         (record,) = [
-            listed.result
+            listed.record
             for listed in (await uow.record_queries.list_published_records(filters=fastest, page_size=5)).items
         ]
         assert record.holder_build_ids == (undated_id,)

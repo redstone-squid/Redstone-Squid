@@ -70,11 +70,11 @@ def compare(sources: tuple[CandidateBuild, ...], openings: list[Opening]) -> Doo
             evaluated_at=NOW,
         )
         pieces = [r for r in result.regions if r.contains(opening)]
-        if not exact.resolution:
+        if not exact.ranking:
             assert pieces == []
             continue
         assert len(pieces) == 1, opening
-        assert pieces[0].resolution == exact.resolution, opening
+        assert pieces[0].ranking == exact.ranking, opening
         assert pieces[0].configurations == tuple(
             (exact.configurations[i].build_id, exact.configurations[i].branch_index)
             for i in exact.holder_configuration_ids

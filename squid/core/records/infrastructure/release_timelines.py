@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.release_history import ReleasePeriod
-from squid.core.records.application.results import RecordOutcome
+from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.build_records import headline_titles
 from squid.core.records.domain.categories import CategoryIdentity
@@ -77,10 +77,10 @@ class _SharedOutcomes:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._computed: dict[bytes, RecordOutcome] = {}
+        self._computed: dict[bytes, RecordResult] = {}
         self._ids: dict[bytes, int] = {}
 
-    def add(self, outcome: RecordOutcome) -> bytes:
+    def add(self, outcome: RecordResult) -> bytes:
         """Remember a computed outcome for `intern`, returning its digest."""
         digest = _digest(outcome.payload())
         self._computed.setdefault(digest, outcome)
@@ -116,22 +116,22 @@ class _SharedOutcomes:
                 {"outcome_id": id_, "build_id": build_id, "tied": tied}
                 for digest, id_ in rows
                 for build_id, tied in {
-                    **dict.fromkeys(self._computed[digest].ties, True),
-                    **dict.fromkeys(self._computed[digest].holder_build_ids, False),
+                    **dict.fromkeys(self._computed[digest].ranking.tied_ids, True),
+                    **dict.fromkeys(self._computed[digest].ranking.holder_ids, False),
                 }.items()
             ]
             if builds:
                 await self._session.execute(insert(TimelineOutcomeBuild), builds)
         return self._ids
 
-    async def load(self, ids: Collection[int]) -> dict[int, RecordOutcome]:
+    async def load(self, ids: Collection[int]) -> dict[int, RecordResult]:
         """Return the outcomes with these IDs, reading only those `intern` did not store or find."""
         known = {id_: self._computed[digest] for digest, id_ in self._ids.items()}
         for chunk in batched(set(ids) - known.keys(), 1000, strict=False):
             rows = await self._session.execute(
                 select(TimelineOutcome.id, TimelineOutcome.payload).where(TimelineOutcome.id.in_(chunk))
             )
-            known.update((id_, RecordOutcome.from_payload(payload)) for id_, payload in rows)
+            known.update((id_, RecordResult.from_payload(payload)) for id_, payload in rows)
         return known
 
     async def delete_unused(self, candidates: Collection[int]) -> None:
@@ -187,7 +187,7 @@ async def replace_release_timelines(
     grouped: dict[tuple[int, str], _TitlePeriods] = defaultdict(list)
     for period in periods:
         if period.category not in skip:
-            grouped[ids[period.category], period.criterion.value].append((period, outcomes.add(period.outcome)))
+            grouped[ids[period.category], period.criterion.value].append((period, outcomes.add(period.result)))
 
     changed: list[tuple[TimelineTitle, _TitlePeriods]] = []
     replaced_ids: list[int] = []
@@ -265,7 +265,7 @@ async def replace_release_timelines(
         build_id
         for title_id in results.changed()
         for outcome_id, _ in (*results.before.get(title_id, ()), *results.after.get(title_id, ()))
-        for build_id in known[outcome_id].holder_build_ids
+        for build_id in known[outcome_id].ranking.holder_ids
     }
     await _refresh_headlines(
         session, holders | await _current_holders(session, kind) if categories is None else holders
@@ -412,7 +412,7 @@ async def _result_changes(
     session: AsyncSession,
     titles: dict[int, RecordCriterion],
     results: _CurrentResults,
-    known: dict[int, RecordOutcome],
+    known: dict[int, RecordResult],
     *,
     revived: set[int],
     frontier_baselined: bool,
@@ -460,8 +460,8 @@ async def _result_changes(
     return tuple(changes)
 
 
-def _by_scope(rows: Iterable[_Result], outcomes: dict[int, RecordOutcome]) -> dict[int | None, RecordOutcome]:
-    scopes: dict[int | None, RecordOutcome] = {}
+def _by_scope(rows: Iterable[_Result], outcomes: dict[int, RecordResult]) -> dict[int | None, RecordResult]:
+    scopes: dict[int | None, RecordResult] = {}
     for outcome_id, releases in rows:
         if releases is None:
             scopes[None] = outcomes[outcome_id]
@@ -472,8 +472,8 @@ def _by_scope(rows: Iterable[_Result], outcomes: dict[int, RecordOutcome]) -> di
 
 
 def _change(
-    old: RecordOutcome | None,
-    new: RecordOutcome | None,
+    old: RecordResult | None,
+    new: RecordResult | None,
     *,
     revived: bool,
     frontier: bool,
@@ -481,12 +481,12 @@ def _change(
     entrants: Sequence[tuple[int, int | None, tuple[int | None, ...]]],
 ) -> tuple[RecordChangeKind, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]] | None:
     """Classify one scope's change, keeping the per-record publication's rules."""
-    previous = old.holder_build_ids if old is not None else ()
+    previous = old.ranking.holder_ids if old is not None else ()
     if new is None:
         if old is None or (frontier and not frontier_baselined):
             return None
         return RecordChangeKind.RETIRED, previous, (), ()
-    holders = new.holder_build_ids
+    holders = new.ranking.holder_ids
     if frontier:
         if not frontier_baselined or new.frontier is None:
             return None
@@ -533,8 +533,8 @@ async def _last_frontier_entrants(
     )
     entrants: dict[int, set[tuple[int, int | None, tuple[int | None, ...]]]] = defaultdict(set)
     for title_id, payload in rows:
-        if (resolution := RecordOutcome.from_payload(payload).frontier) is not None:
+        if (frontier := RecordResult.from_payload(payload).frontier) is not None:
             entrants[title_id].update(
-                (id_, p.volume, p.timings) for p in resolution.points for id_ in (*p.holder_ids, *p.tied_ids)
+                (id_, p.volume, p.timings) for p in frontier.points for id_ in (*p.holder_ids, *p.tied_ids)
             )
     return {title_id: tuple(sorted(found, key=repr)) for title_id, found in entrants.items()}

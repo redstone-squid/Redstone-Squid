@@ -15,8 +15,8 @@ from squid.core.builds.domain import BuildStatus, MediaTypeLiteral
 from squid.core.builds.models import Build, Door
 from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
-from squid.core.records.application.results import RecordHolder, RecordOutcome, TitleResult
-from squid.core.records.domain import RecordCriterion
+from squid.core.records.application.results import RecordInScope, RecordResult
+from squid.core.records.domain import Ranking, RecordCriterion
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from tests.support.catalogue import catalogue_name
@@ -54,20 +54,20 @@ def catalogue_build(build_id: int, **changes: Any) -> Build:
     return build
 
 
-def published_record(*holder_build_ids: int) -> TitleResult:
-    return TitleResult(
+def published_record(*holder_build_ids: int) -> RecordInScope:
+    return RecordInScope(
         2222,
         None,
         1,
         CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
-        RecordOutcome(tuple(RecordHolder(id_, {}) for id_ in holder_build_ids)),
+        RecordResult(Ranking(holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door", "All versions"),
     )
 
 
 class PublicRecordFake(PublicRecordQueryService):
-    def __init__(self, record: TitleResult, builds: list[Build]) -> None:
+    def __init__(self, record: RecordInScope, builds: list[Build]) -> None:
         self.record = record
         self.builds = tuple(PublicBuildSummary.from_build(build) for build in builds)
         self.requests: list[int] = []

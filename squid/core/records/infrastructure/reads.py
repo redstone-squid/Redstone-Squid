@@ -39,9 +39,9 @@ from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.doors.span_records import WonSpans
-from squid.core.records.application.metrics import RecordMetric, holder_metrics
+from squid.core.records.application.metrics import RecordMetric
 from squid.core.records.application.read_models import RecordCriterionTab, ReleaseRun
-from squid.core.records.application.results import RecordHolderPeriod, RecordOutcome, TitleResult
+from squid.core.records.application.results import RecordHolderPeriod, RecordInScope, RecordResult
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.domain.categories import CategoryIdentity
@@ -80,12 +80,12 @@ __all__ = [
     "current_rows",
     "describe_results",
     "in_scope",
+    "record_in_scope",
     "release_ids",
     "release_outcome_at",
     "release_runs",
     "title_criteria",
     "title_definitions",
-    "title_result",
 ]
 
 
@@ -96,7 +96,7 @@ async def release_outcome_at(
     criterion: RecordCriterion,
     version_id: int,
     at: datetime | None = None,
-) -> RecordOutcome | None:
+) -> RecordResult | None:
     """Return a release's current outcome, or its reconstructed outcome at a UTC instant."""
     ids = await category_ids(session, category.kind, [category], create=False)
     if category not in ids:
@@ -105,17 +105,17 @@ async def release_outcome_at(
         TimelineTitle.category_id == ids[category], TimelineTitle.base_title == criterion
     )
     row = (await session.execute(query)).one_or_none()
-    return RecordOutcome.from_payload(row.payload) if row is not None else None
+    return RecordResult.from_payload(row.payload) if row is not None else None
 
 
-async def title_result(
+async def record_in_scope(
     session: AsyncSession,
     *,
     title_id: int,
     version: str,
     at: datetime | None = None,
     as_published_at: datetime | None = None,
-) -> TitleResult | None:
+) -> RecordInScope | None:
     """Return a title's result in a scope, with its holder history when read as current.
 
     `version` is `all_time`, a release number, a version ID or an alias name of the title's edition. A
@@ -149,7 +149,7 @@ async def title_result(
     payload = await session.scalar(query)
     if payload is None and at is not None:
         return None
-    result = _result(title, RecordOutcome.from_payload(payload) if payload else RecordOutcome(), release)
+    result = _in_scope(title, RecordResult.from_payload(payload) if payload else RecordResult(), release)
     if at is not None:
         return await _name(session, result)
     changed_at = await session.scalar(
@@ -210,7 +210,7 @@ async def _history(
     )
     history: list[RecordHolderPeriod] = []
     for since, until, payload in rows:
-        old = _result(title, RecordOutcome.from_payload(payload), release)
+        old = _in_scope(title, RecordResult.from_payload(payload), release)
         if (
             history
             and history[-1].held_until == since
@@ -226,7 +226,7 @@ async def _history(
     return tuple(history)
 
 
-async def _retirement(session: AsyncSession, result: TitleResult) -> TitleResult:
+async def _retirement(session: AsyncSession, result: RecordInScope) -> RecordInScope:
     """Add when the scope lost its holders, from the first publication after the last one that had any."""
     previous = (
         select(TimelinePublication.id, TimelinePublication.published_at)
@@ -256,7 +256,7 @@ async def _retirement(session: AsyncSession, result: TitleResult) -> TitleResult
 
 async def _published_result(
     session: AsyncSession, title: TimelineTitle, release: Version | None, at: datetime
-) -> TitleResult | None:
+) -> RecordInScope | None:
     version_id = release.id if release is not None else None
     publication_id = await session.scalar(
         select(TimelinePublication.id)
@@ -279,13 +279,13 @@ async def _published_result(
         return None
     payload, published_at, run_id = row
     return replace(
-        _result(title, RecordOutcome.from_payload(payload), release),
+        _in_scope(title, RecordResult.from_payload(payload), release),
         published_at=published_at.to_stdlib(),
         publication_baseline=run_id is None,
     )
 
 
-async def _name(session: AsyncSession, result: TitleResult) -> TitleResult:
+async def _name(session: AsyncSession, result: RecordInScope) -> RecordInScope:
     if result.catalogue_name is not None:
         return result
     (result,) = await _name_results(session, (result,))
@@ -328,7 +328,7 @@ async def release_runs(session: AsyncSession, title_id: int) -> tuple[ReleaseRun
             continues = False
             continue
         if outcome_id not in outcomes:
-            result = _result(title, RecordOutcome.from_payload(payload), release)
+            result = _in_scope(title, RecordResult.from_payload(payload), release)
             outcomes[outcome_id] = result.holder_build_ids, result.metrics
         if continues and outcomes[outcome_id] == runs[-1][1]:
             runs[-1][0].append(release)
@@ -371,7 +371,7 @@ async def criterion_tabs(session: AsyncSession, title_ids: Collection[int]) -> t
     )
 
 
-async def _name_results(session: AsyncSession, results: tuple[TitleResult, ...]) -> tuple[TitleResult, ...]:
+async def _name_results(session: AsyncSession, results: tuple[RecordInScope, ...]) -> tuple[RecordInScope, ...]:
     names = _names(await title_definitions(session, [result.title_id for result in results]))
     return tuple(
         replace(result, catalogue_name=name) if (name := names.get(result.title_id)) is not None else result
@@ -648,7 +648,7 @@ async def describe_results(
     rows: Sequence[tuple[int, dict[str, object], Version | None]],
     *,
     definitions: Mapping[int, tuple[TimelineTitle, RecordDefinition]] | None = None,
-) -> tuple[TitleResult, ...]:
+) -> tuple[RecordInScope, ...]:
     """Name each title ID, outcome and release, adding when it changed and when its holders began.
 
     Raise `DataIntegrityError` for a title without a name.
@@ -660,7 +660,7 @@ async def describe_results(
         definitions = await title_definitions(session, ids, require_all=True)
     names = _names(definitions)
     results = tuple(
-        _result(definitions[title_id][0], RecordOutcome.from_payload(payload), release)
+        _in_scope(definitions[title_id][0], RecordResult.from_payload(payload), release)
         for title_id, payload, release in rows
     )
     changed = dict(
@@ -687,7 +687,7 @@ async def describe_results(
 
 
 async def _holders_since(
-    session: AsyncSession, results: Collection[TitleResult]
+    session: AsyncSession, results: Collection[RecordInScope]
 ) -> dict[tuple[int, int | None], datetime]:
     """When each result's holders began their open period, all-time or at its release.
 
@@ -723,16 +723,15 @@ async def _holders_since(
     return since
 
 
-def _result(title: TimelineTitle, outcome: RecordOutcome, release: Version | None) -> TitleResult:
-    first = outcome.holders[0] if outcome.holders else None
-    return TitleResult(
+def _in_scope(title: TimelineTitle, result: RecordResult, release: Version | None) -> RecordInScope:
+    return RecordInScope(
         title.id,
         release.id if release is not None else None,
         title.category_id,
         title.category.identity,
         RecordCriterion(title.base_title),
-        outcome,
-        metrics=holder_metrics(title.build_kind, first.measurement) if first is not None else {},
+        result,
+        metrics=result.metrics(title.build_kind),
         release=RecordRelease.from_version(release.id, release.release) if release is not None else None,
     )
 

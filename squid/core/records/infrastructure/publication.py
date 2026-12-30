@@ -17,11 +17,11 @@ from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.snapshots import PriorPublication
-from squid.core.records.application.results import RecordOutcome
-from squid.core.records.domain import BuildKind, CandidateGap, FormattedTitle, RecordCriterion
+from squid.core.records.application.results import RecordResult
+from squid.core.records.domain import BuildKind, FormattedTitle, MissingFact, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.events import RecordChangeKind, RecordRunPublished
-from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.doors.region_publications import PostgresDoorRegionPublisher
@@ -259,14 +259,14 @@ class PostgresRecordPublication:
                     outcome = result[1]
                     previous = memberships.get((version_id, key))
                     old = _drift_facts(
-                        outcome.holder_build_ids,
-                        outcome.gaps,
+                        outcome.ranking.holder_ids,
+                        outcome.ranking.gaps,
                         frozenset(previous.build_ids) if previous is not None else frozenset(),
                         outcome.frontier,
                     )
                 if record is not None:
                     new = _drift_facts(
-                        record.resolution.holder_ids, record.resolution.gaps, members[version_id, key], record.frontier
+                        record.ranking.holder_ids, record.ranking.gaps, members[version_id, key], record.frontier
                     )
                 if old != new:
                     drift.append(
@@ -326,7 +326,7 @@ class PostgresRecordPublication:
             changed=len({change.record_id for change in changes if change.kind is not RecordChangeKind.RETIRED}),
             retired=sum(change.kind is RecordChangeKind.RETIRED and change.releases is None for change in changes),
             with_gaps=len(
-                {(record.criterion, record.category.identity) for record in batch.records if record.resolution.gaps}
+                {(record.criterion, record.category.identity) for record in batch.records if record.ranking.gaps}
             ),
             drift=len(drift),
         )
@@ -478,13 +478,13 @@ async def category_memberships(
 
 async def _published_results(
     session: AsyncSession, categories: frozenset[ScopedCategory], ids: Mapping[CategoryIdentity, int]
-) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordOutcome]]:
+) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordResult]]:
     """Read the title and current outcome of each criterion in `categories`' scopes."""
     by_id = {id_: category for category, id_ in ids.items()}
     scopes: dict[int, set[int | None]] = defaultdict(set)
     for version_id, category in categories:
         scopes[ids[category]].add(version_id)
-    results: dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordOutcome]] = {}
+    results: dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordResult]] = {}
     for chunk in batched(sorted(scopes), _CATEGORY_FILTER_LIMIT, strict=False):
         rows = await session.execute(
             select(
@@ -503,16 +503,16 @@ async def _published_results(
             for version_id in scopes[category_id] & covered:
                 results[version_id, by_id[category_id], RecordCriterion(criterion)] = (
                     title_id,
-                    RecordOutcome.from_payload(payload),
+                    RecordResult.from_payload(payload),
                 )
     return results
 
 
 def _drift_facts(
     holder_ids: Sequence[int],
-    gaps: Sequence[CandidateGap],
+    gaps: Sequence[MissingFact],
     members: frozenset[int],
-    frontier: FrontierResolution | None = None,
+    frontier: Frontier | None = None,
 ) -> dict[str, object]:
     return {
         "holder_build_ids": list(holder_ids),

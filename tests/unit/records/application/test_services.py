@@ -41,11 +41,12 @@ from squid.core.records.application.ports import (
 from squid.core.records.application.read_models import (
     RecordHolderChange,
 )
-from squid.core.records.application.results import RecordHolder, RecordOutcome, TitleResult
+from squid.core.records.application.results import RecordInScope, RecordResult
 from squid.core.records.domain import (
     BuildKind,
     Candidate,
     DoorCategory,
+    Ranking,
     RecordCriterion,
     TimingVariant,
 )
@@ -101,14 +102,14 @@ def _public_build(build_id: int) -> PublicBuildSummary:
     )
 
 
-def _result(*holder_build_ids: int, version_id: int | None = None) -> TitleResult:
-    return TitleResult(
+def _result(*holder_build_ids: int, version_id: int | None = None) -> RecordInScope:
+    return RecordInScope(
         2222,
         version_id,
         1,
         CategoryIdentity(DoorShape("2x3", "Door")),
         RecordCriterion.FASTEST,
-        RecordOutcome(tuple(RecordHolder(id_, {}) for id_ in holder_build_ids)),
+        RecordResult(Ranking(holder_build_ids)),
         catalogue_name=catalogue_name("Fastest 2x3 door"),
     )
 
@@ -200,11 +201,11 @@ async def test_rebuild_computes_eager_subsets_and_all_door_base_titles() -> None
     fastest = next(record for record in shared if record.criterion is RecordCriterion.FASTEST)
     fastest_smallest = next(record for record in shared if record.criterion is RecordCriterion.FASTEST_SMALLEST)
     smallest_fastest = next(record for record in shared if record.criterion is RecordCriterion.SMALLEST_FASTEST)
-    assert first.resolution.holder_ids == (1,)
-    assert smallest.resolution.holder_ids == (1,)
-    assert fastest.resolution.holder_ids == (2,)
-    assert fastest_smallest.resolution.holder_ids == (1,)
-    assert smallest_fastest.resolution.holder_ids == (2,)
+    assert first.ranking.holder_ids == (1,)
+    assert smallest.ranking.holder_ids == (1,)
+    assert fastest.ranking.holder_ids == (2,)
+    assert fastest_smallest.ranking.holder_ids == (1,)
+    assert smallest_fastest.ranking.holder_ids == (2,)
     assert smallest.title.catalogue_name.formal.first_line == "Smallest Flush 2x2 Door"
     assert tuple(period.build_ids for period in fastest.history) == ((1,), (2,))
     assert fastest.history[0].held_until == datetime(2020, 1, 2, tzinfo=UTC)
@@ -278,7 +279,7 @@ def public_records() -> MagicMock:
 
 
 async def test_public_record_query_preserves_holder_order(public_records: MagicMock) -> None:
-    public_records.record_queries.get_title_result.return_value = _result(41, 42)
+    public_records.record_queries.get_in_scope.return_value = _result(41, 42)
     public_records.record_queries.list_release_runs.return_value = ()
     public_records.record_queries.list_title_criteria.return_value = ()
     public_records.record_queries.category_tags.return_value = {}, ()
@@ -382,7 +383,7 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
         assert configuration.volume == 10
         assert configuration.timing_variants == ((3, None, None, None, None, None),)
         assert configuration.completion_at is None
-        assert record.resolution.holder_ids == ((1,) if record.criterion is RecordCriterion.FIRST else (2,))
+        assert record.ranking.holder_ids == ((1,) if record.criterion is RecordCriterion.FIRST else (2,))
         assert not record.history_complete
         if record.criterion is RecordCriterion.FRONTIER:
             assert [period.build_ids for period in record.history] == [(1,)]

@@ -175,7 +175,7 @@ class TimingVariant:
 
 
 @dataclass(frozen=True, slots=True)
-class CandidateGap:
+class MissingFact:
     """A missing fact that could change who holds a record.
 
     The build either lost the comparison of `field` because the fact is unknown,
@@ -241,7 +241,7 @@ class TimingReduction:
 
 
 @dataclass(frozen=True, slots=True)
-class RecordResolution:
+class Ranking:
     """Who holds a category's record, who ties it, and which facts could change that.
 
     There is normally one holder. Builds share a record only when they also have
@@ -252,7 +252,7 @@ class RecordResolution:
 
     holder_ids: tuple[int, ...] = ()
     tied_ids: tuple[int, ...] = ()
-    gaps: tuple[CandidateGap, ...] = ()
+    gaps: tuple[MissingFact, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.holder_ids and (self.tied_ids or self.gaps):

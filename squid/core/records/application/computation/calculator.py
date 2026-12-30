@@ -27,7 +27,7 @@ from squid.core.records.domain import (
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.frontier import HolderPeriod
-from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.ranking import resolve_record
 from squid.core.records.domain.rules import timing_methods
 
 
@@ -110,15 +110,15 @@ class RecordCalculator:
                 record = compute_frontier_record(
                     category, version_id, self._formatter, evidence, methods, history=history
                 )
-                if record.resolution or include_empty:
+                if record.ranking or include_empty:
                     records.append(record)
                 continue
-            resolution = (
-                evaluation.resolution
+            ranking = (
+                evaluation.ranking
                 if query is not None and evaluation is not None
                 else resolve_record(criterion, category.candidates, methods)
             )
-            if not resolution and not include_empty:
+            if not ranking and not include_empty:
                 continue
             periods: tuple[HolderPeriod, ...] = ()
             history_complete = False
@@ -134,7 +134,7 @@ class RecordCalculator:
                     version_id=version_id,
                     category=category,
                     title=self._formatter.format_record(criterion, category.category_text),
-                    resolution=resolution,
+                    ranking=ranking,
                     history=periods,
                     history_complete=history_complete,
                     door_evidence=evidence,

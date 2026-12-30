@@ -25,9 +25,9 @@ those comparisons gives a different record, *smallest fastest*.
 
 1. Add the value and comparison order to [RecordCriterion](../squid/core/records/domain/models.py).
    Choose which build kinds offer it in [record_criteria](../squid/core/records/domain/rules.py).
-2. Implement the comparison in [resolve_record](../squid/core/records/domain/resolution.py).
+2. Implement the comparison in [resolve_record](../squid/core/records/domain/ranking.py).
    Decide what missing measurements mean and how to break ties. Run
-   `just test tests/unit/records/domain/test_resolution.py`.
+   `just test tests/unit/records/domain/test_ranking.py`.
 3. Check database constraints on stored criteria and [migrate](new-migration.md)
    them if needed. Bump [RANKING_VERSION](../squid/core/records/infrastructure/settings.py)
    when existing inputs can yield different results. Activation queues a rebuild.
@@ -64,7 +64,7 @@ be asked over different sets of openings:
 | Term | Meaning in this example |
 | --- | --- |
 | Point lookup | Ask who holds the record at `(8, 8, 2)`. A fixed 8×8 door and each supported family configuration can enter. |
-| Winning region | A set of openings with the same resolution and winning configurations. If a smaller fixed door wins only at 8×8, that point is its own region within the square family's span. |
+| Winning region | A set of openings with the same ranking and winning configurations. If a smaller fixed door wins only at 8×8, that point is its own region within the square family's span. |
 
 A region can be one opening, a stepped line, or a multidimensional grid
 subject to conditions. A point lookup supports every criterion. Across

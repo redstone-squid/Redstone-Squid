@@ -26,7 +26,7 @@ from squid.core.records.application.ports import (
 )
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    ListedResult,
+    ListedRecord,
     OpeningRegions,
     PublicRecordDetail,
     PublicRecordSummary,
@@ -60,7 +60,7 @@ class RecordListingCache:
     """One process's record listing pages, and the filter choices it shares with others."""
 
     def __init__(self, sharing: AnswerSharing) -> None:
-        self.pages: TtlCache[Hashable, RecordPage[ListedResult]] = TtlCache(
+        self.pages: TtlCache[Hashable, RecordPage[ListedRecord]] = TtlCache(
             ttl_seconds=_LISTING_TTL_SECONDS, max_entries=256
         )
         self.choices = AnswerCache(
@@ -138,7 +138,7 @@ class PublicRecordQueryService:
         Holder summaries are always current.
         """
 
-        async def load() -> RecordPage[ListedResult]:
+        async def load() -> RecordPage[ListedRecord]:
             async with self._uow_factory() as uow:
                 page = await uow.record_queries.list_published_records(
                     selector=selector, sort=sort, filters=filters, page_size=page_size, group_by=group_by
@@ -155,7 +155,7 @@ class PublicRecordQueryService:
             key = (selector, sort, filters, page_size, group_by, wording, await self._publication_marker())
             page = await self._listings.pages.get(key, load)
         holder_ids = tuple(
-            dict.fromkeys(build_id for listed in page.items for build_id in listed.result.holder_build_ids)
+            dict.fromkeys(build_id for listed in page.items for build_id in listed.record.holder_build_ids)
         )
         builds = {
             build.id: build for build in await self._builds.get_public_summaries(holder_ids, include_holding=False)
@@ -175,7 +175,7 @@ class PublicRecordQueryService:
     async def competitors(self, record_id: int, *, version: str) -> MeasuredBuilds | None:
         """Return the builds a record compares in one scope, holders included, or None for an unknown record."""
         async with self._uow_factory() as uow:
-            result = await uow.record_queries.get_title_result(record_id, version)
+            result = await uow.record_queries.get_in_scope(record_id, version)
             if result is None:
                 return None
             search, _ = await _category_search(uow, result.category)
@@ -262,9 +262,7 @@ class PublicRecordQueryService:
         """
         current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
-            result = await uow.record_queries.get_title_result(
-                record_id, version, at=at, as_published_at=as_published_at
-            )
+            result = await uow.record_queries.get_in_scope(record_id, version, at=at, as_published_at=as_published_at)
             if result is None:
                 return None
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
@@ -275,8 +273,12 @@ class PublicRecordQueryService:
             spans: tuple[StoredSpanRecord, ...] = ()
             identity = result.category
             door = door_category_lookup(identity)
-            outcome = result.outcome
-            compared = {*outcome.holder_build_ids, *outcome.ties, *(gap.build_id for gap in outcome.gaps)}
+            ranking = result.result.ranking
+            compared = {
+                *ranking.holder_ids,
+                *ranking.tied_ids,
+                *(gap.build_id for gap in ranking.gaps),
+            }
             # Regions are compared at one release, so only that scope shows them.
             if (
                 current
@@ -299,9 +301,9 @@ class PublicRecordQueryService:
         named_ids = tuple(
             dict.fromkeys(
                 (
-                    *outcome.holder_build_ids,
-                    *outcome.ties,
-                    *(gap.build_id for gap in outcome.gaps),
+                    *ranking.holder_ids,
+                    *ranking.tied_ids,
+                    *(gap.build_id for gap in ranking.gaps),
                     *(build_id for period in result.history for build_id in period.build_ids),
                     *(build_id for run in runs for build_id in run.holder_build_ids),
                     *(regions.build_ids if regions else ()),
@@ -313,7 +315,7 @@ class PublicRecordQueryService:
             for build_id in formulas.keys() & by_id.keys():
                 measured = DoorAtOpening.from_formulas(formulas[build_id], door.opening)
                 by_id[build_id] = by_id[build_id].at_opening(measured)
-        unavailable_ids = [build_id for build_id in outcome.holder_build_ids if build_id not in by_id]
+        unavailable_ids = [build_id for build_id in ranking.holder_ids if build_id not in by_id]
         if unavailable_ids and current and not pending:
             msg = "A published record references holder builds that are unavailable to the public catalogue."
             raise DataIntegrityError(
@@ -372,7 +374,7 @@ async def _category_search(
 
 
 async def _series_spans(
-    uow: PublicRecordUnitOfWork, listed: Sequence[ListedResult], filters: RecordListFilters
+    uow: PublicRecordUnitOfWork, listed: Sequence[ListedRecord], filters: RecordListFilters
 ) -> dict[int, tuple[SpanRecordLink, ...]]:
     """Find the records over many sizes of each listed series of smallest doors.
 
@@ -381,7 +383,7 @@ async def _series_spans(
     series: dict[str, tuple[DoorRecordQuery, int, int | None]] = {}
     openings: dict[int, set[Opening]] = defaultdict(set)
     for item in listed:
-        result = item.result
+        result = item.record
         if result.criterion is not RecordCriterion.SMALLEST:
             continue
         query = DoorRecordQuery.comparing(result.category, result.version_id)

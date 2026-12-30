@@ -79,27 +79,27 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     computation = partial(RecordComputationService, uow_factory=factory, compute_limiter=anyio.CapacityLimiter(1))
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
-        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
+        listing = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         assert len(listing) == len(RecordCriterion)
         assert all("6x3" in r.name.formal.first_line for r in listing)
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
         assert first.holder_build_ids == (fixed_id,)
-        result = await uow.record_queries.get_title_result(smallest.title_id, "all_time")
+        result = await uow.record_queries.get_in_scope(smallest.title_id, "all_time")
         assert result is not None
-        (holder,) = result.outcome.holders
-        configuration_ids = holder.measurement["configuration_ids"]
+        measurements = result.result.measurements[family_id]
+        configuration_ids = measurements["configuration_ids"]
         assert isinstance(configuration_ids, list)
         assert len(configuration_ids) == 1
-        assert dict(holder.measurement) == {
+        assert dict(measurements) == {
             "opening": [6, 3, 1],
             "configuration_ids": configuration_ids,
             "volume": 30,
             "timing": [3, None, None, None, None, None],
         }
         # The family has no completion date, so its holder periods are incomplete.
-        assert not result.outcome.history_complete
+        assert not result.result.history_complete
     records = PublicRecordQueryService(public_builds(factory), uow_factory=factory)
     detail = await records.get(smallest.title_id)
     assert detail is not None
@@ -175,7 +175,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         await SearchProjectionRepository(session).replace(build_projection)
         projection = await loader.load("record", f"record:{smallest.title_id}")
         assert projection is not None
-        assert projection.document_data["holder_metrics"] == {str(family_id): dict(holder.measurement)}
+        assert projection.document_data["holder_metrics"] == {str(family_id): dict(measurements)}
 
     async with build_edit_session(sessions) as session:
         family = await session.get(Door, family_id)
@@ -188,10 +188,10 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             )
         )
     async with factory() as uow:
-        assert await uow.record_queries.get_title_result(smallest.title_id, "all_time") == result
+        assert await uow.record_queries.get_in_scope(smallest.title_id, "all_time") == result
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
-        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
+        listing = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert replacement.title_id == smallest.title_id
         assert replacement.holder_build_ids == (fixed_id,)
@@ -215,16 +215,16 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     await service.lookup_or_materialize(CategoryIdentity(DoorShape("9999x3", "Door")))
     await computation(actor=WorkerActor(worker_name="test-worker")).process_queue()
     async with factory() as uow:
-        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
+        listing = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         # Only the family competes at 9999x3, and it has no completion date, so "first" has no result.
         assert len(listing) == 2 * len(RecordCriterion) - 1
         large = next(
             r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.name.formal.first_line
         )
         assert large.holder_build_ids == (family_id,)
-        detail = await uow.record_queries.get_title_result(large.title_id, "all_time")
+        detail = await uow.record_queries.get_in_scope(large.title_id, "all_time")
         assert detail is not None
-        assert detail.outcome.holders[0].measurement["volume"] == 999900
+        assert detail.result.measurements[detail.holder_build_ids[0]]["volume"] == 999900
 
     # Without an expandable door, nobody describes the span; its page keeps the last winners.
     async with build_edit_session(sessions) as session:

@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Protocol
 
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.domain import CandidateGap
+from squid.core.records.domain import MissingFact
 from squid.core.records.domain.regions.openings import DoorRegionResult
 
 
@@ -40,7 +40,7 @@ class PointPublication:
     version_id: int | None
     holder_ids: tuple[int, ...]
     tied_ids: tuple[int, ...]
-    gaps: tuple[CandidateGap, ...]
+    gaps: tuple[MissingFact, ...]
     configurations: tuple[tuple[int, int | None], ...]
     retired: bool
 

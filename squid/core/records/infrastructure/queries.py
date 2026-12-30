@@ -52,11 +52,9 @@ from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.records.application.doors.span_records import WonSpans
-from squid.core.records.application.metrics import holder_metrics
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
-    DoorOpeningSize,
-    ListedResult,
+    ListedRecord,
     RecordCategoryChoices,
     RecordCriterionTab,
     RecordEditionReleases,
@@ -71,7 +69,7 @@ from squid.core.records.application.read_models import (
     ReleaseRun,
     SavedRecord,
 )
-from squid.core.records.application.results import RecordOutcome, RecordStatus, TitleResult
+from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
@@ -80,10 +78,10 @@ from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
     current_rows,
     describe_results,
+    record_in_scope,
     release_runs,
     title_criteria,
     title_definitions,
-    title_result,
 )
 from squid.core.records.infrastructure.variants import record_variants
 from squid.core.records.models import RecordDefinition, RecordRecomputeQueueItem, RecordVersionAlias
@@ -196,10 +194,10 @@ class PostgresRecordQueries:
             PostgresRecordQueries._covered_releases = fingerprint, covered
         return covered
 
-    async def get_title_result(
+    async def get_in_scope(
         self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
-    ) -> TitleResult | None:
-        return await title_result(
+    ) -> RecordInScope | None:
+        return await record_in_scope(
             self._active_session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
         )
 
@@ -341,7 +339,7 @@ class PostgresRecordQueries:
         filters: RecordListFilters = ALL_RECORDS,
         page_size: int,
         group_by: RecordGrouping | None = None,
-    ) -> RecordPage[ListedResult]:
+    ) -> RecordPage[ListedRecord]:
         """List one page of current results in display order; ties fall back to the title ID.
 
         Grouped listings are addressed by offset alone, and `offset // page_size` picks the page.
@@ -387,7 +385,7 @@ class PostgresRecordQueries:
         series: LateralFromClause,
         offset: int,
         page_size: int,
-    ) -> RecordPage[ListedResult]:
+    ) -> RecordPage[ListedRecord]:
         """Read the page of whole groups that `offset // page_size` numbers.
 
         A group goes on the page its first record's position falls in, which keeps page numbers
@@ -496,7 +494,7 @@ class PostgresRecordQueries:
             pages=pages,
         )
 
-    async def _listed(self, rows: Sequence[tuple[int, int, Version | None, int]]) -> tuple[ListedResult, ...]:
+    async def _listed(self, rows: Sequence[tuple[int, int, Version | None, int]]) -> tuple[ListedRecord, ...]:
         """Describe `(title ID, outcome ID, release, series ID)` rows, keeping their order.
 
         A publication may change the current outcome between reads, so each row is read at the
@@ -524,14 +522,12 @@ class PostgresRecordQueries:
         for result, (_, _, _, series_id) in zip(results, rows, strict=True):
             _, definition = definitions[result.title_id]
             category, criterion = result.category, result.criterion
-            opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
             listed.append(
-                ListedResult(
+                ListedRecord(
                     result,
                     definition.name_for_category(category, criterion, omit_criterion=True),
                     series_id,
                     definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
-                    DoorOpeningSize(*opening) if opening else None,
                 )
             )
         return tuple(listed)
@@ -813,8 +809,8 @@ class PostgresRecordQueries:
         for title_id, published_at, payload, previous_payload in rows:
             title, definition = definitions[title_id]
             category = title.category.identity
-            now = RecordOutcome.from_payload(payload)
-            before = RecordOutcome.from_payload(previous_payload or {})
+            now = RecordResult.from_payload(payload)
+            before = RecordResult.from_payload(previous_payload or {})
             result.append(
                 RecordHolderChange(
                     record_id=title_id,
@@ -823,12 +819,10 @@ class PostgresRecordQueries:
                     build_kind=category.kind,
                     edition=category.edition,
                     published_at=published_at.to_stdlib(),
-                    holder_build_ids=now.holder_build_ids,
-                    previous_holder_build_ids=before.holder_build_ids,
-                    metrics=holder_metrics(category.kind, now.holders[0].measurement),
-                    previous_metrics=holder_metrics(category.kind, before.holders[0].measurement)
-                    if before.holders
-                    else {},
+                    holder_build_ids=now.ranking.holder_ids,
+                    previous_holder_build_ids=before.ranking.holder_ids,
+                    metrics=now.metrics(category.kind),
+                    previous_metrics=before.metrics(category.kind),
                 )
             )
         return tuple(result)

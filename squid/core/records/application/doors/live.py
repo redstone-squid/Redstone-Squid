@@ -29,7 +29,7 @@ from squid.core.records.domain.credit import BuildCredit
 from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
-from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.ranking import resolve_record
 from squid.core.versions.domain import Edition
 
 _INVALID_VALUE = "invalid_value"

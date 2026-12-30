@@ -10,7 +10,6 @@ from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.results import RecordHolder
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import branch, family, fixed
@@ -65,10 +64,10 @@ def test_undated_winners_only_appear_in_current_results_and_ties_keep_the_period
     rows = smallest(source(1, 1, 30, 1), source(2, 2, 30, 1), source(3, None, 15, 1))
     past, current = sorted(rows, key=lambda row: row.current)
     assert (past.held_from.day if past.held_from else None, past.held_until) == (1, None)
-    assert past.outcome.holders == (RecordHolder(1, {"volume": 30, "timing": None}),)
-    assert current.outcome.holders == (RecordHolder(3, {"volume": 15, "timing": None}),)
-    assert current.outcome.ties == ()
-    assert current.outcome.history_complete is False
+    assert past.result.measurements == {1: {"volume": 30, "timing": None}}
+    assert current.result.measurements == {3: {"volume": 15, "timing": None}}
+    assert current.result.ranking.tied_ids == ()
+    assert current.result.history_complete is False
     assert current.current
     assert current.held_from is None
 
@@ -76,7 +75,7 @@ def test_undated_winners_only_appear_in_current_results_and_ties_keep_the_period
 def test_all_time_periods_follow_every_build_without_release_runs() -> None:
     rows = smallest(source(1, 1, 40, 1), source(2, 2, 30, 2), all_time=True)
     current = [row for row in rows if row.current]
-    assert [row.outcome.holders[0].build_id for row in current] == [2]
+    assert [row.result.ranking.holder_ids for row in current] == [(2,)]
     assert [(row.held_from.day, row.held_until.day if row.held_until else None) for row in rows if row.held_from] == [
         (1, 2),
         (2, None),
@@ -119,15 +118,15 @@ def test_family_frontier_current_matches_live_configuration_results() -> None:
             continue
         record = records[period.criterion]
         candidates = {c.build_id: c for c in record.category.candidates}
-        assert period.outcome.holders == tuple(
-            RecordHolder(build, metric_snapshot(record, candidates[build])) for build in record.resolution.holder_ids
-        )
-        assert set(period.outcome.gaps) == set(record.resolution.gaps)
-        assert period.outcome.ties == record.resolution.tied_ids
-        assert period.outcome.history_complete is record.history_complete
+        assert period.result.measurements == {
+            build: metric_snapshot(record, candidates[build]) for build in record.ranking.holder_ids
+        }
+        assert set(period.result.ranking.gaps) == set(record.ranking.gaps)
+        assert period.result.ranking.tied_ids == record.ranking.tied_ids
+        assert period.result.history_complete is record.history_complete
         if record.frontier is not None:
-            assert period.outcome.frontier is not None
-            assert period.outcome.frontier.points == record.frontier.points
+            assert period.result.frontier is not None
+            assert period.result.frontier.points == record.frontier.points
 
 
 def test_undated_frontier_holder_leaves_history_incomplete() -> None:
@@ -159,5 +158,5 @@ def test_undated_frontier_holder_leaves_history_incomplete() -> None:
         for period in periods
         if period.criterion is RecordCriterion.FRONTIER and period.current and period.releases
     )
-    assert 2 in {holder.build_id for holder in frontier.outcome.holders}
-    assert frontier.outcome.history_complete is False
+    assert 2 in frontier.result.ranking.holder_ids
+    assert frontier.result.history_complete is False

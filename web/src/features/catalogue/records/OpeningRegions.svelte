@@ -53,7 +53,7 @@
               )
             : undefined,
         volume,
-        holders: (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
+        holders: (region.ranking.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
         current: own !== null && regionContains(region, own),
       };
       return {

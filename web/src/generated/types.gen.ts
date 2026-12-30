@@ -790,14 +790,6 @@ export type BuildsFilter = {
 };
 
 /**
- * CandidateGap
- */
-export type CandidateGap = {
-    build_id: number;
-    field: RecordFact;
-};
-
-/**
  * CaseNotification
  */
 export type CaseNotification = {
@@ -1911,7 +1903,7 @@ export type DoorTile = {
  */
 export type DoorWinningRegion = {
     domain: OpeningGrid;
-    resolution: RecordResolution;
+    ranking: Ranking;
     configurations: Array<[
         number,
         number | null
@@ -2714,6 +2706,14 @@ export type FormalHeading = {
 };
 
 /**
+ * Frontier
+ */
+export type Frontier = {
+    points?: Array<FrontierPoint>;
+    gaps?: Array<MissingFact>;
+};
+
+/**
  * FrontierGain
  */
 export type FrontierGain = {
@@ -2736,14 +2736,6 @@ export type FrontierPoint = {
     timings: Array<number | null>;
     holder_ids: Array<number>;
     tied_ids: Array<number>;
-};
-
-/**
- * FrontierResolution
- */
-export type FrontierResolution = {
-    points?: Array<FrontierPoint>;
-    gaps?: Array<CandidateGap>;
 };
 
 /**
@@ -3086,10 +3078,10 @@ export type LiveDoorRecord = {
     criterion: RecordCriterion;
     version_id: number | null;
     evaluated_at: string;
-    resolution: RecordResolution;
+    ranking: Ranking;
     holder_configuration_ids: Array<number>;
     configurations: Array<LiveDoorConfiguration>;
-    frontier_configurations?: FrontierResolution | null;
+    frontier_configurations?: Frontier | null;
 };
 
 /**
@@ -3303,6 +3295,14 @@ export type MinecraftVersion = {
     patch: number;
     label?: string | null;
     position?: number | null;
+};
+
+/**
+ * MissingFact
+ */
+export type MissingFact = {
+    build_id: number;
+    field: RecordFact;
 };
 
 /**
@@ -4057,7 +4057,7 @@ export type PointPublication = {
     version_id: number | null;
     holder_ids: Array<number>;
     tied_ids: Array<number>;
-    gaps: Array<CandidateGap>;
+    gaps: Array<MissingFact>;
     configurations: Array<[
         number,
         number | null
@@ -4401,7 +4401,7 @@ export type PublicRecordSummary = {
     metrics?: {
         [key: string]: RecordMetric;
     };
-    frontier?: FrontierResolution | null;
+    frontier?: Frontier | null;
     holder_since?: string | null;
     changed_at?: string | null;
     refresh_pending?: boolean;
@@ -4445,6 +4445,15 @@ export type QueueLinks = {
     pending_path: string | null;
     history_path: string | null;
     submit_path: string | null;
+};
+
+/**
+ * Ranking
+ */
+export type Ranking = {
+    holder_ids?: Array<number>;
+    tied_ids?: Array<number>;
+    gaps?: Array<MissingFact>;
 };
 
 /**
@@ -4772,12 +4781,12 @@ export type RecordInspection = {
     catalogue_name: CatalogueName | null;
     published_holder_ids: Array<number>;
     computed_holder_ids: Array<number>;
-    published_gaps: Array<CandidateGap>;
-    computed_gaps: Array<CandidateGap>;
+    published_gaps: Array<MissingFact>;
+    computed_gaps: Array<MissingFact>;
     members_gained: Array<number>;
     members_lost: Array<number>;
-    published_frontier?: FrontierResolution | null;
-    computed_frontier?: FrontierResolution | null;
+    published_frontier?: Frontier | null;
+    computed_frontier?: Frontier | null;
 };
 
 /**
@@ -4861,15 +4870,6 @@ export type RecordReleaseAlias = {
 export type RecordReportInput = {
     note: string;
     human_proof?: string | null;
-};
-
-/**
- * RecordResolution
- */
-export type RecordResolution = {
-    holder_ids?: Array<number>;
-    tied_ids?: Array<number>;
-    gaps?: Array<CandidateGap>;
 };
 
 /**
@@ -4970,11 +4970,11 @@ export type RecordView = {
     tag_links?: Array<TagLink>;
     tied_builds?: Array<PublicBuildSummary>;
     contender_builds?: Array<PublicBuildSummary>;
-    gaps?: Array<CandidateGap>;
+    gaps?: Array<MissingFact>;
     metrics?: {
         [key: string]: RecordMetric;
     };
-    frontier?: FrontierResolution | null;
+    frontier?: Frontier | null;
     holder_since?: string | null;
     history?: Array<RecordHolderPeriod>;
     releases?: Array<ReleaseRun>;

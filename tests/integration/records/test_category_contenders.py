@@ -183,14 +183,14 @@ async def test_contender_search_lists_each_category_membership(
         page = await uow.record_queries.list_published_records(
             filters=RecordListFilters(tag_ids=(tileable.id,)), page_size=50
         )
-    results = [listed.result for listed in page.items]
+    results = [listed.record for listed in page.items]
     assert {(r.criterion, r.holder_build_ids) for r in results} == {(RecordCriterion.SMALLEST, (ids["tiles"],))}
     assert results[0].name.formal.first_line == "Smallest Tileable 3x3 Woven Door"
 
     async def holders(filters: RecordListFilters) -> set[str]:
         async with factory() as uow:
             page = await uow.record_queries.list_published_records(filters=filters, page_size=50)
-        return {names[build_id] for listed in page.items for build_id in listed.result.holder_build_ids}
+        return {names[build_id] for listed in page.items for build_id in listed.record.holder_build_ids}
 
     extenders = RecordListFilters(build_kinds=(BuildKind.EXTENDER,))
     assert await holders(replace(extenders, extender_directions=("Horizontal",))) == {"side"}

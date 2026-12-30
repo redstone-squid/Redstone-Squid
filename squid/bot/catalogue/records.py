@@ -15,7 +15,7 @@ from squid.bot.routes import AppNode, AppRequest
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, requires_grant
 from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD_ENTRY_REBUILD
-from squid.core.records.application import RecordGap, RecordNameDiagnostic
+from squid.core.records.application import RecordMissingFacts, RecordNameDiagnostic
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
 from squid.core.suggestions.domain import Suggestion
@@ -58,7 +58,7 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         self.open_build: BuildOpener = open_build
         """A host that already shows builds can open them in place."""
         inspects = RECORD_ENTRY_INSPECT in self.grants
-        gaps = widgets.Browser[RecordGap, ComponentsV2Target, AppRequest](
+        gaps = widgets.Browser[RecordMissingFacts, ComponentsV2Target, AppRequest](
             lambda: self.gaps.latest_value,
             key="evidence-gaps",
             identity=lambda gap: str(gap.record_id),
@@ -121,14 +121,14 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     @ui.resource
-    async def gaps(self) -> tuple[RecordGap, ...]:
+    async def gaps(self) -> tuple[RecordMissingFacts, ...]:
         return tuple(await self.client.current_application().records.gaps())
 
     @ui.resource
     async def titles(self) -> tuple[RecordNameDiagnostic, ...]:
         return tuple(await self.client.current_application().records.title_gaps())
 
-    def _gap_detail(self, gap: RecordGap) -> AppNode:
+    def _gap_detail(self, gap: RecordMissingFacts) -> AppNode:
         needs = _needed_facts(gap)
         # A build occurs once per missing fact. Let the menu paginate all affected builds.
         builds = dict.fromkeys(gap.build_ids)
@@ -331,13 +331,13 @@ class RecordsScreen(Screen[None, Any, RedstoneSquid]):
         await event.notice(tr(t"records-refresh-done = Recomputed records."))
 
 
-def _gap_summary(gap: RecordGap) -> ui.TextLike:
+def _gap_summary(gap: RecordMissingFacts) -> ui.TextLike:
     title = gap.catalogue_name.inline
     needs = _needed_facts(gap)
     return tr(t"records-gap-summary = {title} · needs {needs}")
 
 
-def _needed_facts(gap: RecordGap) -> Text:
+def _needed_facts(gap: RecordMissingFacts) -> Text:
     return Text.join(", ", [RECORD_FACTS[field] for field in dict.fromkeys(gap.fields)])
 
 

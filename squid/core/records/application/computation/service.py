@@ -348,11 +348,11 @@ class RecordComputationService(RecordCalculator):
             record_id=record_id,
             catalogue_name=stored.catalogue_name,
             published_holder_ids=stored.holder_build_ids,
-            computed_holder_ids=computed.resolution.holder_ids if computed is not None else (),
+            computed_holder_ids=computed.ranking.holder_ids if computed is not None else (),
             published_gaps=stored.gaps,
             published_frontier=stored.frontier,
             computed_frontier=computed.frontier if computed else None,
-            computed_gaps=computed.resolution.gaps if computed is not None else (),
+            computed_gaps=computed.ranking.gaps if computed is not None else (),
             members_gained=tuple(sorted(member_ids - set(stored.member_build_ids))),
             members_lost=tuple(sorted(set(stored.member_build_ids) - member_ids)),
         )

@@ -9,7 +9,7 @@ const name = {
   formal: { first_line: "Smallest door", second_line: null },
 };
 const held = (domain: OpeningGrid): HeldRegion => ({
-  region: { domain, resolution: {}, configurations: [] },
+  region: { domain, ranking: {}, configurations: [] },
   volume: null,
 });
 const record = (regions: HeldRegion[]) => ({

@@ -88,7 +88,7 @@ def assert_points(
             if source.parameterization is not None or source.door_opening == (width, height, depth)
         ]
         expected = evaluate_door_record(DoorRecordLookup(opening=(width, height, depth)), active, evaluated_at=NOW)
-        assert regions[0].resolution == expected.resolution
+        assert regions[0].ranking == expected.ranking
 
 
 def test_stored_formulas_and_fixed_exceptions() -> None:

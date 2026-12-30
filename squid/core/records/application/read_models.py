@@ -23,10 +23,10 @@ from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
 from squid.core.pagination import Page
 from squid.core.records.application.metrics import RecordHolderSummary, RecordMetric
-from squid.core.records.application.results import RecordHolderPeriod, RecordStatus, TitleResult
-from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordVersionShortcut
-from squid.core.records.domain.categories import CategorySearch
-from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.application.results import RecordHolderPeriod, RecordInScope, RecordStatus
+from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordVersionShortcut
+from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
+from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan
@@ -277,20 +277,25 @@ class DoorOpeningSize:
     height: int
     depth: int
 
+    @classmethod
+    def from_category(cls, category: CategoryIdentity) -> Self | None:
+        """The opening of a door category, or None for other kinds and variable sizes."""
+        opening = category.shape.opening if isinstance(category.shape, DoorShape) else None
+        return cls(*opening) if opening else None
+
 
 @dataclass(frozen=True, slots=True)
-class ListedResult:
-    """A result in a listing, with the names its category and series go by.
+class ListedRecord:
+    """A record in a listing, with the names its category and series go by.
 
     `category_name` leaves out the criterion, and `series_name` also the door opening or extender
     length. `series_id` is the lowest category ID in the series, whatever the filters.
     """
 
-    result: TitleResult
+    record: RecordInScope
     category_name: CatalogueName
     series_id: int
     series_name: CatalogueName
-    door_opening: DoorOpeningSize | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,15 +325,15 @@ class PublicRecordSummary:
     length: int | None = None
     tied_build_ids: tuple[int, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
-    frontier: FrontierResolution | None = None
+    frontier: Frontier | None = None
     holder_since: datetime | None = None
     changed_at: datetime | None = None
     refresh_pending: bool = False
 
     @classmethod
-    def from_listed(cls, listed: ListedResult, builds: Mapping[int, PublicBuildSummary]) -> Self:
+    def from_listed(cls, listed: ListedRecord, builds: Mapping[int, PublicBuildSummary]) -> Self:
         """Attach summaries of the holders present in `builds`; hidden holders are left out."""
-        result = listed.result
+        result = listed.record
         return cls(
             record_id=result.title_id,
             catalogue_name=result.name,
@@ -338,16 +343,16 @@ class PublicRecordSummary:
             category_name=listed.category_name,
             series_id=listed.series_id,
             series_name=listed.series_name,
-            door_opening=listed.door_opening,
+            door_opening=DoorOpeningSize.from_category(result.category),
             length=result.category.length,
             edition=result.edition,
             release=result.release,
             status=result.status,
             holder_build_ids=result.holder_build_ids,
             holders=tuple(RecordHolderSummary.from_build(builds[id]) for id in result.holder_build_ids if id in builds),
-            tied_build_ids=result.outcome.ties,
+            tied_build_ids=result.result.ranking.tied_ids,
             metrics={} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
-            frontier=result.outcome.frontier,
+            frontier=result.result.frontier,
             holder_since=result.holder_since,
             changed_at=result.changed_at,
             refresh_pending=result.refresh_pending,
@@ -555,9 +560,9 @@ class PublicRecordDetail:
     tag_links: tuple[TagLink, ...] = ()
     tied_builds: tuple[PublicBuildSummary, ...] = ()
     contender_builds: tuple[PublicBuildSummary, ...] = ()
-    gaps: tuple[CandidateGap, ...] = ()
+    gaps: tuple[MissingFact, ...] = ()
     metrics: Mapping[str, RecordMetric] = field(default_factory=dict)
-    frontier: FrontierResolution | None = None
+    frontier: Frontier | None = None
     holder_since: datetime | None = None
     history: tuple[RecordHolderPeriod, ...] = ()
     releases: tuple[ReleaseRun, ...] = ()
@@ -580,13 +585,13 @@ class PublicRecordDetail:
     @classmethod
     def from_result(
         cls,
-        result: TitleResult,
+        result: RecordInScope,
         builds: Mapping[int, PublicBuildSummary],
         releases: tuple[ReleaseRun, ...] = (),
     ) -> Self:
         """Attach public summaries, leaving out builds missing from `builds`."""
-        outcome = result.outcome
-        holders = set(outcome.holder_build_ids)
+        ranking = result.result.ranking
+        holders = set(ranking.holder_ids)
         priority = result.criterion.comparison_fields(result.build_kind)
         open_period = result.history[-1] if result.history else None
         return cls(
@@ -597,16 +602,16 @@ class PublicRecordDetail:
             category_id=result.category_id,
             edition=result.edition,
             release=result.release,
-            holder_builds=tuple(builds[id] for id in outcome.holder_build_ids if id in builds),
-            tied_builds=tuple(builds[id] for id in outcome.ties if id in builds),
+            holder_builds=tuple(builds[id] for id in ranking.holder_ids if id in builds),
+            tied_builds=tuple(builds[id] for id in ranking.tied_ids if id in builds),
             contender_builds=tuple(
                 builds[id]
-                for id in dict.fromkeys(gap.build_id for gap in outcome.gaps if gap.build_id not in holders)
+                for id in dict.fromkeys(gap.build_id for gap in ranking.gaps if gap.build_id not in holders)
                 if id in builds
             ),
-            gaps=tuple(sorted(outcome.gaps, key=lambda gap: priority.index(gap.field))),
+            gaps=tuple(sorted(ranking.gaps, key=lambda gap: priority.index(gap.field))),
             metrics={} if result.criterion is RecordCriterion.FRONTIER else result.metrics,
-            frontier=outcome.frontier,
+            frontier=result.result.frontier,
             holder_since=open_period.held_from
             if open_period is not None and open_period.held_until is None and set(open_period.build_ids) == holders
             else None,

@@ -22,7 +22,7 @@ def metric_snapshot(
             c
             for c in evaluation.configurations
             if c.build_id == candidate.build_id
-            and (c.id in winners or (include_competitor and candidate.build_id not in computed.resolution.holder_ids))
+            and (c.id in winners or (include_competitor and candidate.build_id not in computed.ranking.holder_ids))
         )
         return configuration_metric_snapshot(
             computed.criterion, evaluation.opening, tuple(c.as_candidate() for c in configurations)

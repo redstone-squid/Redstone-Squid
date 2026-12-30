@@ -12,7 +12,7 @@ from squid.core.records.application.doors.queries import DoorPointQuery, DoorPoi
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, RecordTagRole, TimingVariant
-from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.ranking import resolve_record
 from tests.support.database import TEST_WORKER
 from tests.unit.records.application.test_live import family
 
@@ -84,7 +84,7 @@ def test_editions_keep_independent_all_time_and_current_holders() -> None:
     ).compute_snapshot(snapshot)
     java_key = CategoryIdentity(DoorShape("2x2", "Door"))
     assert {
-        (r.version_id, r.category.identity): r.resolution.holder_ids
+        (r.version_id, r.category.identity): r.ranking.holder_ids
         for r in batch.records
         if r.criterion is RecordCriterion.SMALLEST
     } == {
@@ -153,9 +153,9 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
     assert {r.criterion for r in batch.records} == set(RecordCriterion)
     for record in batch.records:
         expected = resolve_record(record.criterion, [s.candidate for s in candidates], DOOR_TIMING_METHODS)
-        assert record.resolution == expected
+        assert record.ranking == expected
         point = DoorPointQuery(opening=opening, criterion=record.criterion)
-        assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.resolution == expected
+        assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.ranking == expected
 
 
 def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
@@ -183,9 +183,7 @@ def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
     query = DoorPointQuery.model_validate({**restricted.query.model_dump(), "opening": (6, 3, 1)})
     assert query.key == restricted.query.key
     assert query.model_copy(update={"opening": (7, 3, 1)}).key == query.key
-    assert DoorPointResult.evaluate(query, None, (source,), snapshot.captured_at).evaluation.resolution.holder_ids == (
-        2,
-    )
+    assert DoorPointResult.evaluate(query, None, (source,), snapshot.captured_at).evaluation.ranking.holder_ids == (2,)
 
 
 def test_extender_frontier_compares_retraction_at_a_known_length() -> None:

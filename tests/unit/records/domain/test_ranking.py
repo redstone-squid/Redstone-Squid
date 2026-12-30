@@ -4,11 +4,11 @@ from squid.core.records.domain.models import (
     DOOR_TIMING_METHODS,
     EXTENDER_TIMING_METHODS,
     Candidate,
-    CandidateGap,
+    MissingFact,
     RecordFact,
     TimingVariant,
 )
-from squid.core.records.domain.resolution import (
+from squid.core.records.domain.ranking import (
     reduce_timing_variants,
     resolve_fastest,
     resolve_fastest_smallest,
@@ -115,5 +115,5 @@ def test_reduce_timing_variants_selects_lexicographically_slowest_behavior() -> 
 def test_depth_contender_with_unknown_completion_can_still_win_a_volume_tie() -> None:
     contender = Candidate(2, minimum_volume=7)
     result = resolve_smallest([Candidate(1, EARLY, 7), contender])
-    assert result.gaps == (CandidateGap(2, RecordFact.COMPLETION_AT), CandidateGap(2, RecordFact.FIXED_VOLUME))
+    assert result.gaps == (MissingFact(2, RecordFact.COMPLETION_AT), MissingFact(2, RecordFact.FIXED_VOLUME))
     assert not resolve_smallest([contender])

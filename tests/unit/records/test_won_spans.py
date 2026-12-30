@@ -9,7 +9,7 @@ from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.span_records import StoredSpanRecord, WonSpans
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import RecordResolution
+from squid.core.records.domain.models import Ranking
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
@@ -22,8 +22,7 @@ TALLER = OpeningStep(delta=(0, 1, 0), last=None)
 
 def _record(id_: int, span: OpeningSpan, *grids: OpeningGrid, restrictions: tuple[int, ...] = ()) -> StoredSpanRecord:
     regions = tuple(
-        DoorWinningRegion(domain=grid, resolution=RecordResolution(holder_ids=(1,)), configurations=((1, 0),))
-        for grid in grids
+        DoorWinningRegion(domain=grid, ranking=Ranking(holder_ids=(1,)), configurations=((1, 0),)) for grid in grids
     )
     return StoredSpanRecord(
         id=id_,

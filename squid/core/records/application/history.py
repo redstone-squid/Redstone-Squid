@@ -9,7 +9,7 @@ from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.domain.door_evidence import LiveDoorRecord
 from squid.core.records.domain.frontier import HolderPeriod, reconstruct_frontier_history
 from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, ConfigurationCandidate, RecordCriterion
-from squid.core.records.domain.resolution import resolve_record
+from squid.core.records.domain.ranking import resolve_record
 
 
 def reconstruct_history(
@@ -57,10 +57,10 @@ def _holder_periods[C: Candidate](
     periods: list[HolderPeriod] = []
     for completion_at, group in groupby(dated, key=_known_completion):
         active.extend(group)
-        resolution = resolve_record(criterion, active, methods)
-        if not resolution:
+        ranking = resolve_record(criterion, active, methods)
+        if not ranking:
             continue
-        period = period_for(tuple(entrants[id] for id in resolution.holder_ids), completion_at)
+        period = period_for(tuple(entrants[id] for id in ranking.holder_ids), completion_at)
         if periods:
             if periods[-1].build_ids == period.build_ids:
                 continue

@@ -19,19 +19,19 @@ from squid.core.records.domain.comparison import reduce_timing_variants as reduc
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import (
     Candidate,
-    CandidateGap,
+    MissingFact,
+    Ranking,
     RecordCriterion,
     RecordFact,
-    RecordResolution,
 )
 
 
-def resolve_smallest(candidates: Iterable[Candidate]) -> RecordResolution:
+def resolve_smallest(candidates: Iterable[Candidate]) -> Ranking:
     """Resolve the fixed-volume record."""
     return _resolve_volume(candidates, RecordCriterion.SMALLEST, ())
 
 
-def resolve_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
+def resolve_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> Ranking:
     """Compare each build's slowest variant, using lower-priority methods only for ties.
 
     `methods` names timing slots in priority order and supplies gap field names.
@@ -39,26 +39,24 @@ def resolve_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> 
     return _fastest(RecordContest(list(candidates)), methods).finish()
 
 
-def resolve_first(candidates: Iterable[Candidate]) -> RecordResolution:
+def resolve_first(candidates: Iterable[Candidate]) -> Ranking:
     """Resolve the earliest provable completion date; identical dates share the record."""
     result = RecordContest([candidate for candidate in candidates if candidate.completion_at is not None]).finish()
     # Completion is this record's only metric, so later builds lost rather than tied.
     return replace(result, tied_ids=())
 
 
-def resolve_fastest_smallest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
+def resolve_fastest_smallest(candidates: Iterable[Candidate], methods: Sequence[str]) -> Ranking:
     """Resolve the fastest build in the minimum-volume pool."""
     return _resolve_volume(candidates, RecordCriterion.FASTEST_SMALLEST, methods)
 
 
-def resolve_smallest_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> RecordResolution:
+def resolve_smallest_fastest(candidates: Iterable[Candidate], methods: Sequence[str]) -> Ranking:
     """Resolve the smallest build in the fastest-timing pool."""
     return _resolve_volume(candidates, RecordCriterion.SMALLEST_FASTEST, methods)
 
 
-def _resolve_volume(
-    candidates: Iterable[Candidate], criterion: RecordCriterion, methods: Sequence[str]
-) -> RecordResolution:
+def _resolve_volume(candidates: Iterable[Candidate], criterion: RecordCriterion, methods: Sequence[str]) -> Ranking:
     confirmed: list[Candidate] = []
     bounded: list[Candidate] = []
     for candidate in candidates:
@@ -67,7 +65,7 @@ def _resolve_volume(
         else:
             bounded.append(candidate)
 
-    def rank(contest: RecordContest) -> RecordResolution:
+    def rank(contest: RecordContest) -> Ranking:
         if criterion is RecordCriterion.SMALLEST_FASTEST:
             _fastest(contest, methods)
         else:
@@ -93,7 +91,7 @@ def _resolve_volume(
         possible = rank(RecordContest([holder, trial], report_shared_gaps=False))
         missing = [gap for gap in possible.gaps if gap.build_id == trial.entrant_id]
         if trial.entrant_id in possible.holder_ids or missing:
-            gaps.append(CandidateGap(trial.entrant_id, RecordFact.FIXED_VOLUME))
+            gaps.append(MissingFact(trial.entrant_id, RecordFact.FIXED_VOLUME))
             gaps.extend(missing)
     return replace(result, gaps=tuple(sorted(set(gaps), key=lambda gap: (gap.build_id, gap.field))))
 
@@ -104,9 +102,7 @@ def _fastest(contest: RecordContest, methods: Sequence[str]) -> RecordContest:
     return contest
 
 
-def resolve_record(
-    criterion: RecordCriterion, candidates: Iterable[Candidate], methods: Sequence[str]
-) -> RecordResolution:
+def resolve_record(criterion: RecordCriterion, candidates: Iterable[Candidate], methods: Sequence[str]) -> Ranking:
     """Apply a record's comparison order using the kind's timing methods."""
     match criterion:
         case RecordCriterion.FIRST:

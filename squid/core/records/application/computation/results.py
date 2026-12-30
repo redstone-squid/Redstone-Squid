@@ -5,10 +5,10 @@ from dataclasses import dataclass, replace
 from typing import Self, override
 
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
-from squid.core.records.domain import Candidate, FormattedTitle, RecordCriterion, RecordResolution
+from squid.core.records.domain import Candidate, FormattedTitle, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_evidence import DoorRecordEvidence
-from squid.core.records.domain.frontier import FrontierResolution, HolderPeriod
+from squid.core.records.domain.frontier import Frontier, HolderPeriod
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.domain.rules import record_criteria
 
@@ -93,11 +93,11 @@ class ComputedRecordResult:
     version_id: int | None
     category: CategoryCandidates
     title: FormattedTitle
-    resolution: RecordResolution
+    ranking: Ranking
     history: tuple[HolderPeriod, ...] = ()
     history_complete: bool = True
     door_evidence: DoorRecordEvidence | None = None
-    frontier: FrontierResolution | None = None
+    frontier: Frontier | None = None
     frontier_entrants: frozenset[int] = frozenset()
     """The builds measured well enough to compete for a frontier point."""
 

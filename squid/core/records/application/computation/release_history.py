@@ -9,10 +9,10 @@ from itertools import pairwise
 
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.measurements import metric_snapshot
-from squid.core.records.application.results import RecordHolder, RecordOutcome
+from squid.core.records.application.results import RecordResult
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.frontier import FrontierPoint, FrontierResolution, volume_rank
-from squid.core.records.domain.models import RecordCriterion
+from squid.core.records.domain.frontier import Frontier, FrontierPoint, volume_rank
+from squid.core.records.domain.models import Ranking, RecordCriterion
 from squid.core.versions.domain import Edition
 
 
@@ -24,7 +24,7 @@ class ReleasePeriod:
     held_until: datetime | None
     releases: tuple[tuple[int, int], ...] | None
     """Half-open runs of actual version IDs in this edition, or None for all-time."""
-    outcome: RecordOutcome
+    result: RecordResult
     current: bool
 
     @property
@@ -34,7 +34,7 @@ class ReleasePeriod:
 
 @dataclass(slots=True)
 class _Coverage:
-    outcome: RecordOutcome
+    result: RecordResult
     current_releases: set[int] = field(default_factory=set)
     # Entering and leaving an outcome both toggle these releases at the boundary,
     # so a population that keeps the outcome across a boundary leaves it unchanged.
@@ -45,14 +45,14 @@ class _Coverage:
         start = None
         for date, changes in sorted(self.boundaries.items()):
             if releases:
-                yield ReleasePeriod(category, criterion, start, date, _runs(releases), self.outcome, current=False)
+                yield ReleasePeriod(category, criterion, start, date, _runs(releases), self.result, current=False)
             releases.symmetric_difference_update(changes)
             start = date
         if releases:
-            yield ReleasePeriod(category, criterion, start, None, _runs(releases), self.outcome, current=False)
+            yield ReleasePeriod(category, criterion, start, None, _runs(releases), self.result, current=False)
         if self.current_releases:
             yield ReleasePeriod(
-                category, criterion, None, None, _runs(self.current_releases), self.outcome, current=True
+                category, criterion, None, None, _runs(self.current_releases), self.result, current=True
             )
 
 
@@ -84,7 +84,7 @@ class ReleaseHistory:
             return
         outcomes = self._titles[category, record.criterion]
 
-        def coverage(outcome: RecordOutcome) -> _Coverage:
+        def coverage(outcome: RecordResult) -> _Coverage:
             key = json.dumps(outcome.payload(), sort_keys=True, separators=(",", ":"))
             return outcomes.setdefault(key, _Coverage(outcome))
 
@@ -107,20 +107,18 @@ class ReleaseHistory:
         )
 
     @staticmethod
-    def _current(record: ComputedRecordResult) -> RecordOutcome:
+    def _current(record: ComputedRecordResult) -> RecordResult:
         candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
-        resolution = record.resolution
-        return RecordOutcome(
-            tuple(RecordHolder(id_, metric_snapshot(record, candidates[id_])) for id_ in resolution.holder_ids),
-            resolution.tied_ids,
-            resolution.gaps,
+        return RecordResult(
+            record.ranking,
+            {id_: metric_snapshot(record, candidates[id_]) for id_ in record.ranking.holder_ids},
             record.history_complete,
             replace(record.frontier, gaps=()) if record.frontier is not None else None,
         )
 
     @staticmethod
-    def _past(record: ComputedRecordResult) -> Iterator[tuple[datetime, datetime | None, RecordOutcome]]:
-        """Yield each dated holder period with the outcome it implies."""
+    def _past(record: ComputedRecordResult) -> Iterator[tuple[datetime, datetime | None, RecordResult]]:
+        """Yield each dated holder period with the result it implies."""
         if record.frontier is not None:
             # Frontier history dates each point. Slice it where any point starts or ends.
             history = record.history
@@ -142,9 +140,9 @@ class ReleaseHistory:
                     yield (
                         start,
                         end,
-                        RecordOutcome(
-                            tuple(RecordHolder(id_, {}) for id_ in holders),
-                            frontier=FrontierResolution(
+                        RecordResult(
+                            Ranking(tuple(holders)),
+                            frontier=Frontier(
                                 tuple(FrontierPoint(p.volume, p.timings, build_ids, ()) for p, build_ids in active)
                             ),
                         ),
@@ -152,11 +150,11 @@ class ReleaseHistory:
             return
         candidates = {candidate.build_id: candidate for candidate in record.category.candidates}
         for period in record.history:
-            holders = tuple(
-                RecordHolder(id_, metric_snapshot(record, candidates[id_], configuration_ids=period.configuration_ids))
+            measurements = {
+                id_: metric_snapshot(record, candidates[id_], configuration_ids=period.configuration_ids)
                 for id_ in period.build_ids
-            )
-            yield period.held_from, period.held_until, RecordOutcome(holders)
+            }
+            yield period.held_from, period.held_until, RecordResult(Ranking(period.build_ids), measurements)
 
 
 def _runs(ids: set[int]) -> tuple[tuple[int, int], ...]:

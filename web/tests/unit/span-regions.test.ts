@@ -17,6 +17,6 @@ it.each<[SpanShape, OpeningGrid, string]>([
   ["any", { origin: [3, 3, 1], steps: [{ delta: [1, 1, 0], last: null }] }, "3 square and up"],
   ["any", { origin: [2, 3, 1], steps: [{ delta: [1, 1, 0], last: 8 }] }, "2×3, 3×4, 4×5, …, 10×11"],
 ])("describes %s openings %j as %s", (shape, domain, expected) => {
-  const region = { domain, resolution: { holder_ids: [1] }, configurations: [] };
+  const region = { domain, ranking: { holder_ids: [1] }, configurations: [] };
   expect(describeRegion(region, shape).opening).toBe(expected);
 });

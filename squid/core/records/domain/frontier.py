@@ -9,7 +9,7 @@ from operator import attrgetter
 
 from squid.core.records.domain.comparison import RecordContest
 from squid.core.records.domain.comparison import ranked_timings as ranked_timings
-from squid.core.records.domain.models import Candidate, CandidateGap, RecordFact, RecordResolution
+from squid.core.records.domain.models import Candidate, MissingFact, Ranking, RecordFact
 
 
 def volume_rank(volume: int | None) -> tuple[bool, int]:
@@ -52,22 +52,22 @@ class FrontierPoint:
 
 
 @dataclass(frozen=True, slots=True)
-class FrontierResolution:
+class Frontier:
     """Undominated points in increasing volume, with gaps in the comparisons."""
 
     points: tuple[FrontierPoint, ...] = ()
-    gaps: tuple[CandidateGap, ...] = ()
+    gaps: tuple[MissingFact, ...] = ()
 
-    def as_record(self) -> RecordResolution:
+    def as_record(self) -> Ranking:
         """Summarize result across points for build listings and subscriptions."""
         if not self.points:
-            return RecordResolution()
+            return Ranking()
         holders = {id for point in self.points for id in point.holder_ids}
         ties = {id for point in self.points for id in point.tied_ids}
-        return RecordResolution(tuple(sorted(holders)), tuple(sorted(ties - holders)), self.gaps)
+        return Ranking(tuple(sorted(holders)), tuple(sorted(ties - holders)), self.gaps)
 
 
-def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) -> FrontierResolution:
+def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) -> Frontier:
     """Sweep volume budgets, keeping each strict improvement in ranked speed.
 
     An unknown volume sorts last, so it can only earn the fastest endpoint.
@@ -94,7 +94,7 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
     points: list[FrontierPoint] = []
     # Keep every matching configuration for date ties and missing-field comparisons.
     point_candidates: list[list[Candidate]] = []
-    gaps: set[CandidateGap] = set()
+    gaps: set[MissingFact] = set()
     volumes: list[int] = []
     for volume, newcomers in sorted(measured.items()):
         previous = point_candidates[-1] if point_candidates else []
@@ -123,7 +123,7 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
         else:
             competitive = candidate in contest.active
         if competitive or missing:
-            gaps.add(CandidateGap(candidate.entrant_id, RecordFact.FIXED_VOLUME))
+            gaps.add(MissingFact(candidate.entrant_id, RecordFact.FIXED_VOLUME))
             gaps.update(missing)
 
     if bounded:
@@ -135,7 +135,7 @@ def resolve_frontier(candidates: Iterable[Candidate], methods: Sequence[str]) ->
             gaps.update(result.gaps)
             points.append(FrontierPoint(None, values, result.holder_ids, result.tied_ids))
 
-    return FrontierResolution(tuple(points), tuple(sorted(gaps, key=attrgetter("build_id", "field"))))
+    return Frontier(tuple(points), tuple(sorted(gaps, key=attrgetter("build_id", "field"))))
 
 
 @dataclass(frozen=True, slots=True)

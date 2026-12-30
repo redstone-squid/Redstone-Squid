@@ -56,8 +56,8 @@ from squid.core.records.infrastructure.reads import (
     RecordVersionAlias,
     TimelineCurrent,
     in_scope,
+    record_in_scope,
     title_definitions,
-    title_result,
 )
 from squid.core.records.models import DoorSpanHolder
 from squid.core.search.application.results import RecordDocumentKey
@@ -594,7 +594,7 @@ class SearchProjectionLoader:
         ):
             return None
         scope = RecordVersionShortcut.ALL_TIME if key.version_id is None else str(key.version_id)
-        result = await title_result(self._session, title_id=key.record_id, version=scope)
+        result = await record_in_scope(self._session, title_id=key.record_id, version=scope)
         if result is None:
             return None
         current = await self._session.scalar(
@@ -607,23 +607,23 @@ class SearchProjectionLoader:
             return None
         definitions = await title_definitions(self._session, (key.record_id,))
         title_parts = definitions[key.record_id][1].title_parts if key.record_id in definitions else None
-        outcome = result.outcome
+        ranking = result.result.ranking
         # Holder snapshots carry the record category title, so take each build's own.
-        documents = await self._holder_documents(outcome.holder_build_ids)
+        documents = await self._holder_documents(ranking.holder_ids)
         holders = tuple(
             RecordHolderProjectionSource(
-                build_id=holder.build_id,
+                build_id=build_id,
                 title=title,
                 creators=creators,
                 account_ids=account_ids,
-                metric=dict(holder.measurement),
+                metric=dict(result.result.measurements.get(build_id, {})),
             )
-            for holder in outcome.holders
-            if holder.build_id in documents
-            for title, creators, account_ids in (documents[holder.build_id],)
+            for build_id in ranking.holder_ids
+            if build_id in documents
+            for title, creators, account_ids in (documents[build_id],)
         )
         former = sorted(
-            {build_id for period in result.history for build_id in period.build_ids} - set(outcome.holder_build_ids)
+            {build_id for period in result.history for build_id in period.build_ids} - set(ranking.holder_ids)
         )
         return build_record_projection(
             RecordProjectionSource(
@@ -637,7 +637,7 @@ class SearchProjectionLoader:
                 title_parts=title_parts,
                 category_values=await self._record_category_values(result.category),
                 former_holder_ids=tuple(former),
-                tied_build_ids=outcome.ties,
+                tied_build_ids=ranking.tied_ids,
                 release=result.release,
                 shared_releases=shared if key.version_id is None else (),
             ),

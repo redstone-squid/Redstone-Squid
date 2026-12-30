@@ -14,7 +14,7 @@ from squid.core.permissions.domain.catalogue import RECORD_ENTRY_INSPECT, RECORD
 from squid.core.records.application import (
     RebuildSummary,
     RecordAdministrationService,
-    RecordGap,
+    RecordMissingFacts,
     RecordNameDiagnostic,
     RecordService,
 )
@@ -39,10 +39,10 @@ class RecordRecorder(RecordService):
         self.recompute_calls: list[int] = []
 
     @override
-    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordGap]:
+    async def gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
         self.gap_reads += 1
         return (
-            RecordGap(
+            RecordMissingFacts(
                 1,
                 catalogue_name("Smallest door"),
                 RecordCriterion.SMALLEST,
@@ -184,7 +184,7 @@ async def test_failed_diagnostics_offer_a_retry_and_leave_the_other_tabs_working
     failures = [ConnectionError("database unavailable")]
     original_gaps = harness.records.gaps
 
-    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordGap]:
+    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
         if failures:
             raise failures.pop()
         return await original_gaps(kind=kind)
@@ -213,9 +213,9 @@ async def test_diagnostic_recompute_rechecks_permission() -> None:
 async def test_large_diagnostics_render_within_discord_limits() -> None:
     harness = make_screen()
 
-    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordGap]:
+    async def gaps(*, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
         return tuple(
-            RecordGap(
+            RecordMissingFacts(
                 i,
                 catalogue_name(f"Record category {i} with a descriptive title"),
                 RecordCriterion.SMALLEST,

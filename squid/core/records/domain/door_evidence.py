@@ -8,8 +8,8 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, PointStatus
-from squid.core.records.domain import RecordCriterion, RecordResolution, TimingVariant
-from squid.core.records.domain.frontier import FrontierResolution
+from squid.core.records.domain import Ranking, RecordCriterion, TimingVariant
+from squid.core.records.domain.frontier import Frontier
 from squid.core.records.domain.models import ConfigurationCandidate
 
 
@@ -49,7 +49,7 @@ class LiveDoorConfiguration:
 class LiveDoorRecord:
     """A concrete evaluation whose configuration IDs are local to this result.
 
-    Resolution IDs identify builds. Configuration IDs identify the alternatives
+    Ranking IDs identify builds. Configuration IDs identify the alternatives
     selected by the resolver; several alternatives of one build can hold together.
     Configurations with uncertain membership remain in the evidence but do not compete.
     """
@@ -58,10 +58,10 @@ class LiveDoorRecord:
     criterion: Annotated[RecordCriterion, Field(validation_alias=AliasChoices("criterion", "base_title"))]
     version_id: int | None
     evaluated_at: datetime
-    resolution: RecordResolution
+    ranking: Annotated[Ranking, Field(validation_alias=AliasChoices("ranking", "resolution"))]
     holder_configuration_ids: tuple[int, ...]
     configurations: tuple[LiveDoorConfiguration, ...]
-    frontier_configurations: FrontierResolution | None = None
+    frontier_configurations: Frontier | None = None
 
 
 class DoorParameterizationSource(BaseModel):

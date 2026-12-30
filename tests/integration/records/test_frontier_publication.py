@@ -58,7 +58,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     rebuild = partial(service(actor=AnonymousActor()).rebuild, kinds=(BuildKind.DOOR,))
     await rebuild()
     async with factory() as uow:
-        listed = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
+        listed = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
     async with build_edit_session(sessions) as session:
         build = await session.get(Door, winner)
@@ -76,10 +76,10 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     replay = await rebuild()
     assert replay.changed == 0
     async with factory() as uow:
-        result = await uow.record_queries.get_title_result(record_id, "all_time")
+        result = await uow.record_queries.get_in_scope(record_id, "all_time")
     assert result is not None
-    assert result.outcome.frontier is not None
-    assert [point.volume for point in result.outcome.frontier.points] == [80, 85, 160]
+    assert result.result.frontier is not None
+    assert [point.volume for point in result.result.frontier.points] == [80, 85, 160]
     async with sessions() as session:
         events = (
             await session.scalars(select(DomainEvent).where(DomainEvent.event_type == "record_run.published"))
@@ -143,7 +143,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         build_id = door.id
     await rebuild()
     async with factory() as uow:
-        listed = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
+        listed = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
         record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
         stored = await uow.record_diagnostics.stored_record(record_id)
     assert stored is not None

@@ -33,8 +33,8 @@ from squid.core.errors import ConflictError, ErrorCode, NotFoundError
 from squid.core.i18n import tr
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.application.metrics import MetricUnit, holder_metrics
-from squid.core.records.application.results import RecordOutcome
+from squid.core.records.application.metrics import MetricUnit
+from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import (
     RecordDefinition,
@@ -268,15 +268,15 @@ class PostgresCollectionRepository:
         records = await title_definitions(session, record_ids)
         record_cards = {}
         if records:
-            outcomes = {
-                key: RecordOutcome.from_payload(payload)
+            results = {
+                key: RecordResult.from_payload(payload)
                 for key, payload in await session.execute(
                     select(TimelineCurrent.title_id, TimelineOutcome.payload)
                     .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
                     .where(TimelineCurrent.title_id.in_(records.keys()), TimelineCurrent.releases.is_(None))
                 )
             }
-            holder_ids = {holder.build_id for outcome in outcomes.values() for holder in outcome.holders}
+            holder_ids = {id_ for result in results.values() for id_ in result.ranking.holder_ids}
             mentions = {b.build_id: b for b in await builds.get_public_mentions(tuple(holder_ids))}
             for key, (title, definition) in records.items():
                 name = definition.name_for_category(title.category.identity, title.base_title)
@@ -288,8 +288,9 @@ class PostgresCollectionRepository:
                     ).lower(),
                 ).strip("-")
                 criterion = RecordCriterion(title.base_title)
-                holders = [h for h in outcomes.get(key, RecordOutcome()).holders if h.build_id in mentions]
-                metrics = holder_metrics(title.build_kind, holders[0].measurement) if holders else {}
+                result = results.get(key, RecordResult())
+                holders = [id_ for id_ in result.ranking.holder_ids if id_ in mentions]
+                metrics = result.metrics(title.build_kind, holders[0]) if holders else {}
                 match criterion:
                     case RecordCriterion.FRONTIER:
                         deciding = None
@@ -305,7 +306,7 @@ class PostgresCollectionRepository:
                     slug,
                     criterion,
                     deciding,
-                    tuple(mentions[h.build_id] for h in holders),
+                    tuple(mentions[id_] for id_ in holders),
                 )
         tag_ids = {row.tag_id for row in entries if row.tag_id is not None}
         tags = (

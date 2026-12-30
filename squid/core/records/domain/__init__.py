@@ -10,16 +10,16 @@ from squid.core.records.domain.formatting import (
 from squid.core.records.domain.models import (
     BuildKind,
     Candidate,
-    CandidateGap,
+    MissingFact,
+    Ranking,
     RecordCriterion,
     RecordFact,
     RecordRelease,
-    RecordResolution,
     RecordVersionShortcut,
     TimingMethod,
     TimingVariant,
 )
-from squid.core.records.domain.resolution import (
+from squid.core.records.domain.ranking import (
     reduce_timing_variants,
     resolve_fastest,
     resolve_fastest_smallest,
@@ -31,14 +31,14 @@ from squid.core.records.domain.resolution import (
 __all__ = [
     "BuildKind",
     "Candidate",
-    "CandidateGap",
     "DoorCategory",
     "ExtenderCategory",
     "FormattedTitle",
+    "MissingFact",
+    "Ranking",
     "RecordCriterion",
     "RecordFact",
     "RecordRelease",
-    "RecordResolution",
     "RecordVersionShortcut",
     "RulesTitleFormatter",
     "TimingMethod",

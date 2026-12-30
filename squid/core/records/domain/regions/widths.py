@@ -16,7 +16,8 @@ from math import lcm
 
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
 from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.models import ConfigurationCandidate, RecordResolution
+from squid.core.records.domain.models import ConfigurationCandidate, Ranking
+from squid.core.records.domain.ranking import resolve_smallest
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
     RegionArithmeticError,
@@ -25,7 +26,6 @@ from squid.core.records.domain.regions.math import (
     on_progression,
     polynomial_phases,
 )
-from squid.core.records.domain.resolution import resolve_smallest
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,12 +119,12 @@ class SmallestRegionCandidate:
 class SmallestRecordRegion:
     """A nonempty progression where build holders and configuration winners agree.
 
-    The minimum is a concrete witness. Resolution IDs refer to builds; the
+    The minimum is a concrete witness. Ranking IDs refer to builds; the
     configuration list retains alternatives, including same-build ties.
     """
 
     domain: IntegerProgression
-    resolution: RecordResolution
+    ranking: Ranking
     holder_configuration_ids: tuple[int, ...] = ()
 
 
@@ -316,5 +316,5 @@ def _resolve_region(
             )
         )
     result = resolve_smallest(candidates)
-    resolution = BuildCredit(candidates).record(result)
-    return SmallestRecordRegion(domain, resolution, result.holder_ids)
+    ranking = BuildCredit(candidates).record(result)
+    return SmallestRecordRegion(domain, ranking, result.holder_ids)

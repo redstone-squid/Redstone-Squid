@@ -13,7 +13,7 @@ from squid.core.actors import AnonymousActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
-from squid.core.records.domain import BuildKind, CandidateGap, RecordCriterion, RecordFact
+from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordFact
 from squid.core.records.infrastructure.reads import build_titles
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
@@ -56,12 +56,12 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
     ).rebuild(kinds=(BuildKind.DOOR,))
 
     async with factory() as uow:
-        listing = [listed.result for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
+        listing = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
         smallest = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
         assert smallest
         assert smallest.holder_build_ids == (earliest_id,)
-        assert smallest.outcome.ties == (later_id,)
-        assert smallest.outcome.gaps == (CandidateGap(undated_id, RecordFact.COMPLETION_AT),)
+        assert smallest.result.ranking.tied_ids == (later_id,)
+        assert smallest.result.ranking.gaps == (MissingFact(undated_id, RecordFact.COMPLETION_AT),)
         gaps = await uow.record_diagnostics.list_gaps(kind=BuildKind.DOOR)
         assert smallest.title_id in {gap.record_id for gap in gaps}
 

@@ -6,9 +6,9 @@ from datetime import datetime
 
 from squid.core.records.domain.models import (
     Candidate,
-    CandidateGap,
+    MissingFact,
+    Ranking,
     RecordFact,
-    RecordResolution,
     TimingReduction,
     TimingVariant,
 )
@@ -67,7 +67,7 @@ class RecordContest:
     """The candidates still level on every metric compared so far, and the gaps found on the way."""
 
     active: list[Candidate]
-    gaps: list[CandidateGap] = field(default_factory=list)
+    gaps: list[MissingFact] = field(default_factory=list)
     report_shared_gaps: bool = True
 
     def keep_best[T: (int, datetime)](self, name: RecordFact, value: Callable[[Candidate], T | None]) -> None:
@@ -75,9 +75,9 @@ class RecordContest:
         known = [(candidate, metric) for candidate in self.active if (metric := value(candidate)) is not None]
         if not known:
             if self.report_shared_gaps and len(self.active) > 1:
-                self.gaps.extend(CandidateGap(candidate.entrant_id, name) for candidate in self.active)
+                self.gaps.extend(MissingFact(candidate.entrant_id, name) for candidate in self.active)
             return
-        self.gaps.extend(CandidateGap(c.entrant_id, name) for c in self.active if value(c) is None)
+        self.gaps.extend(MissingFact(c.entrant_id, name) for c in self.active if value(c) is None)
         best = min(metric for _, metric in known)
         self.active = [candidate for candidate, metric in known if metric == best]
 
@@ -87,15 +87,15 @@ class RecordContest:
         for index, method in enumerate(methods):
             self.keep_best(RecordFact(method), lambda c, index=index: timings[c.entrant_id][index])
 
-    def finish(self) -> RecordResolution:
+    def finish(self) -> Ranking:
         """Award the record to the earliest completion; later completions are tied."""
         if not self.active:
-            return RecordResolution()
+            return Ranking()
         level = self.active
         self.keep_best(RecordFact.COMPLETION_AT, lambda candidate: candidate.completion_at)
         holders = {candidate.entrant_id for candidate in self.active}
         tied = (c.entrant_id for c in level if c.entrant_id not in holders and c.completion_at is not None)
-        return RecordResolution(
+        return Ranking(
             holder_ids=tuple(sorted(holders)),
             tied_ids=tuple(sorted(tied)),
             gaps=tuple(sorted(dict.fromkeys(self.gaps), key=lambda gap: (gap.build_id, gap.field))),

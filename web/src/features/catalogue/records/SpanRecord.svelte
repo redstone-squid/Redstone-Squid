@@ -32,7 +32,7 @@
         sizes: opening,
         limits,
         volume,
-        holders: (region.resolution.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
+        holders: (region.ranking.holder_ids ?? []).flatMap((id) => builds.get(id) ?? []),
       };
     }),
   );

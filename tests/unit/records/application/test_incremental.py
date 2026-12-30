@@ -123,7 +123,7 @@ class _Publication:
         for record in batch.records:
             category = (record.version_id, record.category.identity)
             assert category in batch.affected_categories
-            self.records[(*category, record.criterion)] = (record.resolution, record.frontier, record.title)
+            self.records[(*category, record.criterion)] = (record.ranking, record.frontier, record.title)
             self.members[category] = frozenset(candidate.build_id for candidate in record.category.candidates)
 
 

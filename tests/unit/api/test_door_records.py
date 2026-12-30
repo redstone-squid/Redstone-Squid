@@ -39,7 +39,7 @@ def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
     )
     result = DoorPointResult.evaluate(query, None, (expanding, fixed_build), NOW)
     assert result.status is PointRecordStatus.RANKED
-    assert result.evaluation.resolution.holder_ids == (2,)
+    assert result.evaluation.ranking.holder_ids == (2,)
     assert result.history.complete
     assert [(p.build_ids, p.held_from, p.held_until) for p in result.history.periods] == [
         ((1,), earlier, NOW),
