@@ -10,8 +10,8 @@ import pytest
 
 import squid_ui.ext.discord as sd
 from squid.bot.voting.cog import VoteCog
+from squid.bot.voting.emoji import emoji_is_usable
 from squid.bot.voting.poll_composer import PollComposer, PollDraft, parse_option_lines, parse_poll_choices
-from squid.bot.voting.publisher import DiscordPollPublisher
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE, VOTE_POLL_CREATE
 from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteVisibility
@@ -193,5 +193,5 @@ def test_custom_emojis_are_resolved_across_the_bots_servers(available: bool, usa
     bot = MagicMock()
     bot.get_emoji.return_value = emoji if available else None
 
-    assert DiscordPollPublisher(bot).emoji_is_usable("<:door:123456789012345678>") is expected
+    assert emoji_is_usable(bot, "<:door:123456789012345678>") is expected
     bot.get_emoji.assert_called_once_with(123456789012345678)

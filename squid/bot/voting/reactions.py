@@ -3,9 +3,8 @@
 A voting session may have cards in several channels, but an account has one
 selection across them. Live reaction events update that selection. Reactions
 added while the bot was offline are picked up by a recount (`BallotRecounter`),
-which runs on request and before a poll closes, never on a timer. Anonymous votes
-are stored before the user's reaction is removed, so a leftover reaction can be
-retried. Missing reactions alone never prove a stored ballot was withdrawn.
+which runs on request and before a poll closes, never on a timer. Missing
+reactions alone never prove a stored ballot was withdrawn. Anonymous votes use buttons instead.
 """
 
 import contextlib
@@ -32,7 +31,6 @@ from squid.core.i18n import tr
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application.recount import BallotRecounter
 from squid.core.voting.domain import CastVoteResult, Voter, VoteRejection, VoteSessionSnapshot
-from squid.runtime import JobHandle
 from squid_i18n import Text
 from squid_ui.content.text import localization_scope
 from squid_ui.ext.discord.delivery import send_to
@@ -52,9 +50,8 @@ would otherwise put a bot message in the channel for every stray reaction.
 class VoteReactionHandler:
     """Handle vote reactions and recounts for one loaded voting cog.
 
-    start subscribes this handler to reactions. close detaches it and cancels
-    pending reaction cleanup; closing a voting session is a separate operation
-    performed by the voting service.
+    start subscribes this handler to reactions and close detaches it. Closing a
+    voting session is a separate operation performed by the voting service.
 
     Live reactions and recounts for the same voting session take turns, because
     each reads the stored ballots before changing them. Different sessions do
@@ -65,7 +62,6 @@ class VoteReactionHandler:
 
     def __init__(self, bot: squid.bot.app.RedstoneSquid) -> None:
         self.bot = bot
-        self._background_tasks: set[JobHandle] = set()
         self._session_locks: KeyedLock[int] = KeyedLock()
         self._recounting: dict[int, int] = {}
         """How many recount calls are waiting or running, by voting session ID."""
@@ -86,19 +82,9 @@ class VoteReactionHandler:
         self._subscription = self.bot.reactions.subscribe(self)
 
     async def close(self) -> None:
-        """Detach routing and settle anonymous-reaction cleanup."""
+        """Stop receiving reactions."""
         if self._subscription is not None:
             self._subscription.detach()
-        await self.bot.background_tasks.cancel(*self._background_tasks)
-
-    def _track(self, handle: JobHandle) -> None:
-        """Hold a handle for cancellation on unload, dropping the settled ones.
-
-        A JobHandle has no completion callback, so the set is swept on insert
-        rather than pruned as each job finishes.
-        """
-        self._background_tasks = {tracked for tracked in self._background_tasks if not tracked.finished.is_set()}
-        self._background_tasks.add(handle)
 
     @asynccontextmanager
     async def _open_session_for(self, message_id: int) -> AsyncGenerator[VoteSessionSnapshot | None]:
@@ -139,8 +125,8 @@ class VoteReactionHandler:
         if message is None or member is None:
             return
         if not snapshot.uses_reactions:
-            # It counts for nothing here and would show what someone chose. A card posted before polls had
-            # buttons still carries the bot's own reactions: clear those too, and redraw it with buttons.
+            # It counts for nothing here and would show what someone chose. A card posted before its kind of
+            # vote had buttons still carries the bot's own reactions: clear those too, and redraw it with buttons.
             with contextlib.suppress(discord.NotFound, discord.Forbidden):
                 await message.clear_reaction(payload.emoji)
             await self.bot.refresh_posts("vote_session", str(snapshot.id))
@@ -150,7 +136,7 @@ class VoteReactionHandler:
             IdentityProvider.DISCORD, str(member.id)
         )
         actor = await resolve_actor(self.bot, member, account_id=account_id)
-        if not (recovering or snapshot.is_anonymous or snapshot.multiple_choice):
+        if not (recovering or snapshot.multiple_choice):
             for previous in snapshot.ballot_of(actor):
                 if previous.option_id != option.id and previous.emoji is not None:
                     await self._remove_reaction(message, previous.emoji, member)
@@ -169,29 +155,11 @@ class VoteReactionHandler:
         if result.rejection is VoteRejection.CLOSED:
             return
         if result.rejection is not None:
-            # An anonymous card must not show who voted, even a refused voter.
-            if snapshot.is_anonymous:
-                await self._remove_reaction(message, payload.emoji, member)
             if not recovering:
                 await self._report_rejection(message, result.rejection)
             return
-        session = snapshot if recovering else result.session
-        if session is None:
-            return
-        remove_reaction = session.is_anonymous
-        # Live cleanup runs under the handler's owner only after commit. Recovery waits for
-        # cleanup itself, leaving the reaction as a retry source if recovery is interrupted.
-        if remove_reaction and not recovering:
-            self._track(
-                self.bot.background_tasks.start(
-                    self._remove_reaction(message, payload.emoji, member),
-                    name=f"remove-vote-reaction-{payload.message_id}-{payload.user_id}",
-                )
-            )
         if changed:
             await self.bot.refresh_posts("vote_session", str(snapshot.id))
-        if remove_reaction and recovering:
-            await self._remove_reaction(message, payload.emoji, member)
 
     @reaction_handler("remove", recover=True)
     async def on_reaction_remove(self, event: ReactionEvent) -> None:
@@ -199,7 +167,7 @@ class VoteReactionHandler:
         async with self._open_session_for(event.payload.message_id) as snapshot:
             payload = event.payload
             recovering = event.recovering
-            if snapshot is None or snapshot.is_anonymous:
+            if snapshot is None or not snapshot.uses_reactions:
                 return
             # Removing a reaction must never create an account.
             account_id = await self.bot.account_ids.resolve(
@@ -274,8 +242,7 @@ class VoteReactionHandler:
     async def _restore_reactions(self, message_id: int) -> None:
         """Restore baseline reactions without changing stored ballots.
 
-        A clear removes the voting controls from Discord, not the database's
-        selections. Anonymous ballots cannot be reconstructed from reaction lists.
+        A clear removes the voting controls from Discord, not the database's selections.
         """
         snapshot = await self.bot.current_application().votes.get_session_for_message(message_id)
         if snapshot is None or not snapshot.is_open or not snapshot.uses_reactions:

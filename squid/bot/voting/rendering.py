@@ -2,7 +2,7 @@
 
 import dataclasses
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import TypeAdapter
 from whenever import Instant
@@ -13,18 +13,17 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.submission.parse import format_dimensions
 from squid.bot.submission.ui.expandable_size import expansion_summary, tile_summary
 from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
-from squid.bot.voting.controls import CHOICE_VERBS, vote_controls
+from squid.bot.voting.controls import vote_controls
 from squid.bot.voting.poll_display import (
-    ANONYMOUS_REACTIONS,
     CHOICE_VOTER_LIMIT,
+    VOTES_ANONYMOUS,
     poll_card,
     poll_choices,
     poll_deadline,
     poll_options,
     poll_tally,
-    poll_voters,
+    poll_turnout,
     poll_weights,
-    vote_count,
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
@@ -34,7 +33,6 @@ from squid.core.builds.models import Build
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
-    VoteChoice,
     VoteMessage,
     Voter,
     VoteSessionSnapshot,
@@ -47,21 +45,12 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 _TILE = TypeAdapter(DoorMeasurements)
 
 
-def primary_emoji(snapshot: VoteSessionSnapshot, choice: VoteChoice, guild_id: int | None = None) -> str:
-    """Return the first configured emoji for a vote choice in one guild."""
-    menu = snapshot.menu
-    return next(
-        alias.emoji
-        for alias in menu.aliases_for_guild(guild_id or 0)
-        if (option := menu.option(alias.option_id)) is not None and option.choice is choice
-    )
-
-
 def render_build_review(
     card: ui.LayoutNode[ComponentsV2Target, Request],
     snapshot: VoteSessionSnapshot,
     guild_id: int | None,
     submission_url: str | None = None,
+    emoji_is_usable: Callable[[str], bool] = lambda _emoji: True,
 ) -> sd.messages.payload.MessagePayload:
     """Compose a build card with the review vote state beneath it.
 
@@ -86,15 +75,13 @@ def render_build_review(
             )
         else:
             state.append(ui.paragraph(md_tr(t"vote-card-result = ### {result_label} · final score {final_score}")))
-        instructions = None
     else:
-        score, instructions = _threshold_progress(snapshot, guild_id)
-        state.append(ui.paragraph(md_tr(t"vote-card-review-heading = ### Review vote\n    {score}")))
+        progress = _threshold_progress(snapshot)
+        state.append(ui.paragraph(md_tr(t"vote-card-review-heading = ### Review vote\n    {progress}")))
     if submission_url:
         state.append(ui.paragraph(md_tr(t"vote-card-submission-link = [View submission]({submission_url})")))
-    if instructions is not None:
-        # The instructions end the card, just above the reactions they describe.
-        state.append(instructions)
+    if snapshot.is_open:
+        state.append(ui.note(VOTES_ANONYMOUS))
     # Add vote state to the card's children to keep one container and one shared
     # display budget for build fields and voting instructions.
     if isinstance(card, ui.semantic.Section):
@@ -102,7 +89,7 @@ def render_build_review(
     else:
         # Other node types have no container children to extend.
         post = ui.stack(card, *state)
-    return render_payload([post, *vote_controls(snapshot)])
+    return render_payload([post, *vote_controls(snapshot, guild_id, emoji_is_usable=emoji_is_usable)])
 
 
 def render_build_edit(
@@ -194,8 +181,8 @@ def _edit_value(field: str, value: object) -> Text:
     return user_inline_text(truncate_display_text(text, 140))
 
 
-def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None) -> tuple[Text, ui.semantic.Note]:
-    """Describe an open threshold vote: its net score and where it closes, then how to vote.
+def _threshold_progress(snapshot: VoteSessionSnapshot) -> Text:
+    """Describe an open threshold vote: its net score and where it closes, its votes, then when staff step in.
 
     The session closes on the net score, so the card leads with that rather than with
     each side's total, which would suggest either side races to its own threshold. The
@@ -204,32 +191,27 @@ def _threshold_progress(snapshot: VoteSessionSnapshot, guild_id: int | None) -> 
     # Threshold kinds always carry thresholds; only generic polls leave them unset.
     thresholds = snapshot.thresholds
     assert thresholds is not None
-    approve_verb, deny_verb = CHOICE_VERBS[VoteChoice.APPROVE], CHOICE_VERBS[VoteChoice.DENY]
-    approve = ui.emoji_text(primary_emoji(snapshot, VoteChoice.APPROVE, guild_id))
-    deny = ui.emoji_text(primary_emoji(snapshot, VoteChoice.DENY, guild_id))
     net = format(snapshot.net_votes, "+g")
     pass_score = format(thresholds.pass_threshold, "+d")
     fail_score = format(thresholds.fail_threshold, "+d")
     upvotes = format(snapshot.upvotes, "g")
     downvotes = format(snapshot.downvotes, "g")
-    score = md_tr(
-        t"vote-card-threshold-score = **Score {net}** · passes at {pass_score}, fails at {fail_score} · {upvotes} {approve_verb}, {downvotes} {deny_verb}"
-    )
+    votes = tr(t"vote-card-review-votes = {upvotes} accept · {downvotes} deny")
     if (missing := thresholds.quorum - len(snapshot.selections)) > 0:
-        quorum = md_tr(
-            t"""vote-card-quorum = {{ {NUMBER(missing)} ->
-                [one] Needs {NUMBER(missing)} more voter before the score can decide it.
-               *[other] Needs {NUMBER(missing)} more voters before the score can decide it.
+        votes = tr(
+            t"""vote-card-review-quorum = {{ {NUMBER(missing)} ->
+                [one] {votes} · {NUMBER(missing)} more voter needed
+               *[other] {votes} · {NUMBER(missing)} more voters needed
             }}"""
         )
-        score = Text.join("\n", (score, quorum))
-    anonymous = ANONYMOUS_REACTIONS
-    instructions = ui.note(
-        md_tr(
-            t"vote-card-threshold-instructions = React with {approve} to {approve_verb} or {deny} to {deny_verb}. {anonymous}"
-        )
-    )
-    return score, instructions
+    lines = [
+        md_tr(t"vote-card-review-score = **Score {net}** · passes at {pass_score}, fails at {fail_score}"),
+        votes,
+    ]
+    if snapshot.staff_review_at is not None:
+        due = ui.timestamp(snapshot.staff_review_at.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
+        lines.append(tr(t"vote-card-review-staff = Staff review due {due}"))
+    return Text.join("\n", lines)
 
 
 def render_generic_poll(
@@ -261,12 +243,12 @@ def render_generic_poll(
         poll_weights(poll.role_weights),
     )
     if not (snapshot.names_voters and snapshot.selections):
-        return render_payload([card, *vote_controls(snapshot, poll_url)])
+        return render_payload([card, *vote_controls(snapshot, poll_url=poll_url)])
     crowded = max(snapshot.raw_tallies().values()) > CHOICE_VOTER_LIMIT
 
     def controls(ctx: ui.LayoutContext) -> Sequence[ui.semantic.Actions]:
         see_voters = crowded or ctx.plan[choices].shortened
-        return vote_controls(snapshot, poll_url, see_voters=see_voters)
+        return vote_controls(snapshot, poll_url=poll_url, see_voters=see_voters)
 
     return render_payload([card, ui.context(controls)])
 
@@ -279,7 +261,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
         [
             ui.section(
                 ui.paragraph(_poll_outcome(snapshot)),
-                ui.note((poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)),
+                ui.note(poll_turnout(snapshot)),
                 ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url)),
                 title=ui.heading(ui.plain(poll.question)),
             )
@@ -311,20 +293,27 @@ def _poll_body(
                 poll_choices(choices, ref=listed),
             ]
         case VoteStatus.OPEN:
-            closing: list[ui.LayoutNode[ComponentsV2Target, Request]] = [
-                poll_deadline(poll.deadline),
+            closes = poll_deadline(poll.deadline)
+            return [
+                poll_tally(snapshot, discord_ids, ref=listed)
+                if snapshot.shows_tallies
+                else poll_choices(choices, ref=listed),
+                ui.divider(),
+                ui.paragraph(Text.join(" · ", (poll_turnout(snapshot), closes)) if snapshot.shows_tallies else closes),
                 voting_instructions(
                     poll.visibility, multiple_choice=poll.multiple_choice, winner_count=poll.winner_count
                 ),
             ]
-            if not snapshot.shows_tallies:
-                return [poll_choices(choices, ref=listed), *closing]
-            return [*poll_tally(snapshot, discord_ids, ref=listed), *closing]
         case VoteStatus.CLOSED:
+            footer = [
+                *([poll_turnout(snapshot)] if snapshot.selections else []),
+                *([_closing_time(ended, poll.deadline)] if (ended := poll.voting_ended_at) is not None else []),
+            ]
             return [
                 ui.paragraph(_poll_outcome(snapshot)),
-                *poll_tally(snapshot, discord_ids, ref=listed),
-                poll.voting_ended_at is not None and ui.note(_closing_time(poll.voting_ended_at, poll.deadline)),
+                poll_tally(snapshot, discord_ids, ref=listed),
+                bool(footer) and ui.divider(),
+                bool(footer) and ui.note(Text.join(" · ", footer)),
             ]
 
 

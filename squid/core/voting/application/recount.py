@@ -129,8 +129,7 @@ class BallotRecounter:
         - One distinct option becomes its ballot. Conflicting options preserve the stored
           ballot, or remain unresolved when the voter has no stored ballot.
         - In a multiple-choice poll, every option seen joins the ballot.
-        - Reactions for any other option are removed from public polls, and every reaction
-          is removed from anonymous votes, whose cards must not show who voted.
+        - Reactions for any other option are removed.
 
         People without an account vote under their Discord ID. Voters with no
         reactions keep their stored ballots. Finally the bot adds back any
@@ -189,7 +188,7 @@ class BallotRecounter:
             if ballot.unresolved:
                 continue
             for reaction in reactions_for_voter:
-                if snapshot.is_anonymous or reaction.option_id != ballot.option_id:
+                if reaction.option_id != ballot.option_id:
                     await self._cards.remove(reaction.card, reaction.emoji, reaction.user_id)
 
         # Put back the option reactions voters click.

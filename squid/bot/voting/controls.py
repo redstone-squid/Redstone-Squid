@@ -1,11 +1,11 @@
-"""The controls that end vote cards: a button per choice on anonymous polls, then My vote, Discuss and so on.
+"""The controls that end vote cards: a button per choice on anonymous votes, then My vote, Discuss and so on.
 
 The message containing the clicked control identifies the session. All read an
 existing account without creating one. The shared card labels are fixed; personal
 replies use the caller's locale.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, cast
 
 import discord
@@ -25,6 +25,7 @@ from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
     VoteChoice,
+    VoteOption,
     VoteRejection,
     VoteSelection,
     VoteSessionSnapshot,
@@ -38,25 +39,44 @@ router = AppRoutes()
 
 votes = router.group("/votes")
 
-CHOICE_VERBS = {
-    VoteChoice.APPROVE: tr(t"vote-card-choice-accept = accept"),
-    VoteChoice.DENY: tr(t"vote-card-choice-deny = deny"),
+REVIEW_CHOICES = {
+    VoteChoice.APPROVE: (tr(t"vote-controls-accept = Accept"), ui.Tone.SUCCESS),
+    VoteChoice.DENY: (tr(t"vote-controls-deny = Deny"), ui.Tone.DANGER),
 }
-"""How cards word approving and denying a build review."""
+"""How build reviews word and colour their unlabelled options."""
 
 CHOICE_LABEL_LIMIT = 80
 """Characters Discord allows on a button. The card lists each choice in full."""
 
 
+def button_options(snapshot: VoteSessionSnapshot, guild_id: int | None) -> list[tuple[VoteOption, str]]:
+    """The options a card in this guild has buttons for, each with the first emoji that selects it there.
+
+    A poll shows its own guild's emojis on every card.
+    """
+    if snapshot.poll is not None:
+        guild_id = snapshot.poll.guild_id
+    emojis: dict[str, str] = {}
+    for alias in snapshot.menu.aliases_for_guild(guild_id or 0):
+        emojis.setdefault(alias.option_id, alias.emoji)
+    return [(option, emojis[option.id]) for option in snapshot.menu.options if option.id in emojis]
+
+
 def vote_controls(
-    snapshot: VoteSessionSnapshot, poll_url: str | None = None, *, see_voters: bool = False
+    snapshot: VoteSessionSnapshot,
+    guild_id: int | None = None,
+    poll_url: str | None = None,
+    *,
+    see_voters: bool = False,
+    emoji_is_usable: Callable[[str], bool] = lambda _emoji: True,
 ) -> tuple[ui.semantic.Actions, ...]:
-    """The control rows a vote card ends with, or nothing when it has none.
+    """The control rows a vote card in this guild ends with, or nothing when it has none.
 
     Anonymous cards never show who voted, so My vote is where a voter can see or
     withdraw their ballot. In a multiple-choice poll it is also where they vote.
     Visible polls keep reactions and skip it. *see_voters* adds a button that lists every voter,
-    for a card that cannot name them all.
+    for a card that cannot name them all. Discord refuses a whole card over one deleted emoji, so
+    buttons leave out any that fails *emoji_is_usable*.
     """
     target = snapshot.target
     submission_id = target.submission_id if isinstance(target, BuildVoteTarget | BuildEditVoteTarget) else None
@@ -91,11 +111,14 @@ def vote_controls(
     if snapshot.is_open and not snapshot.uses_reactions and not snapshot.multiple_choice:
         choices = (
             ui.action(
-                ui.plain(truncate_display_text(label, CHOICE_LABEL_LIMIT)),
+                ui.plain(truncate_display_text(option.label, CHOICE_LABEL_LIMIT))
+                if option.label
+                else option_name(snapshot, option.id),
                 choose_option.bind(number=number),
-                emoji=emoji,
+                emoji=emoji if emoji_is_usable(emoji) else None,
+                tone=REVIEW_CHOICES[option.choice][1] if option.choice in REVIEW_CHOICES else ui.Tone.NEUTRAL,
             )
-            for number, (_, label, emoji) in enumerate(poll_options(snapshot), 1)
+            for number, (option, emoji) in enumerate(button_options(snapshot, guild_id), 1)
         )
         return (ui.actions(*choices, overflow="wrap"), *rows)
     return rows
@@ -106,21 +129,24 @@ def option_name(snapshot: VoteSessionSnapshot, option_id: str) -> ui.TextLike:
     option = snapshot.menu.option(option_id)
     if option is None:
         return option_id
-    return option.label or CHOICE_VERBS.get(option.choice, option.id)
+    if option.label or option.choice not in REVIEW_CHOICES:
+        return option.label or option.id
+    return REVIEW_CHOICES[option.choice][0]
 
 
 @votes.route("/choices/{number}/cast")
 async def choose_option(request: AppRequest, number: int) -> None:
-    """Vote for the clicked poll's choice at this place in its list, and privately confirm it."""
+    """Vote for the clicked card's option at this place among its buttons, and privately confirm it."""
     snapshot = await _clicked_session(request)
     if snapshot is None:
         return
-    choices = poll_options(snapshot) if snapshot.poll is not None else []
-    if number > len(choices):
+    guild = request.guild
+    options = button_options(snapshot, None if guild is None else guild.id)
+    if number > len(options):
         await _refuse(request, VoteRejection.INVALID_OPTION)
         return
     # Pressing the same choice twice keeps the vote; Withdraw vote is the way to take it back.
-    voted = await _choose(request, snapshot, (choices[number - 1][0],))
+    voted = await _choose(request, snapshot, (options[number - 1][0].id,))
     if voted is not None:
         await request.respond(_ballot_view(*voted), audience="personal")
 
@@ -173,7 +199,7 @@ def _ballot_view(
     snapshot: VoteSessionSnapshot, ballot: tuple[VoteSelection, ...]
 ) -> ui.LayoutNode[ComponentsV2Target, Request]:
     """What the caller voted and how to change it. A multiple-choice poll is voted on right here."""
-    picking = snapshot.multiple_choice and not snapshot.uses_reactions
+    picking = snapshot.multiple_choice
     if not ballot and not picking:
         return text_node(tr(t"vote-mine-none = You haven't voted."))
     emojis = {option_id: emoji for option_id, _, emoji in poll_options(snapshot)} if snapshot.poll is not None else {}
@@ -189,6 +215,9 @@ def _ballot_view(
         summary = tr(t"vote-mine-single = Your vote · {choices}")
     else:
         summary = tr(t"vote-mine-choices = Your votes · {choices}")
+    if not snapshot.is_open:
+        # This vote reached a threshold and closed the review, so it can no longer be changed.
+        return text_node(summary)
     if picking:
         change = ui.choices(
             *(
@@ -201,8 +230,6 @@ def _ballot_view(
             maximum=len(snapshot.menu.options),
             placeholder=tr(t"vote-mine-pick = Select one or more choices"),
         )
-    elif snapshot.uses_reactions:
-        change = ui.note(tr(t"vote-mine-change = React with a different choice to change your vote."))
     else:
         change = ui.note(tr(t"vote-mine-change-button = Select a different choice to change your vote."))
     withdraw = ui.action(

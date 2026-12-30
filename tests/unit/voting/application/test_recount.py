@@ -4,8 +4,6 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import override
 
-import pytest
-
 from squid.core.actors import Actor
 from squid.core.permissions.errors import DiscordMemberServiceUnavailableError
 from squid.core.voting.application import VoteService
@@ -21,7 +19,7 @@ from squid.core.voting.domain import (
     VoteSessionSnapshot,
     VoteVisibility,
 )
-from tests.support.voting import build_snapshot, generic_menu, poll_snapshot
+from tests.support.voting import generic_menu, poll_snapshot
 
 CARD = VoteMessage(100, 200, 10)
 
@@ -77,10 +75,6 @@ def _snapshot(*, selections: tuple[VoteSelection, ...] = ()) -> VoteSessionSnaps
     return poll_snapshot(visibility=VoteVisibility.VISIBLE_LIVE, messages=(CARD,), selections=selections)
 
 
-_REVIEW = build_snapshot(id=1, messages=(CARD,))
-"""An anonymous vote taken by reaction, unlike anonymous polls."""
-
-
 class Members:
     """Every reacting user is a member without roles, except those listed as unreadable."""
 
@@ -132,16 +126,6 @@ async def test_a_multiple_choice_recount_adds_the_choices_a_ballot_lacks() -> No
     assert cards.removed == []
 
 
-async def test_anonymous_reactions_are_removed_after_casting_even_without_an_account() -> None:
-    votes = Votes(_REVIEW)
-    cards = Cards({100: CardReactions({"👍": [1, 99]}, own=frozenset({"👍", "👎"}))})
-
-    await _recounter(votes, cards).count_cards(1)
-
-    assert votes.casts == [(Voter.account(1001), "approve", "👍", False), (Voter.discord(99), "approve", "👍", False)]
-    assert sorted(cards.removed) == [("👍", 1), ("👍", 99)]
-
-
 _NETWORK_POLL = poll_snapshot(
     guild_id=None,
     scope=PollScope.NETWORK,
@@ -151,13 +135,10 @@ _NETWORK_POLL = poll_snapshot(
 )
 
 
-@pytest.mark.parametrize(("snapshot", "emoji"), [(_REVIEW, "👍"), (_NETWORK_POLL, "1️⃣")])
-async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions(
-    snapshot: VoteSessionSnapshot, emoji: str
-) -> None:
+async def test_a_voter_whose_roles_cannot_be_read_keeps_their_reactions() -> None:
     """The reacting member's roles decide their vote, so an unreadable member stays uncounted."""
-    votes = Votes(snapshot)
-    cards = Cards({100: CardReactions({emoji: [1]})})
+    votes = Votes(_NETWORK_POLL)
+    cards = Cards({100: CardReactions({"1️⃣": [1]})})
 
     assert not (await _recounter(votes, cards, Members(frozenset({1}))).count_cards(1))[0]
 

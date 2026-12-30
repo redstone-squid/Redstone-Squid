@@ -1,7 +1,7 @@
 """Parts of a poll card, shared by the composer's preview and published polls."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from enum import Enum, auto
 
@@ -10,6 +10,7 @@ from whenever import Instant
 import squid_ui as ui
 from squid.bot.ui import render_payload, truncate_display_text, user_markdown_paragraph
 from squid.core.i18n import tr
+from squid.core.scores import round_score
 from squid.core.voting.domain import (
     RoleWeight,
     Voter,
@@ -25,8 +26,7 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.planning.resources import ResourceCost
 from squid_ui.target_types import Axis
 
-ANONYMOUS_REACTIONS = tr(t"vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.")
-"""Explains why the reaction on a review vanishes, so voters do not assume it failed."""
+VOTES_ANONYMOUS = tr(t"vote-card-poll-seen-anonymous = Votes are anonymous.")
 
 
 def poll_card(
@@ -51,26 +51,29 @@ def poll_choices(
     choices: Iterable[tuple[str, str, str]],
     details: Mapping[str, Sequence[Text]] = {},
     *,
+    leading: Collection[str] = (),
     ref: ui.Ref | None = None,
 ) -> ui.semantic.List:
     """List choices in order from their keys, labels, and emojis.
 
     *details*, keyed like the choices, go on the line under a choice, such as its tally. Each
-    gives its full form, then shorter ones for a card too crowded to show everything.
+    gives its full form, then shorter ones for a card too crowded to show everything. Choices in
+    *leading* are bold.
     """
     entries = []
     for key, label, emoji in choices:
-        entry = ui.md(t"{ui.emoji_text(emoji)} **{label}**")
+        name = ui.md(t"**{label}**") if key in leading else label
+        entry = ui.md(t"{ui.emoji_text(emoji)} {name}")
         full, *shorter = [ui.md(t"{entry}\n{detail}") for detail in details.get(key, ())] or [entry]
         entries.append(ui.bullet(full, key=key, fallbacks=shorter))
     return ui.bullets(*entries, flows=True, markers=False, ref=ref)
 
 
-def poll_deadline(deadline: Instant) -> ui.semantic.Paragraph:
+def poll_deadline(deadline: Instant) -> Text:
     """Say when voting ends, both relatively and as a date to plan around."""
     relative = ui.timestamp(deadline.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)
     exact = ui.timestamp(deadline.to_stdlib())
-    return ui.paragraph(tr(t"vote-card-poll-closes = Closes {relative} ({exact})"))
+    return tr(t"vote-card-poll-closes = Closes {relative} ({exact})")
 
 
 def poll_weights(weights: Sequence[RoleWeight]) -> ui.semantic.Note | None:
@@ -100,7 +103,7 @@ def voting_instructions(
             how = tr(t"vote-card-poll-how-pick = Select one or more choices.")
     seen = {
         VoteVisibility.VISIBLE_LIVE: tr(t"vote-card-poll-seen-named = Votes are public."),
-        VoteVisibility.ANONYMOUS_LIVE: tr(t"vote-card-poll-seen-anonymous = Votes are anonymous."),
+        VoteVisibility.ANONYMOUS_LIVE: VOTES_ANONYMOUS,
         VoteVisibility.ANONYMOUS_HIDDEN: tr(
             t"vote-card-poll-seen-hidden = Votes are anonymous. Results appear when voting closes."
         ),
@@ -127,7 +130,7 @@ def poll_options(snapshot: VoteSessionSnapshot) -> list[tuple[str, str, str]]:
 
 
 BAR_WIDTH = 20
-"""Characters in a full result bar. With its numbers, it should fit one line on a phone."""
+"""Characters in a full result bar. With its percentage and votes, it should fit one line on a phone."""
 
 CHOICE_VOTER_LIMIT = 10
 """How many voters a card names under one choice at most, to keep the results close together."""
@@ -153,40 +156,37 @@ def voter_names(snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int])
 
 def poll_tally(
     snapshot: VoteSessionSnapshot, discord_ids: Mapping[Voter, int] = {}, *, ref: ui.Ref | None = None
-) -> list[ui.LayoutNode[ComponentsV2Target, Request]]:
-    """The choices with each one's share, votes and as many visible voters as fit, then the turnout.
+) -> ui.semantic.List:
+    """The choices with each one's share, votes and as many visible voters as fit, the leading ones in bold.
 
     A closed poll with several winners marks each of them.
     """
     choices = poll_options(snapshot)
-    if snapshot.status is VoteStatus.CLOSED and snapshot.poll is not None and snapshot.poll.winner_count > 1:
-        won = {option.id for option in snapshot.leading_options()}
-        choices = [(key, f"{label} 🏆" if key in won else label, emoji) for key, label, emoji in choices]
-    raw = snapshot.raw_tallies()
     if not snapshot.selections:
-        # Rows of zeroes say nothing a closed card's outcome or this line does not.
-        empty = ui.note(tr(t"vote-card-poll-no-votes = No votes yet."))
-        return [poll_choices(choices, ref=ref), *((empty,) if snapshot.is_open else ())]
+        # Rows of zeroes say nothing the turnout or a closed card's outcome does not.
+        return poll_choices(choices, ref=ref)
+    leading = {option.id for option in snapshot.leading_options()}
+    if snapshot.status is VoteStatus.CLOSED and snapshot.poll is not None and snapshot.poll.winner_count > 1:
+        choices = [(key, f"{label} 🏆" if key in leading else label, emoji) for key, label, emoji in choices]
+    raw = snapshot.raw_tallies()
     weighted = snapshot.weighted_tallies()
     # Out of everyone who voted, so the shares of a multiple-choice poll can add up to more than 100%.
     total = snapshot.weighted_turnout
-    # Role weights only need explaining when they changed some option's total.
-    show_weight = any(weighted.get(key, 0) != count for key, count in raw.items())
     voters = {} if snapshot.is_anonymous else voter_names(snapshot, discord_ids)
     details: dict[str, list[Text]] = {}
     for key, _, _ in choices:
-        score = weighted.get(key, 0)
+        score = round_score(weighted.get(key, 0))
         share = score / total if total else 0
         # Any vote shows, however small its share.
         filled = max(round(share * BAR_WIDTH), 1 if score else 0)
-        # The closing | marks the full length and keeps Discord from trimming the padding.
-        bar = ui.inline_code(f"{'█' * filled:<{BAR_WIDTH}}|")
-        percent = format(share, ".0%")
+        # The percentage is monospaced with the bar, so it lines up from row to row.
+        bar = ui.inline_code(f"{'█' * filled:░<{BAR_WIDTH}} {share:>4.0%}")
         votes = vote_count(raw.get(key, 0))
-        worth = format(score, "g")
-        detail = ui.md(t"{bar} **{percent}** · {votes}")
-        if show_weight and score:
-            detail = tr(t"vote-card-poll-worth = {detail} · weighted score {worth}")
+        # The share follows the weighted score, so give that where it differs from the count.
+        if score != raw.get(key, 0):
+            worth = format(score, "g")
+            votes = tr(t"vote-card-poll-weighted = {votes} ({worth} weighted)")
+        detail = ui.md(t"{bar} {votes}")
         details[key] = []
         named = voters.get(key, ())[:CHOICE_VOTER_LIMIT]
         for count in range(len(named), 0, -1):
@@ -195,8 +195,14 @@ def poll_tally(
                 shown = tr(t"vote-card-poll-more-voters = {shown} and {more} more")
             details[key].append(ui.md(t"{detail}{ui.subtext(shown)}"))
         details[key].append(detail)
-    turnout = (poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)
-    return [poll_choices(choices, details, ref=ref), ui.note(turnout)]
+    return poll_choices(choices, details, leading=leading, ref=ref)
+
+
+def poll_turnout(snapshot: VoteSessionSnapshot) -> Text:
+    """Say how many votes a poll has, or how many people voted if each can choose several options."""
+    if not snapshot.selections:
+        return tr(t"vote-card-poll-no-votes = No votes yet")
+    return (poll_voters if snapshot.multiple_choice else vote_count)(snapshot.turnout)
 
 
 def poll_voters(count: int) -> Text:
@@ -245,8 +251,9 @@ class CardFit(Enum):
             poll.description,
             None,
             None,
-            *poll_tally(voted),
-            poll_deadline(poll.deadline),
+            poll_tally(voted),
+            ui.divider(),
+            ui.paragraph(Text.join(" · ", (poll_turnout(voted), poll_deadline(poll.deadline)))),
             voting_instructions(poll.visibility, multiple_choice=poll.multiple_choice, winner_count=poll.winner_count),
             poll_weights(poll.role_weights),
         )

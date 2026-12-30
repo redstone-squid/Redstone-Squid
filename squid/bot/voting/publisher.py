@@ -10,6 +10,7 @@ from whenever import Instant
 
 from squid.bot._types import GuildMessageable
 from squid.bot.diagnostics.permissions import PERMISSION_LABELS
+from squid.bot.voting.emoji import emoji_is_usable
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, Actor
 from squid.core.errors import AuthorizationError
@@ -124,7 +125,7 @@ class DiscordPollPublisher:
             await channel.fetch_member(member.id)
         actor = await self._bot.actors.resolve(member, account_id=account)
         settings = draft.settings
-        if any(not self.emoji_is_usable(alias.emoji) for alias in settings.menu.aliases):
+        if any(not emoji_is_usable(self._bot, alias.emoji) for alias in settings.menu.aliases):
             raise InvalidVoteConfigurationError
         self._require_access(channel, by_reaction=settings.visibility is VoteVisibility.VISIBLE_LIVE)
         # Re-evaluate the author's grants in the transaction consuming the draft.
@@ -160,11 +161,3 @@ class DiscordPollPublisher:
             raise InvalidVoteConfigurationError(
                 tr(t"poll-channel-permissions = I need the following permissions to run this poll: {missing}.")
             )
-
-    def emoji_is_usable(self, emoji: str) -> bool:
-        """Whether the bot has access to the emoji, including from another server."""
-        parsed = discord.PartialEmoji.from_str(emoji)
-        if not parsed.is_custom_emoji():
-            return True
-        custom = self._bot.get_emoji(parsed.id or 0)
-        return custom is not None and custom.is_usable()

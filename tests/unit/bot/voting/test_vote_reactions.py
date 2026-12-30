@@ -7,7 +7,6 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal, NoReturn, cast, override
 from unittest.mock import Mock
 
-import anyio
 import discord
 import pytest
 from whenever import Instant
@@ -42,7 +41,7 @@ from squid_ui.ext.discord.testing import MessageHarness
 from tests.support.acting import ActorBound
 from tests.support.discord import make_layout_bot, make_reaction_payload
 from tests.support.services import bot_application
-from tests.support.voting import build_snapshot, poll_snapshot
+from tests.support.voting import poll_snapshot
 
 if TYPE_CHECKING:
     from squid.bot.app import RedstoneSquid
@@ -210,7 +209,6 @@ class Votes(ActorBound, VoteService):
         )
     )
     casts: list[tuple[Actor, str, str | None]] = field(default_factory=list)
-    failure: Exception | None = None
     rejection: VoteRejection | None = None
 
     @override
@@ -250,8 +248,6 @@ class Votes(ActorBound, VoteService):
 
     def _cast(self, actor: Actor, vote_session_id: int, option_id: str, emoji: str | None) -> CastVoteResult:
         assert vote_session_id == self.snapshot.id
-        if self.failure is not None:
-            raise self.failure
         self.casts.append((actor, option_id, emoji))
         self.trace.append("committed" if self.rejection is None else "refused")
         return CastVoteResult(self.snapshot, self.rejection)
@@ -311,7 +307,7 @@ class ReactionHarness:
                 finally:
                     await self.bot.reactions.close()
                     subscription.detach()
-                    await self.cog.cog_unload()
+                    await self.cog.reactions.close()
 
     async def fetch_message(self, channel_id: int, message_id: int) -> discord.Message | None:
         return cast(discord.Message | None, self.messages.get(message_id))
@@ -355,35 +351,10 @@ class ReactionHarness:
             self.votes.snapshot, selections=(VoteSelection(Voter.account(7), 10, "one", "1️⃣", 1),)
         )
 
-    def anonymous(self) -> None:
-        self.votes.snapshot = build_snapshot(id=1, messages=(VoteMessage(100, 200, 10),))
-
 
 @pytest.fixture
 def reactions() -> ReactionHarness:
     return ReactionHarness()
-
-
-async def test_anonymous_reaction_is_removed_only_after_commit(reactions: ReactionHarness) -> None:
-    reactions.anonymous()
-    reactions.votes.failure = RuntimeError("database unavailable")
-    async with reactions.running():
-        with pytest.raises(RuntimeError, match="database unavailable"):
-            await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍"))
-        assert reactions.messages[100].removed == []
-        reactions.votes.failure = None
-        await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍"))
-        with anyio.fail_after(1):
-            while not reactions.messages[100].removed:
-                await anyio.lowlevel.checkpoint()
-        reactions.votes.snapshot = replace(
-            reactions.votes.snapshot, selections=(VoteSelection(Voter.account(7), 10, "approve", "👍", 1),)
-        )
-        await reactions.cog.reactions.on_reaction_add(reactions.event(emoji="👍", recovering=True))
-        assert reactions.messages[100].removed == [("👍", 70)] * 2
-        assert len(reactions.votes.casts) == 1
-
-    assert reactions.trace == ["committed", "removed", "removed"]
 
 
 async def test_recount_changes_public_selection_but_keeps_it_when_discord_is_unavailable(

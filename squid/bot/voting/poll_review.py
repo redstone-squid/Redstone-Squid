@@ -16,7 +16,7 @@ from squid.bot.routes import AppRequest, AppRoutes, ScreenUnavailable
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.voting.actors import resolve_actor
 from squid.bot.voting.poll_composer import POLL_DURATION
-from squid.bot.voting.poll_display import poll_card, poll_tally, poll_weights
+from squid.bot.voting.poll_display import poll_card, poll_tally, poll_turnout, poll_weights
 from squid.core.actors import UserActor
 from squid.core.voting.application import VoteService
 from squid.core.voting.application.services import FinalRecount
@@ -160,7 +160,7 @@ class PollReviewScreen(Screen[None]):
                 None,
                 ui.note(tr(t"poll-review-so-far = Votes counted")),
                 *(
-                    poll_tally(snapshot)
+                    (poll_tally(snapshot), ui.note(poll_turnout(snapshot)))
                     if snapshot.selections
                     else (ui.paragraph(tr(t"poll-review-no-votes = No votes counted.")),)
                 ),

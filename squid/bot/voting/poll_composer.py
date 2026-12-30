@@ -521,8 +521,9 @@ class PollComposer(Screen[None]):
                 None,
                 rows is not None
                 and poll_choices((option.id, option.label or option.id, alias.emoji) for option, alias in rows),
+                rows is not None and ui.divider(),
                 self.duration_seconds is not None
-                and poll_deadline((draft.starts or Instant.now()).add(seconds=self.duration_seconds)),
+                and ui.paragraph(poll_deadline((draft.starts or Instant.now()).add(seconds=self.duration_seconds))),
                 voting_instructions(
                     draft.visibility, multiple_choice=draft.multiple_choice, winner_count=draft.winner_count
                 ),

@@ -594,9 +594,9 @@ class VoteSessionSnapshot:
     def uses_reactions(self) -> bool:
         """Whether Discord members vote by reacting to a card.
 
-        Anonymous polls use buttons, because a reaction shows who chose what until the bot removes it.
+        Anonymous votes use buttons, because a reaction shows who chose what until the bot removes it.
         """
-        return self.poll is None or not self.is_anonymous
+        return not self.is_anonymous
 
     @property
     def multiple_choice(self) -> bool:

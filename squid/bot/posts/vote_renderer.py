@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Sequence, Set
+from functools import partial
 from typing import TYPE_CHECKING, cast, final, override
 
 import discord
@@ -11,6 +12,7 @@ from squid.bot.catalogue.build_label import build_reference
 from squid.bot.i18n import publication_localization
 from squid.bot.posts.renderer import DesiredPost, PostRenderer
 from squid.bot.submission.build_card import render_build_card
+from squid.bot.voting.emoji import emoji_is_usable
 from squid.bot.voting.poll_voters import poll_discord_ids
 from squid.bot.voting.rendering import (
     render_build_edit,
@@ -163,7 +165,13 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 )
                 key = (localization, aliases)
                 if key not in payloads:
-                    payloads[key] = render_build_review(cards[localization], snapshot, guild_id, submission_url)
+                    payloads[key] = render_build_review(
+                        cards[localization],
+                        snapshot,
+                        guild_id,
+                        submission_url,
+                        partial(emoji_is_usable, self.bot),
+                    )
             posts.append(
                 DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_review", payload=payloads[key])
             )

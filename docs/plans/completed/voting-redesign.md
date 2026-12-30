@@ -30,9 +30,9 @@ ballots, and make ballot weight cheap to compute. This unblocked web voting
   account is stored under their Discord ID (`Voter`). When that person later votes in
   the session with an account, the account takes the ballot over. Bot ballots are
   stored by default; the privacy notice needs one line saying so.
-- **Anonymous polls use buttons.** A reaction shows who voted until the bot removes it, and
-  can be missed while the bot is offline. Polls that name voters keep reactions, as do
-  build reviews, so only those need a recount before they close.
+- **Anonymous votes use buttons**, build reviews included. A reaction shows who voted until the
+  bot removes it, and can be missed while the bot is offline. Only polls that name voters keep
+  reactions, so only those need a recount before they close.
 - **Only the owner guild's roles are stored**, for consented accounts, synced from
   its member cache and member events.
 

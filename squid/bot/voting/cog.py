@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Self, override
 
 import discord
@@ -23,6 +24,7 @@ from squid.bot.voting.controls import (
     my_vote,
     withdraw_vote,
 )
+from squid.bot.voting.emoji import emoji_is_usable
 from squid.bot.voting.event_handlers import PostSubmittedBuildHandler
 from squid.bot.voting.poll_composer import (
     DEFAULT_POLL_CHOICES,
@@ -238,7 +240,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
 
         composer = PollComposer(
             self.publisher.palette,
-            self.publisher.emoji_is_usable,
+            partial(emoji_is_usable, self.bot),
             publish,
             author_discord_id=request.user.id,
             guild_id=guild.id,

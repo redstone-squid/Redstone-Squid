@@ -6685,13 +6685,7 @@ volume-title = Measure cumulative volume
 
 vote-banned = You cannot vote on this because you are banned from the server that runs this vote.
 
-vote-card-anonymous-reactions = Votes are anonymous. Your reaction disappears once counted.
-
 vote-card-approved = Approved
-
-vote-card-choice-accept = accept
-
-vote-card-choice-deny = deny
 
 vote-card-denied = Denied
 
@@ -6723,7 +6717,7 @@ vote-card-poll-instructions-winners = { $how } Top { $winner_count } choices win
 
 vote-card-poll-more-voters = { $shown } and { $more } more
 
-vote-card-poll-no-votes = No votes yet.
+vote-card-poll-no-votes = No votes yet
 
 vote-card-poll-nobody = No votes cast.
 
@@ -6755,35 +6749,41 @@ vote-card-poll-voters =
        *[other] { $count } voters
     }
 
+vote-card-poll-weighted = { $votes } ({ $worth } weighted)
+
 vote-card-poll-won = Winner: { $winner }
 
 vote-card-poll-won-several = Winners: { $nominees }
 
 vote-card-poll-won-shared = Winners: { $nominees }. A tie for the final spot means { $count } winners instead of { $expected }.
 
-vote-card-poll-worth = { $detail } · weighted score { $worth }
-
-vote-card-quorum =
-    { NUMBER($missing) ->
-        [one] Needs { NUMBER($missing) } more voter before the score can decide it.
-       *[other] Needs { NUMBER($missing) } more voters before the score can decide it.
-    }
-
 vote-card-result = ### { $result_label } · final score { $final_score }
 
 vote-card-review-heading =
     ### Review vote
-    { $score }
+    { $progress }
+
+vote-card-review-quorum =
+    { NUMBER($missing) ->
+        [one] { $votes } · { NUMBER($missing) } more voter needed
+       *[other] { $votes } · { NUMBER($missing) } more voters needed
+    }
+
+vote-card-review-score = **Score { $net }** · passes at { $pass_score }, fails at { $fail_score }
+
+vote-card-review-staff = Staff review due { $due }
+
+vote-card-review-votes = { $upvotes } accept · { $downvotes } deny
 
 vote-card-staff-result = ### { $result_label } by staff · score { $final_score }
 
 vote-card-submission-link = [View submission]({ $submission_url })
 
-vote-card-threshold-instructions = React with { $approve } to { $approve_verb } or { $deny } to { $deny_verb }. { $anonymous }
-
-vote-card-threshold-score = **Score { $net }** · passes at { $pass_score }, fails at { $fail_score } · { $upvotes } { $approve_verb }, { $downvotes } { $deny_verb }
-
 vote-card-yes = Yes
+
+vote-controls-accept = Accept
+
+vote-controls-deny = Deny
 
 vote-controls-discuss = Discuss
 
@@ -6800,8 +6800,6 @@ vote-controls-vote = Vote
 vote-controls-website = Open on website
 
 vote-message-not-open = That message is not an open vote.
-
-vote-mine-change = React with a different choice to change your vote.
 
 vote-mine-change-button = Select a different choice to change your vote.
 

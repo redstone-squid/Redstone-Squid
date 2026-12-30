@@ -120,7 +120,7 @@ class PollManageScreen(Screen[None]):
             body=(
                 question,
                 bool(poll.description) and user_markdown_paragraph(poll.description),
-                poll_deadline(poll.deadline),
+                ui.paragraph(poll_deadline(poll.deadline)),
                 CardFit.of(self.snapshot) is not CardFit.WHOLE and ui.status(CARD_SHORTENED, tone=ui.Tone.WARNING),
             ),
             interrupt=self.confirmation.pending,
