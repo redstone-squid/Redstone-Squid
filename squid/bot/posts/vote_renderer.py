@@ -5,6 +5,7 @@ from collections.abc import Sequence, Set
 from functools import partial
 from typing import TYPE_CHECKING, cast, final, override
 
+import anyio
 import discord
 
 import squid_ui as ui
@@ -21,10 +22,13 @@ from squid.bot.voting.rendering import (
     render_poll_result,
 )
 from squid.core.builds.domain.credits import read_credits
+from squid.core.builds.models import Build
+from squid.core.cache import TtlCache
 from squid.core.concurrency import DISCORD_FANOUT_LIMIT, TaskFailure, settle_all
 from squid.core.errors import JSONValue
 from squid.core.i18n import tr
 from squid.core.posts.domain import ResourceKind
+from squid.core.records.application.preview import BuildProposal, RecordPreview
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     BuildVoteTarget,
@@ -59,6 +63,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     def __init__(self, bot: BotT) -> None:
         self.bot = bot
+        # Every vote redraws the card, but only the build or its competitors change the comparison.
+        self._impacts: TtlCache[tuple[int, int], RecordPreview] = TtlCache(ttl_seconds=600, max_entries=256)
 
     @override
     async def desired(self, resource_key: str, live_channels: Set[int]) -> Sequence[DesiredPost] | None:
@@ -108,6 +114,26 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                 nominations.append((credit.name, (profile and profile.name) or str(public_id)))
         return nominations
 
+    async def _impact(self, snapshot: VoteSessionSnapshot, build: Build) -> RecordPreview | None:
+        """The records approving an open review would change, or None if that cannot be compared."""
+        match snapshot.target:
+            case BuildEditVoteTarget(revision=revision, patch=patch) if patch:
+                proposal = BuildProposal(build.id, revision, dict(patch))
+            case BuildVoteTarget(reviewed_revision=revision) if revision in {None, build.revision}:
+                proposal = BuildProposal(build.id, build.revision, {})
+            case _:
+                return None
+        if not snapshot.is_open:
+            return None
+        previews = self.bot.current_application().record_previews
+        try:
+            with anyio.fail_after(15):
+                return await self._impacts.get((snapshot.id, proposal.revision), lambda: previews.proposal(proposal))
+        except Exception:
+            # People can still vote without it, and the card's button compares again.
+            logger.exception("Could not compare records for vote session %s", snapshot.id)
+            return None
+
     async def _build_review(self, snapshot: VoteSessionSnapshot, channels: dict[int, int]) -> Sequence[DesiredPost]:
         target = snapshot.target
         if not isinstance(target, BuildVoteTarget | BuildEditVoteTarget):
@@ -129,6 +155,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
             if target.submission_id and self.bot.notification_site_url
             else None
         )
+        impact = await self._impact(snapshot, build)
         nominations = await self._nominations(target) if isinstance(target, BuildEditVoteTarget) else ()
         posts: list[DesiredPost] = []
         for channel_id, (guild_id, locale) in destinations.items():
@@ -171,6 +198,7 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
                         guild_id,
                         submission_url,
                         partial(emoji_is_usable, self.bot),
+                        impact,
                     )
             posts.append(
                 DesiredPost(channel_id=channel_id, guild_id=guild_id, surface="build_review", payload=payloads[key])

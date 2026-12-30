@@ -3,6 +3,7 @@
 import dataclasses
 import json
 from collections.abc import Callable, Mapping, Sequence
+from typing import cast
 
 from pydantic import TypeAdapter
 from whenever import Instant
@@ -10,6 +11,7 @@ from whenever import Instant
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 from squid.bot.catalogue.build_label import build_reference
+from squid.bot.catalogue.build_records import BuildRecords
 from squid.bot.submission.parse import format_dimensions
 from squid.bot.submission.ui.expandable_size import expansion_summary, tile_summary
 from squid.bot.ui import render_payload, truncate_display_text, user_inline_text
@@ -31,6 +33,7 @@ from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.models import Build
 from squid.core.i18n import tr
+from squid.core.records.application.preview import RecordPreview
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
     VoteMessage,
@@ -45,22 +48,33 @@ from squid_ui.ext.discord.target_types import ComponentsV2Target
 _TILE = TypeAdapter(DoorMeasurements)
 
 
+IMPACT_LINES = 2
+"""Records a review card names. Check record impact lists the rest."""
+
+
 def render_build_review(
     card: ui.LayoutNode[ComponentsV2Target, Request],
     snapshot: VoteSessionSnapshot,
     guild_id: int | None,
     submission_url: str | None = None,
     emoji_is_usable: Callable[[str], bool] = lambda _emoji: True,
+    impact: RecordPreview | None = None,
 ) -> sd.messages.payload.MessagePayload:
     """Compose a build card with the review vote state beneath it.
 
     The card arrives as IR rather than as a built container so the whole post is solved in
     one pass: the vote text competes for the display budget instead of being appended to an
-    already-solved card and overflowing it.
+    already-solved card and overflowing it. *impact* adds the records approval would change.
     """
     # The vote state is Never: a review whose tallies were trimmed away is worse than a
     # review whose build description was.
     state: list[ui.LayoutNode[ComponentsV2Target, Request]] = [ui.divider().keep_with_next()]
+    # An edit that changes no record says nothing; a new build that takes none is worth knowing.
+    if impact is not None and (impact.records or impact.left or impact.missing_fields or not impact.compared):
+        state.append(ui.heading(tr(t"record-impact-heading = If approved"), level=3).keep_with_next())
+        summary = BuildRecords(impact).summary(IMPACT_LINES)
+        # Its nodes are typed for the bot's own requests, but a summary has no controls to receive one.
+        state.extend(cast("ui.LayoutNode[ComponentsV2Target, Request]", node) for node in summary if node)
     if snapshot.status == "closed":
         result_label = {
             "approved": tr(t"vote-card-approved = Approved"),

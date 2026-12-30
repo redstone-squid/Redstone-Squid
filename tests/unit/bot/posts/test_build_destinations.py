@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, cast, override
 from unittest.mock import Mock
 
@@ -15,6 +16,7 @@ from squid.core.builds.application import BuildQueryService
 from squid.core.builds.domain import BuildStatus, Credit
 from squid.core.builds.domain.credits import CreditedName
 from squid.core.builds.models import Build, OtherBuild
+from squid.core.records.application.preview import BuildProposal, RecordPreview, RecordPreviews
 from squid.core.settings.application import SettingsService
 from squid.core.settings.domain import Setting
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteKind, VoteStatus
@@ -51,6 +53,15 @@ class Settings(SettingsService):
         return {10: (201 if setting == "Vote" else 300, None), 20: (999, None), 30: (None, None)}
 
 
+class Previews(RecordPreviews):
+    def __init__(self) -> None:
+        pass
+
+    @override
+    async def proposal(self, proposal: BuildProposal) -> RecordPreview:
+        return RecordPreview(proposal.revision, datetime.now(UTC), (), ())
+
+
 @pytest.mark.parametrize(
     ("build_status", "vote_status", "kind"),
     [
@@ -81,6 +92,7 @@ async def test_review_destinations_follow_the_session(
             build_queries=BuildQueries(build),
             settings=settings,
             votes=VoteRecorder(snapshot),
+            record_previews=Previews(),
         ),
     )
 
@@ -90,6 +102,8 @@ async def test_review_destinations_follow_the_session(
     assert [(post.channel_id, post.guild_id) for post in posts] == (
         [(200, 10), (201, 10), (999, 20)] if vote_status is VoteStatus.OPEN else [(200, 10)]
     )
+    card = str(posts[0].payload.layout.to_components())
+    assert ("It wouldn't take any record." in card) is (vote_status is VoteStatus.OPEN)
 
 
 @pytest.mark.parametrize("status", [BuildStatus.PENDING, BuildStatus.APPROVED, BuildStatus.REJECTED, None])
