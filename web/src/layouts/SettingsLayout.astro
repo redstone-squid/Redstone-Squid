@@ -4,8 +4,8 @@ import CatalogueLayout from "./CatalogueLayout.astro";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from "@/features/settings/sections";
 import * as m from "@/locales/messages.gen";
 import Layout from "@/ui/layout/Layout.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
 import NavList from "@/ui/navigation/NavList.svelte";
-import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
@@ -33,9 +33,15 @@ const title = section.label();
 <CatalogueLayout {title} noindex>
   <PageHeader {title}>
     {error !== null ? (
-      <FlashNotice slot="notice" message={error} tone="danger" client:load />
+      <Notice slot="notice" tone="danger" role="alert">
+        {error}
+      </Notice>
     ) : (
-      notice !== undefined && <FlashNotice slot="notice" message={notice} client:load />
+      notice !== undefined && (
+        <Notice slot="notice" outcome tone="success" role="status">
+          {notice}
+        </Notice>
+      )
     )}
   </PageHeader>
   <SplitLayout

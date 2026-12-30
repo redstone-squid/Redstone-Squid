@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ConfirmDialog from "@/ui/patterns/ConfirmDialog.svelte";
-import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
 import NavBar from "@/ui/patterns/NavBar.svelte";
 import OneTimeSecret from "@/ui/patterns/OneTimeSecret.svelte";
 import RelatedLinks from "@/ui/patterns/RelatedLinks.svelte";
@@ -271,16 +270,5 @@ describe("StepFlow", () => {
     const heading = screen.getByRole("heading", { name: "Review" });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Review");
-  });
-});
-
-describe("FlashNotice", () => {
-  it("repeats its message into an empty status region once hydrated", async () => {
-    vi.useFakeTimers();
-    render(FlashNotice, { message: "Profile saved." });
-    const status = screen.getByRole("status");
-    expect(status).toHaveTextContent(/^$/);
-    vi.advanceTimersByTime(100);
-    await waitFor(() => expect(status).toHaveTextContent("Profile saved."));
   });
 });

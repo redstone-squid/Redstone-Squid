@@ -29,6 +29,7 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
+  import { showToast } from "@/ui/feedback/toast";
   import Layout from "@/ui/layout/Layout.svelte";
   import { focusAfterRemoval } from "@/ui/lib/focus";
   import { isPlainClick } from "@/ui/lib/navigation";
@@ -252,6 +253,13 @@
     );
   }
 
+  // The notice stays the same element from one removal to the next, so show it for each.
+  $effect(() => {
+    if (removed === null) return;
+    const notice = document.querySelector<HTMLElement>("#main-content [data-outcome]");
+    if (notice !== null) showToast(notice);
+  });
+
   // A note saves when its field loses focus.
   function onfocusout(event: FocusEvent) {
     const field = event.target;
@@ -391,8 +399,8 @@
   {/if}
 
   {#if removed}
-    <div role="presentation" {onsubmit}>
-      <Notice role="status">
+    <div role="presentation" class="contents" {onsubmit}>
+      <Notice outcome role="status">
         {m.collectionRemoved({ title: removed.title })}
         {#snippet actions()}
           <form method="post">

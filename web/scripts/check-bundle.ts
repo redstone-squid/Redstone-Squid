@@ -215,9 +215,12 @@ const budgets: EntryBudget[] = [
     ...interactiveBudget,
   },
   {
-    entries: ["src/ui/patterns/FlashNotice.svelte"],
-    label: "Flash notice",
-    ...interactiveBudget,
+    // Shows what a form did.
+    entries: ["src/ui/feedback/toast.ts"],
+    label: "Toast, on demand",
+    initialKiB: 2,
+    completeKiB: 2,
+    renderer: false,
   },
   {
     // The build page's gallery. PhotoSwipe loads when a visitor opens the lightbox.

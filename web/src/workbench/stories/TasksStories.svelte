@@ -9,7 +9,6 @@
   import type { SaveState } from "@/ui/feedback/save-state";
   import type { MediaItem, MediaStatus } from "@/ui/patterns/media";
   import MediaUploader from "@/ui/patterns/MediaUploader.svelte";
-  import FlashNotice from "@/ui/patterns/FlashNotice.svelte";
   import CopyField from "@/ui/patterns/CopyField.svelte";
   import OneTimeSecret from "@/ui/patterns/OneTimeSecret.svelte";
   import StepFlow from "@/ui/patterns/StepFlow.svelte";
@@ -325,13 +324,4 @@
     acknowledgeLabel={m.storyISavedTheSecret()}
     guardUnload={false}
   />
-</Story>
-
-<Story
-  name="FlashNotice"
-  source="patterns/FlashNotice"
-  description={m.storyFlashnoticeDescription()}
->
-  <FlashNotice message={m.storyProfileSaved()} />
-  <FlashNotice tone="info" message={m.storyDraftDiscarded()} />
 </Story>

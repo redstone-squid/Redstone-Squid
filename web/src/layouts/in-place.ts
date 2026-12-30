@@ -5,8 +5,6 @@
  */
 
 import { IN_PLACE_HEADER, LANDING_HEADER } from "@/navigation/in-place";
-import { announce } from "@/ui/feedback/announcer";
-import { showToast } from "@/ui/feedback/toast";
 import { isThisPage } from "@/ui/lib/navigation";
 import { replacePage } from "@/ui/lib/page-swap";
 import { markAnswered } from "@/ui/lib/unsaved";
@@ -57,7 +55,6 @@ export async function refresh(url: URL, from: Element | null): Promise<HTMLEleme
       const page = await readPage(response);
       history.replaceState(history.state, "", landed);
       const focused = replacePage(page, from);
-      reportSuccess();
       return focused;
     }
   } catch (error) {
@@ -65,16 +62,6 @@ export async function refresh(url: URL, from: Element | null): Promise<HTMLEleme
   }
   location.assign(url);
   return null;
-}
-
-/** Make a form's success known even when the notice is above what the visitor is looking at. */
-function reportSuccess(): void {
-  const notice = document.querySelector("main [data-notice=success]");
-  if (notice === null) return;
-  // A hydrated `FlashNotice` announces itself.
-  if (notice.closest("astro-island") === null) announce(notice.textContent.trim());
-  const { top, bottom } = notice.getBoundingClientRect();
-  if (bottom <= 0 || top >= innerHeight) showToast(notice);
 }
 
 let posting = false;

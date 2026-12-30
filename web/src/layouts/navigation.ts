@@ -157,6 +157,17 @@ function forgetOutcome(): void {
 /** A swap can introduce a listing or replace its controls, while leaving other regions intact. */
 function prepareContent(): void {
   forgetOutcome();
+  const outcome = document.querySelector<HTMLElement>('#main-content [data-outcome=""]');
+  if (outcome !== null)
+    void import("@/ui/feedback/toast").then(
+      ({ showToast }) => {
+        showToast(outcome);
+      },
+      () => {
+        // Left in the page, it is at least seen.
+        delete outcome.dataset.outcome;
+      },
+    );
   const position = document.querySelector<HTMLElement>("[data-list-position]");
   if (!followingLists && (position !== null || document.querySelector("[data-list]") !== null)) {
     followingLists = true;

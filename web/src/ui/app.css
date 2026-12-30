@@ -370,6 +370,24 @@
   }
 }
 
+/*
+ * What a form just did shows as a toast (`feedback/toast`). Hiding its notice from the first
+ * paint keeps the page from jumping; without JavaScript the notice stays in the page.
+ */
+@media (scripting: enabled) {
+  #main-content [data-outcome]:not(:popover-open) {
+    display: none;
+  }
+}
+[data-outcome]:popover-open {
+  position: fixed;
+  inset: auto 0 1rem;
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  margin-inline: auto;
+  box-shadow: var(--shadow-overlay);
+}
+
 @layer base {
   /* Preflight gives images and other media a display even when their popover is closed. */
   [popover]:not(:popover-open) {

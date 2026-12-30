@@ -26,7 +26,7 @@ test("a favourite reaches the favourites page and comes back after undo", async 
   await expect(page).toPassAxe();
 
   await main.getByRole("button", { name: /Thunderbolt/ }).click();
-  await expect(main.getByRole("status")).toContainText("Thunderbolt");
+  await expect(page.getByRole("status").filter({ hasText: "Thunderbolt" })).toHaveCount(1);
   await expect(main.getByText(m.favouritesEmpty("en"))).toBeVisible();
 
   await main.getByRole("button", { name: m.commonUndo("en") }).click();

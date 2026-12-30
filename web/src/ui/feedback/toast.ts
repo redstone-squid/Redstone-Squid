@@ -1,24 +1,29 @@
-import { floatingPanelClass } from "@/ui/overlays/styles";
+import { announce } from "./announcer";
 
-const DURATION = 6000;
-let toast: HTMLElement | undefined;
+const READ = 6000;
+/** Longer when there is something to press, such as Undo. */
+const ACT = 20_000;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 /**
- * Show a copy of `notice` at the foot of the window for a few seconds, for an outcome whose
- * own notice is scrolled out of view. Only sighted visitors need the copy, so it is hidden from
- * screen readers.
+ * Float an outcome `Notice` at the foot of the window for a while and read it out. It keeps its
+ * place in the document, so its buttons stay in tab order, and stays while hovered or focused.
  */
-export function showToast(notice: Element): void {
-  toast?.remove();
-  const panel = document.createElement("div");
-  panel.popover = "manual";
-  panel.ariaHidden = "true";
-  panel.className = `${floatingPanelClass} inset-x-0 top-auto bottom-4 mx-auto w-fit p-0`;
-  const copy = notice.cloneNode(true) as Element;
-  copy.removeAttribute("role");
-  panel.append(copy);
-  document.body.append(panel);
-  panel.showPopover();
-  toast = panel;
-  setTimeout(() => panel.remove(), DURATION);
+export function showToast(notice: HTMLElement): void {
+  // The announcement replaces its live region, which would stay silent or speak twice.
+  announce(notice.textContent.trim());
+  notice.removeAttribute("role");
+  notice.dataset.outcome = "shown";
+  notice.popover = "manual";
+  if (!notice.matches(":popover-open")) notice.showPopover();
+
+  const duration = notice.querySelector("a[href], button") === null ? READ : ACT;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (notice.matches(":hover, :focus-within")) wait();
+      else notice.hidePopover();
+    }, duration);
+  };
+  wait();
 }

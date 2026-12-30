@@ -22,4 +22,5 @@
   } satisfies Record<NonNullable<Props["done"]>, () => string>;
 </script>
 
-{#if done !== undefined}<Notice tone="success" role="status">{messages[done]()}</Notice>{/if}
+{#if done !== undefined}<Notice outcome tone="success" role="status">{messages[done]()}</Notice
+  >{/if}

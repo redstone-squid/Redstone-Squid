@@ -70,7 +70,7 @@
 
 <Section id="versions" title={m.buildVersions()}>
   <Layout pattern="stack" gap="md">
-    {#if form?.notice}<Notice tone="success" role="status">{form.notice}</Notice>{/if}
+    {#if form?.notice}<Notice outcome tone="success" role="status">{form.notice}</Notice>{/if}
     {#if form?.failure}<Notice tone="danger" role="alert">{form.failure}</Notice>{/if}
     {#each buildVersionLines(build) as line (line)}<Text>{line}</Text>{/each}
     {#if limits.length > 0 || pending.length > 0}

@@ -60,7 +60,7 @@
     {/snippet}
   </PageHeader>
   {#if undo}
-    <Notice role="status">
+    <Notice outcome role="status">
       {m.favouritesRemoved({ title: buildName(undo) })}
       {#snippet actions()}
         <form method="post">

@@ -13,12 +13,16 @@
    * `role` decides how it is announced: `status` for outcomes (saved, sent), `alert` for
    * failures that need attention now, and none for content present when the page loads.
    * Keep one live notice per region. `banner` spans the top of a page.
+   *
+   * `outcome` marks what a form just did, such as "Profile saved". Site pages show it as a
+   * toast; without JavaScript it stays where it is.
    */
   type Props = {
     tone?: "info" | "success" | "warning" | "danger";
     title?: string;
     role?: "status" | "alert";
     variant?: "inline" | "banner";
+    outcome?: boolean;
     actions?: Snippet;
     class?: string;
     children?: Snippet;
@@ -28,6 +32,7 @@
     title,
     role,
     variant = "inline",
+    outcome = false,
     actions,
     class: className,
     children,
@@ -57,6 +62,7 @@
     className,
   )}
   data-notice={tone}
+  data-outcome={outcome ? "" : undefined}
   {role}
 >
   <style.icon class={cn("mt-0.5 size-4.5 shrink-0", style.iconClass)} aria-hidden="true" />
