@@ -69,7 +69,7 @@
     // reviewer has moved on, put it back so Tab continues from this row.
     await tick();
     if (document.activeElement !== document.body) return;
-    const next = listItem?.querySelector<HTMLElement>("[data-outcome]") ?? submitter;
+    const next = listItem?.querySelector<HTMLElement>("[data-decided]") ?? submitter;
     if (next) focusTarget(next);
   }
 </script>
@@ -110,7 +110,7 @@
         {/if}
       {/snippet}
       {#if row.done}
-        <div role="status" data-outcome>
+        <div role="status" data-decided>
           <Layout pattern="cluster" gap="xs">
             <Check class="size-4 text-success" aria-hidden="true" />
             <Text as="span" size="sm" tone="success">{row.done}</Text>
