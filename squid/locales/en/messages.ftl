@@ -4748,6 +4748,8 @@ record-impact-unavailable = This build is no longer pending.
 
 record-impact-unchanged = This edit doesn't change any record.
 
+record-impact-vote-unavailable = This review is closed or unavailable.
+
 record-more-holders = { $remaining } more holders
 
 record-result-back = Back

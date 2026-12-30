@@ -116,14 +116,8 @@ class VoteSessionRenderer[BotT: squid.bot.app.RedstoneSquid](PostRenderer):
 
     async def _impact(self, snapshot: VoteSessionSnapshot, build: Build) -> RecordPreview | None:
         """The records approving an open review would change, or None if that cannot be compared."""
-        match snapshot.target:
-            case BuildEditVoteTarget(revision=revision, patch=patch) if patch:
-                proposal = BuildProposal(build.id, revision, dict(patch))
-            case BuildVoteTarget(reviewed_revision=revision) if revision in {None, build.revision}:
-                proposal = BuildProposal(build.id, build.revision, {})
-            case _:
-                return None
-        if not snapshot.is_open:
+        proposal = BuildProposal.from_vote(snapshot, build.revision)
+        if proposal is None:
             return None
         previews = self.bot.current_application().record_previews
         try:

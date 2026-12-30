@@ -2974,6 +2974,7 @@ record-impact-none = 不会获得任何纪录。
 
 record-impact-refreshing = 正在更新对比结果…
 record-impact-unavailable = 此作品已不在待审核列表中。
+record-impact-vote-unavailable = 此审核已结束或无法查看。
 record-impact-unchanged = 此编辑不会改变任何纪录。
 record-more-holders = 另有 { $remaining } 个作品共同保持此纪录
 record-span-between = { $start } 至 { $end }

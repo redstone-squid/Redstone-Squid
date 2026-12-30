@@ -36,7 +36,7 @@ from squid.bot.submission.ui.attachment_review import (
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.submission.ui.controls import edit_build, reopen_revision
 from squid.bot.submission.ui.drafts.panel import DraftEditorScreen
-from squid.bot.submission.ui.impact import review_impact
+from squid.bot.submission.ui.impact import review_impact, vote_impact
 from squid.bot.submission.ui.inference import reopen_inference
 from squid.bot.submission.ui.lineage import LineageScreen
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
@@ -501,6 +501,7 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         HistoryScreen.open,
         BuildRecordsScreen.open,
         review_impact,
+        vote_impact,
         start_split,
         start_variation,
         LineageScreen.open,

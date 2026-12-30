@@ -91,8 +91,7 @@ def vote_controls(
         see_voters and ui.action(SEE_VOTERS, PollVotersScreen.open.bind(poll_id=snapshot.id)),
         snapshot.is_open
         and isinstance(target, BuildVoteTarget | BuildEditVoteTarget)
-        and submission_id is not None
-        and RecordImpact.review_action(target.build_id, submission=submission_id, vote=snapshot.id),
+        and RecordImpact.vote_action(snapshot.id),
         # Everyone sees the card, so Discuss tells anyone but staff where they can write instead.
         snapshot.is_open
         and submission_id is not None

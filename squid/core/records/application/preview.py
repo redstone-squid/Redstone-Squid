@@ -22,6 +22,7 @@ from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.records.domain.models import RecordRelease
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
+from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteSessionSnapshot
 
 if TYPE_CHECKING:
     from squid.core.auth.application.viewer import ViewerQueries
@@ -352,6 +353,19 @@ class BuildProposal:
     build_id: int
     revision: int
     changes: dict[str, JSONValue]
+
+    @classmethod
+    def from_vote(cls, session: VoteSessionSnapshot, build_revision: int) -> Self | None:
+        """What an open review asks voters to approve, or None once it closed or the build moved past it."""
+        if not session.is_open:
+            return None
+        match session.target:
+            case BuildEditVoteTarget(build_id=build_id, revision=revision, patch=patch) if patch:
+                return cls(build_id, revision, dict(patch))
+            case BuildVoteTarget(build_id=build_id, reviewed_revision=revision) if revision in {None, build_revision}:
+                return cls(build_id, build_revision, {})
+            case _:
+                return None
 
 
 type PreviewSubject = StoredDraft | SubmissionDetail | BuildProposal
