@@ -45,13 +45,13 @@ async def run() -> None:
         assert screen.workspace.prefill({"server_ip": "example.org"}) is None
         async with opened(screen, samples, "open editor") as ui:
             with timed(samples, "open name and credits"):
-                await ui.press("edit-about")
+                await ui.press("Name and credits")
             assert screen.workspace.changes()
             with timed(samples, "review edits"):
-                await ui.press("review")
+                await ui.press("Review changes")
             with timed(samples, "back to editor"):
-                await ui.press("unconfirm")
-            assert ui.is_visible("review")
+                await ui.press("Back")
+            assert ui.is_visible("Review changes")
 
         for size in (1, 8, 15):
             browser = catalogue(initial_id=None)
@@ -61,22 +61,22 @@ async def run() -> None:
                 )
                 for index in range(size)
             )
-            listing = browser._client.current_application().build_queries.list_catalogue_rows
+            listing = browser.client.current_application().build_queries.list_catalogue_rows
             assert isinstance(listing, AsyncMock)
             listing.return_value = Page(items=items, total=size, next=None, prev=None)
             async with opened(browser, samples, f"open catalogue ({size})") as ui:
                 with timed(samples, f"select build ({size})"):
-                    await ui.select("builds.open", ["7"])
+                    await ui.select(["#7 ?x? Door*"])
                 with timed(samples, f"back to catalogue ({size})"):
-                    await ui.press("builds.back")
-                assert ui.is_visible("builds.open")
+                    await ui.press("Back")
+                assert ui.has_text("Build catalogue")
 
         reports, _service = inbox(
             *(_group(kind, _report(kind)) for kind in (ReportKind.INVALID, ReportKind.INCORRECT_DATA))
         )
         async with opened(reports, samples, "open report inbox") as ui:
             with timed(samples, "next report"):
-                await ui.press("next")
+                await ui.press("Next")
             assert ui.has_text("Incorrect data")
 
     print("interaction,median_ms")

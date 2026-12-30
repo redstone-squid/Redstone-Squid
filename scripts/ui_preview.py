@@ -102,12 +102,15 @@ class PreviewSession:
             if not action or action not in ui.root.snapshot().handler_keys or action == "search-patterns":
                 msg = f"{action or 'Form'} is unavailable on this screen."
                 raise ValueError(msg)
-            control = ui.control(action)
+            control = next((control for control in ui.controls() if control.key == action), None)
+            if control is None:
+                msg = f"{action} is not on this screen."
+                raise ValueError(msg)
             if control.payload.get("disabled"):
                 msg = f"{action} is disabled."
                 raise ValueError(msg)
             if "values" in data:
-                interaction = await ui.select(control, data["values"])
+                interaction = await ui.select([control.options[value] for value in data["values"]], menu=control)
             else:
                 interaction = await ui.press(control)
         self.capture(interaction, ui)
@@ -142,11 +145,7 @@ class PreviewSession:
             except (KeyError, TypeError, ValueError) as error:
                 return {"matchCount": 0, "matches": [], "problem": str(error)}
             ids = {getattr(match.node, "custom_id", None) for match in matches}
-            matched = []
-            for key in ui.root.snapshot().handler_keys:
-                with suppress(KeyError):
-                    if ui.control(key).custom_id in ids:
-                        matched.append(key)
+            matched = [control.key for control in ui.controls() if control.key and control.custom_id in ids]
             return {"matchCount": len(matches), "matches": matched}
         return {"explanation": str(ui.explain(data["explain"] or None))}
 
