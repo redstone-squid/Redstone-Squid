@@ -158,7 +158,7 @@ class CategoryIdentity:
 
         `slugs` gives tag IDs their current slugs. The restriction `trapdoor_id` becomes the
         door type. Legacy extender types, unknown lengths, sizes such as `variable` and value
-        thresholds have no listing filter. Neither has "no pattern", which only builds kept out
+        limits have no listing filter. Neither has "no pattern", which only builds kept out
         of records lack.
         """
         shape = self.shape
@@ -195,15 +195,15 @@ class CategoryIdentity:
     def is_broader_than(self, other: Self) -> bool:
         """Whether this category has every build of `other` because it asks for strictly less.
 
-        It has the same shape and a subset of `other`'s restrictions, each threshold equal or looser.
+        It has the same shape and a subset of `other`'s restrictions, each limit equal or looser.
         """
         if self == other or self.without_restrictions() != other.without_restrictions():
             return False
         if not set(self.restriction_ids) <= set(other.restriction_ids):
             return False
-        thresholds = {tag_id: (operator, value) for tag_id, operator, value in other.restriction_values}
+        limits = {tag_id: (operator, value) for tag_id, operator, value in other.restriction_values}
         for tag_id, operator, value in self.restriction_values:
-            if (theirs := thresholds.get(tag_id)) is None or theirs[0] != operator:
+            if (theirs := limits.get(tag_id)) is None or theirs[0] != operator:
                 return False
             if operator == "at_most" and Decimal(value) < Decimal(theirs[1]):
                 return False

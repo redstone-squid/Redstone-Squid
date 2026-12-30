@@ -159,7 +159,7 @@ def test_fixed_publication_preserves_the_existing_rank_for_every_door_criterion(
         assert DoorPointResult.evaluate(point, None, candidates, snapshot.captured_at).evaluation.ranking == expected
 
 
-def test_discovery_and_lookup_preserve_stored_text_thresholds() -> None:
+def test_discovery_and_lookup_preserve_stored_text_limits() -> None:
     source = family()
     text = "long restriction value " * 8
     tag = CandidateTag(

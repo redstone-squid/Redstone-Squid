@@ -36,16 +36,14 @@ _INVALID_VALUE = "invalid_value"
 
 type LookupDimension = Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
 type LookupTagId = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
-type LookupThreshold = tuple[
-    LookupTagId, Literal["exact", "at_most", "at_least"], Annotated[str, Field(max_length=128)]
-]
+type LookupLimit = tuple[LookupTagId, Literal["exact", "at_most", "at_least"], Annotated[str, Field(max_length=128)]]
 
 
 class DoorRecordCategory(BaseModel):
     """A record category; no version means all approved versions.
 
     Pattern IDs match the complete pattern set; restriction IDs select a subset.
-    Parameterized restrictions also require (tag ID, operator, value) thresholds.
+    Parameterized restrictions also require (tag ID, operator, value) limits.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -54,14 +52,14 @@ class DoorRecordCategory(BaseModel):
     orientation: StoredDoorOrientation = "Door"
     pattern_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
-    restriction_values: Annotated[tuple[LookupThreshold, ...], Field(max_length=64)] = ()
+    restriction_values: Annotated[tuple[LookupLimit, ...], Field(max_length=64)] = ()
     version_id: Annotated[int, Field(strict=True, ge=1, le=2**15 - 1)] | None = None
 
     @model_validator(mode="after")
-    def validate_thresholds(self) -> Self:
+    def validate_limits(self) -> Self:
         ids = [tag_id for tag_id, _, _ in self.restriction_values]
         if len(ids) != len(set(ids)) or not set(ids) <= self.restriction_ids:
-            msg = "Threshold IDs must be unique and included in restriction_ids."
+            msg = "Limit IDs must be unique and included in restriction_ids."
             raise ValueError(msg)
         return self
 

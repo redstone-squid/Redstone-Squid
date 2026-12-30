@@ -13,7 +13,7 @@ from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
 from squid.core.records.application.doors.spans import ComputedMultiSizeRecord, SpanAnalysis, analyze_spans
 from squid.core.records.application.restrictions import (
-    observed_thresholds,
+    observed_limits,
     restriction_choice_groups,
     restriction_combinations,
     restriction_values,
@@ -48,7 +48,7 @@ def compute_door_regions(
         sources = tuple(s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
         if not queries and not any(s.formulas is not None for s in sources):
             continue
-        thresholds = observed_thresholds(sources)
+        limits = observed_limits(sources)
         groups: dict[tuple[str, frozenset[int]], list[CandidateBuild]] = defaultdict(list)
         for source in sources:
             if source.door is None:
@@ -60,7 +60,7 @@ def compute_door_regions(
             groups[orientation, pattern_ids].append(source)
             if source.formulas is None:
                 continue
-            choices = restriction_choice_groups(source, thresholds)
+            choices = restriction_choice_groups(source, limits)
             for restrictions in restriction_combinations(choices, max_size=category_limit):
                 query = DoorRecordQuery.model_validate(
                     {

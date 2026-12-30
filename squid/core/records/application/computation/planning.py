@@ -7,14 +7,14 @@ from dataclasses import dataclass, field, replace
 from squid.core.builds.domain.models import BuildKind
 from squid.core.errors import DataIntegrityError
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag, serialize_category_value
-from squid.core.records.application.computation.affected import ScopeCategories, Threshold
+from squid.core.records.application.computation.affected import Limit, ScopeCategories
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.computation.results import CategoryCandidates, CategoryTable
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import family_at_category
 from squid.core.records.application.restrictions import (
     matching_restrictions,
-    observed_thresholds,
+    observed_limits,
     restriction_choice_groups,
     restriction_combinations,
     restriction_values,
@@ -206,7 +206,7 @@ class RecordPlanner:
             category = self.requested_category(identity, pool.candidates, competing_only=True)
             if category is not None:
                 categories.add(category)
-        thresholds: dict[int, frozenset[Threshold]] = {}
+        limits: dict[int, frozenset[Limit]] = {}
         for source in contributors:
             values = frozenset(
                 (tag.id, serialize_category_value(tag.assigned_value))
@@ -215,11 +215,11 @@ class RecordPlanner:
             )
             if values:
                 build_id = source.candidate.build_id
-                thresholds[build_id] = thresholds.get(build_id, frozenset()) | values
+                limits[build_id] = limits.get(build_id, frozenset()) | values
         return ScopeCategories(
             version_id=version_id,
             categories=categories,
-            thresholds=thresholds,
+            limits=limits,
             fixed_categories=pool.bases,
             requested_bases=pool.requested_bases,
         )
@@ -228,7 +228,7 @@ class RecordPlanner:
         """Find the categories `scope_categories` would give one build, without planning the rest of the scope.
 
         Each category comes out with the same members as there. A category's
-        thresholds can come from builds outside it, so those are still gathered
+        limits can come from builds outside it, so those are still gathered
         from the whole scope.
         """
         target = next((c for c in pool.candidates if c.candidate.build_id == build_id), None)
@@ -241,20 +241,18 @@ class RecordPlanner:
             targets = [p for i in concrete if (p := family_at_category(target, i, competing_only=True)) is not None]
         valued = {tag.id for t in targets for tag in t.restrictions if tag.assigned_value is not None}
         observed = [c for c in pool.candidates if c.formulas is None]
-        # Families contribute thresholds only when they project onto some size.
+        # Families contribute limits only when they project onto some size.
         observed.extend(
             c
             for c in pool.families
             if any(tag.id in valued for tag in c.restrictions)
             and any(family_at_category(c, i, competing_only=True) for i in concrete)
         )
-        thresholds = observed_thresholds(observed)
+        limits = observed_limits(observed)
         eager = {
             category_identity(t, pool.edition, selected)
             for t in targets
-            for selected in restriction_combinations(
-                restriction_choice_groups(t, thresholds), max_size=self.category_limit
-            )
+            for selected in restriction_combinations(restriction_choice_groups(t, limits), max_size=self.category_limit)
         }
         bases = {i.without_restrictions() for i in eager}
         requested = {i for i in pool.requested if i.without_restrictions() in bases}
@@ -277,9 +275,9 @@ class RecordPlanner:
         categories are added separately so the limit does not hide those results.
         """
         grouped: dict[CategoryIdentity, list[tuple[CandidateBuild, tuple[CandidateTag, ...]]]] = defaultdict(list)
-        thresholds = observed_thresholds(candidates)
+        limits = observed_limits(candidates)
         for source in candidates:
-            choices = restriction_choice_groups(source, thresholds)
+            choices = restriction_choice_groups(source, limits)
             for selected in restriction_combinations(choices, max_size=self.category_limit):
                 identity = category_identity(source, edition, selected)
                 grouped[identity].append((source, selected))

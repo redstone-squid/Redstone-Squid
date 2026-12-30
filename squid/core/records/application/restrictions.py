@@ -1,4 +1,4 @@
-"""Restriction subsets and value thresholds shared by point and regional record queries."""
+"""Restriction subsets and value limits shared by point and regional record queries."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -10,7 +10,7 @@ from squid.core.records.application.candidates import CandidateBuild, CandidateT
 from squid.core.tags.official import OFFICIAL_TAGS
 
 
-def observed_thresholds(
+def observed_limits(
     candidates: Sequence[CandidateBuild],
 ) -> dict[int, tuple[Decimal | str | bool, ...]]:
     values: dict[int, set[Decimal | str | bool]] = defaultdict(set)
@@ -26,7 +26,7 @@ def observed_thresholds(
 
 def restriction_choice_groups(
     source: CandidateBuild,
-    thresholds: dict[int, tuple[Decimal | str | bool, ...]],
+    limits: dict[int, tuple[Decimal | str | bool, ...]],
 ) -> tuple[tuple[CandidateTag, ...], ...]:
     groups: list[tuple[CandidateTag, ...]] = []
     for tag in sorted(source.restrictions, key=lambda item: item.id):
@@ -36,9 +36,7 @@ def restriction_choice_groups(
         if tag.record_operator is None:
             continue
         eligible = tuple(
-            replace(tag, category_value=threshold)
-            for threshold in thresholds.get(tag.id, ())
-            if _satisfies(tag, threshold)
+            replace(tag, category_value=limit) for limit in limits.get(tag.id, ()) if _satisfies(tag, limit)
         )
         if eligible:
             groups.append(eligible)
@@ -50,7 +48,7 @@ def restriction_combinations(
     *,
     max_size: int,
 ) -> Iterable[tuple[CandidateTag, ...]]:
-    """Choose at most one threshold per restriction, up to `max_size` restrictions besides trapdoor.
+    """Choose at most one limit per restriction, up to `max_size` restrictions besides trapdoor.
 
     A door compared by its tile yields only combinations that say it is tileable.
     """
@@ -72,18 +70,18 @@ def restriction_combinations(
             yield from product(*selected_groups)
 
 
-def _satisfies(tag: CandidateTag, threshold: Decimal | str | bool) -> bool:
+def _satisfies(tag: CandidateTag, limit: Decimal | str | bool) -> bool:
     assigned = tag.assigned_value
     if assigned is None:
         return False
     if tag.record_operator == "exact":
-        return assigned == threshold
-    if not isinstance(assigned, Decimal) or not isinstance(threshold, Decimal):
+        return assigned == limit
+    if not isinstance(assigned, Decimal) or not isinstance(limit, Decimal):
         return False
     if tag.record_operator == "at_most":
-        return assigned <= threshold
+        return assigned <= limit
     if tag.record_operator == "at_least":
-        return assigned >= threshold
+        return assigned >= limit
     return False
 
 
@@ -102,14 +100,14 @@ def restriction_values(restrictions: Sequence[CandidateTag]) -> tuple[tuple[int,
 
 
 def _coerce_category_value(tag: CandidateTag, value: str) -> Decimal | str | bool | None:
-    # An incompatible threshold type cannot match this tag. In particular,
+    # An incompatible limit type cannot match this tag. In particular,
     # nonfinite decimals must never reach ordered comparisons.
     if tag.value_type == "numeric":
         try:
             number = Decimal(value)
         except InvalidOperation:
             return None
-        # Bound rendered thresholds as well as input length: a short exponent
+        # Bound rendered limits as well as input length: a short exponent
         # such as 1e999999 must not produce an enormous category title.
         return number if number.is_finite() and -128 <= number.adjusted() <= 128 else None
     if tag.value_type == "boolean":
@@ -122,7 +120,7 @@ def matching_restrictions(
     ids: Iterable[int],
     values: Mapping[int, tuple[str, str]],
 ) -> tuple[CandidateTag, ...] | None:
-    """Select the requested restrictions at their category thresholds, if the build qualifies."""
+    """Select the requested restrictions at their category limits, if the build qualifies."""
     selected: list[CandidateTag] = []
     for tag_id in ids:
         tag = tags.get(tag_id)
@@ -135,10 +133,10 @@ def matching_restrictions(
             selected.append(tag)
             continue
         operator, raw_value = requested
-        threshold = _coerce_category_value(tag, raw_value)
-        if threshold is None or tag.record_operator != operator or not _satisfies(tag, threshold):
+        limit = _coerce_category_value(tag, raw_value)
+        if limit is None or tag.record_operator != operator or not _satisfies(tag, limit):
             return None
-        selected.append(replace(tag, category_value=threshold))
+        selected.append(replace(tag, category_value=limit))
     if any(tag.per_tile for tag in tags.values()) and not any(tag.per_tile for tag in selected):
         return None
     return tuple(selected)

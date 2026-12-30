@@ -431,7 +431,7 @@ def _record(
 ) -> OpeningRecord:
     identity = standing.identity
     category = identity.search(slugs, trapdoor_id=trapdoor_id)
-    assert category is not None, "Every category here is a sized door with patterns and no thresholds."
+    assert category is not None, "Every category here is a sized door with patterns and no limits."
     record = saved.get(identity)
     return OpeningRecord(
         category=category,

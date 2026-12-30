@@ -55,7 +55,7 @@ class RecordSnapshot:
     java_pin: int | None = None
 
     def for_edition(self, edition: Edition) -> RecordSnapshot:
-        """Partition inputs before deriving thresholds, projecting families or finding retirements."""
+        """Partition inputs before deriving limits, projecting families or finding retirements."""
 
         def belongs(category: CategoryIdentity) -> bool:
             return category.edition == edition

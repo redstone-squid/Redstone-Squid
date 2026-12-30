@@ -110,12 +110,12 @@ keys a batch of changed builds can affect:
   once. A deleted build stays indexed until the worker processes the deletion.
 - **New memberships.** Categories the build is in now, including requested
   categories.
-- **Thresholds and sizes.** Thresholds come from values that builds actually
+- **Limits and sizes.** Limits come from values that builds actually
   have, and families project onto the sizes that fixed doors make concrete.
-  When the set of observed thresholds or concrete sizes changes, every
-  category at that threshold or size is affected, at any size and with any
-  other restrictions. "Before" is the unchanged builds plus every threshold
-  and size in a live key. *b*'s own old memberships are not enough: a threshold
+  When the set of observed limits or concrete sizes changes, every
+  category at that limit or size is affected, at any size and with any
+  other restrictions. "Before" is the unchanged builds plus every limit
+  and size in a live key. *b*'s own old memberships are not enough: a limit
   that only *b* had can live on in a category at another size that *b* was
   never in.
 
@@ -166,7 +166,7 @@ its timeline rows go, and the record keeps its ID, follows and archive, so a
 later competitor revives it. `record_computation_runs` logs published batches.
 
 A **headline record** is one a build holds, in some scope, without holding a broader
-record: same shape and criterion, a subset of the restrictions, thresholds no stricter.
+record: same shape and criterion, a subset of the restrictions, limits no stricter.
 Every other record the build holds follows from its headline records, so screens show
 these and never count records. Whether a record is a headline depends on other categories'
 results, so each publication rechecks every build that held or holds a changed result,

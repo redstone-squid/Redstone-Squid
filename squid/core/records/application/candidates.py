@@ -21,7 +21,7 @@ from squid.core.versions.domain import Edition
 
 @dataclass(frozen=True, slots=True)
 class CandidateTag:
-    """A tag value and the category threshold a candidate can satisfy.
+    """A tag value and the category limit a candidate can satisfy.
 
     `assigned_value` is the build's actual value. `category_value` overrides it
     for category titles: a build three blocks wide can enter an at-most-four-wide
@@ -48,7 +48,7 @@ class CandidateTag:
 
     @property
     def category_name(self) -> str:
-        """Render the category threshold represented by this tag."""
+        """Render the category limit represented by this tag."""
         value = self.category_value if self.category_value is not None else self.assigned_value
         if value is None:
             return self.name
@@ -61,7 +61,7 @@ class CandidateTag:
         return self.render_template.format(name=self.name, value=rendered_value, unit=unit).strip()
 
     def title_tag(self) -> TitleTag:
-        """This tag as a category title term, worded by its category threshold."""
+        """This tag as a category title term, worded by its category limit."""
         return TitleTag(
             self.category_name,
             self.id,
@@ -188,7 +188,7 @@ class CandidateBuild:
 
 def serialize_category_value(value: Decimal | str | bool | None) -> str:
     if isinstance(value, Decimal):
-        # normalize() rounds to the active decimal context and can merge distinct thresholds.
+        # normalize() rounds to the active decimal context and can merge distinct limits.
         if not value:
             return "0"
         text = format(value, "f")

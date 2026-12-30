@@ -4,7 +4,7 @@ Publishing only affected categories must match recomputing everything. The test 
 members of each live category, as the repository stores them. Random build
 edits are applied one at a time through the affected-set path, and after each
 the publication must equal a full recompute from nothing. Release groups mix
-thresholds, restrictions, sizes, versions and families, the cases where a
+limits, restrictions, sizes, versions and families, the cases where a
 change reaches categories without the changed build.
 """
 
