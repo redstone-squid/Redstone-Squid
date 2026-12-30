@@ -1,16 +1,24 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { setTimeZoneSource } from "@/locales/format";
 import { setLocaleSource, type Locale } from "@/locales/locale";
 
-// Each request renders in its own async context, so concurrent requests keep their locales.
-const requestLocale = new AsyncLocalStorage<Locale>();
-setLocaleSource(() => {
-  const locale = requestLocale.getStore();
-  if (locale === undefined)
-    throw new Error("No request locale. Render inside middleware or pass a locale explicitly.");
-  return locale;
-});
+type RequestLocale = {
+  locale: Locale;
+  /** The reader's IANA time zone, or null when neither the account nor the browser names one. */
+  timeZone: string | null;
+};
 
-/** Run `render` with `locale` as the result of `getLocale()` for everything it renders. */
-export function withRequestLocale<T>(locale: Locale, render: () => T): T {
-  return requestLocale.run(locale, render);
+// Each request renders in its own async context, so concurrent requests keep their locales.
+const current = new AsyncLocalStorage<RequestLocale>();
+setLocaleSource(() => {
+  const request = current.getStore();
+  if (request === undefined)
+    throw new Error("No request locale. Render inside middleware or pass a locale explicitly.");
+  return request.locale;
+});
+setTimeZoneSource(() => current.getStore()?.timeZone ?? null);
+
+/** Run `render` with `request` behind `getLocale()` and the times that messages format. */
+export function withRequestLocale<T>(request: RequestLocale, render: () => T): T {
+  return current.run(request, render);
 }

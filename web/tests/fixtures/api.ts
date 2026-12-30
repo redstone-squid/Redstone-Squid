@@ -826,7 +826,12 @@ function session(request: Request): SessionSnapshot {
     user:
       display === null
         ? null
-        : { id: "00000000-0000-4000-8000-000000000007", name: display, avatar_url: null },
+        : {
+            id: "00000000-0000-4000-8000-000000000007",
+            name: display,
+            avatar_url: null,
+            time_zone: timeZones.get(cookie(request, "__Host-squid_session") ?? "") ?? null,
+          },
     permissions:
       name === "moderator"
         ? [
@@ -1387,17 +1392,14 @@ async function routeRequest(request: Request): Promise<Response> {
     }
     return problem(request, 422, "VALIDATION_ERROR");
   }
-  if (url.pathname === "/v1/settings/time-zone") {
+  if (url.pathname === "/v1/settings/time-zone" && request.method === "POST") {
     const user = cookie(request, "__Host-squid_session");
-    if (request.method === "POST") {
-      if (user === undefined || session(request).user === null)
-        return problem(request, 401, "AUTHENTICATION_REQUIRED");
-      if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
-      const { time_zone } = (await request.json()) as { time_zone: string | null };
-      timeZones.set(user, time_zone);
-      return json({ time_zone }, 201);
-    }
-    return json({ time_zone: (user === undefined ? undefined : timeZones.get(user)) ?? null });
+    if (user === undefined || session(request).user === null)
+      return problem(request, 401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request)) return problem(request, 403, "FORBIDDEN");
+    const { time_zone } = (await request.json()) as { time_zone: string | null };
+    timeZones.set(user, time_zone);
+    return json({ time_zone }, 201);
   }
   if (url.pathname === "/v1/title-baseline") {
     const user = cookie(request, "__Host-squid_session");

@@ -3,6 +3,7 @@ import { signInRoute } from "@/navigation/site";
 import { SpanKind, TraceFlags, trace } from "@opentelemetry/api";
 import type { APIContext } from "astro";
 import { defineMiddleware, sequence } from "astro:middleware";
+import { parseTimeZone } from "@/locales/format";
 import { DEFAULT_LOCALE, localeFromPath, localizePath, unprefixedPath } from "@/locales/locale";
 import { createApiClient, forwardedFor } from "@/server/api";
 import { ApiError } from "@/api-client/api-error";
@@ -104,11 +105,15 @@ const catalogueRequest = defineMiddleware(async (context, next) => {
       context.locals.session?.user
     )
       restoreApiCsrfToken(context);
+    const timeZone = parseTimeZone(
+      context.locals.session?.user?.time_zone ?? readPreference(context, "time_zone"),
+    );
+    context.locals.timeZone = timeZone;
     let response: Response;
     try {
       const cookie = context.locals.session?.user ? apiSessionCookie(context) : undefined;
       if (cookie !== undefined) context.locals.api.setConfig({ headers: { Cookie: cookie } });
-      response = await withRequestLocale(locale, () =>
+      response = await withRequestLocale({ locale, timeZone }, () =>
         prefixed === undefined ? next() : next(route + search),
       );
     } catch (error) {

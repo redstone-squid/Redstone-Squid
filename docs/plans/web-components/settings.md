@@ -35,7 +35,7 @@ reorganizing what already exists.
 | Group   | Page             | Route                     | Holds                                                                                                                 |
 | ------- | ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Profile | Profile          | `/settings/profile`       | Display name, pronouns, bio, links, avatar, "Hide my profile", a link to the public page, and credit claims.          |
-| Site    | Preferences      | `/settings/preferences`   | Title convention; language, theme, and contrast "On this device". Later, the default record scope.                    |
+| Site    | Preferences      | `/settings/preferences`   | Title convention and time zone; language, theme, and contrast "On this device". Later, the default record scope.                    |
 |         | Notifications    | `/settings/notifications` | Delivery channels (inbox and Discord DMs, later email and push), and what the user follows.                           |
 | Access  | Connections      | `/settings/connections`   | Discord, Java, and Bedrock identities, including visibility, linking, unlinking, and merges. Discord indexing.        |
 |         | Sign-ins         | `/settings/security`      | Browser sessions. Later: sign-in providers, passkeys, and a security activity log.                                    |

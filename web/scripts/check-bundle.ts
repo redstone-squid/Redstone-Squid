@@ -36,6 +36,7 @@ const budgets: EntryBudget[] = [
       "src/layouts/DocumentHead.astro?astro&type=script&index=1&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=2&lang.ts",
       "src/layouts/DocumentHead.astro?astro&type=script&index=3&lang.ts",
+      "src/layouts/DocumentHead.astro?astro&type=script&index=4&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=0&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=1&lang.ts",
       "src/layouts/CatalogueLayout.astro?astro&type=script&index=2&lang.ts",

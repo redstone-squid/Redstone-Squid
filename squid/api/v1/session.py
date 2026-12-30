@@ -111,13 +111,6 @@ class TimeZonePreference:
     """IANA name, such as Europe/Berlin, or null when none is saved."""
 
 
-@get("/settings/time-zone", operation_id="time_zone_get", security=[ANONYMOUS, WEB], opt=contract(cli=browser_only()))
-@private_response
-async def time_zone(caller: CurrentCaller, application: Application) -> TimeZonePreference:
-    """Return the signed-in account's saved time zone."""
-    return TimeZonePreference(await application.settings.time_zone())
-
-
 @post(
     "/settings/time-zone",
     operation_id="time_zone_set",

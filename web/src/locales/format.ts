@@ -35,17 +35,44 @@ export function formatFileSize(bytes: number, locale: Locale = getLocale()): str
   });
 }
 
-/** Format a date or ISO string. Dates show in UTC unless the message names a time zone. */
+// In the browser the layout writes the zone the server used to <html data-time-zone>, so
+// hydration formats the same text. The server reads the request; see src/server/request-locale.ts.
+let readTimeZone = (): string | null => document.documentElement.dataset.timeZone ?? null;
+
+/** Replace where the reader's time zone comes from. Only the server's request context calls this. */
+export function setTimeZoneSource(read: () => string | null): void {
+  readTimeZone = read;
+}
+
+/** The standard spelling of a time zone's name, or null for text that isn't one. */
+export function parseTimeZone(name: string | undefined): string | null {
+  if (name === undefined || name === "") return null;
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Format a date or ISO string. A time of day shows in the reader's zone, or in UTC with a
+ * "UTC" label when that is unknown. Dates alone show in UTC, so a record's date is the same
+ * for everyone.
+ */
 export function formatDateTime(
   locale: Locale,
   value: Date | string,
   options: Intl.DateTimeFormatOptions = {},
 ): string {
-  const resolved = { timeZone: "UTC", ...options };
+  const zone = options.timeZone ?? (options.timeStyle === undefined ? "UTC" : readTimeZone());
+  const resolved = { ...options, timeZone: zone ?? "UTC" };
   const key = `${locale}|${JSON.stringify(resolved)}`;
-  return cached(dateFormats, key, () => new Intl.DateTimeFormat(locale, resolved)).format(
+  const text = cached(dateFormats, key, () => new Intl.DateTimeFormat(locale, resolved)).format(
     new Date(value),
   );
+  // The longer time styles name the zone themselves.
+  const labelled = options.timeStyle === "long" || options.timeStyle === "full";
+  return zone === null && !labelled ? `${text} UTC` : text;
 }
 
 /**

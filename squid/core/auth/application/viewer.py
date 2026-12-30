@@ -40,6 +40,9 @@ class SessionUser:
     """The avatar they chose for their profile, or else their Discord avatar. Only they see the
     latter, since they did not choose to publish it."""
 
+    time_zone: str | None = None
+    """The IANA zone they chose to see times in."""
+
 
 @dataclass(frozen=True)
 class SessionCounts:

@@ -3,7 +3,8 @@ import type { APIContext } from "astro";
 type Cookies = Pick<APIContext, "cookies">;
 
 /** Preferences saved on this browser. */
-type Preference = "theme" | "contrast" | "records_scope" | "filters_more" | "shortcuts";
+type Preference =
+  "time_zone" | "theme" | "contrast" | "records_scope" | "filters_more" | "shortcuts";
 
 export function readPreference({ cookies }: Cookies, name: Preference): string | undefined {
   return cookies.get(name)?.value;

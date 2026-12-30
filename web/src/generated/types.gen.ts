@@ -6228,6 +6228,7 @@ export type SessionUser = {
     id: string;
     name: string | null;
     avatar_url: string | null;
+    time_zone?: string | null;
 };
 
 /**
@@ -19553,31 +19554,6 @@ export type TitleBaselineSetResponses = {
 };
 
 export type TitleBaselineSetResponse = TitleBaselineSetResponses[keyof TitleBaselineSetResponses];
-
-export type TimeZoneGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/v1/settings/time-zone';
-};
-
-export type TimeZoneGetErrors = {
-    /**
-     * Too Many Requests
-     */
-    429: ProblemDetail;
-};
-
-export type TimeZoneGetError = TimeZoneGetErrors[keyof TimeZoneGetErrors];
-
-export type TimeZoneGetResponses = {
-    /**
-     * Request fulfilled, document follows
-     */
-    200: TimeZonePreference;
-};
-
-export type TimeZoneGetResponse = TimeZoneGetResponses[keyof TimeZoneGetResponses];
 
 export type TimeZoneSetData = {
     body: TimeZonePreference;

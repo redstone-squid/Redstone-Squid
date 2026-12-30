@@ -24,6 +24,8 @@ declare namespace App {
   interface Locals {
     /** Request locale, resolved from the URL prefix by middleware. */
     locale: import("@/locales/locale").Locale;
+    /** The saved or browser time zone that times show in; null shows UTC. */
+    timeZone: string | null;
     /**
      * The path and query the visitor asked for, with its locale prefix. Unlike `Astro.url`, it
      * survives the rewrites to /zh-cn routes and error pages, so links back to this page use it.

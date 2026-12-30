@@ -230,6 +230,7 @@ class PostgresViewerRepository:
         query = (
             select(
                 Account.public_account_id,
+                Account.time_zone,
                 AccountIdentity,
                 unread.scalar_subquery(),
                 draft_counts.c.active,
@@ -249,9 +250,9 @@ class PostgresViewerRepository:
         row = (await session.execute(query)).one_or_none()
         if row is None:
             raise AccountNotFoundError(account_id)
-        public_id, avatar, unread_count, active, attention = row
+        public_id, time_zone, avatar, unread_count, active, attention = row
         names = await account_names(session, (account_id,), private=True)
-        user = SessionUser(public_id, names.get(account_id), avatar_url_for(avatar) if avatar else None)
+        user = SessionUser(public_id, names.get(account_id), avatar_url_for(avatar) if avatar else None, time_zone)
         return user, SessionCounts(unread_count, active, attention, None)
 
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:

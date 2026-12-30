@@ -10,6 +10,7 @@
     "public/list-position.js",
     "src/layouts/register-service-worker.ts",
     "src/layouts/browser-telemetry.ts",
+    "src/layouts/remember-time-zone.ts",
     "src/ui/overlays/dropdown-position.ts",
     "src/layouts/appearance-switch.ts",
     "src/layouts/navigation.ts",
