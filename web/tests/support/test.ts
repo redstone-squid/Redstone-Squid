@@ -76,6 +76,12 @@ export async function openNavigation(page: Page, locale: "en" | "zh-CN") {
   return navigation;
 }
 
+/** Open the door records' filter rows, which phones fold away. `active` filters are in use. */
+export async function openFilterRows(page: Page, active: number) {
+  const toggle = page.getByText(m.recordsFilterToggle({ count: active }, "en"), { exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 /** Open one queue of the review page, whose list is in a sheet on narrow screens. */
 export async function openReviewQueue(page: Page, name: string) {
   const queue = page

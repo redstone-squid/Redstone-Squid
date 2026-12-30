@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, recordCriterionLabel, versionScopeLabel } from "@/locales/vocabulary.gen";
-import { expect, openNavigation, test } from "@tests/support/test";
+import { expect, openFilterRows, openNavigation, test } from "@tests/support/test";
 
 /** The edition and version picker's button. */
 const scope = (locale: "en" | "zh-CN") =>
@@ -57,7 +57,9 @@ test("applies a typed opening on Enter and shows why the API rejects one", async
   const pill = page.getByRole("button", { name: new RegExp(`^${m.doorOpeningOther("en")}`) });
   const field = page.getByRole("textbox", { name: m.doorOpeningLabel("en") });
   // Before the filters hydrate, Enter would load the page instead of swapping the results.
-  await expect(page.locator("astro-island[ssr]").filter({ has: pill })).toHaveCount(0);
+  const button = page.locator("button", { hasText: m.doorOpeningOther("en") });
+  await expect(page.locator("astro-island[ssr]").filter({ has: button })).toHaveCount(0);
+  await openFilterRows(page, 1);
   await pill.click();
   await field.fill("nxn");
   await field.press("Enter");

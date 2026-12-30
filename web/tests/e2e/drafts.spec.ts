@@ -27,7 +27,10 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   expect((await saved).ok()).toBe(true);
 
   await page.reload();
-  const title = page.locator("header").getByRole("heading", { level: 1 });
+  // The preview has a header of its own.
+  const title = page
+    .locator('header:not([data-swap="preview"] *)')
+    .getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Copper Bolt");
 
   await hydrated(page);

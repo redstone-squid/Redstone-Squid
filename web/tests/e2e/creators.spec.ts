@@ -55,6 +55,8 @@ test("narrows a creator's builds in place, staying on their page", async ({ page
   await expect(page).toHaveURL(`${creator}?kind=door`);
 
   const search = main.getByRole("searchbox", { name: m.navSearchBuilds("en") });
+  // Before the filters hydrate, Enter would load the page and lose focus.
+  await expect(page.locator("astro-island[ssr]").filter({ has: search })).toHaveCount(0);
   await search.fill("piston");
   await search.press("Enter");
   await expect(page).toHaveURL(`${creator}?kind=door&q=piston`);

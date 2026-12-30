@@ -16,7 +16,7 @@ test("shows a record over many sizes, in size order, at its current address", as
   const positions = ["2 to 5 wide", "6 wide", "7 wide and up"].map((size) => html.indexOf(size));
   expect(positions).toEqual(positions.toSorted((a, b) => a - b));
   expect(positions).not.toContain(-1);
-  expect(html).toContain("40 + 20n");
+  expect(html).toContain("180 blocks and up");
   expect((await request.get("/records/java/spans/9999")).status()).toBe(404);
 });
 
