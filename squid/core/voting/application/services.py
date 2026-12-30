@@ -9,7 +9,8 @@ import anyio
 from whenever import Instant
 
 from squid.core.actors import Actor, UserActor, WorkerActor
-from squid.core.errors import AuthorizationError
+from squid.core.conversations.reasons import VOTER_REASONS
+from squid.core.errors import AuthorizationError, ValidationError
 from squid.core.i18n import tr
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
@@ -25,7 +26,7 @@ from squid.core.permissions.domain.catalogue import (
     VOTE_POLL_RECOUNT,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
-from squid.core.voting.application.ports import VoterGuildMembers, VoteUnitOfWork
+from squid.core.voting.application.ports import VoteRepository, VoterGuildMembers, VoteUnitOfWork
 from squid.core.voting.domain import (
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
@@ -594,8 +595,28 @@ class VoteService:
 
     async def clear_vote(self, vote_session_id: int) -> CastVoteResult:
         """Remove the actor's ballot while the session is open, without toggling it back on."""
+        return await self._amend_ballot(vote_session_id, lambda votes, voter: votes.clear_vote(vote_session_id, voter))
+
+    async def give_reasons(self, vote_session_id: int, codes: Collection[str]) -> CastVoteResult:
+        """Record why the actor denied an open build review. No codes takes the reasons back.
+
+        Does nothing if the actor has no deny ballot.
+
+        Raises:
+            ValidationError: Voters cannot give one of these reasons.
+        """
+        chosen = [reason.code for reason in VOTER_REASONS if reason.code in codes]
+        if len(chosen) != len(set(codes)):
+            raise ValidationError(tr(t"reason-unavailable = That reason cannot be given here."))
+        return await self._amend_ballot(
+            vote_session_id, lambda votes, voter: votes.give_reasons(vote_session_id, voter, chosen)
+        )
+
+    async def _amend_ballot(
+        self, vote_session_id: int, write: Callable[[VoteRepository, Voter], Awaitable[StoredVoteMutation | None]]
+    ) -> CastVoteResult:
+        """Run `write` on the ballot the actor already has, unless they may not vote."""
         actor = self._actor.require_user()
-        voter = Voter.of(actor)
         snapshot = await self._ballot_session(actor, vote_session_id)
         if isinstance(snapshot, CastVoteResult):
             return snapshot
@@ -605,7 +626,7 @@ class VoteService:
         async with self._uow_factory() as uow:
             if isinstance(rejection := await self._voter(uow, actor, snapshot, member), VoteRejection):
                 return CastVoteResult(snapshot, rejection)
-            mutation = await uow.votes.clear_vote(vote_session_id, voter)
+            mutation = await write(uow.votes, Voter.of(actor))
             await uow.commit()
         return await self._ballot_result(vote_session_id, mutation)
 

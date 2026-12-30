@@ -5483,6 +5483,9 @@ export type ReviewVoteSummary = {
     build_id: number | null;
     options: Array<VoteOptionSummary>;
     tallies: VoteTallies | null;
+    denial_reasons: {
+        [key: string]: number;
+    };
     poll: VotePollSummary | null;
     own_selection: OwnVoteSelection | null;
     voters: Array<VoteVoter> | null;
@@ -7299,6 +7302,9 @@ export type VoteSessionDetail = {
     build_id: number | null;
     options: Array<VoteOptionSummary>;
     tallies: VoteTallies | null;
+    denial_reasons: {
+        [key: string]: number;
+    };
     poll: VotePollSummary | null;
     own_selection: OwnVoteSelection | null;
     voters: Array<VoteVoter> | null;

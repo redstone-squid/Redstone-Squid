@@ -11,7 +11,7 @@ score reaches a threshold. Generic polls total weights by option and close on a
 deadline or an authorized request instead.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -353,6 +353,8 @@ class VoteSelection:
     weight: float
     name: str | None = None
     """What to call the voter, or None if their profile is hidden or they have no account."""
+    reasons: tuple[str, ...] = ()
+    """Codes of the reasons given for denying a build review."""
 
     def __post_init__(self) -> None:
         if not isfinite(self.weight) or self.weight <= 0:
@@ -679,6 +681,10 @@ class VoteSessionSnapshot:
         for selection in self.selections:
             result[selection.option_id] += selection.weight
         return dict(result)
+
+    def denial_reasons(self) -> Mapping[str, int]:
+        """Return how many voters gave each reason for denying, most common first."""
+        return dict(Counter(code for selection in self.selections for code in selection.reasons).most_common())
 
     def leading_options(self) -> tuple[VoteOption, ...]:
         """Return the options that win a poll if voting ends now, highest score first.

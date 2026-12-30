@@ -742,6 +742,24 @@ class PostgresVoteRepository:
         held = await self._ballot(session, row.id, voter)
         return await self._write_ballot(session, row, voter, held, {}, None, removal=change)
 
+    async def give_reasons(
+        self, vote_session_id: int, voter: Voter, reasons: Sequence[str]
+    ) -> StoredVoteMutation | None:
+        """Replace the reasons on the voter's deny ballot, returning None if the session is missing or closed.
+
+        A voter without a deny ballot has nothing to explain, so nothing changes.
+        """
+        session = self._active_session()
+        row = await self._lock_ballots(session, vote_session_id)
+        if row is None:
+            return None
+        denials = {option.identifier for option in row.options if option.choice is VoteChoice.DENY}
+        for option_id, vote in (await self._ballot(session, row.id, voter)).items():
+            if option_id in denials:
+                vote.reasons = list(reasons)
+        await session.flush()
+        return StoredVoteMutation(await self._to_snapshot(session, row))
+
     async def _lock_ballots(
         self, session: AsyncSession, vote_session_id: int, count_revision: int | None = None
     ) -> VoteSession | None:
@@ -798,9 +816,12 @@ class PostgresVoteRepository:
             if vote is not None and all(getattr(vote, name) == value for name, value in values.items()):
                 continue
             if vote is None and not freed:
-                session.add(Vote(vote_session_id=row.id, **_voter_columns(voter), **values))
+                session.add(Vote(vote_session_id=row.id, reasons=[], **_voter_columns(voter), **values))
             else:
-                vote = freed.pop() if vote is None else vote
+                if vote is None:
+                    vote = freed.pop()
+                    # Reasons explain the option they were given for.
+                    vote.reasons = []
                 for name, value in values.items():
                     setattr(vote, name, value)
             events.append({"change": BallotChange.CAST, **values})
@@ -1097,7 +1118,9 @@ class PostgresVoteRepository:
                 voter = Voter(account_id=vote.account_id, discord_user_id=vote.discord_user_id)
                 name = None if vote.account_id is None else names.get(vote.account_id)
                 selections[vote.vote_session_id].append(
-                    VoteSelection(voter, vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name)
+                    VoteSelection(
+                        voter, vote.guild_id, vote.option_identifier, vote.emoji, vote.weight, name, tuple(vote.reasons)
+                    )
                 )
                 signed_votes[vote.vote_session_id][voter] = -vote.weight if choice is VoteChoice.DENY else vote.weight
             targets, polls = await PostgresVoteRepository._load_targets(session, batch)

@@ -1,6 +1,6 @@
 """Compile feature subscriptions for a worker event consumer."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Protocol
@@ -121,6 +121,7 @@ class BuildStatusWriter(Protocol):
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
+        voter_reasons: Collection[str] = (),
     ) -> object: ...
 
 
@@ -160,4 +161,5 @@ class ApplyBuildVoteOutcomeHandler:
                 reviewed_revision=snapshot.target.reviewed_revision,
                 correlation_kind="domain_event",
                 correlation_id=str(event.id),
+                voter_reasons=tuple(snapshot.denial_reasons()),
             )

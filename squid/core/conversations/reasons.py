@@ -133,6 +133,14 @@ REASONS: Mapping[str, Reason] = {
     )
 }
 
+VOTER_REASONS = tuple(
+    reason
+    for reason in REASONS.values()
+    # Voters cannot write the message that `other` needs.
+    if ReasonUse.REJECT in reason.uses and not reason.system and reason.code != "other"
+)
+"""The reasons a voter may give for denying a build or edit."""
+
 
 def suggested_reasons(build: Build, *, has_schematic: bool) -> tuple[str, ...]:
     """Reasons to ask for changes that match what `build` visibly lacks, for a form to preselect.

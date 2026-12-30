@@ -219,6 +219,11 @@ class FakeVoteRepository:
         self.clear_calls.append((vote_session_id, voter, change))
         return self.mutation
 
+    async def give_reasons(
+        self, vote_session_id: int, voter: Voter, reasons: Sequence[str]
+    ) -> StoredVoteMutation | None:
+        return self.mutation
+
     async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
         return self.mutation
 

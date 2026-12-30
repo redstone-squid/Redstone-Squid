@@ -7,6 +7,7 @@
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import BulletList from "@/ui/content/BulletList.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Progress from "@/ui/feedback/Progress.svelte";
@@ -74,6 +75,11 @@
     up: { label: m.submissionApprove, icon: ThumbsUp, chosen: "success" },
     down: { label: m.submissionReject, icon: ThumbsDown, chosen: "danger" },
   };
+  const reasons = $derived(
+    Object.entries(vote?.denial_reasons ?? {}).map(([code, count]) =>
+      m.submissionVoteReason({ reason: decisionReasonLabel(code) ?? code, count }),
+    ),
+  );
   const { deciding, voting, banned } = $derived(reviewParts(detail, vote));
 </script>
 
@@ -173,6 +179,10 @@
           <Text size="sm" tone="muted">
             {m.submissionTally({ up: vote.tallies.upvotes, down: vote.tallies.downvotes })}
           </Text>
+          {#if reasons.length > 0}
+            <Text size="sm" weight="semibold">{m.submissionVoteReasons()}</Text>
+            <BulletList items={reasons} />
+          {/if}
           {#if vote.status === "open" && missing > 0}
             <Text size="sm" tone="muted">{m.submissionQuorum({ missing })}</Text>
           {/if}

@@ -1,5 +1,6 @@
 """Core event acknowledgement, retry, and polling behavior without a chat client."""
 
+from collections.abc import Collection
 from dataclasses import replace
 from typing import cast, override
 
@@ -66,6 +67,7 @@ class BuildRecorder(BuildService):
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
+        voter_reasons: Collection[str] = (),
     ) -> Build:
         self.denied.append(build_id)
         return cast(Build, object())

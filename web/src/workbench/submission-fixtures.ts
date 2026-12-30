@@ -59,6 +59,7 @@ function vote(overrides: Partial<VoteSessionDetail> = {}): VoteSessionDetail {
     quorum: 5,
     staff_review_at: null,
     awaits_staff: false,
+    denial_reasons: { measurement: 1, media: 1 },
     build_id: 1,
     options: [
       { id: "up", label: null, choice: "up", multiplier: 1, position: 0 },

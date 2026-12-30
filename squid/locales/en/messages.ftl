@@ -6759,6 +6759,10 @@ vote-card-poll-won-several = Winners: { $nominees }
 
 vote-card-poll-won-shared = Winners: { $nominees }. A tie for the final spot means { $count } winners instead of { $expected }.
 
+vote-card-reason = { $title } ({ $count })
+
+vote-card-reasons = **Why people denied:** { $reasons }
+
 vote-card-result = ### { $result_label } · final score { $final_score }
 
 vote-card-review-heading =
@@ -6810,6 +6814,8 @@ vote-mine-choices = Your votes · { $choices }
 vote-mine-none = You haven't voted.
 
 vote-mine-pick = Select one or more choices
+
+vote-mine-reasons = Say why (optional, anonymous)
 
 vote-mine-single = Your vote · { $choices }
 

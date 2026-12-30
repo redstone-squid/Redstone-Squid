@@ -3476,3 +3476,6 @@ poll-winner-limit = { $count } 个选项最多可有 { $maximum }。
 vote-card-poll-instructions-winners = { $how }得票最多的 { $winner_count } 个选项获胜。{ $seen }
 vote-card-poll-won-several = 投票已结束。获胜：{ $nominees }
 vote-card-poll-won-shared = 投票已结束。获胜：{ $nominees }。最后一个名额出现平票，因此有 { $count } 个选项获胜，而不是 { $expected } 个。
+vote-card-reason = { $title }（{ $count }）
+vote-card-reasons = **投票者的拒绝原因：** { $reasons }
+vote-mine-reasons = 说明原因（可选，匿名）

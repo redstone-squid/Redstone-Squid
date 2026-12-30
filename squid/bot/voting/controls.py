@@ -20,6 +20,7 @@ from squid.bot.voting.poll_display import poll_options
 from squid.bot.voting.poll_review import PollReviewScreen
 from squid.bot.voting.poll_voters import SEE_VOTERS, PollVotersScreen
 from squid.core.actors import UserActor
+from squid.core.conversations.reasons import VOTER_REASONS
 from squid.core.i18n import tr
 from squid.core.voting.domain import (
     BuildEditVoteTarget,
@@ -239,8 +240,40 @@ def _ballot_view(
     return ui.stack(
         ui.paragraph(summary),
         change,
+        _denied(snapshot, ballot)
+        and ui.choices(
+            *(ui.choice(reason.title, key=reason.code) for reason in VOTER_REASONS),
+            selection=ballot[0].reasons,
+            on_change=give_reasons.bind(vote_session_id=snapshot.id),
+            minimum=0,
+            maximum=len(VOTER_REASONS),
+            placeholder=tr(t"vote-mine-reasons = Say why (optional, anonymous)"),
+        ),
         bool(ballot) and ui.actions(withdraw, overflow="menu"),
     )
+
+
+def _denied(snapshot: VoteSessionSnapshot, ballot: tuple[VoteSelection, ...]) -> bool:
+    """Whether the ballot is against a build review, which voters may explain."""
+    option = snapshot.menu.option(ballot[0].option_id) if snapshot.poll is None and ballot else None
+    return option is not None and option.choice is VoteChoice.DENY
+
+
+@votes.route("/{vote_session_id}/reasons")
+async def give_reasons(request: AppRequest, vote_session_id: int) -> None:
+    """Replace the reasons the caller gave for denying a build review with what they left selected."""
+    interaction = request.interaction
+    assert interaction is not None
+    actor = await _voter(request)
+    if actor is None:
+        return
+    codes = cast("dict[str, Any]", interaction.data or {}).get("values", ())
+    result = await request.client.application_for(actor).votes.give_reasons(vote_session_id, codes)
+    if result.rejection is not None or result.session is None:
+        await _refuse(request, result.rejection or VoteRejection.NOT_FOUND)
+        return
+    await request.client.refresh_posts("vote_session", str(vote_session_id))
+    await request.replace(_ballot_view(result.session, result.session.ballot_of(actor)))
 
 
 @votes.route("/{vote_session_id}/withdraw")

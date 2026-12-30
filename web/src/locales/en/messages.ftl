@@ -2026,6 +2026,8 @@ submission-review-title = Review
 submission-score = Score
 submission-score-range = { NUMBER($score, signDisplay: "exceptZero") } · approved at { NUMBER($pass, signDisplay: "exceptZero") }, rejected at { NUMBER($fail) }
 submission-tally = { NUMBER($up) } approve · { NUMBER($down) } reject
+submission-vote-reasons = Why people rejected
+submission-vote-reason = { $reason } ({ NUMBER($count) })
 submission-quorum = { $missing ->
     [one] Needs 1 more voter before the score can decide it.
    *[other] Needs { NUMBER($missing) } more voters before the score can decide it.

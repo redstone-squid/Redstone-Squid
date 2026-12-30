@@ -7,6 +7,7 @@ CREATE TABLE public.votes (
     emoji text,
     id bigint NOT NULL,
     discord_user_id bigint,
+    reasons text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT votes_one_voter_check CHECK ((num_nonnulls(account_id, discord_user_id) = 1)),
     CONSTRAINT votes_weight_check CHECK (((weight > (0)::double precision) AND (weight <> 'Infinity'::double precision) AND (weight <> 'NaN'::double precision)))
 );
@@ -23,6 +24,8 @@ COMMENT ON COLUMN public.votes.guild_id IS 'The guild whose card the ballot was 
 COMMENT ON COLUMN public.votes.emoji IS 'The alias the ballot was cast with, which a public card keeps as the voter''s reaction.';
 
 COMMENT ON COLUMN public.votes.discord_user_id IS 'The voter''s Discord user ID when they voted through the bot without a consented account.';
+
+COMMENT ON COLUMN public.votes.reasons IS 'Codes of the reasons the voter gave for denying a build review.';
 
 ALTER TABLE ONLY public.votes
     ADD CONSTRAINT votes_pkey PRIMARY KEY (id);

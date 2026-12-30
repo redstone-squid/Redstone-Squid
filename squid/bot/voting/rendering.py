@@ -32,6 +32,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.domain.expansion import DoorParameterization
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.models import Build
+from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
 from squid.core.records.application.preview import RecordPreview
 from squid.core.voting.domain import (
@@ -92,6 +93,16 @@ def render_build_review(
     else:
         progress = _threshold_progress(snapshot)
         state.append(ui.paragraph(md_tr(t"vote-card-review-heading = ### Review vote\n    {progress}")))
+    if given := snapshot.denial_reasons():
+        # A code can outlive the reason it named.
+        titles = [
+            tr(t"vote-card-reason = {title} ({count})")
+            for code, count in given.items()
+            if code in REASONS
+            for title in [REASONS[code].title]
+        ]
+        reasons = Text.join(", ", titles)
+        state.append(ui.paragraph(md_tr(t"vote-card-reasons = **Why people denied:** {reasons}")))
     if submission_url:
         state.append(ui.paragraph(md_tr(t"vote-card-submission-link = [View submission]({submission_url})")))
     if snapshot.is_open:

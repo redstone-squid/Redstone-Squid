@@ -28,7 +28,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from whenever import Instant
 
@@ -373,6 +373,10 @@ class Vote(Base, kw_only=True):
     """The alias the ballot was cast with, which a public card keeps as the voter's reaction."""
     weight: Mapped[float] = mapped_column(Float, nullable=False)
     """Positive magnitude fixed at cast; the option's choice determines the sign used in threshold scoring."""
+    reasons: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]"), default_factory=list
+    )
+    """Codes of the reasons the voter gave for denying a build review."""
 
     vote_session: Mapped[VoteSession] = relationship(
         back_populates="votes", lazy="raise_on_sql", repr=False, init=False

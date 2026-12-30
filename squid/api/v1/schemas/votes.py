@@ -138,6 +138,8 @@ class VoteSessionDetail(BaseModel):
     build_id: int | None
     options: list[VoteOptionSummary]
     tallies: VoteTallies | None
+    denial_reasons: dict[str, int]
+    """How many voters gave each reason for denying a build review, by reason code, most common first."""
     poll: VotePollSummary | None
     own_selection: OwnVoteSelection | None
     voters: list[VoteVoter] | None
@@ -177,6 +179,7 @@ class VoteSessionDetail(BaseModel):
             else None,
             options=[VoteOptionSummary.from_domain(option) for option in session.menu.options],
             tallies=tallies,
+            denial_reasons=dict(session.denial_reasons()),
             poll=(
                 None
                 if poll is None

@@ -10,6 +10,7 @@ const closed: Poll = {
   quorum: null,
   staff_review_at: null,
   awaits_staff: false,
+  denial_reasons: {},
   build_id: null,
   options: ["5×5 hipster door", "Fastest 3×3", "Something without observers"].map(
     (label, position) => ({

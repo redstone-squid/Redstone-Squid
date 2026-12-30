@@ -90217,6 +90217,12 @@
               }
             ]
           },
+          "denial_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
           "poll": {
             "oneOf": [
               {
@@ -90302,6 +90308,7 @@
           "build",
           "build_id",
           "created_at",
+          "denial_reasons",
           "fail_threshold",
           "id",
           "kind",
@@ -96645,6 +96652,12 @@
               }
             ]
           },
+          "denial_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
           "poll": {
             "oneOf": [
               {
@@ -96693,6 +96706,7 @@
         "required": [
           "awaits_staff",
           "build_id",
+          "denial_reasons",
           "fail_threshold",
           "id",
           "kind",

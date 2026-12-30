@@ -172,6 +172,12 @@ class VoteRepository(Protocol):
         """Remove a ballot, recording `change`, and check thresholds; None if the session is missing or closed."""
         ...
 
+    async def give_reasons(
+        self, vote_session_id: int, voter: Voter, reasons: Sequence[str]
+    ) -> StoredVoteMutation | None:
+        """Replace the reasons on a voter's deny ballot, if they have one; None if the session is missing or closed."""
+        ...
+
     async def close(self, vote_session_id: int) -> StoredVoteMutation | None:
         """Close an open session as cancelled; return None if it is missing or already closed."""
         ...

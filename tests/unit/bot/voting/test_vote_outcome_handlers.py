@@ -80,6 +80,7 @@ async def test_a_decided_build_vote_applies_its_outcome(result: VoteSessionResul
         reviewed_revision=3,
         correlation_kind="domain_event",
         correlation_id="1",
+        **({"voter_reasons": ()} if expected == "reject" else {}),
     )
 
 

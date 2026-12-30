@@ -365,8 +365,9 @@ SECTIONS = (
             "guild_id": "id?",
             "emoji": "string?",
             "weight": "number",
+            "reasons": "json",
         },
-        "SELECT id, vote_session_id, option_identifier, guild_id, emoji, weight FROM votes "
+        "SELECT id, vote_session_id, option_identifier, guild_id, emoji, weight, reasons FROM votes "
         f"WHERE account_id = :account OR discord_user_id IN ({_DISCORD_IDS}) ORDER BY id",
     ),
     Section(

@@ -1947,6 +1947,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           quorum: 5,
           staff_review_at: null,
           awaits_staff: false,
+          denial_reasons: {},
           submission_id: "00000000-0000-4000-8000-000000000031",
           build_id: 1,
           options: [],
@@ -2010,6 +2011,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         quorum: 5,
         staff_review_at: null,
         awaits_staff: false,
+        denial_reasons: {},
         build_id: 1,
         options: [
           { id: "up", label: null, choice: "up", multiplier: 1, position: 0 },

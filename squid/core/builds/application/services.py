@@ -1,6 +1,6 @@
 """Application services for build submission and editing."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import nullcontext
 from dataclasses import replace
 from functools import cache
@@ -381,8 +381,12 @@ class BuildService:
         operation: HistoryOperation = "moderation",
         correlation_kind: str | None = None,
         correlation_id: str | None = None,
+        voter_reasons: Collection[str] = (),
     ) -> Build:
-        """Apply a vote rejection under the build lease, ignoring builds already reviewed."""
+        """Apply a vote rejection under the build lease, ignoring builds already reviewed.
+
+        The author sees *voter_reasons*, the reason codes voters gave, with the rejection.
+        """
         return await self._decide(
             build_id,
             BuildStatus.REJECTED,
@@ -394,6 +398,7 @@ class BuildService:
                 correlation_id=correlation_id,
             ),
             reviewed_revision,
+            voter_reasons,
         )
 
     def _history_actor(self) -> int | str:
@@ -401,12 +406,17 @@ class BuildService:
         return principal.worker_name if isinstance(principal, WorkerActor) else principal.require_account_id()
 
     async def _decide(
-        self, build_id: int, status: BuildStatus, history: BuildEditContext, reviewed_revision: int | None
+        self,
+        build_id: int,
+        status: BuildStatus,
+        history: BuildEditContext,
+        reviewed_revision: int | None,
+        voter_reasons: Collection[str] = (),
     ) -> Build:
         """Write a vote's decision and its event in the build's conversation.
 
         Only the vote outcome worker decides for the community, and the denial gives the
-        `community_vote` reason. Anyone else needs the decision's permission and gives none.
+        `community_vote` reason, then the voters' own. Anyone else needs the decision's permission and gives none.
         """
         principal = self._actor
         approving = status is BuildStatus.APPROVED
@@ -443,7 +453,9 @@ class BuildService:
                     event=EventKind.APPROVED if approving else EventKind.REJECTED,
                     author_account_id=None if voted else principal.require_account_id(),
                     from_staff=True,
-                    reasons=() if approving or not voted else (ReasonChoice(code="community_vote"),),
+                    reasons=()
+                    if approving or not voted
+                    else tuple(ReasonChoice(code=code) for code in ("community_vote", *voter_reasons)),
                     revision=build.revision,
                 ),
             )
