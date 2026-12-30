@@ -11,6 +11,7 @@
   import * as m from "@/locales/messages-access.gen";
   import { workbench } from "@/workbench/appearance";
   import DoneNotice from "@/features/access/DoneNotice.svelte";
+  import SubjectField from "@/features/access/SubjectField.svelte";
   import SearchResults from "@/features/access/SearchResults.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -143,4 +144,12 @@
 
 <Story name="DoneNotice" source="features/access/DoneNotice.svelte">
   <DoneNotice done="assign" />
+</Story>
+
+<Story name="SubjectField" source="features/access/SubjectField.svelte">
+  <SubjectField
+    value=""
+    roles={[{ key: "role-1-2", name: "@Builders", description: "Redstone Squid" }]}
+    suggestions=""
+  />
 </Story>

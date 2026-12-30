@@ -292,6 +292,13 @@ const budgets: EntryBudget[] = [
     completeKiB: 215,
   },
   {
+    entries: ["src/pages/admin/access/change.astro?astro&type=script&index=0&lang.ts"],
+    label: "Suggesting people for an access change",
+    renderer: false,
+    initialKiB: 2,
+    completeKiB: 2,
+  },
+  {
     entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],
     label: "Catalogue attachment review",
     renderer: false,

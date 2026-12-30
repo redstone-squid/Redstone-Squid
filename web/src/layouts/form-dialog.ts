@@ -62,6 +62,9 @@ export async function showFormDialog(link: HTMLAnchorElement): Promise<void> {
     location.assign(link.href);
     return;
   }
+  // Scripts of a page shown in a dialog don't run by themselves.
+  if (form.body.querySelector("[data-suggest-people]") !== null)
+    void import("@/features/access/suggest-people");
   menu?.hidePopover();
   if (shown !== undefined) void unmount(shown);
   shown = mount(FormDialog, {

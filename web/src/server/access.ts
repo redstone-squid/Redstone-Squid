@@ -98,6 +98,21 @@ export function auditSubject(subject: SubjectRequest) {
 
 export type FoundSubject = { key: string; name: string; description: string | null };
 
+/** The Discord roles of `servers` that match, as the subjects of access changes. */
+export const discordRoles = (
+  servers: ServerDetail[],
+  matches: (role: ServerDetail["roles"][number]) => boolean = () => true,
+) =>
+  servers.flatMap((server) =>
+    server.roles.filter(matches).map((role) => ({
+      key: `role-${server.guild_id}-${role.id}`,
+      name: `@${role.name}`,
+      description: m.accessDiscordRoleIn({
+        server: server.name ?? m.accessServer({ id: server.guild_id }),
+      }),
+    })),
+  );
+
 /** People and Discord roles matching a name, handle or Discord ID. */
 export async function findSubjects(
   context: Context,
@@ -107,20 +122,10 @@ export async function findSubjects(
 ): Promise<FoundSubject[]> {
   const wanted = query.replace(/^@/, "").toLocaleLowerCase();
   if (wanted === "") return [];
-  const roles = servers.flatMap((server) =>
-    server.roles
-      .filter(({ id, name }) => {
-        const text = name.toLocaleLowerCase();
-        return id === wanted || (exactRoles ? text === wanted : text.includes(wanted));
-      })
-      .map((role) => ({
-        key: `role-${server.guild_id}-${role.id}`,
-        name: `@${role.name}`,
-        description: m.accessDiscordRoleIn({
-          server: server.name ?? m.accessServer({ id: server.guild_id }),
-        }),
-      })),
-  );
+  const roles = discordRoles(servers, ({ id, name }) => {
+    const text = name.toLocaleLowerCase();
+    return id === wanted || (exactRoles ? text === wanted : text.includes(wanted));
+  });
   try {
     const people = await load(
       suggestionsGet({

@@ -2,10 +2,11 @@
 import ChangeEffects from "@/features/access/ChangeEffects.svelte";
 import { AccessDirectory, subjectName } from "@/features/access/directory";
 import PatternField from "@/features/access/PatternField.svelte";
+import SubjectField from "@/features/access/SubjectField.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { EVERYWHERE, type ChangeKind } from "@/navigation/access";
-import { loadAccessChange } from "@/server/access";
+import { discordRoles, loadAccessChange } from "@/server/access";
 import Button from "@/ui/actions/Button.svelte";
 import Text from "@/ui/content/Text.svelte";
 import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -152,13 +153,10 @@ const summary =
           />
         )}
         {shown.who && (
-          <TextField
-            name="who"
-            label={m.accessWho()}
-            hint={m.accessWhoHint()}
+          <SubjectField
             value={fields.who}
-            required
-            autocomplete="off"
+            roles={discordRoles(access.servers)}
+            suggestions={`${Astro.locals.config.apiBaseUrl}/v1/suggest/accounts`}
           />
         )}
         {shown.role && (
@@ -308,3 +306,4 @@ const summary =
     </form>
   </Layout>
 </CatalogueLayout>
+<script src="../../../features/access/suggest-people.ts"></script>
