@@ -44,6 +44,7 @@
 
 <li
   {id}
+  data-morph-item
   class={cn(
     "@container relative isolate flex min-w-0 items-start gap-3",
     density === "compact" ? "px-3 py-2" : "px-4 py-3",
@@ -52,7 +53,7 @@
     unread && "bg-accent-soft/40",
   )}
 >
-  {#if leading}<div class="relative shrink-0">
+  {#if leading}<div data-morph-media class="relative shrink-0">
       {@render leading()}{#if unread}<span
           class="absolute -end-0.5 -top-0.5 size-2.5 rounded-full forced-highlight bg-accent ring-2 ring-surface"
           aria-hidden="true"

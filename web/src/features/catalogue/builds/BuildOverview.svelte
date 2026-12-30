@@ -194,7 +194,7 @@
 <Layout pattern="panes" class="@container">
   <div class="min-w-0">
     {#if media}
-      {@render media()}
+      <div data-morph-media>{@render media()}</div>
     {:else}
       <BuildMedia {build} caption={exampleCaption(build)} />
     {/if}

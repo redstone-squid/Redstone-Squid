@@ -154,6 +154,22 @@
   ::view-transition-group(site-header) {
     animation: none;
   }
+
+  /*
+   * public/view-transitions.js names these. The two snapshots differ in shape, so keep the
+   * letters and the picture from stretching as the box grows.
+   */
+  ::view-transition-old(morph-title),
+  ::view-transition-new(morph-title) {
+    width: auto;
+    height: 100%;
+  }
+
+  ::view-transition-old(morph-media),
+  ::view-transition-new(morph-media) {
+    height: 100%;
+    object-fit: contain;
+  }
 }
 
 /* A number input without the stepper arrows. */

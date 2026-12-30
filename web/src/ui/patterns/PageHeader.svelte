@@ -69,7 +69,7 @@
   {/if}
   {#if notice}{@render notice()}{/if}
   <div class="flex min-w-0 items-start gap-4">
-    {#if media}<div class="shrink-0">{@render media()}</div>{/if}
+    {#if media}<div data-morph-media class="shrink-0">{@render media()}</div>{/if}
     <div
       class={cn(
         "grid min-w-0 flex-1 gap-2",
@@ -78,7 +78,7 @@
           : "grid-cols-1 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:gap-x-4",
       )}
     >
-      <div class="min-w-0">
+      <div class="min-w-0" data-morph-title>
         <Heading level={1} {size} {eyebrow} focusTarget
           >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</Heading
         >

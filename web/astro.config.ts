@@ -65,7 +65,7 @@ export default defineConfig({
         // Chrome ignores 'inline-speculation-rules' once a policy lists hashes, as Astro's does.
         hashes: [
           SPECULATION_RULES,
-          readFileSync(new URL("./public/pagination-transition.js", import.meta.url)),
+          readFileSync(new URL("./public/view-transitions.js", import.meta.url)),
           readFileSync(new URL("./public/list-position.js", import.meta.url)),
           readFileSync(new URL("./public/apple-keys.js", import.meta.url)),
         ].map(

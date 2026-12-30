@@ -73,6 +73,7 @@
 {#snippet card(element: "article" | "li" | "div", fill?: string)}
   <svelte:element
     this={element}
+    data-morph-item
     class={cn(
       "@container relative isolate flex min-w-0 flex-col overflow-hidden rounded-md border shadow-card print:break-inside-avoid",
       href !== undefined &&
@@ -82,7 +83,7 @@
       className,
     )}
   >
-    {#if media}<div class="border-b border-line">{@render media()}</div>{/if}
+    {#if media}<div data-morph-media class="border-b border-line">{@render media()}</div>{/if}
     <div
       data-card-body
       class={cn("grid min-w-0 flex-1 content-start gap-2 wrap-break-word", paddings[padding])}
