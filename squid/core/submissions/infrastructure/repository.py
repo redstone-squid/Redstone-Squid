@@ -19,7 +19,7 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
-from squid.core.builds.models import Build, BuildLineageConfirmation
+from squid.core.builds.models import Build, BuildSourceConfirmation
 from squid.core.edits.domain import OperationReuseError
 from squid.core.errors import JSONValue
 from squid.core.media.domain.jobs import MediaJobStatus
@@ -228,8 +228,8 @@ class PostgresDraftRepository(DraftRepository):
         )
         return None if model is None else (await _with_related(session, (model,)))[0]
 
-    async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
-        confirmation = BuildLineageConfirmation
+    async def source_confirmed(self, build_id: int, revision: int) -> bool:
+        confirmation = BuildSourceConfirmation
         statement = (
             select(confirmation.build_id)
             .join(Build, Build.id == confirmation.build_id)
@@ -242,8 +242,8 @@ class PostgresDraftRepository(DraftRepository):
         )
         return await self._active_session().scalar(statement) is not None
 
-    async def confirm_lineage(self, build_id: int, revision: int, account_id: int) -> None:
-        confirmation = BuildLineageConfirmation
+    async def confirm_source(self, build_id: int, revision: int, account_id: int) -> None:
+        confirmation = BuildSourceConfirmation
         statement = insert(confirmation).values(build_id=build_id, revision=revision, account_id=account_id)
         await self._active_session().execute(
             statement.on_conflict_do_update(

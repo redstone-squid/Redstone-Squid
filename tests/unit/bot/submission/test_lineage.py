@@ -37,12 +37,12 @@ async def test_creator_confirmation_requires_current_credit_and_revision() -> No
     editor = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, tags=Mock(), actor=UserActor(account_id=9))
     submitter = BuildDraftEditor(Mock(), Mock(), Mock(), Mock(), factory, tags=Mock(), actor=UserActor(account_id=1))
     with pytest.raises(AuthorizationError):
-        await submitter.confirm_lineage(2, build.revision)
+        await submitter.confirm_source(2, build.revision)
     with pytest.raises(BuildRevisionMismatchError):
-        await editor.confirm_lineage(2, build.revision + 1)
-    uow.submission_drafts.confirm_lineage.assert_not_awaited()
-    await editor.confirm_lineage(2, build.revision)
-    uow.submission_drafts.confirm_lineage.assert_awaited_once_with(2, build.revision, 9)
+        await editor.confirm_source(2, build.revision + 1)
+    uow.submission_drafts.confirm_source.assert_not_awaited()
+    await editor.confirm_source(2, build.revision)
+    uow.submission_drafts.confirm_source.assert_awaited_once_with(2, build.revision, 9)
 
 
 async def test_lineage_keeps_the_source_and_confirmation_above_variations() -> None:

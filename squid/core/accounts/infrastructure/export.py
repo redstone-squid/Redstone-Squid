@@ -573,9 +573,9 @@ SECTIONS = (
         "FROM build_version_reports WHERE account_id = :account ORDER BY id",
     ),
     Section(
-        "build_lineage_confirmations",
+        "build_source_confirmations",
         {"build_id": "id", "revision": "integer", "confirmed_at": "timestamp"},
-        "SELECT build_id, revision, confirmed_at FROM build_lineage_confirmations "
+        "SELECT build_id, revision, confirmed_at FROM build_source_confirmations "
         "WHERE account_id = :account ORDER BY build_id, revision",
     ),
     Section(

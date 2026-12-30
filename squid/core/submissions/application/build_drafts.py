@@ -67,9 +67,9 @@ class EditDraftRepository(DraftRepository, Protocol):
         """Move a draft as `DraftRepository` does, replacing the source answers of an edit draft."""
         ...
 
-    async def lineage_confirmed(self, build_id: int, revision: int) -> bool: ...
+    async def source_confirmed(self, build_id: int, revision: int) -> bool: ...
 
-    async def confirm_lineage(self, build_id: int, revision: int, account_id: int) -> None: ...
+    async def confirm_source(self, build_id: int, revision: int, account_id: int) -> None: ...
 
     async def file_edit(
         self, draft_id: UUID, build_id: int, selection: EditFileSelection, *, author_account_id: int
@@ -131,11 +131,11 @@ class BuildDraftEditor:
             saved.answers.pop(key, None)
         return saved
 
-    async def lineage_confirmed(self, build_id: int, revision: int) -> bool:
+    async def source_confirmed(self, build_id: int, revision: int) -> bool:
         async with self.factory() as uow:
-            return await uow.submission_drafts.lineage_confirmed(build_id, revision)
+            return await uow.submission_drafts.source_confirmed(build_id, revision)
 
-    async def confirm_lineage(self, build_id: int, revision: int) -> None:
+    async def confirm_source(self, build_id: int, revision: int) -> None:
         """Only a credited creator of the variation can attest to its source."""
         account_id = self._actor.require_account_id()
         async with self.factory() as uow:
@@ -150,7 +150,7 @@ class BuildDraftEditor:
             if earlier is None or earlier.submission_status is not BuildStatus.APPROVED:
                 message = "Only a published source can be confirmed."
                 raise ValidationError(message)
-            await uow.submission_drafts.confirm_lineage(build_id, revision, account_id)
+            await uow.submission_drafts.confirm_source(build_id, revision, account_id)
             await uow.commit()
 
     async def open(self, build_id: int, capabilities: frozenset[str], locale: str | None) -> tuple[StoredDraft, bool]:

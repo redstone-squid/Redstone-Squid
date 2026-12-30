@@ -90,7 +90,7 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         return cls(
             build,
             tuple(relatives),
-            initially_confirmed=editor is not None and await editor.lineage_confirmed(build_id, build.revision),
+            initially_confirmed=editor is not None and await editor.source_confirmed(build_id, build.revision),
             may_confirm=editor is not None and actor.linked_account_id in build.credited_creator_account_ids,
         )
 
@@ -155,5 +155,5 @@ class LineageScreen(Screen[None, Any, RedstoneSquid]):
         editor = request.client.application_for(actor).submission_finalization.editor
         if editor is None:
             raise ScreenUnavailable(tr(t"lineage-offline = Source confirmation is unavailable."))
-        await editor.confirm_lineage(self.build.id, self.build.revision)
+        await editor.confirm_source(self.build.id, self.build.revision)
         self.confirmed = True

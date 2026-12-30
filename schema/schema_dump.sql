@@ -2564,25 +2564,6 @@ COMMENT ON COLUMN public.build_image_mirrors.video_url IS 'The video''s own page
 
 
 --
--- Name: build_lineage_confirmations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.build_lineage_confirmations (
-    build_id bigint NOT NULL,
-    revision bigint NOT NULL,
-    account_id integer,
-    confirmed_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: TABLE build_lineage_confirmations; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.build_lineage_confirmations IS 'A credited creator confirmed the source and change note on this build revision.';
-
-
---
 -- Name: build_links; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3169,6 +3150,25 @@ CREATE SEQUENCE public.build_schematics_id_seq
 --
 
 ALTER SEQUENCE public.build_schematics_id_seq OWNED BY public.build_schematics.id;
+
+
+--
+-- Name: build_source_confirmations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_source_confirmations (
+    build_id bigint NOT NULL,
+    revision bigint NOT NULL,
+    account_id integer,
+    confirmed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE build_source_confirmations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.build_source_confirmations IS 'A credited creator confirmed the source and change note on this build revision.';
 
 
 --
@@ -8804,14 +8804,6 @@ ALTER TABLE ONLY public.build_image_mirrors
 
 
 --
--- Name: build_lineage_confirmations build_lineage_confirmations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.build_lineage_confirmations
-    ADD CONSTRAINT build_lineage_confirmations_pkey PRIMARY KEY (build_id);
-
-
---
 -- Name: build_links build_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8833,6 +8825,14 @@ ALTER TABLE ONLY public.build_schematics
 
 ALTER TABLE ONLY public.build_schematics
     ADD CONSTRAINT build_schematics_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: build_source_confirmations build_source_confirmations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_source_confirmations
+    ADD CONSTRAINT build_source_confirmations_pkey PRIMARY KEY (build_id);
 
 
 --
@@ -10601,13 +10601,6 @@ CREATE INDEX build_edit_history_timeline_idx ON public.build_edit_history USING 
 
 
 --
--- Name: build_lineage_confirmations_account_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX build_lineage_confirmations_account_idx ON public.build_lineage_confirmations USING btree (account_id);
-
-
---
 -- Name: build_schematics_block_count_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -10668,6 +10661,13 @@ CREATE INDEX build_schematics_rights_attested_by_idx ON public.build_schematics 
 --
 
 CREATE INDEX build_schematics_uploaded_by_idx ON public.build_schematics USING btree (uploaded_by_account_id);
+
+
+--
+-- Name: build_source_confirmations_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_source_confirmations_account_idx ON public.build_source_confirmations USING btree (account_id);
 
 
 --
@@ -13212,22 +13212,6 @@ ALTER TABLE ONLY public.build_image_mirrors
 
 
 --
--- Name: build_lineage_confirmations build_lineage_confirmations_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.build_lineage_confirmations
-    ADD CONSTRAINT build_lineage_confirmations_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
-
-
---
--- Name: build_lineage_confirmations build_lineage_confirmations_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.build_lineage_confirmations
-    ADD CONSTRAINT build_lineage_confirmations_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
-
-
---
 -- Name: build_links build_links_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -13265,6 +13249,22 @@ ALTER TABLE ONLY public.build_schematics
 
 ALTER TABLE ONLY public.build_schematics
     ADD CONSTRAINT build_schematics_uploaded_by_account_id_fkey FOREIGN KEY (uploaded_by_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_source_confirmations build_source_confirmations_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_source_confirmations
+    ADD CONSTRAINT build_source_confirmations_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: build_source_confirmations build_source_confirmations_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_source_confirmations
+    ADD CONSTRAINT build_source_confirmations_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 
 --

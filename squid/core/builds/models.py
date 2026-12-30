@@ -1428,11 +1428,11 @@ class StagedBuildEdit(Base, kw_only=True):
     saved_at: Mapped[Instant] = mapped_column(InstantUTC)
 
 
-class BuildLineageConfirmation(Base, kw_only=True):
+class BuildSourceConfirmation(Base, kw_only=True):
     """A credited creator confirmed the source and change note on this build revision."""
 
-    __tablename__ = "build_lineage_confirmations"
-    __table_args__ = (Index("build_lineage_confirmations_account_idx", "account_id"),)
+    __tablename__ = "build_source_confirmations"
+    __table_args__ = (Index("build_source_confirmations_account_idx", "account_id"),)
 
     build_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("builds.id", ondelete="CASCADE"), primary_key=True, autoincrement=False

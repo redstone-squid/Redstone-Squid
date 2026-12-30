@@ -79,7 +79,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/build_history_states.sql
 \ir public/SEQUENCES/build_history_states_id_seq.sql
 \ir public/TABLES/build_image_mirrors.sql
-\ir public/TABLES/build_lineage_confirmations.sql
 \ir public/TABLES/build_links.sql
 \ir public/TABLES/builds.sql
 \ir public/TABLES/media_artifact_objects.sql
@@ -92,6 +91,7 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/VIEWS/build_retained_previews.sql
 \ir public/TABLES/build_schematics.sql
 \ir public/SEQUENCES/build_schematics_id_seq.sql
+\ir public/TABLES/build_source_confirmations.sql
 \ir public/TABLES/build_source_messages.sql
 \ir public/TABLES/build_submissions.sql
 \ir public/TABLES/build_tag_assignments.sql
