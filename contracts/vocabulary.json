@@ -253,7 +253,7 @@
       "door_block_composition": "门方块材质",
       "hallway_arrangement": "走廊形状",
       "hallway_composition": "走廊材质",
-      "modifier": "变体"
+      "modifier": "修饰"
     },
     "record_fact": {
       "completion_at": "完成日期",
@@ -327,7 +327,7 @@
       "width": "宽度",
       "height": "高度",
       "depth": "深度",
-      "door_width": "门宽度",
+      "door_width": "门宽",
       "door_height": "门高",
       "door_depth": "门深",
       "orientation": "朝向",
@@ -348,12 +348,12 @@
     },
     "search_field_description": {
       "title": "作品或纪录标题中的文字。",
-      "name": "作者为作品取的名称。",
+      "name": "作品名称中的文字。",
       "subtitle": "标题下方副标题中的文字。",
       "description": "作品说明中的文字。",
-      "tag": "作品页面上显示的标签。",
+      "tag": "作品的社区标签。",
       "restriction": "元件或设计方面的限制。",
-      "type": "作品类型标签，例如内嵌或无缝。",
+      "type": "作品类型标签，例如平墙或无缝。",
       "pattern": "门的开口样式。",
       "creator": "作者署名或公开作者 ID。",
       "version": "作品适用的 Minecraft 发行版本。",
@@ -403,7 +403,7 @@
       "other": "其他"
     },
     "decision_reason_guidance": {
-      "missing_evidence": "请添加能展示作品运行情况的视频、投影文件或来源链接。",
+      "missing_evidence": "请添加能展示作品运行情况的视频、原理图或来源链接。",
       "incomplete": "请补全所列信息，以便审核人员核实作品。",
       "media": "请使用支持的格式重新上传图片或视频。",
       "measurement": "请在游戏中重新测量所列数据并更正。",
@@ -411,8 +411,8 @@
       "rules": "请阅读此分类的规则，作品符合规则后即可重新投稿。",
       "not_a_build": "请仅提交已建成且能正常运行的作品。",
       "conduct": "再次投稿前，请阅读社区规则。",
-      "duplicate": "目录中已有这件作品，原有署名已保留。",
-      "community_vote": "这件作品未通过社区投票。",
+      "duplicate": "目录中已有这个作品，原有署名已保留。",
+      "community_vote": "这个作品未通过社区投票。",
       "no_response": "你未在规定时间内完成修改。你可以重新投稿。",
       "other": "请查看审核人员的留言。"
     }
