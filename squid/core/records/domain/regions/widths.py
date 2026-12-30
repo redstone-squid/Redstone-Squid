@@ -16,7 +16,7 @@ from math import lcm
 
 from squid.core.builds.domain.expansion_math import ExpressionError, Formula, Polynomial
 from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.models import ConfigurationCandidate, Ranking
+from squid.core.records.domain.models import Candidate, Ranking
 from squid.core.records.domain.ranking import resolve_smallest
 from squid.core.records.domain.regions.math import (
     ArithmeticBudget,
@@ -283,7 +283,7 @@ def _resolve_region(
     budget: ArithmeticBudget,
 ) -> SmallestRecordRegion:
     witness = domain.minimum
-    candidates: list[ConfigurationCandidate] = []
+    candidates: list[Candidate] = []
     for source, formula in zip(sources, formulas, strict=True):
         if not any(domain.contains(witness) for domain in source.domain):
             continue
@@ -294,7 +294,7 @@ def _resolve_region(
         if formula is None:
             if source.minimum_volume is not None:
                 candidates.append(
-                    ConfigurationCandidate(
+                    Candidate(
                         source.build_id,
                         completion_at,
                         minimum_volume=source.minimum_volume,
@@ -311,9 +311,7 @@ def _resolve_region(
         if value <= 0 or value.denominator != 1:
             continue
         candidates.append(
-            ConfigurationCandidate(
-                source.build_id, completion_at, value.numerator, configuration_id=source.configuration_id
-            )
+            Candidate(source.build_id, completion_at, value.numerator, configuration_id=source.configuration_id)
         )
     result = resolve_smallest(candidates)
     ranking = BuildCredit(candidates).record(result)

@@ -6,9 +6,9 @@ from datetime import datetime
 from itertools import groupby
 
 from squid.core.builds.domain.expansion_evaluation import PointStatus
-from squid.core.records.domain.door_evidence import LiveDoorRecord
+from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.records.domain.frontier import HolderPeriod, reconstruct_frontier_history
-from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, ConfigurationCandidate, RecordCriterion
+from squid.core.records.domain.models import DOOR_TIMING_METHODS, Candidate, RecordCriterion
 from squid.core.records.domain.ranking import resolve_record
 
 
@@ -80,7 +80,7 @@ class DoorHolderHistory:
     complete: bool
 
     @classmethod
-    def reconstruct(cls, record: LiveDoorRecord) -> DoorHolderHistory:
+    def reconstruct(cls, record: DoorComparison) -> DoorHolderHistory:
         """Replay dated configurations, merging adjacent periods with the same builds."""
         supported = [c.as_candidate() for c in record.configurations if c.membership is PointStatus.SUPPORTED]
         complete = all(c.completion_at is not None for c in supported) and not any(
@@ -89,8 +89,8 @@ class DoorHolderHistory:
         if record.criterion is RecordCriterion.FRONTIER:
             return cls(reconstruct_frontier_history(supported, DOOR_TIMING_METHODS), complete)
 
-        def period_for(holders: tuple[ConfigurationCandidate, ...], date: datetime) -> HolderPeriod:
+        def period_for(holders: tuple[Candidate, ...], date: datetime) -> HolderPeriod:
             builds = tuple(sorted({c.build_id for c in holders}))
-            return HolderPeriod(builds, date, configuration_ids=tuple(c.configuration_id for c in holders))
+            return HolderPeriod(builds, date, configuration_ids=tuple(c.entrant_id for c in holders))
 
         return cls(_holder_periods(record.criterion, DOOR_TIMING_METHODS, supported, period_for), complete)

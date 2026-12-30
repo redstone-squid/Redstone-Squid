@@ -124,7 +124,7 @@ def test_finite_periodic_domains(initial: tuple[int, ...], steps: tuple[int, ...
     )
     normalized = NormalizedExpansion.from_source(source)
     assert [
-        n for n in range(1, 12) if normalized.evaluate((n, 3, 1)).configurations[0].status is PointStatus.SUPPORTED
+        n for n in range(1, 12) if normalized.evaluate((n, 3, 1)).configurations[0].membership is PointStatus.SUPPORTED
     ] == supported
 
 
@@ -134,15 +134,15 @@ def test_coupled_mapping_and_noninteger_parameters() -> None:
     result = normalized.evaluate((8, 2, 1)).configurations[0]
     assert result.parameters == (("x", 5), ("y", 3))
     assert result.volume == 15
-    assert normalized.evaluate((7, 2, 1)).configurations[0].status is PointStatus.OUTSIDE_DOMAIN
+    assert normalized.evaluate((7, 2, 1)).configurations[0].membership is PointStatus.OUTSIDE_DOMAIN
     square = NormalizedExpansion.from_source(family(opening_height="n"))
-    assert square.evaluate((6, 5, 1)).configurations[0].status is PointStatus.OUTSIDE_DOMAIN
+    assert square.evaluate((6, 5, 1)).configurations[0].membership is PointStatus.OUTSIDE_DOMAIN
 
 
 @pytest.mark.parametrize("opening", [{"opening_width": "n*n"}, {"opening_width": "3"}])
 def test_unsupported_or_ambiguous_mapping_is_reported(opening: dict[str, object]) -> None:
     result = NormalizedExpansion.from_source(family(**opening)).evaluate((6, 3, 1)).configurations[0]
-    assert result.status is PointStatus.UNRESOLVED
+    assert result.membership is PointStatus.UNRESOLVED
     assert any(d.code == "ambiguous_mapping" for d in result.diagnostics)
 
 
@@ -188,4 +188,4 @@ def test_periodic_membership_matches_explicit_small_sequence(initial: list[int],
     normalized = NormalizedExpansion.from_source(family((parameter(initial_steps=initial, repeating_steps=steps),)))
     for n in range(1, 80):
         result = normalized.evaluate((n, 3, 1)).configurations[0]
-        assert (result.status is PointStatus.SUPPORTED) == (n in supported)
+        assert (result.membership is PointStatus.SUPPORTED) == (n in supported)

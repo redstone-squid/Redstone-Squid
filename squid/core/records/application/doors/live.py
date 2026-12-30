@@ -26,7 +26,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.door_evidence import LiveDoorConfiguration, LiveDoorRecord
+from squid.core.records.domain.door_comparison import DoorComparison, EnteredConfiguration
 from squid.core.records.domain.frontier import resolve_frontier
 from squid.core.records.domain.models import DOOR_TIMING_METHODS
 from squid.core.records.domain.ranking import resolve_record
@@ -168,9 +168,9 @@ class DoorRecordLookup(DoorRecordCategory):
 
 def evaluate_door_record(
     request: DoorRecordLookup, sources: Sequence[CandidateBuild], *, evaluated_at: datetime
-) -> LiveDoorRecord:
+) -> DoorComparison:
     """Compare sources already filtered to the requested tags and version."""
-    configurations: list[LiveDoorConfiguration] = []
+    configurations: list[EnteredConfiguration] = []
     for source in sorted(sources, key=lambda source: source.candidate.build_id):
         configurations.extend(source.configurations_at(request.opening, first_id=len(configurations)))
     return resolve_door_configurations(request, tuple(configurations), evaluated_at=evaluated_at)
@@ -178,10 +178,10 @@ def evaluate_door_record(
 
 def resolve_door_configurations(
     request: DoorRecordLookup,
-    configurations: tuple[LiveDoorConfiguration, ...],
+    configurations: tuple[EnteredConfiguration, ...],
     *,
     evaluated_at: datetime,
-) -> LiveDoorRecord:
+) -> DoorComparison:
     """Compare configurations with proven membership; IDs must index the tuple.
 
     Uncertain expansion claims stay in the evidence but cannot compete until
@@ -198,7 +198,7 @@ def resolve_door_configurations(
 
     credit = BuildCredit(eligible)
     build_result = credit.record(result) if frontier is None else credit.frontier(frontier).as_record()
-    return LiveDoorRecord(
+    return DoorComparison(
         request.opening,
         request.criterion,
         request.version_id,

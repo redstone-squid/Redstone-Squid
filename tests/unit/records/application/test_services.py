@@ -376,9 +376,8 @@ async def test_ordinary_records_evaluate_families_and_keep_the_source_evidence()
     await service.rebuild(kinds=(BuildKind.DOOR,))
     assert len(runs.batches[0].records) == len(RecordCriterion)
     for record in runs.batches[0].records:
-        assert record.door_evidence is not None
-        assert record.door_evidence.sources[0].parameterization == family.parameterization
-        configuration = next(c for c in record.door_evidence.evaluation.configurations if c.build_id == 2)
+        assert record.door is not None
+        configuration = next(c for c in record.door.configurations if c.build_id == 2)
         assert configuration.parameters == (("n", 2),)
         assert configuration.volume == 10
         assert configuration.timing_variants == ((3, None, None, None, None, None),)

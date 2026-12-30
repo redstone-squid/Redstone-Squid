@@ -224,7 +224,7 @@ class NormalizedExpansion:
         status = None
         if width is not None and height is not None and width > 0 and height > 0 and (depth or 1) > 0:
             point = self.evaluate((width, height, depth or 1))
-            statuses = {configuration.status for configuration in point.configurations}
+            statuses = {configuration.membership for configuration in point.configurations}
             status = next(
                 (
                     candidate
@@ -284,17 +284,16 @@ class ExpansionReview:
 
 
 @dataclass(frozen=True, slots=True)
-class PointConfiguration:
-    """One branch's result; supported membership does not imply known metrics.
+class DoorConfiguration:
+    """A door as one branch of its formulas builds it at an opening.
 
-    Volume is cumulative wiring volume. Timings use six game-tick slots in Door
-    Rules priority order, with None for unknown or invalid measurements. Branch
-    completion claims remain source text and are not interpreted as evidence of
-    completion at every size.
+    A null branch index is a fixed door, or formulas without a usable branch. Supported
+    membership does not imply known metrics. Volume is cumulative wiring volume. Timings
+    are game ticks in Door Rules priority order, with None for unknown or invalid values.
     """
 
-    branch_index: int
-    status: PointStatus
+    branch_index: int | None
+    membership: PointStatus
     parameters: tuple[tuple[str, int], ...] = ()
     volume: int | None = None
     timing_variants: tuple[tuple[int | None, ...], ...] = ()
@@ -304,13 +303,13 @@ class PointConfiguration:
 @dataclass(frozen=True, slots=True)
 class PointEvaluation:
     opening: tuple[int, int, int]
-    configurations: tuple[PointConfiguration, ...]
+    configurations: tuple[DoorConfiguration, ...]
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
 
     @property
     def competes(self) -> bool:
         """Whether some branch is supported or unresolved here, as record categories count families."""
-        return any(c.status in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in self.configurations)
+        return any(c.membership in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in self.configurations)
 
 
 def _inverse(opening: tuple[Formula, ...], count: int) -> tuple[tuple[Fraction, ...], ...]:
@@ -580,19 +579,19 @@ def _settled_parameter(parameter: ExpansionParameter) -> ExpansionParameter:
 
 def _evaluate_branch(
     expansion: NormalizedExpansion, branch: NormalizedBranch, opening: tuple[int, int, int]
-) -> PointConfiguration:
+) -> DoorConfiguration:
     if branch.inverse is None:
         status = PointStatus.UNRESOLVED if branch.opening_stated else PointStatus.UNMAPPED
-        return PointConfiguration(branch.index, status, diagnostics=branch.diagnostics)
+        return DoorConfiguration(branch.index, status, diagnostics=branch.diagnostics)
     parameters = tuple(
         sum((coefficient * value for coefficient, value in zip(row, (*opening, 1), strict=True)), Fraction(0))
         for row in branch.inverse
     )
     if any(value.denominator != 1 for value in parameters):
-        return PointConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
+        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
     values = tuple(value.numerator for value in parameters)
     if tuple(formula.evaluate(values) for formula in branch.opening) != opening:
-        return PointConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
+        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
     assignments = tuple(
         (parameter.name, value) for parameter, value in zip(expansion.source.parameters, values, strict=True)
     )
@@ -601,12 +600,12 @@ def _evaluate_branch(
         _contains(parameter, value) for parameter, value in zip(expansion.source.parameters, values, strict=True)
     ]
     if False in membership:
-        return PointConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
+        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
     domain_valid = branch.domain_valid
     if branch.domain is not None:
         try:
             if not branch.domain.evaluate(values):
-                return PointConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
+                return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
         except ExpressionError as error:
             domain_valid = False
             diagnostics.append(ExpansionDiagnostic(f"branches[{branch.index}].domain", "invalid_value", str(error)))
@@ -620,7 +619,7 @@ def _evaluate_branch(
                 )
             )
     if None in membership or not domain_valid:
-        return PointConfiguration(branch.index, PointStatus.UNRESOLVED, assignments, diagnostics=tuple(diagnostics))
+        return DoorConfiguration(branch.index, PointStatus.UNRESOLVED, assignments, diagnostics=tuple(diagnostics))
 
     def measurement(formula: Formula | None, path: str, minimum: int | None) -> int | None:
         if formula is None:
@@ -644,4 +643,4 @@ def _evaluate_branch(
         )
         for variants in branch.timings
     )
-    return PointConfiguration(branch.index, PointStatus.SUPPORTED, assignments, volume, timings, tuple(diagnostics))
+    return DoorConfiguration(branch.index, PointStatus.SUPPORTED, assignments, volume, timings, tuple(diagnostics))

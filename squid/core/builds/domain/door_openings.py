@@ -10,7 +10,7 @@ from typing import Self
 from squid.core.builds.domain.door_form import DoorScaling, TileableDoor
 from squid.core.builds.domain.expandable_size import AdjustableAxis, FixedAxis, OpeningAxis, read_axis
 from squid.core.builds.domain.expansion import DoorParameterization
-from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion, PointConfiguration, PointStatus
+from squid.core.builds.domain.expansion_evaluation import DoorConfiguration, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.expansion_math import ExpressionError
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
 from squid.core.builds.domain.openings import Opening, OpeningGrid, OpeningGridError
@@ -26,7 +26,7 @@ _TIMINGS = (
     "opening_reset_time",
     "closing_reset_time",
 )
-"""The fields of `DoorAtOpening` in the order of `PointConfiguration.timing_variants`."""
+"""The fields of `DoorAtOpening` in the order of `DoorConfiguration.timing_variants`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,16 +57,17 @@ class DoorAtOpening:
         ways = [opening, (height, width, depth)] if flippable and width != height else [opening]
         expansion = NormalizedExpansion.from_source(formulas)
         points = [expansion.evaluate(way) for way in ways]
-        fitting = [c for point in points for c in point.configurations if c.status is PointStatus.SUPPORTED]
+        fitting = [c for point in points for c in point.configurations if c.membership is PointStatus.SUPPORTED]
         if not fitting:
             return cls(opening, supported=False) if any(point.competes for point in points) else None
 
-        def size(configuration: PointConfiguration) -> tuple[bool, int]:
+        def size(configuration: DoorConfiguration) -> tuple[bool, int]:
             return configuration.volume is None, configuration.volume or 0
 
         smallest = min(fitting, key=size)
         # The first set of timings is the main one.
         timings = dict(zip(_TIMINGS, next(iter(smallest.timing_variants), ()), strict=False))
+        assert smallest.branch_index is not None
         label = formulas.branches[smallest.branch_index].label if len(formulas.branches) > 1 else None
         return cls(opening, supported=True, volume=smallest.volume, variant=label, **timings)
 
@@ -151,7 +152,7 @@ class SupportedOpenings:
         """The supported openings that `wanted` keeps among the first few of `grid`."""
         for opening in islice(grid.openings(), _MOST_TRIED):
             if wanted.contains(opening, flippable=flippable) and any(
-                configuration.status is PointStatus.SUPPORTED
+                configuration.membership is PointStatus.SUPPORTED
                 for configuration in self.expansion.evaluate(opening).configurations
             ):
                 yield opening

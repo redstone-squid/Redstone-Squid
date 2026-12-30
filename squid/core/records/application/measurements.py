@@ -15,8 +15,7 @@ def metric_snapshot(
     include_competitor: bool = False,
     configuration_ids: tuple[int, ...] | None = None,
 ) -> dict[str, object]:
-    if computed.door_evidence is not None:
-        evaluation = computed.door_evidence.evaluation
+    if (evaluation := computed.door) is not None:
         winners = evaluation.holder_configuration_ids if configuration_ids is None else configuration_ids
         configurations = tuple(
             c

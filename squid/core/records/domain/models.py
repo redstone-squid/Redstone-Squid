@@ -5,7 +5,6 @@ from collections.abc import Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
-from typing import override
 
 from squid.core.errors import ValidationError
 from squid.core.i18n import tr
@@ -188,7 +187,7 @@ class MissingFact:
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
-    """The fixed-volume and timing facts for one competing build."""
+    """What a build, or one configuration of an expandable door, competes with."""
 
     build_id: int
     completion_at: datetime | None = None
@@ -196,11 +195,13 @@ class Candidate:
     timing_variants: tuple[TimingVariant, ...] = ()
     minimum_volume: int | None = None
     """Width times height for a fixed build whose physical depth is unknown."""
+    configuration_id: int | None = None
+    """The configuration within its comparison, when a door's configurations compete separately."""
 
     @property
     def entrant_id(self) -> int:
-        """A fixed build enters once, under its own ID."""
-        return self.build_id
+        """What a ranking calls this candidate: its configuration if it has one, otherwise its build."""
+        return self.build_id if self.configuration_id is None else self.configuration_id
 
     def with_dimensions(self, width: int | None, height: int | None, depth: int | None) -> Candidate:
         if width is None or height is None:
@@ -214,18 +215,6 @@ class Candidate:
         if any(volume is not None and volume <= 0 for volume in (self.fixed_volume, self.minimum_volume)):
             msg = tr(t"records-fixed-volume-positive = Fixed volume must be positive.")
             raise ValidationError(msg)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ConfigurationCandidate(Candidate):
-    """One configuration competing independently on behalf of its build."""
-
-    configuration_id: int
-
-    @property
-    @override
-    def entrant_id(self) -> int:
-        return self.configuration_id
 
 
 @dataclass(frozen=True, slots=True)

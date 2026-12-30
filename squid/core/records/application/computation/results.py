@@ -7,7 +7,7 @@ from typing import Self, override
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.domain import Candidate, FormattedTitle, Ranking, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import DoorRecordEvidence
+from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.records.domain.frontier import Frontier, HolderPeriod
 from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.domain.rules import record_criteria
@@ -96,7 +96,8 @@ class ComputedRecordResult:
     ranking: Ranking
     history: tuple[HolderPeriod, ...] = ()
     history_complete: bool = True
-    door_evidence: DoorRecordEvidence | None = None
+    door: DoorComparison | None = None
+    """The comparison of door configurations behind it, for a door at one size."""
     frontier: Frontier | None = None
     frontier_entrants: frozenset[int] = frozenset()
     """The builds measured well enough to compete for a frontier point."""
@@ -105,7 +106,5 @@ class ComputedRecordResult:
         """The same result for another version scope whose eligible builds are identical."""
         if version_id == self.version_id:
             return self
-        evidence = self.door_evidence
-        if evidence is not None:
-            evidence = evidence.model_copy(update={"evaluation": replace(evidence.evaluation, version_id=version_id)})
-        return replace(self, version_id=version_id, door_evidence=evidence)
+        door = None if self.door is None else replace(self.door, version_id=version_id)
+        return replace(self, version_id=version_id, door=door)

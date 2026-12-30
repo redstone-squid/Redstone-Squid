@@ -12,7 +12,7 @@ from squid.core.records.application.computation.results import (
 from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import (
-    LiveDoorRecord,
+    DoorComparison,
     evaluate_door_record,
     resolve_door_configurations,
 )
@@ -25,7 +25,6 @@ from squid.core.records.domain import (
     TitleFormatter,
 )
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.door_evidence import DoorParameterizationSource, DoorRecordEvidence
 from squid.core.records.domain.frontier import HolderPeriod
 from squid.core.records.domain.ranking import resolve_record
 from squid.core.records.domain.rules import timing_methods
@@ -77,13 +76,13 @@ class RecordCalculator:
             for source in snapshot.sources
             if source.candidate.build_id in ids and (version_id is None or version_id in source.version_ids)
         )
-        families = tuple(source for source in sources if source.parameterization is not None)
-        evaluation: LiveDoorRecord | None = None
+        scaled = any(source.parameterization is not None for source in sources)
+        evaluation: DoorComparison | None = None
         records: list[ComputedRecordResult] = []
         for criterion in category.criteria:
             if only is not None and criterion is not only:
                 continue
-            evidence = None
+            door = None
             query = door_category_lookup(category.identity, criterion=criterion, version_id=version_id)
             if query is not None:
                 evaluation = (
@@ -93,23 +92,12 @@ class RecordCalculator:
                         query, evaluation.configurations, evaluated_at=evaluation.evaluated_at
                     )
                 )
-                if families or criterion is RecordCriterion.FRONTIER:
-                    evidence = DoorRecordEvidence(
-                        evaluation=evaluation,
-                        sources=tuple(
-                            DoorParameterizationSource(
-                                build_id=s.candidate.build_id, parameterization=s.parameterization
-                            )
-                            for s in families
-                            if s.parameterization is not None
-                        ),
-                    )
+                if scaled or criterion is RecordCriterion.FRONTIER:
+                    door = evaluation
             if criterion is RecordCriterion.FRONTIER:
-                if not category.dimensions or (kind is BuildKind.DOOR and evidence is None):
+                if not category.dimensions or (kind is BuildKind.DOOR and door is None):
                     continue
-                record = compute_frontier_record(
-                    category, version_id, self._formatter, evidence, methods, history=history
-                )
+                record = compute_frontier_record(category, version_id, self._formatter, door, methods, history=history)
                 if record.ranking or include_empty:
                     records.append(record)
                 continue
@@ -122,8 +110,8 @@ class RecordCalculator:
                 continue
             periods: tuple[HolderPeriod, ...] = ()
             history_complete = False
-            if history and evidence is not None:
-                chronology = DoorHolderHistory.reconstruct(evidence.evaluation)
+            if history and door is not None:
+                chronology = DoorHolderHistory.reconstruct(door)
                 periods, history_complete = chronology.periods, chronology.complete
             elif history:
                 periods = reconstruct_history(criterion, methods, category.candidates)
@@ -137,7 +125,7 @@ class RecordCalculator:
                     ranking=ranking,
                     history=periods,
                     history_complete=history_complete,
-                    door_evidence=evidence,
+                    door=door,
                 )
             )
         return records

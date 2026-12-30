@@ -146,7 +146,6 @@ answer different questions:
 
 Activating a different combination queues a full rebuild for each build kind.
 A build edit advances the input generation under the same rules revision.
-Door point evidence also carries its own calculator version.
 
 ## Publication
 

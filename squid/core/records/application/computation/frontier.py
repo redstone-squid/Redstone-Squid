@@ -6,7 +6,7 @@ from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.computation.results import CategoryCandidates, ComputedRecordResult
 from squid.core.records.domain import RecordCriterion, TitleFormatter
 from squid.core.records.domain.credit import BuildCredit
-from squid.core.records.domain.door_evidence import DoorRecordEvidence
+from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.records.domain.frontier import ranked_timings, reconstruct_frontier_history, resolve_frontier
 
 
@@ -14,19 +14,19 @@ def compute_frontier_record(
     category: CategoryCandidates,
     version_id: int | None,
     formatter: TitleFormatter,
-    evidence: DoorRecordEvidence | None,
+    door: DoorComparison | None,
     methods: Sequence[str],
     *,
     history: bool = True,
 ) -> ComputedRecordResult:
     """Resolve the frontier; without `history`, leave its chronology empty."""
-    configs = evidence.evaluation.configurations if evidence else ()
-    if evidence is None:
+    configs = door.configurations if door else ()
+    if door is None:
         candidates = category.candidates
         points = resolve_frontier(candidates, methods)
     else:
         candidates = tuple(c.as_candidate() for c in configs if c.membership is PointStatus.SUPPORTED)
-        configuration_points = evidence.evaluation.frontier_configurations
+        configuration_points = door.frontier_configurations
         assert configuration_points is not None
         points = BuildCredit(candidates).frontier(configuration_points)
 
@@ -42,7 +42,7 @@ def compute_frontier_record(
         formatter.format_record(RecordCriterion.FRONTIER, category.category_text),
         points.as_record(),
         history_complete=complete,
-        door_evidence=evidence,
+        door=door,
         frontier=points,
         history=chronology,
         frontier_entrants=frozenset(c.build_id for c in entrants),

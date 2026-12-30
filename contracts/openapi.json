@@ -74739,6 +74739,77 @@
         "required": [],
         "title": "DoorChanges"
       },
+      "DoorComparison": {
+        "properties": {
+          "opening": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "version_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ranking": {
+            "$ref": "#/components/schemas/Ranking"
+          },
+          "holder_configuration_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "configurations": {
+            "items": {
+              "$ref": "#/components/schemas/EnteredConfiguration"
+            },
+            "type": "array"
+          },
+          "frontier_configurations": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Frontier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "configurations",
+          "criterion",
+          "evaluated_at",
+          "holder_configuration_ids",
+          "opening",
+          "ranking",
+          "version_id"
+        ],
+        "title": "DoorComparison"
+      },
       "DoorDetails": {
         "properties": {
           "door_dimensions": {
@@ -75286,7 +75357,7 @@
       "DoorPointResult": {
         "properties": {
           "evaluation": {
-            "$ref": "#/components/schemas/LiveDoorRecord"
+            "$ref": "#/components/schemas/DoorComparison"
           },
           "status": {
             "$ref": "#/components/schemas/PointRecordStatus"
@@ -76815,6 +76886,107 @@
         "properties": {},
         "title": "EmptyParams",
         "type": "object"
+      },
+      "EnteredConfiguration": {
+        "properties": {
+          "branch_index": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "membership": {
+            "$ref": "#/components/schemas/PointStatus"
+          },
+          "parameters": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array",
+            "default": []
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timing_variants": {
+            "items": {
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "default": []
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionDiagnostic"
+            },
+            "type": "array",
+            "default": []
+          },
+          "id": {
+            "type": "integer"
+          },
+          "build_id": {
+            "type": "integer"
+          },
+          "completion_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimum_volume": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "branch_index",
+          "build_id",
+          "id",
+          "membership"
+        ],
+        "title": "EnteredConfiguration"
       },
       "EntranceChanges": {
         "properties": {
@@ -80305,178 +80477,6 @@
           "authorization_url"
         ],
         "title": "LinkAuthorization"
-      },
-      "LiveDoorConfiguration": {
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "build_id": {
-            "type": "integer"
-          },
-          "branch_index": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "membership": {
-            "$ref": "#/components/schemas/PointStatus"
-          },
-          "parameters": {
-            "items": {
-              "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array",
-            "default": []
-          },
-          "volume": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timing_variants": {
-            "items": {
-              "items": {
-                "oneOf": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "array",
-            "default": []
-          },
-          "completion_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "diagnostics": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionDiagnostic"
-            },
-            "type": "array",
-            "default": []
-          },
-          "minimum_volume": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "branch_index",
-          "build_id",
-          "id",
-          "membership"
-        ],
-        "title": "LiveDoorConfiguration"
-      },
-      "LiveDoorRecord": {
-        "properties": {
-          "opening": {
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "type": "array"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "version_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "evaluated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "ranking": {
-            "$ref": "#/components/schemas/Ranking"
-          },
-          "holder_configuration_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "configurations": {
-            "items": {
-              "$ref": "#/components/schemas/LiveDoorConfiguration"
-            },
-            "type": "array"
-          },
-          "frontier_configurations": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Frontier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "configurations",
-          "criterion",
-          "evaluated_at",
-          "holder_configuration_ids",
-          "opening",
-          "ranking",
-          "version_id"
-        ],
-        "title": "LiveDoorRecord"
       },
       "MapNameRequest": {
         "properties": {

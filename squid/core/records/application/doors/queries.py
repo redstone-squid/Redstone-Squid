@@ -25,7 +25,7 @@ from squid.core.records.application.doors.region_publications import (
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.application.ports import DoorCandidateReader, RecordVersionReader
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
-from squid.core.records.domain.door_evidence import LiveDoorRecord
+from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 
 
@@ -49,7 +49,7 @@ class DoorPointResult:
     distinguishes an excluded opening from an unresolved claim or missing metric.
     """
 
-    evaluation: LiveDoorRecord
+    evaluation: DoorComparison
     status: PointRecordStatus
     history: DoorHolderHistory
     unresolved_membership_ids: tuple[int, ...]

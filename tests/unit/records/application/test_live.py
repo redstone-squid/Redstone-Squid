@@ -15,7 +15,7 @@ from squid.core.builds.domain.expansion import (
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.candidates import CandidateBuild
-from squid.core.records.application.doors.live import DoorRecordLookup, LiveDoorRecord, evaluate_door_record
+from squid.core.records.application.doors.live import DoorComparison, DoorRecordLookup, evaluate_door_record
 from squid.core.records.application.history import DoorHolderHistory
 from squid.core.records.domain import BuildKind, Candidate, RecordCriterion, TimingVariant
 
@@ -67,7 +67,7 @@ def family(*branches: ExpansionBranch, parameter: ExpansionParameter | None = No
 
 def lookup(
     *sources: CandidateBuild, title: RecordCriterion = RecordCriterion.SMALLEST, width: int = 6
-) -> LiveDoorRecord:
+) -> DoorComparison:
     return evaluate_door_record(DoorRecordLookup(opening=(width, 3, 1), criterion=title), sources, evaluated_at=NOW)
 
 

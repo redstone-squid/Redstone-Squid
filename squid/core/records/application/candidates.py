@@ -11,7 +11,7 @@ from squid.core.catalogue.domain.titles import TitleTag
 from squid.core.errors import DataIntegrityError
 from squid.core.i18n import tr
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, ExtenderCategory
-from squid.core.records.domain.door_evidence import LiveDoorConfiguration
+from squid.core.records.domain.door_comparison import EnteredConfiguration
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.tags.domain.official import Expansion
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -110,16 +110,16 @@ class CandidateBuild:
         """Whether the opening and volume are one tile's, so it never meets doors of one size."""
         return any(tag.per_tile for tag in self.restrictions)
 
-    def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[LiveDoorConfiguration]:
+    def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[EnteredConfiguration]:
         """Yield point evidence with consecutive IDs, including unresolved branch claims."""
         build = self.candidate
         if self.parameterization is None:
             if self.door_opening == opening:
-                yield LiveDoorConfiguration(
-                    first_id,
-                    build.build_id,
+                yield EnteredConfiguration(
                     None,
                     PointStatus.SUPPORTED,
+                    id=first_id,
+                    build_id=build.build_id,
                     volume=build.fixed_volume,
                     minimum_volume=build.minimum_volume,
                     timing_variants=tuple(variant.values for variant in build.timing_variants),
@@ -129,10 +129,11 @@ class CandidateBuild:
 
         point = NormalizedExpansion.from_source(self.parameterization).evaluate(opening)
         if not point.configurations:
-            yield LiveDoorConfiguration(
-                first_id, build.build_id, None, PointStatus.UNMAPPED, diagnostics=point.diagnostics
+            yield EnteredConfiguration(
+                None, PointStatus.UNMAPPED, id=first_id, build_id=build.build_id, diagnostics=point.diagnostics
             )
         for id_, configuration in enumerate(point.configurations, first_id):
+            assert configuration.branch_index is not None
             branch = self.parameterization.branches[configuration.branch_index]
             date = min((c.completed_at for c in branch.completions if c.opening == opening), default=None)
             diagnostics = point.diagnostics + configuration.diagnostics
@@ -144,11 +145,11 @@ class CandidateBuild:
                         "No verified completion date for this configuration.",
                     ),
                 )
-            yield LiveDoorConfiguration(
-                id_,
-                build.build_id,
+            yield EnteredConfiguration(
                 configuration.branch_index,
-                configuration.status,
+                configuration.membership,
+                id=id_,
+                build_id=build.build_id,
                 parameters=configuration.parameters,
                 volume=configuration.volume,
                 timing_variants=tuple(

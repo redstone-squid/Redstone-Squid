@@ -1616,6 +1616,24 @@ export type DoorChanges = {
 };
 
 /**
+ * DoorComparison
+ */
+export type DoorComparison = {
+    opening: [
+        number,
+        number,
+        number
+    ];
+    criterion: RecordCriterion;
+    version_id: number | null;
+    evaluated_at: string;
+    ranking: Ranking;
+    holder_configuration_ids: Array<number>;
+    configurations: Array<EnteredConfiguration>;
+    frontier_configurations?: Frontier | null;
+};
+
+/**
  * DoorDetails
  */
 export type DoorDetails = {
@@ -1754,7 +1772,7 @@ export type DoorPointQuery = {
  * DoorPointResult
  */
 export type DoorPointResult = {
-    evaluation: LiveDoorRecord;
+    evaluation: DoorComparison;
     status: PointRecordStatus;
     history: DoorHolderHistory;
     unresolved_membership_ids: Array<number>;
@@ -2187,6 +2205,25 @@ export type EffectDetail = {
  */
 export type EmptyParams = {
     [key: string]: never;
+};
+
+/**
+ * EnteredConfiguration
+ */
+export type EnteredConfiguration = {
+    branch_index: number | null;
+    membership: PointStatus;
+    parameters?: Array<[
+        string,
+        number
+    ]>;
+    volume?: number | null;
+    timing_variants?: Array<Array<number | null>>;
+    diagnostics?: Array<ExpansionDiagnostic>;
+    id: number;
+    build_id: number;
+    completion_at?: string | null;
+    minimum_volume?: number | null;
 };
 
 /**
@@ -3032,43 +3069,6 @@ export type JsonValue = null | boolean | number | string | Array<JsonValue> | {
  */
 export type LinkAuthorization = {
     authorization_url: string;
-};
-
-/**
- * LiveDoorConfiguration
- */
-export type LiveDoorConfiguration = {
-    id: number;
-    build_id: number;
-    branch_index: number | null;
-    membership: PointStatus;
-    parameters?: Array<[
-        string,
-        number
-    ]>;
-    volume?: number | null;
-    timing_variants?: Array<Array<number | null>>;
-    completion_at?: string | null;
-    diagnostics?: Array<ExpansionDiagnostic>;
-    minimum_volume?: number | null;
-};
-
-/**
- * LiveDoorRecord
- */
-export type LiveDoorRecord = {
-    opening: [
-        number,
-        number,
-        number
-    ];
-    criterion: RecordCriterion;
-    version_id: number | null;
-    evaluated_at: string;
-    ranking: Ranking;
-    holder_configuration_ids: Array<number>;
-    configurations: Array<LiveDoorConfiguration>;
-    frontier_configurations?: Frontier | null;
 };
 
 /**

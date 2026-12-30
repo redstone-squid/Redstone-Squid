@@ -312,10 +312,10 @@ def _branch_candidate(
             budget.spend()
             width = period * start + residue
             point = single.evaluate(line.opening(width)).configurations[0]
-            if point.status is PointStatus.UNRESOLVED:
+            if point.membership is PointStatus.UNRESOLVED:
                 msg = f"Build {build_id}, branch {branch.index}: membership is unknown at width {width}."
                 raise RegionArithmeticError(msg)
-            if point.status is PointStatus.SUPPORTED:
+            if point.membership is PointStatus.SUPPORTED:
                 if branch.volume_checks:
                     failed = [issue for _, issue in branch.volume_checks if issue in point.diagnostics]
                     if failed:
