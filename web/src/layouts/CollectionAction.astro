@@ -1,21 +1,25 @@
 ---
-import type { CatalogueTarget, CreatorTarget } from "@/generated/types.gen";
+import ListPlus from "@lucide/svelte/icons/list-plus";
 import Picker from "@/features/catalogue/collections/CollectionPicker.svelte";
+import type { CatalogueTarget, CreatorTarget } from "@/generated/types.gen";
+import * as m from "@/locales/messages.gen";
+import Button from "@/ui/actions/Button.svelte";
 
+// "Add to collection…" as a button or, with `menuLink`, for the link to `fallbackHref` that a
+// More menu already shows. Signed out, either leads to that page, which asks to sign in.
 type Props = { target: CatalogueTarget | CreatorTarget; fallbackHref: string; menuLink?: boolean };
-const props = {
-  ...Astro.props,
-  signedIn: Boolean(Astro.locals.session?.user),
-  apiBaseUrl: Astro.locals.config.apiBaseUrl,
-};
+const { fallbackHref, menuLink = false } = Astro.props;
+const props = { ...Astro.props, apiBaseUrl: Astro.locals.config.apiBaseUrl };
 ---
 
-{props.signedIn ? (
-  props.menuLink ? (
-    <Picker client:load {...props} />
-  ) : (
-    <Picker client:idle {...props} />
+{!Astro.locals.session?.user ? (
+  !menuLink && (
+    <Button href={fallbackHref} icon={ListPlus}>
+      {m.collectionsAddAction()}
+    </Button>
   )
+) : menuLink ? (
+  <Picker client:load {...props} />
 ) : (
-  <Picker {...props} />
+  <Picker client:idle {...props} />
 )}

@@ -1,4 +1,5 @@
 import { mount, unmount } from "svelte";
+import { leaveMenu } from "@/ui/lib/menu";
 import FormDialog from "./FormDialog.svelte";
 import { readPage } from "./in-place";
 
@@ -48,11 +49,6 @@ let shown: Record<string, unknown> | undefined;
  * check, and pages that redirect, such as to sign-in, open normally.
  */
 export async function showFormDialog(link: HTMLAnchorElement): Promise<void> {
-  const menu = link.closest<HTMLElement>("[popover]");
-  const opener =
-    menu === null
-      ? link
-      : document.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`);
   const response = await fetch(link.href);
   const page = await readPage(response);
   const plain =
@@ -65,7 +61,7 @@ export async function showFormDialog(link: HTMLAnchorElement): Promise<void> {
   // Scripts of a page shown in a dialog don't run by themselves.
   if (form.body.querySelector("[data-suggest-people]") !== null)
     void import("@/features/access/suggest-people");
-  menu?.hidePopover();
+  const opener = leaveMenu(link);
   if (shown !== undefined) void unmount(shown);
   shown = mount(FormDialog, {
     target: document.body,
