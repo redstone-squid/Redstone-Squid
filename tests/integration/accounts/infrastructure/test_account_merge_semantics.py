@@ -26,6 +26,7 @@ from squid.core.notifications.models import (
     NotificationDeliveryRecord,
 )
 from squid.core.submissions.models.entities import SubmissionDraft
+from squid.core.voting.models import PollSchedule, PollTimeZone
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
@@ -215,3 +216,43 @@ async def test_merge_unions_favourites_at_their_earliest_save_time(
             (survivor.id, shared.id, first),
             (survivor.id, moved.id, later),
         }
+
+
+@pytest.mark.parametrize(("own_zone", "kept"), [("Asia/Tokyo", "Asia/Tokyo"), (None, "Europe/Berlin")])
+async def test_merge_moves_scheduled_polls_and_keeps_one_time_zone(
+    migrated_session_factory: async_sessionmaker[AsyncSession], own_zone: str | None, kept: str
+) -> None:
+    accounts = partial(
+        SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER, verification_code_pepper="test-pepper"
+    )
+    survivor = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
+    absorbed = await transact(accounts, lambda uow: uow.accounts.create(), commit=True)
+    assert survivor.id is not None
+    assert absorbed.id is not None
+    starts = Instant.now().add(hours=1)
+    async with migrated_session_factory.begin() as session:
+        session.add(PollTimeZone(account_id=absorbed.id, zone="Europe/Berlin"))
+        if own_zone is not None:
+            session.add(PollTimeZone(account_id=survivor.id, zone=own_zone))
+        session.add(
+            PollSchedule(
+                account_id=absorbed.id,
+                discord_id=1,
+                guild_id=2,
+                channel_id=3,
+                starts=starts,
+                next_attempt=starts,
+                settings={},
+            )
+        )
+
+    await transact(
+        accounts,
+        lambda uow: uow.accounts.merge(surviving_account_id=survivor.id, absorbed_account_id=absorbed.id),
+        commit=True,
+    )
+
+    async with migrated_session_factory() as session:
+        zones = (await session.execute(select(PollTimeZone.account_id, PollTimeZone.zone))).all()
+        assert [tuple(row) for row in zones] == [(survivor.id, kept)]
+        assert (await session.scalars(select(PollSchedule.account_id))).all() == [survivor.id]

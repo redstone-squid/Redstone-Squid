@@ -427,6 +427,26 @@ SECTIONS = (
         "WHERE v.author_account_id = :account ORDER BY w.vote_session_id, w.role_id",
     ),
     Section(
+        "scheduled_polls",
+        {
+            "id": "id",
+            "discord_id": "id",
+            "guild_id": "id",
+            "channel_id": "id",
+            "starts": "timestamp",
+            "next_attempt": "timestamp?",
+            "failures": "integer",
+            "settings": "json",
+        },
+        "SELECT id, discord_id, guild_id, channel_id, starts, next_attempt, failures, settings "
+        "FROM poll_schedules WHERE account_id = :account ORDER BY id",
+    ),
+    Section(
+        "poll_time_zone",
+        {"zone": "string"},
+        "SELECT zone FROM poll_time_zones WHERE account_id = :account",
+    ),
+    Section(
         "shared_draft_access",
         {"draft_id": "id", "added_at": "timestamp"},
         "SELECT draft_id, added_at FROM submission_draft_editors WHERE account_id = :account ORDER BY draft_id",

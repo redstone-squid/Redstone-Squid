@@ -24,6 +24,7 @@ def test_every_account_foreign_key_has_an_explicit_merge_disposition() -> None:
         AccountReference("saved_filters", "account_id"),
         AccountReference("creator_alias_claims", "account_id"),
         AccountReference("votes", "account_id"),
+        AccountReference("poll_time_zones", "account_id"),
         AccountReference("notification_profiles", "account_id"),
         AccountReference("notifications", "account_id"),
         AccountReference("notification_deliveries", "account_id"),
