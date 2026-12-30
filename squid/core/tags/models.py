@@ -587,29 +587,6 @@ class TagRelation(Base, kw_only=True):
         return select(cls.subtype_pairs(roots).c.tag_id)
 
 
-class TagRecordThreshold(Base, kw_only=True):
-    """A staff-seeded eager threshold for a parameterized restriction."""
-
-    __tablename__ = "tag_record_thresholds"
-    __table_args__ = (
-        PrimaryKeyConstraint("tag_id", "numeric_value"),
-        ForeignKeyConstraint(
-            ["tag_id", "value_type"],
-            ["tag_definitions.id", "tag_definitions.value_type"],
-            name="tag_record_thresholds_definition_value_fkey",
-            ondelete="CASCADE",
-        ),
-        CheckConstraint("value_type = 'numeric'", name="tag_record_thresholds_numeric_check"),
-    )
-
-    tag_id: Mapped[int] = mapped_column(BigInteger)
-    value_type: Mapped[TagValueType] = mapped_column(
-        StrEnumText(TagValueType), nullable=False, default=TagValueType.NUMERIC
-    )
-    numeric_value: Mapped[Decimal] = mapped_column(Numeric, nullable=False)
-    display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-
-
 class OfficialTagSync(CreatedAtMixin, Base, kw_only=True):
     """A revision of the official tag definitions that a deploy applied, newest by `created_at`."""
 
