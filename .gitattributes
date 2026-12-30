@@ -48,6 +48,7 @@ requirements/*.txt linguist-generated=true
 *.ico      binary
 # SVG treated as text by default.
 *.svg      text
+*.html     text
 *.astro    text
 *.svelte   text
 *.css      text
@@ -150,6 +151,7 @@ web/.prettierignore text
 # Binary files
 # ============
 *.schem  binary
+*.view   binary
 *.db     binary
 *.p      binary
 *.pkl    binary
