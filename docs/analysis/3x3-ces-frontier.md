@@ -38,7 +38,7 @@ can supply a coordinate pair.
 
 The data came from the Docker-backed catalogue's
 `POST /v1/records/lookup` endpoint with
-`{"opening":[3,3,1],"criterion":"frontier","type_ids":[1]}`.
+`{"opening":[3,3,1],"criterion":"frontier","pattern_ids":[1]}`.
 
 ## CES fit excluding the 2,400-tick door
 

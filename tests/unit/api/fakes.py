@@ -577,7 +577,7 @@ class MockRecordAdministration(RecordAdministrationService):
         """Queue nothing."""
 
     @override
-    async def request_backstop(self, *, kinds: Sequence[BuildKind]) -> None:
+    async def request_audit(self, *, kinds: Sequence[BuildKind]) -> None:
         return None
 
 

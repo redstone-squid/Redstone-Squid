@@ -86,7 +86,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         first = next(r for r in listing if r.criterion is RecordCriterion.FIRST)
         assert smallest.holder_build_ids == (family_id,)
         assert first.holder_build_ids == (fixed_id,)
-        result = await uow.record_queries.get_in_scope(smallest.title_id, "all_time")
+        result = await uow.record_queries.get_in_scope(smallest.record_id, "all_time")
         assert result is not None
         measurements = result.result.measurements[family_id]
         configuration_ids = measurements["configuration_ids"]
@@ -101,7 +101,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         # The family has no completion date, so its holder periods are incomplete.
         assert not result.result.history_complete
     records = PublicRecordQueryService(public_builds(factory), uow_factory=factory)
-    detail = await records.get(smallest.title_id)
+    detail = await records.get(smallest.record_id)
     assert detail is not None
     (link,) = detail.multi_size_records
     assert link.catalogue_name.inline == "Smallest 3 high Door"
@@ -122,13 +122,13 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     titles = await records.build_holdings(family_id)
     (won,) = titles.multi_size
     assert (won.record_id, [region.domain.origin for region in won.regions]) == (link.record_id, [(1, 3, 1)])
-    assert smallest.title_id not in {title.record_id for title in titles.held}
+    assert smallest.record_id not in {title.record_id for title in titles.held}
     stats = await CatalogueStatsService(uow_factory=factory).creator_stats(BuildListFilters())
     assert [(span.record_id, span.build_id) for span in stats.multi_size_records] == [(link.record_id, family_id)]
     assert stats.record_builds == 2
     fixed_titles = await records.build_holdings(fixed_id)
     assert not fixed_titles.multi_size
-    assert first.title_id in {title.record_id for title in fixed_titles.held}
+    assert first.record_id in {title.record_id for title in fixed_titles.held}
 
     # Ranges stored by a release without headlines or search get both from the next rebuild, unchanged or not.
     async with sessions.begin() as session:
@@ -173,7 +173,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         build_projection = await loader.load("build", str(family_id))
         assert build_projection is not None
         await SearchProjectionRepository(session).replace(build_projection)
-        projection = await loader.load("record", f"record:{smallest.title_id}")
+        projection = await loader.load("record", f"record:{smallest.record_id}")
         assert projection is not None
         assert projection.document_data["holder_metrics"] == {str(family_id): dict(measurements)}
 
@@ -188,12 +188,12 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             )
         )
     async with factory() as uow:
-        assert await uow.record_queries.get_in_scope(smallest.title_id, "all_time") == result
+        assert await uow.record_queries.get_in_scope(smallest.record_id, "all_time") == result
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
     async with factory() as uow:
         listing = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=20)).items]
         replacement = next(r for r in listing if r.criterion is RecordCriterion.SMALLEST)
-        assert replacement.title_id == smallest.title_id
+        assert replacement.record_id == smallest.record_id
         assert replacement.holder_build_ids == (fixed_id,)
     span = await records.span(link.record_id)
     assert span is not None
@@ -222,7 +222,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
             r for r in listing if r.criterion is RecordCriterion.SMALLEST and "9999x3" in r.name.formal.first_line
         )
         assert large.holder_build_ids == (family_id,)
-        detail = await uow.record_queries.get_in_scope(large.title_id, "all_time")
+        detail = await uow.record_queries.get_in_scope(large.record_id, "all_time")
         assert detail is not None
         assert detail.result.measurements[detail.holder_build_ids[0]]["volume"] == 999900
 

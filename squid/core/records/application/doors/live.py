@@ -44,7 +44,7 @@ type LookupThreshold = tuple[
 class DoorRecordCategory(BaseModel):
     """A record category; no version means all approved versions.
 
-    Type IDs match the complete pattern set; restriction IDs select a subset.
+    Pattern IDs match the complete pattern set; restriction IDs select a subset.
     Parameterized restrictions also require (tag ID, operator, value) thresholds.
     """
 
@@ -52,7 +52,7 @@ class DoorRecordCategory(BaseModel):
 
     edition: Edition = "Java"
     orientation: StoredDoorOrientation = "Door"
-    type_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
+    pattern_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_ids: Annotated[frozenset[LookupTagId], Field(max_length=64)] = frozenset()
     restriction_values: Annotated[tuple[LookupThreshold, ...], Field(max_length=64)] = ()
     version_id: Annotated[int, Field(strict=True, ge=1, le=2**15 - 1)] | None = None
@@ -75,7 +75,7 @@ class DoorRecordCategory(BaseModel):
             source = source.for_edition(self.edition)
             if source.door is None or source.door.orientation != self.orientation:
                 continue
-            if frozenset(tag.id for tag in source.types) != self.type_ids:
+            if frozenset(tag.id for tag in source.types) != self.pattern_ids:
                 continue
             if (
                 matching_restrictions({tag.id: tag for tag in source.restrictions}, self.restriction_ids, values)
@@ -86,7 +86,7 @@ class DoorRecordCategory(BaseModel):
 
     def identity_for_opening(self, opening: tuple[int, int, int]) -> CategoryIdentity:
         return CategoryIdentity(
-            DoorShape.at_opening(opening, self.orientation, tuple(sorted(self.type_ids))),
+            DoorShape.at_opening(opening, self.orientation, tuple(sorted(self.pattern_ids))),
             tuple(sorted(self.restriction_ids)),
             tuple(sorted(self.restriction_values)),
             self.edition,
@@ -98,7 +98,7 @@ class DoorRecordQuery(DoorRecordCategory):
 
     # These identities also come from approved builds. Persisted pattern sets and
     # text-valued tags can exceed the legacy width-range form's input limits.
-    type_ids: frozenset[LookupTagId] = frozenset()
+    pattern_ids: frozenset[LookupTagId] = frozenset()
     restriction_values: Annotated[
         tuple[tuple[LookupTagId, Literal["exact", "at_most", "at_least"], str], ...], Field(max_length=64)
     ] = ()
@@ -126,7 +126,7 @@ class DoorRecordQuery(DoorRecordCategory):
             {
                 "edition": identity.edition,
                 "orientation": shape.orientation,
-                "type_ids": frozenset(shape.type_ids),
+                "pattern_ids": frozenset(shape.pattern_ids),
                 "restriction_ids": frozenset(identity.restriction_ids),
                 "restriction_values": identity.restriction_values,
                 "scope": RecordVersionShortcut.ALL_TIME if version_id is None else RecordVersionShortcut.UP_TO_DATE,
@@ -137,8 +137,10 @@ class DoorRecordQuery(DoorRecordCategory):
     def key(self) -> str:
         # Point lookups use this same publication regardless of which opening they read.
         value = self.model_dump(mode="json", include=set(DoorRecordQuery.model_fields))
-        for field in ("type_ids", "restriction_ids", "restriction_values"):
+        for field in ("pattern_ids", "restriction_ids", "restriction_values"):
             value[field] = sorted(value[field])
+        # Stored keys, and the multi-size record IDs that hang off them, were hashed under this name.
+        value["type_ids"] = value.pop("pattern_ids")
         return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 

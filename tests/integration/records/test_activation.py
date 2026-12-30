@@ -24,7 +24,7 @@ from squid.core.records.domain import (
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.frontier import HolderPeriod
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.catalogue import formatted_title
 from tests.support.database import TEST_WORKER
@@ -112,7 +112,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
     )
 
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
-    title_id = await _title_id(sessions)
+    record_id = await _record_id(sessions)
     # A renamed title keeps its result and announces nothing.
     batch = batch_with_records(batch, (replace(batch.records[0], title=formatted_title("Updated smallest door")),))
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
@@ -129,7 +129,7 @@ async def test_publication_renames_quietly_and_reports_holder_changes(
         [("holders_changed", [build_ids[-1]], [build_ids[0]])],
     ]
     async with records() as uow:
-        latest = await uow.record_queries.get_in_scope(title_id, "all_time")
+        latest = await uow.record_queries.get_in_scope(record_id, "all_time")
     assert latest is not None
     assert latest.name.formal.first_line == "Updated smallest door"
     assert latest.holder_build_ids == (build_ids[0],)
@@ -147,7 +147,7 @@ async def test_retirement_and_revival_keep_the_title(
         await transact(records, lambda uow: uow.record_settings.active_rules_revision_id(), commit=True), build_ids
     )
     await transact(records, lambda uow: uow.record_publication.publish(batch), commit=True)
-    title_id = await _title_id(sessions)
+    record_id = await _record_id(sessions)
 
     retired = await transact(
         records,
@@ -157,7 +157,7 @@ async def test_retirement_and_revival_keep_the_title(
     assert retired.retired == 1
     async with records() as uow:
         assert (await uow.record_queries.list_published_records(page_size=1)).total == 0
-        shown = await uow.record_queries.get_in_scope(title_id, "all_time")
+        shown = await uow.record_queries.get_in_scope(record_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert shown is not None
     assert shown.retired_at is not None
@@ -167,7 +167,7 @@ async def test_retirement_and_revival_keep_the_title(
     await transact(records, lambda uow: uow.record_publication.publish(replace(batch, input_generation=3)), commit=True)
     async with records() as uow:
         assert (await uow.record_queries.record_category_choices()).openings == ("nx(n+1)", "tall")
-        revived = await uow.record_queries.get_in_scope(title_id, "all_time")
+        revived = await uow.record_queries.get_in_scope(record_id, "all_time")
         prior = await uow.record_publication.prior_publication(BuildKind.DOOR, frozenset(build_ids))
     assert revived is not None
     assert revived.retired_at is None
@@ -206,6 +206,6 @@ async def test_an_older_generation_cannot_replace_a_newer_publication(
     assert published.holder_build_ids == (build_ids[-1],)
 
 
-async def _title_id(sessions: async_sessionmaker[AsyncSession]) -> int:
+async def _record_id(sessions: async_sessionmaker[AsyncSession]) -> int:
     async with sessions() as session:
-        return (await session.scalars(select(TimelineTitle.id))).one()
+        return (await session.scalars(select(Record.id))).one()

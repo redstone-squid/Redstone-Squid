@@ -24,11 +24,11 @@ BEGIN
         ARRAY(
             SELECT 'record:' || t.id::text || '@' || target.version_id::text
             FROM unnest(editions, versions) AS target(edition, version_id)
-            JOIN public.record_timeline_titles t ON t.edition = target.edition
+            JOIN public.records t ON t.edition = target.edition
             WHERE target.version_id IS NOT NULL
             UNION
             SELECT 'record:' || t.id::text
-            FROM public.record_timeline_titles t
+            FROM public.records t
             WHERE t.edition = ANY(editions)
         ),
         'upsert'

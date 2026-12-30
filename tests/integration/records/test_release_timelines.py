@@ -30,11 +30,11 @@ from squid.core.records.models import (
     RulesRevision,
 )
 from squid.core.records.timeline_models import (
+    Record,
     TimelineHeadline,
     TimelineOutcome,
     TimelineOutcomeBuild,
     TimelinePeriod,
-    TimelineTitle,
 )
 from squid.core.versions.models import Version
 
@@ -92,16 +92,14 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
             result=RecordResult(Ranking((11,)), frontier=Frontier((FrontierPoint(30, (2,), (11,), ()),))),
         )
         await publish([original, successor, live, additional])
-        live_title = await session.scalar(
-            select(TimelineTitle.id).where(TimelineTitle.base_title == RecordCriterion.SMALLEST.value)
-        )
+        live_title = await session.scalar(select(Record.id).where(Record.criterion == RecordCriterion.SMALLEST.value))
         assert live_title is not None
         runs = await release_runs(session, live_title)
         assert [([r.version_id for r in run.releases], run.holder_build_ids) for run in runs] == [
             ([last], (11,)),
             ([first], (11,)),
         ]
-        read = partial(record_in_scope, session, title_id=live_title)
+        read = partial(record_in_scope, session, record_id=live_title)
         unheld = await read(version=versions[1].label)
         assert unheld is not None
         assert (unheld.holder_build_ids, unheld.history, unheld.retired_at) == ((), (), None)
@@ -127,8 +125,8 @@ async def test_release_timeline_lookup_and_replacement(migrated_session_factory:
                 await publish([original, replace(successor, held_from=start)])
         assert await lookup(version_id=last, at=start) == original.result
 
-        door_title_id = select(TimelineTitle.id).where(
-            TimelineTitle.build_kind == BuildKind.DOOR, TimelineTitle.base_title == RecordCriterion.SMALLEST
+        door_title_id = select(Record.id).where(
+            Record.build_kind == BuildKind.DOOR, Record.criterion == RecordCriterion.SMALLEST
         )
         original_title_id = await session.scalar(door_title_id)
         extender = replace(live, category=CategoryIdentity(ExtenderShape(3, "Horizontal")))
@@ -164,13 +162,13 @@ async def test_all_time_result_shares_the_title_without_covering_releases(
         all_time = replace(release, releases=None, result=RecordResult(Ranking((8,))))
         publish = partial(replace_release_timelines, session, BuildKind.DOOR)
         await publish([replace(release, result=RecordResult(Ranking((9,))))])
-        title_id = await session.scalar(select(TimelineTitle.id))
-        assert title_id is not None
+        record_id = await session.scalar(select(Record.id))
+        assert record_id is not None
         changes = await publish([release, all_time], restore_all_time=True)
         assert changes == (
-            RecordChange(title_id, RecordChangeKind.HOLDERS_CHANGED, (9,), (7,), releases=(version.id,)),
+            RecordChange(record_id, RecordChangeKind.HOLDERS_CHANGED, (9,), (7,), releases=(version.id,)),
         )
-        assert (await session.scalars(select(TimelineTitle.id))).all() == [title_id]
+        assert (await session.scalars(select(Record.id))).all() == [record_id]
         outcome = await release_outcome_at(
             session,
             category=release.category,
@@ -178,7 +176,7 @@ async def test_all_time_result_shares_the_title_without_covering_releases(
             version_id=version.id,
         )
         assert outcome == release.result
-        result = await record_in_scope(session, title_id=title_id, version="all_time")
+        result = await record_in_scope(session, record_id=record_id, version="all_time")
         assert result is not None
         assert (result.version_id, result.holder_build_ids) == (None, (8,))
         indexed = await session.execute(select(TimelineOutcomeBuild.build_id, TimelineOutcomeBuild.tied))
@@ -212,7 +210,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
         )
         publish = partial(replace_release_timelines, session, BuildKind.DOOR, run=run)
         (appeared, at_releases) = await publish([held, replace(held, releases=((v1, v2 + 1),))])
-        title_id = appeared.record_id
+        record_id = appeared.record_id
         assert (appeared.kind, appeared.releases, appeared.holder_ids) == (RecordChangeKind.APPEARED, None, (7,))
         assert (at_releases.kind, at_releases.releases) == (RecordChangeKind.APPEARED, (v1, v2))
 
@@ -221,7 +219,7 @@ async def test_changes_group_releases_and_compare_new_releases_with_their_neighb
         changes = await publish(
             [held, replace(held, releases=((v1, v1 + 1),)), replace(taken, releases=((v2, v3 + 1),))]
         )
-        assert changes == (RecordChange(title_id, RecordChangeKind.HOLDERS_CHANGED, (7,), (9,), releases=(v2, v3)),)
+        assert changes == (RecordChange(record_id, RecordChangeKind.HOLDERS_CHANGED, (7,), (9,), releases=(v2, v3)),)
         # A new release whose holders match its neighbour changes nothing.
         assert (
             await publish([held, replace(held, releases=((v1, v1 + 1),)), replace(taken, releases=((v2, v4 + 1),))])
@@ -254,9 +252,9 @@ async def test_losing_a_broader_record_makes_a_narrower_one_a_headline(
             current=True,
         )
         await replace_release_timelines(session, BuildKind.DOOR, [held, replace(held, category=narrow)])
-        titles = dict((await session.execute(select(TimelineTitle.category_id, TimelineTitle.id))).all())
+        titles = dict((await session.execute(select(Record.category_id, Record.id))).all())
         ids = await category_ids(session, BuildKind.DOOR, [broad, narrow])
-        headlines = select(TimelineHeadline.build_id, TimelineHeadline.title_id)
+        headlines = select(TimelineHeadline.build_id, TimelineHeadline.record_id)
         assert set((await session.execute(headlines)).all()) == {(1, titles[ids[broad]])}
 
         # Only the broad category is republished, yet build 1's narrow record now stands alone.

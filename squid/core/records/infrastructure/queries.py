@@ -78,21 +78,21 @@ from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
     current_rows,
     describe_results,
+    record_criteria,
     record_in_scope,
     release_runs,
-    title_criteria,
-    title_definitions,
+    titled_records,
 )
 from squid.core.records.infrastructure.variants import record_variants
 from squid.core.records.models import RecordRecomputeQueueItem, RecordTitle, RecordVersionAlias
 from squid.core.records.timeline_models import (
+    Record,
     RecordCategory,
     TimelineCurrent,
     TimelineOutcome,
     TimelineOutcomeBuild,
     TimelinePublication,
     TimelinePublishedOutcome,
-    TimelineTitle,
 )
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -195,21 +195,21 @@ class PostgresRecordQueries:
         return covered
 
     async def get_in_scope(
-        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+        self, record_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> RecordInScope | None:
         return await record_in_scope(
-            self._active_session(), title_id=title_id, version=version, at=at, as_published_at=as_published_at
+            self._active_session(), record_id=record_id, version=version, at=at, as_published_at=as_published_at
         )
 
-    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]:
-        return await release_runs(self._active_session(), title_id)
+    async def list_release_runs(self, record_id: int) -> tuple[ReleaseRun, ...]:
+        return await release_runs(self._active_session(), record_id)
 
-    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]:
-        return await title_criteria(self._active_session(), title_id)
+    async def list_criteria(self, record_id: int) -> tuple[RecordCriterionTab, ...]:
+        return await record_criteria(self._active_session(), record_id)
 
-    async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
+    async def list_variants(self, record_id: int, version: str) -> RecordVariants | None:
         scope = await self.scope(RecordListFilters(version=version))
-        return await record_variants(self._active_session(), title_id, scope)
+        return await record_variants(self._active_session(), record_id, scope)
 
     async def category_tags(self, tag_ids: Collection[int]) -> tuple[Mapping[int, str], tuple[TagLink, ...]]:
         rows = await self._active_session().scalars(select(TagDefinition).where(TagDefinition.id.in_(tag_ids)))
@@ -227,17 +227,17 @@ class PostgresRecordQueries:
         category = RecordCategory
         # Few categories share an opening, so matching the rest of the identity here is cheap.
         rows = await self._active_session().execute(
-            select(TimelineTitle.id, category)
-            .join(category, category.id == TimelineTitle.category_id)
+            select(Record.id, category)
+            .join(category, category.id == Record.category_id)
             .where(
                 category.build_kind == BuildKind.DOOR,
-                TimelineTitle.base_title == criterion,
+                Record.criterion == criterion,
                 tuple_(category.door_width, category.door_height, func.coalesce(category.door_depth, 1)).in_(openings),
             )
         )
-        found = {row.identity: title_id for title_id, row in rows if row.identity in categories}
-        current = current_rows(scope).where(TimelineCurrent.title_id.in_(found.values()))
-        published = {title_id for title_id, _ in await self._active_session().execute(current)}
+        found = {row.identity: record_id for record_id, row in rows if row.identity in categories}
+        current = current_rows(scope).where(TimelineCurrent.record_id.in_(found.values()))
+        published = {record_id for record_id, _ in await self._active_session().execute(current)}
         return {identity: SavedRecord(id_, id_ in published) for identity, id_ in found.items()}
 
     async def refresh_pending(self, kind: BuildKind) -> bool:
@@ -267,7 +267,7 @@ class PostgresRecordQueries:
         return await self._active_session().scalar(select(func.count()).select_from(holders)) or 0
 
     async def _approved(self, build_ids: Collection[int]) -> list[int]:
-        # A build withdrawn after holding a title keeps its outcomes but shows no titles.
+        # A build withdrawn after holding a record keeps its outcomes but shows no records.
         if not build_ids:
             return []
         approved = select(Build.id).where(Build.id.in_(build_ids), Build.submission_status == BuildStatus.APPROVED)
@@ -299,15 +299,15 @@ class PostgresRecordQueries:
     def _ordered_listing(
         current: Select[int, Version | None], sort: RecordListSort
     ) -> tuple[Select[int, int, Version], KeysetOrder]:
-        listing = current.with_only_columns(TimelineCurrent.title_id, TimelineCurrent.outcome_id, Version)
-        title_id = TimelineCurrent.title_id
+        listing = current.with_only_columns(TimelineCurrent.record_id, TimelineCurrent.outcome_id, Version)
+        record_id = TimelineCurrent.record_id
         match sort:
             case RecordListSort.CATALOGUE | RecordListSort.TITLE:
                 # Look up the latest wording directly. Repeating the filtered listing inside
-                # an aggregate can make PostgreSQL rescan it for every matching title.
+                # an aggregate can make PostgreSQL rescan it for every matching record.
                 latest = (
                     select(RecordTitle.inline_name)
-                    .where(RecordTitle.record_id == title_id)
+                    .where(RecordTitle.record_id == record_id)
                     .order_by(RecordTitle.id.desc())
                     .limit(1)
                     .correlate(TimelineCurrent)
@@ -322,18 +322,18 @@ class PostgresRecordQueries:
             case RecordListSort.RECENTLY_CHANGED:
                 key = _changed_at()
             case RecordListSort.ID:
-                key = title_id
+                key = record_id
         order = KeysetOrder(
-            sort, key, title_id, descending=sort in {RecordListSort.ID, RecordListSort.RECENTLY_CHANGED}
+            sort, key, record_id, descending=sort in {RecordListSort.ID, RecordListSort.RECENTLY_CHANGED}
         )
         return listing, order
 
-    async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None:
+    async def catalogue_offset(self, record_id: int, *, filters: RecordListFilters) -> int | None:
         """Locate a record in catalogue order without hydrating preceding results."""
         listing, order = self._ordered_listing(await self._current(filters), RecordListSort.CATALOGUE)
         rank = func.row_number().over(order_by=(order.key.asc().nulls_last(), order.id.asc()))
-        positions = listing.with_only_columns(TimelineCurrent.title_id, (rank - 1).label("offset")).subquery()
-        return await self._active_session().scalar(select(positions.c.offset).where(positions.c.title_id == title_id))
+        positions = listing.with_only_columns(TimelineCurrent.record_id, (rank - 1).label("offset")).subquery()
+        return await self._active_session().scalar(select(positions.c.offset).where(positions.c.record_id == record_id))
 
     async def list_published_records(
         self,
@@ -344,17 +344,17 @@ class PostgresRecordQueries:
         page_size: int,
         group_by: RecordGrouping | None = None,
     ) -> RecordPage[ListedRecord]:
-        """List one page of current results in display order; ties fall back to the title ID.
+        """List one page of current results in display order; ties fall back to the record ID.
 
         Grouped listings are addressed by offset alone, and `offset // page_size` picks the page.
         """
         session = self._active_session()
         current = await self._current(filters)
         if filters.query:
-            titles = await PostgresSearchBackend(self._active_session).matching_titles(
+            records = await PostgresSearchBackend(self._active_session).matching_titles(
                 SearchRequest(filters.query, scope=SearchScope.RECORDS, lenient=True), await self.scope(filters)
             )
-            current = current.where(TimelineCurrent.title_id.in_(titles))
+            current = current.where(TimelineCurrent.record_id.in_(records))
         listing, order = self._ordered_listing(current, sort)
         member = aliased(RecordCategory)
         series = (
@@ -409,7 +409,7 @@ class PostgresRecordQueries:
             {criterion.value: rank for rank, criterion in enumerate(RecordCriterion)}, value=TimelineCurrent.criterion
         )
         members = listing.with_only_columns(
-            TimelineCurrent.title_id,
+            TimelineCurrent.record_id,
             TimelineCurrent.outcome_id,
             Version.id.label("version_id"),
             RecordCategory.id.label("category_id"),
@@ -452,14 +452,14 @@ class PostgresRecordQueries:
         ).subquery()
         numbered = select(paged, func.max(paged.c.page).over().label("last_page")).subquery()
         within_group = func.row_number().over(
-            partition_by=numbered.c.start, order_by=(members.c.size, members.c.criterion, members.c.title_id)
+            partition_by=numbered.c.start, order_by=(members.c.size, members.c.criterion, members.c.record_id)
         )
         position = (numbered.c.start + within_group - 1).label("position")
         index = offset // page_size
         # Keep the first group for totals even when the requested page is past the end.
         statement = (
             select(
-                members.c.title_id,
+                members.c.record_id,
                 members.c.outcome_id,
                 members.c.version_id,
                 series.c.series_id,
@@ -487,7 +487,7 @@ class PostgresRecordQueries:
             )
         }
         items = await self._listed(
-            [(row.title_id, row.outcome_id, releases.get(row.version_id), row.series_id) for row in rows]
+            [(row.record_id, row.outcome_id, releases.get(row.version_id), row.series_id) for row in rows]
         )
         return RecordPage(
             items,
@@ -499,7 +499,7 @@ class PostgresRecordQueries:
         )
 
     async def _listed(self, rows: Sequence[tuple[int, int, Version | None, int]]) -> tuple[ListedRecord, ...]:
-        """Describe `(title ID, outcome ID, release, series ID)` rows, keeping their order.
+        """Describe `(record ID, outcome ID, release, series ID)` rows, keeping their order.
 
         A publication may change the current outcome between reads, so each row is read at the
         outcome the page selected.
@@ -516,22 +516,22 @@ class PostgresRecordQueries:
                 )
             ).all()
         )
-        definitions = await title_definitions(session, {title_id for title_id, _, _, _ in rows}, require_all=True)
+        titles = await titled_records(session, {record_id for record_id, _, _, _ in rows}, require_all=True)
         results = await describe_results(
             session,
-            [(title_id, payloads[outcome], release) for title_id, outcome, release, _ in rows],
-            definitions=definitions,
+            [(record_id, payloads[outcome], release) for record_id, outcome, release, _ in rows],
+            titles=titles,
         )
         listed = []
         for result, (_, _, _, series_id) in zip(results, rows, strict=True):
-            _, definition = definitions[result.title_id]
+            _, title = titles[result.record_id]
             category, criterion = result.category, result.criterion
             listed.append(
                 ListedRecord(
                     result,
-                    definition.name_for_category(category, criterion, omit_criterion=True),
+                    title.name_for_category(category, criterion, omit_criterion=True),
                     series_id,
-                    definition.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
+                    title.name_for_category(category, criterion, omit_criterion=True, omit_size=True),
                 )
             )
         return tuple(listed)
@@ -739,11 +739,14 @@ class PostgresRecordQueries:
         category = RecordCategory
         # Collect the IDs in SQL, since a broad listing has tens of thousands of tag combinations.
         matching = (
-            selection.current(filters).with_only_columns(category.type_ids, category.restriction_ids).distinct().cte()
+            selection.current(filters)
+            .with_only_columns(category.pattern_ids, category.restriction_ids)
+            .distinct()
+            .cte()
         )
         rows = await self._active_session().execute(
             union_all(
-                select(true().label("is_type"), func.unnest(matching.c.type_ids).label("tag_id")).distinct(),
+                select(true().label("is_type"), func.unnest(matching.c.pattern_ids).label("tag_id")).distinct(),
                 select(false(), func.unnest(matching.c.restriction_ids)).distinct(),
             )
         )
@@ -757,8 +760,8 @@ class PostgresRecordQueries:
     ) -> tuple[RecordHolderChange, ...]:
         """Return the latest holder changes of live results, newest first.
 
-        A publication counts when the scope gains a holder that the title's previous publication
-        did not have there, so a title's first publication in a scope is new. Lost holders and
+        A publication counts when the scope gains a holder that the record's previous publication
+        did not have there, so a record's first publication in a scope is new. Lost holders and
         new measurements of the same holders are left out.
         """
         selection = await self._selection(filters)
@@ -768,7 +771,7 @@ class PostgresRecordQueries:
         outcome, previous = aliased(TimelineOutcome), aliased(TimelineOutcome)
 
         def in_scope(model: type[TimelinePublishedOutcome]) -> ColumnElement[bool]:
-            # The results already joined the release each title is read at.
+            # The results already joined the release each record is read at.
             return (
                 model.releases.is_(None)
                 if selection.scope is None
@@ -780,7 +783,7 @@ class PostgresRecordQueries:
         predecessor = (
             select(earlier.id)
             .where(
-                earlier.title_id == publication.title_id,
+                earlier.record_id == publication.record_id,
                 tuple_(earlier.published_at, earlier.id) < tuple_(publication.published_at, publication.id),
             )
             .order_by(earlier.published_at.desc(), earlier.id.desc())
@@ -792,9 +795,9 @@ class PostgresRecordQueries:
         previous_ids = func.coalesce(func.jsonb_path_query_array(previous.payload, build_ids), text("'[]'::jsonb"))
         listing = (
             current.with_only_columns(
-                TimelineCurrent.title_id, publication.published_at, outcome.payload, previous.payload
+                TimelineCurrent.record_id, publication.published_at, outcome.payload, previous.payload
             )
-            .join(publication, and_(publication.title_id == TimelineCurrent.title_id, publication.gains_holder))
+            .join(publication, and_(publication.record_id == TimelineCurrent.record_id, publication.gains_holder))
             .join(published, and_(published.publication_id == publication.id, in_scope(published)))
             .join(outcome, outcome.id == published.outcome_id)
             .outerjoin(predecessor, true())
@@ -804,22 +807,22 @@ class PostgresRecordQueries:
             )
             .outerjoin(previous, previous.id == previously_published.outcome_id)
             .where(func.jsonb_array_length(holder_ids) > 0, not_(previous_ids.op("@>")(holder_ids)))
-            .order_by(publication.published_at.desc(), TimelineCurrent.title_id)
+            .order_by(publication.published_at.desc(), TimelineCurrent.record_id)
             .limit(limit)
         )
         rows = (await self._active_session().execute(listing)).all()
-        definitions = await title_definitions(self._active_session(), {row[0] for row in rows}, require_all=True)
+        titles = await titled_records(self._active_session(), {row[0] for row in rows}, require_all=True)
         result: list[RecordHolderChange] = []
-        for title_id, published_at, payload, previous_payload in rows:
-            title, definition = definitions[title_id]
-            category = title.category.identity
+        for record_id, published_at, payload, previous_payload in rows:
+            record, title = titles[record_id]
+            category = record.category.identity
             now = RecordResult.from_payload(payload)
             before = RecordResult.from_payload(previous_payload or {})
             result.append(
                 RecordHolderChange(
-                    record_id=title_id,
-                    catalogue_name=definition.name_for_category(category, title.base_title),
-                    criterion=RecordCriterion(title.base_title),
+                    record_id=record_id,
+                    catalogue_name=title.name_for_category(category, record.criterion),
+                    criterion=RecordCriterion(record.criterion),
                     build_kind=category.kind,
                     edition=category.edition,
                     published_at=published_at.to_stdlib(),
@@ -890,7 +893,7 @@ class _RecordSelection:
         statement = current_rows(self.scope)
         current, category = TimelineCurrent, RecordCategory
         if filters.record_ids:
-            statement = statement.where(current.title_id.in_(filters.record_ids))
+            statement = statement.where(current.record_id.in_(filters.record_ids))
         if filters.edition is not None:
             statement = statement.where(category.edition == filters.edition)
         if filters.build_kinds:
@@ -935,7 +938,7 @@ class _RecordSelection:
         for group in filters.tag_match.groups(tuple(tag_conditions)):
             statement = statement.where(or_(*group))
         for column, role, slugs, mode in (
-            (category.type_ids, TagSemanticKind.PATTERN, filters.pattern_slugs, filters.pattern_match),
+            (category.pattern_ids, TagSemanticKind.PATTERN, filters.pattern_slugs, filters.pattern_match),
             (
                 category.restriction_ids,
                 TagSemanticKind.RESTRICTION,
@@ -962,7 +965,7 @@ class _RecordSelection:
                 *_category_tag_set(column, ids, mode, tiers=role is TagSemanticKind.RESTRICTION)
             )
             if role is TagSemanticKind.PATTERN and mode is SetMatchMode.EXACT:
-                statement = statement.where(func.cardinality(category.type_names) == 0)
+                statement = statement.where(func.cardinality(category.pattern_names) == 0)
         if filters.measurements or filters.attachments:
             holder = (
                 select(TimelineOutcomeBuild.build_id)
@@ -1064,10 +1067,10 @@ def _holder_has_tag(tag_id: int) -> ColumnElement[bool]:
 
 
 def _changed_at() -> ScalarSelect[Instant]:
-    """When Squid last published a change to the correlated current row's title."""
+    """When Squid last published a change to the correlated current row's record."""
     return (
         select(func.max(TimelinePublication.published_at))
-        .where(TimelinePublication.title_id == TimelineCurrent.title_id)
+        .where(TimelinePublication.record_id == TimelineCurrent.record_id)
         .correlate(TimelineCurrent)
         .scalar_subquery()
     )

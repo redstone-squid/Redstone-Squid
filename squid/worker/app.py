@@ -234,9 +234,9 @@ class DatabaseWorker:
             WorkerJobSpec("search-embeddings", event_interval, self._process_search_embeddings),
             WorkerJobSpec("record-maintenance", maintenance_interval, self._process_records),
             WorkerJobSpec(
-                "record-backstop",
+                "record-audit",
                 max(maintenance_interval, 86400),
-                self._queue_record_backstop,
+                self._queue_record_audit,
                 critical=False,
                 run_immediately=False,
             ),
@@ -380,8 +380,8 @@ class DatabaseWorker:
         with trace_span("squid.worker.record_maintenance", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):
             await self._open(context).records.process_queue()
 
-    async def _queue_record_backstop(self, context: ActingContext) -> None:
-        await self._open(context).records.queue_backstop()
+    async def _queue_record_audit(self, context: ActingContext) -> None:
+        await self._open(context).records.queue_audit()
 
     async def _close_due_votes(self, context: ActingContext) -> None:
         with trace_span("squid.worker.close_due_votes", {"squid.surface": TraceSurface.BACKGROUND_LOOP}):

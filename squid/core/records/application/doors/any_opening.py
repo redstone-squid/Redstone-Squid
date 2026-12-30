@@ -168,7 +168,7 @@ class DoorTags:
         return DoorRecordCategory(
             edition=self.edition,
             orientation=self.orientation,
-            type_ids=frozenset(tag.id for tag in self.patterns),
+            pattern_ids=frozenset(tag.id for tag in self.patterns),
             restriction_ids=frozenset(tag.id for tag in self.restrictions),
         )
 
@@ -274,7 +274,9 @@ class OpeningRecordService:
                 [tags.at(opening) for opening in (query.opening, *nearby)], query.criterion, scope
             )
             identity = tags.at(query.opening)
-            slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
+            slugs, links = await uow.record_queries.category_tags(
+                (*identity.shape.pattern_ids, *identity.restriction_ids)
+            )
             wider: tuple[StoredMultiSizeRecord, ...] = ()
             regions = DoorRecordQuery.comparing(identity, next(iter(scope), None) if scope else None)
             if query.criterion is RecordCriterion.SMALLEST and regions is not None:
@@ -358,7 +360,9 @@ class OpeningRecordService:
                     return OpeningComparison(no_holder=reason or NoHolderReason.NO_DOOR)
                 saved = await uow.record_queries.saved_records([each.identity for each in held], criterion, scope)
                 held = [each for each in held if (record := saved.get(each.identity)) is None or not record.published]
-                ids = {id_ for each in held for id_ in (*each.identity.shape.type_ids, *each.identity.restriction_ids)}
+                ids = {
+                    id_ for each in held for id_ in (*each.identity.shape.pattern_ids, *each.identity.restriction_ids)
+                }
                 slugs, _ = await uow.record_queries.category_tags(ids)
             holders = {id_ for each in held for id_ in each.holder_ids}
             return OpeningComparison(

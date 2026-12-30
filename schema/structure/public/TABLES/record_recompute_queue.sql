@@ -11,11 +11,11 @@ CREATE TABLE public.record_recompute_queue (
     available_at timestamp with time zone DEFAULT now() NOT NULL,
     claim_token uuid,
     target text DEFAULT 'kind'::text NOT NULL,
-    title_id bigint,
+    record_id bigint,
     CONSTRAINT record_recompute_queue_attempts_nonnegative CHECK ((attempts >= 0)),
     CONSTRAINT record_recompute_queue_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text]))),
     CONSTRAINT record_recompute_queue_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
-    CONSTRAINT record_recompute_queue_target_check CHECK (((target = ANY (ARRAY['kind'::text, 'backstop'::text, 'build'::text, 'record'::text])) AND ((build_id IS NOT NULL) = (target = 'build'::text)) AND ((title_id IS NOT NULL) = (target = 'record'::text))))
+    CONSTRAINT record_recompute_queue_target_check CHECK (((target = ANY (ARRAY['kind'::text, 'audit'::text, 'build'::text, 'record'::text])) AND ((build_id IS NOT NULL) = (target = 'build'::text)) AND ((record_id IS NOT NULL) = (target = 'record'::text))))
 );
 
 COMMENT ON TABLE public.record_recompute_queue IS 'A durable request to recompute what one change affects.
@@ -42,12 +42,12 @@ CREATE INDEX record_recompute_queue_kind_idx ON public.record_recompute_queue US
 
 CREATE INDEX record_recompute_queue_ready_idx ON public.record_recompute_queue USING btree (available_at) WHERE (claimed_at IS NULL);
 
-CREATE INDEX record_recompute_queue_title_idx ON public.record_recompute_queue USING btree (title_id);
+CREATE INDEX record_recompute_queue_record_idx ON public.record_recompute_queue USING btree (record_id);
 
 CREATE TRIGGER record_recompute_queue_advance_generation AFTER INSERT OR UPDATE OF enqueued_at ON public.record_recompute_queue FOR EACH ROW EXECUTE FUNCTION public.advance_record_input_generation();
 
 CREATE TRIGGER record_recompute_queue_work_activity AFTER INSERT OR DELETE OR UPDATE ON public.record_recompute_queue FOR EACH ROW EXECUTE FUNCTION public.record_work_activity('queue', 'id');
 
 ALTER TABLE ONLY public.record_recompute_queue
-    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_recompute_queue_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 

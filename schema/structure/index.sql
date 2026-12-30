@@ -33,11 +33,11 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TRIGGER_FUNCTIONS/enqueue_dependent_record_search.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_identity_credited_builds.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_metadata_search_projection.sql
+\ir public/FUNCTIONS/enqueue_record_search.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_record_tag_change.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_starboard_sync.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_submission_status.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_timeline_search.sql
-\ir public/FUNCTIONS/enqueue_title_search.sql
 \ir public/TRIGGER_FUNCTIONS/enqueue_vote_session_sync.sql
 \ir public/TRIGGER_FUNCTIONS/finish_build_edit_trigger.sql
 \ir public/FUNCTIONS/get_quantified_version_names.sql
@@ -137,9 +137,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/door_region_queries.sql
 \ir public/SEQUENCES/door_region_queries_id_seq.sql
 \ir public/TABLES/door_region_snapshots.sql
-\ir public/TABLES/door_span_holders.sql
-\ir public/TABLES/door_span_records.sql
-\ir public/SEQUENCES/door_span_records_id_seq.sql
 \ir public/TABLES/doors.sql
 \ir public/TABLES/edit_operations.sql
 \ir public/TABLES/entrances.sql
@@ -162,6 +159,9 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/minecraft_paper_installations.sql
 \ir public/TABLES/minecraft_player_challenges.sql
 \ir public/TABLES/minecraft_player_grants.sql
+\ir public/TABLES/multi_size_record_holders.sql
+\ir public/TABLES/multi_size_records.sql
+\ir public/SEQUENCES/multi_size_records_id_seq.sql
 \ir public/TABLES/notification_deliveries.sql
 \ir public/SEQUENCES/notification_deliveries_id_seq.sql
 \ir public/TABLES/notification_profiles.sql
@@ -211,9 +211,12 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/SEQUENCES/record_timeline_publications_id_seq.sql
 \ir public/TABLES/record_timeline_published_outcomes.sql
 \ir public/SEQUENCES/record_timeline_published_outcomes_id_seq.sql
-\ir public/TABLES/record_timeline_titles.sql
-\ir public/SEQUENCES/record_timeline_titles_id_seq.sql
+\ir public/TABLES/record_title_tags.sql
+\ir public/TABLES/record_titles.sql
+\ir public/SEQUENCES/record_titles_id_seq.sql
 \ir public/TABLES/record_version_aliases.sql
+\ir public/TABLES/records.sql
+\ir public/SEQUENCES/records_id_seq.sql
 \ir public/TABLES/rules_revisions.sql
 \ir public/SEQUENCES/rules_revisions_id_seq.sql
 \ir public/TABLES/runtime_setting_changes.sql
@@ -268,9 +271,6 @@ SELECT pg_catalog.set_config('search_path', '', false);
 \ir public/TABLES/tag_slugs.sql
 \ir public/TABLES/tag_translations.sql
 \ir public/TABLES/tag_units.sql
-\ir public/TABLES/title_definition_tags.sql
-\ir public/TABLES/title_definitions.sql
-\ir public/SEQUENCES/title_definitions_id_seq.sql
 \ir public/TABLES/utilities.sql
 \ir public/TABLES/verification_attempts.sql
 \ir public/TABLES/verification_codes.sql

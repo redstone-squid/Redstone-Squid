@@ -1,6 +1,6 @@
 CREATE TABLE public.record_timeline_current (
     id bigint NOT NULL,
-    title_id bigint NOT NULL,
+    record_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
     releases int4multirange,
     category_id bigint NOT NULL,
@@ -11,12 +11,12 @@ CREATE TABLE public.record_timeline_current (
 COMMENT ON TABLE public.record_timeline_current IS 'Current outcomes include builds whose completion date is unknown.';
 
 ALTER TABLE ONLY public.record_timeline_current
-    ADD CONSTRAINT record_timeline_current_no_overlap EXCLUDE USING gist (title_id WITH =, releases WITH &&);
+    ADD CONSTRAINT record_timeline_current_no_overlap EXCLUDE USING gist (record_id WITH =, releases WITH &&);
 
 ALTER TABLE ONLY public.record_timeline_current
     ADD CONSTRAINT record_timeline_current_pkey PRIMARY KEY (id);
 
-CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeline_current USING btree (title_id) WHERE (releases IS NULL);
+CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeline_current USING btree (record_id) WHERE (releases IS NULL);
 
 CREATE INDEX record_timeline_current_category_idx ON public.record_timeline_current USING btree (category_id);
 
@@ -37,5 +37,5 @@ ALTER TABLE ONLY public.record_timeline_current
     ADD CONSTRAINT record_timeline_current_outcome_id_fkey FOREIGN KEY (outcome_id) REFERENCES public.record_timeline_outcomes(id);
 
 ALTER TABLE ONLY public.record_timeline_current
-    ADD CONSTRAINT record_timeline_current_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_timeline_current_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 

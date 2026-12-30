@@ -98,7 +98,7 @@ def test_delivery_keeps_the_event_build_label() -> None:
 
 def test_messages_parse_stored_payloads_and_link_to_their_subject() -> None:
     record_id = 33
-    entry = {"title_id": record_id, "title": "Fastest door", "base_title": "fastest"}
+    entry = {"record_id": record_id, "title": "Fastest door", "base_title": "fastest"}
     gained = NotificationMessage.from_payload(
         NotificationKind.RECORD_GAINED,
         {"build_id": 42, "records": [entry]},

@@ -23,7 +23,7 @@ def door_category_lookup(
                 "opening": shape.opening,
                 "edition": identity.edition,
                 "orientation": shape.orientation,
-                "type_ids": shape.type_ids,
+                "pattern_ids": shape.pattern_ids,
                 "restriction_ids": identity.restriction_ids,
                 "restriction_values": identity.restriction_values,
                 "criterion": criterion,
@@ -50,7 +50,7 @@ def family_at_category(
         query is None
         or source.door is None
         or source.door.orientation != query.orientation
-        or frozenset(f.id for f in source.types) != query.type_ids
+        or frozenset(f.id for f in source.types) != query.pattern_ids
     ):
         return None
     if competing_only and not any(

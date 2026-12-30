@@ -482,9 +482,9 @@ def extender_candidate(
     restrictions = _eligible_restrictions(extender, definitions)
     patterns = _assigned_tags(extender.tags, RecordTagRole.PATTERN)
     is_expandable = any(tag.stable_key == "expandable" and tag.edition is None for tag in restrictions)
-    type_names: tuple[TitleTerm, ...] = tuple(pattern.title_tag() for pattern in patterns)
-    if not type_names and extender.extender_type is not None:
-        type_names = (extender.extender_type,)
+    pattern_names: tuple[TitleTerm, ...] = tuple(pattern.title_tag() for pattern in patterns)
+    if not pattern_names and extender.extender_type is not None:
+        pattern_names = (extender.extender_type,)
     candidate = Candidate(
         build_id=extender.id,
         completion_at=extender.completion_at.to_stdlib() if extender.completion_at is not None else None,
@@ -503,7 +503,7 @@ def extender_candidate(
             wiring_restrictions=(),
             orientation=extender.orientation,
             length=extender.extension_length,
-            types=type_names,
+            types=pattern_names,
         ),
     )
 

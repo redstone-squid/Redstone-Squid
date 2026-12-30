@@ -108,7 +108,7 @@ class RecordInScope:
     that still had holders in this scope.
     """
 
-    title_id: int
+    record_id: int
     version_id: int | None
     category_id: int
     category: CategoryIdentity
@@ -122,7 +122,7 @@ class RecordInScope:
     retired_at: datetime | None = None
     previous_publication_at: datetime | None = None
     changed_at: datetime | None = None
-    """When Squid last published a change to the title, in any scope."""
+    """When Squid last published a change to the record, in any scope."""
     release: RecordRelease | None = None
     holder_since: datetime | None = None
     """When the current holders' period began, from completion dates."""
@@ -149,8 +149,8 @@ class RecordInScope:
     def name(self) -> CatalogueName:
         """The catalogue name, which every result read from storage has."""
         if self.catalogue_name is None:
-            msg = "A record title has no name."
-            raise DataIntegrityError(msg, context={"record_id": self.title_id})
+            msg = "A record has no name."
+            raise DataIntegrityError(msg, context={"record_id": self.record_id})
         return self.catalogue_name
 
 

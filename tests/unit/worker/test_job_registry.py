@@ -59,7 +59,7 @@ async def test_worker_scheduling_and_readiness_derive_from_the_same_registry(med
         queued.add("media-processing")
     assert {spec.name for spec in worker.job_specs if spec.wake_on == "jobs"} == queued
     assert {spec.name for spec in worker.job_specs if spec.wake_on == "events"} == {"core-domain-events"}
-    supervisor.handles["record-backstop"].finished.set()
+    supervisor.handles["record-audit"].finished.set()
     assert worker.is_ready()
     supervisor.handles["record-maintenance"].finished.set()
     assert not worker.is_ready()

@@ -82,7 +82,7 @@ class PublicRecordQueryService:
         self._listings = listings or RecordListingCache(AnswerSharing())
 
     async def build_holdings(self, build_id: int) -> BuildHoldings:
-        """Return the headline titles and size ranges a build holds, and the titles it held.
+        """Return the headline records and size ranges a build holds, and the records it held.
 
         Titles at sizes its ranges cover are left out. A build that is not approved has none.
         """
@@ -254,10 +254,10 @@ class PublicRecordQueryService:
 
         Expandable doors it compares are measured at its opening. `version` is `all_time`, a
         version ID or an alias name. Read as current, the
-        detail also has the title's release runs and, for a smallest door, its opening
+        detail also has the record's release runs and, for a smallest door, its opening
         regions. A current holder that left the public catalogue is left out while a
         recompute is pending, as after a take-down. Raise `DataIntegrityError` when one is
-        missing with no recompute pending, or when the title has no name.
+        missing with no recompute pending, or when the record has no name.
         """
         current = at is None and as_published_at is None
         async with self._uow_factory() as uow:
@@ -265,7 +265,7 @@ class PublicRecordQueryService:
             if result is None:
                 return None
             runs = await uow.record_queries.list_release_runs(record_id) if current else ()
-            criteria = await uow.record_queries.list_title_criteria(record_id)
+            criteria = await uow.record_queries.list_criteria(record_id)
             contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
             regions: DoorRegionResult | None = None
@@ -348,7 +348,7 @@ class PublicRecordQueryService:
             record = await uow.multi_size_records.get(record_id)
             if record is None:
                 return None
-            tag_ids = (*sorted(record.query.type_ids), *sorted(record.query.restriction_ids))
+            tag_ids = (*sorted(record.query.pattern_ids), *sorted(record.query.restriction_ids))
             _, tag_links = await uow.record_queries.category_tags(tag_ids)
             formulas = await uow.record_candidates.door_formulas(record.result.build_ids)
         builds = {build.id: build for build in await self._builds.get_public_summaries(record.result.build_ids)}
@@ -368,7 +368,7 @@ class PublicRecordQueryService:
 async def _category_search(
     uow: PublicRecordUnitOfWork, identity: CategoryIdentity
 ) -> tuple[CategorySearch | None, tuple[TagLink, ...]]:
-    slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
+    slugs, links = await uow.record_queries.category_tags((*identity.shape.pattern_ids, *identity.restriction_ids))
     return identity.search(slugs, trapdoor_id=await uow.record_queries.trapdoor_id()), links
 
 

@@ -96,7 +96,7 @@ async def test_mixed_collection_through_rest(
         assert (await client.get("/collections")).json()["items"][0]["id"] == created.json()["id"]
         targets = [
             ("build", door.id),
-            ("record", record.title_id),
+            ("record", record.record_id),
             ("creator", str(owner.public_account_id)),
             ("tag", tag.id),
         ]
@@ -208,7 +208,7 @@ async def test_mixed_collection_through_rest(
         assert limit.status_code == 409
         assert limit.json()["code"] == "COLLECTION_LIMIT"
         entry_limit = await client.post(
-            f"/collections/{new.json()['id']}/entries", json={"target": {"kind": "record", "id": record.title_id}}
+            f"/collections/{new.json()['id']}/entries", json={"target": {"kind": "record", "id": record.record_id}}
         )
         assert entry_limit.status_code == 409
         assert entry_limit.json()["code"] == "COLLECTION_ENTRY_LIMIT"

@@ -66,8 +66,8 @@ class RecordCategory(Base, kw_only=True):
         "build_kind",
         "edition",
         "orientation",
-        "type_ids",
-        "type_names",
+        "pattern_ids",
+        "pattern_names",
         "restriction_ids",
         "restriction_values",
     )
@@ -78,8 +78,8 @@ class RecordCategory(Base, kw_only=True):
             "door_size",
             "extender_length",
             "orientation",
-            "type_ids",
-            "type_names",
+            "pattern_ids",
+            "pattern_names",
             "restriction_ids",
             "restriction_values",
             postgresql_nulls_not_distinct=True,
@@ -102,9 +102,9 @@ class RecordCategory(Base, kw_only=True):
     door_depth: Mapped[int | None] = mapped_column(Integer)
     extender_length: Mapped[int | None] = mapped_column(Integer)
     orientation: Mapped[str] = mapped_column(Text)
-    type_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
-    type_names: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    """Legacy extender types stored by name; empty when `type_ids` names them."""
+    pattern_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    pattern_names: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    """Legacy extender types stored by name; empty when `pattern_ids` names them."""
     restriction_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
     restriction_values: Mapped[list[tuple[int, str, str]]] = mapped_column(JSONB)
     """`[tag_id, operator, value]` triples, in `CategoryIdentity.restriction_values` order."""
@@ -148,8 +148,8 @@ class RecordCategory(Base, kw_only=True):
             "door_depth": opening[2] if opening else None,
             "extender_length": shape.length if isinstance(shape, ExtenderShape) else None,
             "orientation": shape.orientation,
-            "type_ids": list(shape.type_ids),
-            "type_names": list(shape.type_names) if isinstance(shape, ExtenderShape) else [],
+            "pattern_ids": list(shape.pattern_ids),
+            "pattern_names": list(shape.pattern_names) if isinstance(shape, ExtenderShape) else [],
             "restriction_ids": list(identity.restriction_ids),
             "restriction_values": [list(value) for value in identity.restriction_values],
         }
@@ -163,14 +163,16 @@ class RecordCategory(Base, kw_only=True):
     def identity(self) -> CategoryIdentity:
         shape: DoorShape | ExtenderShape | PatternShape
         if self.build_kind == "utility":
-            shape = PatternShape(tuple(self.type_ids))
+            shape = PatternShape(tuple(self.pattern_ids))
         elif self.build_kind == "entrance":
             assert self.door_width is not None and self.door_height is not None and self.door_depth is not None
-            shape = PatternShape(tuple(self.type_ids), (self.door_width, self.door_height, self.door_depth))
+            shape = PatternShape(tuple(self.pattern_ids), (self.door_width, self.door_height, self.door_depth))
         elif self.door_size is not None:
-            shape = DoorShape(self.door_size, self.orientation, tuple(self.type_ids))
+            shape = DoorShape(self.door_size, self.orientation, tuple(self.pattern_ids))
         else:
-            shape = ExtenderShape(self.extender_length, self.orientation, tuple(self.type_ids), tuple(self.type_names))
+            shape = ExtenderShape(
+                self.extender_length, self.orientation, tuple(self.pattern_ids), tuple(self.pattern_names)
+            )
         values = tuple((tag_id, operator, value) for tag_id, operator, value in self.restriction_values)
         return CategoryIdentity(shape, tuple(self.restriction_ids), values, type_cast(Edition, self.edition))
 
@@ -182,7 +184,7 @@ class RecordCategory(Base, kw_only=True):
     def has_tag(cls, tag_id: int | SQLColumnExpression[int]) -> ColumnElement[bool]:
         """Whether the category has `tag_id` as a type (pattern) or a restriction."""
         tag = literal(tag_id, BigInteger) if isinstance(tag_id, int) else tag_id
-        return or_(tag == any_(cls.type_ids), tag == any_(cls.restriction_ids))
+        return or_(tag == any_(cls.pattern_ids), tag == any_(cls.restriction_ids))
 
     @classmethod
     def only_tags(cls, tag_ids: Sequence[int]) -> ColumnElement[bool]:
@@ -192,32 +194,32 @@ class RecordCategory(Base, kw_only=True):
         """
         allowed = literal(list(tag_ids), ARRAY(BigInteger))
         return and_(
-            cls.type_ids.contained_by(allowed),
+            cls.pattern_ids.contained_by(allowed),
             cls.restriction_ids.contained_by(allowed),
-            func.cardinality(cls.type_names) == 0,
+            func.cardinality(cls.pattern_names) == 0,
         )
 
 
-class TimelineTitle(Base, kw_only=True):
+class Record(Base, kw_only=True):
     """One criterion and category shared by an edition's release timelines."""
 
-    __tablename__ = "record_timeline_titles"
-    __table_args__ = (UniqueConstraint("category_id", "base_title", name="record_timeline_titles_identity"),)
+    __tablename__ = "records"
+    __table_args__ = (UniqueConstraint("category_id", "criterion", name="records_identity"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    """Titles that existed before the merge keep their all-time record's ID."""
-    # These repeat the category's, so title queries can filter without joining it.
+    """Records that existed before releases were merged keep their all-time record's ID."""
+    # These repeat the category's, so record queries can filter without joining it.
     build_kind: Mapped[str] = mapped_column(Text)
     edition: Mapped[str] = mapped_column(Text)
     category_id: Mapped[int] = mapped_column(ForeignKey("record_categories.id", ondelete="RESTRICT"))
     category: Mapped[RecordCategory] = relationship(lazy="raise_on_sql", init=False, repr=False)
-    base_title: Mapped[str] = mapped_column(Text)
+    criterion: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
-    """A digest of the title's periods, empty while it has none."""
+    """A digest of the record's periods, empty while it has none."""
     input_generation: Mapped[int | None] = mapped_column(
         BigInteger,
         default=None,
-        comment="The input generation that last published the title's category; older batches leave it alone.",
+        comment="The input generation that last published the record's category; older batches leave it alone.",
     )
 
 
@@ -247,19 +249,17 @@ class TimelineOutcomeBuild(Base, kw_only=True):
 
 
 class TimelineHeadline(Base, kw_only=True):
-    """A title a build holds now without holding a broader one, in some scope.
+    """A record a build holds now without holding a broader one, in some scope.
 
     `replace_release_timelines` keeps these in step with current outcomes.
     """
 
     __tablename__ = "record_headlines"
-    __table_args__ = ({"comment": "Titles a build holds now without holding a broader one, in some scope."},)
+    __table_args__ = ({"comment": "Records a build holds now without holding a broader one, in some scope."},)
 
     # No foreign key to builds, as for outcome builds.
     build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    title_id: Mapped[int] = mapped_column(
-        ForeignKey("record_timeline_titles.id", ondelete="CASCADE"), primary_key=True, index=True
-    )
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 class TimelinePeriod(Base, kw_only=True):
@@ -269,10 +269,10 @@ class TimelinePeriod(Base, kw_only=True):
     __table_args__ = (
         Index("record_timeline_periods_outcome_idx", "outcome_id"),
         ExcludeConstraint(
-            ("title_id", "="), ("releases", "&&"), ("held_during", "&&"), name="record_timeline_periods_no_overlap"
+            ("record_id", "="), ("releases", "&&"), ("held_during", "&&"), name="record_timeline_periods_no_overlap"
         ),
         ExcludeConstraint(
-            ("title_id", "="),
+            ("record_id", "="),
             ("held_during", "&&"),
             where="releases IS NULL",
             name="record_timeline_periods_all_time_no_overlap",
@@ -285,7 +285,7 @@ class TimelinePeriod(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"))
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
     held_during: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
     releases: Mapped[list[Range[int]] | None] = mapped_column(INT4MULTIRANGE)
@@ -298,10 +298,10 @@ class TimelineCurrent(Base, kw_only=True):
     __table_args__ = (
         Index("record_timeline_current_outcome_idx", "outcome_id"),
         Index("record_timeline_current_category_idx", "category_id"),
-        ExcludeConstraint(("title_id", "="), ("releases", "&&"), name="record_timeline_current_no_overlap"),
+        ExcludeConstraint(("record_id", "="), ("releases", "&&"), name="record_timeline_current_no_overlap"),
         Index(
             "record_timeline_current_all_time_key",
-            "title_id",
+            "record_id",
             unique=True,
             postgresql_where=text("releases IS NULL"),
         ),
@@ -309,8 +309,8 @@ class TimelineCurrent(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="CASCADE"))
-    # These repeat the title's, so listings filter current rows without joining every title.
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="CASCADE"))
+    # These repeat the record's, so listings filter current rows without joining every record.
     category_id: Mapped[int] = mapped_column(ForeignKey("record_categories.id", ondelete="RESTRICT"))
     criterion: Mapped[str] = mapped_column(Text)
     outcome_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_outcomes.id"))
@@ -318,11 +318,11 @@ class TimelineCurrent(Base, kw_only=True):
 
 
 class TimelinePublication(Base, kw_only=True):
-    """A snapshot of the releases and outcomes shown for a title."""
+    """A snapshot of the releases and outcomes shown for a record."""
 
     __tablename__ = "record_timeline_publications"
     __table_args__ = (
-        Index("record_timeline_publications_title_time_idx", "title_id", "published_at", "id"),
+        Index("record_timeline_publications_record_time_idx", "record_id", "published_at", "id"),
         # Recent holder changes walk these newest first.
         Index(
             "record_timeline_publications_gains_idx",
@@ -332,10 +332,10 @@ class TimelinePublication(Base, kw_only=True):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
-    title_id: Mapped[int] = mapped_column(ForeignKey("record_timeline_titles.id", ondelete="RESTRICT"))
+    record_id: Mapped[int] = mapped_column(ForeignKey("records.id", ondelete="RESTRICT"))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("record_computation_runs.id", ondelete="RESTRICT"))
     published_at: Mapped[Instant] = mapped_column(InstantUTC())
-    # Some scope gained a holder. A new release republishes every title without changing
+    # Some scope gained a holder. A new release republishes every record without changing
     # holders, so recent changes cannot afford to compare every publication.
     gains_holder: Mapped[bool] = mapped_column(Boolean, server_default=false())
 

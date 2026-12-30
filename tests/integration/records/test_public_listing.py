@@ -137,16 +137,16 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         # Suggestions offer each title once, by the ID its record page uses.
         suggested = await uow.suggestions.record_titles("", limit=100)
         listed = [listed.record for listed in (await records.list_published_records(page_size=100)).items]
-        assert sorted(int(title_id) for title_id, _ in suggested) == sorted(r.title_id for r in listed)
+        assert sorted(int(record_id) for record_id, _ in suggested) == sorted(r.record_id for r in listed)
         one = await records.list_published_records(
-            filters=RecordListFilters(record_ids=(listed[0].title_id,)), page_size=5
+            filters=RecordListFilters(record_ids=(listed[0].record_id,)), page_size=5
         )
-        assert [row.record.title_id for row in one.items] == [listed[0].title_id]
+        assert [row.record.record_id for row in one.items] == [listed[0].record_id]
         smallest = RecordListFilters(criteria=(RecordCriterion.SMALLEST,), version_scope=RecordVersionShortcut.ALL_TIME)
         assert (await records.list_published_records(filters=smallest, page_size=1)).total == 2
         catalogue = await records.list_published_records(sort=RecordListSort.CATALOGUE, filters=smallest, page_size=2)
         for offset, row in enumerate(catalogue.items):
-            assert await records.catalogue_offset(row.record.title_id, filters=smallest) == offset
+            assert await records.catalogue_offset(row.record.record_id, filters=smallest) == offset
         assert await records.catalogue_offset(-1, filters=smallest) is None
         bounded = replace(smallest, measurements=(("volume", 32, 32), ("opening_time", 10, 10)))
         assert (await records.list_published_records(filters=bounded, page_size=1)).total == 1
@@ -169,7 +169,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             translated = [
                 listed.record for listed in (await records.list_published_records(filters=smallest, page_size=5)).items
             ]
-            assert {r.title_id for r in translated} == {first.title_id, second.title_id}
+            assert {r.record_id for r in translated} == {first.record_id, second.record_id}
             assert any("编织" in record.name.inline for record in translated)
             build = await uow.builds.get(small_id)
             assert build is not None
@@ -236,7 +236,7 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
             if indexed < 100:
                 break
         search = replace(all_time, query="Woven criterion:smallest")
-        assert [listed.record.title_id for listed in (await grouped(search)).items] == [two.title_id]
+        assert [listed.record.record_id for listed in (await grouped(search)).items] == [two.record_id]
         conflict = replace(search, criteria=(RecordCriterion.FASTEST,))
         assert (await grouped(conflict)).total == 0
         three = replace(all_time, door_opening=DoorOpeningFilter.parse("3x1-3"))
@@ -260,22 +260,22 @@ async def test_listing_filters_sorts_and_reports_holder_facts(
         assert (await records.list_published_records(filters=wide, page_size=1)).total == 0
 
         tagged = replace(smallest, tag_slugs=(pattern.slug,))
-        assert [listed.record.title_id for listed in (await grouped(tagged)).items] == [two.title_id]
+        assert [listed.record.record_id for listed in (await grouped(tagged)).items] == [two.record_id]
         tagged_choices = await records.record_category_choices(filters=tagged)
         assert tagged_choices.openings == ("2x2", "nxn")
         assert tagged_choices.patterns == (RecordFilterOption(pattern.slug, "Woven"),)
 
         # A title shares its all-time record's ID.
-        result = await records.get_in_scope(two.title_id, RecordVersionShortcut.ALL_TIME)
+        result = await records.get_in_scope(two.record_id, RecordVersionShortcut.ALL_TIME)
         assert result is not None
         assert result.holder_build_ids == (small_id,)
         # Follows key releases without leading zeros, so lookups do too.
-        assert await records.get_in_scope(two.title_id, "01") is None
+        assert await records.get_in_scope(two.record_id, "01") is None
         (period,) = result.history
         assert period.build_ids == (small_id,)
         assert period.held_until is None
         assert period.metrics == two.metrics
-        criteria = await records.list_title_criteria(two.title_id)
+        criteria = await records.list_criteria(two.record_id)
         assert {tab.criterion for tab in criteria} >= {
             RecordCriterion.SMALLEST,
             RecordCriterion.FASTEST,
@@ -498,7 +498,7 @@ async def test_restriction_match_modes_follow_tiers(
                 page_size=2,
             )
             (listed,) = page.items
-            found = await uow.record_queries.list_variants(listed.record.title_id, RecordVersionShortcut.ALL_TIME)
+            found = await uow.record_queries.list_variants(listed.record.record_id, RecordVersionShortcut.ALL_TIME)
         assert found is not None
         return found
 
@@ -818,13 +818,13 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
                 await uow.record_queries.list_published_records(filters=replace(java, edition="Bedrock"), page_size=10)
             ).items
         )
-        assert current.title_id == original.title_id
+        assert current.record_id == original.record_id
         assert current.holder_build_ids == (java_id,)
-        assert bedrock.title_id != current.title_id
+        assert bedrock.record_id != current.record_id
         assert bedrock.holder_build_ids == (bedrock_id,)
         assert "Bedrock" in bedrock.name.inline
         changes = await uow.record_queries.list_holder_changes(filters=java, limit=10)
-        assert {change.record_id for change in changes} == {original.title_id}
+        assert {change.record_id for change in changes} == {original.record_id}
 
 
 async def test_series_group_sizes_under_one_heading(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:

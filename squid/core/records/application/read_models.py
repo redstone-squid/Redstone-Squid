@@ -104,7 +104,7 @@ class RecordEditionReleases:
 
 @dataclass(frozen=True, slots=True)
 class ReleaseRun:
-    """Neighbouring releases, newest first, at which a title has the same holders and measurements.
+    """Neighbouring releases, newest first, at which a record has the same holders and measurements.
 
     A release without a result ends a run, so a run never spans a gap.
     """
@@ -333,7 +333,7 @@ class PublicRecordSummary(RecordRef):
         """Attach summaries of the holders present in `builds`; hidden holders are left out."""
         result = listed.record
         return cls(
-            record_id=result.title_id,
+            record_id=result.record_id,
             catalogue_name=result.name,
             criterion=result.criterion,
             build_kind=result.build_kind,
@@ -373,7 +373,7 @@ class RecordHolderChangeKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RecordHolderChange:
-    """A published change of a live title's holders, as the publication archive recorded it.
+    """A published change of a live record's holders, as the publication archive recorded it.
 
     `metrics` and `previous_metrics` are the first holder's measurements as published on
     each side; a new record has no previous side. `holders` and `previous_holders`
@@ -527,7 +527,7 @@ class PublicRecordDetail(RecordRef):
     A scope without holders has `retired_at`, and
     `history` still shows who held it last. `contender_builds` are the non-holders
     named by `gaps`: builds that could take the record once their missing facts are
-    known. `releases` lists the title's runs of releases with the same outcome, and
+    known. `releases` lists the record's runs of releases with the same outcome, and
     `criteria` the other criteria of its category, and `contenders` the builds listing that
     competes in it, when the listing can say it. `opening_regions`
     compares a smallest door record across opening sizes. `published_at` is set when
@@ -550,7 +550,7 @@ class PublicRecordDetail(RecordRef):
     releases: tuple[ReleaseRun, ...] = ()
     criteria: tuple[RecordCriterionTab, ...] = ()
     changed_at: datetime | None = None
-    """When Squid last published a change to this title."""
+    """When Squid last published a change to this record."""
     refresh_pending: bool = False
     retired_at: datetime | None = None
     published_at: datetime | None = None
@@ -577,7 +577,7 @@ class PublicRecordDetail(RecordRef):
         priority = result.criterion.comparison_fields(result.build_kind)
         open_period = result.history[-1] if result.history else None
         return cls(
-            record_id=result.title_id,
+            record_id=result.record_id,
             catalogue_name=result.name,
             build_kind=result.build_kind,
             criterion=result.criterion,

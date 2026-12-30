@@ -13,7 +13,7 @@ from squid.core.builds.domain import DOOR_ORIENTATIONS, EXTENDER_DIRECTIONS
 from squid.core.records.application.read_models import RecordVariant, RecordVariants
 from squid.core.records.domain import RecordCriterion
 from squid.core.records.infrastructure.reads import criterion_tabs, current_rows
-from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineTitle
+from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent
 from squid.core.tags.domain import TagModerationStatus
 from squid.core.tags.models import TagDefinition, TagRelation
 
@@ -28,7 +28,7 @@ class _Part(Enum):
 
     SIZE = ("door_size", "extender_length")
     ORIENTATION = ("orientation", "trapdoor")
-    PATTERN = ("type_ids", "type_names")
+    PATTERN = ("pattern_ids", "pattern_names")
     RESTRICTION = ("restriction_ids", "restriction_values")
 
     def of(self, category: RecordCategory, trapdoor_id: int | None) -> list[object]:
@@ -62,22 +62,20 @@ class _RestrictionToggle:
 @dataclass(frozen=True, slots=True)
 class _Found:
     category: RecordCategory
-    title_id: int
+    record_id: int
 
 
-async def record_variants(session: AsyncSession, title_id: int, scope: frozenset[int] | None) -> RecordVariants | None:
-    """Return the records one change away from a title in `scope`, or None for an unknown title."""
-    title = await session.scalar(
-        select(TimelineTitle).where(TimelineTitle.id == title_id).options(joinedload(TimelineTitle.category))
-    )
-    if title is None:
+async def record_variants(session: AsyncSession, record_id: int, scope: frozenset[int] | None) -> RecordVariants | None:
+    """Return the records one change away from a record in `scope`, or None for an unknown record."""
+    record = await session.scalar(select(Record).where(Record.id == record_id).options(joinedload(Record.category)))
+    if record is None:
         return None
-    origin = title.category
+    origin = record.category
     trapdoor_id = await session.scalar(TagDefinition.trapdoor_id())
     toggles = await _restriction_toggles(session, origin, trapdoor_id)
-    found = await _one_change_away(session, title, toggles, scope, trapdoor_id)
-    tabs = {tab.record_id: tab for tab in await criterion_tabs(session, [each.title_id for each in found])}
-    patterns = await _tags(session, {tag_id for each in found for tag_id in each.category.type_ids})
+    found = await _one_change_away(session, record, toggles, scope, trapdoor_id)
+    tabs = {tab.record_id: tab for tab in await criterion_tabs(session, [each.record_id for each in found])}
+    patterns = await _tags(session, {tag_id for each in found for tag_id in each.category.pattern_ids})
 
     def changing(part: _Part) -> list[_Found]:
         """The current category and those that differ from it in `part`."""
@@ -92,18 +90,18 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
         ]
 
     def variant(each: _Found, value: str, name: str) -> RecordVariant:
-        return RecordVariant(value, name, tabs.get(each.title_id), selected=each.category.id == origin.id)
+        return RecordVariant(value, name, tabs.get(each.record_id), selected=each.category.id == origin.id)
 
     def pattern(each: _Found) -> RecordVariant:
-        tags = [patterns[tag_id] for tag_id in each.category.type_ids if tag_id in patterns]
+        tags = [patterns[tag_id] for tag_id in each.category.pattern_ids if tag_id in patterns]
         return variant(
             each,
-            "+".join((*(tag.slug for tag in tags), *each.category.type_names)),
-            ", ".join((*(tag.display_name for tag in tags), *each.category.type_names)),
+            "+".join((*(tag.slug for tag in tags), *each.category.pattern_names)),
+            ", ".join((*(tag.display_name for tag in tags), *each.category.pattern_names)),
         )
 
     by_restrictions = {
-        tuple(each.category.restriction_ids): tabs.get(each.title_id) for each in changing(_Part.RESTRICTION)
+        tuple(each.category.restriction_ids): tabs.get(each.record_id) for each in changing(_Part.RESTRICTION)
     }
     return RecordVariants(
         sizes=tuple(
@@ -135,16 +133,16 @@ async def record_variants(session: AsyncSession, title_id: int, scope: frozenset
 
 async def _one_change_away(
     session: AsyncSession,
-    title: TimelineTitle,
+    record: Record,
     toggles: Sequence[_RestrictionToggle],
     scope: frozenset[int] | None,
     trapdoor_id: int | None,
 ) -> list[_Found]:
-    """The title's own category and each one in `scope` that differs in one part, with the title to open there.
+    """The record's own category and each one in `scope` that differs in one part, with the record to open there.
 
-    Restrictions differ only as `toggles` say. A category without the title's criterion opens at another.
+    Restrictions differ only as `toggles` say. A category without the record's criterion opens at another.
     """
-    origin = title.category
+    origin = record.category
     same = {part: part.matches(origin, trapdoor_id) for part in _Part}
     toggled = and_(
         *(condition for part, condition in same.items() if part is not _Part.RESTRICTION),
@@ -164,21 +162,21 @@ async def _one_change_away(
                 toggled,
             ),
         )
-        .with_only_columns(TimelineCurrent.title_id, TimelineCurrent.criterion, RecordCategory)
+        .with_only_columns(TimelineCurrent.record_id, TimelineCurrent.criterion, RecordCategory)
     )
     categories: dict[int, RecordCategory] = {}
-    titles: defaultdict[int, dict[RecordCriterion, int]] = defaultdict(dict)
-    for title_id, criterion, category in rows:
+    records: defaultdict[int, dict[RecordCriterion, int]] = defaultdict(dict)
+    for record_id, criterion, category in rows:
         # A toggle keeps the limits of the restrictions that stay, and never adds one.
         if any(value not in origin.restriction_values for value in category.restriction_values):
             continue
         categories[category.id] = category
-        titles[category.id][RecordCriterion(criterion)] = title_id
-    wanted = RecordCriterion(title.base_title)
+        records[category.id][RecordCriterion(criterion)] = record_id
+    wanted = RecordCriterion(record.criterion)
     return [
-        _Found(origin, title.id),
+        _Found(origin, record.id),
         *(
-            _Found(category, titles[id_][wanted if wanted in titles[id_] else RecordCriterion.default(titles[id_])])
+            _Found(category, records[id_][wanted if wanted in records[id_] else RecordCriterion.default(records[id_])])
             for id_, category in categories.items()
         ),
     ]

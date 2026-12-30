@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 from squid.core.search.application import SearchService
 from squid.core.search.application.results import BuildSearchHit, RecordSearchHit
 from squid.core.search.domain import FieldValue, RecordReference, SearchRequest, SearchScope
@@ -213,8 +213,8 @@ async def test_record_category_order_across_openings(
             title = f"Smallest {size} No Clocks{' Contained' if extra else ''} Door"
             category = CategoryIdentity(DoorShape(size, "Door"), (1, 2) if extra else (1,))
             category_id = await stored_category(session, category)
-            record = TimelineTitle(
-                build_kind="door", edition="Java", category_id=category_id, base_title="smallest", fingerprint=b""
+            record = Record(
+                build_kind="door", edition="Java", category_id=category_id, criterion="smallest", fingerprint=b""
             )
             record.id = index
             session.add(record)

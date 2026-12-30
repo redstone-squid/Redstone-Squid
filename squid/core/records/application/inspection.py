@@ -50,7 +50,7 @@ class RecomputeItem:
 
 @dataclass(frozen=True, slots=True)
 class RecordDrift:
-    """A backstop difference: a title's scope the affected sets missed.
+    """An audit difference: a title's scope the affected sets missed.
 
     `record_id` names the title and `version_id` the release, None for all-time.
     """

@@ -63,7 +63,7 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
         assert smallest.result.ranking.tied_ids == (later_id,)
         assert smallest.result.ranking.gaps == (MissingFact(undated_id, RecordFact.COMPLETION_AT),)
         gaps = await uow.record_diagnostics.list_gaps(kind=BuildKind.DOOR)
-        assert smallest.title_id in {gap.record_id for gap in gaps}
+        assert smallest.record_id in {gap.record_id for gap in gaps}
 
     async with sessions() as session:
         builds = await build_holdings(session, [earliest_id, later_id, undated_id, beaten_id])

@@ -40,7 +40,7 @@ ALTER TABLE ONLY public.collection_entries
     ADD CONSTRAINT collection_entries_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.collection_entries
-    ADD CONSTRAINT collection_entries_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT collection_entries_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.collection_entries
     ADD CONSTRAINT collection_entries_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;

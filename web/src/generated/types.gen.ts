@@ -1722,7 +1722,7 @@ export type DoorOpeningSize = {
 export type DoorPointQuery = {
     edition?: 'Java' | 'Bedrock';
     orientation?: 'Door' | 'Skydoor';
-    type_ids?: Array<number>;
+    pattern_ids?: Array<number>;
     restriction_ids?: Array<number>;
     restriction_values?: Array<[
         number,
@@ -1756,7 +1756,7 @@ export type DoorPointResult = {
 export type DoorRecordQuery = {
     edition?: 'Java' | 'Bedrock';
     orientation?: 'Door' | 'Skydoor';
-    type_ids?: Array<number>;
+    pattern_ids?: Array<number>;
     restriction_ids?: Array<number>;
     restriction_values?: Array<[
         number,
@@ -4618,11 +4618,11 @@ export type RecomputeRequest = {
  * What a queued recompute covers.
  *
  * `kind` recomputes a whole build kind after a rules, version pin or tag change,
- * where differences are expected. `backstop` does the same but reports each
+ * where differences are expected. `audit` does the same but reports each
  * difference that no pending change explains as drift.
  *
  */
-export type RecomputeTarget = 'kind' | 'backstop' | 'build' | 'record';
+export type RecomputeTarget = 'kind' | 'audit' | 'build' | 'record';
 
 /**
  * RecordCategoryChoices
@@ -17283,7 +17283,7 @@ export type RecordsRecomputeQueueResponses = {
 
 export type RecordsRecomputeQueueResponse = RecordsRecomputeQueueResponses[keyof RecordsRecomputeQueueResponses];
 
-export type RecordsRequestBackstopData = {
+export type RecordsRequestAuditData = {
     body: RecomputeRequest;
     headers?: {
         /**
@@ -17296,7 +17296,7 @@ export type RecordsRequestBackstopData = {
     url: '/v1/records/recomputations';
 };
 
-export type RecordsRequestBackstopErrors = {
+export type RecordsRequestAuditErrors = {
     /**
      * Bad Request
      */
@@ -17327,9 +17327,9 @@ export type RecordsRequestBackstopErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsRequestBackstopError = RecordsRequestBackstopErrors[keyof RecordsRequestBackstopErrors];
+export type RecordsRequestAuditError = RecordsRequestAuditErrors[keyof RecordsRequestAuditErrors];
 
-export type RecordsRequestBackstopResponses = {
+export type RecordsRequestAuditResponses = {
     /**
      * Request accepted, processing continues off-line
      */
@@ -17391,7 +17391,7 @@ export type RecordsRecomputeCompatibilityResponses = {
     202: unknown;
 };
 
-export type RecordsRequestBackstopCompatibilityData = {
+export type RecordsRequestAuditCompatibilityData = {
     body: RecomputeRequest;
     headers?: {
         /**
@@ -17404,7 +17404,7 @@ export type RecordsRequestBackstopCompatibilityData = {
     url: '/v1/records/recomputes';
 };
 
-export type RecordsRequestBackstopCompatibilityErrors = {
+export type RecordsRequestAuditCompatibilityErrors = {
     /**
      * Bad Request
      */
@@ -17435,9 +17435,9 @@ export type RecordsRequestBackstopCompatibilityErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsRequestBackstopCompatibilityError = RecordsRequestBackstopCompatibilityErrors[keyof RecordsRequestBackstopCompatibilityErrors];
+export type RecordsRequestAuditCompatibilityError = RecordsRequestAuditCompatibilityErrors[keyof RecordsRequestAuditCompatibilityErrors];
 
-export type RecordsRequestBackstopCompatibilityResponses = {
+export type RecordsRequestAuditCompatibilityResponses = {
     /**
      * Request accepted, processing continues off-line
      */

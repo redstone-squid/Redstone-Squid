@@ -35,6 +35,7 @@ from squid.core.records.models import (
     ComputationRun,
 )
 from squid.core.records.timeline_models import (
+    Record,
     RecordCategory,
     TimelineCurrent,
     TimelineHeadline,
@@ -43,7 +44,6 @@ from squid.core.records.timeline_models import (
     TimelinePeriod,
     TimelinePublication,
     TimelinePublishedOutcome,
-    TimelineTitle,
 )
 
 type _Releases = tuple[Range[int], ...] | None
@@ -53,12 +53,12 @@ type _Result = tuple[int, _Releases]
 """An outcome ID and the releases it covers."""
 
 type _TitlePeriods = list[tuple[ReleasePeriod, bytes]]
-"""A title's periods, each with the digest of its outcome."""
+"""A record's periods, each with the digest of its outcome."""
 
 
 @dataclass(frozen=True, slots=True)
 class _CurrentResults:
-    """The current results of each rewritten title, before and after."""
+    """The current results of each rewritten record, before and after."""
 
     before: dict[int, set[_Result]]
     after: dict[int, set[_Result]]
@@ -69,7 +69,7 @@ class _CurrentResults:
 
 
 class _SharedOutcomes:
-    """Outcomes stored once each and shared by titles of every kind.
+    """Outcomes stored once each and shared by records of every kind.
 
     Hold `lock` from before the first use of an outcome is removed until the transaction
     ends, so another publisher cannot adopt an outcome while its last use is removed.
@@ -135,7 +135,7 @@ class _SharedOutcomes:
         return known
 
     async def delete_unused(self, candidates: Collection[int]) -> None:
-        """Delete the candidates that no title or archived result refers to any more."""
+        """Delete the candidates that no record or archived result refers to any more."""
         for chunk in batched(set(candidates) - set(self._ids.values()), 1000, strict=False):
             await self._session.execute(
                 delete(TimelineOutcome).where(
@@ -158,15 +158,15 @@ async def replace_release_timelines(
     frontier_baselined: bool = True,
     restore_all_time: bool = False,
 ) -> tuple[RecordChange, ...]:
-    """Replace the titles of `categories`, or every title of the kind when None.
+    """Replace the records of `categories`, or every record of the kind when None.
 
-    A title among them without periods retires. Categories in `skip`, which a newer
+    A record among them without periods retires. Categories in `skip`, which a newer
     batch has published, are left as they are. Changed results are archived for
-    the accepted `run`, and the titles take its input generation. Return how each
-    changed title's current result changed, by scope; frontier gains are left out
+    the accepted `run`, and the records take its input generation. Return how each
+    changed record's current result changed, by scope; frontier gains are left out
     until the kind's frontier is baselined. With `restore_all_time`, adding a missing
-    all-time result to an existing title produces no record change. Builds that held or
-    hold a changed result get their headline titles recomputed, every holder when
+    all-time result to an existing record produces no record change. Builds that held or
+    hold a changed result get their headline records recomputed, every holder when
     `categories` is None.
     """
     ids = await category_ids(session, kind, {*(period.category for period in periods), *(categories or ()), *skip})
@@ -174,85 +174,85 @@ async def replace_release_timelines(
     skipped = {ids[category] for category in skip}
     # Bind the IDs as arrays: a full batch can name more categories than PostgreSQL has parameters.
     replaced = [
-        TimelineTitle.build_kind == kind,
-        TimelineTitle.category_id != all_(literal(sorted(skipped), type_=ARRAY(BigInteger))),
+        Record.build_kind == kind,
+        Record.category_id != all_(literal(sorted(skipped), type_=ARRAY(BigInteger))),
     ]
     if keys is not None:
-        replaced.append(TimelineTitle.category_id == any_(literal(sorted(keys), type_=ARRAY(BigInteger))))
+        replaced.append(Record.category_id == any_(literal(sorted(keys), type_=ARRAY(BigInteger))))
     if run is not None:
-        await session.execute(update(TimelineTitle).where(*replaced).values(input_generation=run.input_generation))
-    titles = await session.scalars(select(TimelineTitle).where(*replaced))
-    existing = {(title.category_id, title.base_title): title for title in titles}
+        await session.execute(update(Record).where(*replaced).values(input_generation=run.input_generation))
+    records = await session.scalars(select(Record).where(*replaced))
+    existing = {(record.category_id, record.criterion): record for record in records}
     outcomes = _SharedOutcomes(session)
     grouped: dict[tuple[int, str], _TitlePeriods] = defaultdict(list)
     for period in periods:
         if period.category not in skip:
             grouped[ids[period.category], period.criterion.value].append((period, outcomes.add(period.result)))
 
-    changed: list[tuple[TimelineTitle, _TitlePeriods]] = []
+    changed: list[tuple[Record, _TitlePeriods]] = []
     replaced_ids: list[int] = []
     unheld: list[int] = []
     for key, entries in grouped.items():
         record_rebuild_checkpoint("preparing release timelines")
         fingerprint = _fingerprint(entries)
-        title = existing.pop(key, None)
-        if title is None:
+        record = existing.pop(key, None)
+        if record is None:
             category_id, criterion = key
-            title = TimelineTitle(
+            record = Record(
                 build_kind=kind,
                 edition=entries[0][0].edition,
                 category_id=category_id,
-                base_title=criterion,
+                criterion=criterion,
                 fingerprint=fingerprint,
                 input_generation=run.input_generation if run is not None else None,
             )
-            session.add(title)
-        elif title.fingerprint == fingerprint:
+            session.add(record)
+        elif record.fingerprint == fingerprint:
             continue
         else:
-            if not title.fingerprint:
-                unheld.append(title.id)
-            title.fingerprint = fingerprint
-            replaced_ids.append(title.id)
-        changed.append((title, entries))
+            if not record.fingerprint:
+                unheld.append(record.id)
+            record.fingerprint = fingerprint
+            replaced_ids.append(record.id)
+        changed.append((record, entries))
 
-    retired = [title for title in existing.values() if title.fingerprint]
+    retired = [record for record in existing.values() if record.fingerprint]
     if not changed and not retired:
         if categories is None:
             await _refresh_headlines(session, await _current_holders(session, kind))
         return ()
-    for title in retired:
-        # Preserve the title ID if this category gains eligible builds again.
-        title.fingerprint = b""
+    for record in retired:
+        # Preserve the record ID if this category gains eligible builds again.
+        record.fingerprint = b""
     await session.flush()
-    # A title without periods revives if it was ever published; otherwise it appears.
+    # A record without periods revives if it was ever published; otherwise it appears.
     revived: set[int] = set()
     if unheld:
-        published = select(TimelinePublication.title_id).where(
-            TimelinePublication.title_id == any_(literal(unheld, type_=ARRAY(BigInteger)))
+        published = select(TimelinePublication.record_id).where(
+            TimelinePublication.record_id == any_(literal(unheld, type_=ARRAY(BigInteger)))
         )
         revived.update(await session.scalars(published.distinct()))
     await outcomes.lock()
     released: set[int] = set()
     before: dict[int, set[_Result]] = defaultdict(set)
-    for chunk in batched((*replaced_ids, *(title.id for title in retired)), 1000, strict=False):
+    for chunk in batched((*replaced_ids, *(record.id for record in retired)), 1000, strict=False):
         for model in (TimelinePeriod, TimelineCurrent):
             removed = await session.execute(
                 delete(model)
-                .where(model.title_id.in_(chunk))
-                .returning(model.title_id, model.outcome_id, model.releases)
+                .where(model.record_id.in_(chunk))
+                .returning(model.record_id, model.outcome_id, model.releases)
             )
-            for title_id, outcome_id, releases in removed:
+            for record_id, outcome_id, releases in removed:
                 released.add(outcome_id)
                 if model is TimelineCurrent:
-                    before[title_id].add((outcome_id, tuple(releases) if releases is not None else None))
+                    before[record_id].add((outcome_id, tuple(releases) if releases is not None else None))
 
     outcome_ids = await outcomes.intern({digest for _, entries in changed for _, digest in entries})
     results = _CurrentResults(before, await _write_periods(session, changed, outcome_ids))
     known = await outcomes.load({id_ for rows in before.values() for id_, _ in rows})
     changes = await _result_changes(
         session,
-        {title.id: RecordCriterion(title.base_title) for title in (*(title for title, _ in changed), *retired)},
+        {record.id: RecordCriterion(record.criterion) for record in (*(record for record, _ in changed), *retired)},
         results,
         known,
         revived=revived,
@@ -263,14 +263,14 @@ async def replace_release_timelines(
     # A full batch rechecks every holder, which also fills a new or repaired table.
     holders = {
         build_id
-        for title_id in results.changed()
-        for outcome_id, _ in (*results.before.get(title_id, ()), *results.after.get(title_id, ()))
+        for record_id in results.changed()
+        for outcome_id, _ in (*results.before.get(record_id, ()), *results.after.get(record_id, ()))
         for build_id in known[outcome_id].ranking.holder_ids
     }
     await _refresh_headlines(
         session, holders | await _current_holders(session, kind) if categories is None else holders
     )
-    # Archive after comparing, so a revived frontier title finds its last awarded performances.
+    # Archive after comparing, so a revived frontier record finds its last awarded performances.
     if run is not None:
         await _archive_results(session, run, results, changes)
     await outcomes.delete_unused(released)
@@ -283,7 +283,7 @@ def _digest(value: object) -> bytes:
 
 
 def _fingerprint(entries: _TitlePeriods) -> bytes:
-    """Hash a title's periods by their boundaries, releases and outcomes, to skip titles that are unchanged."""
+    """Hash a record's periods by their boundaries, releases and outcomes, to skip records that are unchanged."""
     rows = [
         _digest(
             [
@@ -296,31 +296,31 @@ def _fingerprint(entries: _TitlePeriods) -> bytes:
         )
         for period, outcome in entries
     ]
-    # Sort the hashes so calculator iteration order never forces a rewrite of an otherwise identical title.
+    # Sort the hashes so calculator iteration order never forces a rewrite of an otherwise identical record.
     return hashlib.sha256(b"".join(sorted(rows))).digest()
 
 
 async def _write_periods(
-    session: AsyncSession, titles: Sequence[tuple[TimelineTitle, _TitlePeriods]], outcome_ids: dict[bytes, int]
+    session: AsyncSession, records: Sequence[tuple[Record, _TitlePeriods]], outcome_ids: dict[bytes, int]
 ) -> dict[int, set[_Result]]:
-    """Store the periods of flushed titles and return each title's current results."""
+    """Store the periods of flushed records and return each record's current results."""
     current: list[dict[str, object]] = []
     history: list[dict[str, object]] = []
     results: dict[int, set[_Result]] = defaultdict(set)
-    for title, entries in titles:
+    for record, entries in records:
         for period, digest in entries:
             ranges = (
                 tuple(Range(start, stop) for start, stop in period.releases) if period.releases is not None else None
             )
             outcome_id = outcome_ids[digest]
             values: dict[str, object] = {
-                "title_id": title.id,
+                "record_id": record.id,
                 "outcome_id": outcome_id,
                 "releases": MultiRange(ranges) if ranges is not None else None,
             }
             if period.current:
-                current.append({**values, "category_id": title.category_id, "criterion": title.base_title})
-                results[title.id].add((outcome_id, ranges))
+                current.append({**values, "category_id": record.category_id, "criterion": record.criterion})
+                results[record.id].add((outcome_id, ranges))
             else:
                 history.append({**values, "held_during": Range(period.held_from, period.held_until)})
     record_rebuild_checkpoint("writing release timeline periods")
@@ -335,15 +335,15 @@ async def _current_holders(session: AsyncSession, kind: BuildKind) -> set[int]:
     holders = (
         select(TimelineOutcomeBuild.build_id)
         .join(TimelineCurrent, TimelineCurrent.outcome_id == TimelineOutcomeBuild.outcome_id)
-        .join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id)
-        .where(TimelineTitle.build_kind == kind, ~TimelineOutcomeBuild.tied)
+        .join(Record, Record.id == TimelineCurrent.record_id)
+        .where(Record.build_kind == kind, ~TimelineOutcomeBuild.tied)
         .distinct()
     )
     return set(await session.scalars(holders))
 
 
 async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) -> None:
-    """Recompute the headline titles of `build_ids` from their current results."""
+    """Recompute the headline records of `build_ids` from their current results."""
     for chunk in batched(sorted(build_ids), 1000, strict=False):
         record_rebuild_checkpoint("marking headline records")
         ids = literal(list(chunk), type_=ARRAY(BigInteger))
@@ -352,7 +352,7 @@ async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) 
         rows = await session.execute(
             select(
                 TimelineOutcomeBuild.build_id,
-                TimelineCurrent.title_id,
+                TimelineCurrent.record_id,
                 TimelineCurrent.criterion,
                 TimelineCurrent.releases,
                 RecordCategory,
@@ -361,14 +361,14 @@ async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) 
             .join(RecordCategory, RecordCategory.id == TimelineCurrent.category_id)
             .where(TimelineOutcomeBuild.build_id == any_(ids), ~TimelineOutcomeBuild.tied)
         )
-        for build_id, title_id, criterion, releases, category in rows:
+        for build_id, record_id, criterion, releases, category in rows:
             identity = category.identity
             scopes = [None] if releases is None else release_ids(releases)
-            held[build_id].extend((title_id, criterion, identity, scope) for scope in scopes)
+            held[build_id].extend((record_id, criterion, identity, scope) for scope in scopes)
         headlines = [
-            {"build_id": build_id, "title_id": title_id}
-            for build_id, titles in held.items()
-            for title_id in headline_records(titles)
+            {"build_id": build_id, "record_id": record_id}
+            for build_id, records in held.items()
+            for record_id in headline_records(records)
         ]
         if headlines:
             await session.execute(insert(TimelineHeadline), headlines)
@@ -384,15 +384,15 @@ async def _archive_results(
     for chunk in batched(sorted(results.changed()), 1000, strict=False):
         record_rebuild_checkpoint("archiving release results")
         versions = await session.execute(
-            insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.title_id),
+            insert(TimelinePublication).returning(TimelinePublication.id, TimelinePublication.record_id),
             [
                 {
-                    "title_id": title_id,
+                    "record_id": record_id,
                     "run_id": run.id,
                     "published_at": run.completed_at,
-                    "gains_holder": title_id in gains,
+                    "gains_holder": record_id in gains,
                 }
-                for title_id in chunk
+                for record_id in chunk
             ],
         )
         states = [
@@ -401,8 +401,8 @@ async def _archive_results(
                 "outcome_id": outcome_id,
                 "releases": MultiRange(ranges) if ranges is not None else None,
             }
-            for publication_id, title_id in versions
-            for outcome_id, ranges in results.after.get(title_id, ())
+            for publication_id, record_id in versions
+            for outcome_id, ranges in results.after.get(record_id, ())
         ]
         if states:
             await session.execute(insert(TimelinePublishedOutcome), states)
@@ -410,7 +410,7 @@ async def _archive_results(
 
 async def _result_changes(
     session: AsyncSession,
-    titles: dict[int, RecordCriterion],
+    records: dict[int, RecordCriterion],
     results: _CurrentResults,
     known: dict[int, RecordResult],
     *,
@@ -418,25 +418,25 @@ async def _result_changes(
     frontier_baselined: bool,
     restoring_all_time: set[int],
 ) -> tuple[RecordChange, ...]:
-    """Compare each title's current result before and after, scope by scope.
+    """Compare each record's current result before and after, scope by scope.
 
     Releases sharing a change form one `RecordChange`; all-time changes have no releases.
-    A release a title newly covers is compared with the nearest release it covered
+    A release a record newly covers is compared with the nearest release it covered
     before, so a new Minecraft release whose holders match the last one changes nothing.
     """
     entrants = await _last_frontier_entrants(
-        session, [id_ for id_ in revived if titles.get(id_) is RecordCriterion.FRONTIER]
+        session, [id_ for id_ in revived if records.get(id_) is RecordCriterion.FRONTIER]
     )
     changes: list[RecordChange] = []
-    for title_id, criterion in sorted(titles.items()):
-        before = _by_scope(results.before.get(title_id, ()), known)
-        after = _by_scope(results.after.get(title_id, ()), known)
+    for record_id, criterion in sorted(records.items()):
+        before = _by_scope(results.before.get(record_id, ()), known)
+        after = _by_scope(results.after.get(record_id, ()), known)
         covered = sorted(scope for scope in before if scope is not None)
         grouped: dict[tuple[RecordChangeKind, tuple[int, ...], tuple[int, ...], tuple[FrontierGain, ...]], list[int]]
         grouped = defaultdict(list)
         for scope in sorted(before.keys() | after.keys(), key=lambda scope: -1 if scope is None else scope):
             old, new = before.get(scope), after.get(scope)
-            if scope is None and old is None and title_id in restoring_all_time:
+            if scope is None and old is None and record_id in restoring_all_time:
                 continue
             if old is None and new is not None and scope is not None and covered:
                 # Releases have increasing IDs, so the nearest covered one is the closest release.
@@ -445,18 +445,18 @@ async def _result_changes(
             change = _change(
                 old,
                 new,
-                revived=title_id in revived,
+                revived=record_id in revived,
                 frontier=criterion is RecordCriterion.FRONTIER,
                 frontier_baselined=frontier_baselined,
-                entrants=entrants.get(title_id, ()),
+                entrants=entrants.get(record_id, ()),
             )
             if change is None:
                 continue
             if scope is None:
-                changes.append(RecordChange(title_id, *change, releases=None))
+                changes.append(RecordChange(record_id, *change, releases=None))
             else:
                 grouped[change].append(scope)
-        changes.extend(RecordChange(title_id, *change, releases=tuple(ids)) for change, ids in grouped.items())
+        changes.extend(RecordChange(record_id, *change, releases=tuple(ids)) for change, ids in grouped.items())
     return tuple(changes)
 
 
@@ -504,37 +504,37 @@ def _change(
 
 
 async def _last_frontier_entrants(
-    session: AsyncSession, title_ids: Collection[int]
+    session: AsyncSession, record_ids: Collection[int]
 ) -> dict[int, tuple[tuple[int, int | None, tuple[int | None, ...]], ...]]:
-    """Return the performances each title last awarded, for frontier titles that revive.
+    """Return the performances each record last awarded, for frontier records that revive.
 
-    A revived frontier title has no previous result, so builds regaining a
+    A revived frontier record has no previous result, so builds regaining a
     performance they held before its retirement are found in its archive.
     """
-    if not title_ids:
+    if not record_ids:
         return {}
     last = (
         select(TimelinePublication.id)
         .where(
-            TimelinePublication.title_id == TimelineTitle.id,
+            TimelinePublication.record_id == Record.id,
             exists().where(TimelinePublishedOutcome.publication_id == TimelinePublication.id),
         )
         .order_by(TimelinePublication.id.desc())
         .limit(1)
-        .correlate(TimelineTitle)
+        .correlate(Record)
         .scalar_subquery()
     )
     rows = await session.execute(
-        select(TimelineTitle.id, TimelineOutcome.payload)
-        .select_from(TimelineTitle)
+        select(Record.id, TimelineOutcome.payload)
+        .select_from(Record)
         .join(TimelinePublishedOutcome, TimelinePublishedOutcome.publication_id == last)
         .join(TimelineOutcome, TimelineOutcome.id == TimelinePublishedOutcome.outcome_id)
-        .where(TimelineTitle.id == any_(literal(list(title_ids), type_=ARRAY(BigInteger))))
+        .where(Record.id == any_(literal(list(record_ids), type_=ARRAY(BigInteger))))
     )
     entrants: dict[int, set[tuple[int, int | None, tuple[int | None, ...]]]] = defaultdict(set)
-    for title_id, payload in rows:
+    for record_id, payload in rows:
         if (frontier := RecordResult.from_payload(payload).frontier) is not None:
-            entrants[title_id].update(
+            entrants[record_id].update(
                 (id_, p.volume, p.timings) for p in frontier.points for id_ in (*p.holder_ids, *p.tied_ids)
             )
-    return {title_id: tuple(sorted(found, key=repr)) for title_id, found in entrants.items()}
+    return {record_id: tuple(sorted(found, key=repr)) for record_id, found in entrants.items()}

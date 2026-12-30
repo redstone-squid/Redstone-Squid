@@ -669,18 +669,18 @@ class RecomputeRequest:
     "/recomputations",
     status_code=202,
     responses=responses(400, 401, 403, 409, 422, 503),
-    operation_id="records_request_backstop",
+    operation_id="records_request_audit",
     dependencies={"administration": Provide(get_record_administration, sync_to_thread=False)},
     before_request=reserve_idempotent_before_request,
     guards=[requires(RECORD_ENTRY_REBUILD)],
     security=[SERVICE, WEB_WRITE, DEVICE],
     opt=contract(cli=transport_only(), scopes=("record.entry.rebuild",)),
 )
-async def request_backstop(
+async def request_audit(
     data: JSONBody[RecomputeRequest], administration: RecordAdministration, caller: CurrentCaller
 ) -> None:
     """Queue a full recompute that reports each difference no pending change explains as drift."""
-    await administration.request_backstop(kinds=data.kinds)
+    await administration.request_audit(kinds=data.kinds)
 
 
 @get(
@@ -725,7 +725,7 @@ async def list_drift(
     sort: FromQuery[ChronologicalSort] = ChronologicalSort.NEWEST,
     cursor: CursorParam = None,
 ) -> Page[RecordDrift]:
-    """List records the backstop changed although no queued change explained it, newest first.
+    """List records the audit changed although no queued change explained it, newest first.
 
     Each entry means the affected-set calculation missed a case.
     """
@@ -763,10 +763,10 @@ router = Router(
         save_opening_record,
         recompute_record,
         inspect_record,
-        request_backstop,
+        request_audit,
         recompute_queue,
         deprecated_route("/{record_id:int}/recompute", recompute_record),
-        deprecated_route("/recomputes", request_backstop),
+        deprecated_route("/recomputes", request_audit),
         deprecated_route("/recompute-queue", recompute_queue),
         list_drift,
     ],

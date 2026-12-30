@@ -59,7 +59,7 @@ async def test_frontier_gain_displaces_two_points_and_replay_is_silent(
     await rebuild()
     async with factory() as uow:
         listed = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
-        record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
+        record_id = next(r.record_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
     async with build_edit_session(sessions) as session:
         build = await session.get(Door, winner)
         assert build is not None
@@ -144,7 +144,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
     await rebuild()
     async with factory() as uow:
         listed = [listed.record for listed in (await uow.record_queries.list_published_records(page_size=50)).items]
-        record_id = next(r.title_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
+        record_id = next(r.record_id for r in listed if r.criterion is RecordCriterion.FRONTIER)
         stored = await uow.record_diagnostics.stored_record(record_id)
     assert stored is not None
     assert stored.category.edition == "Bedrock"
@@ -172,7 +172,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
         held = (
             await session.scalars(
                 select(exists().where(TimelinePublishedOutcome.publication_id == TimelinePublication.id))
-                .where(TimelinePublication.title_id == record_id)
+                .where(TimelinePublication.record_id == record_id)
                 .order_by(TimelinePublication.id)
             )
         ).all()

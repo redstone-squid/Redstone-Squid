@@ -30,7 +30,7 @@ from squid.core.versions.domain import Edition
 
 
 class RecordAdministrationService:
-    """Authorize staff record maintenance: the version pin, rebuilds and the backstop."""
+    """Authorize staff record maintenance: the version pin, rebuilds and the audit."""
 
     def __init__(
         self,
@@ -60,11 +60,11 @@ class RecordAdministrationService:
             await uow.commit()
         return alias
 
-    async def request_backstop(self, *, kinds: Sequence[BuildKind]) -> None:
+    async def request_audit(self, *, kinds: Sequence[BuildKind]) -> None:
         """Queue a full recompute of `kinds` that reports every unexplained difference as drift."""
         await self._permissions.require(self._actor, RECORD_ENTRY_REBUILD)
         async with self._uow_factory() as uow:
-            await uow.record_queue.request_full(kinds, target=RecomputeTarget.BACKSTOP)
+            await uow.record_queue.request_full(kinds, target=RecomputeTarget.AUDIT)
             await uow.commit()
 
 
@@ -162,15 +162,17 @@ class RecordService:
         await uow.commit()
         return queued
 
-    async def inspect(self, title_id: int, *, version: str = RecordVersionShortcut.ALL_TIME) -> RecordInspection | None:
-        """Compute a title in one scope from current builds and compare it with what is published.
+    async def inspect(
+        self, record_id: int, *, version: str = RecordVersionShortcut.ALL_TIME
+    ) -> RecordInspection | None:
+        """Compute a record in one scope from current builds and compare it with what is published.
 
         `version` is `all_time`, a release ID or an alias. Nothing is published. The
-        comparison covers holders, gaps and the members of the title's category.
+        comparison covers holders, gaps and the members of the record's category.
         """
         await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
-            stored = await uow.record_diagnostics.stored_record(title_id, version)
+            stored = await uow.record_diagnostics.stored_record(record_id, version)
         if stored is None:
             return None
         return await self._computation.inspect(stored)
@@ -182,7 +184,7 @@ class RecordService:
             return await uow.record_queue.list_items(selector=selector, page_size=page_size)
 
     async def drift(self, *, selector: PageSelector = FIRST_PAGE, page_size: int = 20) -> Page[RecordDrift]:
-        """Return backstop differences, newest first."""
+        """Return audit differences, newest first."""
         await self._permissions.require(self._actor, RECORD_ENTRY_INSPECT)
         async with self._uow_factory() as uow:
             return await uow.record_diagnostics.list_drift(selector=selector, page_size=page_size)

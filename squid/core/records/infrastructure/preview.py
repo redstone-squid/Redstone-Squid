@@ -34,7 +34,13 @@ from squid.core.builds.models import Build, Door, Entrance, Extender, Utility
 from squid.core.errors import JSONValue
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.snapshots import RecordSnapshot
-from squid.core.records.application.preview import BuildProposal, CandidateCache, PreviewInputs, RecordPreview, TitleKey
+from squid.core.records.application.preview import (
+    BuildProposal,
+    CandidateCache,
+    PreviewInputs,
+    RecordKey,
+    RecordPreview,
+)
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import DoorShape, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
@@ -46,7 +52,7 @@ from squid.core.records.infrastructure.candidates import (
 )
 from squid.core.records.infrastructure.publication import PostgresRecordPublication
 from squid.core.records.infrastructure.settings import PostgresRecordSettings
-from squid.core.records.timeline_models import RecordCategory, TimelineTitle
+from squid.core.records.timeline_models import Record, RecordCategory
 from squid.core.submissions.application.build_target import preview_build
 from squid.core.submissions.application.drafts import StoredDraft
 from squid.core.submissions.application.reviews import SubmissionDetail
@@ -251,8 +257,8 @@ class PostgresPreviewReader:
                 return PreviewInputs(build.revision, snapshot, candidate, releases, build.catalogue_name)
         return RecordPreview(build.revision, at, (), (), build.catalogue_name)
 
-    async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]:
-        """Find the published titles among `keys`."""
+    async def record_ids(self, keys: Collection[RecordKey]) -> dict[RecordKey, int]:
+        """Find the published records among `keys`."""
         if not keys:
             return {}
         identities = {identity for identity, _ in keys}
@@ -260,11 +266,11 @@ class PostgresPreviewReader:
         sizes = {i.shape.size for i in identities if isinstance(i.shape, DoorShape | PatternShape)}
         lengths = {i.shape.length for i in identities if isinstance(i.shape, ExtenderShape)}
         rows = await self._active_session().execute(
-            select(RecordCategory, TimelineTitle.base_title, TimelineTitle.id)
-            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
+            select(RecordCategory, Record.criterion, Record.id)
+            .join(RecordCategory, RecordCategory.id == Record.category_id)
             .where(
                 RecordCategory.orientation.in_({i.shape.orientation for i in identities}),
-                RecordCategory.type_ids.in_([list(t) for t in {i.shape.type_ids for i in identities}]),
+                RecordCategory.pattern_ids.in_([list(t) for t in {i.shape.pattern_ids for i in identities}]),
                 or_(
                     RecordCategory.door_size.in_(sizes),
                     RecordCategory.extender_length.in_(lengths),
@@ -273,8 +279,8 @@ class PostgresPreviewReader:
             )
         )
         return {
-            key: title_id
-            for category, criterion, title_id in rows
+            key: record_id
+            for category, criterion, record_id in rows
             if (key := (category.identity, RecordCriterion(criterion))) in keys
         }
 

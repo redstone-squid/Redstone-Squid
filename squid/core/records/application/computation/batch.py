@@ -14,7 +14,7 @@ class ComputationBatch:
     """The recomputed records of some categories of one build kind.
 
     `affected_categories` is the affected set. Records in it that `records` leaves out have
-    no competitors and retire. `expected_changes` is set by a backstop: the categories
+    no competitors and retire. `expected_changes` is set by an audit: the categories
     pending changes account for, so a change outside them is drift.
     """
 
@@ -40,7 +40,7 @@ class RebuildSummary:
 
     `records` counts the titles recomputed with competitors, `changed` those whose
     holders changed in some scope, and `retired` those left without competitors.
-    `drift` counts backstop differences that no pending change explained.
+    `drift` counts audit differences that no pending change explained.
     """
 
     run_ids: tuple[int, ...] = ()

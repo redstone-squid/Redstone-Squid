@@ -14,7 +14,7 @@ from squid.core.records.application.ports import RecomputeLease
 from squid.core.records.domain import BuildKind
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.records.models import RecordRecomputeQueueItem
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 
 RECORD_RECOMPUTE_QUEUE_SPEC = QueueSpec(
     name="record_recomputation",
@@ -74,7 +74,7 @@ class PostgresRecordQueue:
 
     async def request_record(self, record_id: int) -> bool:
         session = self._active_session()
-        kind = await session.scalar(select(TimelineTitle.build_kind).where(TimelineTitle.id == record_id))
+        kind = await session.scalar(select(Record.build_kind).where(Record.id == record_id))
         if kind is None:
             return False
         await self.enqueue(BuildKind(kind), RecomputeTarget.RECORD, "requested", record_id=record_id)
@@ -108,8 +108,8 @@ class PostgresRecordQueue:
         return RecomputeLease(
             kind=kind,
             claim_tokens=tuple(self._rows.token_of(row) for row in rows),
-            full=bool(targets & {RecomputeTarget.KIND, RecomputeTarget.BACKSTOP}),
-            backstop=RecomputeTarget.BACKSTOP in targets,
+            full=bool(targets & {RecomputeTarget.KIND, RecomputeTarget.AUDIT}),
+            audit=RecomputeTarget.AUDIT in targets,
             builds=frozenset(row.build_id for row in rows if row.build_id is not None),
             records=frozenset(row.record_id for row in rows if row.record_id is not None),
         )

@@ -4,18 +4,18 @@
 category** defines which builds qualify by edition, kind, size, orientation,
 pattern, and restrictions. For example, Java 3×3 seamless doors form a category.
 A **criterion** says how to compare those builds, such as smallest or fastest.
-A **record** (a `title` in core) pairs one category with one criterion and has a
-stable public ID. Its wording lives in `title_definitions`, one row per rules revision.
+A **record** pairs one category with one criterion and has a
+stable public ID. Its wording lives in `record_titles`, one row per rules revision.
 
 A **size series** is the categories that differ only in door size or extender
 length. The website shows one criterion's records by series, or every criterion
 of each category side by side. A **collection** is a list that someone curates.
 
-A **scope** is all-time or one concrete release. A title's **result** in a
+A **scope** is all-time or one concrete release. A record's **result** in a
 scope is its outcome there: holders with their measurements, ties, gaps in the
 evidence, and frontier points. Aliases such as `up_to_date` resolve to a release
 when read, so moving one republishes nothing. Members belong to a category even
-if a missing measurement prevents them from competing. A title retires when no
+if a missing measurement prevents them from competing. A record retires when no
 scope has competitors.
 
 ## Add a criterion
@@ -96,7 +96,7 @@ causes an individual catalogue record to exist.
    Correcting a Java door from 3×3 to 4×4 affects both openings.
 3. The computation ranks each release group once and
    [merges identical outcomes across releases](../squid/core/records/application/computation/release_history.py)
-   into each title's timeline.
+   into each record's timeline.
    For door edits or a full rebuild, it also [compares doors across opening sizes](../squid/core/records/application/doors/region_computation.py).
    Publication and acknowledgement of the claim share a transaction.
 
@@ -149,20 +149,20 @@ A build edit advances the input generation under the same rules revision.
 
 ## Publication
 
-A title's results live in the `record_timeline_*` tables. `record_timeline_current`
+A record's results live in the `record_timeline_*` tables. `record_timeline_current`
 holds one row per distinct current outcome, covering a set of releases, or null
 for all-time. `record_timeline_periods` holds the holder periods reconstructed
 from completion dates, in the same shape. Outcomes are interned by digest, and
 `record_timeline_outcome_builds` indexes their holders and ties. Other packages
-join these tables, or ask for a build's titles, only through
+join these tables, or ask for a build's records, only through
 `squid.core.records.infrastructure.reads`.
 
 A batch publishes its whole affected set in one transaction under a per-kind
-advisory lock, so a build moving between categories is atomic. Each title
+advisory lock, so a build moving between categories is atomic. Each record
 stores the input generation that last published its category, and an older
-batch leaves the whole category alone. A title whose periods are unchanged,
-compared by fingerprint, is not rewritten. A title without competitors retires:
-its timeline rows go, and the title keeps its ID, follows and archive, so a
+batch leaves the whole category alone. A record whose periods are unchanged,
+compared by fingerprint, is not rewritten. A record without competitors retires:
+its timeline rows go, and the record keeps its ID, follows and archive, so a
 later competitor revives it. `record_computation_runs` logs published batches.
 
 A **headline record** is one a build holds, in some scope, without holding a broader
@@ -172,38 +172,38 @@ these and never count records. Whether a record is a headline depends on other c
 results, so each publication rechecks every build that held or holds a changed result,
 and a full batch rechecks every holder. `record_headlines` stores the result.
 
-Every change also appends one snapshot of the title's current outcomes to
+Every change also appends one snapshot of the record's current outcomes to
 `record_timeline_publications`, which is append-only. `GET /v1/records/{id}`
 takes `at` for the reconstructed history and `as_published_at` for what Squid
 showed. Snapshots from before the merge were copied from the per-record ledger.
 
-Each batch publishes one `record_run.published` event listing, per title and
+Each batch publishes one `record_run.published` event listing, per record and
 group of releases, results that appeared, revived, retired, or changed
-holders. A release new to a title is compared with its nearest covered release,
+holders. A release new to a record is compared with its nearest covered release,
 so a new Minecraft release is not a new record. Notifications treat revivals as
 gains, and send `record_retired` to followers of retired results.
 
 ## Queue
 
-Work items are keyed by target: `door` for a whole kind, `door:backstop`,
+Work items are keyed by target: `door` for a whole kind, `door:audit`,
 `door:build:12` and `door:record:<id>`. A worker claims a batch of one kind
 at a time, and no other worker claims that kind while the claim lives. A full
-item in the batch recomputes every category. A backstop also reads every build
-with pending work, and reports as drift each title and catalogue scope whose
+item in the batch recomputes every category. An audit also reads every build
+with pending work, and reports as drift each record and catalogue scope whose
 holders, gaps, frontier or members changed outside those builds' affected sets. Rules, pin and tag changes queue plain full items,
 because their differences are expected.
 
 ## Admin operations
 
-- `POST /v1/records/{id}/recomputations` queues every criterion of the title's
+- `POST /v1/records/{id}/recomputations` queues every criterion of the record's
   category and returns 202.
-- `GET /v1/records/{id}/inspection` computes the title in one scope without
+- `GET /v1/records/{id}/inspection` computes the record in one scope without
   publishing it, and compares holders, gaps and members with what is stored.
-- `POST /v1/records/recomputations {kinds}` queues the backstop. The worker also
+- `POST /v1/records/recomputations {kinds}` queues the audit. The worker also
   queues it daily.
 - `GET /v1/records/recomputations` lists pending and failed items with their
   last error.
-- `GET /v1/records/drift` lists differences the backstop found.
+- `GET /v1/records/drift` lists differences the audit found.
 
 The bot's staff rebuild still recomputes synchronously, without reporting drift.
 

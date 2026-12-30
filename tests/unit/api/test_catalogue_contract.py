@@ -82,7 +82,7 @@ class PublicRecordFake(PublicRecordQueryService):
         as_published_at: datetime | None = None,
     ) -> PublicRecordDetail | None:
         self.requests.append(record_id)
-        if record_id != self.record.title_id:
+        if record_id != self.record.record_id:
             return None
         return PublicRecordDetail.from_result(self.record, {build.id: build for build in self.builds})
 
@@ -105,8 +105,8 @@ async def test_record_detail_hydrates_holders_in_record_order() -> None:
     records = PublicRecordFake(record, [catalogue_build(41), catalogue_build(42)])
 
     request = Request(cast(Scope, {"type": "http", "litestar_app": Litestar([]), "headers": []}))
-    detail = await get_record.fn(request, record.title_id, records, build_application(), ANONYMOUS)
+    detail = await get_record.fn(request, record.record_id, records, build_application(), ANONYMOUS)
 
     assert detail.holder_build_ids == (41, 42)
     assert [build.id for build in detail.holder_builds] == [41, 42]
-    assert records.requests == [record.title_id]
+    assert records.requests == [record.record_id]

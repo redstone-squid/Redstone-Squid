@@ -23,7 +23,6 @@ from squid.core.records.domain import (
     TitleFormatter,
 )
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape, ExtenderShape, PatternShape
-from squid.core.records.domain.models import MaterializationSource
 from squid.core.versions.domain import Edition
 from squid_i18n import md_tr
 
@@ -52,7 +51,7 @@ class EditionRecordPlan:
     """Work for one edition.
 
     Each release group ranks the categories in `keys`, or all of its categories when
-    `keys` is None in a full batch. `expected_keys` is set by a backstop.
+    `keys` is None in a full batch. `expected_keys` is set by an audit.
     """
 
     edition: Edition
@@ -286,9 +285,7 @@ class RecordPlanner:
             for selected in restriction_combinations(choices, max_size=self.category_limit):
                 identity = category_identity(source, edition, selected)
                 grouped[identity].append((source, selected))
-        return CategoryTable(
-            grouped, lambda items: self._make_category(items, edition, source=MaterializationSource.EAGER)
-        )
+        return CategoryTable(grouped, lambda items: self._make_category(items, edition, requested=False))
 
     def requested_category(
         self,
@@ -315,7 +312,7 @@ class RecordPlanner:
                 candidate = projected
             if category_identity(candidate, edition=identity.edition) == unrestricted:
                 contributors.append(candidate)
-        return self._matching(identity, contributors, MaterializationSource.PUBLIC_LOOKUP)
+        return self._matching(identity, contributors, requested=True)
 
     def category(
         self, pool: ScopePool, identity: CategoryIdentity, *, eager: bool = False
@@ -325,11 +322,10 @@ class RecordPlanner:
         `eager` builds it as a generated category rather than a requested one.
         """
         contributors = pool.contributors(identity.without_restrictions(), eager=eager)
-        source = MaterializationSource.EAGER if eager else MaterializationSource.PUBLIC_LOOKUP
-        return self._matching(identity, contributors, source)
+        return self._matching(identity, contributors, requested=not eager)
 
     def _matching(
-        self, identity: CategoryIdentity, contributors: Sequence[CandidateBuild], source: MaterializationSource
+        self, identity: CategoryIdentity, contributors: Sequence[CandidateBuild], *, requested: bool
     ) -> CategoryCandidates | None:
         """Build `identity` from the contributors at its base that have its restrictions."""
         values = {tag_id: (operator, value) for tag_id, operator, value in identity.restriction_values}
@@ -343,14 +339,14 @@ class RecordPlanner:
             )
             is not None
         ]
-        return self._make_category(items, identity.edition, source=source) if items else None
+        return self._make_category(items, identity.edition, requested=requested) if items else None
 
     def _make_category(
         self,
         items: Sequence[tuple[CandidateBuild, tuple[CandidateTag, ...]]],
         edition: Edition,
         *,
-        source: MaterializationSource,
+        requested: bool,
     ) -> CategoryCandidates:
         first, restrictions = items[0]
         identity = category_identity(first, edition, restrictions)
@@ -405,7 +401,7 @@ class RecordPlanner:
             category_text=category_text,
             candidates=tuple(item[0].candidate for item in items),
             dimensions=dimensions,
-            source=source,
+            requested=requested,
         )
 
 
@@ -413,19 +409,19 @@ def category_identity(
     source: CandidateBuild, edition: Edition, restrictions: Sequence[CandidateTag] = ()
 ) -> CategoryIdentity:
     """The category `source` competes in with `restrictions` chosen from its own."""
-    type_ids = tuple(sorted(tag.id for tag in source.types))
+    pattern_ids = tuple(sorted(tag.id for tag in source.types))
     if source.kind in (BuildKind.ENTRANCE, BuildKind.UTILITY):
-        shape = PatternShape(type_ids, source.door_opening)
+        shape = PatternShape(pattern_ids, source.door_opening)
     elif source.door is not None:
-        shape = DoorShape(source.door.size, source.door.orientation, type_ids)
+        shape = DoorShape(source.door.size, source.door.orientation, pattern_ids)
     elif source.extender is not None:
         extender = source.extender
         shape = ExtenderShape(
             extender.length,
             extender.orientation,
-            type_ids,
+            pattern_ids,
             # Untyped extenders keep their legacy type name, or Regular, in the identity.
-            () if type_ids else tuple(name for name in extender.types if isinstance(name, str)) or ("Regular",),
+            () if pattern_ids else tuple(name for name in extender.types if isinstance(name, str)) or ("Regular",),
         )
     else:
         build_id = source.candidate.build_id

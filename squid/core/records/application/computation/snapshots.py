@@ -31,7 +31,7 @@ class RecordSnapshot:
     `sources` holds every approved candidate of the kind. A full batch recomputes
     every category in `version_ids` and retires live records in other versions.
     Otherwise the batch recomputes the categories that `changed_builds` can
-    affect, plus `targets`. A backstop sets `expected_builds` to every build with
+    affect, plus `targets`. An audit sets `expected_builds` to every build with
     pending work, so publication can tell expected differences from drift.
 
     Capture time supplies evaluation time so computation does not read the clock.

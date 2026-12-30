@@ -130,25 +130,25 @@ class BuildHoldings:
 
 
 def headline_records(held: Iterable[tuple[int, str, CategoryIdentity, int | None]]) -> frozenset[int]:
-    """Return the titles one build holds without holding a broader one, in some scope.
+    """Return the records one build holds without holding a broader one, in some scope.
 
-    `held` has a (title ID, criterion, category, scope) row for each scope where the build
-    holds the title; a None scope is all-time. Every other title the build holds follows
+    `held` has a (record ID, criterion, category, scope) row for each scope where the build
+    holds the record; a None scope is all-time. Every other record the build holds follows
     from these, because a broader category has every build of a narrower one.
     """
     scopes: dict[tuple[str, int | None, CategoryIdentity], dict[int, CategoryIdentity]] = defaultdict(dict)
-    for title_id, criterion, category, scope in held:
-        scopes[criterion, scope, category.without_restrictions()][title_id] = category
+    for record_id, criterion, category, scope in held:
+        scopes[criterion, scope, category.without_restrictions()][record_id] = category
     headlines: set[int] = set()
-    # Most releases share their titles with others, so each distinct set is compared once.
+    # Most releases share their records with others, so each distinct set is compared once.
     compared: set[frozenset[int]] = set()
-    for titles in scopes.values():
-        if (key := frozenset(titles)) in compared:
+    for records in scopes.values():
+        if (key := frozenset(records)) in compared:
             continue
         compared.add(key)
         headlines.update(
-            title_id
-            for title_id, category in titles.items()
-            if not any(other.is_broader_than(category) for other in titles.values())
+            record_id
+            for record_id, category in records.items()
+            if not any(other.is_broader_than(category) for other in records.values())
         )
     return frozenset(headlines)

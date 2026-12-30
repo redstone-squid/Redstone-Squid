@@ -44149,9 +44149,9 @@
         "tags": [
           "records"
         ],
-        "summary": "RequestBackstop",
+        "summary": "RequestAudit",
         "description": "Queue a full recompute that reports each difference no pending change explains as drift.",
-        "operationId": "records_request_backstop",
+        "operationId": "records_request_audit",
         "requestBody": {
           "content": {
             "application/json": {
@@ -44593,9 +44593,9 @@
         "tags": [
           "records"
         ],
-        "summary": "RequestBackstop",
+        "summary": "RequestAudit",
         "description": "Queue a full recompute that reports each difference no pending change explains as drift.",
-        "operationId": "records_request_backstop_compatibility",
+        "operationId": "records_request_audit_compatibility",
         "requestBody": {
           "content": {
             "application/json": {
@@ -44787,7 +44787,7 @@
         ],
         "x-squid-cli": {
           "classification": "compatibility-alias",
-          "canonical_operation_id": "records_request_backstop"
+          "canonical_operation_id": "records_request_audit"
         },
         "x-required-api-scopes": [
           "record.entry.rebuild"
@@ -45075,7 +45075,7 @@
           "records"
         ],
         "summary": "ListDrift",
-        "description": "List records the backstop changed although no queued change explained it, newest first.\n\nEach entry means the affected-set calculation missed a case.",
+        "description": "List records the audit changed although no queued change explained it, newest first.\n\nEach entry means the affected-set calculation missed a case.",
         "operationId": "records_drift",
         "parameters": [
           {
@@ -75180,7 +75180,7 @@
             ],
             "default": "Door"
           },
-          "type_ids": {
+          "pattern_ids": {
             "items": {
               "type": "integer"
             },
@@ -75315,7 +75315,7 @@
             ],
             "default": "Door"
           },
-          "type_ids": {
+          "pattern_ids": {
             "items": {
               "type": "integer"
             },
@@ -86172,12 +86172,12 @@
         "type": "string",
         "enum": [
           "kind",
-          "backstop",
+          "audit",
           "build",
           "record"
         ],
         "title": "RecomputeTarget",
-        "description": "What a queued recompute covers.\n\n`kind` recomputes a whole build kind after a rules, version pin or tag change,\nwhere differences are expected. `backstop` does the same but reports each\ndifference that no pending change explains as drift.\n"
+        "description": "What a queued recompute covers.\n\n`kind` recomputes a whole build kind after a rules, version pin or tag change,\nwhere differences are expected. `audit` does the same but reports each\ndifference that no pending change explains as drift.\n"
       },
       "RecordCategoryChoices": {
         "properties": {

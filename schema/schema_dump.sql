@@ -738,11 +738,11 @@ BEGIN
         ARRAY(
             SELECT 'record:' || t.id::text || '@' || target.version_id::text
             FROM unnest(editions, versions) AS target(edition, version_id)
-            JOIN public.record_timeline_titles t ON t.edition = target.edition
+            JOIN public.records t ON t.edition = target.edition
             WHERE target.version_id IS NOT NULL
             UNION
             SELECT 'record:' || t.id::text
-            FROM public.record_timeline_titles t
+            FROM public.records t
             WHERE t.edition = ANY(editions)
         ),
         'upsert'
@@ -892,9 +892,9 @@ BEGIN
         RETURN NULL;
     END IF;
     -- CASE keeps the casts away from keys of other kinds.
-    PERFORM public.enqueue_title_search(
+    PERFORM public.enqueue_record_search(
         ARRAY(
-            SELECT DISTINCT c.title_id
+            SELECT DISTINCT c.record_id
             FROM unnest(kinds, keys) AS changed(kind, key)
             JOIN public.record_timeline_outcome_builds b
                 ON b.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END
@@ -1001,6 +1001,30 @@ $$;
 
 
 --
+-- Name: enqueue_record_search(bigint[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enqueue_record_search(record_ids bigint[]) RETURNS void
+    LANGUAGE sql
+    AS $$
+    SELECT public.upsert_search_projection_requests(
+        'record',
+        ARRAY(
+            SELECT 'record:' || t.id::text
+            FROM public.records t
+            WHERE t.id = ANY(record_ids)
+            UNION
+            SELECT 'record:' || t.id::text || '@' || a.version_id::text
+            FROM public.records t
+            JOIN public.record_version_aliases a ON a.edition = t.edition AND a.version_id IS NOT NULL
+            WHERE t.id = ANY(record_ids)
+        ),
+        'upsert'
+    );
+$$;
+
+
+--
 -- Name: enqueue_record_tag_change(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1100,38 +1124,14 @@ CREATE FUNCTION public.enqueue_timeline_search() RETURNS trigger
     AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        PERFORM public.enqueue_title_search(ARRAY(SELECT DISTINCT title_id FROM new_rows));
+        PERFORM public.enqueue_record_search(ARRAY(SELECT DISTINCT record_id FROM new_rows));
     ELSIF TG_OP = 'DELETE' THEN
-        PERFORM public.enqueue_title_search(ARRAY(SELECT DISTINCT title_id FROM old_rows));
+        PERFORM public.enqueue_record_search(ARRAY(SELECT DISTINCT record_id FROM old_rows));
     ELSE
-        PERFORM public.enqueue_title_search(ARRAY(SELECT title_id FROM new_rows UNION SELECT title_id FROM old_rows));
+        PERFORM public.enqueue_record_search(ARRAY(SELECT record_id FROM new_rows UNION SELECT record_id FROM old_rows));
     END IF;
     RETURN NULL;
 END;
-$$;
-
-
---
--- Name: enqueue_title_search(bigint[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.enqueue_title_search(title_ids bigint[]) RETURNS void
-    LANGUAGE sql
-    AS $$
-    SELECT public.upsert_search_projection_requests(
-        'record',
-        ARRAY(
-            SELECT 'record:' || t.id::text
-            FROM public.record_timeline_titles t
-            WHERE t.id = ANY(title_ids)
-            UNION
-            SELECT 'record:' || t.id::text || '@' || a.version_id::text
-            FROM public.record_timeline_titles t
-            JOIN public.record_version_aliases a ON a.edition = t.edition AND a.version_id IS NOT NULL
-            WHERE t.id = ANY(title_ids)
-        ),
-        'upsert'
-    );
 $$;
 
 
@@ -4330,96 +4330,6 @@ COMMENT ON TABLE public.door_region_snapshots IS 'Content-addressed arithmetic i
 
 
 --
--- Name: door_span_holders; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.door_span_holders (
-    record_id bigint NOT NULL,
-    build_id bigint NOT NULL,
-    headline boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: TABLE door_span_holders; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.door_span_holders IS 'A build that wins at least one opening of a current span record.';
-
-
---
--- Name: COLUMN door_span_holders.headline; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.door_span_holders.headline IS 'Whether no other record the build wins implies this one, as on its page.';
-
-
---
--- Name: door_span_records; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.door_span_records (
-    id bigint NOT NULL,
-    query_id bigint NOT NULL,
-    shape text NOT NULL,
-    size integer,
-    depth integer NOT NULL,
-    title_parts jsonb NOT NULL,
-    result jsonb NOT NULL,
-    formulas jsonb NOT NULL,
-    version_id smallint,
-    changed_at timestamp with time zone NOT NULL,
-    retired boolean NOT NULL,
-    CONSTRAINT door_span_records_depth_check CHECK ((depth >= 1)),
-    CONSTRAINT door_span_records_size_check CHECK ((((shape = ANY (ARRAY['height'::text, 'width'::text])) AND (size >= 1)) OR ((shape = ANY (ARRAY['square'::text, 'any'::text])) AND (size IS NULL))))
-);
-
-
---
--- Name: TABLE door_span_records; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.door_span_records IS 'A smallest-door record over many openings, such as every 3 high door, within a region query.
-
-The row and its ID stay when the record retires, so links keep working and it can return.';
-
-
---
--- Name: COLUMN door_span_records.result; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.door_span_records.result IS 'The last exact comparison, kept while later ones fail.';
-
-
---
--- Name: COLUMN door_span_records.formulas; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.door_span_records.formulas IS 'The opening and volume formulas of each winning variant.';
-
-
---
--- Name: COLUMN door_span_records.version_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.door_span_records.version_id IS 'The release the doors were compared at; null for all-time.';
-
-
---
--- Name: door_span_records_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.door_span_records ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.door_span_records_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
 -- Name: doors; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5212,6 +5122,96 @@ COMMENT ON TABLE public.minecraft_player_grants IS 'A short-lived origin- and id
 
 
 --
+-- Name: multi_size_record_holders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.multi_size_record_holders (
+    record_id bigint NOT NULL,
+    build_id bigint NOT NULL,
+    headline boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: TABLE multi_size_record_holders; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.multi_size_record_holders IS 'A build that wins at least one opening of a current multi-size record.';
+
+
+--
+-- Name: COLUMN multi_size_record_holders.headline; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.multi_size_record_holders.headline IS 'Whether no other record the build wins implies this one, as on its page.';
+
+
+--
+-- Name: multi_size_records; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.multi_size_records (
+    id bigint NOT NULL,
+    query_id bigint NOT NULL,
+    shape text NOT NULL,
+    size integer,
+    depth integer NOT NULL,
+    title_parts jsonb NOT NULL,
+    result jsonb NOT NULL,
+    formulas jsonb NOT NULL,
+    version_id smallint,
+    changed_at timestamp with time zone NOT NULL,
+    retired boolean NOT NULL,
+    CONSTRAINT multi_size_records_depth_check CHECK ((depth >= 1)),
+    CONSTRAINT multi_size_records_size_check CHECK ((((shape = ANY (ARRAY['height'::text, 'width'::text])) AND (size >= 1)) OR ((shape = ANY (ARRAY['square'::text, 'any'::text])) AND (size IS NULL))))
+);
+
+
+--
+-- Name: TABLE multi_size_records; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.multi_size_records IS 'A smallest-door record over many openings, such as every 3 high door, within a region query.
+
+The row and its ID stay when the record retires, so links keep working and it can return.';
+
+
+--
+-- Name: COLUMN multi_size_records.result; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.multi_size_records.result IS 'The last exact comparison, kept while later ones fail.';
+
+
+--
+-- Name: COLUMN multi_size_records.formulas; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.multi_size_records.formulas IS 'The opening and volume formulas of each winning variant.';
+
+
+--
+-- Name: COLUMN multi_size_records.version_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.multi_size_records.version_id IS 'The release the doors were compared at; null for all-time.';
+
+
+--
+-- Name: multi_size_records_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.multi_size_records ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.multi_size_records_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: notification_deliveries; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5881,8 +5881,8 @@ CREATE TABLE public.record_categories (
     door_depth integer,
     extender_length integer,
     orientation text NOT NULL,
-    type_ids bigint[] NOT NULL,
-    type_names text[] NOT NULL,
+    pattern_ids bigint[] NOT NULL,
+    pattern_names text[] NOT NULL,
     restriction_ids bigint[] NOT NULL,
     restriction_values jsonb NOT NULL,
     trapdoor boolean DEFAULT false NOT NULL,
@@ -5898,10 +5898,10 @@ COMMENT ON TABLE public.record_categories IS 'One record category identity, stor
 
 
 --
--- Name: COLUMN record_categories.type_names; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN record_categories.pattern_names; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_categories.type_names IS 'Legacy extender types stored by name; empty when `type_ids` names them.';
+COMMENT ON COLUMN public.record_categories.pattern_names IS 'Legacy extender types stored by name; empty when `pattern_ids` names them.';
 
 
 --
@@ -6017,7 +6017,7 @@ ALTER TABLE public.record_computation_runs ALTER COLUMN id ADD GENERATED BY DEFA
 CREATE TABLE public.record_drift (
     id bigint NOT NULL,
     run_id bigint NOT NULL,
-    title_id bigint NOT NULL,
+    record_id bigint NOT NULL,
     detected_at timestamp with time zone DEFAULT now() NOT NULL,
     published jsonb NOT NULL,
     computed jsonb NOT NULL,
@@ -6029,21 +6029,21 @@ CREATE TABLE public.record_drift (
 -- Name: TABLE record_drift; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_drift IS 'A title''s scope a backstop recompute changed although no queued change explained it.';
+COMMENT ON TABLE public.record_drift IS 'A record''s scope an audit recompute changed although no queued change explained it.';
 
 
 --
 -- Name: COLUMN record_drift.published; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_drift.published IS 'Holders, gaps and members before the backstop; empty for a retired record.';
+COMMENT ON COLUMN public.record_drift.published IS 'Holders, gaps and members before the audit; empty for a retired record.';
 
 
 --
 -- Name: COLUMN record_drift.computed; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_drift.computed IS 'The same facts as the backstop computed them; empty when it retired the record.';
+COMMENT ON COLUMN public.record_drift.computed IS 'The same facts as the audit computed them; empty when it retired the record.';
 
 
 --
@@ -6073,7 +6073,7 @@ ALTER TABLE public.record_drift ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDEN
 
 CREATE TABLE public.record_headlines (
     build_id bigint NOT NULL,
-    title_id bigint NOT NULL
+    record_id bigint NOT NULL
 );
 
 
@@ -6081,7 +6081,7 @@ CREATE TABLE public.record_headlines (
 -- Name: TABLE record_headlines; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_headlines IS 'Titles a build holds now without holding a broader one, in some scope.';
+COMMENT ON TABLE public.record_headlines IS 'Records a build holds now without holding a broader one, in some scope.';
 
 
 --
@@ -6138,11 +6138,11 @@ CREATE TABLE public.record_recompute_queue (
     available_at timestamp with time zone DEFAULT now() NOT NULL,
     claim_token uuid,
     target text DEFAULT 'kind'::text NOT NULL,
-    title_id bigint,
+    record_id bigint,
     CONSTRAINT record_recompute_queue_attempts_nonnegative CHECK ((attempts >= 0)),
     CONSTRAINT record_recompute_queue_build_kind_check CHECK ((build_kind = ANY (ARRAY['door'::text, 'entrance'::text, 'extender'::text, 'utility'::text]))),
     CONSTRAINT record_recompute_queue_claim_complete CHECK (((claimed_at IS NULL) = (claim_token IS NULL))),
-    CONSTRAINT record_recompute_queue_target_check CHECK (((target = ANY (ARRAY['kind'::text, 'backstop'::text, 'build'::text, 'record'::text])) AND ((build_id IS NOT NULL) = (target = 'build'::text)) AND ((title_id IS NOT NULL) = (target = 'record'::text))))
+    CONSTRAINT record_recompute_queue_target_check CHECK (((target = ANY (ARRAY['kind'::text, 'audit'::text, 'build'::text, 'record'::text])) AND ((build_id IS NOT NULL) = (target = 'build'::text)) AND ((record_id IS NOT NULL) = (target = 'record'::text))))
 );
 
 
@@ -6193,7 +6193,7 @@ ALTER TABLE public.record_recompute_queue ALTER COLUMN id ADD GENERATED BY DEFAU
 
 CREATE TABLE public.record_timeline_current (
     id bigint NOT NULL,
-    title_id bigint NOT NULL,
+    record_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
     releases int4multirange,
     category_id bigint NOT NULL,
@@ -6286,7 +6286,7 @@ ALTER TABLE public.record_timeline_outcomes ALTER COLUMN id ADD GENERATED BY DEF
 
 CREATE TABLE public.record_timeline_periods (
     id bigint NOT NULL,
-    title_id bigint NOT NULL,
+    record_id bigint NOT NULL,
     outcome_id bigint NOT NULL,
     held_during tstzrange NOT NULL,
     releases int4multirange,
@@ -6321,7 +6321,7 @@ ALTER TABLE public.record_timeline_periods ALTER COLUMN id ADD GENERATED BY DEFA
 
 CREATE TABLE public.record_timeline_publications (
     id bigint NOT NULL,
-    title_id bigint NOT NULL,
+    record_id bigint NOT NULL,
     run_id bigint,
     published_at timestamp with time zone NOT NULL,
     gains_holder boolean DEFAULT false NOT NULL
@@ -6332,7 +6332,7 @@ CREATE TABLE public.record_timeline_publications (
 -- Name: TABLE record_timeline_publications; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_timeline_publications IS 'A snapshot of the releases and outcomes shown for a title.';
+COMMENT ON TABLE public.record_timeline_publications IS 'A snapshot of the releases and outcomes shown for a record.';
 
 
 --
@@ -6384,54 +6384,63 @@ ALTER TABLE public.record_timeline_published_outcomes ALTER COLUMN id ADD GENERA
 
 
 --
--- Name: record_timeline_titles; Type: TABLE; Schema: public; Owner: -
+-- Name: record_title_tags; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.record_timeline_titles (
-    id bigint NOT NULL,
-    build_kind text NOT NULL,
-    edition text NOT NULL,
-    base_title text NOT NULL,
-    fingerprint bytea NOT NULL,
-    input_generation bigint,
-    category_id bigint NOT NULL
+CREATE TABLE public.record_title_tags (
+    title_id bigint NOT NULL,
+    tag_role text NOT NULL,
+    tag_id bigint NOT NULL,
+    display_order smallint DEFAULT 0 NOT NULL,
+    CONSTRAINT record_title_tags_kind_check CHECK ((tag_role = 'restriction'::text))
 );
 
 
 --
--- Name: TABLE record_timeline_titles; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE record_title_tags; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.record_timeline_titles IS 'One criterion and category shared by an edition''s release timelines.';
-
-
---
--- Name: COLUMN record_timeline_titles.id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.record_timeline_titles.id IS 'Titles that existed before the merge keep their all-time record''s ID.';
+COMMENT ON TABLE public.record_title_tags IS 'A restriction the record requires, in the order its title names them.';
 
 
 --
--- Name: COLUMN record_timeline_titles.fingerprint; Type: COMMENT; Schema: public; Owner: -
+-- Name: record_titles; Type: TABLE; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_timeline_titles.fingerprint IS 'A digest of the title''s periods, empty while it has none.';
+CREATE TABLE public.record_titles (
+    id bigint NOT NULL,
+    rules_revision_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    title text NOT NULL,
+    subtitle text,
+    title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
+    record_id bigint NOT NULL,
+    inline_name text NOT NULL,
+    title_parts jsonb,
+    requested boolean DEFAULT false NOT NULL
+);
 
 
 --
--- Name: COLUMN record_timeline_titles.input_generation; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE record_titles; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.record_timeline_titles.input_generation IS 'The input generation that last published the title''s category; older batches leave it alone.';
+COMMENT ON TABLE public.record_titles IS 'The wording of one record under a rules revision.';
 
 
 --
--- Name: record_timeline_titles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: COLUMN record_titles.requested; Type: COMMENT; Schema: public; Owner: -
 --
 
-ALTER TABLE public.record_timeline_titles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.record_timeline_titles_id_seq
+COMMENT ON COLUMN public.record_titles.requested IS 'Whether someone looked the category up, so rebuilds keep ranking it.';
+
+
+--
+-- Name: record_titles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.record_titles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.record_titles_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -6459,6 +6468,63 @@ CREATE TABLE public.record_version_aliases (
 --
 
 COMMENT ON TABLE public.record_version_aliases IS 'Edition-specific shortcuts to concrete releases.';
+
+
+--
+-- Name: records; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.records (
+    id bigint NOT NULL,
+    build_kind text NOT NULL,
+    edition text NOT NULL,
+    criterion text NOT NULL,
+    fingerprint bytea NOT NULL,
+    input_generation bigint,
+    category_id bigint NOT NULL
+);
+
+
+--
+-- Name: TABLE records; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.records IS 'One criterion and category shared by an edition''s release timelines.';
+
+
+--
+-- Name: COLUMN records.id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.records.id IS 'Records that existed before releases were merged keep their all-time record''s ID.';
+
+
+--
+-- Name: COLUMN records.fingerprint; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.records.fingerprint IS 'A digest of the record''s periods, empty while it has none.';
+
+
+--
+-- Name: COLUMN records.input_generation; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.records.input_generation IS 'The input generation that last published the record''s category; older batches leave it alone.';
+
+
+--
+-- Name: records_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.records ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.records_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 
 --
@@ -8029,66 +8095,6 @@ COMMENT ON TABLE public.tag_units IS 'A unit accepted by numeric tag inputs.';
 
 
 --
--- Name: title_definition_tags; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_definition_tags (
-    definition_id bigint NOT NULL,
-    tag_role text NOT NULL,
-    tag_id bigint NOT NULL,
-    display_order smallint DEFAULT 0 NOT NULL,
-    CONSTRAINT title_definition_tags_kind_check CHECK ((tag_role = 'restriction'::text))
-);
-
-
---
--- Name: TABLE title_definition_tags; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_definition_tags IS 'A tag required by a record definition.';
-
-
---
--- Name: title_definitions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.title_definitions (
-    id bigint NOT NULL,
-    rules_revision_id bigint NOT NULL,
-    materialization_source text DEFAULT 'eager'::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    title text NOT NULL,
-    subtitle text,
-    title_diagnostics jsonb DEFAULT '[]'::jsonb NOT NULL,
-    title_id bigint NOT NULL,
-    inline_name text NOT NULL,
-    title_parts jsonb,
-    CONSTRAINT title_definitions_materialization_source_check CHECK ((materialization_source = ANY (ARRAY['eager'::text, 'seeded'::text, 'public_lookup'::text])))
-);
-
-
---
--- Name: TABLE title_definitions; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.title_definitions IS 'The wording of one stable record title under a rules revision.';
-
-
---
--- Name: title_definitions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.title_definitions ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.title_definitions_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
 -- Name: utilities; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -9230,30 +9236,6 @@ ALTER TABLE ONLY public.door_region_snapshots
 
 
 --
--- Name: door_span_holders door_span_holders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.door_span_holders
-    ADD CONSTRAINT door_span_holders_pkey PRIMARY KEY (record_id, build_id);
-
-
---
--- Name: door_span_records door_span_records_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.door_span_records
-    ADD CONSTRAINT door_span_records_identity_key UNIQUE NULLS NOT DISTINCT (query_id, shape, size, depth);
-
-
---
--- Name: door_span_records door_span_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.door_span_records
-    ADD CONSTRAINT door_span_records_pkey PRIMARY KEY (id);
-
-
---
 -- Name: doors doors_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9510,6 +9492,30 @@ ALTER TABLE ONLY public.minecraft_player_grants
 
 
 --
+-- Name: multi_size_record_holders multi_size_record_holders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.multi_size_record_holders
+    ADD CONSTRAINT multi_size_record_holders_pkey PRIMARY KEY (record_id, build_id);
+
+
+--
+-- Name: multi_size_records multi_size_records_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.multi_size_records
+    ADD CONSTRAINT multi_size_records_identity_key UNIQUE NULLS NOT DISTINCT (query_id, shape, size, depth);
+
+
+--
+-- Name: multi_size_records multi_size_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.multi_size_records
+    ADD CONSTRAINT multi_size_records_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: notification_deliveries notification_deliveries_notification_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9690,7 +9696,7 @@ ALTER TABLE ONLY public.public_account_redirects
 --
 
 ALTER TABLE ONLY public.record_categories
-    ADD CONSTRAINT record_categories_identity UNIQUE NULLS NOT DISTINCT (build_kind, edition, door_size, extender_length, orientation, type_ids, type_names, restriction_ids, restriction_values);
+    ADD CONSTRAINT record_categories_identity UNIQUE NULLS NOT DISTINCT (build_kind, edition, door_size, extender_length, orientation, pattern_ids, pattern_names, restriction_ids, restriction_values);
 
 
 --
@@ -9738,7 +9744,7 @@ ALTER TABLE ONLY public.record_drift
 --
 
 ALTER TABLE ONLY public.record_headlines
-    ADD CONSTRAINT record_headlines_pkey PRIMARY KEY (build_id, title_id);
+    ADD CONSTRAINT record_headlines_pkey PRIMARY KEY (build_id, record_id);
 
 
 --
@@ -9778,7 +9784,7 @@ ALTER TABLE ONLY public.record_recompute_queue
 --
 
 ALTER TABLE ONLY public.record_timeline_current
-    ADD CONSTRAINT record_timeline_current_no_overlap EXCLUDE USING gist (title_id WITH =, releases WITH &&);
+    ADD CONSTRAINT record_timeline_current_no_overlap EXCLUDE USING gist (record_id WITH =, releases WITH &&);
 
 
 --
@@ -9818,7 +9824,7 @@ ALTER TABLE ONLY public.record_timeline_outcomes
 --
 
 ALTER TABLE ONLY public.record_timeline_periods
-    ADD CONSTRAINT record_timeline_periods_all_time_no_overlap EXCLUDE USING gist (title_id WITH =, held_during WITH &&) WHERE ((releases IS NULL));
+    ADD CONSTRAINT record_timeline_periods_all_time_no_overlap EXCLUDE USING gist (record_id WITH =, held_during WITH &&) WHERE ((releases IS NULL));
 
 
 --
@@ -9826,7 +9832,7 @@ ALTER TABLE ONLY public.record_timeline_periods
 --
 
 ALTER TABLE ONLY public.record_timeline_periods
-    ADD CONSTRAINT record_timeline_periods_no_overlap EXCLUDE USING gist (title_id WITH =, releases WITH &&, held_during WITH &&);
+    ADD CONSTRAINT record_timeline_periods_no_overlap EXCLUDE USING gist (record_id WITH =, releases WITH &&, held_during WITH &&);
 
 
 --
@@ -9854,19 +9860,27 @@ ALTER TABLE ONLY public.record_timeline_published_outcomes
 
 
 --
--- Name: record_timeline_titles record_timeline_titles_identity; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: record_title_tags record_title_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.record_timeline_titles
-    ADD CONSTRAINT record_timeline_titles_identity UNIQUE (category_id, base_title);
+ALTER TABLE ONLY public.record_title_tags
+    ADD CONSTRAINT record_title_tags_pkey PRIMARY KEY (title_id, tag_role, tag_id);
 
 
 --
--- Name: record_timeline_titles record_timeline_titles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: record_titles record_titles_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.record_timeline_titles
-    ADD CONSTRAINT record_timeline_titles_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.record_titles
+    ADD CONSTRAINT record_titles_identity_key UNIQUE (rules_revision_id, record_id);
+
+
+--
+-- Name: record_titles record_titles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_titles
+    ADD CONSTRAINT record_titles_pkey PRIMARY KEY (id);
 
 
 --
@@ -9875,6 +9889,22 @@ ALTER TABLE ONLY public.record_timeline_titles
 
 ALTER TABLE ONLY public.record_version_aliases
     ADD CONSTRAINT record_version_aliases_pkey PRIMARY KEY (edition, name);
+
+
+--
+-- Name: records records_identity; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.records
+    ADD CONSTRAINT records_identity UNIQUE (category_id, criterion);
+
+
+--
+-- Name: records records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.records
+    ADD CONSTRAINT records_pkey PRIMARY KEY (id);
 
 
 --
@@ -10363,30 +10393,6 @@ ALTER TABLE ONLY public.tag_translations
 
 ALTER TABLE ONLY public.tag_units
     ADD CONSTRAINT tag_units_pkey PRIMARY KEY (key);
-
-
---
--- Name: title_definition_tags title_definition_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definition_tags
-    ADD CONSTRAINT title_definition_tags_pkey PRIMARY KEY (definition_id, tag_role, tag_id);
-
-
---
--- Name: title_definitions title_definitions_identity_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_identity_key UNIQUE (rules_revision_id, title_id);
-
-
---
--- Name: title_definitions title_definitions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_pkey PRIMARY KEY (id);
 
 
 --
@@ -10945,13 +10951,6 @@ CREATE INDEX domain_events_aggregate_idx ON public.domain_events USING btree (ag
 
 
 --
--- Name: door_span_holders_build_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX door_span_holders_build_idx ON public.door_span_holders USING btree (build_id);
-
-
---
 -- Name: edit_operations_expiry_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11106,10 +11105,10 @@ CREATE INDEX ix_poll_schedules_next_attempt ON public.poll_schedules USING btree
 
 
 --
--- Name: ix_record_headlines_title_id; Type: INDEX; Schema: public; Owner: -
+-- Name: ix_record_headlines_record_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ix_record_headlines_title_id ON public.record_headlines USING btree (title_id);
+CREATE INDEX ix_record_headlines_record_id ON public.record_headlines USING btree (record_id);
 
 
 --
@@ -11257,6 +11256,13 @@ CREATE INDEX minecraft_player_grants_account_idx ON public.minecraft_player_gran
 --
 
 CREATE INDEX minecraft_player_grants_active_installation_idx ON public.minecraft_player_grants USING btree (installation_id, expires_at) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: multi_size_record_holders_build_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX multi_size_record_holders_build_idx ON public.multi_size_record_holders USING btree (build_id);
 
 
 --
@@ -11480,7 +11486,7 @@ CREATE INDEX public_account_redirects_target_idx ON public.public_account_redire
 -- Name: record_categories_series_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, type_ids, type_names, restriction_ids, restriction_values, id);
+CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, pattern_ids, pattern_names, restriction_ids, restriction_values, id);
 
 
 --
@@ -11498,17 +11504,17 @@ CREATE INDEX record_computation_runs_started_idx ON public.record_computation_ru
 
 
 --
+-- Name: record_drift_record_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_drift_record_idx ON public.record_drift USING btree (record_id);
+
+
+--
 -- Name: record_drift_run_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX record_drift_run_id_idx ON public.record_drift USING btree (run_id);
-
-
---
--- Name: record_drift_title_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX record_drift_title_idx ON public.record_drift USING btree (title_id);
 
 
 --
@@ -11533,17 +11539,17 @@ CREATE INDEX record_recompute_queue_ready_idx ON public.record_recompute_queue U
 
 
 --
--- Name: record_recompute_queue_title_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: record_recompute_queue_record_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX record_recompute_queue_title_idx ON public.record_recompute_queue USING btree (title_id);
+CREATE INDEX record_recompute_queue_record_idx ON public.record_recompute_queue USING btree (record_id);
 
 
 --
 -- Name: record_timeline_current_all_time_key; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeline_current USING btree (title_id) WHERE (releases IS NULL);
+CREATE UNIQUE INDEX record_timeline_current_all_time_key ON public.record_timeline_current USING btree (record_id) WHERE (releases IS NULL);
 
 
 --
@@ -11582,10 +11588,10 @@ CREATE INDEX record_timeline_publications_gains_idx ON public.record_timeline_pu
 
 
 --
--- Name: record_timeline_publications_title_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: record_timeline_publications_record_time_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeline_publications USING btree (title_id, published_at, id);
+CREATE INDEX record_timeline_publications_record_time_idx ON public.record_timeline_publications USING btree (record_id, published_at, id);
 
 
 --
@@ -11593,6 +11599,20 @@ CREATE INDEX record_timeline_publications_title_time_idx ON public.record_timeli
 --
 
 CREATE INDEX record_timeline_published_outcomes_outcome_idx ON public.record_timeline_published_outcomes USING btree (outcome_id);
+
+
+--
+-- Name: record_title_tags_lookup_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_title_tags_lookup_idx ON public.record_title_tags USING btree (tag_role, tag_id);
+
+
+--
+-- Name: record_titles_latest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX record_titles_latest_idx ON public.record_titles USING btree (record_id, id);
 
 
 --
@@ -12034,20 +12054,6 @@ CREATE INDEX tag_review_actions_tag_id_idx ON public.tag_review_actions USING bt
 --
 
 CREATE INDEX tag_slugs_tag_id_idx ON public.tag_slugs USING btree (tag_id);
-
-
---
--- Name: title_definition_tags_lookup_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_definition_tags_lookup_idx ON public.title_definition_tags USING btree (tag_role, tag_id);
-
-
---
--- Name: title_definitions_latest_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX title_definitions_latest_idx ON public.title_definitions USING btree (title_id, id);
 
 
 --
@@ -13426,7 +13432,7 @@ ALTER TABLE ONLY public.catalogue_reports
 --
 
 ALTER TABLE ONLY public.catalogue_reports
-    ADD CONSTRAINT catalogue_reports_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT catalogue_reports_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
@@ -13506,7 +13512,7 @@ ALTER TABLE ONLY public.collection_entries
 --
 
 ALTER TABLE ONLY public.collection_entries
-    ADD CONSTRAINT collection_entries_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT collection_entries_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
@@ -13659,22 +13665,6 @@ ALTER TABLE ONLY public.door_region_queries
 
 ALTER TABLE ONLY public.door_region_queries
     ADD CONSTRAINT door_region_queries_published_run_id_fkey FOREIGN KEY (published_run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
-
-
---
--- Name: door_span_holders door_span_holders_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.door_span_holders
-    ADD CONSTRAINT door_span_holders_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.door_span_records(id) ON DELETE CASCADE;
-
-
---
--- Name: door_span_records door_span_records_query_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.door_span_records
-    ADD CONSTRAINT door_span_records_query_id_fkey FOREIGN KEY (query_id) REFERENCES public.door_region_queries(id) ON DELETE RESTRICT;
 
 
 --
@@ -13854,6 +13844,22 @@ ALTER TABLE ONLY public.minecraft_player_grants
 
 
 --
+-- Name: multi_size_record_holders multi_size_record_holders_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.multi_size_record_holders
+    ADD CONSTRAINT multi_size_record_holders_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.multi_size_records(id) ON DELETE CASCADE;
+
+
+--
+-- Name: multi_size_records multi_size_records_query_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.multi_size_records
+    ADD CONSTRAINT multi_size_records_query_id_fkey FOREIGN KEY (query_id) REFERENCES public.door_region_queries(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: notification_deliveries notification_deliveries_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -13890,7 +13896,7 @@ ALTER TABLE ONLY public.notification_subscriptions
 --
 
 ALTER TABLE ONLY public.notification_subscriptions
-    ADD CONSTRAINT notification_subscriptions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT notification_subscriptions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
@@ -14062,19 +14068,19 @@ ALTER TABLE ONLY public.record_computation_runs
 
 
 --
+-- Name: record_drift record_drift_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_drift
+    ADD CONSTRAINT record_drift_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
+
+
+--
 -- Name: record_drift record_drift_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.record_drift
     ADD CONSTRAINT record_drift_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE CASCADE;
-
-
---
--- Name: record_drift record_drift_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.record_drift
-    ADD CONSTRAINT record_drift_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
 
 
 --
@@ -14086,19 +14092,19 @@ ALTER TABLE ONLY public.record_drift
 
 
 --
--- Name: record_headlines record_headlines_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: record_headlines record_headlines_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.record_headlines
-    ADD CONSTRAINT record_headlines_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_headlines_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
--- Name: record_recompute_queue record_recompute_queue_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: record_recompute_queue record_recompute_queue_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.record_recompute_queue
-    ADD CONSTRAINT record_recompute_queue_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_recompute_queue_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
@@ -14118,11 +14124,11 @@ ALTER TABLE ONLY public.record_timeline_current
 
 
 --
--- Name: record_timeline_current record_timeline_current_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: record_timeline_current record_timeline_current_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.record_timeline_current
-    ADD CONSTRAINT record_timeline_current_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_timeline_current_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
 
 
 --
@@ -14142,11 +14148,19 @@ ALTER TABLE ONLY public.record_timeline_periods
 
 
 --
--- Name: record_timeline_periods record_timeline_periods_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: record_timeline_periods record_timeline_periods_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.record_timeline_periods
-    ADD CONSTRAINT record_timeline_periods_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE CASCADE;
+    ADD CONSTRAINT record_timeline_periods_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_timeline_publications record_timeline_publications_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_timeline_publications
+    ADD CONSTRAINT record_timeline_publications_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE RESTRICT;
 
 
 --
@@ -14155,14 +14169,6 @@ ALTER TABLE ONLY public.record_timeline_periods
 
 ALTER TABLE ONLY public.record_timeline_publications
     ADD CONSTRAINT record_timeline_publications_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.record_computation_runs(id) ON DELETE RESTRICT;
-
-
---
--- Name: record_timeline_publications record_timeline_publications_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.record_timeline_publications
-    ADD CONSTRAINT record_timeline_publications_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE RESTRICT;
 
 
 --
@@ -14182,11 +14188,35 @@ ALTER TABLE ONLY public.record_timeline_published_outcomes
 
 
 --
--- Name: record_timeline_titles record_timeline_titles_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: record_title_tags record_title_tags_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.record_timeline_titles
-    ADD CONSTRAINT record_timeline_titles_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.record_categories(id) ON DELETE RESTRICT;
+ALTER TABLE ONLY public.record_title_tags
+    ADD CONSTRAINT record_title_tags_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_title_tags record_title_tags_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_title_tags
+    ADD CONSTRAINT record_title_tags_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_titles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: record_titles record_titles_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_titles
+    ADD CONSTRAINT record_titles_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: record_titles record_titles_rules_revision_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_titles
+    ADD CONSTRAINT record_titles_rules_revision_id_fkey FOREIGN KEY (rules_revision_id) REFERENCES public.rules_revisions(id) ON DELETE RESTRICT;
 
 
 --
@@ -14195,6 +14225,14 @@ ALTER TABLE ONLY public.record_timeline_titles
 
 ALTER TABLE ONLY public.record_version_aliases
     ADD CONSTRAINT record_version_aliases_version_fkey FOREIGN KEY (edition, version_id) REFERENCES public.versions(edition, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: records records_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.records
+    ADD CONSTRAINT records_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.record_categories(id) ON DELETE RESTRICT;
 
 
 --
@@ -14651,38 +14689,6 @@ ALTER TABLE ONLY public.tag_slugs
 
 ALTER TABLE ONLY public.tag_translations
     ADD CONSTRAINT tag_translations_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
-
-
---
--- Name: title_definition_tags title_definition_tags_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definition_tags
-    ADD CONSTRAINT title_definition_tags_definition_id_fkey FOREIGN KEY (definition_id) REFERENCES public.title_definitions(id) ON DELETE CASCADE;
-
-
---
--- Name: title_definition_tags title_definition_tags_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definition_tags
-    ADD CONSTRAINT title_definition_tags_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tag_definitions(id) ON DELETE CASCADE;
-
-
---
--- Name: title_definitions title_definitions_rules_revision_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_rules_revision_id_fkey FOREIGN KEY (rules_revision_id) REFERENCES public.rules_revisions(id) ON DELETE RESTRICT;
-
-
---
--- Name: title_definitions title_definitions_title_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.title_definitions
-    ADD CONSTRAINT title_definitions_title_id_fkey FOREIGN KEY (title_id) REFERENCES public.record_timeline_titles(id) ON DELETE RESTRICT;
 
 
 --

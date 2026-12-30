@@ -57,7 +57,7 @@ from squid.core.records.infrastructure.reads import (
     TimelineCurrent,
     in_scope,
     record_in_scope,
-    title_definitions,
+    titled_records,
 )
 from squid.core.records.models import MultiSizeRecordHolder
 from squid.core.search.application.results import RecordDocumentKey
@@ -103,7 +103,7 @@ SEARCH_PROJECTION_QUEUE_SPEC = QueueSpec(
 
 @dataclass(frozen=True, slots=True)
 class RecordProjectionSource:
-    """A record title's fields in one scope, for its search document.
+    """A record's fields in one scope, for its search document.
 
     `release` is None for all-time. A retired result has no holders in its scope.
     """
@@ -475,7 +475,7 @@ class SearchProjectionLoader:
             for assignment in approved_assignments
             if assignment.definition.authority == "official" and assignment.definition.semantic_kind == "restriction"
         )
-        type_names = tuple(
+        pattern_names = tuple(
             assignment.definition.display_name
             for assignment in approved_assignments
             if assignment.definition.authority == "official" and assignment.definition.semantic_kind == "pattern"
@@ -570,7 +570,7 @@ class SearchProjectionLoader:
                     item.tag_id for item in approved_assignments if item.definition.semantic_kind == "restriction"
                 ],
                 "restrictions": restriction_names,
-                "types": type_names,
+                "types": pattern_names,
                 "tags": assigned_tag_names,
                 "versions": version_names,
             },
@@ -578,7 +578,7 @@ class SearchProjectionLoader:
         )
 
     async def _record(self, key: RecordDocumentKey) -> SearchProjection | None:
-        """Load a title at all-time or at a release an alias targets.
+        """Load a record at all-time or at a release an alias targets.
 
         A release with the all-time holders has no document of its own. A scope without
         a current result is retired, and is searchable only if it once had one.
@@ -594,19 +594,19 @@ class SearchProjectionLoader:
         ):
             return None
         scope = RecordVersionShortcut.ALL_TIME if key.version_id is None else str(key.version_id)
-        result = await record_in_scope(self._session, title_id=key.record_id, version=scope)
+        result = await record_in_scope(self._session, record_id=key.record_id, version=scope)
         if result is None:
             return None
         current = await self._session.scalar(
             select(TimelineCurrent.id)
-            .where(TimelineCurrent.title_id == key.record_id, in_scope(TimelineCurrent, key.version_id))
+            .where(TimelineCurrent.record_id == key.record_id, in_scope(TimelineCurrent, key.version_id))
             .exists()
             .select()
         )
         if not (current or result.history or result.retired_at):
             return None
-        definitions = await title_definitions(self._session, (key.record_id,))
-        title_parts = definitions[key.record_id][1].title_parts if key.record_id in definitions else None
+        titles = await titled_records(self._session, (key.record_id,))
+        title_parts = titles[key.record_id][1].title_parts if key.record_id in titles else None
         ranking = result.result.ranking
         # Holder snapshots carry the record category title, so take each build's own.
         documents = await self._holder_documents(ranking.holder_ids)
@@ -678,8 +678,8 @@ class SearchProjectionLoader:
                 *((FieldValue(sides[span.shape], Decimal(span.size)),) if span.size is not None else ()),
                 FieldValue("door_depth", Decimal(span.depth)),
                 FieldValue("orientation", query.orientation),
-                *(() if query.type_ids else (FieldValue("type", "Regular"),)),
-                *await self._record_tag_values(query.type_ids, query.restriction_ids),
+                *(() if query.pattern_ids else (FieldValue("type", "Regular"),)),
+                *await self._record_tag_values(query.pattern_ids, query.restriction_ids),
                 *(
                     FieldValue("creator", name)
                     for name in dict.fromkeys(n for _, ns, _ in credited.values() for n in ns)
@@ -729,11 +729,11 @@ class SearchProjectionLoader:
                     FieldValue("orientation", door.orientation),
                 )
             )
-            pattern_ids = door.type_ids
+            pattern_ids = door.pattern_ids
             if not pattern_ids:
                 values.append(FieldValue("type", "Regular"))
         elif isinstance(identity.shape, PatternShape):
-            pattern_ids = frozenset(identity.shape.type_ids)
+            pattern_ids = frozenset(identity.shape.pattern_ids)
             if identity.shape.opening:
                 values.extend(
                     FieldValue(name, Decimal(value))
@@ -747,9 +747,9 @@ class SearchProjectionLoader:
                 values.extend(
                     (FieldValue("extender_length", Decimal(shape.length)), FieldValue("orientation", shape.orientation))
                 )
-            pattern_ids = frozenset(shape.type_ids)
-            if shape.type_names:
-                values.append(FieldValue("type", ",".join(shape.type_names)))
+            pattern_ids = frozenset(shape.pattern_ids)
+            if shape.pattern_names:
+                values.append(FieldValue("type", ",".join(shape.pattern_names)))
 
         values.extend(await self._record_tag_values(pattern_ids, frozenset(identity.restriction_ids)))
         return tuple(values)
@@ -955,7 +955,7 @@ def build_record_projection(
     source: RecordProjectionSource,
     holders: Sequence[RecordHolderProjectionSource] = (),
 ) -> SearchProjection:
-    """Index a title's category in one scope, its current holders, and the builds that held or tie it."""
+    """Index a record's category in one scope, its current holders, and the builds that held or tie it."""
     first_holder = holders[0] if holders else None
     holder_ids = tuple(holder.build_id for holder in holders)
     state = "retired" if source.retired else "current"

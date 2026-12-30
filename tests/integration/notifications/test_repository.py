@@ -41,7 +41,7 @@ from squid.core.permissions.models import (
 from squid.core.persistence.base import Base
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 from squid.core.unit_of_work import UnitOfWorkFactory
 from tests.support.database import TEST_WORKER
 from tests.support.record_categories import stored_category
@@ -66,7 +66,7 @@ _TABLES = [
     Base.metadata.tables["tag_definitions"],
     Base.metadata.tables["tag_slugs"],
     Base.metadata.tables["record_categories"],
-    Base.metadata.tables["record_timeline_titles"],
+    Base.metadata.tables["records"],
     Base.metadata.tables["notification_subscriptions"],
     Base.metadata.tables["notifications"],
     Base.metadata.tables["notification_deliveries"],
@@ -239,8 +239,8 @@ async def test_unfollowing_cancels_only_dms_that_lose_their_last_reason(
     async with async_session_factory.begin() as session:
         account_id = (await session.scalars(select(NotificationProfile.account_id))).one()
         records = [
-            TimelineTitle(
-                base_title=RecordCriterion.FASTEST,
+            Record(
+                criterion=RecordCriterion.FASTEST,
                 build_kind=BuildKind.DOOR,
                 edition="Java",
                 category_id=await stored_category(session, CategoryIdentity(DoorShape(f"{index}x{index}", "Door"))),

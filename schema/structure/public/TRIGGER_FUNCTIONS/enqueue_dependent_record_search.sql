@@ -23,9 +23,9 @@ BEGIN
         RETURN NULL;
     END IF;
     -- CASE keeps the casts away from keys of other kinds.
-    PERFORM public.enqueue_title_search(
+    PERFORM public.enqueue_record_search(
         ARRAY(
-            SELECT DISTINCT c.title_id
+            SELECT DISTINCT c.record_id
             FROM unnest(kinds, keys) AS changed(kind, key)
             JOIN public.record_timeline_outcome_builds b
                 ON b.build_id = CASE WHEN changed.kind = 'build' AND changed.key ~ '^[0-9]+$' THEN changed.key::bigint END

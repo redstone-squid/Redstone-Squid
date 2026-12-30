@@ -129,7 +129,7 @@ class FakeRuns:
 
     async def request_full(self, kinds: Sequence[BuildKind], *, target: RecomputeTarget) -> None:
         self.queued += tuple(
-            RecomputeLease(kind=kind, full=True, backstop=target is RecomputeTarget.BACKSTOP) for kind in kinds
+            RecomputeLease(kind=kind, full=True, audit=target is RecomputeTarget.AUDIT) for kind in kinds
         )
 
     async def claim(self, *, limit: int) -> RecomputeLease:

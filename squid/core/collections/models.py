@@ -63,7 +63,7 @@ class CollectionEntry(Base, kw_only=True):
     note: Mapped[str | None] = mapped_column(Text, default=None)
     build_id: Mapped[int | None] = mapped_column(ForeignKey("builds.id", ondelete="CASCADE"), default=None, index=True)
     record_id: Mapped[int | None] = mapped_column(
-        ForeignKey("record_timeline_titles.id", ondelete="CASCADE"), default=None, index=True
+        ForeignKey("records.id", ondelete="CASCADE"), default=None, index=True
     )
     creator_id: Mapped[int | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), default=None, index=True

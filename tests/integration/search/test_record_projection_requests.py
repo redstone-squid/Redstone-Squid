@@ -98,7 +98,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
     ).rebuild(kinds=(BuildKind.DOOR,))
     await _refresh(sessions)
     async with sessions() as session:
-        titles = tuple(sorted((await session.scalars(select(TimelineCurrent.title_id).distinct())).all()))
+        titles = tuple(sorted((await session.scalars(select(TimelineCurrent.record_id).distinct())).all()))
     assert titles
     return HeldTitles(titles, build_id, older_id, newer_id)
 
@@ -134,7 +134,7 @@ async def test_a_result_change_queues_its_title_in_every_scope(
     first = held.titles[0]
     async with migrated_session_factory.begin() as session:
         await session.execute(
-            update(TimelineCurrent).where(TimelineCurrent.title_id == first).values(releases=TimelineCurrent.releases)
+            update(TimelineCurrent).where(TimelineCurrent.record_id == first).values(releases=TimelineCurrent.releases)
         )
 
     assert await _queued(migrated_session_factory) == held.requests(first)

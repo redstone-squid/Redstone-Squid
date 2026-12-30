@@ -30,30 +30,30 @@ def _holders(result: type[TimelineCurrent]) -> ColumnElement[list[int]]:
 
 # Outcomes also differ in facts a search result does not show, such as who came second.
 _held_alike = (
-    (_all_time.title_id == TimelineCurrent.title_id)
+    (_all_time.record_id == TimelineCurrent.record_id)
     & _all_time.releases.is_(None)
     & or_(_all_time.outcome_id == TimelineCurrent.outcome_id, _holders(_all_time) == _holders(TimelineCurrent))
 )
 
 
-def shared_releases(title_id: int) -> Select[int]:
-    """Select the alias target versions at which the all-time holders of a title hold it too."""
+def shared_releases(record_id: int) -> Select[int]:
+    """Select the alias target versions at which the all-time holders of a record hold it too."""
     return (
         select(_targets.c.version_id)
         .join(TimelineCurrent, TimelineCurrent.releases.contains(cast(_targets.c.version_id, Integer)))
         .join(_all_time, _held_alike)
-        .where(TimelineCurrent.title_id == title_id)
+        .where(TimelineCurrent.record_id == record_id)
         .order_by(_targets.c.version_id)
     )
 
 
-# Each title is indexed at all-time, and at each release an alias targets where its holders differ.
+# Each record is indexed at all-time, and at each release an alias targets where its holders differ.
 _current_keys = union_all(
-    select((literal("record:") + cast(TimelineCurrent.title_id, Text)).label("key")).where(
+    select((literal("record:") + cast(TimelineCurrent.record_id, Text)).label("key")).where(
         TimelineCurrent.releases.is_(None)
     ),
     select(
-        (literal("record:") + cast(TimelineCurrent.title_id, Text) + "@" + cast(_targets.c.version_id, Text)).label(
+        (literal("record:") + cast(TimelineCurrent.record_id, Text) + "@" + cast(_targets.c.version_id, Text)).label(
             "key"
         )
     )

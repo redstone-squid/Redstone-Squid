@@ -56,8 +56,8 @@ def compute_door_regions(
             orientation = source.door.orientation
             if orientation not in STORED_DOOR_ORIENTATIONS:
                 continue
-            type_ids = frozenset(tag.id for tag in source.types)
-            groups[orientation, type_ids].append(source)
+            pattern_ids = frozenset(tag.id for tag in source.types)
+            groups[orientation, pattern_ids].append(source)
             if source.formulas is None:
                 continue
             choices = restriction_choice_groups(source, thresholds)
@@ -67,7 +67,7 @@ def compute_door_regions(
                         "edition": edition,
                         "scope": scope,
                         "orientation": orientation,
-                        "type_ids": type_ids,
+                        "pattern_ids": pattern_ids,
                         "restriction_ids": frozenset(tag.id for tag in restrictions),
                         "restriction_values": restriction_values(restrictions),
                     }
@@ -80,7 +80,7 @@ def compute_door_regions(
         for key in sorted(queries):
             record_rebuild_checkpoint("computing door regions")
             query = queries[key]
-            entrants = query.matching_sources(groups.get((query.orientation, query.type_ids), ()), version_id)
+            entrants = query.matching_sources(groups.get((query.orientation, query.pattern_ids), ()), version_id)
             if not entrants:
                 continue
             ordered = sorted(entrants, key=lambda s: s.candidate.build_id)

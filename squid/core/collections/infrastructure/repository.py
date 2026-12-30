@@ -41,7 +41,7 @@ from squid.core.records.infrastructure.reads import (
     TimelineCurrent,
     TimelineOutcome,
     record_holders,
-    title_definitions,
+    titled_records,
 )
 from squid.core.tags.domain.models import TagModerationStatus
 from squid.core.tags.models import TagDefinition
@@ -265,21 +265,21 @@ class PostgresCollectionRepository:
             for build in await builds.get_public_summaries(tuple(build_ids))
         }
         record_ids = {row.record_id for row in entries if row.record_id is not None}
-        records = await title_definitions(session, record_ids)
+        records = await titled_records(session, record_ids)
         record_cards = {}
         if records:
             results = {
                 key: RecordResult.from_payload(payload)
                 for key, payload in await session.execute(
-                    select(TimelineCurrent.title_id, TimelineOutcome.payload)
+                    select(TimelineCurrent.record_id, TimelineOutcome.payload)
                     .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
-                    .where(TimelineCurrent.title_id.in_(records.keys()), TimelineCurrent.releases.is_(None))
+                    .where(TimelineCurrent.record_id.in_(records.keys()), TimelineCurrent.releases.is_(None))
                 )
             }
             holder_ids = {id_ for result in results.values() for id_ in result.ranking.holder_ids}
             mentions = {b.build_id: b for b in await builds.get_public_mentions(tuple(holder_ids))}
-            for key, (title, definition) in records.items():
-                name = definition.name_for_category(title.category.identity, title.base_title)
+            for key, (record, title) in records.items():
+                name = title.name_for_category(record.category.identity, record.criterion)
                 slug = re.sub(
                     r"[^a-z0-9]+",
                     "-",
@@ -287,10 +287,10 @@ class PostgresCollectionRepository:
                         c for c in unicodedata.normalize("NFKD", name.inline) if not unicodedata.combining(c)
                     ).lower(),
                 ).strip("-")
-                criterion = RecordCriterion(title.base_title)
+                criterion = RecordCriterion(record.criterion)
                 result = results.get(key, RecordResult())
                 holders = [id_ for id_ in result.ranking.holder_ids if id_ in mentions]
-                metrics = result.metrics(title.build_kind, holders[0]) if holders else {}
+                metrics = result.metrics(record.build_kind, holders[0]) if holders else {}
                 match criterion:
                     case RecordCriterion.FRONTIER:
                         deciding = None
@@ -302,7 +302,7 @@ class PostgresCollectionRepository:
                         deciding = next((m for m in metrics.values() if m.unit == MetricUnit.GAME_TICKS), None)
                 record_cards[key] = CollectionRecord(
                     name,
-                    title.category.identity.edition,
+                    record.category.identity.edition,
                     slug,
                     criterion,
                     deciding,

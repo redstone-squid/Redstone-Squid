@@ -8,8 +8,8 @@ CREATE TABLE public.record_categories (
     door_depth integer,
     extender_length integer,
     orientation text NOT NULL,
-    type_ids bigint[] NOT NULL,
-    type_names text[] NOT NULL,
+    pattern_ids bigint[] NOT NULL,
+    pattern_names text[] NOT NULL,
     restriction_ids bigint[] NOT NULL,
     restriction_values jsonb NOT NULL,
     trapdoor boolean DEFAULT false NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE public.record_categories (
 
 COMMENT ON TABLE public.record_categories IS 'One record category identity, stored as columns.';
 
-COMMENT ON COLUMN public.record_categories.type_names IS 'Legacy extender types stored by name; empty when `type_ids` names them.';
+COMMENT ON COLUMN public.record_categories.pattern_names IS 'Legacy extender types stored by name; empty when `pattern_ids` names them.';
 
 COMMENT ON COLUMN public.record_categories.restriction_values IS '`[tag_id, operator, value]` triples, in `CategoryIdentity.restriction_values` order.';
 
@@ -27,12 +27,12 @@ COMMENT ON COLUMN public.record_categories.trapdoor IS 'Whether `restriction_ids
 COMMENT ON COLUMN public.record_categories.catalogue_order IS 'Fewer restrictions besides trapdoor first, then smaller openings or lengths; fixed width for string cursors.';
 
 ALTER TABLE ONLY public.record_categories
-    ADD CONSTRAINT record_categories_identity UNIQUE NULLS NOT DISTINCT (build_kind, edition, door_size, extender_length, orientation, type_ids, type_names, restriction_ids, restriction_values);
+    ADD CONSTRAINT record_categories_identity UNIQUE NULLS NOT DISTINCT (build_kind, edition, door_size, extender_length, orientation, pattern_ids, pattern_names, restriction_ids, restriction_values);
 
 ALTER TABLE ONLY public.record_categories
     ADD CONSTRAINT record_categories_pkey PRIMARY KEY (id);
 
-CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, type_ids, type_names, restriction_ids, restriction_values, id);
+CREATE INDEX record_categories_series_idx ON public.record_categories USING btree (build_kind, edition, orientation, pattern_ids, pattern_names, restriction_ids, restriction_values, id);
 
 CREATE TRIGGER touch_record_listing_revision AFTER INSERT OR DELETE OR UPDATE OR TRUNCATE ON public.record_categories FOR EACH STATEMENT EXECUTE FUNCTION public.touch_record_listing_revision();
 

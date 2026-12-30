@@ -57,16 +57,16 @@ from squid.core.versions.domain import Edition
 class RecomputeLease:
     """Queued items of one kind, claimed together and acknowledged by their tokens.
 
-    A full lease recomputes every category; `backstop` also reports drift.
+    A full lease recomputes every category; `audit` also reports drift.
     `builds` and `records` are the changed builds and requested records; a full
-    lease still carries them so the backstop can tell expected changes apart.
+    lease still carries them so the audit can tell expected changes apart.
     An empty lease has no kind.
     """
 
     kind: BuildKind | None
     claim_tokens: tuple[uuid.UUID, ...] = ()
     full: bool = False
-    backstop: bool = False
+    audit: bool = False
     builds: frozenset[int] = frozenset()
     records: frozenset[int] = frozenset()
 
@@ -211,17 +211,17 @@ class RecordQueryRepository(Protocol):
     async def list_releases(self) -> tuple[RecordEditionReleases, ...]: ...
 
     async def get_in_scope(
-        self, title_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
+        self, record_id: int, version: str, *, at: datetime | None = None, as_published_at: datetime | None = None
     ) -> RecordInScope | None:
-        """Return a title's result in a scope key: `all_time`, a version ID or an alias name."""
+        """Return a record's result in a scope key: `all_time`, a version ID or an alias name."""
         ...
 
-    async def list_release_runs(self, title_id: int) -> tuple[ReleaseRun, ...]: ...
+    async def list_release_runs(self, record_id: int) -> tuple[ReleaseRun, ...]: ...
 
-    async def list_title_criteria(self, title_id: int) -> tuple[RecordCriterionTab, ...]: ...
+    async def list_criteria(self, record_id: int) -> tuple[RecordCriterionTab, ...]: ...
 
-    async def list_variants(self, title_id: int, version: str) -> RecordVariants | None:
-        """Return the records one change away in a scope key, or None for an unknown title."""
+    async def list_variants(self, record_id: int, version: str) -> RecordVariants | None:
+        """Return the records one change away in a scope key, or None for an unknown record."""
         ...
 
     async def scope(self, filters: RecordListFilters) -> frozenset[int] | None:
@@ -253,9 +253,9 @@ class RecordQueryRepository(Protocol):
         headlines_only: bool = False,
         won: Mapping[int, MultiSizeWins] | None = None,
     ) -> Mapping[int, BuildHoldings]:
-        """Return the titles each approved build holds, ties or held; builds with none are left out.
+        """Return the records each approved build holds, ties or held; builds with none are left out.
 
-        `headlines_only` leaves out titles that a broader one the build holds or held implies, and ties.
+        `headlines_only` leaves out records that a broader one the build holds or held implies, and ties.
         With `won`, by build, it also leaves out records at the sizes those ranges cover.
         """
         ...
@@ -272,7 +272,7 @@ class RecordQueryRepository(Protocol):
         """Distinct approved all-time holders by pattern, newest build first."""
         ...
 
-    async def catalogue_offset(self, title_id: int, *, filters: RecordListFilters) -> int | None: ...
+    async def catalogue_offset(self, record_id: int, *, filters: RecordListFilters) -> int | None: ...
 
     async def list_published_records(
         self,
@@ -302,7 +302,7 @@ class RecordDiagnosticsRepository(Protocol):
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]: ...
 
-    async def stored_record(self, title_id: int, version: str = "all_time") -> StoredRecord | None: ...
+    async def stored_record(self, record_id: int, version: str = "all_time") -> StoredRecord | None: ...
 
     async def list_drift(self, *, selector: PageSelector, page_size: int) -> Page[RecordDrift]: ...
 

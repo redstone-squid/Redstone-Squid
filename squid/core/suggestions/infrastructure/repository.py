@@ -34,7 +34,7 @@ from squid.core.accounts.models import Account, AccountIdentity, AccountProfile,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build, BuildCredit
 from squid.core.catalogue.domain.titles import FormattedTitle
-from squid.core.records.infrastructure.reads import RecordTitle, TimelineTitle
+from squid.core.records.infrastructure.reads import Record, RecordTitle
 from squid.core.search.domain.scope import SearchScope
 from squid.core.search.domain.text import close_distance
 from squid.core.search.infrastructure.compiler import restriction_names
@@ -383,22 +383,20 @@ class PostgresSuggestionRepository:
         return [value for value in (await session.scalars(statement)).all() if value is not None]
 
     async def record_titles(self, query: str, *, limit: int) -> Sequence[tuple[str, str]]:
-        """Return title IDs with the newest definition's readable title.
+        """Return record IDs with the newest title's readable record.
 
-        Titles without a definition are omitted.
+        Titles without a title are omitted.
         """
-        statement = select(TimelineTitle.id, RecordTitle).join(
-            RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id)
-        )
+        statement = select(Record.id, RecordTitle).join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
         terms = query.strip()
         if terms:
             condition = RecordTitle.inline_name.icontains(terms, autoescape=True)
             if terms.isascii() and terms.isdecimal() and len(terms) <= 19 and int(terms) < 2**63:
-                condition = or_(condition, TimelineTitle.id == int(terms))
+                condition = or_(condition, Record.id == int(terms))
             statement = statement.where(condition)
-        statement = statement.order_by(RecordTitle.inline_name, TimelineTitle.id).limit(limit)
+        statement = statement.order_by(RecordTitle.inline_name, Record.id).limit(limit)
         rows = await self._active_session().execute(statement)
-        return [(str(title_id), definition.catalogue_name.inline) for title_id, definition in rows]
+        return [(str(record_id), title.catalogue_name.inline) for record_id, title in rows]
 
     async def creators(self, query: str, *, limit: int) -> Sequence[str]:
         """Return names used on approved builds."""

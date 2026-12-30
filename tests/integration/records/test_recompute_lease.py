@@ -36,7 +36,7 @@ async def _enqueue(session_factory: async_sessionmaker[AsyncSession], scope_key:
                 "ON CONFLICT (scope_key) DO UPDATE "
                 "SET enqueued_at = now(), available_at = now(), claimed_at = NULL, claim_token = NULL"
             ),
-            {"scope": scope_key, "kind": kind, "target": "backstop" if scope_key.endswith(":backstop") else "kind"},
+            {"scope": scope_key, "kind": kind, "target": "audit" if scope_key.endswith(":audit") else "kind"},
         )
 
 
@@ -107,7 +107,7 @@ async def test_a_kind_is_leased_to_one_worker_at_a_time(
     await _enqueue(migrated_session_factory, "door")
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     first = await transact(repository, lambda uow: uow.record_queue.claim(limit=10), commit=True)
-    await _enqueue(migrated_session_factory, "door:backstop")
+    await _enqueue(migrated_session_factory, "door:audit")
     await _enqueue(migrated_session_factory, "extender", kind="extender")
 
     # The door item waits for the first worker; the extender item does not.

@@ -11,7 +11,6 @@ from squid.core.catalogue.domain.baseline import (
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading, RulesTitleFormatter
 from squid.core.i18n import localization_for
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.models import RecordTitle
 from squid_i18n import localization_scope
 from tests.support.tags import assign_tags, official_tag
@@ -80,7 +79,7 @@ def test_chinese_titles_survive_record_storage_and_viewer_preferences() -> None:
     definition = RecordTitle(
         record_id=1,
         rules_revision_id=1,
-        materialization_source=MaterializationSource.EAGER,
+        requested=False,
         first_line=english.formal.first_line,
         inline_name=english.inline,
         second_line=english.formal.second_line,

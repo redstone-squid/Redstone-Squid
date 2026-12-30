@@ -98,7 +98,7 @@ async def test_two_timing_corrections_promote_an_unedited_door(
                 listed.record
                 for listed in (await uow.record_queries.list_published_records(filters=filters, page_size=20)).items
             ]
-            return result.title_id, result.holder_build_ids
+            return result.record_id, result.holder_build_ids
 
     indexed_time = (
         select(SearchValue.numeric_value)
@@ -110,12 +110,12 @@ async def test_two_timing_corrections_promote_an_unedited_door(
         )
     )
     await records.process_queue()
-    title_id, holders = await published_fastest()
+    record_id, holders = await published_fastest()
     assert holders == (incumbent,)
     indexed_holders = (
         select(SearchDocumentContent.document_data["holder_build_ids"])
         .join(SearchDocument, SearchDocument.id == SearchDocumentContent.document_id)
-        .where(SearchDocument.resource_kind == "record", SearchDocument.source_key == str(RecordDocumentKey(title_id)))
+        .where(SearchDocument.resource_kind == "record", SearchDocument.source_key == str(RecordDocumentKey(record_id)))
     )
     _, failed = await refresh_search_index(factory, actor=TEST_WORKER.effective)
     assert failed == 0
@@ -140,7 +140,7 @@ async def test_two_timing_corrections_promote_an_unedited_door(
         )
 
     await records.process_queue()
-    assert await published_fastest() == (title_id, (challenger,))
+    assert await published_fastest() == (record_id, (challenger,))
     _, failed = await refresh_search_index(factory, actor=TEST_WORKER.effective)
     assert failed == 0
     async with sessions() as session:

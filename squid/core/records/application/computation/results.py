@@ -9,7 +9,6 @@ from squid.core.records.domain import Candidate, FormattedTitle, Ranking, Record
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.door_comparison import DoorComparison
 from squid.core.records.domain.frontier import Frontier, HolderPeriod
-from squid.core.records.domain.models import MaterializationSource
 from squid.core.records.domain.rules import record_criteria
 
 
@@ -23,7 +22,8 @@ class CategoryCandidates:
     candidates: tuple[Candidate, ...]
     dimensions: tuple[int, ...]
     """Door opening axes or an extender's length, empty for a variable size."""
-    source: MaterializationSource = MaterializationSource.EAGER
+    requested: bool = False
+    """Whether someone looked the category up, rather than it being generated from the builds' restrictions."""
 
     @property
     def per_tile(self) -> bool:

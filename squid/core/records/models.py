@@ -1,13 +1,13 @@
-"""Persist record wording, computation bookkeeping and door queries.
+"""Persist record titles, computation bookkeeping and door queries.
 
-Titles and their results live in `timeline_models`. RecordTitle stores a
-title's wording under one RulesRevision, identified by the rules document hash
-and calculator/formatter versions. RecordDefinitionTag stores the tags a
-definition requires. RecordCategoryMembership indexes the builds in each
+Records and their results live in `timeline_models`. RecordTitle stores a
+record's wording under one RulesRevision, identified by the rules document hash
+and calculator/formatter versions. RecordTitleTag stores the
+restrictions a record requires. RecordCategoryMembership indexes the builds in each
 category per scope, so a build change can find the categories it used to affect.
 
 ComputationRun logs one published batch. RecordDrift stores differences that a
-backstop recompute found but no queued change explained.
+audit recompute found but no queued change explained.
 """
 
 import uuid
@@ -26,6 +26,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    false,
     func,
     select,
     text,
@@ -42,9 +43,9 @@ from squid.core.persistence.queue_models import QueueColumns
 from squid.core.persistence.types import InstantUTC, StrEnumText
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.models import RELEASE_KEY, MaterializationSource, RecomputeTarget, RecordTagRole
+from squid.core.records.domain.models import RELEASE_KEY, RecomputeTarget, RecordTagRole
 from squid.core.records.domain.regions.spans import SpanShape
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 
 
 class RecordVersionAlias(Base, kw_only=True):
@@ -109,30 +110,25 @@ class RulesRevision(Base, kw_only=True):
 class RecordTitle(Base, kw_only=True):
     """The name and tags of a record under a rules revision."""
 
-    __tablename__ = "title_definitions"
+    __tablename__ = "record_titles"
     __table_args__ = (
-        CheckConstraint(
-            "materialization_source IN ('eager', 'seeded', 'public_lookup')",
-            name="title_definitions_materialization_source_check",
-        ),
-        UniqueConstraint("rules_revision_id", "title_id", name="title_definitions_identity_key"),
-        Index("title_definitions_latest_idx", "title_id", "id"),
-        {"comment": "The wording of one stable record title under a rules revision."},
+        UniqueConstraint("rules_revision_id", "record_id", name="record_titles_identity_key"),
+        Index("record_titles_latest_idx", "record_id", "id"),
+        {"comment": "The wording of one record under a rules revision."},
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     record_id: Mapped[int] = mapped_column(
-        "title_id",
         BigInteger,
-        ForeignKey("record_timeline_titles.id", name="title_definitions_title_id_fkey", ondelete="RESTRICT"),
+        ForeignKey("records.id", name="record_titles_record_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
     rules_revision_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("rules_revisions.id", name="title_definitions_rules_revision_id_fkey", ondelete="RESTRICT"),
+        ForeignKey("rules_revisions.id", name="record_titles_rules_revision_id_fkey", ondelete="RESTRICT"),
         nullable=False,
     )
-    title: Mapped[TimelineTitle] = relationship(lazy="raise_on_sql", init=False, repr=False)
+    record: Mapped[Record] = relationship(lazy="raise_on_sql", init=False, repr=False)
 
     first_line: Mapped[str] = mapped_column("title", Text, nullable=False)
     second_line: Mapped[str | None] = mapped_column("subtitle", Text, default=None)
@@ -141,8 +137,8 @@ class RecordTitle(Base, kw_only=True):
     title_diagnostics: Mapped[list[dict[str, str | list[str]]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb"), default_factory=list
     )
-    materialization_source: Mapped[MaterializationSource] = mapped_column(
-        StrEnumText(MaterializationSource), nullable=False, server_default=text("'eager'")
+    requested: Mapped[bool] = mapped_column(
+        Boolean, server_default=false(), comment="Whether someone looked the category up, so rebuilds keep ranking it."
     )
     created_at: Mapped[Instant] = mapped_column(
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
@@ -174,7 +170,7 @@ class RecordTitle(Base, kw_only=True):
     def display_name(self) -> CatalogueName:
         if display_baseline.get() is None:
             return self.catalogue_name
-        return self.name_for_category(self.title.category.identity, self.criterion)
+        return self.name_for_category(self.record.category.identity, self.criterion)
 
     def name_for_category(
         self, category: CategoryIdentity, criterion: str, *, omit_criterion: bool = False, omit_size: bool = False
@@ -222,28 +218,28 @@ class RecordTitle(Base, kw_only=True):
 
     @property
     def criterion(self) -> RecordCriterion:
-        return RecordCriterion(self.title.base_title)
+        return RecordCriterion(self.record.criterion)
 
     @property
     def build_kind(self) -> BuildKind:
-        return BuildKind(self.title.build_kind)
+        return BuildKind(self.record.build_kind)
 
 
-class RecordDefinitionTag(Base, kw_only=True):
-    """A tag required by a record definition."""
+class RecordTitleTag(Base, kw_only=True):
+    """A restriction the record requires, in the order its title names them."""
 
-    __tablename__ = "title_definition_tags"
+    __tablename__ = "record_title_tags"
     __table_args__ = (
         # Only restrictions identify a record category; patterns and types appear in candidate tags only.
-        CheckConstraint("tag_role = 'restriction'", name="title_definition_tags_kind_check"),
-        Index("title_definition_tags_lookup_idx", "tag_role", "tag_id"),
+        CheckConstraint("tag_role = 'restriction'", name="record_title_tags_kind_check"),
+        Index("record_title_tags_lookup_idx", "tag_role", "tag_id"),
     )
 
-    definition_id: Mapped[int] = mapped_column(
+    title_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey(
-            "title_definitions.id",
-            name="title_definition_tags_definition_id_fkey",
+            "record_titles.id",
+            name="record_title_tags_title_id_fkey",
             ondelete="CASCADE",
         ),
         primary_key=True,
@@ -251,7 +247,7 @@ class RecordDefinitionTag(Base, kw_only=True):
     tag_role: Mapped[RecordTagRole] = mapped_column(StrEnumText(RecordTagRole), primary_key=True)
     tag_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("tag_definitions.id", name="title_definition_tags_tag_id_fkey", ondelete="CASCADE"),
+        ForeignKey("tag_definitions.id", name="record_title_tags_tag_id_fkey", ondelete="CASCADE"),
         primary_key=True,
     )
     display_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
@@ -324,10 +320,10 @@ class RecordCategoryMembership(Base, kw_only=True):
 
 
 class RecordDrift(Base, kw_only=True):
-    """A title's scope a backstop recompute changed although no queued change explained it."""
+    """A record's scope an audit recompute changed although no queued change explained it."""
 
     __tablename__ = "record_drift"
-    __table_args__ = (Index("record_drift_title_idx", "title_id"), Index("record_drift_run_id_idx", "run_id"))
+    __table_args__ = (Index("record_drift_record_idx", "record_id"), Index("record_drift_run_id_idx", "run_id"))
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
     run_id: Mapped[int] = mapped_column(
@@ -336,9 +332,8 @@ class RecordDrift(Base, kw_only=True):
         nullable=False,
     )
     record_id: Mapped[int] = mapped_column(
-        "title_id",
         BigInteger,
-        ForeignKey("record_timeline_titles.id", name="record_drift_title_id_fkey", ondelete="CASCADE"),
+        ForeignKey("records.id", name="record_drift_record_id_fkey", ondelete="CASCADE"),
         nullable=False,
     )
     version_id: Mapped[int | None] = mapped_column(
@@ -351,10 +346,10 @@ class RecordDrift(Base, kw_only=True):
         InstantUTC(), nullable=False, server_default=func.now(), default_factory=Instant.now
     )
     published: Mapped[dict[str, object]] = mapped_column(
-        JSONB, nullable=False, comment="Holders, gaps and members before the backstop; empty for a retired record."
+        JSONB, nullable=False, comment="Holders, gaps and members before the audit; empty for a retired record."
     )
     computed: Mapped[dict[str, object]] = mapped_column(
-        JSONB, nullable=False, comment="The same facts as the backstop computed them; empty when it retired the record."
+        JSONB, nullable=False, comment="The same facts as the audit computed them; empty when it retired the record."
     )
 
 
@@ -372,12 +367,12 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
             name="record_recompute_queue_build_kind_check",
         ),
         CheckConstraint(
-            "target IN ('kind', 'backstop', 'build', 'record') "
-            "AND (build_id IS NOT NULL) = (target = 'build') AND (title_id IS NOT NULL) = (target = 'record')",
+            "target IN ('kind', 'audit', 'build', 'record') "
+            "AND (build_id IS NOT NULL) = (target = 'build') AND (record_id IS NOT NULL) = (target = 'record')",
             name="record_recompute_queue_target_check",
         ),
         Index("record_recompute_queue_build_idx", "build_id"),
-        Index("record_recompute_queue_title_idx", "title_id"),
+        Index("record_recompute_queue_record_idx", "record_id"),
         Index("record_recompute_queue_kind_idx", "build_kind"),
         UniqueConstraint("scope_key", name="record_recompute_queue_scope_key_key"),
         Index("record_recompute_queue_ready_idx", "available_at", postgresql_where=text("claimed_at IS NULL")),
@@ -392,9 +387,8 @@ class RecordRecomputeQueueItem(QueueColumns, Base, kw_only=True):
     # No foreign key: the deletion of a build is itself work to process.
     build_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
     record_id: Mapped[int | None] = mapped_column(
-        "title_id",
         BigInteger,
-        ForeignKey("record_timeline_titles.id", name="record_recompute_queue_title_id_fkey", ondelete="CASCADE"),
+        ForeignKey("records.id", name="record_recompute_queue_record_id_fkey", ondelete="CASCADE"),
         default=None,
     )
     reasons: Mapped[list[str]] = mapped_column(
@@ -477,7 +471,7 @@ class MultiSizeRecord(Base, kw_only=True):
     The row and its ID stay when the record retires, so links keep working and it can return.
     """
 
-    __tablename__ = "door_span_records"
+    __tablename__ = "multi_size_records"
     __table_args__ = (
         UniqueConstraint(
             "query_id",
@@ -485,13 +479,13 @@ class MultiSizeRecord(Base, kw_only=True):
             "size",
             "depth",
             postgresql_nulls_not_distinct=True,
-            name="door_span_records_identity_key",
+            name="multi_size_records_identity_key",
         ),
         CheckConstraint(
             "(shape IN ('height', 'width') AND size >= 1) OR (shape IN ('square', 'any') AND size IS NULL)",
-            name="door_span_records_size_check",
+            name="multi_size_records_size_check",
         ),
-        CheckConstraint("depth >= 1", name="door_span_records_depth_check"),
+        CheckConstraint("depth >= 1", name="multi_size_records_depth_check"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, init=False)
@@ -516,10 +510,10 @@ class MultiSizeRecord(Base, kw_only=True):
 class MultiSizeRecordHolder(Base, kw_only=True):
     """A build that wins at least one opening of a current multi-size record."""
 
-    __tablename__ = "door_span_holders"
-    __table_args__ = (Index("door_span_holders_build_idx", "build_id"),)
+    __tablename__ = "multi_size_record_holders"
+    __table_args__ = (Index("multi_size_record_holders_build_idx", "build_id"),)
 
-    record_id: Mapped[int] = mapped_column(ForeignKey("door_span_records.id", ondelete="CASCADE"), primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("multi_size_records.id", ondelete="CASCADE"), primary_key=True)
     # No foreign key: a build can be deleted while its records are being computed.
     # No foreign key: a build can be deleted while its records are being computed.
     build_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

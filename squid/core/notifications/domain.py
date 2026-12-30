@@ -208,7 +208,7 @@ class NotifiedRecord:
 class _StoredRecord(BaseModel):
     title_parts: list[StoredTitleTerm] | None = None
     model_config = ConfigDict(extra="ignore")
-    title_id: int
+    record_id: int
     catalogue_name: CatalogueName | None = None
     title: str | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
@@ -298,7 +298,7 @@ class NotificationMessage:
                 build = NotifiedBuild(stored.build_id)
         records = tuple(
             NotifiedRecord(
-                record.title_id,
+                record.record_id,
                 FormattedTitle.from_parts(record.title_parts).render() if record.title_parts else record.catalogue_name,
                 record.title if record.catalogue_name is None else None,
                 record.frontier_gains,

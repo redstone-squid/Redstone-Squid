@@ -70,7 +70,7 @@ from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
 from squid.core.records.domain.holdings import headline_records
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
-from squid.core.records.infrastructure.reads import RecordCategory, RecordTitle, RecordVersionAlias, TimelineTitle
+from squid.core.records.infrastructure.reads import Record, RecordCategory, RecordTitle, RecordVersionAlias
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from squid.core.search.infrastructure.repository import PostgresSearchBackend
@@ -171,14 +171,14 @@ class _RecordGain:
     title_parts: list[StoredTitleTerm] | None = None
     frontier_gains: tuple[FrontierGain, ...] = ()
     version: Version | None = None
-    """The scope a link to the title opens: None for all-time, otherwise the newest changed release."""
+    """The scope a link to the record opens: None for all-time, otherwise the newest changed release."""
     version_keys: frozenset[str] = frozenset({"all_time"})
     """Every scope key the change covers, for matching subscriptions."""
 
     def at(
         self, releases: tuple[int, ...] | None, versions: Mapping[int, Version], aliases: Mapping[int, set[str]]
     ) -> _RecordGain:
-        """This title as changed at `releases`, or at all-time when None or none of them exists any more."""
+        """This record as changed at `releases`, or at all-time when None or none of them exists any more."""
         if releases is None:
             return replace(self, version=None, version_keys=frozenset({"all_time"}))
         keys = {key for id_ in releases for key in (str(id_), *aliases.get(id_, ()))}
@@ -187,7 +187,7 @@ class _RecordGain:
         return replace(self, version=newest, version_keys=frozenset(keys))
 
     def merge(self, other: _RecordGain | None) -> _RecordGain:
-        """Combine two changes of the same title, linking all-time when either covers it."""
+        """Combine two changes of the same record, linking all-time when either covers it."""
         if other is None:
             return self
         version_keys = self.version_keys | other.version_keys
@@ -395,19 +395,17 @@ class PostgresNotificationRepository:
                 )
             )
         elif target.record_id is not None:
-            title = exists().where(TimelineTitle.id == target.record_id)
+            record = exists().where(Record.id == target.record_id)
             scope = target.record_scope
             if scope is not None and scope != RecordVersionShortcut.ALL_TIME:
-                # An alias need not target a release yet; a release must exist in the title's edition.
+                # An alias need not target a release yet; a release must exist in the record's edition.
                 scope_exists = (
-                    exists().where(Version.id == int(scope), Version.edition == TimelineTitle.edition)
+                    exists().where(Version.id == int(scope), Version.edition == Record.edition)
                     if scope.isdigit()
-                    else exists().where(
-                        RecordVersionAlias.name == scope, RecordVersionAlias.edition == TimelineTitle.edition
-                    )
+                    else exists().where(RecordVersionAlias.name == scope, RecordVersionAlias.edition == Record.edition)
                 )
-                title = exists().where(TimelineTitle.id == target.record_id, scope_exists)
-            statement = select(title)
+                record = exists().where(Record.id == target.record_id, scope_exists)
+            statement = select(record)
         else:
             return True
         return bool(await self._active_session().scalar(statement))
@@ -438,9 +436,9 @@ class PostgresNotificationRepository:
                 RecordTitle.record_id,
                 RecordTitle.inline_name.label("title"),
                 RecordTitle.title_parts,
-                TimelineTitle.edition,
+                Record.edition,
             )
-            .join(TimelineTitle, TimelineTitle.id == RecordTitle.record_id)
+            .join(Record, Record.id == RecordTitle.record_id)
             .distinct(RecordTitle.record_id)
             .order_by(RecordTitle.record_id, RecordTitle.id.desc())
             .subquery()
@@ -1004,7 +1002,7 @@ class PostgresNotificationRepository:
         if event.payload.get("baseline") is True:
             return
         changes = _record_changes(event.payload)
-        records = await self._record_facts(session, {change.title_id for change in changes})
+        records = await self._record_facts(session, {change.record_id for change in changes})
         release_ids = {id_ for change in changes for id_ in change.releases or ()}
         versions: dict[int, Version] = {}
         if release_ids:
@@ -1017,13 +1015,13 @@ class PostgresNotificationRepository:
         gained_scopes: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
         retired: dict[int, tuple[_RecordGain, tuple[int, ...]]] = {}
         for change in changes:
-            facts = records.get(change.title_id)
+            facts = records.get(change.record_id)
             if facts is None:
                 continue
             scoped = facts.at(change.releases, versions, aliases)
             if change.kind == "retired":
-                before, previous = retired.get(change.title_id, (None, ()))
-                retired[change.title_id] = (
+                before, previous = retired.get(change.record_id, (None, ()))
+                retired[change.record_id] = (
                     scoped.merge(before),
                     tuple(dict.fromkeys((*previous, *change.previous_holder_ids))),
                 )
@@ -1040,12 +1038,12 @@ class PostgresNotificationRepository:
                     build_id: scoped for build_id in change.holder_ids if build_id not in change.previous_holder_ids
                 }
             for build_id, gain in gained.items():
-                titles = gains[build_id]
-                titles[change.title_id] = replace(gain, build_id=build_id).merge(titles.get(change.title_id))
+                gained = gains[build_id]
+                gained[change.record_id] = replace(gain, build_id=build_id).merge(gained.get(change.record_id))
                 gained_scopes[build_id].extend(
-                    (change.title_id, facts.criterion, facts.category, scope) for scope in (change.releases or (None,))
+                    (change.record_id, facts.criterion, facts.category, scope) for scope in (change.releases or (None,))
                 )
-        grouped = {build_id: tuple(titles.values()) for build_id, titles in gains.items()}
+        grouped = {build_id: tuple(gained.values()) for build_id, gained in gains.items()}
         if not grouped and not retired:
             return
         retirements = list(retired.values())
@@ -1063,11 +1061,11 @@ class PostgresNotificationRepository:
         for build_id in recipients_by_build:
             headlines = sorted(
                 headline_records(gained_scopes[build_id]),
-                key=lambda title_id: (len(records[title_id].category.restriction_ids), title_id),
+                key=lambda record_id: (len(records[record_id].category.restriction_ids), record_id),
             )
             payload: dict[str, object] = {
                 "build_id": build_id,
-                "records": [_record_entry(gains[build_id][title_id]) for title_id in headlines],
+                "records": [_record_entry(gains[build_id][record_id]) for record_id in headlines],
             }
             if build_id in snapshots:
                 payload.update(snapshots[build_id])
@@ -1097,28 +1095,28 @@ class PostgresNotificationRepository:
         await self._insert_candidates(session, event=event, candidates=candidates)
 
     @staticmethod
-    async def _record_facts(session: AsyncSession, title_ids: set[int]) -> dict[int, _RecordGain]:
-        """Name each title by its newest definition, and give its category.
+    async def _record_facts(session: AsyncSession, record_ids: set[int]) -> dict[int, _RecordGain]:
+        """Name each record by its newest title, and give its category.
 
         Scopes and `build_id` are filled in per change.
         """
-        if not title_ids:
+        if not record_ids:
             return {}
         rows = await session.execute(
-            select(TimelineTitle, RecordTitle, RecordCategory)
-            .join(RecordCategory, RecordCategory.id == TimelineTitle.category_id)
-            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id))
-            .where(TimelineTitle.id.in_(title_ids))
+            select(Record, RecordTitle, RecordCategory)
+            .join(RecordCategory, RecordCategory.id == Record.category_id)
+            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
+            .where(Record.id.in_(record_ids))
         )
         facts: dict[int, _RecordGain] = {}
-        for title, definition, category in rows:
-            facts[title.id] = _RecordGain(
-                title.id,
+        for record, title, category in rows:
+            facts[record.id] = _RecordGain(
+                record.id,
                 0,
-                definition.source_name,
-                title.base_title,
+                title.source_name,
+                record.criterion,
                 category.identity,
-                definition.title_parts,
+                title.title_parts,
             )
         return facts
 
@@ -1428,7 +1426,7 @@ class _RecordFilters:
 
 @dataclass(frozen=True, slots=True)
 class _PublishedChange:
-    title_id: int
+    record_id: int
     kind: str
     previous_holder_ids: tuple[int, ...]
     holder_ids: tuple[int, ...]
@@ -1479,7 +1477,7 @@ async def _release_aliases(session: AsyncSession, release_ids: set[int]) -> dict
 
 def _record_entry(record: _RecordGain) -> dict[str, object]:
     return {
-        "title_id": record.record_id,
+        "record_id": record.record_id,
         "catalogue_name": asdict(record.catalogue_name),
         "title_parts": record.title_parts,
         "base_title": record.criterion,

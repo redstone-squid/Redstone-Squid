@@ -24,7 +24,7 @@ from squid.core.records.application.ports import (
     RecordUnitOfWork,
     StoredRecord,
 )
-from squid.core.records.application.preview import PreviewRecord, TitleKey, preview_record
+from squid.core.records.application.preview import PreviewRecord, RecordKey, preview_record
 from squid.core.records.domain import (
     BuildKind,
     RecordCriterion,
@@ -54,7 +54,7 @@ class RecordComputationService(RecordCalculator):
     A batch captures the kind's candidates, works out which categories its
     changes can affect (see `ScopeCategories.affected`), recomputes those, and
     publishes them in one transaction. A full batch recomputes every category;
-    it runs after rules, version pin and tag changes, and as a backstop that
+    it runs after rules, version pin and tag changes, and as an audit that
     reports drift: differences the affected sets should have caught.
     Computation runs in threads bounded by the process-wide `compute_limiter`.
     """
@@ -113,7 +113,7 @@ class RecordComputationService(RecordCalculator):
                 else frozenset(),
                 prior=await uow.record_publication.prior_publication(kind, builds),
                 expected_builds=await uow.record_queue.pending_builds(kind)
-                if lease is not None and lease.backstop
+                if lease is not None and lease.audit
                 else None,
             )
             await uow.commit()
@@ -142,20 +142,20 @@ class RecordComputationService(RecordCalculator):
         snapshot: RecordSnapshot,
         proposed: CandidateBuild,
         releases: Mapping[int, RecordRelease],
-    ) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
+    ) -> tuple[tuple[RecordKey, PreviewRecord], ...]:
         """Resolve categories twice, before and after replacing the proposed build.
 
         `releases` names each version the snapshot ranks. Rows come with their title's
         key and no `record_id`.
         """
 
-        def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
+        def compare_edition(snapshot: RecordSnapshot, edition: Edition) -> tuple[tuple[RecordKey, PreviewRecord], ...]:
             if edition not in proposed.editions:
                 return ()
             build_id = proposed.candidate.build_id
             competitors = (source for source in snapshot.sources if source.candidate.build_id != build_id)
             after = replace(snapshot, sources=(*competitors, proposed.for_edition(edition)))
-            rows: list[tuple[TitleKey, PreviewRecord]] = []
+            rows: list[tuple[RecordKey, PreviewRecord]] = []
             for version in snapshot.version_ids:
                 before = self.planner.pool(snapshot, version, edition)
                 for key, category in self.planner.build_categories(
@@ -194,7 +194,7 @@ class RecordComputationService(RecordCalculator):
                 )
             )
 
-        def compare() -> tuple[tuple[TitleKey, PreviewRecord], ...]:
+        def compare() -> tuple[tuple[RecordKey, PreviewRecord], ...]:
             return (
                 *compare_edition(snapshot.for_edition("Java"), "Java"),
                 *compare_edition(snapshot.for_edition("Bedrock"), "Bedrock"),
@@ -204,11 +204,11 @@ class RecordComputationService(RecordCalculator):
 
     async def results(
         self, snapshot: RecordSnapshot, candidate: CandidateBuild, releases: Mapping[int, RecordRelease]
-    ) -> tuple[tuple[TitleKey, PreviewRecord], ...]:
+    ) -> tuple[tuple[RecordKey, PreviewRecord], ...]:
         """Resolve the approved build against the other approved builds."""
 
-        def compute() -> tuple[tuple[TitleKey, PreviewRecord], ...]:
-            rows: list[tuple[TitleKey, PreviewRecord]] = []
+        def compute() -> tuple[tuple[RecordKey, PreviewRecord], ...]:
+            rows: list[tuple[RecordKey, PreviewRecord]] = []
             build_id = candidate.candidate.build_id
             for edition in sorted(candidate.editions):
                 scoped = snapshot.for_edition(edition)
@@ -357,9 +357,9 @@ class RecordComputationService(RecordCalculator):
             members_lost=tuple(sorted(set(stored.member_build_ids) - member_ids)),
         )
 
-    async def queue_backstop(self) -> None:
+    async def queue_audit(self) -> None:
         """Queue the scheduled full recompute of every kind that checks the affected sets."""
         self._actor.require_worker()
         async with self._uow_factory() as uow:
-            await uow.record_queue.request_full(tuple(BuildKind), target=RecomputeTarget.BACKSTOP)
+            await uow.record_queue.request_full(tuple(BuildKind), target=RecomputeTarget.AUDIT)
             await uow.commit()

@@ -265,7 +265,7 @@ async def test_lookup_saves_a_large_exact_category_that_rebuilds_keep() -> None:
     assert all("r[" not in text.catalogue_name.inline for text in titles.values())
     exact = [record for record in runs.batches[0].records if len(record.category.identity.restriction_ids) == 9]
     assert {record.criterion for record in exact} == set(RecordCriterion)
-    assert all(record.category.source == "public_lookup" for record in exact)
+    assert all(record.category.requested for record in exact)
 
 
 @pytest.fixture
@@ -281,7 +281,7 @@ def public_records() -> MagicMock:
 async def test_public_record_query_preserves_holder_order(public_records: MagicMock) -> None:
     public_records.record_queries.get_in_scope.return_value = _result(41, 42)
     public_records.record_queries.list_release_runs.return_value = ()
-    public_records.record_queries.list_title_criteria.return_value = ()
+    public_records.record_queries.list_criteria.return_value = ()
     public_records.record_queries.category_tags.return_value = {}, ()
     public_records.record_queries.refresh_pending.return_value = False
     builds = FakePublicBuilds((_public_build(42), _public_build(41)))

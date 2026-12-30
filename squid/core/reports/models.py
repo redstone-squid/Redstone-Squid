@@ -63,7 +63,7 @@ class CatalogueReport(Base, kw_only=True):
     # A better-build report names the record; every other kind names the build.
     build_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("builds.id", ondelete="CASCADE"), default=None)
     record_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("record_timeline_titles.id", ondelete="CASCADE"), default=None
+        BigInteger, ForeignKey("records.id", ondelete="CASCADE"), default=None
     )
     kind: Mapped[ReportKind] = mapped_column(StrEnumText(ReportKind))
     category: Mapped[BuildCategory | None] = mapped_column(StrEnumText(BuildCategory), default=None)

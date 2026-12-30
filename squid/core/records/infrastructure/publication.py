@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from itertools import batched
 from operator import itemgetter
 
-from sqlalchemy import BigInteger, ColumnElement, any_, case, exists, func, literal, select, union, update
+from sqlalchemy import BigInteger, ColumnElement, any_, exists, func, literal, or_, select, union, update
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import SQLColumnExpression
@@ -30,18 +30,17 @@ from squid.core.records.infrastructure.reads import release_ids
 from squid.core.records.infrastructure.release_timelines import replace_release_timelines
 from squid.core.records.models import (
     ComputationRun,
-    MaterializationSource,
     RecordCategoryMembership,
-    RecordDefinitionTag,
     RecordInputGeneration,
     RecordRecomputeQueueItem,
     RecordTagRole,
     RecordTitle,
+    RecordTitleTag,
     RecordVersionAlias,
     RulesRevision,
 )
 from squid.core.records.models import RecordDrift as RecordDriftRow
-from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcome, TimelineTitle
+from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent, TimelineOutcome
 from squid.core.versions.models import Version
 
 _CATEGORY_FILTER_LIMIT = 1000
@@ -49,14 +48,14 @@ _CATEGORY_FILTER_LIMIT = 1000
 
 
 @dataclass(frozen=True, slots=True)
-class _DefinitionWrite:
-    """A title definition's mutable presentation and canonical tag membership."""
+class _TitleWrite:
+    """A record title's wording and the restrictions its category requires."""
 
     criterion: RecordCriterion
     category: CategoryIdentity
     category_id: int
     title: FormattedTitle
-    source: MaterializationSource
+    requested: bool
 
     def values(self, rules_revision_id: int, record_id: int) -> dict[str, object]:
         name = self.title.catalogue_name
@@ -68,7 +67,7 @@ class _DefinitionWrite:
             "inline_name": name.inline,
             "title_parts": self.title.parts(),
             "title_diagnostics": [diagnostic.as_dict() for diagnostic in self.title.diagnostics],
-            "materialization_source": self.source,
+            "requested": self.requested,
         }
 
     @property
@@ -116,16 +115,16 @@ class PostgresRecordPublication:
     async def prior_publication(self, kind: BuildKind, build_ids: frozenset[int]) -> PriorPublication:
         """Read the kind's live categories and the live categories `build_ids` belong to.
 
-        A category is live in a catalogue scope while one of its titles has a current result there.
+        A category is live in a catalogue scope while one of its records has a current result there.
         """
         session = self._active_session()
         releases = await self.catalogue_releases(kind)
         live: set[ScopedCategory] = set()
         for category, ranges in await session.execute(
             select(RecordCategory, TimelineCurrent.releases)
-            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
-            .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
-            .where(TimelineTitle.build_kind == kind)
+            .join(Record, Record.category_id == RecordCategory.id)
+            .join(TimelineCurrent, TimelineCurrent.record_id == Record.id)
+            .where(Record.build_kind == kind)
             .distinct()
         ):
             identity = category.identity
@@ -157,18 +156,18 @@ class PostgresRecordPublication:
             return frozenset()
         categories = await self._active_session().scalars(
             select(RecordCategory)
-            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
-            .where(_id_in(TimelineTitle.id, record_ids))
+            .join(Record, Record.category_id == RecordCategory.id)
+            .where(_id_in(Record.id, record_ids))
         )
         return frozenset((None, category.identity) for category in categories)
 
     async def publish(self, batch: ComputationBatch) -> RebuildSummary:
         """Publish a batch's affected categories in the caller's transaction.
 
-        The titles of `batch.affected_categories` take the batch's release periods;
-        a title without periods retires. A category a newer input generation already
+        The records of `batch.affected_categories` take the batch's release periods;
+        a record without periods retires. A category a newer input generation already
         published is left alone, so a slow batch cannot undo a faster, newer one.
-        Each scope's category members are kept for later affected sets. A backstop
+        Each scope's category members are kept for later affected sets. An audit
         batch records drift for scopes outside `batch.expected_changes`. Changed
         results become one `RecordRunPublished` event.
         """
@@ -191,7 +190,7 @@ class PostgresRecordPublication:
         )
         # The first publication after the timeline was emptied establishes holders without announcing them.
         baseline = not frontier_baselined and not await session.scalar(
-            select(exists().where(TimelineTitle.build_kind == batch.kind))
+            select(exists().where(Record.build_kind == batch.kind))
         )
         run = ComputationRun(
             rules_revision_id=batch.rules_revision_id,
@@ -206,28 +205,28 @@ class PostgresRecordPublication:
         ids = await category_ids(
             session, batch.kind, {*affected, *(record.category.identity for record in batch.titles)}
         )
-        newer_titles = select(TimelineTitle.category_id).where(
-            TimelineTitle.build_kind == batch.kind, TimelineTitle.input_generation > batch.input_generation
+        newer_titles = select(Record.category_id).where(
+            Record.build_kind == batch.kind, Record.input_generation > batch.input_generation
         )
         if not batch.full:
             newer_titles = newer_titles.where(
-                TimelineTitle.category_id == any_(literal(sorted(ids[c] for c in affected), type_=ARRAY(BigInteger)))
+                Record.category_id == any_(literal(sorted(ids[c] for c in affected), type_=ARRAY(BigInteger)))
             )
         newer_ids = set(await session.scalars(newer_titles.distinct()))
         newer = {category for category, id_ in ids.items() if id_ in newer_ids}
         categories = frozenset(category for category in batch.affected_categories if category[1] not in newer)
         records = tuple(record for record in batch.records if record.category.identity not in newer)
-        definitions = await self._write_definitions(
+        written = await self._write_titles(
             session,
             rules_revision_id=batch.rules_revision_id,
             kind=batch.kind,
             writes=[
-                _DefinitionWrite(
+                _TitleWrite(
                     record.criterion,
                     record.category.identity,
                     ids[record.category.identity],
                     record.title,
-                    MaterializationSource(record.category.source),
+                    record.category.requested,
                 )
                 for record in batch.titles
                 if record.category.identity not in newer
@@ -252,7 +251,7 @@ class PostgresRecordPublication:
                 version_id, key, criterion = scope
                 result = published.get(scope)
                 record = computed.get(scope)
-                title_id = result[0] if result is not None else definitions[criterion, ids[key]].record_id
+                record_id = result[0] if result is not None else written[criterion, ids[key]].record_id
                 old: dict[str, object] = {}
                 new: dict[str, object] = {}
                 if result is not None:
@@ -271,7 +270,7 @@ class PostgresRecordPublication:
                 if old != new:
                     drift.append(
                         RecordDriftRow(
-                            run_id=run.id, record_id=title_id, version_id=version_id, published=old, computed=new
+                            run_id=run.id, record_id=record_id, version_id=version_id, published=old, computed=new
                         )
                     )
         record_rebuild_checkpoint("saving category members")
@@ -295,7 +294,7 @@ class PostgresRecordPublication:
         await session.flush()
         if batch.door_regions is not None and batch.input_generation == await self.input_generation(BuildKind.DOOR):
             await self.regions.publish(run, batch.door_regions, now=Instant.now())
-        # A title spans every scope of its category, so a newer publication in any
+        # A record spans every scope of its category, so a newer publication in any
         # scope leaves the whole category to that batch.
         restore_all_time = await session.scalar(
             select(exists().where(RecordRecomputeQueueItem.scope_key == f"{batch.kind.value}:all-time-repair"))
@@ -332,14 +331,14 @@ class PostgresRecordPublication:
         )
 
     async def list_requested_categories(self, kind: BuildKind) -> Sequence[CategoryIdentity]:
-        """Return exact categories previously accepted through public lookup."""
+        """Return the exact categories people have looked up."""
         categories = await self._active_session().scalars(
             select(RecordCategory)
-            .join(TimelineTitle, TimelineTitle.category_id == RecordCategory.id)
-            .join(RecordTitle, RecordTitle.record_id == TimelineTitle.id)
+            .join(Record, Record.category_id == RecordCategory.id)
+            .join(RecordTitle, RecordTitle.record_id == Record.id)
             .where(
-                TimelineTitle.build_kind == kind,
-                RecordTitle.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
+                Record.build_kind == kind,
+                RecordTitle.requested,
             )
             .distinct()
         )
@@ -351,33 +350,33 @@ class PostgresRecordPublication:
         category: CategoryIdentity,
         titles: Mapping[RecordCriterion, FormattedTitle],
     ) -> dict[RecordCriterion, int]:
-        """Persist an accepted category's titles and queue them; return their IDs."""
+        """Persist an accepted category's records and queue them; return their IDs."""
         session = self._active_session()
         ids = await category_ids(session, category.kind, [category])
-        definitions = await self._write_definitions(
+        written = await self._write_titles(
             session,
             rules_revision_id=rules_revision_id,
             kind=category.kind,
             writes=[
-                _DefinitionWrite(criterion, category, ids[category], title, MaterializationSource.PUBLIC_LOOKUP)
+                _TitleWrite(criterion, category, ids[category], title, requested=True)
                 for criterion, title in titles.items()
             ],
         )
-        # One title's item recomputes every criterion of its category in every scope.
-        if definitions:
-            title_id = min(definition.record_id for definition in definitions.values())
-            await self._queue.enqueue(category.kind, RecomputeTarget.RECORD, "requested_category", record_id=title_id)
-        return {criterion: definition.record_id for (criterion, _), definition in definitions.items()}
+        # One record's item recomputes every criterion of its category in every scope.
+        if written:
+            record_id = min(title.record_id for title in written.values())
+            await self._queue.enqueue(category.kind, RecomputeTarget.RECORD, "requested_category", record_id=record_id)
+        return {criterion: title.record_id for (criterion, _), title in written.items()}
 
-    async def _write_definitions(
+    async def _write_titles(
         self,
         session: AsyncSession,
         *,
         rules_revision_id: int,
         kind: BuildKind,
-        writes: Sequence[_DefinitionWrite],
+        writes: Sequence[_TitleWrite],
     ) -> dict[tuple[RecordCriterion, int], RecordTitle]:
-        """Persist titles' wording in bulk, creating missing titles and keeping explicit public requests."""
+        """Persist records' wording in bulk, creating missing records and keeping explicit public requests."""
         if not writes:
             return {}
         # Sort conflict keys consistently so concurrent lookups acquire row locks in the same order.
@@ -385,53 +384,45 @@ class PostgresRecordPublication:
         # RETURNING enables SQLAlchemy's paged insertmanyvalues path instead of one statement
         # per row. Passing parameter rows separately keeps large catalogues below bind limits.
         await session.execute(
-            insert(TimelineTitle)
-            .on_conflict_do_nothing(constraint="record_timeline_titles_identity")
-            .returning(TimelineTitle.id),
+            insert(Record).on_conflict_do_nothing(constraint="records_identity").returning(Record.id),
             [
                 {
                     "build_kind": kind,
                     "edition": write.category.edition,
                     "category_id": write.category_id,
-                    "base_title": write.criterion,
+                    "criterion": write.criterion,
                     "fingerprint": b"",
                 }
                 for write in ordered
             ],
         )
-        titles = await session.execute(
-            select(TimelineTitle.base_title, TimelineTitle.category_id, TimelineTitle.id).where(
-                TimelineTitle.base_title.in_({write.criterion for write in ordered}),
-                TimelineTitle.category_id
+        records = await session.execute(
+            select(Record.criterion, Record.category_id, Record.id).where(
+                Record.criterion.in_({write.criterion for write in ordered}),
+                Record.category_id
                 == any_(literal(sorted({write.category_id for write in ordered}), type_=ARRAY(BigInteger))),
             )
         )
-        title_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in titles}
+        record_ids = {(RecordCriterion(criterion), key): id_ for criterion, key, id_ in records}
         statement = insert(RecordTitle)
         statement = statement.on_conflict_do_update(
-            constraint="title_definitions_identity_key",
+            constraint="record_titles_identity_key",
             set_={
                 "title": statement.excluded.title,
                 "inline_name": statement.excluded.inline_name,
                 "title_parts": statement.excluded.title_parts,
                 "subtitle": statement.excluded.subtitle,
                 "title_diagnostics": statement.excluded.title_diagnostics,
-                "materialization_source": case(
-                    (
-                        statement.excluded.materialization_source == MaterializationSource.PUBLIC_LOOKUP,
-                        statement.excluded.materialization_source,
-                    ),
-                    else_=RecordTitle.materialization_source,
-                ),
+                "requested": or_(statement.excluded.requested, RecordTitle.requested),
             },
         ).returning(RecordTitle)
-        definitions = await session.scalars(
+        written = await session.scalars(
             statement,
-            [write.values(rules_revision_id, title_ids[write.key]) for write in ordered],
+            [write.values(rules_revision_id, record_ids[write.key]) for write in ordered],
             execution_options={"render_nulls": True},
         )
-        by_title = {row.record_id: row for row in definitions}
-        by_key = {key: by_title[title_id] for key, title_id in title_ids.items() if title_id in by_title}
+        by_record = {row.record_id: row for row in written}
+        by_key = {key: by_record[record_id] for key, record_id in record_ids.items() if record_id in by_record}
         tags = {
             (by_key[write.key].id, tag_role, tag_id): order
             for write in ordered
@@ -439,15 +430,15 @@ class PostgresRecordPublication:
         }
         if tags:
             await session.execute(
-                insert(RecordDefinitionTag).on_conflict_do_nothing().returning(RecordDefinitionTag.definition_id),
+                insert(RecordTitleTag).on_conflict_do_nothing().returning(RecordTitleTag.title_id),
                 [
                     {
-                        "definition_id": definition_id,
+                        "title_id": title_id,
                         "tag_role": tag_role,
                         "tag_id": tag_id,
                         "display_order": order,
                     }
-                    for (definition_id, tag_role, tag_id), order in sorted(tags.items())
+                    for (title_id, tag_role, tag_id), order in sorted(tags.items())
                 ],
             )
         return by_key
@@ -479,7 +470,7 @@ async def category_memberships(
 async def _published_results(
     session: AsyncSession, categories: frozenset[ScopedCategory], ids: Mapping[CategoryIdentity, int]
 ) -> dict[tuple[int | None, CategoryIdentity, RecordCriterion], tuple[int, RecordResult]]:
-    """Read the title and current outcome of each criterion in `categories`' scopes."""
+    """Read the record and current outcome of each criterion in `categories`' scopes."""
     by_id = {id_: category for category, id_ in ids.items()}
     scopes: dict[int, set[int | None]] = defaultdict(set)
     for version_id, category in categories:
@@ -488,21 +479,21 @@ async def _published_results(
     for chunk in batched(sorted(scopes), _CATEGORY_FILTER_LIMIT, strict=False):
         rows = await session.execute(
             select(
-                TimelineTitle.id,
-                TimelineTitle.category_id,
-                TimelineTitle.base_title,
+                Record.id,
+                Record.category_id,
+                Record.criterion,
                 TimelineCurrent.releases,
                 TimelineOutcome.payload,
             )
-            .join(TimelineCurrent, TimelineCurrent.title_id == TimelineTitle.id)
+            .join(TimelineCurrent, TimelineCurrent.record_id == Record.id)
             .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
-            .where(TimelineTitle.category_id.in_(chunk))
+            .where(Record.category_id.in_(chunk))
         )
-        for title_id, category_id, criterion, releases, payload in rows:
+        for record_id, category_id, criterion, releases, payload in rows:
             covered: set[int | None] = {None} if releases is None else set(release_ids(releases))
             for version_id in scopes[category_id] & covered:
                 results[version_id, by_id[category_id], RecordCriterion(criterion)] = (
-                    title_id,
+                    record_id,
                     RecordResult.from_payload(payload),
                 )
     return results

@@ -219,7 +219,7 @@ async def _canonicalize_notifications(
             lists = (survivor_notification.payload["records"], absorbed_notification.payload["records"])
             records = chain.from_iterable(cast(tuple[list[dict[str, object]], ...], lists))
             survivor_notification.payload = {
-                "records": list({record["title_id"]: record for record in records}.values())
+                "records": list({record["record_id"]: record for record in records}.values())
             }
         elif (
             survivor_notification.event_id != absorbed_notification.event_id

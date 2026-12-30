@@ -26,13 +26,13 @@ from squid.core.versions.domain import Edition
 class DoorShape:
     size: str
     orientation: str
-    type_ids: tuple[int, ...] = ()
+    pattern_ids: tuple[int, ...] = ()
 
     @classmethod
-    def at_opening(cls, opening: tuple[int, int, int], orientation: str, type_ids: tuple[int, ...]) -> Self:
+    def at_opening(cls, opening: tuple[int, int, int], orientation: str, pattern_ids: tuple[int, ...]) -> Self:
         width, height, depth = opening
         size = f"{width}x{height}" + (f"x{depth}" if depth != 1 else "")
-        return cls(size, orientation, type_ids)
+        return cls(size, orientation, pattern_ids)
 
     @property
     def opening(self) -> tuple[int, int, int] | None:
@@ -46,15 +46,15 @@ class DoorShape:
 class ExtenderShape:
     length: int | None
     orientation: str
-    type_ids: tuple[int, ...] = ()
-    type_names: tuple[str, ...] = ()
+    pattern_ids: tuple[int, ...] = ()
+    pattern_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class PatternShape:
     """An entrance at one opening, or a utility with a specific function."""
 
-    type_ids: tuple[int, ...]
+    pattern_ids: tuple[int, ...]
     opening: tuple[int, int, int] | None = None
 
     @property
@@ -141,11 +141,17 @@ class CategoryIdentity:
         # Field-wise dataclass ordering would compare a door with an extender, or a null length with a number.
         shape = self.shape
         if isinstance(shape, DoorShape):
-            fields: tuple[object, ...] = (shape.size, shape.orientation, shape.type_ids)
+            fields: tuple[object, ...] = (shape.size, shape.orientation, shape.pattern_ids)
         elif isinstance(shape, PatternShape):
-            fields = (shape.opening, shape.type_ids)
+            fields = (shape.opening, shape.pattern_ids)
         else:
-            fields = (shape.length is not None, shape.length or 0, shape.orientation, shape.type_ids, shape.type_names)
+            fields = (
+                shape.length is not None,
+                shape.length or 0,
+                shape.orientation,
+                shape.pattern_ids,
+                shape.pattern_names,
+            )
         return (self.kind.value, self.edition, *fields, self.restriction_ids, self.restriction_values)
 
     def search(self, slugs: Mapping[int, str], *, trapdoor_id: int | None) -> CategorySearch | None:
@@ -157,13 +163,13 @@ class CategoryIdentity:
         of records lack.
         """
         shape = self.shape
-        tag_ids = (*shape.type_ids, *self.restriction_ids)
-        if self.restriction_values or not shape.type_ids or any(tag_id not in slugs for tag_id in tag_ids):
+        tag_ids = (*shape.pattern_ids, *self.restriction_ids)
+        if self.restriction_values or not shape.pattern_ids or any(tag_id not in slugs for tag_id in tag_ids):
             return None
         search = CategorySearch(
             BuildCategory.EXTENDER,
             self.edition,
-            pattern_slug=tuple(slugs[tag_id] for tag_id in shape.type_ids),
+            pattern_slug=tuple(slugs[tag_id] for tag_id in shape.pattern_ids),
             restriction_slug=tuple(slugs[tag_id] for tag_id in self.restriction_ids if tag_id != trapdoor_id),
         )
         if isinstance(shape, DoorShape):
@@ -179,7 +185,7 @@ class CategoryIdentity:
             if shape.opening:
                 return replace(search, category=BuildCategory.ENTRANCE, opening="x".join(map(str, shape.opening)))
             return replace(search, category=BuildCategory.UTILITY)
-        if shape.type_names or shape.length is None or shape.orientation not in EXTENDER_DIRECTIONS:
+        if shape.pattern_names or shape.length is None or shape.orientation not in EXTENDER_DIRECTIONS:
             return None
         direction = cast(ExtenderDirectionLiteral, shape.orientation)
         return replace(search, extender_direction=direction, length=shape.length)

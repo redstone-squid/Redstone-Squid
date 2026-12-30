@@ -21,7 +21,7 @@ from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.errors import RecordNotFoundError
-from squid.core.records.timeline_models import TimelineTitle
+from squid.core.records.timeline_models import Record
 from squid.core.reports.application import CatalogueReports, HumanCheck
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
@@ -211,8 +211,8 @@ async def test_record_reports_name_another_build_and_only_moderators_close_them(
         member, moderator = [await uow.accounts.create() for _ in range(2)]
         await uow.commit()
     async with migrated_session_factory.begin() as session:
-        title = TimelineTitle(
-            base_title=RecordCriterion.FASTEST,
+        title = Record(
+            criterion=RecordCriterion.FASTEST,
             build_kind=BuildKind.DOOR,
             edition="Java",
             category_id=await stored_category(session, CategoryIdentity(DoorShape("2x2", "Door"))),

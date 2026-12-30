@@ -12,80 +12,78 @@ from squid.core.records.application.inspection import RecordDrift, RecordMissing
 from squid.core.records.application.ports import StoredRecord
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordFact, RecordVersionShortcut
 from squid.core.records.infrastructure.publication import category_memberships
-from squid.core.records.infrastructure.reads import record_in_scope, title_definitions
+from squid.core.records.infrastructure.reads import record_in_scope, titled_records
 from squid.core.records.models import RecordDrift as RecordDriftRow
 from squid.core.records.models import RecordTitle
-from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, TimelineTitle
+from squid.core.records.timeline_models import Record, TimelineCurrent, TimelineOutcome
 
 
 class PostgresRecordDiagnostics:
-    """Gaps, title diagnostics, stored records and backstop drift for staff."""
+    """Gaps, title diagnostics, stored records and audit drift for staff."""
 
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
     async def list_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordMissingFacts]:
-        """List titles whose current results missing facts could change, merging their scopes' gaps."""
+        """List records whose current results missing facts could change, merging their scopes' gaps."""
         session = self._active_session()
         statement = (
-            select(TimelineCurrent.title_id, TimelineOutcome.payload["gaps"])
+            select(TimelineCurrent.record_id, TimelineOutcome.payload["gaps"])
             .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
             .where(func.jsonb_array_length(TimelineOutcome.payload["gaps"]) > 0)
         )
         if kind is not None:
-            statement = statement.join(TimelineTitle, TimelineTitle.id == TimelineCurrent.title_id).where(
-                TimelineTitle.build_kind == kind
-            )
+            statement = statement.join(Record, Record.id == TimelineCurrent.record_id).where(Record.build_kind == kind)
         gaps: dict[int, set[tuple[int, str]]] = defaultdict(set)
-        for title_id, entries in await session.execute(statement):
-            gaps[title_id].update((build_id, fact) for build_id, fact in entries)
-        titles = await title_definitions(session, gaps)
+        for record_id, entries in await session.execute(statement):
+            gaps[record_id].update((build_id, fact) for build_id, fact in entries)
+        records = await titled_records(session, gaps)
         return tuple(
             RecordMissingFacts(
-                record_id=title_id,
-                catalogue_name=definition.name_for_category(title.category.identity, title.base_title),
-                criterion=RecordCriterion(title.base_title),
-                build_ids=tuple(build_id for build_id, _ in sorted(gaps[title_id])),
-                fields=tuple(RecordFact(fact) for _, fact in sorted(gaps[title_id])),
-                build_kind=BuildKind(title.build_kind),
+                record_id=record_id,
+                catalogue_name=title.name_for_category(record.category.identity, record.criterion),
+                criterion=RecordCriterion(record.criterion),
+                build_ids=tuple(build_id for build_id, _ in sorted(gaps[record_id])),
+                fields=tuple(RecordFact(fact) for _, fact in sorted(gaps[record_id])),
+                build_kind=BuildKind(record.build_kind),
             )
-            for title_id, (title, definition) in sorted(titles.items())
+            for record_id, (record, title) in sorted(records.items())
         )
 
     async def list_title_gaps(self, *, kind: BuildKind | None = None) -> Sequence[RecordNameDiagnostic]:
-        """List the latest names of titles with current results that contain formatter diagnostics."""
+        """List the latest names of records with current results that contain formatter diagnostics."""
         session = self._active_session()
         statement = (
-            select(TimelineTitle.id, TimelineTitle.build_kind, RecordTitle)
-            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(TimelineTitle.id))
+            select(Record.id, Record.build_kind, RecordTitle)
+            .join(RecordTitle, RecordTitle.id == RecordTitle.latest_id(Record.id))
             .where(
-                exists().where(TimelineCurrent.title_id == TimelineTitle.id),
+                exists().where(TimelineCurrent.record_id == Record.id),
                 RecordTitle.title_diagnostics != [],
             )
-            .order_by(TimelineTitle.id)
+            .order_by(Record.id)
         )
         if kind is not None:
-            statement = statement.where(TimelineTitle.build_kind == kind)
+            statement = statement.where(Record.build_kind == kind)
         return tuple(
             RecordNameDiagnostic(
-                record_id=title_id,
-                title=definition.catalogue_name.inline,
-                diagnostics=tuple(definition.title_diagnostics),
+                record_id=record_id,
+                title=title.catalogue_name.inline,
+                diagnostics=tuple(title.title_diagnostics),
                 build_kind=BuildKind(build_kind),
             )
-            for title_id, build_kind, definition in await session.execute(statement)
+            for record_id, build_kind, title in await session.execute(statement)
         )
 
-    async def stored_record(self, title_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
+    async def stored_record(self, record_id: int, version: str = RecordVersionShortcut.ALL_TIME) -> StoredRecord | None:
         session = self._active_session()
-        result = await record_in_scope(session, title_id=title_id, version=version)
+        result = await record_in_scope(session, record_id=record_id, version=version)
         if result is None:
             return None
         category = (result.version_id, result.category)
         memberships = await category_memberships(session, frozenset({category}), {result.category: result.category_id})
         membership = memberships.get(category)
         return StoredRecord(
-            record_id=title_id,
+            record_id=record_id,
             catalogue_name=result.catalogue_name,
             kind=result.build_kind,
             criterion=result.criterion,
@@ -113,11 +111,11 @@ class PostgresRecordDiagnostics:
                 id=row.id,
                 record_id=row.record_id,
                 version_id=row.version_id,
-                catalogue_name=definition.catalogue_name if definition else None,
+                catalogue_name=title.catalogue_name if title else None,
                 run_id=row.run_id,
                 detected_at=row.detected_at.to_stdlib(),
                 published=row.published,
                 computed=row.computed,
             )
-            for row, definition in page.items
+            for row, title in page.items
         )

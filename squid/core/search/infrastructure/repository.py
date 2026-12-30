@@ -251,8 +251,8 @@ class PostgresSearchBackend(SearchBackend):
             .exists()
         )
         # Keys are `record:<title ID>` with an optional `@<version ID>`.
-        title_id: ColumnElement[int] = sql_cast(func.substring(SearchDocument.source_key, "[0-9]+"), BigInteger)
-        return documents.with_only_columns(title_id)
+        record_id: ColumnElement[int] = sql_cast(func.substring(SearchDocument.source_key, "[0-9]+"), BigInteger)
+        return documents.with_only_columns(record_id)
 
     async def match_score(self, request: SearchRequest) -> ColumnElement[float] | None:
         """Score how well a document matches, for ordering what `matching_keys` selects.

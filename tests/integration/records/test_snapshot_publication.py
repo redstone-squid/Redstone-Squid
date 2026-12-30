@@ -35,7 +35,7 @@ from squid.core.records.models import (
     RecordInputGeneration,
     RecordRecomputeQueueItem,
 )
-from squid.core.records.timeline_models import RecordCategory, TimelineCurrent, TimelineOutcome, TimelineTitle
+from squid.core.records.timeline_models import Record, RecordCategory, TimelineCurrent, TimelineOutcome
 from squid.core.submissions.application.drafts import StoredDraft, SubmissionDraftService
 from squid.core.submissions.application.reviews import SubmissionDetail, SubmissionStatus, SubmissionSummary
 from squid.core.submissions.domain import DraftSnapshot
@@ -174,9 +174,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
     assert old_results[0].changed == 0
     async with sessions() as session:
         generations = set(
-            (
-                await session.scalars(select(TimelineTitle.input_generation).where(TimelineTitle.fingerprint != b""))
-            ).all()
+            (await session.scalars(select(Record.input_generation).where(Record.fingerprint != b""))).all()
         )
         assert generations
         assert all(generation is not None and generation > inputs[0].input_generation for generation in generations)
@@ -224,7 +222,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         ).one()
         assert pending.claim_token is None
         assert pending.build_id == build_id
-        initial_generations = set((await session.scalars(select(TimelineTitle.input_generation))).all())
+        initial_generations = set((await session.scalars(select(Record.input_generation))).all())
         assert await _current_volumes(session) == {100}
 
     async with factory() as uow:
@@ -239,7 +237,7 @@ async def test_source_edit_during_computation_survives_atomic_acknowledgement(
         assert all(not record.refresh_pending and record.changed_at is not None for record in records)
     async with sessions() as session:
         assert (await session.scalars(select(RecordRecomputeQueueItem))).all() == []
-        generations = set((await session.scalars(select(TimelineTitle.input_generation))).all())
+        generations = set((await session.scalars(select(Record.input_generation))).all())
         assert min(g for g in generations if g is not None) > max(g for g in initial_generations if g is not None)
         assert await _current_volumes(session) == {50}
 
@@ -348,9 +346,9 @@ async def test_preview_saved_draft_and_historical_edit_without_publishing(
     assert smallest.outcome == "holds"
     assert smallest.record_id is not None
     async with sessions() as session:
-        title = await session.get(TimelineTitle, smallest.record_id, options=[selectinload(TimelineTitle.category)])
+        title = await session.get(Record, smallest.record_id, options=[selectinload(Record.category)])
     assert title is not None
-    assert (title.category.identity, title.base_title) == (
+    assert (title.category.identity, title.criterion) == (
         CategoryIdentity(DoorShape("2x2", "Door", (regular,))),
         "smallest",
     )

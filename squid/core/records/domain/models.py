@@ -252,24 +252,16 @@ class Ranking:
         return bool(self.holder_ids)
 
 
-class MaterializationSource(StrEnum):
-    """How a persisted title definition entered the active catalogue."""
-
-    EAGER = "eager"
-    SEEDED = "seeded"
-    PUBLIC_LOOKUP = "public_lookup"
-
-
 class RecomputeTarget(StrEnum):
     """What a queued recompute covers.
 
     `kind` recomputes a whole build kind after a rules, version pin or tag change,
-    where differences are expected. `backstop` does the same but reports each
+    where differences are expected. `audit` does the same but reports each
     difference that no pending change explains as drift.
     """
 
     KIND = "kind"
-    BACKSTOP = "backstop"
+    AUDIT = "audit"
     BUILD = "build"
     RECORD = "record"
 

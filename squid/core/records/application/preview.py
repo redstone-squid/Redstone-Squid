@@ -107,8 +107,8 @@ _FACT_METRICS = {
 }
 
 
-type TitleKey = tuple[CategoryIdentity, RecordCriterion]
-type PreviewRow = tuple[TitleKey, PreviewRecord]
+type RecordKey = tuple[CategoryIdentity, RecordCriterion]
+type PreviewRow = tuple[RecordKey, PreviewRecord]
 
 # A build that takes one of the titles on the right normally takes the one on the left too.
 _SETTLED_BY = {
@@ -204,7 +204,7 @@ class RecordImpact:
         )
 
     @staticmethod
-    def _settles(title: TitleKey, other: TitleKey) -> bool:
+    def _settles(title: RecordKey, other: RecordKey) -> bool:
         (category, criterion), (other_category, other_criterion) = title, other
         simpler = criterion in _SETTLED_BY.get(other_criterion, ())
         if category == other_category:
@@ -382,7 +382,7 @@ class PreviewReader(Protocol):
         self, build_id: int, release_id: int | None, queries: BuildQueries, cache: CandidateCache
     ) -> RecordPreview | PreviewInputs: ...
 
-    async def title_ids(self, keys: Collection[TitleKey]) -> dict[TitleKey, int]: ...
+    async def record_ids(self, keys: Collection[RecordKey]) -> dict[RecordKey, int]: ...
 
 
 class PreviewUnitOfWork(UnitOfWork, Protocol):
@@ -489,7 +489,7 @@ class RecordPreviews:
             return ()
         holder_ids = sorted({holder.build_id for _, record in rows for holder in record.current_holders})
         async with self._uow_factory() as uow:
-            titles = await uow.record_previews.title_ids({key for key, _ in rows})
+            titles = await uow.record_previews.record_ids({key for key, _ in rows})
             summaries = await uow.build_queries.get_public_summaries(holder_ids) if holder_ids else ()
         builds = {build.id: build for build in summaries}
         return tuple(

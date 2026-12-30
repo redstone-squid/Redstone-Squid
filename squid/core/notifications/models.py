@@ -144,7 +144,7 @@ class NotificationSubscription(CreatedAtMixin, Base, kw_only=True):
     creator_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), default=None)
     record_id: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("record_timeline_titles.id", name="notification_subscriptions_record_id_fkey", ondelete="CASCADE"),
+        ForeignKey("records.id", name="notification_subscriptions_record_id_fkey", ondelete="CASCADE"),
         default=None,
     )
     search_query: Mapped[str | None] = mapped_column(Text, default=None)
