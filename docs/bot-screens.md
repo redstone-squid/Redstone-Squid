@@ -167,6 +167,7 @@ To offer the rest of something that was cut to fit, give it a `ref` and read `ct
 - Put a note about the main action, such as "Publishing is final", just above that last row.
 - Use `ui.divider()` where a card changes purpose, such as from a poll's results to voting on it.
   Headings already separate sections, and list rows need nothing between them.
+  `ScreenFrame` adds its own above the edit controls, note and actions.
 - Previous and Next keep their left-to-right order, because they mirror the direction they move.
 
 ## Emoji

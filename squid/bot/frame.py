@@ -27,6 +27,7 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
     """Lay out a screen: heading and intro, body, edit controls, a note, then the screen's actions.
 
     `body` and `actions` skip `None` and `False` entries, so `condition and node` works.
+    A separator, dropped first when space runs out, sets the body apart from what follows it.
     The body is usually `widgets.Tabs`, whose tabs may hold their own tabs or a `widgets.Browser`.
     While `body` is `None` the frame shows a loading status under the heading. A pending
     `interrupt`, usually a `Confirmation`, replaces the whole frame until it is answered.
@@ -69,13 +70,15 @@ class ScreenFrame[ContextT: Request = Request](ui.StatelessComponent[ComponentsV
         navigation = ui.use(widgets.navigation.current, default=None)
         back = None if navigation is None else navigation.back_action(CHROME.back)
         actions = (*filter(None, self.actions), back)
-        return (
-            *header,
-            *((node for node in self.body if node) if isinstance(self.body, Sequence) else (self.body,)),
+        body = tuple(node for node in self.body if node) if isinstance(self.body, Sequence) else (self.body,)
+        footer = (
             *edits,
             self.note is not None and ui.note(self.note),
             any(actions) and ui.actions(*actions, overflow="menu"),
         )
+        # A line or two of text needs no separator.
+        divided = any(footer) and not all(isinstance(node, ui.semantic.Paragraph | ui.semantic.Status) for node in body)
+        return (*header, *body, divided and ui.divider().optional(), *footer)
 
 
 class Confirmation(ui.Reactive):
