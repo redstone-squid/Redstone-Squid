@@ -43,7 +43,7 @@
 {:else}
   <Section title={m.reviewManageTags()} level={3}>
     <Layout pattern="stack" gap="lg">
-      <form method="get">
+      <form method="get" data-in-place>
         <input type="hidden" name="tab" value="tags" />
         <Layout pattern="cluster" align="end">
           <SelectField
@@ -52,13 +52,17 @@
             required
             placeholder={m.reviewTagChoose()}
             value={String(tag?.id ?? "")}
+            data-open-tag
             options={management.tags.map((item) => ({
               value: String(item.id),
               label:
                 item.status === "archived" ? m.reviewArchivedTag({ name: item.name }) : item.name,
             }))}
           />
-          <Button type="submit">{m.reviewOpenTag()}</Button>
+          <!-- `assign.ts` opens a tag once it is chosen. -->
+          <div class="not-noscript:hidden">
+            <Button type="submit">{m.reviewOpenTag()}</Button>
+          </div>
         </Layout>
       </form>
       {#if tag}

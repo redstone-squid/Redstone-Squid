@@ -36,6 +36,7 @@
    * up and Move down (`up` and `down` are the entries to move before, or `end`; undefined at
    * either end), and Remove, which carries what the page needs to offer the entry back.
    * `draggable` adds a handle the hydrated page drags by; keyboards use the move buttons.
+   * `noteSaved` says under the note that it was just saved.
    */
   type Props = {
     entry: CollectionItem;
@@ -45,6 +46,7 @@
       down?: string;
       next: string | null;
       draggable?: boolean;
+      noteSaved?: boolean;
     };
   };
   let { entry, edit }: Props = $props();
@@ -158,7 +160,13 @@
             maxlength={4000}
             autosize
           />
-          <Button type="submit" size="sm">{m.collectionNoteSave()}</Button>
+          <!-- Leaving the field saves it. -->
+          <div class="not-noscript:hidden">
+            <Button type="submit" size="sm">{m.collectionNoteSave()}</Button>
+          </div>
+          {#if edit.noteSaved === true}
+            <Text size="sm" tone="muted">{m.settingsSaved()}</Text>
+          {/if}
         </Layout>
       </form>
       <form method="post">

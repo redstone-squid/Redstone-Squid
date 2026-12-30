@@ -27,6 +27,7 @@
   import Text from "@/ui/content/Text.svelte";
   import List from "@/ui/data/List.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
+  import { announce } from "@/ui/feedback/announcer";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import { showToast } from "@/ui/feedback/toast";
@@ -84,8 +85,18 @@
   let finishing = $state(false);
   // False in the server's HTML, so the forms post until the island takes over.
   let live = $state(false);
+  /** The entry whose note was saved last, which says so. */
+  let savedNote = $state<string | null>(null);
   onMount(() => {
     live = props.apiBaseUrl !== undefined;
+    // Notes typed and left before this hydrated.
+    void tick().then(() => {
+      for (const field of document.querySelectorAll<HTMLTextAreaElement>("textarea[name=note]")) {
+        const stored = collection.entries.find(({ id }) => id === entryOf(field))?.note ?? "";
+        if (live && field !== document.activeElement && field.value.trim() !== stored)
+          field.form?.requestSubmit();
+      }
+    });
   });
   const api = $derived(props.apiBaseUrl === undefined ? null : new BrowserApi(props.apiBaseUrl));
   const route = $derived(collectionRoute({ id: collection.id }));
@@ -135,6 +146,8 @@
             body: { note: note === "" ? null : note },
           }),
         );
+        savedNote = entry_id;
+        announce(m.settingsSaved());
         return;
       }
       case "move": {
@@ -457,6 +470,7 @@
                   down: index < entryIds.length - 1 ? (entryIds[index + 2] ?? "end") : undefined,
                   next: entryIds[index + 1] ?? null,
                   draggable: live,
+                  noteSaved: savedNote === entry.id,
                 }
               : undefined}
           />

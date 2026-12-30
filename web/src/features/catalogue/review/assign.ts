@@ -12,6 +12,15 @@ for (const media of document.querySelectorAll("video")) {
   if (media.error !== null) showUnavailable(media);
 }
 
+document.addEventListener("change", ({ target }) => {
+  if (
+    target instanceof HTMLSelectElement &&
+    target.matches("[data-open-tag]") &&
+    target.value !== ""
+  )
+    target.form?.requestSubmit();
+});
+
 document.addEventListener(
   "submit",
   (event) => {
