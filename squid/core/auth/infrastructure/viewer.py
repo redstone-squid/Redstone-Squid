@@ -145,8 +145,6 @@ class PostgresViewerRepository:
             .outerjoin(Build, Build.id == BuildSubmission.build_id)
             .where(BuildSubmission.id == identifier)
         )
-        if owner is not None:
-            query = query.where(BuildSubmission.submitter_account_id == owner)
         found = (await session.execute(query)).one_or_none()
         if found is None:
             return None
@@ -162,6 +160,11 @@ class PostgresViewerRepository:
         if review_session_id is not None and vote is None:
             return None
         vote_id = vote.vote_session_id if vote is not None else None
+        as_voter = owner is not None and row.submitter_account_id != owner
+        if as_voter:
+            review = await session.get(VoteSession, vote_id) if vote_id is not None else None
+            if review is None or review.status is not VoteStatus.OPEN:
+                return None
         submitted = cast(dict[str, JsonValue], row.visible_content)
         review_revision = row.base_revision or revision
         if row.base_revision is None and row.decision not in ACTIVE_SUBMISSIONS.statuses:
@@ -193,6 +196,7 @@ class PostgresViewerRepository:
             reviewed_facts,
             comment=vote.comment if vote is not None else None,
             changes=changes,
+            as_voter=as_voter,
         )
 
     async def session(self, account_id: int, *, staff: bool) -> tuple[SessionUser, SessionCounts]:

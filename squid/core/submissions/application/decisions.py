@@ -109,6 +109,8 @@ class SubmissionReviews:
             ValidationError: The reasons do not suit the decision.
         """
         detail = await self._views.submission(submission_id)
+        if detail.as_voter:
+            raise NotFoundError
         if detail.submission.kind == "edit":
             await self._decide_edit(detail, revision, decision, reasons, message_body(message))
         elif decision == "request_changes":

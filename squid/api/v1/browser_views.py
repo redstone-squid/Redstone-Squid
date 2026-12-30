@@ -265,7 +265,11 @@ class BrowserViews:
         return detail
 
     async def submission(self, detail: SubmissionDetail, request: Request) -> SubmissionView:
-        """Add the conversation, and the reviewed build page while the reviewed revision is still the build's current one."""
+        """Add the conversation, and the reviewed build page while the reviewed revision is still the build's current one.
+
+        A viewer who only votes sees what the vote card shows: the build or the edit's changes, and not
+        who submitted them or what a new build's submission first said.
+        """
         build = await self.application.build_queries.get(detail.submission.build_id)
         reviewed = (
             await self.build(build, request) if build is not None and build.revision == detail.review_revision else None
@@ -288,6 +292,11 @@ class BrowserViews:
             manifest = await self.application.submission_forms.edit_manifest(locale=locale_for_request(request))
             category = build.category.value.lower()
             targets = [FieldOption(id=field.id, label=field.label) for field in manifest.fields_for(category)]
+        if detail.as_voter:
+            detail = replace(
+                detail, facts={}, reviewed_facts={}, changes=detail.changes if detail.submission.kind == "edit" else ()
+            )
+            reviewed = reviewed and replace(reviewed, submitted_by=None, last_edited=None)
         return SubmissionView(
             **{field.name: getattr(detail, field.name) for field in fields(detail)},
             build=reviewed,

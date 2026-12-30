@@ -103,7 +103,8 @@ def render_build_review(
         ]
         reasons = Text.join(", ", titles)
         state.append(ui.paragraph(md_tr(t"vote-card-reasons = **Why people denied:** {reasons}")))
-    if submission_url:
+    # Once the vote closes, only its author and reviewers may open the submission.
+    if submission_url and snapshot.is_open:
         state.append(ui.paragraph(md_tr(t"vote-card-submission-link = [View submission]({submission_url})")))
     if snapshot.is_open:
         state.append(ui.note(VOTES_ANONYMOUS))

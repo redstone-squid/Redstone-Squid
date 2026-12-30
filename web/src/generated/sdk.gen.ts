@@ -4104,7 +4104,10 @@ export const submissionsList = <ThrowOnError extends boolean = false>(options?: 
 /**
  * GetSubmission
  *
- * Open one submission as its submitter or an authorized reviewer, with the build under review.
+ * Open one submission with the build under review.
+ *
+ * Its submitter and reviewers can always read it. Any other signed-in account can while its
+ * vote is open, without the conversation or the original submission.
  */
 export const submissionsGet = <ThrowOnError extends boolean = false>(options: Options<SubmissionsGetData, ThrowOnError>): RequestResult<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError> => (options.client ?? client).get<SubmissionsGetResponses, SubmissionsGetErrors, ThrowOnError>({
     security: [{

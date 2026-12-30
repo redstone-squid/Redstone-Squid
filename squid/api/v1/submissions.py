@@ -1146,7 +1146,11 @@ async def get_submission(
     context: SubmissionContext,
     review_session_id: FromQuery[int | None] = None,
 ) -> SubmissionView:
-    """Open one submission as its submitter or an authorized reviewer, with the build under review."""
+    """Open one submission with the build under review.
+
+    Its submitter and reviewers can always read it. Any other signed-in account can while its
+    vote is open, without the conversation or the original submission.
+    """
     detail = await application.viewer_queries.submission(submission_id, review_session_id=review_session_id)
     return await BrowserViews(application, caller).submission(detail, request)
 

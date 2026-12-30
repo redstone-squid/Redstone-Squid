@@ -134,6 +134,8 @@ class SubmissionDetail:
     comment: str | None = None
     changes: tuple[SubmissionChange, ...] = ()
     """Proposed edits or differences between submitted facts and the reviewed snapshot."""
+    as_voter: bool = False
+    """Whether the viewer may read this only because its review vote is open."""
 
 
 @dataclass(frozen=True)

@@ -6477,6 +6477,7 @@ export type SubmissionDetail = {
     can_reject?: boolean;
     comment?: string | null;
     changes?: Array<SubmissionChange>;
+    as_voter?: boolean;
 };
 
 /**
@@ -6541,6 +6542,7 @@ export type SubmissionView = {
     can_reject?: boolean;
     comment?: string | null;
     changes?: Array<SubmissionChange>;
+    as_voter?: boolean;
     build?: BuildDetail | null;
     conversation?: ConversationTimeline | null;
     reasons?: Array<ReasonOption>;

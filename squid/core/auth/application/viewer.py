@@ -119,6 +119,11 @@ class ViewerQueries:
             return await uow.viewer.submissions(None, selector, page_size, filters=filters)
 
     async def submission(self, identifier: UUID, *, review_session_id: int | None = None) -> SubmissionDetail:
+        """Read a submission as its submitter, a reviewer, or anyone while its review vote is open.
+
+        Raises:
+            NotFoundError: It does not exist, or the caller is none of these.
+        """
         async with self._uow_factory() as uow:
             owner = await self._reader(uow)
             allowed = await self._permissions.check(
@@ -137,7 +142,8 @@ class ViewerQueries:
                 raise NotFoundError
             # A new build is decided at its reviewed revision, an edit by closing its open vote.
             can_decide = (
-                detail.submission.status == "pending"
+                not detail.as_voter
+                and detail.submission.status == "pending"
                 and review_session_id is None
                 and (
                     bool(detail.reviewed_facts)

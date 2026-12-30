@@ -54056,7 +54056,7 @@
           "submissions"
         ],
         "summary": "GetSubmission",
-        "description": "Open one submission as its submitter or an authorized reviewer, with the build under review.",
+        "description": "Open one submission with the build under review.\n\nIts submitter and reviewers can always read it. Any other signed-in account can while its\nvote is open, without the conversation or the original submission.",
         "operationId": "submissions_get",
         "parameters": [
           {
@@ -93898,6 +93898,10 @@
             },
             "type": "array",
             "default": []
+          },
+          "as_voter": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -94135,6 +94139,10 @@
             },
             "type": "array",
             "default": []
+          },
+          "as_voter": {
+            "type": "boolean",
+            "default": false
           },
           "build": {
             "oneOf": [

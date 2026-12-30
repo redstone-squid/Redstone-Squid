@@ -3,6 +3,7 @@ import { buildRoute, myBuildsRoute, submissionRoute } from "@/navigation/builds"
 import { reviewRoute } from "@/navigation/review";
 import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
 import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import { buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { buildName } from "@/features/catalogue/builds/presentation";
 import ListPosition from "@/features/catalogue/ListPosition.svelte";
 import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
@@ -34,7 +35,8 @@ import { pathUuid } from "@/server/path-id";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
 
-// The submitter and reviewers read the submission here. An edit shows what it changes. A new
+// The submitter and reviewers read the submission here, and anyone signed in can while its vote is
+// open. An edit shows what it changes. A new
 // build shows its build page while the reviewed revision is the build's current one, and its
 // submitted details otherwise. The vote and decision forms post here and redirect back.
 const client = Astro.locals.api;
@@ -146,8 +148,9 @@ const title = build
   ? buildName(build)
   : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
 // The count is null for people who can read no review queue, who see their own submissions.
-const parent =
-  Astro.locals.session?.counts.review_queue == null
+const parent = detail.as_voter
+  ? { label: m.navBuilds(), href: buildsRoute.href() }
+  : Astro.locals.session?.counts.review_queue == null
     ? { label: m.accountBuilds(), href: myBuildsRoute.href() }
     : { label: m.submissionReviewQueue(), href: reviewRoute.href() };
 const api = Astro.locals.config.apiBaseUrl;

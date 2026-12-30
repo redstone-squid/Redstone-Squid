@@ -13,7 +13,9 @@ from squid.core.accounts.infrastructure.repository import PostgresAccountReposit
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, UserActor
 from squid.core.auth.application.viewer import SessionCounts, ViewerQueries
+from squid.core.builds.domain import BuildStatus
 from squid.core.builds.form import SubmissionOrigin
+from squid.core.builds.models import Utility
 from squid.core.errors import NotFoundError
 from squid.core.notifications.domain import SubscriptionKind, SubscriptionTarget
 from squid.core.notifications.models import NotificationSubscription
@@ -23,6 +25,8 @@ from squid.core.permissions.errors import PermissionDeniedError
 from squid.core.submissions.domain.drafts import DraftStatus
 from squid.core.submissions.models.entities import SubmissionDraft
 from squid.core.submissions.models.reviews import BuildSubmission
+from squid.core.voting.domain import Thresholds
+from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 
 
@@ -102,3 +106,49 @@ async def test_browser_reads_and_links_are_scoped_to_the_account(
     denied = ActingContext.direct(replace(staff, credential_scopes=frozenset()))
     with pytest.raises(PermissionDeniedError):
         await views(actor=denied.effective).creator(other.public_account_id)
+
+
+async def test_a_submission_opens_to_everyone_only_while_its_vote_is_open(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    units = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    async with build_edit_session(migrated_session_factory) as session:
+        owner, voter = Account(), Account()
+        session.add_all([owner, voter])
+        await session.flush()
+        build = Utility(submission_status=BuildStatus.PENDING, submitter_account_id=owner.id)
+        session.add(build)
+        await session.flush()
+        submission = BuildSubmission(
+            build_id=build.id,
+            submitter_account_id=owner.id,
+            finalization_job_id=owner.public_account_id,
+            content={"spec": {}},
+        )
+        session.add(submission)
+    views = ViewerQueries(
+        units,
+        PermissionService(uow_factory=units),
+        actor=ActingContext.direct(UserActor(account_id=voter.id)).effective,
+    )
+    with pytest.raises(NotFoundError):
+        await views.submission(submission.id)
+    async with units() as uow:
+        vote_id = await uow.votes.get_or_create_build_submission_session(
+            author_account_id=owner.id,
+            thresholds=Thresholds(3, -3),
+            staff_review_at=Instant.now(),
+            build_id=build.id,
+            changes=[],
+        )
+        await uow.commit()
+
+    detail = await views.submission(submission.id)
+    assert detail.as_voter
+    assert detail.vote_session_id == vote_id
+
+    async with units() as uow:
+        await uow.votes.close(vote_id)
+        await uow.commit()
+    with pytest.raises(NotFoundError):
+        await views.submission(submission.id)
