@@ -1,7 +1,7 @@
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import Button from "@/ui/actions/Button.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
   import { cn } from "@/ui/cn";
@@ -29,6 +29,9 @@
    * `add` ends a `list` with a row for naming a new option, `addValue`: a plus where the box
    * would be and a borderless field, so it reads as one more option. With `submit`, a button of
    * that name appears once the field has text and submits the surrounding form.
+   *
+   * `followUp` asks something more under each option whose value is in `for`, while it is
+   * chosen. Its fields submit either way, so ignore them unless their option was chosen.
    */
   type Props = Omit<FieldMessages, "width"> & {
     type?: "radio" | "checkbox";
@@ -45,6 +48,7 @@
     onchange?: (value: string | string[]) => void;
     add?: { label: string; name: string; maxlength?: number; submit?: string };
     addValue?: string;
+    followUp?: { for: string[]; content: Snippet<[ChoiceOption]> };
     class?: string;
   };
   let {
@@ -61,6 +65,7 @@
     onchange,
     add,
     addValue = $bindable(""),
+    followUp,
     error,
     hint,
     class: className,
@@ -139,6 +144,18 @@
     </span>
   {:else}
     {@render control(option, index, !shown(option))}
+  {/if}
+  {#if followUp?.for.includes(option.value)}
+    <!-- CSS shows it, so it also works in forms that never hydrate. -->
+    <div
+      class={cn(
+        "min-w-0 [:not(:has(:checked))+&]:hidden",
+        variant === "cards" ? "order-last col-span-full" : "border-s-2 border-line ps-4",
+      )}
+      hidden={!shown(option)}
+    >
+      {@render followUp.content(option)}
+    </div>
   {/if}
 {/snippet}
 

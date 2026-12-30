@@ -241,6 +241,18 @@
   </Layout>
 </Story>
 
+{#snippet editionQuestion()}
+  <ChoiceGroup
+    variant="inline"
+    label={m.storyMinecraftEdition()}
+    name="story-follow-up-edition"
+    options={[
+      { value: "java", label: m.storyJava() },
+      { value: "bedrock", label: m.storyBedrock() },
+    ]}
+  />
+{/snippet}
+
 <Story name="ChoiceGroup" source="forms/ChoiceGroup" description={m.storyChoiceGroupDescription()}>
   <Layout pattern="grid" min="card-wide">
     <Variant label={m.storyRadioListWithDescriptions()}>
@@ -289,6 +301,19 @@
           { value: "seamless", label: m.storySeamless(), count: "9" },
         ]}
         add={{ label: m.storyNewFeature(), name: "story-new-feature", submit: m.storyAdd() }}
+      />
+    </Variant>
+    <Variant label={m.storyFollowUp()}>
+      <ChoiceGroup
+        type="checkbox"
+        label={m.storyFeatures()}
+        name="story-follow-up"
+        value={["flush"]}
+        options={[
+          { value: "flush", label: m.storyFlushLabel() },
+          { value: "seamless", label: m.storySeamless() },
+        ]}
+        followUp={{ for: ["flush"], content: editionQuestion }}
       />
     </Variant>
     <Variant label={m.storyError()}>

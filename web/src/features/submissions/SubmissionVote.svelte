@@ -22,7 +22,7 @@
    * forms post to the current page, which handles them.
    *
    * Asking for changes and rejecting each open with the reasons that fit them. Reasons that
-   * can point at edit-form fields offer them under a disclosure as `fields.<code>`; the page
+   * can point at edit-form fields offer them as `fields.<code>` once chosen; the page
    * keeps only those of chosen reasons.
    */
   type Decision = "request_changes" | "reject";
@@ -105,6 +105,17 @@
         </form>
       {/if}
       {#each decisions as decision (decision.value)}
+        {#snippet pointAt(reason: { value: string })}
+          <ChoiceGroup
+            type="checkbox"
+            variant="inline"
+            name={`fields.${reason.value}`}
+            label={m.submissionReasonFields()}
+            hint={m.submissionReasonFieldsHint()}
+            options={fieldOptions}
+            value={failure?.decision === decision.value ? (failure.fields[reason.value] ?? []) : []}
+          />
+        {/snippet}
         <Disclosure summary={decision.summary} open={failure?.decision === decision.value}>
           <form method="post">
             <input type="hidden" name="revision" value={detail.review_revision} />
@@ -116,26 +127,14 @@
                 hint={decision.hint}
                 options={decision.reasons}
                 value={failure?.decision === decision.value ? failure.reasons : []}
+                followUp={{
+                  for:
+                    fieldOptions.length === 0
+                      ? []
+                      : decision.reasons.filter(({ fields }) => fields).map(({ value }) => value),
+                  content: pointAt,
+                }}
               />
-              {#if fieldOptions.length > 0 && decision.reasons.some((reason) => reason.fields)}
-                <Disclosure summary={m.submissionReasonFields()}>
-                  <Layout pattern="stack" gap="md">
-                    <Text size="sm" tone="muted">{m.submissionReasonFieldsHint()}</Text>
-                    {#each decision.reasons.filter((reason) => reason.fields) as reason (reason.value)}
-                      <ChoiceGroup
-                        type="checkbox"
-                        variant="inline"
-                        name={`fields.${reason.value}`}
-                        label={reason.label}
-                        options={fieldOptions}
-                        value={failure?.decision === decision.value
-                          ? (failure.fields[reason.value] ?? [])
-                          : []}
-                      />
-                    {/each}
-                  </Layout>
-                </Disclosure>
-              {/if}
               <TextareaField
                 label={m.submissionDecisionMessage()}
                 hint={m.submissionDecisionMessageHint()}

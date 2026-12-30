@@ -32,6 +32,7 @@ const PAGES = new Set([
   "catalogue/builds/BuildFilters",
   "catalogue/builds/BuildsPage",
   "catalogue/builds/FavouriteBuilds",
+  "catalogue/builds/ReportKindField",
   "catalogue/builds/SimilarBuilds",
   "catalogue/collections/AddToCollection",
   "catalogue/collections/CollectionPage",
