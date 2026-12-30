@@ -197,7 +197,13 @@
             nojs
             class="ms-auto"
             label={columnMenu.label}
-            trigger={{ label: columnMenu.label, icon: Columns, variant: "quiet", size: "sm" }}
+            trigger={{
+              label: columnMenu.label,
+              icon: Columns,
+              iconOnly: true,
+              variant: "quiet",
+              size: "sm",
+            }}
             items={columnMenu.items}
           />
         {/if}

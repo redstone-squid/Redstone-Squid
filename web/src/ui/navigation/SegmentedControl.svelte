@@ -20,7 +20,8 @@
    *
    * In `link` mode (the default) each segment is a link, for views kept in the URL such as
    * cards or table; views of the same page replace each other in place, and
-   * `more` can end the row with a menu. `radio` mode is a native radio group named `name`, for a choice inside a
+   * `more` can end the row with a menu. `iconOnly` shows labels as tooltips, for choices whose
+   * icons are widely known. `radio` mode is a native radio group named `name`, for a choice inside a
    * form such as a vote or a unit; it submits without JavaScript and arrow keys move the choice.
    * In `submit` mode each segment is a submit button named `name`, pressed when it is `value`,
    * for a preference saved as soon as it is picked, such as the theme.
@@ -29,8 +30,15 @@
     | {
         mode?: "link";
         items: LinkSegment[];
+        iconOnly?: false;
         /** A `Menu` or `FilterButton` drawn as a `segment`, for less common choices. */
         more?: Snippet;
+      }
+    | {
+        mode?: "link";
+        items: (LinkSegment & { icon: LucideIcon })[];
+        iconOnly: true;
+        more?: undefined;
       }
     | {
         mode: "radio";
@@ -61,9 +69,9 @@
     "flex flex-wrap rounded-sm border border-line-strong bg-surface p-0.5 supports-[flex-wrap:balance]:[flex-wrap:balance]";
 </script>
 
-{#snippet segment(item: LinkSegment | RadioSegment)}
+{#snippet segment(item: LinkSegment | RadioSegment, iconOnly = false)}
   {#if item.icon}<item.icon class="size-4" aria-hidden="true" />{/if}<span
-    class={cn(compact && item.icon && "@max-sm:sr-only")}>{item.label}</span
+    class={cn(iconOnly ? "sr-only" : compact && item.icon && "@max-sm:sr-only")}>{item.label}</span
   >
 {/snippet}
 
@@ -119,14 +127,16 @@
           <a
             href={item.disabled === true ? undefined : item.href}
             aria-disabled={item.disabled === true ? "true" : undefined}
+            data-tooltip={props.iconOnly === true ? item.label : undefined}
             lang={item.lang}
             hreflang={item.lang}
             aria-current={item.current === true ? "true" : undefined}
             class={cn(
               segmentClass,
+              props.iconOnly === true && "px-2",
               "current:forced-highlight current:bg-selected current:text-fg",
               "aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:text-fg-muted",
-            )}>{@render segment(item)}</a
+            )}>{@render segment(item, props.iconOnly)}</a
           >
         </li>
       {/each}

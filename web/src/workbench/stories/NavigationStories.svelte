@@ -93,6 +93,14 @@
         { label: m.storyTable(), href: "#segmentedcontrol-table", icon: Table },
       ]}
     />
+    <SegmentedControl
+      iconOnly
+      label={m.storyResultsView()}
+      items={[
+        { label: m.storyCards(), href: "#segmentedcontrol", current: true, icon: LayoutGrid },
+        { label: m.storyTable(), href: "#segmentedcontrol-table", icon: Table },
+      ]}
+    />
   </Variant>
   <Variant label={m.storyLinkModeMenu()}>
     <SegmentedControl

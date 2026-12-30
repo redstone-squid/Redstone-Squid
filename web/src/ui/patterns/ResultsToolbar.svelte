@@ -8,7 +8,7 @@
 
   /**
    * The row above a listing: the result `count` ("312 builds"), a `sort` menu of links, the
-   * `view` switch, and `extra` actions such as subscribing. Everything is a link, so it works
+   * icon-only `view` switch, and `extra` actions such as subscribing. Everything is a link, so it works
    * without JavaScript. Set `live` when an island changes the results in place, so the new
    * count is announced. `DataTable` renders its own column menu.
    */
@@ -24,7 +24,7 @@
     };
     view?: {
       label: string;
-      items: { label: string; href: string; current?: boolean; icon?: LucideIcon }[];
+      items: { label: string; href: string; current?: boolean; icon: LucideIcon }[];
     };
     extra?: Snippet;
     class?: string;
@@ -48,6 +48,6 @@
         items={sort.options}
       />
     {/if}
-    {#if view}<SegmentedControl label={view.label} items={view.items} />{/if}
+    {#if view}<SegmentedControl iconOnly label={view.label} items={view.items} />{/if}
   </div>
 </div>

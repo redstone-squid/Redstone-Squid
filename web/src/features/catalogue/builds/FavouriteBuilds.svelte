@@ -39,6 +39,7 @@
     {#snippet actions()}
       {#if builds.items.length > 0}
         <SegmentedControl
+          iconOnly
           label={m.creatorView()}
           items={[
             {
