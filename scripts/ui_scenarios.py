@@ -123,7 +123,8 @@ class CataloguePreview(Screen[None, Any, RedstoneSquid]):
 
     policy = ResponseSpec(audience="personal")
 
-    def __init__(self) -> None:
+    @override
+    def setup(self) -> None:
         heading = FormalHeading("Smallest 2x2 Seamless Door", "Observerless")
         holders = tuple(range(42, 72))
         published = RecordResults(
