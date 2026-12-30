@@ -58,6 +58,8 @@ styles. The shared upgrades in `src/layouts/navigation.ts` need no island:
   other notices for facts about the page.
 - A short form with its own page opens in a dialog from a link marked `data-form-dialog`
   (`formDialog` on a `Menu` item). Don't send visitors to such a page from an unmarked link.
+- An action that needs a second look asks in a `ConfirmForm` dialog, whose link leads to the
+  same question in the page without JavaScript.
 - Links and GET forms that show another view of the same page swap it when inside
   `data-in-place`, as `SegmentedControl` and `ResultsToolbar` are.
 

@@ -33,6 +33,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import { focusAfterRemoval } from "@/ui/lib/focus";
   import { isPlainClick } from "@/ui/lib/navigation";
+  import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { buildsRoute } from "@/features/catalogue/builds/builds-route";
@@ -45,7 +46,8 @@
    * A collection: its entries in the owner's order, each with the owner's note. The owner's
    * `editing` view keeps that layout and adds the settings form and each entry's controls, all
    * POST forms to this page that send `etag`. `removed` is the entry the last form removed,
-   * offered back; `confirmingDelete` asks the owner to confirm deleting the collection.
+   * offered back; `confirmingDelete` asks in the page before deleting, for visitors without
+   * JavaScript.
    * `share` is the copy-link button, for collections others can open.
    *
    * Hydrated in edit mode with `apiBaseUrl`, the page sends those same forms to the API itself
@@ -216,7 +218,6 @@
     const form = event.target;
     if (!live || !(form instanceof HTMLFormElement)) return;
     const data = new FormData(form, event.submitter);
-    if (data.get("action") === "delete") return;
     event.preventDefault();
     const { submitter } = event;
     run(async () => {
@@ -306,6 +307,23 @@
   }
 </script>
 
+{#snippet confirmDelete()}
+  <ConfirmForm
+    action={route.href({ query: { edit: "1" } })}
+    fields={{ action: "delete", etag }}
+    trigger={{ label: m.collectionDelete(), variant: "quiet", icon: Trash2 }}
+    title={m.collectionDeleteConfirm({ title: collection.title })}
+    description={m.collectionDeleteConsequence()}
+    confirmLabel={m.collectionDelete()}
+    cancelLabel={m.commonCancel()}
+    closeLabel={m.collectionsClose()}
+    pendingLabel={m.settingsWorking()}
+    fallbackHref={route.href({ query: { edit: "1", confirm: "delete" } })}
+    cancelHref={route.href({ query: { edit: "1" } })}
+    confirming={props.confirmingDelete}
+  />
+{/snippet}
+
 <Layout pattern="stack" gap="xl">
   <PageHeader title={collection.title} description={collection.description ?? undefined}>
     {#snippet meta()}
@@ -351,11 +369,7 @@
       {/if}
       {#if collection.visibility !== "private"}{@render props.share?.()}{/if}
       {#if editing}
-        <Button
-          href={route.href({ query: { edit: "1", confirm: "delete" } })}
-          variant="quiet"
-          icon={Trash2}>{m.collectionDelete()}</Button
-        >
+        {#if !props.confirmingDelete}{@render confirmDelete()}{/if}
       {/if}
     {/snippet}
   </PageHeader>
@@ -375,28 +389,7 @@
     </Notice>
   {/if}
 
-  {#if owned && props.confirmingDelete}
-    <Notice
-      tone="danger"
-      role="alert"
-      title={m.collectionDeleteConfirm({ title: collection.title })}
-    >
-      {m.collectionDeleteConsequence()}
-      {#snippet actions()}
-        <form method="post">
-          <input type="hidden" name="etag" value={etag} />
-          <Layout pattern="cluster">
-            <Button type="submit" name="action" value="delete" variant="danger"
-              >{m.collectionDelete()}</Button
-            >
-            <Button href={route.href({ query: { edit: "1" } })} variant="quiet"
-              >{m.commonCancel()}</Button
-            >
-          </Layout>
-        </form>
-      {/snippet}
-    </Notice>
-  {/if}
+  {#if editing && props.confirmingDelete}{@render confirmDelete()}{/if}
 
   {#if removed}
     <div role="presentation" class="contents" {onsubmit}>

@@ -35,8 +35,11 @@ test("a default saved filter opens from the header and leaves the plain address 
   await page.goto(`${String(await edit.getAttribute("href"))}/open`);
   await expect(page).toHaveURL("/builds?kind=door");
   await page.goBack();
-  await edit.click();
-  await page.getByRole("button", { name: m.savedFiltersDelete("en") }).click();
+  await page.getByRole("button", { name: /^Delete: Just doors/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: m.savedFiltersDelete("en"), exact: true })
+    .click();
   await expect(page.getByText(m.savedFiltersEmpty("en"))).toBeVisible();
   await openNavigation(page, "en");
   await expect(builds).toHaveAttribute("href", "/builds");

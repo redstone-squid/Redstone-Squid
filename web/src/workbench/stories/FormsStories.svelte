@@ -500,9 +500,8 @@
 </Story>
 
 <Story name="FormActions" source="forms/FormActions" description={m.storyFormActionsDescription()}>
-  <Variant label={m.storyPrimarySecondaryDestructiveAndNote()}>
+  <Variant label={m.storyPrimarySecondaryAndNote()}>
     <FormActions note={m.storyPublishingIsFinalYouCanStillEditThe()}>
-      {#snippet destructive()}<Button variant="quiet">{m.storyDiscardDraft()}</Button>{/snippet}
       {#snippet secondary()}<Button>{m.workbenchSaveDraft()}</Button>{/snippet}
       {#snippet primary()}<Button variant="primary">{m.storyPublish()}</Button>{/snippet}
     </FormActions>

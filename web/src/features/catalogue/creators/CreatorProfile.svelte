@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { collectionRoute, creatorRoute, settingRoute } from "@/navigation/accounts";
+  import { collectionRoute, settingRoute } from "@/navigation/accounts";
   import Bell from "@lucide/svelte/icons/bell";
   import Blocks from "@lucide/svelte/icons/blocks";
   import Trophy from "@lucide/svelte/icons/trophy";
@@ -24,7 +24,6 @@
   import Avatar from "@/ui/data/Avatar.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
-  import Notice from "@/ui/feedback/Notice.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import type Pagination from "@/ui/navigation/Pagination.svelte";
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -42,8 +41,8 @@
    * exposes nothing but its ID, so it renders only the notice saying so.
    *
    * Follow and moderation are POST forms answered by the page. `signInHref` is for anonymous
-   * visitors, whose `viewer` is null. `moderation` carries the profile's ETag for staff who
-   * may clear it; with `confirming`, the header asks before clearing. `accessHref` is the
+   * visitors, whose `viewer` is null. `clear` is the action for staff who may clear the
+   * profile, given room below the title while `clearing` asks in the page. `accessHref` is the
    * person's access page, for staff who may open it.
    */
   type Props = {
@@ -57,7 +56,8 @@
     pagination: Omit<ComponentProps<typeof Pagination>, "labels"> | null;
     lastPage?: { page: number; href: string } | null;
     signInHref: string;
-    moderation: { etag: string; confirming: boolean } | null;
+    clear?: Snippet;
+    clearing?: boolean;
     accessHref?: string | null;
     publicCollections?: CollectionSummary[] | null;
     /** The Add to collection picker, beside the follow button. */
@@ -78,14 +78,14 @@
     pagination,
     lastPage = null,
     signInHref,
-    moderation,
+    clear,
+    clearing = false,
     accessHref = null,
     publicCollections = null,
     collections,
     filters,
   }: Props = $props();
 
-  const nav = $derived(creatorRoute({ id: profile.id }).at(url));
   const name = $derived(profile.name ?? m.creatorUnnamed());
   const viewer = $derived(profile.viewer ?? null);
   const aliases = $derived((profile.aliases ?? []).filter((alias) => alias.name !== name));
@@ -173,33 +173,10 @@
       </form>
     {/if}
     {@render collections?.()}
-    {#if moderation !== null && !moderation.confirming}
-      <Button href={nav.update({ confirm: "clear" })} variant="quiet">{m.creatorClear()}</Button>
-    {/if}
+    {#if !clearing}{@render clear?.()}{/if}
   {/if}
   {#if accessHref !== null}
     <Button href={accessHref} variant="quiet">{m.creatorManageAccess()}</Button>
-  {/if}
-{/snippet}
-
-{#snippet confirmClear()}
-  {#if moderation?.confirming === true}
-    <Notice tone="danger" role="alert" title={m.creatorClearTitle({ name })}>
-      {m.creatorClearDescription()}
-      {#snippet actions()}
-        <form method="post">
-          <input type="hidden" name="etag" value={moderation.etag} />
-          <Layout pattern="cluster">
-            <Button type="submit" name="action" value="clear" variant="danger"
-              >{m.creatorClear()}</Button
-            >
-            <Button href={nav.update({ confirm: null })} variant="quiet"
-              >{m.creatorClearCancel()}</Button
-            >
-          </Layout>
-        </form>
-      {/snippet}
-    </Notice>
   {/if}
 {/snippet}
 
@@ -346,7 +323,7 @@
       media={avatar}
       meta={meta.length > 0 ? details : undefined}
       {actions}
-      notice={moderation?.confirming === true ? confirmClear : undefined}
+      notice={clearing ? clear : undefined}
       related={{
         label: m.creatorRelated(),
         items: [

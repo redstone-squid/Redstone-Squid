@@ -11,6 +11,7 @@ import type { SavedFilterCreate, SavedFilterDetail } from "@/generated/types.gen
 import { newSavedFilterRoute, savedFiltersRoute } from "@/navigation/accounts";
 import { load } from "./api";
 import { pathUuid } from "./path-id";
+import { PostedForm } from "./posted-form";
 import { requireSession, requireWriteSession, returnPath } from "./session";
 
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redirect">;
@@ -21,6 +22,22 @@ export async function loadSavedFilters(
 ): Promise<SavedFilterDetail[] | null> {
   if (!context.locals.session?.user) return null;
   return load(accountListSavedFilters({ client: context.locals.api }));
+}
+
+/** `/me/filters` lists the visitor's filters and deletes the one its form names. */
+export async function loadSavedFilterList(context: Context) {
+  requireSession(context);
+  if (context.request.method === "POST") {
+    const headers = requireWriteSession(context);
+    const form = await PostedForm.read(context.request);
+    const path = { filter_id: form.required("delete") };
+    await load(accountRemoveSavedFilter({ client: context.locals.api, headers, path }));
+    return context.redirect(savedFiltersRoute.href(), 303);
+  }
+  return {
+    saved: (await loadSavedFilters(context)) ?? [],
+    confirming: savedFiltersRoute.read(context.url).confirm,
+  };
 }
 
 type FilterForm = {
@@ -38,7 +55,6 @@ async function submit(
   write: (
     headers: Record<string, string>,
     body: { name: string; is_default: boolean },
-    action: FormDataEntryValue | null,
   ) => Promise<string>,
 ): Promise<FilterForm | Response> {
   if (context.request.method !== "POST") return page;
@@ -48,7 +64,7 @@ async function submit(
   if (typeof name !== "string") throw new ApiError(400);
   const body = { name: name.trim(), is_default: form.has("default") };
   try {
-    return context.redirect(await write(headers, body, form.get("action")), 303);
+    return context.redirect(await write(headers, body), 303);
   } catch (caught) {
     const error = ApiError.from(caught);
     if (error.status === 401 || error.status === 404) throw error;
@@ -90,16 +106,15 @@ export async function requireSavedFilter(
   return saved;
 }
 
-/** `/me/filters/[id]` renames or deletes one filter, or changes whether it is the default. */
+/** `/me/filters/[id]` renames one filter or changes whether it is the default. */
 export async function loadSavedFilter(context: Context, id: string | undefined) {
   const saved = await requireSavedFilter(context, id);
   const back = savedFiltersRoute.href();
   const { filter, name, is_default: isDefault } = saved;
   const page = { listing: filter.listing, name, isDefault, back, failure: null };
-  return submit(context, page, async (headers, body, action) => {
-    const request = { client: context.locals.api, headers, path: { filter_id: saved.id } };
-    if (action === "delete") await load(accountRemoveSavedFilter(request));
-    else await load(accountUpdateSavedFilter({ ...request, body }));
+  return submit(context, page, async (headers, body) => {
+    const path = { filter_id: saved.id };
+    await load(accountUpdateSavedFilter({ client: context.locals.api, headers, path, body }));
     return back;
   });
 }

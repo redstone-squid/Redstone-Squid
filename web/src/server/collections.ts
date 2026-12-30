@@ -173,7 +173,8 @@ export async function loadCollection(context: Context, id: string) {
   const { owned } = collection;
   return {
     collection,
-    editing: owned && (edit === "1" || failure !== null || removed !== null),
+    editing:
+      owned && (edit === "1" || confirm === "delete" || failure !== null || removed !== null),
     confirmingDelete: owned && confirm === "delete",
     failure,
     removed,

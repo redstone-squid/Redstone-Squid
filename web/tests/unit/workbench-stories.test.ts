@@ -40,6 +40,7 @@ const PAGES = new Set([
   "catalogue/creators/CreatorBuilds",
   "catalogue/creators/CreatorProfile",
   "catalogue/creators/CreatorRecords",
+  "catalogue/creators/CreditClaim",
   "catalogue/creators/CreditedName",
   "catalogue/filters/CatalogueFilterFields",
   "catalogue/filters/SavedFilterForm",

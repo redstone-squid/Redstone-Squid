@@ -159,6 +159,9 @@ export async function loadCreditPage(
     return context.redirect(route.href(), 303);
   }
 
+  // What nobody owns and the visitor hasn't asked for; a moderator picks which are theirs.
+  const pending = new Set(summary.viewer?.pending_credit_ids ?? []);
+  const claimable = summary.unlinked_credits.filter(({ credit_id }) => !pending.has(credit_id));
   const { owner, unattributed } = filter;
   if (owner !== null && !summary.owners.some((candidate) => candidate.account_id === owner))
     throw new ApiError(404);
@@ -174,6 +177,7 @@ export async function loadCreditPage(
       ...(owner === null ? {} : { account_id: [owner] }),
     }),
     signInHref: signInHref(route.href({ query: { claim: "1" } })),
+    claimableBuilds: new Set(claimable.map(({ build }) => build.id)).size,
     claiming: summary.viewer !== null && route.read(context.url).claim === "1",
   };
 }

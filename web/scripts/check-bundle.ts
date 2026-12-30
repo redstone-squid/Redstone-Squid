@@ -223,6 +223,20 @@ const budgets: EntryBudget[] = [
     renderer: false,
   },
   {
+    // "Ask to be credited" on a credited name's page, for signed-in visitors.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/creators/CreditClaim.svelte"],
+    label: "Credit claim",
+    ...interactiveBudget,
+  },
+  {
+    // Deleting a saved filter asks in a dialog.
+    entries: [],
+    deferredEntries: ["src/features/catalogue/filters/SavedFilterList.svelte"],
+    label: "Saved filters",
+    ...interactiveBudget,
+  },
+  {
     // The build page's gallery. PhotoSwipe loads when a visitor opens the lightbox.
     entries: ["src/features/catalogue/builds/BuildMedia.svelte"],
     label: "Build gallery",
@@ -268,12 +282,13 @@ const budgets: EntryBudget[] = [
   },
   {
     // A collection's owner editing it; readers hydrate only the copy-link button. Only owners
-    // in edit mode load it, at once, so it gets more room up front than reading pages.
+    // in edit mode load it, at once, so it gets more room than reading pages. The dialog that
+    // asks before deleting shares the editor's revision, so it can't be a separate island.
     entries: ["src/features/catalogue/collections/CollectionPage.svelte"],
     deferredEntries: ["src/ui/actions/CopyButton.svelte"],
     label: "Collection editor",
-    ...interactiveBudget,
-    initialKiB: 180,
+    initialKiB: 210,
+    completeKiB: 215,
   },
   {
     entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],

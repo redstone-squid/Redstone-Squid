@@ -49,7 +49,7 @@ export const favouritesRoute = defineRoute("/me/favourites", {
 });
 
 /** The visitor's saved filters for the builds and records listings. */
-export const savedFiltersRoute = defineRoute("/me/filters");
+export const savedFiltersRoute = defineRoute("/me/filters", { confirm: text });
 
 /** The form that names and saves the filters of the listing at `return`. */
 export const newSavedFilterRoute = defineRoute("/me/filters/new", { return: text });

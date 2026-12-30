@@ -8,8 +8,9 @@ import { creatorShareDescription } from "@/features/catalogue/creators/presentat
 import { previewUrl } from "@/features/catalogue/builds/media";
 import CreatorProfile from "@/features/catalogue/creators/CreatorProfile.svelte";
 import CollectionAction from "@/layouts/CollectionAction.astro";
-
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages.gen";
+import ConfirmForm from "@/ui/patterns/ConfirmForm.svelte";
 import { readPreference } from "@/server/cookies";
 import { loadAccountPage } from "@/server/creators";
 
@@ -22,6 +23,8 @@ const page = await loadAccountPage(Astro, id, buildsQuery(state));
 if (page instanceof Response) return page;
 if (page.builds?.lastPage != null) Astro.response.status = 404;
 const { view = "cards" } = creatorRoute.read(Astro.url);
+const nav = creatorRoute({ id }).at(Astro.url);
+const clearing = page.moderation?.confirming === true;
 const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
 ---
 
@@ -42,7 +45,7 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
     pagination={page.builds?.pagination ?? null}
     lastPage={page.builds?.lastPage}
     signInHref={page.signInHref}
-    moderation={page.moderation}
+    {clearing}
     accessHref={page.accessHref}
     publicCollections={page.collections}
   >
@@ -53,6 +56,24 @@ const avatar = page.stats && previewUrl({ url: page.profile.avatar_url ?? "" });
         query: { creator: page.profile.id, return: localizePath(page.canonicalPath) },
       })}
     />
+    {page.moderation && (
+      <ConfirmForm
+        slot="clear"
+        client:idle
+        action={nav.update({ confirm: null })}
+        fields={{ action: "clear", etag: page.moderation.etag }}
+        trigger={{ label: m.creatorClear(), variant: "quiet" }}
+        title={m.creatorClearTitle({ name: page.title })}
+        description={m.creatorClearDescription()}
+        confirmLabel={m.creatorClear()}
+        cancelLabel={m.creatorClearCancel()}
+        closeLabel={m.settingsClose()}
+        pendingLabel={m.settingsWorking()}
+        fallbackHref={nav.update({ confirm: "clear" })}
+        cancelHref={nav.update({ confirm: null })}
+        confirming={clearing}
+      />
+    )}
     {page.builds && (
       <BuildFilters
         slot="filters"

@@ -334,10 +334,8 @@ describe("FormActions", () => {
       note: "Publishing is final",
       primary: snippet("<button>Publish</button>"),
       secondary: snippet("<button>Save draft</button>"),
-      destructive: snippet("<button>Discard</button>"),
     });
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Discard",
       "Save draft",
       "Publish",
     ]);

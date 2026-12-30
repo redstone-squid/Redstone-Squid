@@ -23,7 +23,6 @@ const props = {
   view: "cards" as const,
   pagination: {},
   signInHref: "/sign-in",
-  moderation: null,
 };
 
 it("shows public profile details and links other credited names to their pages", () => {
@@ -67,32 +66,24 @@ it("lets a visitor follow a creator", () => {
       aliases: [{ name: "SB" }],
       viewer: { is_self: false, subscription_id: null },
     },
-    moderation: { etag: "profile-3", confirming: false },
   });
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("SB");
   expect(screen.getByRole("button", { name: m.creatorFollow() })).toHaveAttribute(
     "value",
     "follow",
   );
-  expect(screen.getByRole("link", { name: m.creatorClear() })).toHaveAttribute(
-    "href",
-    "/creators/123?confirm=clear",
-  );
   expect(screen.queryByRole("region", { name: m.creatorAbout() })).toBeNull();
 });
 
-it("posts the current subscription and requires the profile revision to confirm moderation", () => {
+it("posts the current subscription to unfollow", () => {
   render(CreatorProfile, {
     ...props,
     profile: { ...profile, viewer: { is_self: false, subscription_id: 17 } },
-    moderation: { etag: "profile-3", confirming: true },
   });
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(m.creatorUnnamed());
   const unfollow = screen.getByRole("button", { name: m.creatorFollowing() });
   expect(unfollow).toHaveAttribute("aria-pressed", "true");
   expect(unfollow.closest("form")?.elements.namedItem("subscription")).toHaveValue("17");
-  const clear = within(screen.getByRole("alert")).getByRole("button", { name: m.creatorClear() });
-  expect(clear.closest("form")?.elements.namedItem("etag")).toHaveValue("profile-3");
 });
 
 it("keeps a hidden profile private while its owner can still edit it", () => {

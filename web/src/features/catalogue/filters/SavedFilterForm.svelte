@@ -9,7 +9,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import { listingLabel, type ListingFilter } from "./saved-filters";
 
-  /** Names a filter and chooses whether it opens its listing. An `existing` one can be deleted. */
+  /** Names a filter and chooses whether it opens its listing. */
   type Props = {
     listing: ListingFilter["listing"];
     name: string;
@@ -22,12 +22,6 @@
   let { listing, name, isDefault, existing = false, back, failure }: Props = $props();
   const place = $derived({ listing: listingLabel(listing) });
 </script>
-
-{#snippet remove()}
-  <Button type="submit" name="action" value="delete" variant="danger" formnovalidate
-    >{m.savedFiltersDelete()}</Button
-  >
-{/snippet}
 
 <Layout pattern="stack" gap="xl">
   <PageHeader title={existing ? m.savedFiltersEditTitle() : m.savedFiltersNew()} />
@@ -48,9 +42,8 @@
         hint={m.savedFiltersDefaultHint(place)}
         checked={isDefault}
       />
-      <FormActions destructive={existing ? remove : undefined}>
-        {#snippet primary()}<Button type="submit" name="action" value="save" variant="primary"
-            >{m.savedFiltersSubmit()}</Button
+      <FormActions>
+        {#snippet primary()}<Button type="submit" variant="primary">{m.savedFiltersSubmit()}</Button
           >{/snippet}
         {#snippet secondary()}<Button href={back}>{m.commonCancel()}</Button>{/snippet}
       </FormActions>
