@@ -435,7 +435,8 @@ class PollComposer(Screen[None]):
             on_submit=self._weight_edited,
         )
         timing = ui.form_trigger(
-            tr(t"poll-start-button = Start time"),
+            # Once a time is set, the post button says "Schedule poll", so this one must not.
+            tr(t"poll-start-change = Change time") if self.draft.starts else tr(t"poll-start-button = Schedule"),
             ui.forms.FormSpec[Request[Any, Any]](
                 tr(t"poll-start-title = When should voting open?"),
                 (
