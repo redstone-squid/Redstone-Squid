@@ -11,6 +11,8 @@
  * URL and document after each swap.
  */
 
+import { holdEdits } from "./unsaved";
+
 export const PAGE_SWAP = "page-swap";
 export type PageSwapDetail = { url: URL; document: Document };
 
@@ -108,9 +110,10 @@ const inlineScripts = (page: Document) =>
 
 /**
  * Replace the requested regions, defaulting to the header and main content. The scroll
- * position stays, and focus moves from `from` to the same control, to its neighbour when it is
- * gone, or to the page's heading. Returns the element focused. Scripts that prepare the content
- * run again on `astro:after-swap`, which also unmounts the old islands.
+ * position and unsaved edits in other forms stay. Focus moves from `from` to the same control,
+ * to its neighbour when it is gone, or to the page's heading. Returns the element focused.
+ * Scripts that prepare the content run again on `astro:after-swap`, which also unmounts the old
+ * islands.
  */
 export function replacePage(
   next: Document,
@@ -118,6 +121,7 @@ export function replacePage(
   swaps: Region[] = [],
 ): HTMLElement | null {
   const index = from === null ? -1 : counterparts(from).indexOf(from as HTMLElement);
+  const restoreEdits = holdEdits();
   if (swaps.length > 0) {
     for (const { region, replacement } of swaps)
       region.replaceWith(document.adoptNode(replacement));
@@ -135,6 +139,7 @@ export function replacePage(
       document.body.append(script);
     }
   }
+  restoreEdits();
   document.title = next.title;
   shown = location.href;
   document.dispatchEvent(new Event("astro:after-swap"));

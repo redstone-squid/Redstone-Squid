@@ -9,6 +9,7 @@ import { announce } from "@/ui/feedback/announcer";
 import { showToast } from "@/ui/feedback/toast";
 import { isThisPage } from "@/ui/lib/navigation";
 import { replacePage } from "@/ui/lib/page-swap";
+import { markAnswered } from "@/ui/lib/unsaved";
 
 const isHtml = (response: Response) =>
   response.headers.get("Content-Type")?.startsWith("text/html") === true;
@@ -104,6 +105,7 @@ export async function submitInPlace(
     dispatchEvent(new Event("pageshow"));
     return;
   }
+  markAnswered(form);
   if ("landing" in reply) {
     if (!isThisPage(reply.landing)) {
       // Stay busy until the next page takes over.

@@ -2,6 +2,7 @@
 import type { Destination } from "@/ui/lib/hotkeys";
 import { OUTCOME_FIELDS } from "@/navigation/outcome";
 import { isPlainClick, isThisPage } from "@/ui/lib/navigation";
+import "@/ui/lib/unsaved";
 
 const { quickSearchProps, shortcuts } = document.body.dataset;
 const mac = "appleKeys" in document.documentElement.dataset;
