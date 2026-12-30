@@ -3,6 +3,7 @@
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import partial
 from typing import cast
+from zoneinfo import ZoneInfo
 
 from squid.core.actors import Actor, UserActor
 from squid.core.cache import TtlCache
@@ -26,6 +27,7 @@ from squid.core.settings.application.ports import GuildSettingsUnitOfWork
 from squid.core.settings.domain import Setting, SettingOptions
 from squid.core.settings.domain.guild import CHANNEL_FIELDS, GuildSettings
 from squid.core.settings.domain.runtime import RuntimeSettings
+from squid.core.times import parse_named_zone, parse_zone
 from squid.core.unit_of_work import UnitOfWorkFactory
 
 
@@ -71,6 +73,37 @@ class SettingsService:
         async with self._uow_factory() as uow:
             await uow.settings.save_discord_locale(discord_id, locale)
             await uow.commit()
+
+    async def time_zone(self) -> str | None:
+        """Return the IANA zone the person chose, or None if they haven't."""
+        account_id = self._actor.account_id if isinstance(self._actor, UserActor) else None
+        if account_id is None:
+            return None
+        async with self._uow_factory() as uow:
+            return await uow.settings.time_zone(account_id)
+
+    async def save_time_zone(self, zone: str | None) -> str | None:
+        """Save a zone written as `parse_named_zone` accepts and return its IANA name. None clears it."""
+        account_id = self._actor.require_account_id()
+        name = None if zone is None else parse_named_zone(zone)
+        async with self._uow_factory() as uow:
+            await uow.settings.save_time_zone(account_id, name)
+            await uow.commit()
+        return name
+
+    async def remember_time_zone(self, zone: str) -> None:
+        """Save a zone used elsewhere unless the person already has one.
+
+        Offsets are skipped, and so is UTC, which forms fill in by default.
+        """
+        account_id = self._actor.require_account_id()
+        used = parse_zone(zone)
+        if not isinstance(used, ZoneInfo) or used.key == "UTC":
+            return
+        async with self._uow_factory() as uow:
+            if await uow.settings.time_zone(account_id) is None:
+                await uow.settings.save_time_zone(account_id, used.key)
+                await uow.commit()
 
     async def effective_baseline(self, *, shared: bool = False) -> TitleBaseline | None:
         """Resolve the title baseline for display, ignoring retired restrictions."""

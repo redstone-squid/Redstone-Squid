@@ -17,6 +17,8 @@ from squid.core.accounts.domain import IdentityProvider
 from squid.core.catalogue.domain.baseline import BaselinePreferences
 from squid.core.i18n import localization_for, tr
 from squid.core.permissions.domain.catalogue import SETTINGS_SERVER_EDIT, SETTINGS_SERVER_VIEW, SETTINGS_VOTING_EDIT
+from squid.core.times import InvalidTimeError
+from squid_i18n import Text
 from squid_ui.ext.discord import ChoiceEvent, PressEvent, ResponseSpec, Screen, SessionSpec
 from squid_ui.ext.discord.target_types import ComponentsV2Target
 from squid_ui.routing import RouteRef
@@ -100,6 +102,7 @@ class PersonalSettings(Screen[None, Any, RedstoneSquid]):
 class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
     request: AppRequest
     locale: str | None = ui.state(None)
+    time_zone: str | None = ui.state(None)
     titles: BaselinePreferences | None = ui.state(None, opaque=True)
 
     @override
@@ -107,6 +110,7 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
         client = self.request.client
         settings = client.application_for(await client.actors.resolve(self.request)).settings
         self.locale = await settings.personal_locale()
+        self.time_zone = await settings.time_zone()
         self.titles = await settings.baseline_preferences()
 
     @override
@@ -116,6 +120,7 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
         default = self.titles.resolve(None)
         names = ", ".join(item.name for item in default.restrictions) if default else ""
         custom = bool(self.titles.selection)
+        zone = self.time_zone
         selected = "custom" if custom else "default" if self.titles.selection is None else "full"
         return (
             ui.heading(tr(t"personal-language = Language for private replies")),
@@ -125,6 +130,34 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
                 ui.choice("简体中文", key="zh-CN"),
                 selection=(self.locale or FOLLOW_DISCORD,),
                 on_change=self._language,
+            ),
+            ui.heading(tr(t"personal-time-zone = Time zone")),
+            ui.paragraph(
+                tr(t"personal-time-zone-current = Times you type are read as {zone} time.")
+                if zone
+                else tr(t"personal-time-zone-unset = Not set. Times you type are read as UTC.")
+            ),
+            ui.actions(
+                ui.form_trigger(
+                    tr(t"personal-time-zone-change = Change time zone"),
+                    ui.forms.FormSpec[AppRequest](
+                        tr(t"personal-time-zone-title = Time zone"),
+                        (
+                            ui.forms.TextField(
+                                key="zone",
+                                label=tr(t"personal-time-zone-city = City"),
+                                description=tr(
+                                    t"personal-time-zone-help = A large city in your time zone, such as Berlin. Clear to use UTC."
+                                ),
+                                required=False,
+                                maximum=64,
+                            ),
+                        ),
+                        prefill={"zone": zone or ""},
+                    ),
+                    on_submit=self._time_zone_changed,
+                ),
+                overflow="menu",
             ),
             ui.heading(tr(t"personal-titles = Catalogue titles")),
             ui.paragraph(
@@ -152,6 +185,16 @@ class DisplayPreferences(ui.Component[ComponentsV2Target, AppRequest]):
         await request.client.current_application().settings.save_personal_locale(locale)
         self.locale = locale
         request.root.localize(localization_for(locale or str(request.interaction.locale)))
+
+    async def _time_zone_changed(self, event: ui.SubmitEvent[AppRequest]) -> None:
+        request = event.context
+        await ensure_account(request)
+        reader = await request.client.actors.resolve(request, refresh=True)
+        zone = str(event.values.get("zone") or "").strip()
+        try:
+            self.time_zone = await request.client.application_for(reader).settings.save_time_zone(zone or None)
+        except InvalidTimeError as error:
+            await event.notice(Text(error.message))
 
     async def _titles(self, event: ChoiceEvent[RedstoneSquid]) -> None:
         if event.selected[0] == "custom":

@@ -38,10 +38,6 @@ class CommunityVotes(ActorBound, VoteService):
         self.poll_attachments = AsyncCallRecorder()
 
     @override
-    async def poll_timezone(self) -> str:
-        return "UTC"
-
-    @override
     async def create_generic_poll(
         self,
         *,
@@ -57,7 +53,6 @@ class CommunityVotes(ActorBound, VoteService):
         winner_count: int = 1,
         description: str = "",
         starts: Instant | None = None,
-        timezone: str | None = None,
         replace_schedule: int | None = None,
         now: Instant | None = None,
     ) -> int:

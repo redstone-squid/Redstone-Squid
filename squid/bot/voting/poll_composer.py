@@ -23,6 +23,7 @@ from squid.bot.voting.poll_display import (
     poll_weights,
     voting_instructions,
 )
+from squid.core.times import InvalidTimeError, parse_time, parse_zone
 from squid.core.voting.domain import (
     MAX_POLL_DURATION_SECONDS,
     MIN_POLL_DURATION_SECONDS,
@@ -40,7 +41,7 @@ from squid.core.voting.domain import (
     VoteVisibility,
 )
 from squid.core.voting.errors import InvalidVoteConfigurationError
-from squid.core.voting.schedules import ScheduledPoll, local_start
+from squid.core.voting.schedules import ScheduledPoll
 from squid_i18n import Text, md_tr, mention
 from squid_ui.ext.discord import PressEvent, RenewEphemeral, Request, ResponseSpec, ScopeKind, Screen, SessionSpec
 from squid_ui.ext.discord.form_fields import EntityField
@@ -196,8 +197,7 @@ class PollDraft:
         now = Instant.now()
         starts = self.starts
         if self.start_text and starts is None:
-            delay = parse_poll_duration(self.start_text[3:]) if self.start_text.lower().startswith("in ") else None
-            starts = local_start(self.start_text, self.timezone, now, delay)
+            starts = parse_time(self.start_text, parse_zone(self.timezone), now)
         if starts is not None and starts <= now:
             raise InvalidVoteConfigurationError(tr(t"poll-start-past = Choose a start time in the future."))
         return replace(self, starts=starts)
@@ -352,7 +352,7 @@ class PollComposer(Screen[None]):
                 palette=palette,
                 emoji_is_usable=self.emoji_is_usable,
             )
-        except InvalidVoteConfigurationError as error:
+        except (InvalidTimeError, InvalidVoteConfigurationError) as error:
             self.problem = Text(error.message)
             return
         fit = CardFit.of(self._drafted(draft, menu, self.duration_seconds))
@@ -443,7 +443,7 @@ class PollComposer(Screen[None]):
                         key="starts",
                         label=tr(t"poll-start-label = Start time"),
                         description=tr(
-                            t"poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00. Clear to post now."
+                            t"poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00 GMT+1. Clear to post now."
                         ),
                         required=False,
                         maximum=64,
@@ -452,7 +452,7 @@ class PollComposer(Screen[None]):
                         key="timezone",
                         label=tr(t"poll-zone-label = Time zone"),
                         description=tr(
-                            t"poll-zone-hint = For local times, e.g. Europe/Berlin. Saved when you schedule."
+                            t"poll-zone-hint = A city such as Berlin, or an offset such as GMT+1. Your first city is saved in /settings."
                         ),
                         maximum=64,
                     ),

@@ -55,7 +55,6 @@ ERASED_REFERENCES = (
     AccountReference("permission_role_assignments", "subject_account_id"),
     AccountReference("submission_draft_editors", "account_id"),
     AccountReference("poll_schedules", "account_id"),
-    AccountReference("poll_time_zones", "account_id"),
 )
 """Rows that exist only for the account and are deleted outright."""
 
@@ -132,6 +131,7 @@ async def delete_account(session: AsyncSession, account_id: int, credits: Credit
     account.privacy_notice_version = None
     account.privacy_notice_acknowledged_at = None
     account.title_baseline = None
+    account.time_zone = None
     account.discord_build_indexing_enabled = False
     account.revision += 1
     await session.flush()

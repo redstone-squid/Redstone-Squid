@@ -52,7 +52,6 @@ class DiscordPollPublisher:
         winner_count: int = 1,
         description: str = "",
         starts: Instant | None = None,
-        timezone: str | None = None,
         replace_schedule: int | None = None,
     ) -> int:
         """Commit the poll and its requested channel, then wake the card publisher."""
@@ -77,7 +76,6 @@ class DiscordPollPublisher:
             winner_count=winner_count,
             description=description,
             starts=starts,
-            timezone=timezone,
             replace_schedule=replace_schedule,
         )
         if starts is None:

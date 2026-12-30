@@ -483,14 +483,6 @@ class GuildVoteRoleWeight(Base, kw_only=True):
     multiplier: Mapped[float] = mapped_column(Float, nullable=False)
 
 
-class PollTimeZone(Base, kw_only=True):
-    """The author's preferred time zone for poll scheduling."""
-
-    __tablename__ = "poll_time_zones"
-    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
-    zone: Mapped[str] = mapped_column(Text)
-
-
 class PollSchedule(Base, kw_only=True):
     """Private poll drafts awaiting publication."""
 

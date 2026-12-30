@@ -113,6 +113,7 @@ async def merge_accounts(session: AsyncSession, context: AccountMergeContext) ->
         raise AccountNotFoundError(context.absorbed)
 
     survivor.revision += 1
+    survivor.time_zone = survivor.time_zone or absorbed.time_zone
 
     # Lock the complete affected aggregate set before different merge phases touch it.
     await session.execute(

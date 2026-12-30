@@ -5,7 +5,7 @@ from functools import partial
 
 import anyio
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from whenever import Instant
 
@@ -26,7 +26,7 @@ from squid.core.notifications.models import (
     NotificationDeliveryRecord,
 )
 from squid.core.submissions.models.entities import SubmissionDraft
-from squid.core.voting.models import PollSchedule, PollTimeZone
+from squid.core.voting.models import PollSchedule
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER
@@ -231,9 +231,8 @@ async def test_merge_moves_scheduled_polls_and_keeps_one_time_zone(
     assert absorbed.id is not None
     starts = Instant.now().add(hours=1)
     async with migrated_session_factory.begin() as session:
-        session.add(PollTimeZone(account_id=absorbed.id, zone="Europe/Berlin"))
-        if own_zone is not None:
-            session.add(PollTimeZone(account_id=survivor.id, zone=own_zone))
+        await session.execute(update(Account).where(Account.id == absorbed.id).values(time_zone="Europe/Berlin"))
+        await session.execute(update(Account).where(Account.id == survivor.id).values(time_zone=own_zone))
         session.add(
             PollSchedule(
                 account_id=absorbed.id,
@@ -253,6 +252,5 @@ async def test_merge_moves_scheduled_polls_and_keeps_one_time_zone(
     )
 
     async with migrated_session_factory() as session:
-        zones = (await session.execute(select(PollTimeZone.account_id, PollTimeZone.zone))).all()
-        assert [tuple(row) for row in zones] == [(survivor.id, kept)]
+        assert await session.scalar(select(Account.time_zone).where(Account.id == survivor.id)) == kept
         assert (await session.scalars(select(PollSchedule.account_id))).all() == [survivor.id]

@@ -64,9 +64,7 @@ class VoteRepository(Protocol):
     store the supplied changes; the surrounding VoteUnitOfWork commits them.
     """
 
-    async def poll_timezone(self, account_id: int) -> str: ...
-
-    async def schedule_poll(self, draft: ScheduledPoll, zone: str | None) -> int: ...
+    async def schedule_poll(self, draft: ScheduledPoll) -> int: ...
 
     async def scheduled_polls(
         self, *, guild_id: int | None = None, schedule_id: int | None = None, due: Instant | None = None

@@ -26,6 +26,12 @@ class FakeSettingsRepository:
     async def save_discord_locale(self, discord_id: int, locale: str | None) -> None:
         raise NotImplementedError
 
+    async def time_zone(self, account_id: int) -> str | None:
+        return None
+
+    async def save_time_zone(self, account_id: int, zone: str | None) -> None:
+        raise NotImplementedError
+
     async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         return None
 

@@ -114,6 +114,8 @@ class Account(CreatedAtMixin, Revisioned, Base, kw_only=True):
         UUID(as_uuid=True), nullable=False, server_default=text("gen_random_uuid()"), default_factory=uuid.uuid4
     )
     title_baseline: Mapped[tuple[int, ...] | None] = mapped_column(ARRAY(BigInteger, as_tuple=True), default=None)
+    time_zone: Mapped[str | None] = mapped_column(Text, default=None)
+    """IANA name of the zone the person's typed times are read in."""
     discord_build_indexing_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     privacy_notice_version: Mapped[str | None] = mapped_column(Text, default=None)
     privacy_notice_acknowledged_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)

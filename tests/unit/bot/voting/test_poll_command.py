@@ -28,9 +28,9 @@ def poll_context() -> tuple[Any, Any]:
         application=SimpleNamespace(
             accounts=SimpleNamespace(get_or_create_identity=AsyncMock(return_value=account)),
             votes=SimpleNamespace(
-                poll_timezone=AsyncMock(return_value="UTC"),
                 list_role_weights=AsyncMock(return_value=[RoleWeight(10, VoteKind.GENERIC, 5, 3.0)]),
             ),
+            settings=SimpleNamespace(time_zone=AsyncMock(return_value=None)),
             permissions=SimpleNamespace(
                 check=AsyncMock(
                     return_value=SimpleNamespace(

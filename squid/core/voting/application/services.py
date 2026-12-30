@@ -244,10 +244,6 @@ class VoteService:
             await uow.commit()
             return result
 
-    async def poll_timezone(self) -> str:
-        async with self._uow_factory() as uow:
-            return await uow.votes.poll_timezone(self._actor.require_account_id())
-
     async def scheduled_polls(self, *, cancel: int | None = None) -> Sequence[ScheduledPoll]:
         """Authors and staff with close permission may inspect or cancel drafts."""
         actor = self._actor.require_user()
@@ -300,7 +296,6 @@ class VoteService:
         winner_count: int = 1,
         description: str = "",
         starts: Instant | None = None,
-        timezone: str | None = None,
         replace_schedule: int | None = None,
         now: Instant | None = None,
     ) -> int:
@@ -380,7 +375,7 @@ class VoteService:
                     starts,
                     settings,
                 )
-                result = await uow.votes.schedule_poll(draft, timezone)
+                result = await uow.votes.schedule_poll(draft)
                 await uow.commit()
                 return result
             result = await uow.votes.create_generic_session(

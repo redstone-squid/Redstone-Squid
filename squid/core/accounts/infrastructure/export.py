@@ -101,11 +101,12 @@ SECTIONS = (
             "created_at": "timestamp",
             "discord_build_indexing_enabled": "boolean",
             "title_baseline": "integer[]?",
+            "time_zone": "string?",
             "privacy_notice_version": "string?",
             "privacy_notice_acknowledged_at": "timestamp?",
         },
-        "SELECT public_account_id, created_at, discord_build_indexing_enabled, title_baseline, privacy_notice_version, "
-        "privacy_notice_acknowledged_at FROM accounts WHERE id = :account",
+        "SELECT public_account_id, created_at, discord_build_indexing_enabled, title_baseline, time_zone, "
+        "privacy_notice_version, privacy_notice_acknowledged_at FROM accounts WHERE id = :account",
     ),
     Section(
         "profile",
@@ -441,11 +442,6 @@ SECTIONS = (
         },
         "SELECT id, discord_id, guild_id, channel_id, starts, next_attempt, failures, settings "
         "FROM poll_schedules WHERE account_id = :account ORDER BY id",
-    ),
-    Section(
-        "poll_time_zone",
-        {"zone": "string"},
-        "SELECT zone FROM poll_time_zones WHERE account_id = :account",
     ),
     Section(
         "shared_draft_access",

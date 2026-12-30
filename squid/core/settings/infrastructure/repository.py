@@ -110,6 +110,12 @@ class PostgresSettingsRepository:
                 .on_conflict_do_update(index_elements=[DiscordLocalePreference.discord_id], set_={"locale": locale})
             )
 
+    async def time_zone(self, account_id: int) -> str | None:
+        return await self._active_session().scalar(select(Account.time_zone).where(Account.id == account_id))
+
+    async def save_time_zone(self, account_id: int, zone: str | None) -> None:
+        await self._active_session().execute(update(Account).where(Account.id == account_id).values(time_zone=zone))
+
     async def title_preference(self, account: int | None, discord: int | None) -> tuple[int, ...] | None:
         if account is not None:
             return await self._active_session().scalar(select(Account.title_baseline).where(Account.id == account))

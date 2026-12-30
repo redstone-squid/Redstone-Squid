@@ -113,7 +113,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "timezone": Option(
                 name=tr(t"poll-command-zone-name = timezone"),
                 description=tr(
-                    t"poll-command-zone = Time zone, e.g. Europe/Berlin. Defaults to your saved zone or UTC."
+                    t"poll-command-zone = A city such as Berlin, or GMT+1. Defaults to the zone in /settings, or UTC."
                 ),
             ),
             "edit": Option(
@@ -226,7 +226,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 channel=channel,
                 question=draft.question,
                 starts=draft.starts,
-                timezone=draft.timezone,
                 replace_schedule=edit,
                 description=draft.description,
                 visibility=draft.visibility,
@@ -237,6 +236,8 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 multiple_choice=draft.multiple_choice,
                 winner_count=draft.winner_count,
             )
+            if draft.starts is not None:
+                await self.bot.application_for(subject).settings.remember_time_zone(draft.timezone)
 
         composer = PollComposer(
             self.publisher.palette,
@@ -247,8 +248,9 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             channel_id=channel.id,
             allow_network=VOTE_NETWORK_CREATE.name in allowed,
         )
-        votes = self.bot.application_for(creator).votes
-        zone = timezone if timezone and edit is None else await votes.poll_timezone()
+        application = self.bot.application_for(creator)
+        votes = application.votes
+        zone = (timezone if edit is None else None) or await application.settings.time_zone() or "UTC"
         if edit is not None:
             rows = await votes.scheduled_polls()
             row = next(

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from squid.core.persistence.account_merge import AccountMergeContext, AccountReference, move_account_references
-from squid.core.voting.models import PollTimeZone, Vote
+from squid.core.voting.models import Vote
 
 VOTING_REFERENCES = (
     AccountReference("vote_sessions", "author_account_id"),
@@ -38,14 +38,8 @@ async def merge_voting(session: AsyncSession, context: AccountMergeContext) -> N
     """Move authorship, scheduled polls and ballots to the surviving account in the caller's transaction.
 
     When both accounts voted in one session, retain the survivor's ballot unchanged.
-    Both accounts' ballot histories move to the survivor. The survivor's poll time zone wins if both saved one.
+    Both accounts' ballot histories move to the survivor.
     """
     await move_account_references(session, VOTING_REFERENCES, context)
     await session.execute(_collapse_votes_statement(context))
-    survivor_zone = select(PollTimeZone.account_id).where(PollTimeZone.account_id == context.survivor)
-    await session.execute(
-        delete(PollTimeZone).where(PollTimeZone.account_id == context.absorbed, survivor_zone.exists())
-    )
-    await move_account_references(
-        session, (AccountReference("votes", "account_id"), AccountReference("poll_time_zones", "account_id")), context
-    )
+    await move_account_references(session, (AccountReference("votes", "account_id"),), context)

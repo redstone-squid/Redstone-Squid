@@ -4288,6 +4288,20 @@ personal-language = Language for private replies
 
 personal-settings = Personal settings
 
+personal-time-zone = Time zone
+
+personal-time-zone-change = Change time zone
+
+personal-time-zone-city = City
+
+personal-time-zone-current = Times you type are read as { $zone } time.
+
+personal-time-zone-help = A large city in your time zone, such as Berlin. Clear to use UTC.
+
+personal-time-zone-title = Time zone
+
+personal-time-zone-unset = Not set. Times you type are read as UTC.
+
 personal-title-custom = Custom selection
 
 personal-title-default = Use catalogue default
@@ -4378,7 +4392,7 @@ poll-command-winners = Number of winners. More than one allows multiple selectio
 
 poll-command-winners-name = winners
 
-poll-command-zone = Time zone, e.g. Europe/Berlin. Defaults to your saved zone or UTC.
+poll-command-zone = A city such as Berlin, or GMT+1. Defaults to the zone in /settings, or UTC.
 
 poll-command-zone-name = timezone
 
@@ -4431,8 +4445,6 @@ poll-form-required-emoji = Enter 2 to 10 choices. Start each line with an emoji.
 poll-form-results = Results
 
 poll-form-title = New poll
-
-poll-invalid-start = Enter a unique local time like 2027-01-05 18:00 and a time zone like Europe/Berlin.
 
 poll-length-shortened = The description will be truncated. Shorten the poll to show it in full.
 
@@ -4550,7 +4562,7 @@ poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days
 
 poll-start-button = Schedule
 
-poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00. Clear to post now.
+poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00 GMT+1. Clear to post now.
 
 poll-start-label = Start time
 
@@ -4594,7 +4606,7 @@ poll-winner-total =
        *[other] { $count } winners
     }
 
-poll-zone-hint = For local times, e.g. Europe/Berlin. Saved when you schedule.
+poll-zone-hint = A city such as Berlin, or an offset such as GMT+1. Your first city is saved in /settings.
 
 poll-zone-label = Time zone
 
@@ -6170,6 +6182,16 @@ tile-door-size = Door size
 tile-opening = Opens in
 
 tile-volume = { $blocks } blocks
+
+time-clocks-change = The clocks change at that time. Pick another, or add an offset such as GMT+1.
+
+time-invalid = Enter a time such as “in 2h”, “tomorrow 18:00” or “2027-01-05 18:00 GMT+1”.
+
+time-zone-abbreviation = “{ $text }” isn't exact. Use a city such as { $city } or an offset such as GMT+1.
+
+time-zone-offset-saved = Use a city such as Berlin. Offsets are wrong for part of the year.
+
+time-zone-unknown = Unknown time zone “{ $text }”. Use a city such as Berlin or an offset such as GMT+1.
 
 ui-chrome-approve = Approve
 
