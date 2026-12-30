@@ -8,10 +8,12 @@ from whenever import Instant
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     BallotChange,
     EmojiPreset,
     GuildMember,
     PollScope,
+    ResultAnnouncement,
     ReviewFilters,
     ReviewSort,
     RoleWeight,
@@ -100,6 +102,7 @@ class VoteRepository(Protocol):
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
     ) -> int: ...
 

@@ -154,7 +154,7 @@ class PollManageScreen(Screen[None]):
             tr(t"poll-close-question = Close this poll early?"),
             confirm=tr(t"bot-voting-controls-close-poll = Close poll"),
             note=tr(
-                t"poll-close-consequence = Voting stops immediately. Results will be announced once the votes are counted. You can't undo this."
+                t"poll-close-consequence = Voting stops immediately. Results appear once the votes are counted. You can't undo this."
             ),
             on_confirm=self._close,
         )

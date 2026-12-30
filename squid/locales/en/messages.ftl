@@ -4316,6 +4316,26 @@ personal-titles = Catalogue titles
 
 poll-account-switched = Your linked account changed. Run { $command } again.
 
+poll-announce-button = Result announcement
+
+poll-announce-channel = Post the result in
+
+poll-announce-channel-help = Leave empty to not post it. The poll itself always shows it.
+
+poll-announce-dm = Send me the result by DM
+
+poll-announce-note-both = The result will be posted in { $channel } and sent to you by DM.
+
+poll-announce-note-channel = The result will be posted in { $channel }.
+
+poll-announce-note-dm = Only you will be sent the result, by DM.
+
+poll-announce-note-none = The result won't be announced.
+
+poll-announce-title = When the poll closes
+
+poll-announce-unavailable = You can't post in the channel chosen for the result. Choose another.
+
 poll-cancel-consequence = Voting stops and no results will be published. You can't undo this.
 
 poll-cancel-question = Cancel this poll?
@@ -4340,7 +4360,7 @@ poll-choices-empty = Empty choice. Check for an extra comma.
 
 poll-choices-quote = Unmatched quotation mark. Remove it or enter one choice per line.
 
-poll-close-consequence = Voting stops immediately. Results will be announced once the votes are counted. You can't undo this.
+poll-close-consequence = Voting stops immediately. Results appear once the votes are counted. You can't undo this.
 
 poll-close-question = Close this poll early?
 

@@ -32,6 +32,7 @@ from squid.core.settings.models import ServerSetting
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     DEFAULT_VOTE_MENU,
     BallotChange,
     BuildEditVoteTarget,
@@ -39,6 +40,7 @@ from squid.core.voting.domain import (
     EmojiPreset,
     GenericPoll,
     PollScope,
+    ResultAnnouncement,
     ReviewFilters,
     ReviewSort,
     RoleWeight,
@@ -309,6 +311,7 @@ class PostgresVoteRepository:
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
     ) -> int:
         menu = menu.validated(VoteKind.GENERIC)
@@ -327,6 +330,9 @@ class PostgresVoteRepository:
                 scope=scope,
                 multiple_choice=multiple_choice,
                 winner_count=winner_count,
+                announce_in_channels=announcement.in_channels,
+                announcement_channel_id=announcement.channel_id,
+                announce_to_author=announcement.dm_author,
                 deadline=deadline,
             )
         )
@@ -1212,6 +1218,9 @@ class PostgresVoteRepository:
                     generic.edited_at,
                     generic.description,
                     generic.winner_count,
+                    ResultAnnouncement(
+                        generic.announce_in_channels, generic.announcement_channel_id, generic.announce_to_author
+                    ),
                 )
         return targets, polls
 

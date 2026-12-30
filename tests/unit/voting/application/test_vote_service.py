@@ -11,12 +11,14 @@ from squid.core.pagination import Page, PageSelector, offset_page
 from squid.core.permissions.models import PermissionGrant
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     DEFAULT_VOTE_MENU,
     BallotChange,
     BuildEditVoteTarget,
     EmojiPreset,
     GuildMember,
     PollScope,
+    ResultAnnouncement,
     ReviewFilters,
     ReviewSort,
     RoleWeight,
@@ -134,6 +136,7 @@ class FakeVoteRepository:
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
     ) -> int:
         self.generic_create_calls.append((author_account_id, question, visibility, deadline, guild_id))

@@ -14,7 +14,7 @@ from squid.bot.voting.emoji import emoji_is_usable
 from squid.bot.voting.poll_composer import PollComposer, PollDraft, parse_option_lines, parse_poll_choices
 from squid.core.actors import UserActor
 from squid.core.permissions.domain.catalogue import VOTE_NETWORK_CREATE, VOTE_POLL_CREATE
-from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteVisibility
+from squid.core.voting.domain import PollScope, ResultAnnouncement, RoleWeight, VoteKind, VoteVisibility
 from squid_ui.ext.discord import CommandResult, Completed
 from tests.support.discord import FakeClient
 
@@ -135,6 +135,9 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
         weights = await staged.press("Vote weights", expect="form")
         await weights.submit({"role": discord.Object(6, type=discord.Role), "multiplier": "2"})
         assert staged.has_text("<@&5> 3x, <@&6> 2x")
+        result = await staged.press("Result announcement", expect="form")
+        await result.submit({"channel": discord.Object(21, type=discord.TextChannel), "dm_author": True})
+        assert staged.has_text("posted in <#21> and sent to you by DM")
         await staged.press("Post poll")
         assert isinstance(screen.outcome, Completed)
     published = cog.publisher.create_and_publish.call_args.kwargs
@@ -143,6 +146,7 @@ async def test_fixing_the_choices_in_the_form_lets_the_poll_be_posted(poll_conte
     # The server's weights are the starting point, and editing the text keeps them.
     assert {weight.role_id: weight.multiplier for weight in published["role_weights"]} == {5: 3.0, 6: 2.0}
     assert published["visibility"] is VoteVisibility.VISIBLE_LIVE
+    assert published["announcement"] == ResultAnnouncement(channel_id=21, dm_author=True)
 
 
 async def test_network_permission_is_rechecked_at_publish(poll_context: tuple[Any, Any]) -> None:

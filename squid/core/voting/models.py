@@ -293,6 +293,12 @@ class GenericVoteSession(Base, kw_only=True):
     """Whether a voter may select more than one option."""
     winner_count: Mapped[int] = mapped_column(default=1, server_default=text("1"))
     """How many options win, more if the last place is tied. Only a multiple-choice poll has several."""
+    announce_in_channels: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    """Whether closing the poll posts its result beside the poll's cards."""
+    announcement_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    """A channel in the publication guild for the result, instead of the one the poll was posted in."""
+    announce_to_author: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    """Whether closing the poll sends its result to the author by direct message."""
     edited_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
     """When the question or description last changed after posting. Earlier wordings are in `review_history`."""
     publication_channel_id: Mapped[int | None] = mapped_column(BigInteger, default=None)

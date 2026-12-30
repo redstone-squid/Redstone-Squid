@@ -1,6 +1,7 @@
 """Public voting domain API."""
 
 from squid.core.voting.domain.models import (
+    DEFAULT_ANNOUNCEMENT,
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
     MAX_POLL_DURATION_SECONDS,
@@ -13,6 +14,7 @@ from squid.core.voting.domain.models import (
     GenericPoll,
     GuildMember,
     PollScope,
+    ResultAnnouncement,
     ReviewFilters,
     ReviewKind,
     ReviewSort,
@@ -38,6 +40,7 @@ from squid.core.voting.domain.models import (
 )
 
 __all__ = [
+    "DEFAULT_ANNOUNCEMENT",
     "DEFAULT_GENERIC_EMOJIS",
     "DEFAULT_VOTE_MENU",
     "MAX_POLL_DURATION_SECONDS",
@@ -50,6 +53,7 @@ __all__ = [
     "GenericPoll",
     "GuildMember",
     "PollScope",
+    "ResultAnnouncement",
     "ReviewFilters",
     "ReviewKind",
     "ReviewSort",

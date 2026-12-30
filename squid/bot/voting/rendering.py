@@ -279,8 +279,8 @@ def render_generic_poll(
     return render_payload([card, ui.context(controls)])
 
 
-def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.messages.payload.MessagePayload:
-    """Announce who won a closed poll, linking to the card that holds the full tally."""
+def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage | None) -> sd.messages.payload.MessagePayload:
+    """Announce who won a closed poll, linking to the card with the full tally if it still exists."""
     poll = snapshot.poll
     assert poll is not None
     return render_payload(
@@ -288,7 +288,7 @@ def render_poll_result(snapshot: VoteSessionSnapshot, card: VoteMessage) -> sd.m
             ui.section(
                 ui.paragraph(_poll_outcome(snapshot)),
                 ui.note(poll_turnout(snapshot)),
-                ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url)),
+                card is not None and ui.action_row(ui.link(tr(t"vote-result-open = Full results"), card.jump_url)),
                 title=ui.heading(ui.plain(poll.question)),
             )
         ]

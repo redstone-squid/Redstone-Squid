@@ -14,7 +14,15 @@ from squid.bot.voting.emoji import emoji_is_usable
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext, Actor
 from squid.core.errors import AuthorizationError
-from squid.core.voting.domain import PollScope, RoleWeight, VoteKind, VoteMenu, VoteVisibility
+from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
+    PollScope,
+    ResultAnnouncement,
+    RoleWeight,
+    VoteKind,
+    VoteMenu,
+    VoteVisibility,
+)
 from squid.core.voting.errors import InvalidVoteConfigurationError
 from squid.core.voting.schedules import ScheduledPoll
 from squid_i18n import Text, tr
@@ -24,6 +32,10 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+_ANNOUNCEMENT_CHANNEL_UNAVAILABLE = tr(
+    t"poll-announce-unavailable = You can't post in the channel chosen for the result. Choose another."
+)
 
 
 class DiscordPollPublisher:
@@ -50,6 +62,7 @@ class DiscordPollPublisher:
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
         starts: Instant | None = None,
         replace_schedule: int | None = None,
@@ -62,6 +75,11 @@ class DiscordPollPublisher:
             # One server's roles mean nothing in the others.
             role_weights = ()
         self._require_access(channel, by_reaction=visibility is VoteVisibility.VISIBLE_LIVE)
+        if announcement.channel_id is not None:
+            author_id = actor.require_user().discord_user_id
+            if author_id is None:
+                raise AuthorizationError
+            await self._require_announcement_channel(channel.guild, author_id, announcement.channel_id)
         application = self._bot.application_for(actor)
         session_id = await application.votes.create_generic_poll(
             question=question,
@@ -74,6 +92,7 @@ class DiscordPollPublisher:
             role_weights=role_weights,
             multiple_choice=multiple_choice,
             winner_count=winner_count,
+            announcement=announcement,
             description=description,
             starts=starts,
             replace_schedule=replace_schedule,
@@ -126,6 +145,8 @@ class DiscordPollPublisher:
         if any(not emoji_is_usable(self._bot, alias.emoji) for alias in settings.menu.aliases):
             raise InvalidVoteConfigurationError
         self._require_access(channel, by_reaction=settings.visibility is VoteVisibility.VISIBLE_LIVE)
+        if settings.announcement.channel_id is not None:
+            await self._require_announcement_channel(channel.guild, member.id, settings.announcement.channel_id)
         # Re-evaluate the author's grants in the transaction consuming the draft.
         votes = self._bot.open(ActingContext(context.operator, actor)).votes
         return await votes.create_generic_poll(
@@ -140,8 +161,28 @@ class DiscordPollPublisher:
             role_weights=settings.role_weights,
             multiple_choice=settings.multiple_choice,
             winner_count=settings.winner_count,
+            announcement=settings.announcement,
             replace_schedule=draft.id,
         )
+
+    async def _require_announcement_channel(self, guild: discord.Guild, author_id: int, channel_id: int) -> None:
+        """Refuse a result channel the author could not post in themselves, or where the bot cannot."""
+        try:
+            channel = guild.get_channel_or_thread(channel_id) or await guild.fetch_channel(channel_id)
+            member = guild.get_member(author_id) or await guild.fetch_member(author_id)
+            if isinstance(channel, discord.Thread) and channel.is_private():
+                await channel.fetch_member(author_id)
+        except (discord.NotFound, discord.Forbidden) as error:
+            raise InvalidVoteConfigurationError(_ANNOUNCEMENT_CHANNEL_UNAVAILABLE) from error
+        if not isinstance(channel, GuildMessageable):
+            raise InvalidVoteConfigurationError(_ANNOUNCEMENT_CHANNEL_UNAVAILABLE)
+        permissions = channel.permissions_for(member)
+        may_send = (
+            permissions.send_messages_in_threads if isinstance(channel, discord.Thread) else permissions.send_messages
+        )
+        if not (permissions.view_channel and may_send):
+            raise InvalidVoteConfigurationError(_ANNOUNCEMENT_CHANNEL_UNAVAILABLE)
+        self._require_access(channel, by_reaction=False)
 
     @staticmethod
     def _require_access(channel: GuildMessageable, *, by_reaction: bool) -> None:

@@ -11,9 +11,11 @@ from squid.core.messages.domain import MessageSnapshot
 from squid.core.starboard.application import StarboardService
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     DEFAULT_VOTE_MENU,
     EmojiPreset,
     PollScope,
+    ResultAnnouncement,
     RoleWeight,
     VoteKind,
     VoteMenu,
@@ -51,6 +53,7 @@ class CommunityVotes(ActorBound, VoteService):
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
         starts: Instant | None = None,
         replace_schedule: int | None = None,

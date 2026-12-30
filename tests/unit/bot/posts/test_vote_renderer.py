@@ -15,6 +15,7 @@ from squid.core.settings.domain import Setting
 from squid.core.voting.application import VoteService
 from squid.core.voting.domain import (
     PollScope,
+    ResultAnnouncement,
     VoteMessage,
     Voter,
     VoteSelection,
@@ -181,3 +182,12 @@ async def test_a_closed_poll_announces_its_result_beside_each_card() -> None:
     assert f"/{OTHER_GUILD_ID}/201/101" in rendered[201]
     assert await announced(replace(poll, status=VoteStatus.OPEN)) == {}
     assert await announced(replace(poll, selections=())) == {}
+
+    assert poll.poll is not None
+    settings = replace(poll.poll, publication_channel_id=200, publication_guild_id=OWNER_GUILD_ID)
+    moved = await announced(replace(poll, poll=replace(settings, announcement=ResultAnnouncement(channel_id=202))))
+    assert set(moved) == {201, 202}
+    assert f"/{OWNER_GUILD_ID}/200/100" in moved[202]
+    assert (
+        await announced(replace(poll, poll=replace(settings, announcement=ResultAnnouncement(in_channels=False)))) == {}
+    )

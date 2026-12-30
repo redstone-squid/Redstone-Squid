@@ -17,6 +17,9 @@ CREATE TABLE public.generic_vote_sessions (
     edited_at timestamp with time zone,
     description text DEFAULT ''::text NOT NULL,
     winner_count integer DEFAULT 1 NOT NULL,
+    announce_in_channels boolean DEFAULT true NOT NULL,
+    announcement_channel_id bigint,
+    announce_to_author boolean DEFAULT false NOT NULL,
     CONSTRAINT generic_vote_sessions_network_guild_check CHECK (((scope = 'guild'::text) OR (guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_publication_destination_check CHECK (((publication_channel_id IS NULL) = (publication_guild_id IS NULL))),
     CONSTRAINT generic_vote_sessions_scope_check CHECK ((scope = ANY (ARRAY['guild'::text, 'network'::text]))),
@@ -37,6 +40,12 @@ COMMENT ON COLUMN public.generic_vote_sessions.edited_at IS 'When the question o
 COMMENT ON COLUMN public.generic_vote_sessions.description IS 'Markdown shown under the question. Empty when the author wrote none.';
 
 COMMENT ON COLUMN public.generic_vote_sessions.winner_count IS 'How many options win, more if the last place is tied. Only a multiple-choice poll has several.';
+
+COMMENT ON COLUMN public.generic_vote_sessions.announce_in_channels IS 'Whether closing the poll posts its result beside the poll''s cards.';
+
+COMMENT ON COLUMN public.generic_vote_sessions.announcement_channel_id IS 'A channel in the publication guild for the result, instead of the one the poll was posted in.';
+
+COMMENT ON COLUMN public.generic_vote_sessions.announce_to_author IS 'Whether closing the poll sends its result to the author by direct message.';
 
 ALTER TABLE ONLY public.generic_vote_sessions
     ADD CONSTRAINT generic_vote_sessions_pkey PRIMARY KEY (vote_session_id);

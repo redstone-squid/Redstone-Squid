@@ -25,10 +25,12 @@ from squid.bot.voting.poll_display import (
 )
 from squid.core.times import InvalidTimeError, parse_time, parse_zone
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     MAX_POLL_DURATION_SECONDS,
     MIN_POLL_DURATION_SECONDS,
     GenericPoll,
     PollScope,
+    ResultAnnouncement,
     RoleWeight,
     VoteAlias,
     VoteChoice,
@@ -187,6 +189,7 @@ class PollDraft:
     winner_count: int = 1
     role_weights: tuple[RoleWeight, ...] = ()
     """Starts as the server's defaults. A network poll ignores it."""
+    announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT
 
     def __post_init__(self) -> None:
         for name in ("question", "description"):
@@ -215,6 +218,7 @@ class PollDraft:
             multiple_choice=settings.multiple_choice,
             winner_count=settings.winner_count,
             role_weights=settings.role_weights,
+            announcement=settings.announcement,
             starts=row.starts,
             timezone=timezone,
             start_text=row.starts.to_stdlib().astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M"),
@@ -277,6 +281,27 @@ class _RoleWeightForm(ui.forms.Form[Request[Any, Any]]):
         placeholder="1.5",
         required=False,
     )
+
+
+class _AnnouncementForm(ui.forms.Form[Request[Any, Any]]):
+    title = tr(t"poll-announce-title = When the poll closes")
+
+    channel = EntityField(
+        label=tr(t"poll-announce-channel = Post the result in"),
+        description=tr(t"poll-announce-channel-help = Leave empty to not post it. The poll itself always shows it."),
+        entity_type=ui.entity.EntityType.CONVERSATION,
+        channel_types=(
+            discord.ChannelType.text,
+            discord.ChannelType.news,
+            discord.ChannelType.voice,
+            discord.ChannelType.stage_voice,
+            discord.ChannelType.public_thread,
+            discord.ChannelType.private_thread,
+            discord.ChannelType.news_thread,
+        ),
+        required=False,
+    )
+    dm_author = ui.forms.BoolField(label=tr(t"poll-announce-dm = Send me the result by DM"), required=False)
 
 
 def winner_total(count: int) -> Text:
@@ -461,6 +486,16 @@ class PollComposer(Screen[None]):
             ),
             on_submit=self._start_changed,
         )
+        announcement = ui.form_trigger(
+            tr(t"poll-announce-button = Result announcement"),
+            _AnnouncementForm(
+                channel=(self.draft.announcement.channel_id or self.channel_id)
+                if self.draft.announcement.in_channels
+                else None,
+                dm_author=self.draft.announcement.dm_author,
+            ).spec(),
+            on_submit=self._announcement_edited,
+        )
         post = ui.action(
             tr(t"poll-compose-post = Post poll"),
             self._post,
@@ -490,8 +525,8 @@ class PollComposer(Screen[None]):
                 *((post, edit) if self.ready else (edit, post)),
                 timing,
                 started and multiple,
-                started and self.draft.scope is PollScope.GUILD and weights,
             ),
+            started and ui.action_row(announcement, self.draft.scope is PollScope.GUILD and weights),
         )
 
     def _winners(self) -> tuple[ui.LayoutNode[ComponentsV2Target, Request], ...]:
@@ -530,7 +565,41 @@ class PollComposer(Screen[None]):
                 draft.scope is PollScope.GUILD and poll_weights(draft.role_weights),
             ),
             draft.scope is PollScope.NETWORK and ui.note(tr(t"poll-compose-network = Posts to all servers.")),
+            self._announcement_note(),
             ui.note(tr(t"poll-compose-final = Choices can't be changed after posting.")),
+        )
+
+    def _announcement_note(self) -> ui.Conditional[ui.LayoutNode[ComponentsV2Target, Request]]:
+        """Say where the result goes, unless it is only posted beside the poll."""
+        announcement = self.draft.announcement
+        if announcement == DEFAULT_ANNOUNCEMENT:
+            return None
+        channel = mention(announcement.channel_id or self.channel_id, kind="channel")
+        if not announcement.in_channels:
+            return ui.note(
+                tr(t"poll-announce-note-dm = Only you will be sent the result, by DM.")
+                if announcement.dm_author
+                else tr(t"poll-announce-note-none = The result won't be announced.")
+            )
+        if announcement.dm_author:
+            return ui.note(
+                tr(t"poll-announce-note-both = The result will be posted in {channel} and sent to you by DM.")
+            )
+        return ui.note(tr(t"poll-announce-note-channel = The result will be posted in {channel}."))
+
+    async def _announcement_edited(self, event: ui.SubmitEvent[Request]) -> None:
+        form = _AnnouncementForm.from_submission(event)
+        channel_id = None if form.channel is None else cast(discord.abc.Snowflake, form.channel).id
+        await self.revise(
+            replace(
+                self.draft,
+                announcement=ResultAnnouncement(
+                    in_channels=channel_id is not None,
+                    # The poll's own channel is the default, not a choice to remember.
+                    channel_id=None if channel_id == self.channel_id else channel_id,
+                    dm_author=bool(form.dm_author),
+                ),
+            )
         )
 
     async def _start_changed(self, event: ui.SubmitEvent[Request]) -> None:

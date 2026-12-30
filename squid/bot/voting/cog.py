@@ -235,6 +235,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 role_weights=draft.role_weights,
                 multiple_choice=draft.multiple_choice,
                 winner_count=draft.winner_count,
+                announcement=draft.announcement,
             )
             if draft.starts is not None:
                 await self.bot.application_for(subject).settings.remember_time_zone(draft.timezone)

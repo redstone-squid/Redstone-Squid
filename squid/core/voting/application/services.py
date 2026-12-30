@@ -28,6 +28,7 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.unit_of_work import UnitOfWorkFactory
 from squid.core.voting.application.ports import VoteRepository, VoterGuildMembers, VoteUnitOfWork
 from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
     DEFAULT_GENERIC_EMOJIS,
     DEFAULT_VOTE_MENU,
     MAX_POLL_DURATION_SECONDS,
@@ -38,6 +39,7 @@ from squid.core.voting.domain import (
     EmojiPreset,
     GuildMember,
     PollScope,
+    ResultAnnouncement,
     ReviewFilters,
     ReviewSort,
     RoleWeight,
@@ -294,6 +296,7 @@ class VoteService:
         role_weights: Sequence[RoleWeight] = (),
         multiple_choice: bool = False,
         winner_count: int = 1,
+        announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT,
         description: str = "",
         starts: Instant | None = None,
         replace_schedule: int | None = None,
@@ -365,6 +368,7 @@ class VoteService:
                     role_weights=tuple(role_weights),
                     multiple_choice=multiple_choice,
                     winner_count=winner_count,
+                    announcement=announcement,
                 )
                 draft = ScheduledPoll(
                     0,
@@ -391,6 +395,7 @@ class VoteService:
                 role_weights=role_weights,
                 multiple_choice=multiple_choice,
                 winner_count=winner_count,
+                announcement=announcement,
                 description=description.strip(),
             )
             await uow.commit()

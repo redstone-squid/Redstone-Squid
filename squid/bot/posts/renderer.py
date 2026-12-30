@@ -15,7 +15,8 @@ class DesiredPost:
     """One post a resource wants to exist, and what it should currently say."""
 
     channel_id: int
-    guild_id: int
+    guild_id: int | None
+    """The channel's guild, or None for a direct message."""
     surface: Surface
     payload: sd.messages.payload.MessagePayload
     allowed_mentions: discord.AllowedMentions = field(default_factory=sd.delivery.no_mentions)

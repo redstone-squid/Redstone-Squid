@@ -136,6 +136,13 @@ class PostReconciler[BotT: squid.bot.app.RedstoneSquid]:
             result = await send_to(channel, allowed_mentions=want.allowed_mentions, nonce=f"squid-post-{send.id}")(
                 want.payload
             )
+        except discord.Forbidden:
+            if not isinstance(channel, discord.DMChannel):
+                raise
+            # Only the recipient can start accepting direct messages, so retrying is pointless.
+            logger.info("%s %s could not be sent by direct message", resource_kind, resource_key)
+            await posts.finish_send(send, None)
+            return
         finally:
             root.id = original_id
         message = result.message

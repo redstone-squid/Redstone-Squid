@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 from whenever import Instant
 
-from squid.core.voting.domain import PollScope, RoleWeight, VoteMenu, VoteVisibility
+from squid.core.voting.domain import (
+    DEFAULT_ANNOUNCEMENT,
+    PollScope,
+    ResultAnnouncement,
+    RoleWeight,
+    VoteMenu,
+    VoteVisibility,
+)
 
 
 class PollSettings(BaseModel):
@@ -18,6 +25,7 @@ class PollSettings(BaseModel):
     role_weights: tuple[RoleWeight, ...]
     multiple_choice: bool
     winner_count: int
+    announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT
 
 
 @dataclass(frozen=True, slots=True)

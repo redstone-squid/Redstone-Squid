@@ -400,10 +400,14 @@ SECTIONS = (
             "scope": "string?",
             "multiple_choice": "boolean?",
             "winner_count": "integer?",
+            "announce_in_channels": "boolean?",
+            "announcement_channel_id": "id?",
+            "announce_to_author": "boolean?",
             "guild_id": "id?",
         },
         "SELECT v.id, v.kind, v.status, v.result, v.created_at, p.question, p.description, "
-        "p.visibility, p.scope, p.multiple_choice, p.winner_count, p.guild_id "
+        "p.visibility, p.scope, p.multiple_choice, p.winner_count, "
+        "p.announce_in_channels, p.announcement_channel_id, p.announce_to_author, p.guild_id "
         "FROM vote_sessions v LEFT JOIN generic_vote_sessions p ON p.vote_session_id = v.id "
         "WHERE v.author_account_id = :account ORDER BY v.id",
     ),

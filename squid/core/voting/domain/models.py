@@ -402,6 +402,20 @@ class VoteMessage:
 
 
 @dataclass(frozen=True, slots=True)
+class ResultAnnouncement:
+    """Where to announce a poll's result when it closes. The poll's card always shows it."""
+
+    in_channels: bool = True
+    """Whether to post it beside the poll's cards."""
+    channel_id: int | None = None
+    """A channel in the author's server to use instead of the one the poll was posted in."""
+    dm_author: bool = False
+
+
+DEFAULT_ANNOUNCEMENT = ResultAnnouncement()
+
+
+@dataclass(frozen=True, slots=True)
 class GenericPoll:
     """Wording, deadline, and publication settings for a generic poll.
 
@@ -432,6 +446,7 @@ class GenericPoll:
     """Markdown shown under the question. Empty when the author wrote none."""
     winner_count: int = 1
     """How many options win, more if the last place is tied. Only a multiple-choice poll has several."""
+    announcement: ResultAnnouncement = DEFAULT_ANNOUNCEMENT
 
 
 @dataclass(frozen=True, slots=True)
