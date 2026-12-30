@@ -4,8 +4,8 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type {
     DoorExpansionReview,
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
+    ExpansionVariant,
     ExpansionParameter,
     ExpansionTiming,
   } from "@/generated/types.gen";
@@ -27,7 +27,7 @@
   import {
     OPENING_AXES,
     PARAMETER_NAME,
-    branchesOf,
+    variantsOf,
     freeName,
     parametersOf,
     rangeProblem,
@@ -55,7 +55,7 @@
     value: FieldValue;
     /** The door's measured opening, from the size fields. */
     measured: Opening;
-    review: (expansion: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
+    review: (expansion: ExpansionFormulas, opening: Opening) => Promise<DoorExpansionReview>;
     onedit: (expansion: OpeningEdit | null) => void;
     onerror: (message: string | null) => void;
   };
@@ -71,7 +71,7 @@
   }: Props = $props();
 
   const doc = $derived(readExpansion(value));
-  const branches = $derived(branchesOf(doc));
+  const branches = $derived(variantsOf(doc));
   /** Inputs whose text can't be saved, by input key. */
   const problems = new SvelteMap<string, string>();
 
@@ -134,7 +134,7 @@
   }
 
   /** Save the document, and keep reporting any input elsewhere whose text can't be saved. */
-  function save(next: DoorParameterization | null): void {
+  function save(next: ExpansionFormulas | null): void {
     onedit(next && { measured, axis_edits: {}, ...next });
     if (next === null) problems.clear();
     for (const axis of OPENING_AXES) {
@@ -181,11 +181,11 @@
     setRange(axis, next, `${axis}.range`);
   }
 
-  function editBranch(index: number, change: Partial<ExpansionBranch>): void {
+  function editVariant(index: number, change: Partial<ExpansionVariant>): void {
     if (!doc) return;
     save({
       ...doc,
-      branches: branches.map((branch, i) => (i === index ? { ...branch, ...change } : branch)),
+      branches: branches.map((variant, i) => (i === index ? { ...variant, ...change } : variant)),
     });
   }
 
@@ -305,14 +305,14 @@
   });
 
   function saveTimings(index: number, rows: TimingRow[]): void {
-    const branch = branches[index];
-    if (!branch) return;
+    const variant = branches[index];
+    if (!variant) return;
     timingRows[index] = rows;
     // Timings the server couldn't type stay as they were.
-    const untyped = (branch.timings ?? []).filter(
-      (timing) => !timingsOf(branch).includes(timing as ExpansionTiming),
+    const untyped = (variant.timings ?? []).filter(
+      (timing) => !timingsOf(variant).includes(timing as ExpansionTiming),
     );
-    editBranch(index, {
+    editVariant(index, {
       timings: [...filled(rows), ...untyped],
     });
   }
@@ -479,15 +479,16 @@
   <Disclosure summary={m.draftExpansionFormulas()} open={advanced}>
     <Layout pattern="stack">
       <Text size="sm" tone="muted">{m.draftExpansionFormulasHint()}</Text>
-      {#each branches as branch, index (index)}
+      {#each branches as variant, index (index)}
         <FieldGroup label={m.draftExpansionVariant({ number: index + 1 })}>
           {#if branches.length > 1}
             <TextField
               label={m.draftExpansionVariantName()}
               width="md"
               {disabled}
-              value={branch.label ?? ""}
-              onchange={(event) => editBranch(index, { label: formula(event.currentTarget.value) })}
+              value={variant.label ?? ""}
+              onchange={(event) =>
+                editVariant(index, { label: formula(event.currentTarget.value) })}
             />
           {/if}
           <Layout pattern="cluster" align="start">
@@ -496,9 +497,9 @@
                 label={axisLabels[axis]()}
                 width="sm"
                 {disabled}
-                value={branch[`opening_${axis}`] ?? ""}
+                value={variant[`opening_${axis}`] ?? ""}
                 onchange={(event) =>
-                  editBranch(index, { [`opening_${axis}`]: formula(event.currentTarget.value) })}
+                  editVariant(index, { [`opening_${axis}`]: formula(event.currentTarget.value) })}
               />
             {/each}
           </Layout>
@@ -507,8 +508,8 @@
             hint={m.draftExpansionConditionHint()}
             width="md"
             {disabled}
-            value={branch.domain ?? ""}
-            onchange={(event) => editBranch(index, { domain: formula(event.currentTarget.value) })}
+            value={variant.domain ?? ""}
+            onchange={(event) => editVariant(index, { domain: formula(event.currentTarget.value) })}
           />
           <Layout pattern="cluster" align="start">
             {#each OPENING_AXES as axis (axis)}
@@ -516,13 +517,13 @@
                 label={buildLabels[axis]()}
                 width="sm"
                 {disabled}
-                value={branch.build_dimensions?.[axis] ?? ""}
+                value={variant.build_dimensions?.[axis] ?? ""}
                 onchange={(event) => {
                   const raw = event.currentTarget.value.trim();
                   const parsed = blocks(raw);
-                  editBranch(index, {
+                  editVariant(index, {
                     build_dimensions: {
-                      ...branch.build_dimensions,
+                      ...variant.build_dimensions,
                       [axis]: raw === "" ? null : (parsed ?? raw),
                     },
                   });
@@ -533,9 +534,9 @@
               label={m.draftExpansionVolume()}
               width="sm"
               {disabled}
-              value={branch.volume ?? ""}
+              value={variant.volume ?? ""}
               onchange={(event) =>
-                editBranch(index, { volume: formula(event.currentTarget.value) })}
+                editVariant(index, { volume: formula(event.currentTarget.value) })}
             />
           </Layout>
           <ListField

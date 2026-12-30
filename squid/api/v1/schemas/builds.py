@@ -24,7 +24,7 @@ from squid.core.builds.domain import BuildStatus, DoorOpeningFilter, DoorOrienta
 from squid.core.builds.domain.compatibility import CompatibilityRun
 from squid.core.builds.domain.door_form import DoorForm, ExpandableDoor, FixedDoor, TileableDoor
 from squid.core.builds.domain.edit_policy import BuildEditMode
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, PointStatus
 from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.history import BuildLastEdit, HistoryActor
@@ -190,7 +190,7 @@ class ExpandableForm(BaseModel):
     """The door can be built at many sizes, and the build's measurements are those of one example."""
 
     kind: Literal["expandable"] = "expandable"
-    formulas: DoorParameterization | None
+    formulas: ExpansionFormulas | None
     """Null when nobody has said how the door expands."""
 
 
@@ -277,7 +277,7 @@ class DoorExpansionReviewRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    expansion: DoorParameterization
+    expansion: ExpansionFormulas
     opening: tuple[OpeningAxisSample, OpeningAxisSample, OpeningAxisSample] = (None, None, None)
     """Width, height and depth; null for a size not measured yet. A null depth means one block."""
 
@@ -335,11 +335,11 @@ def _door_form(form: DoorForm) -> DoorFormDetails:
             return TileableForm(tile=DoorTile.from_tile(tile) if tile is not None else None)
         case ExpandableDoor(formulas=formulas):
             if formulas is not None:
-                branches = tuple(
-                    branch.model_copy(update={"build_dimensions": branch.reported_build_dimensions()})
-                    for branch in formulas.branches
+                variants = tuple(
+                    variant.model_copy(update={"build_dimensions": variant.reported_build_dimensions()})
+                    for variant in formulas.branches
                 )
-                formulas = formulas.model_copy(update={"branches": branches})
+                formulas = formulas.model_copy(update={"variants": variants})
             return ExpandableForm(formulas=formulas)
 
 

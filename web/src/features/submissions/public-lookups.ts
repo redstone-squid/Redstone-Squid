@@ -1,7 +1,7 @@
 import { unwrap } from "@/api-client/api-error";
 import type { BrowserApi } from "@/api-client/mutation";
 import { buildsGet, buildsList, buildsReviewDoorExpansion } from "@/generated/sdk.gen";
-import type { DoorParameterization, PublicBuildSummary } from "@/generated/types.gen";
+import type { ExpansionFormulas, PublicBuildSummary } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { catalogueReference } from "@/locales/openings";
 import type { ComboboxOption } from "@/ui/forms/field";
@@ -23,7 +23,7 @@ export function publicLookups({ client }: BrowserApi, sourceBuildId?: number | n
   // These requests are anonymous. With a cookie the expansion review would need a CSRF token.
   const anonymous = { client, credentials: "omit" } as const;
   return {
-    reviewExpansion: async (expansion: DoorParameterization, opening: Opening) =>
+    reviewExpansion: async (expansion: ExpansionFormulas, opening: Opening) =>
       unwrap(await buildsReviewDoorExpansion({ ...anonymous, body: { expansion, opening } })),
     builds: {
       search: async (query: string, signal: AbortSignal) =>

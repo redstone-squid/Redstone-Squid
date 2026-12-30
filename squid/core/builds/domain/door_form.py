@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.tags.domain.official import Trait
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -59,7 +59,7 @@ class FixedDoor:
 class ExpandableDoor:
     """A door that can be built at many sizes."""
 
-    formulas: DoorParameterization | None = None
+    formulas: ExpansionFormulas | None = None
     """None when nobody has said how it expands. A document can also hold only a description."""
     example: DoorMeasurements = DoorMeasurements()
     kind: Literal["expandable"] = "expandable"

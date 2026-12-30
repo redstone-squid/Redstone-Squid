@@ -17,7 +17,7 @@ from squid.core.builds.domain import (
     RestrictionTypeLiteral,
 )
 from squid.core.builds.domain.door_openings import DoorAtOpening
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.openings import Opening
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.filters import MatchMode, MeasurementBounds, SetMatchMode
@@ -436,7 +436,7 @@ class HeldRegion:
         cls,
         region: DoorWinningRegion,
         builds: Mapping[int, PublicBuildSummary],
-        formulas: Mapping[int, DoorParameterization],
+        formulas: Mapping[int, ExpansionFormulas],
     ) -> Self:
         """Measure the holders among `builds` at both ends of `region`, using the `formulas` of those that expand."""
 
@@ -484,7 +484,7 @@ class OpeningRegions:
         cls,
         result: DoorRegionResult,
         builds: Mapping[int, PublicBuildSummary],
-        formulas: Mapping[int, DoorParameterization],
+        formulas: Mapping[int, ExpansionFormulas],
     ) -> Self:
         """Name and measure the builds of an exact comparison that `builds`, the public ones, holds."""
         holders = dict.fromkeys(build_id for region in result.regions for build_id in region.holder_ids)

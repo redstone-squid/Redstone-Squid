@@ -33,7 +33,7 @@ from squid.core.builds.application.ports import BuildSchematicSummary, BuildSche
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import CreditRole
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.models import AttachmentFailureInfo, SchematicDuplicateInfo
 from squid.core.builds.models import Build, Door
 from squid.core.i18n import tr
@@ -317,13 +317,13 @@ def _review_warnings(build: Build) -> Iterator[ui.semantic.Field]:
         )
 
 
-def _branch_context(expansion: DoorParameterization, index: int) -> str:
+def _variant_context(expansion: ExpansionFormulas, index: int) -> str:
     """Name the 1-based configuration and its condition before one of its values; empty for a lone plain one."""
-    branch = expansion.branches[index - 1]
-    label = branch.label or (
+    variant = expansion.branches[index - 1]
+    label = variant.label or (
         tr(t"build-card-configuration = Configuration {index}").resolve() if len(expansion.branches) > 1 else ""
     )
-    context = " · ".join(part for part in (label, branch.domain) if part)
+    context = " · ".join(part for part in (label, variant.domain) if part)
     return f"{context}: " if context else ""
 
 
@@ -372,19 +372,19 @@ def _performance(build: Build) -> Iterator[ui.semantic.Field]:
         yield ui.field(TIMING_LABELS[name], "≈" + value if approximate else value)
 
 
-def _formulas(formulas: DoorParameterization) -> Iterator[ui.semantic.Field]:
+def _formulas(formulas: ExpansionFormulas) -> Iterator[ui.semantic.Field]:
     openings: list[str] = []
     dimensions: list[str] = []
     volumes: list[str] = []
-    for index, branch in enumerate(formulas.branches, start=1):
-        prefix = _branch_context(formulas, index)
-        if (opening := branch.opening_formula()) is not None:
+    for index, variant in enumerate(formulas.branches, start=1):
+        prefix = _variant_context(formulas, index)
+        if (opening := variant.opening_formula()) is not None:
             openings.append(prefix + opening)
-        if (axes := branch.reported_build_dimensions()) is not None:
+        if (axes := variant.reported_build_dimensions()) is not None:
             sides = (str(axis or "?") for axis in (axes.width, axes.height, axes.depth))
             dimensions.append(prefix + " \N{MULTIPLICATION SIGN} ".join(sides))
-        if branch.volume:
-            volumes.append(prefix + branch.volume)
+        if variant.volume:
+            volumes.append(prefix + variant.volume)
     if raw := formulas.raw_description:
         openings.append(raw)
     for title, lines in (

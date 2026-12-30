@@ -8,10 +8,10 @@ from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.models import BuildUnresolvedTag, Door, Extender
@@ -20,8 +20,8 @@ from squid.core.records.infrastructure.candidates import PostgresRecordCandidate
 from tests.support.build_edits import build_edit_session
 
 
-def document() -> DoorParameterization:
-    return DoorParameterization(
+def document() -> ExpansionFormulas:
+    return ExpansionFormulas(
         parameters=(
             ExpansionParameter(
                 name="n",
@@ -32,7 +32,7 @@ def document() -> DoorParameterization:
             ),
         ),
         branches=(
-            ExpansionBranch(
+            ExpansionVariant(
                 opening_width="n",
                 opening_height="3",
                 opening_depth="1",

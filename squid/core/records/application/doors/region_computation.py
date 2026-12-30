@@ -46,7 +46,7 @@ def compute_door_regions(
         scope = RecordVersionShortcut.ALL_TIME if version_id is None else RecordVersionShortcut.UP_TO_DATE
         queries = {query.key: query for query in snapshot.prior.region_queries if query.scope == scope}
         sources = tuple(s for s in snapshot.sources if version_id is None or version_id in s.version_ids)
-        if not queries and not any(s.parameterization is not None for s in sources):
+        if not queries and not any(s.formulas is not None for s in sources):
             continue
         thresholds = observed_thresholds(sources)
         groups: dict[tuple[str, frozenset[int]], list[CandidateBuild]] = defaultdict(list)
@@ -58,7 +58,7 @@ def compute_door_regions(
                 continue
             type_ids = frozenset(tag.id for tag in source.types)
             groups[orientation, type_ids].append(source)
-            if source.parameterization is None:
+            if source.formulas is None:
                 continue
             choices = restriction_choice_groups(source, thresholds)
             for restrictions in restriction_combinations(choices, max_size=category_limit):

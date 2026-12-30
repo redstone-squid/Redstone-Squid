@@ -7,7 +7,7 @@ from whenever import Instant
 
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, BuildStatus, DoorSpec
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.tags import UnresolvedTags
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.models import BuildUnresolvedTag, Door
@@ -70,7 +70,7 @@ def test_inferred_category_change_requires_a_different_target() -> None:
 
 
 def test_inferred_expansion_replaces_the_document_and_its_absence_keeps_it() -> None:
-    document = DoorParameterization(raw_description="n x 3 expandable")
+    document = ExpansionFormulas(raw_description="n x 3 expandable")
     build = Door(id=12)
     found = proposal(BuildSpec(category=BuildCategory.DOOR, details=DoorSpec(parameterization=document)))
     build.apply_spec(found.applied_to(build).spec)

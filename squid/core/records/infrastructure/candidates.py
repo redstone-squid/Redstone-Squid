@@ -21,7 +21,7 @@ from sqlalchemy.orm import defer, selectinload
 
 from squid.core.builds.domain import BuildCategory, BuildStatus
 from squid.core.builds.domain.door_form import DoorKind, ExpandableDoor, FixedDoor, TileableDoor
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.measurements import BuildSize, EntranceSpec
 from squid.core.builds.domain.openings import Opening
@@ -165,7 +165,7 @@ class PostgresRecordCandidateRepository:
             if edition in candidate.editions and (candidate.door_opening is None or candidate.door_opening in openings)
         )
 
-    async def door_formulas(self, build_ids: Collection[int]) -> dict[int, DoorParameterization]:
+    async def door_formulas(self, build_ids: Collection[int]) -> dict[int, ExpansionFormulas]:
         rows = await self._active_session().execute(
             select(Door.id, NotNullable(Door.scaling)).where(Door.id.in_(build_ids), Door.scaling.is_not(None))
         )
@@ -413,7 +413,7 @@ def door_candidate(
     return CandidateBuild(
         kind=BuildKind.DOOR,
         candidate=candidate,
-        parameterization=formulas,
+        formulas=formulas,
         timing_convention=door.timing_convention,
         door_opening=opening,
         editions=_editions(door),
@@ -431,7 +431,7 @@ def door_candidate(
 
 
 def _with_expansion_restrictions(
-    formulas: DoorParameterization | None,
+    formulas: ExpansionFormulas | None,
     restrictions: tuple[CandidateTag, ...],
     definitions: Mapping[str, TagDefinition],
 ) -> tuple[CandidateTag, ...]:

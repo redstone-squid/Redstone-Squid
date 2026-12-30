@@ -7,7 +7,7 @@ from typing import Self
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.domain.expansion_evaluation import NormalizedBranch
+from squid.core.builds.domain.expansion_evaluation import NormalizedVariant
 from squid.core.builds.domain.expansion_math import Polynomial
 from squid.core.builds.domain.openings import Opening
 from squid.core.records.domain.regions.openings import OpeningLine
@@ -46,15 +46,15 @@ class OpeningSpan(BaseModel, frozen=True, extra="forbid"):
         return self
 
     @classmethod
-    def from_branch(cls, branch: NormalizedBranch) -> Self | None:
+    def from_branch(cls, variant: NormalizedVariant) -> Self | None:
         """The span an expandable door's opening formulas describe, or None when they fit none.
 
         `n x 3` is 3 high, `n x n` is square, and `w x h` is any size. Openings whose depth varies
         or whose width and height depend on each other, such as `n x (n+1)`, have no span.
         """
-        if len(branch.opening) != 3:
+        if len(variant.opening) != 3:
             return None
-        axes = [axis for axis in branch.opening if isinstance(axis, Polynomial) and axis.degree <= 1]
+        axes = [axis for axis in variant.opening if isinstance(axis, Polynomial) and axis.degree <= 1]
         if len(axes) != 3:
             return None
         width, height = axes[:2]

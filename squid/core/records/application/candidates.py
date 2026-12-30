@@ -4,7 +4,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import ExpansionDiagnostic, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.catalogue.domain.titles import TitleTag
@@ -100,7 +100,7 @@ class CandidateBuild:
     types: tuple[CandidateTag, ...]
     door: DoorCategory | None = None
     extender: ExtenderCategory | None = None
-    parameterization: DoorParameterization | None = None
+    formulas: ExpansionFormulas | None = None
     door_opening: tuple[int, int, int] | None = None
     editions: frozenset[Edition] = frozenset({"Java"})
     timing_convention: TimingConvention | None = None
@@ -111,9 +111,9 @@ class CandidateBuild:
         return any(tag.per_tile for tag in self.restrictions)
 
     def configurations_at(self, opening: tuple[int, int, int], *, first_id: int = 0) -> Iterator[EnteredConfiguration]:
-        """Yield point evidence with consecutive IDs, including unresolved branch claims."""
+        """Yield point evidence with consecutive IDs, including unresolved variant claims."""
         build = self.candidate
-        if self.parameterization is None:
+        if self.formulas is None:
             if self.door_opening == opening:
                 yield EnteredConfiguration(
                     None,
@@ -127,26 +127,26 @@ class CandidateBuild:
                 )
             return
 
-        point = NormalizedExpansion.from_source(self.parameterization).evaluate(opening)
+        point = NormalizedExpansion.from_source(self.formulas).evaluate(opening)
         if not point.configurations:
             yield EnteredConfiguration(
                 None, PointStatus.UNMAPPED, id=first_id, build_id=build.build_id, diagnostics=point.diagnostics
             )
         for id_, configuration in enumerate(point.configurations, first_id):
-            assert configuration.branch_index is not None
-            branch = self.parameterization.branches[configuration.branch_index]
-            date = min((c.completed_at for c in branch.completions if c.opening == opening), default=None)
+            assert configuration.variant_index is not None
+            variant = self.formulas.branches[configuration.variant_index]
+            date = min((c.completed_at for c in variant.completions if c.opening == opening), default=None)
             diagnostics = point.diagnostics + configuration.diagnostics
             if date is None:
                 diagnostics += (
                     ExpansionDiagnostic(
-                        f"branches[{configuration.branch_index}].completion_time",
+                        f"branches[{configuration.variant_index}].completion_time",
                         "unverified_completion",
                         "No verified completion date for this configuration.",
                     ),
                 )
             yield EnteredConfiguration(
-                configuration.branch_index,
+                configuration.variant_index,
                 configuration.membership,
                 id=id_,
                 build_id=build.build_id,

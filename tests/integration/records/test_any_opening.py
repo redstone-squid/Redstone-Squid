@@ -59,14 +59,14 @@ async def test_an_unsaved_opening_is_answered_then_saved(
 
         def expandable(volume: str, height: str = "3") -> Door:
             source = document()
-            branch = source.branches[0].model_copy(
+            variant = source.branches[0].model_copy(
                 update={"volume": volume, "opening_height": height, "build_dimensions": None}
             )
             return Door(
                 submitter_account_id=account.id,
                 submission_status=BuildStatus.APPROVED,
                 orientation="Door",
-                scaling=ExpandableDoor(source.model_copy(update={"branches": (branch,)})),
+                scaling=ExpandableDoor(source.model_copy(update={"branches": (variant,)})),
             )
 
         doors = [

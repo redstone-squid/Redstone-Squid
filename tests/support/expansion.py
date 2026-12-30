@@ -1,17 +1,17 @@
 """Expandable source facts shared by persistence and ingestion regression tests."""
 
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
     ExpansionBuildDimensions,
     ExpansionEvidence,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 
 
-def expansion_document() -> DoorParameterization:
-    return DoorParameterization(
+def expansion_document() -> ExpansionFormulas:
+    return ExpansionFormulas(
         raw_description="XYZ expandable; x alternates 1 then 2 layers; y starts with 1 then repeats 2.",
         parameters=(
             ExpansionParameter(
@@ -34,7 +34,7 @@ def expansion_document() -> DoorParameterization:
             ExpansionParameter(name="z", meaning="opening depth"),
         ),
         branches=(
-            ExpansionBranch(
+            ExpansionVariant(
                 opening_width="x",
                 opening_height="y",
                 opening_depth="z",
@@ -44,7 +44,7 @@ def expansion_document() -> DoorParameterization:
                 claimed_record_domain="5 < x <= 8 or x > 15",
                 timings=(ExpansionTiming(method="opening", expression="2x+1", unit="game_tick"),),
             ),
-            ExpansionBranch(label="alternate wiring", volume="ceil(3x/2) + 8", domain="odd x"),
+            ExpansionVariant(label="alternate wiring", volume="ceil(3x/2) + 8", domain="odd x"),
         ),
         evidence=(ExpansionEvidence(source_message_id=10, text="A redstone door"),),
     )

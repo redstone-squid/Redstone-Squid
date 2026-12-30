@@ -30,10 +30,10 @@ from squid.core.builds.domain.compatibility import CompatibilityChoice
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.errors import InvalidBuildError
@@ -427,12 +427,12 @@ async def test_listing_filters_doors_and_entrances_by_opening(
         builds[name] = door
     builds["entrance"] = Entrance(submitter_account_id=account_id, door_width=3, door_height=3)
     builds["extender"] = _make_build(BuildCategory.EXTENDER, account_id)
-    formulas = DoorParameterization(
+    formulas = ExpansionFormulas(
         parameters=(
             ExpansionParameter(name="n", minimum=5, maximum_kind="unbounded", initial_steps=(), repeating_steps=(2,)),
         ),
         branches=(
-            ExpansionBranch(
+            ExpansionVariant(
                 opening_width="n",
                 opening_height="3",
                 volume="40+20n",

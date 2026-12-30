@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.records.application.candidates import CandidateBuild, door_category
@@ -22,7 +22,7 @@ class SpanFormula(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     build_id: int
-    branch_index: int
+    variant_index: int = Field(validation_alias=AliasChoices("variant_index", "branch_index"))
     opening: str | None
     volume: str | None
 
@@ -73,13 +73,13 @@ def analyze_spans(sources: Sequence[CandidateBuild], everywhere: DoorRegionResul
 
     `everywhere` is their comparison at every opening, which already answers spans of any size.
     """
-    documents = {s.candidate.build_id: s.parameterization for s in sources if s.parameterization is not None}
+    documents = {s.candidate.build_id: s.formulas for s in sources if s.formulas is not None}
     spans = {
         span
         for source in sources
-        if source.parameterization is not None
-        for branch in NormalizedExpansion.from_source(source.parameterization).branches
-        if (span := OpeningSpan.from_branch(branch)) is not None
+        if source.formulas is not None
+        for variant in NormalizedExpansion.from_source(source.formulas).variants
+        if (span := OpeningSpan.from_branch(variant)) is not None
     }
     analyses: list[SpanAnalysis] = []
     for span in sorted(spans, key=lambda s: (s.shape, s.size or 0, s.depth)):
@@ -94,10 +94,13 @@ def analyze_spans(sources: Sequence[CandidateBuild], everywhere: DoorRegionResul
         )
         formulas = tuple(
             SpanFormula(
-                build_id=build_id, branch_index=index, opening=branch.opening_formula(), volume=branch.volume_formula()
+                build_id=build_id,
+                variant_index=index,
+                opening=variant.opening_formula(),
+                volume=variant.volume_formula(),
             )
             for build_id, index in winners
-            for branch in (documents[build_id].branches[index],)
+            for variant in (documents[build_id].branches[index],)
         )
         analyses.append(SpanAnalysis(span, result, formulas))
     return tuple(analyses)

@@ -109,7 +109,7 @@ class ScopePool:
             for candidate in self.candidates:
                 if base.edition not in candidate.editions:
                     continue
-                if candidate.parameterization is not None:
+                if candidate.formulas is not None:
                     projected = family_at_category(candidate.for_edition(base.edition), base, competing_only=True)
                     if projected is not None:
                         members.append(projected)
@@ -117,7 +117,7 @@ class ScopePool:
                     members.append(candidate.for_edition(base.edition))
             found = self._contributors[base] = tuple(members)
         if eager:
-            return tuple(sorted(found, key=lambda c: c.parameterization is not None))
+            return tuple(sorted(found, key=lambda c: c.formulas is not None))
         return found
 
 
@@ -180,12 +180,12 @@ class RecordPlanner:
     @staticmethod
     def pool(snapshot: RecordSnapshot, version_id: int | None, edition: Edition) -> ScopePool:
         scoped = tuple(c for c in snapshot.sources if version_id is None or version_id in c.version_ids)
-        bases = {c.candidate.build_id: category_identity(c, edition) for c in scoped if c.parameterization is None}
+        bases = {c.candidate.build_id: category_identity(c, edition) for c in scoped if c.formulas is None}
         fixed: dict[CategoryIdentity, list[CandidateBuild]] = defaultdict(list)
         for c in scoped:
-            if c.parameterization is None:
+            if c.formulas is None:
                 fixed[bases[c.candidate.build_id]].append(c)
-        families = tuple(c for c in scoped if c.parameterization is not None)
+        families = tuple(c for c in scoped if c.formulas is not None)
         grouped = {base: tuple(members) for base, members in fixed.items()}
         return ScopePool(edition, scoped, bases, grouped, families, snapshot.requested)
 
@@ -194,12 +194,12 @@ class RecordPlanner:
         pool = self.pool(snapshot, version_id, edition)
         # Only observed fixed openings seed eager categories. Explicit requests
         # add individual openings; a family's measured example never seeds one.
-        fixed = tuple(c for c in pool.candidates if c.parameterization is None)
+        fixed = tuple(c for c in pool.candidates if c.formulas is None)
         concrete = sorted(pool.concrete)
         projected = tuple(
             projection
             for candidate in pool.candidates
-            if candidate.parameterization is not None
+            if candidate.formulas is not None
             for identity in concrete
             if (projection := family_at_category(candidate, identity, competing_only=True)) is not None
         )
@@ -238,12 +238,12 @@ class RecordPlanner:
         if target is None:
             return {}
         concrete = sorted(pool.concrete)
-        if target.parameterization is None:
+        if target.formulas is None:
             targets = [target]
         else:
             targets = [p for i in concrete if (p := family_at_category(target, i, competing_only=True)) is not None]
         valued = {tag.id for t in targets for tag in t.restrictions if tag.assigned_value is not None}
-        observed = [c for c in pool.candidates if c.parameterization is None]
+        observed = [c for c in pool.candidates if c.formulas is None]
         # Families contribute thresholds only when they project onto some size.
         observed.extend(
             c
@@ -308,7 +308,7 @@ class RecordPlanner:
             if identity.edition not in candidate.editions:
                 continue
             candidate = candidate.for_edition(identity.edition)
-            if candidate.parameterization is not None:
+            if candidate.formulas is not None:
                 projected = family_at_category(candidate, identity, competing_only=competing_only)
                 if projected is None:
                     continue

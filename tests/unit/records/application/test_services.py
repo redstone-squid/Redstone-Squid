@@ -18,9 +18,9 @@ from squid.core.builds.application.queries import (
 )
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.permissions.application.services import PermissionService
@@ -338,7 +338,7 @@ async def test_process_queue_publishes_and_acknowledges_one_kind_per_batch() -> 
 def _expanding_door(*, steps: tuple[int, ...] = (1,), maximum_kind: str = "unbounded") -> CandidateBuild:
     return replace(
         _door(2, volume=1, opening=0, restrictions=()),
-        parameterization=DoorParameterization.model_validate(
+        formulas=ExpansionFormulas.model_validate(
             {
                 "parameters": [
                     {
@@ -350,7 +350,7 @@ def _expanding_door(*, steps: tuple[int, ...] = (1,), maximum_kind: str = "unbou
                     }
                 ],
                 "branches": [
-                    ExpansionBranch(
+                    ExpansionVariant(
                         opening_width="n",
                         opening_height="2",
                         opening_depth="1",

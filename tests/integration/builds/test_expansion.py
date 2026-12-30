@@ -57,7 +57,7 @@ async def test_expansion_round_trip_history_and_record_exclusion(
         assert common["width"] == 9
         # The loader keeps the family but none of its sample measurements.
         [candidate] = await PostgresRecordCandidateRepository(lambda: session).list_confirmed(BuildKind.DOOR)
-        assert candidate.parameterization == document
+        assert candidate.formulas == document
         assert candidate.candidate.fixed_volume is None
         assert candidate.candidate.timing_variants == ()
         assert candidate.door_opening is None
@@ -117,7 +117,7 @@ async def test_live_lookup_loads_families_without_sample_dimensions(
         candidates = await uow.record_candidates.list_for_door_opening((6, 3, 1), "Door")
         assert {candidate.candidate.build_id for candidate in candidates} == {family_id, fixed_id}
         loaded = next(candidate for candidate in candidates if candidate.candidate.build_id == family_id)
-        assert loaded.parameterization == expansion_document()
+        assert loaded.formulas == expansion_document()
         assert loaded.candidate.fixed_volume is None
         assert loaded.candidate.timing_variants == ()
         assert loaded.candidate.completion_at is None

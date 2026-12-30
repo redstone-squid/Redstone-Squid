@@ -6,10 +6,10 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.domain import BuildCategory, BuildSpec, DoorSpec
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
     ExpansionEvidence,
+    ExpansionFormulas,
     ExpansionParameter,
+    ExpansionVariant,
 )
 from squid.core.builds.models import Build, Door, OtherBuild
 from squid.core.errors import ValidationError as SquidValidationError
@@ -18,7 +18,7 @@ from tests.support.expansion import expansion_document
 
 def test_document_preserves_source_algebra_and_partial_bounds() -> None:
     document = expansion_document()
-    restored = DoorParameterization.model_validate_json(document.model_dump_json())
+    restored = ExpansionFormulas.model_validate_json(document.model_dump_json())
     assert restored == document
     assert restored.parameters[0].maximum_kind == "unbounded"
     assert restored.parameters[1].maximum == 14
@@ -67,7 +67,7 @@ def test_expansion_edits_support_omission_replacement_and_clear() -> None:
 
 def test_variation_preserves_formulas_and_legacy_size_without_copying_claims() -> None:
     document = expansion_document()
-    legacy = ExpansionBranch(
+    legacy = ExpansionVariant(
         volume="3x4x5", completion_time="2021", evidence=(ExpansionEvidence(source_message_id=14, text="Size: 3x4x5"),)
     )
     document = document.model_copy(update={"branches": (*document.branches, legacy)})

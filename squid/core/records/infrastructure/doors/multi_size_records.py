@@ -57,14 +57,14 @@ class PostgresMultiSizeRecords:
                 if build_id not in volumes:
                     build = await candidates.get(build_id)
                     volumes[build_id] = (
-                        {found.branch_index: found.volume for found in build.configurations_at(opening)}
+                        {found.variant_index: found.volume for found in build.configurations_at(opening)}
                         if build
                         else {}
                     )
             known = [
                 volume
-                for build_id, branch in region.configurations
-                if (volume := volumes.get(build_id, {}).get(branch)) is not None
+                for build_id, variant in region.configurations
+                if (volume := volumes.get(build_id, {}).get(variant)) is not None
             ]
             winners[record.id] = MultiSizeWinner(region.holder_ids, min(known, default=None))
         return winners

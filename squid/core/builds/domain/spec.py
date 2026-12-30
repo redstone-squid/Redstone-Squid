@@ -16,7 +16,7 @@ from pydantic import Discriminator, Tag, TypeAdapter
 
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.door_form import DoorKind
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import (
     UNKNOWN_DIMENSIONS,
     BuildSize,
@@ -111,7 +111,7 @@ class DoorSpec(EntranceSpec):
     """
 
     orientation: DoorTypeLiteral = "Door"
-    parameterization: DoorParameterization | None = None
+    parameterization: ExpansionFormulas | None = None
     """How an expandable door expands."""
     tile: DoorMeasurements | None = None
     """One tile of a tileable door."""

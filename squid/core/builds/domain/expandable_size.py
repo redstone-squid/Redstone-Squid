@@ -12,7 +12,7 @@ from typing import Literal, Self
 from pydantic import Field, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
 
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionFact, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionFact, ExpansionFormulas, ExpansionParameter, ExpansionVariant
 
 type OpeningAxis = Literal["width", "height", "depth"]
 type MaximumKind = Literal["unknown", "finite", "unbounded"]
@@ -43,10 +43,10 @@ class ExpandableSize(ExpansionFact):
             raise PydanticCustomError(_INVALID_VALUE, msg)
         return self
 
-    def to_expansion(self) -> DoorParameterization:
+    def to_expansion(self) -> ExpansionFormulas:
         formulas: dict[str, str | None] = {"opening_width": None, "opening_height": None, "opening_depth": None}
         formulas[f"opening_{self.axis}"] = _PARAMETER
-        return DoorParameterization(
+        return ExpansionFormulas(
             parameters=(
                 ExpansionParameter(
                     name=_PARAMETER,
@@ -57,19 +57,19 @@ class ExpandableSize(ExpansionFact):
                     repeating_steps=(self.step,),
                 ),
             ),
-            branches=(ExpansionBranch.model_validate(formulas),),
+            branches=(ExpansionVariant.model_validate(formulas),),
         )
 
     @classmethod
-    def from_expansion(cls, expansion: DoorParameterization | None) -> Self | None:
+    def from_expansion(cls, expansion: ExpansionFormulas | None) -> Self | None:
         """Recognize a simple size only when it round-trips without losing facts."""
         if expansion is None or len(expansion.parameters) != 1 or len(expansion.branches) != 1:
             return None
-        parameter, branch = expansion.parameters[0], expansion.branches[0]
+        parameter, variant = expansion.parameters[0], expansion.branches[0]
         if not parameter.minimum or parameter.repeating_steps is None or len(parameter.repeating_steps) != 1:
             return None
         for axis in OPENING_AXES:
-            if getattr(branch, f"opening_{axis}") == _PARAMETER:
+            if getattr(variant, f"opening_{axis}") == _PARAMETER:
                 break
         else:
             return None
@@ -135,7 +135,7 @@ class VariedAxis:
 type AxisSize = FixedAxis | AdjustableAxis | FormulaAxis | VariedAxis
 
 
-def read_axis(expansion: DoorParameterization | None, axis: OpeningAxis) -> AxisSize:
+def read_axis(expansion: ExpansionFormulas | None, axis: OpeningAxis) -> AxisSize:
     """How `expansion` sizes one opening axis.
 
     A document without variants, or one whose variants leave the axis unstated, is fixed at an
@@ -143,7 +143,7 @@ def read_axis(expansion: DoorParameterization | None, axis: OpeningAxis) -> Axis
     """
     if expansion is None:
         return FixedAxis(None)
-    formulas = {getattr(branch, f"opening_{axis}") for branch in expansion.branches}
+    formulas = {getattr(variant, f"opening_{axis}") for variant in expansion.branches}
     if len(formulas) > 1:
         return VariedAxis()
     formula = next(iter(formulas), None)
@@ -174,11 +174,11 @@ def read_axis(expansion: DoorParameterization | None, axis: OpeningAxis) -> Axis
 
 
 def with_axis(
-    expansion: DoorParameterization | None,
+    expansion: ExpansionFormulas | None,
     axis: OpeningAxis,
     size: FixedAxis | AdjustableAxis,
     measured: tuple[int | None, int | None, int | None] = (None, None, None),
-) -> DoorParameterization | None:
+) -> ExpansionFormulas | None:
     """Return `expansion` with one axis sized as `size` in every variant.
 
     Making an axis adjustable starts a document when there is none, and fixes the axes it leaves
@@ -187,8 +187,8 @@ def with_axis(
     still names it. Returns None once the document states nothing at all, which means "not
     expandable".
     """
-    current = expansion or DoorParameterization()
-    branches = current.branches or (ExpansionBranch(),)
+    current = expansion or ExpansionFormulas()
+    variants = current.branches or (ExpansionVariant(),)
     parameters = list(current.parameters)
     if isinstance(size, AdjustableAxis):
         previous = read_axis(current, axis)
@@ -213,17 +213,17 @@ def with_axis(
         formula: str | None = name
     else:
         formula = str(size.size) if size.size is not None else None
-    previously_used = {name for branch in branches for name in _names(branch)}
-    branches = tuple(branch.model_copy(update={f"opening_{axis}": formula}) for branch in branches)
+    previously_used = {name for variant in variants for name in _names(variant)}
+    variants = tuple(variant.model_copy(update={f"opening_{axis}": formula}) for variant in variants)
     if isinstance(size, AdjustableAxis):
         for other, value in zip(OPENING_AXES, measured, strict=True):
             if other != axis and value is not None and read_axis(current, other) == FixedAxis(None):
-                branches = tuple(branch.model_copy(update={f"opening_{other}": str(value)}) for branch in branches)
-    used = {name for branch in branches for name in _names(branch)}
+                variants = tuple(variant.model_copy(update={f"opening_{other}": str(value)}) for variant in variants)
+    used = {name for variant in variants for name in _names(variant)}
     removed = previously_used - used
     parameters = [item for item in parameters if item.name not in removed]
-    edited = DoorParameterization.model_validate(
-        current.model_copy(update={"parameters": tuple(parameters), "branches": branches}).model_dump()
+    edited = ExpansionFormulas.model_validate(
+        current.model_copy(update={"parameters": tuple(parameters), "branches": variants}).model_dump()
     )
     return None if _states_nothing(edited) else edited
 
@@ -232,14 +232,14 @@ class FixedOpening(ExpansionFact):
     size: int | None = Field(strict=True, ge=1)
 
 
-class OpeningEdit(DoorParameterization):
+class OpeningEdit(ExpansionFormulas):
     """Pending axis choices on a draft document, applied before storing the answer."""
 
     axis_edits: dict[OpeningAxis, FixedOpening | AdjustableAxis]
     measured: tuple[int | None, int | None, int | None]
 
-    def apply(self) -> DoorParameterization | None:
-        document: DoorParameterization | None = DoorParameterization.model_validate(
+    def apply(self) -> ExpansionFormulas | None:
+        document: ExpansionFormulas | None = ExpansionFormulas.model_validate(
             self.model_dump(exclude={"axis_edits", "measured"})
         )
         for axis, size in self.axis_edits.items():
@@ -263,22 +263,22 @@ def _free_name(name: str, taken: set[str]) -> str:
     return next(f"{name}{number}" for number in range(2, 100) if f"{name}{number}" not in taken)
 
 
-def _names(branch: ExpansionBranch) -> set[str]:
+def _names(variant: ExpansionVariant) -> set[str]:
     texts = [
-        branch.opening_width,
-        branch.opening_height,
-        branch.opening_depth,
-        branch.domain,
-        branch.claimed_record_domain,
-        branch.volume,
-        *(timing.expression for timing in branch.timings),
+        variant.opening_width,
+        variant.opening_height,
+        variant.opening_depth,
+        variant.domain,
+        variant.claimed_record_domain,
+        variant.volume,
+        *(timing.expression for timing in variant.timings),
     ]
-    if (dimensions := branch.build_dimensions) is not None:
+    if (dimensions := variant.build_dimensions) is not None:
         texts.extend(str(value) for value in (dimensions.width, dimensions.height, dimensions.depth))
     return {name for text in texts if text for name in _NAME.findall(text)}
 
 
-def _states_nothing(expansion: DoorParameterization) -> bool:
+def _states_nothing(expansion: ExpansionFormulas) -> bool:
     # Fixed opening sizes alone say nothing the measured opening doesn't.
     sizes = {"opening_width": None, "opening_height": None, "opening_depth": None}
     return (
@@ -286,5 +286,5 @@ def _states_nothing(expansion: DoorParameterization) -> bool:
         and not expansion.evidence
         and expansion.raw_description is None
         and all(isinstance(read_axis(expansion, axis), FixedAxis) for axis in OPENING_AXES)
-        and all(branch.model_copy(update=sizes) == ExpansionBranch() for branch in expansion.branches)
+        and all(variant.model_copy(update=sizes) == ExpansionVariant() for variant in expansion.branches)
     )

@@ -51,11 +51,11 @@ measurement used to rank it for *smallest*.
 For a point lookup, the calculator asks each candidate for its
 `configurations_at(opening)`. A fixed door contributes its measured configuration
 only at its recorded opening. An **expandable door** carries a
-`DoorParameterization` on the same build. Each branch describes which openings
-it supports and how to calculate its measurements there. Several branches can
+`ExpansionFormulas` on the same build. Each variant describes which openings
+it supports and how to calculate its measurements there. Several variants can
 fit one opening. Squid ranks them independently and credits their owning build.
 An incomplete parameterization contributes diagnostic evidence even when no
-branch can establish a configuration.
+variant can establish a configuration.
 
 Consider a family that supports square openings from 3×3 through 20×20, all
 two blocks deep. A single record question, such as *smallest Java door*, can

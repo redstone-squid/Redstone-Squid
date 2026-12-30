@@ -6,11 +6,11 @@ from itertools import product
 import pytest
 
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
     ExpansionCompletion,
     ExpansionEvidence,
+    ExpansionFormulas,
     ExpansionParameter,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion
 from squid.core.builds.domain.openings import Opening
@@ -38,7 +38,7 @@ def family(
 ) -> CandidateBuild:
     return replace(
         fixed(id),
-        parameterization=DoorParameterization(
+        formulas=ExpansionFormulas(
             parameters=tuple(
                 ExpansionParameter(
                     name=name,
@@ -51,7 +51,7 @@ def family(
                 for name in names
             ),
             branches=(
-                ExpansionBranch(
+                ExpansionVariant(
                     opening_width=axes[0], opening_height=axes[1], opening_depth=axes[2], volume=volume, domain=domain
                 ),
             ),
@@ -66,7 +66,7 @@ def compare(sources: tuple[CandidateBuild, ...], openings: list[Opening]) -> Doo
     for opening in openings:
         exact = evaluate_door_record(
             DoorRecordLookup(opening=opening),
-            tuple(s for s in sources if s.parameterization is not None or s.door_opening == opening),
+            tuple(s for s in sources if s.formulas is not None or s.door_opening == opening),
             evaluated_at=NOW,
         )
         pieces = [r for r in result.regions if r.contains(opening)]
@@ -76,7 +76,7 @@ def compare(sources: tuple[CandidateBuild, ...], openings: list[Opening]) -> Doo
         assert len(pieces) == 1, opening
         assert pieces[0].ranking == exact.ranking, opening
         assert pieces[0].configurations == tuple(
-            (exact.configurations[i].build_id, exact.configurations[i].branch_index)
+            (exact.configurations[i].build_id, exact.configurations[i].variant_index)
             for i in exact.holder_configuration_ids
         )
     return result
@@ -127,10 +127,10 @@ def test_unbounded_plane_with_a_diagonal_competitor() -> None:
 def test_unclear_growth_competes_only_where_its_source_settles_it(vague: dict[str, object]) -> None:
     known = family(1, ("n",), ("n", "3", "1"), "10n", minimum=2)
     unclear = family(2, ("n",), ("n", "3", "1"), "n", minimum=3)
-    assert unclear.parameterization is not None
-    (parameter,) = unclear.parameterization.parameters
-    document = unclear.parameterization.model_copy(update={"parameters": (parameter.model_copy(update=vague),)})
-    result = compare((known, replace(unclear, parameterization=document)), [(n, 3, 1) for n in range(1, 20)])
+    assert unclear.formulas is not None
+    (parameter,) = unclear.formulas.parameters
+    document = unclear.formulas.model_copy(update={"parameters": (parameter.model_copy(update=vague),)})
+    result = compare((known, replace(unclear, formulas=document)), [(n, 3, 1) for n in range(1, 20)])
     assert result.unsettled_build_ids == (2,)
 
 
@@ -150,16 +150,14 @@ def test_solver_limits_do_not_name_a_wrong_winner() -> None:
 def test_dated_configuration_breaks_xyz_tie_only_at_demonstrated_opening() -> None:
     xyz = ("x", "y", "z")
     a, b = (family(i, xyz, xyz, "x+y+z") for i in (1, 2))
-    assert a.parameterization is not None
-    branch = a.parameterization.branches[0]
+    assert a.formulas is not None
+    variant = a.formulas.branches[0]
     date = ExpansionCompletion(
         opening=(2, 3, 4), completed_at=NOW, evidence=ExpansionEvidence(source_message_id=9, text="Completed at 2x3x4")
     )
     a = replace(
         a,
-        parameterization=a.parameterization.model_copy(
-            update={"branches": (branch.model_copy(update={"completions": (date,)}),)}
-        ),
+        formulas=a.formulas.model_copy(update={"branches": (variant.model_copy(update={"completions": (date,)}),)}),
     )
     result = compare((a, b), [(2, 3, 4), (3, 3, 4), (5, 6, 7)])
     dated, undated = result.at((2, 3, 4)), result.at((3, 3, 4))
@@ -218,7 +216,7 @@ def test_span_compares_only_its_own_openings_and_joins_split_widths() -> None:
     ],
 )
 def test_span_describes_what_an_opening_formula_keeps_fixed(axes: tuple[str, str, str], span: str | None) -> None:
-    source = family(1, ("n", "m"), axes, "1").parameterization
+    source = family(1, ("n", "m"), axes, "1").formulas
     assert source is not None
-    found = OpeningSpan.from_branch(NormalizedExpansion.from_source(source).branches[0])
+    found = OpeningSpan.from_branch(NormalizedExpansion.from_source(source).variants[0])
     assert (found and found.title_size) == span

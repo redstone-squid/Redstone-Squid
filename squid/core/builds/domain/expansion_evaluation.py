@@ -3,7 +3,7 @@
 Normalization compiles the supported syntax without changing source documents.
 Evaluation proves membership at one integer opening size, then evaluates volume
 and timing separately. It neither proves validity over an entire family nor
-publishes records. Alternative branches remain separate configurations.
+publishes records. Alternative variants remain separate configurations.
 """
 
 from collections.abc import Iterator, Sequence
@@ -15,7 +15,7 @@ from itertools import accumulate, product
 from math import prod
 
 from squid.core.builds.domain.expandable_size import ExpandableSize
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
 from squid.core.builds.domain.expansion_math import (
     MAX_BITS,
     ArithmeticFormula,
@@ -68,9 +68,9 @@ class TimingFormula:
 
 
 @dataclass(frozen=True, slots=True)
-class NormalizedBranch:
+class NormalizedVariant:
     index: int
-    source: ExpansionBranch
+    source: ExpansionVariant
     opening: tuple[Formula, ...]
     # False when the source omits the opening width or height, as opposed to
     # stating one the normalizer cannot use. An omitted depth means one block.
@@ -122,24 +122,24 @@ class NormalizedBranch:
 
 @dataclass(frozen=True, slots=True)
 class NormalizedExpansion:
-    """Compiled claims with their original document and branch diagnostics."""
+    """Compiled claims with their original document and variant diagnostics."""
 
-    source: DoorParameterization
-    branches: tuple[NormalizedBranch, ...]
+    source: ExpansionFormulas
+    variants: tuple[NormalizedVariant, ...]
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
 
     @classmethod
-    def from_source(cls, source: DoorParameterization) -> NormalizedExpansion:
+    def from_source(cls, source: ExpansionFormulas) -> NormalizedExpansion:
         # Pydantic generates the hash of this frozen document at runtime.
         return cls._compile(source)  # pyright: ignore[reportArgumentType]
 
     @classmethod
     @lru_cache(maxsize=1024)
-    def _compile(cls, source: DoorParameterization) -> NormalizedExpansion:
+    def _compile(cls, source: ExpansionFormulas) -> NormalizedExpansion:
         """Compile supported claims; failures stay attached to their source fields.
 
         Source record-breaking domains and completion claims are not eligibility
-        constraints. Only branch.domain and structured parameter domains restrict
+        constraints. Only variant.domain and structured parameter domains restrict
         membership. Names are case-sensitive; prose meanings are not interpreted.
         """
         try:
@@ -148,7 +148,7 @@ class NormalizedExpansion:
             return cls(source, (), (ExpansionDiagnostic("parameters", "unsupported", str(error)),))
         if not source.branches:
             return cls(source, (), (ExpansionDiagnostic("branches", "missing", "No configurations supplied."),))
-        return cls(source, tuple(_normalize_branch(parser, branch, i) for i, branch in enumerate(source.branches)))
+        return cls(source, tuple(_normalize_variant(parser, variant, i) for i, variant in enumerate(source.branches)))
 
     @property
     def limits_known(self) -> bool:
@@ -161,7 +161,7 @@ class NormalizedExpansion:
         )
 
     def proves_unbounded_opening(self) -> bool:
-        """Recognize unbounded growth from a stated axis or an affine opening branch."""
+        """Recognize unbounded growth from a stated axis or an affine opening variant."""
         basic = ExpandableSize.from_expansion(self.source)
         if basic is not None:
             return basic.maximum_kind == "unbounded"
@@ -177,20 +177,20 @@ class NormalizedExpansion:
             point = (*minima[:index], start, *minima[index + 1 :])
             step = sum(parameter.repeating_steps)
             advanced = (*point[:index], point[index] + step, *point[index + 1 :])
-            for branch in self.branches:
+            for variant in self.variants:
                 if (
-                    branch.domain is not None
-                    or not branch.domain_valid
-                    or not branch.opening_stated
-                    or branch.inverse is None
+                    variant.domain is not None
+                    or not variant.domain_valid
+                    or not variant.opening_stated
+                    or variant.inverse is None
                 ):
                     continue
-                if any(not isinstance(axis, Polynomial) or axis.degree > 1 for axis in branch.opening):
+                if any(not isinstance(axis, Polynomial) or axis.degree > 1 for axis in variant.opening):
                     continue
                 try:
-                    origin = tuple(axis.evaluate(point) for axis in branch.opening)
+                    origin = tuple(axis.evaluate(point) for axis in variant.opening)
                     increments = tuple(
-                        axis.evaluate(advanced) - start for axis, start in zip(branch.opening, origin, strict=True)
+                        axis.evaluate(advanced) - start for axis, start in zip(variant.opening, origin, strict=True)
                     )
                 except ExpressionError:
                     continue
@@ -201,26 +201,26 @@ class NormalizedExpansion:
                     return True
         return False
 
-    def settled(self) -> DoorParameterization:
+    def settled(self) -> ExpansionFormulas:
         """The source without claims that leave membership unresolved; equal to `source` when it has none.
 
         `evaluate` finds the same supported openings in both. A door that grows from 3 wide with no
-        known limit keeps only 3 wide. Branches keep their indexes; one that can't be settled is
+        known limit keeps only 3 wide. Variants keep their indexes; one that can't be settled is
         emptied. A domain that only fails to evaluate at some openings is kept, so those openings
         stay unresolved.
         """
         parameters = tuple(_settled_parameter(parameter) for parameter in self.source.parameters)
         known = all(parameter.minimum is not None for parameter in parameters)
-        branches = list(self.source.branches)
-        for branch in self.branches:
-            if branch.opening_stated and not (known and branch.inverse is not None and branch.domain_valid):
-                branches[branch.index] = ExpansionBranch()
-        return self.source.model_copy(update={"parameters": parameters, "branches": tuple(branches)})
+        variants = list(self.source.branches)
+        for variant in self.variants:
+            if variant.opening_stated and not (known and variant.inverse is not None and variant.domain_valid):
+                variants[variant.index] = ExpansionVariant()
+        return self.source.model_copy(update={"parameters": parameters, "branches": tuple(variants)})
 
     def review(self, sample: OpeningSample) -> ExpansionReview:
         """Check these facts against the measured opening, for an editor to show as warnings."""
         width, height, depth = sample
-        diagnostics = [*self.diagnostics, *(issue for branch in self.branches for issue in branch.diagnostics)]
+        diagnostics = [*self.diagnostics, *(issue for variant in self.variants for issue in variant.diagnostics)]
         status = None
         if width is not None and height is not None and width > 0 and height > 0 and (depth or 1) > 0:
             point = self.evaluate((width, height, depth or 1))
@@ -249,11 +249,11 @@ class NormalizedExpansion:
         return ExpansionReview(OpeningTitle.from_expansion(sample, self.source).size, status, tuple(kept.values()))
 
     def evaluate(self, opening: tuple[int, int, int]) -> PointEvaluation:
-        """Evaluate each branch at a positive integer opening, without enumerating sizes.
+        """Evaluate each variant at a positive integer opening, without enumerating sizes.
 
-        Unknown domains produce unresolved membership. Outside branches do not
+        Unknown domains produce unresolved membership. Outside variants do not
         compete, and neither do unmapped ones, which lack an opening width or height.
-        Supported branches may still have unknown volume or timings; callers must inspect
+        Supported variants may still have unknown volume or timings; callers must inspect
         metrics and diagnostics before ranking configurations.
         """
         if len(opening) != 3 or any(
@@ -263,7 +263,7 @@ class NormalizedExpansion:
             raise ExpressionError(msg)
         return PointEvaluation(
             opening,
-            tuple(_evaluate_branch(self, branch, opening) for branch in self.branches),
+            tuple(_evaluate_variant(self, variant, opening) for variant in self.variants),
             self.diagnostics,
         )
 
@@ -285,14 +285,14 @@ class ExpansionReview:
 
 @dataclass(frozen=True, slots=True)
 class DoorConfiguration:
-    """A door as one branch of its formulas builds it at an opening.
+    """A door as one variant of its formulas builds it at an opening.
 
-    A null branch index is a fixed door, or formulas without a usable branch. Supported
+    A null variant index is a fixed door, or formulas without a usable variant. Supported
     membership does not imply known metrics. Volume is cumulative wiring volume. Timings
     are game ticks in Door Rules priority order, with None for unknown or invalid values.
     """
 
-    branch_index: int | None
+    variant_index: int | None
     membership: PointStatus
     parameters: tuple[tuple[str, int], ...] = ()
     volume: int | None = None
@@ -308,7 +308,7 @@ class PointEvaluation:
 
     @property
     def competes(self) -> bool:
-        """Whether some branch is supported or unresolved here, as record categories count families."""
+        """Whether some variant is supported or unresolved here, as record categories count families."""
         return any(c.membership in (PointStatus.SUPPORTED, PointStatus.UNRESOLVED) for c in self.configurations)
 
 
@@ -349,7 +349,7 @@ def _inverse(opening: tuple[Formula, ...], count: int) -> tuple[tuple[Fraction, 
     return tuple(tuple(row[count:]) for row in matrix[:count])
 
 
-def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: int) -> NormalizedBranch:
+def _normalize_variant(parser: ExpressionParser, source: ExpansionVariant, index: int) -> NormalizedVariant:
     diagnostics: list[ExpansionDiagnostic] = []
     prefix = f"branches[{index}]"
 
@@ -405,7 +405,7 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
                         ),
                     )
                 )
-    # In legacy branches a Size-labelled triple occupies the reported volume field.
+    # In legacy variants a Size-labelled triple occupies the reported volume field.
     reported = None
     if dimensions is None or (source.build_dimensions is not None and source.volume is not None):
         reported = formula(source.volume, "volume")
@@ -423,13 +423,13 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
                     ),
                 )
             )
-    variants: dict[str | None, list[TimingFormula | None]] = {}
+    timings: dict[str | None, list[TimingFormula | None]] = {}
     seen: set[tuple[str | None, int]] = set()
     for i, timing in enumerate(source.timings):
         field = f"timings[{i}]"
         slot = _TIMING_METHODS.index(timing.method)
         empty_slots: list[TimingFormula | None] = [None] * 6
-        slots = variants.setdefault(timing.variant, empty_slots)
+        slots = timings.setdefault(timing.variant, empty_slots)
         key = (timing.variant, slot)
         if key in seen:
             slots[slot] = None
@@ -448,7 +448,7 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
                 )
             except ExpressionError as error:
                 diagnostics.append(ExpansionDiagnostic(f"{prefix}.{field}", "unsupported", str(error)))
-    return NormalizedBranch(
+    return NormalizedVariant(
         index,
         source,
         opening,
@@ -458,7 +458,7 @@ def _normalize_branch(parser: ExpressionParser, source: ExpansionBranch, index: 
         domain_valid,
         volume,
         tuple(volume_checks),
-        tuple(tuple(slots) for slots in variants.values()),
+        tuple(tuple(slots) for slots in timings.values()),
         tuple(diagnostics),
     )
 
@@ -577,38 +577,38 @@ def _settled_parameter(parameter: ExpansionParameter) -> ExpansionParameter:
     )
 
 
-def _evaluate_branch(
-    expansion: NormalizedExpansion, branch: NormalizedBranch, opening: tuple[int, int, int]
+def _evaluate_variant(
+    expansion: NormalizedExpansion, variant: NormalizedVariant, opening: tuple[int, int, int]
 ) -> DoorConfiguration:
-    if branch.inverse is None:
-        status = PointStatus.UNRESOLVED if branch.opening_stated else PointStatus.UNMAPPED
-        return DoorConfiguration(branch.index, status, diagnostics=branch.diagnostics)
+    if variant.inverse is None:
+        status = PointStatus.UNRESOLVED if variant.opening_stated else PointStatus.UNMAPPED
+        return DoorConfiguration(variant.index, status, diagnostics=variant.diagnostics)
     parameters = tuple(
         sum((coefficient * value for coefficient, value in zip(row, (*opening, 1), strict=True)), Fraction(0))
-        for row in branch.inverse
+        for row in variant.inverse
     )
     if any(value.denominator != 1 for value in parameters):
-        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
+        return DoorConfiguration(variant.index, PointStatus.OUTSIDE_DOMAIN)
     values = tuple(value.numerator for value in parameters)
-    if tuple(formula.evaluate(values) for formula in branch.opening) != opening:
-        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN)
+    if tuple(formula.evaluate(values) for formula in variant.opening) != opening:
+        return DoorConfiguration(variant.index, PointStatus.OUTSIDE_DOMAIN)
     assignments = tuple(
         (parameter.name, value) for parameter, value in zip(expansion.source.parameters, values, strict=True)
     )
-    diagnostics = list(branch.diagnostics)
+    diagnostics = list(variant.diagnostics)
     membership = [
         _contains(parameter, value) for parameter, value in zip(expansion.source.parameters, values, strict=True)
     ]
     if False in membership:
-        return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
-    domain_valid = branch.domain_valid
-    if branch.domain is not None:
+        return DoorConfiguration(variant.index, PointStatus.OUTSIDE_DOMAIN, assignments)
+    domain_valid = variant.domain_valid
+    if variant.domain is not None:
         try:
-            if not branch.domain.evaluate(values):
-                return DoorConfiguration(branch.index, PointStatus.OUTSIDE_DOMAIN, assignments)
+            if not variant.domain.evaluate(values):
+                return DoorConfiguration(variant.index, PointStatus.OUTSIDE_DOMAIN, assignments)
         except ExpressionError as error:
             domain_valid = False
-            diagnostics.append(ExpansionDiagnostic(f"branches[{branch.index}].domain", "invalid_value", str(error)))
+            diagnostics.append(ExpansionDiagnostic(f"branches[{variant.index}].domain", "invalid_value", str(error)))
     for index, supported in enumerate(membership):
         if supported is None:
             diagnostics.append(
@@ -619,7 +619,7 @@ def _evaluate_branch(
                 )
             )
     if None in membership or not domain_valid:
-        return DoorConfiguration(branch.index, PointStatus.UNRESOLVED, assignments, diagnostics=tuple(diagnostics))
+        return DoorConfiguration(variant.index, PointStatus.UNRESOLVED, assignments, diagnostics=tuple(diagnostics))
 
     def measurement(formula: Formula | None, path: str, minimum: int | None) -> int | None:
         if formula is None:
@@ -632,15 +632,15 @@ def _evaluate_branch(
             return None
         return value.numerator
 
-    prefix = f"branches[{branch.index}]"
-    failed_checks = [issue for check, issue in branch.volume_checks if not check.evaluate(values)]
+    prefix = f"branches[{variant.index}]"
+    failed_checks = [issue for check, issue in variant.volume_checks if not check.evaluate(values)]
     diagnostics.extend(failed_checks)
-    volume = None if failed_checks else measurement(branch.volume, f"{prefix}.volume", 1)
+    volume = None if failed_checks else measurement(variant.volume, f"{prefix}.volume", 1)
     timings = tuple(
         tuple(
             measurement(timing.expression, timing.source_path, 0 if slot < 4 else None) if timing is not None else None
-            for slot, timing in enumerate(variants)
+            for slot, timing in enumerate(slots)
         )
-        for variants in branch.timings
+        for slots in variant.timings
     )
-    return DoorConfiguration(branch.index, PointStatus.SUPPORTED, assignments, volume, timings, tuple(diagnostics))
+    return DoorConfiguration(variant.index, PointStatus.SUPPORTED, assignments, volume, timings, tuple(diagnostics))

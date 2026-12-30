@@ -1611,7 +1611,7 @@ export type DoorChanges = {
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
-    parameterization?: DoorParameterization | null;
+    parameterization?: ExpansionFormulas | null;
     tile?: DoorMeasurements | null;
 };
 
@@ -1673,7 +1673,7 @@ export type DoorExpansionReview = {
  * DoorExpansionReviewRequest
  */
 export type DoorExpansionReviewRequest = {
-    expansion: DoorParameterization;
+    expansion: ExpansionFormulas;
     opening?: [
         number | null,
         number | null,
@@ -1732,17 +1732,6 @@ export type DoorOpeningSize = {
     width: number;
     height: number;
     depth: number;
-};
-
-/**
- * DoorParameterization
- */
-export type DoorParameterization = {
-    schema_version?: 1;
-    raw_description?: string | null;
-    parameters?: Array<ExpansionParameter>;
-    branches?: Array<ExpansionBranch>;
-    evidence?: Array<ExpansionEvidence>;
 };
 
 /**
@@ -1855,7 +1844,7 @@ export type DoorSpec = {
     opening_reset_time_approximate?: boolean;
     closing_reset_time_approximate?: boolean;
     orientation?: 'Door' | 'Skydoor' | 'Trapdoor';
-    parameterization?: DoorParameterization | null;
+    parameterization?: ExpansionFormulas | null;
     tile?: DoorMeasurements | null;
 };
 
@@ -2211,7 +2200,7 @@ export type EmptyParams = {
  * EnteredConfiguration
  */
 export type EnteredConfiguration = {
-    branch_index: number | null;
+    variant_index: number | null;
     membership: PointStatus;
     parameters?: Array<[
         string,
@@ -2366,7 +2355,7 @@ export type EventKind = 'approved' | 'rejected' | 'changes_requested' | 'resubmi
  */
 export type ExpandableForm = {
     kind?: 'expandable';
-    formulas: DoorParameterization | null;
+    formulas: ExpansionFormulas | null;
 };
 
 /**
@@ -2380,24 +2369,6 @@ export type ExpandableSummary = {
     volume: string | null;
     at?: DoorAtOpening | null;
     kind?: 'expandable';
-};
-
-/**
- * ExpansionBranch
- */
-export type ExpansionBranch = {
-    label?: string | null;
-    opening_width?: string | null;
-    opening_height?: string | null;
-    opening_depth?: string | null;
-    domain?: string | null;
-    build_dimensions?: ExpansionBuildDimensions | null;
-    volume?: string | null;
-    timings?: Array<ExpansionTiming | unknown>;
-    claimed_record_domain?: string | null;
-    completion_time?: string | null;
-    evidence?: Array<ExpansionEvidence | unknown>;
-    completions?: Array<ExpansionCompletion | unknown>;
 };
 
 /**
@@ -2451,6 +2422,17 @@ export type ExpansionEvidence = {
 };
 
 /**
+ * ExpansionFormulas
+ */
+export type ExpansionFormulas = {
+    schema_version?: 1;
+    raw_description?: string | null;
+    parameters?: Array<ExpansionParameter>;
+    branches?: Array<ExpansionVariant>;
+    evidence?: Array<ExpansionEvidence>;
+};
+
+/**
  * ExpansionParameter
  */
 export type ExpansionParameter = {
@@ -2471,6 +2453,24 @@ export type ExpansionTiming = {
     expression: string;
     unit?: 'game_tick' | 'redstone_tick' | 'second' | 'unknown';
     variant?: string | null;
+};
+
+/**
+ * ExpansionVariant
+ */
+export type ExpansionVariant = {
+    label?: string | null;
+    opening_width?: string | null;
+    opening_height?: string | null;
+    opening_depth?: string | null;
+    domain?: string | null;
+    build_dimensions?: ExpansionBuildDimensions | null;
+    volume?: string | null;
+    timings?: Array<ExpansionTiming | unknown>;
+    claimed_record_domain?: string | null;
+    completion_time?: string | null;
+    evidence?: Array<ExpansionEvidence | unknown>;
+    completions?: Array<ExpansionCompletion | unknown>;
 };
 
 /**

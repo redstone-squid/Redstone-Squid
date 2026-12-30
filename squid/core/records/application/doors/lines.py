@@ -4,7 +4,7 @@ Along an affine line of openings, each affine inverse parameter mapping becomes
 one polynomial in the line's parameter, even for XYZ families. We partition wherever opening
 consistency, bounds, progressions, or domain predicates can change, then consult
 the point evaluator for membership. Unknown membership blocks the whole query;
-known exclusions do not. Documents and branches that omit an opening expression
+known exclusions do not. Documents and variants that omit an opening expression
 are listed with diagnostics but do not compete, as in point lookup.
 Source record claims and sample metrics never compete.
 """
@@ -18,11 +18,11 @@ from math import lcm
 
 from pydantic import BaseModel, ConfigDict
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import (
     ExpansionDiagnostic,
-    NormalizedBranch,
     NormalizedExpansion,
+    NormalizedVariant,
     PointStatus,
 )
 from squid.core.builds.domain.expansion_math import (
@@ -66,7 +66,7 @@ class DoorSource(BaseModel):
     volume: int | None
     minimum_volume: int | None = None
     opening: tuple[int, int, int] | None
-    expansion: DoorParameterization | None
+    expansion: ExpansionFormulas | None
 
     @classmethod
     def from_candidate(cls, source: CandidateBuild) -> DoorSource:
@@ -76,7 +76,7 @@ class DoorSource(BaseModel):
             volume=source.candidate.fixed_volume,
             minimum_volume=source.candidate.minimum_volume,
             opening=source.door_opening,
-            expansion=source.parameterization,
+            expansion=source.formulas,
         )
 
     def to_candidate(self) -> CandidateBuild:
@@ -86,7 +86,7 @@ class DoorSource(BaseModel):
             frozenset(),
             (),
             (),
-            parameterization=self.expansion,
+            formulas=self.expansion,
             door_opening=self.opening,
         )
 
@@ -96,11 +96,11 @@ _VARIABLES = ("width",)
 
 @dataclass(frozen=True, slots=True)
 class DoorRegionConfiguration:
-    """Map local compiler IDs back to stored builds and expansion branches."""
+    """Map local compiler IDs back to stored builds and expansion variants."""
 
     id: int
     build_id: int
-    branch_index: int | None
+    variant_index: int | None
     diagnostics: tuple[ExpansionDiagnostic, ...] = ()
 
 
@@ -156,7 +156,7 @@ def _translate_sources(
         raise RegionArithmeticError(msg)
     for source in sorted(sources, key=lambda item: item.candidate.build_id):
         build = source.candidate
-        if source.parameterization is None:
+        if source.formulas is None:
             id = len(configurations)
             configurations.append(DoorRegionConfiguration(id, build.build_id, None))
             if source.door_opening is None:
@@ -178,35 +178,35 @@ def _translate_sources(
                 )
             )
             continue
-        expansion = NormalizedExpansion.from_source(source.parameterization)
-        if not expansion.branches:
+        expansion = NormalizedExpansion.from_source(source.formulas)
+        if not expansion.variants:
             configurations.append(
                 DoorRegionConfiguration(len(configurations), build.build_id, None, expansion.diagnostics)
             )
             continue
-        for branch in expansion.branches:
+        for variant in expansion.variants:
             id = len(configurations)
-            configurations.append(DoorRegionConfiguration(id, build.build_id, branch.index, branch.diagnostics))
+            configurations.append(DoorRegionConfiguration(id, build.build_id, variant.index, variant.diagnostics))
             if len(configurations) > limits.candidates:
                 msg = "Too many source configurations for width-region analysis."
                 raise RegionLimitError(msg)
-            if branch.inverse is None:
-                if branch.opening_stated:
-                    msg = f"Build {build.build_id}, branch {branch.index}: opening coordinates do not determine parameters."
+            if variant.inverse is None:
+                if variant.opening_stated:
+                    msg = f"Build {build.build_id}, variant {variant.index}: opening coordinates do not determine parameters."
                     raise RegionArithmeticError(msg)
                 continue
-            candidate, issues = _branch_candidate(
-                expansion, branch, branch.inverse, id, build.build_id, line, query, limits, budget
+            candidate, issues = _variant_candidate(
+                expansion, variant, variant.inverse, id, build.build_id, line, query, limits, budget
             )
             candidates.append(candidate)
             if issues:
-                configurations[id] = replace(configurations[id], diagnostics=(*branch.diagnostics, *issues))
+                configurations[id] = replace(configurations[id], diagnostics=(*variant.diagnostics, *issues))
     return candidates
 
 
-def _branch_candidate(
+def _variant_candidate(
     expansion: NormalizedExpansion,
-    branch: NormalizedBranch,
+    variant: NormalizedVariant,
     inverse: tuple[tuple[Fraction, ...], ...],
     id: int,
     build_id: int,
@@ -236,7 +236,7 @@ def _branch_candidate(
     # A zero comparison captures every place an opening equation can change truth.
     comparisons = [
         (DomainValue(substitute(formula)), DomainValue(expected))
-        for formula, expected in zip(branch.opening, coordinates, strict=True)
+        for formula, expected in zip(variant.opening, coordinates, strict=True)
     ]
     periodic: list[Formula] = list(parameters)
     for parameter, coordinate in zip(expansion.source.parameters, parameters, strict=True):
@@ -251,17 +251,17 @@ def _branch_candidate(
                 # repeating cycle, so membership cannot change between bounds.
                 periodic.append(scale_formula(coordinate, Fraction(1, sum(parameter.repeating_steps))))
         comparisons.extend((DomainValue(coordinate), DomainValue(_constant(value))) for value in thresholds)
-    if branch.domain is not None:
+    if variant.domain is not None:
         comparisons.extend(
             (
                 DomainValue(substitute(comparison.left.expression), comparison.left.modulus),
                 DomainValue(substitute(comparison.right.expression), comparison.right.modulus),
             )
-            for comparison in _comparisons(branch.domain)
+            for comparison in _comparisons(variant.domain)
         )
     # Split at every change in axis positivity or agreement between sources.
     # The point evaluator can then decide volume eligibility once per span.
-    for check, _ in branch.volume_checks:
+    for check, _ in variant.volume_checks:
         comparisons.append(
             (DomainValue(substitute(check.left.expression)), DomainValue(substitute(check.right.expression)))
         )
@@ -278,13 +278,13 @@ def _branch_candidate(
         budget.spend()
         period = lcm(period, polynomial_phases(formula, max_period=limits.period).period)
         if period > limits.period:
-            msg = f"Build {build_id}, branch {branch.index}: domain needs too many residue classes."
+            msg = f"Build {build_id}, variant {variant.index}: domain needs too many residue classes."
             raise RegionLimitError(msg)
     domains: list[IntegerProgression] = []
     issues: dict[ExpansionDiagnostic, int] = {}
-    volume = substitute(branch.volume) if branch.volume is not None else None
-    # Evaluate only this branch; other alternatives are translated independently.
-    single = replace(expansion, branches=(branch,))
+    volume = substitute(variant.volume) if variant.volume is not None else None
+    # Evaluate only this variant; other alternatives are translated independently.
+    single = replace(expansion, variants=(variant,))
     for residue in range(period):
         low = -(-(query.minimum - residue) // period)
         high = None if query.maximum is None else (query.maximum - residue) // period
@@ -313,11 +313,11 @@ def _branch_candidate(
             width = period * start + residue
             point = single.evaluate(line.opening(width)).configurations[0]
             if point.membership is PointStatus.UNRESOLVED:
-                msg = f"Build {build_id}, branch {branch.index}: membership is unknown at width {width}."
+                msg = f"Build {build_id}, variant {variant.index}: membership is unknown at width {width}."
                 raise RegionArithmeticError(msg)
             if point.membership is PointStatus.SUPPORTED:
-                if branch.volume_checks:
-                    failed = [issue for _, issue in branch.volume_checks if issue in point.diagnostics]
+                if variant.volume_checks:
+                    failed = [issue for _, issue in variant.volume_checks if issue in point.diagnostics]
                     if failed:
                         for issue in failed:
                             issues.setdefault(issue, width)
@@ -326,7 +326,7 @@ def _branch_candidate(
                     value = volume.evaluate((width,))
                     measured = value.numerator if value > 0 and value.denominator == 1 else None
                     if measured != point.volume:
-                        msg = f"Build {build_id}, branch {branch.index}: translated volume disagrees with point evaluation."
+                        msg = f"Build {build_id}, variant {variant.index}: translated volume disagrees with point evaluation."
                         raise RegionArithmeticError(msg)
                 domain = IntegerProgression(
                     width, None if stop is None else period * (stop - 1) + residue, period, residue
@@ -336,11 +336,11 @@ def _branch_candidate(
                     domain = replace(domain, minimum=previous.minimum)
                 domains.append(domain)
                 if len(domains) > limits.domain_pieces:
-                    msg = f"Build {build_id}, branch {branch.index}: too many domain pieces."
+                    msg = f"Build {build_id}, variant {variant.index}: too many domain pieces."
                     raise RegionLimitError(msg)
     dated_widths = tuple(
         (index, item.completed_at)
-        for item in branch.source.completions
+        for item in variant.source.completions
         if (index := line.index(item.opening)) is not None
     )
     return SmallestRegionCandidate(id, build_id, tuple(domains), volume, dated_widths=dated_widths), tuple(

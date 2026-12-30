@@ -25,7 +25,7 @@ from squid.core.builds.domain import (
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorKind
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
@@ -218,7 +218,7 @@ def spec_from_answers(category: BuildCategory | None, answers: Mapping[str, JSON
         # Without an answer, the restrictions decide which of the two applies.
         form = text("door_form")
         try:
-            expansion = DoorParameterization.model_validate(answers["door_expansion"])
+            expansion = ExpansionFormulas.model_validate(answers["door_expansion"])
         except KeyError, PydanticValidationError:
             expansion = None
         details = DoorSpec(

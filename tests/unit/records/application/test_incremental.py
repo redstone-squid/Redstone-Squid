@@ -17,7 +17,7 @@ import anyio
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch
@@ -31,11 +31,11 @@ _PIN = 2
 _TYPE = CandidateTag(id=20, kind=RecordTagRole.PATTERN, name="Regular")
 _FLUSH = CandidateTag(id=1, kind=RecordTagRole.RESTRICTION, name="Flush", restriction_type="wiring-placement")
 _SILENT = CandidateTag(id=2, kind=RecordTagRole.RESTRICTION, name="Silent", restriction_type="miscellaneous")
-_FAMILY = DoorParameterization(
+_FAMILY = ExpansionFormulas(
     parameters=(
         ExpansionParameter(name="n", minimum=2, maximum_kind="unbounded", initial_steps=(), repeating_steps=(1,)),
     ),
-    branches=(ExpansionBranch(opening_width="n", opening_height="2", opening_depth="1", volume="5n"),),
+    branches=(ExpansionVariant(opening_width="n", opening_height="2", opening_depth="1", volume="5n"),),
 )
 
 
@@ -80,7 +80,7 @@ def _builds(draw: st.DrawFn, build_id: int) -> CandidateBuild:
             restrictions=restrictions,
             types=(_TYPE,),
             door=door,
-            parameterization=_FAMILY,
+            formulas=_FAMILY,
         )
     day = draw(st.none() | st.integers(1, 5))
     return CandidateBuild(

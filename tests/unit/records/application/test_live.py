@@ -6,12 +6,12 @@ from datetime import UTC, datetime
 import pytest
 
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
     ExpansionCompletion,
     ExpansionEvidence,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import PointStatus
 from squid.core.records.application.candidates import CandidateBuild
@@ -33,8 +33,8 @@ def fixed(build_id: int = 1, *, volume: int = 100, opening_time: int = 10) -> Ca
     )
 
 
-def branch(volume: str = "10n", opening_time: str = "n") -> ExpansionBranch:
-    return ExpansionBranch(
+def variant(volume: str = "10n", opening_time: str = "n") -> ExpansionVariant:
+    return ExpansionVariant(
         opening_width="n",
         opening_height="3",
         opening_depth="1",
@@ -46,10 +46,10 @@ def branch(volume: str = "10n", opening_time: str = "n") -> ExpansionBranch:
     )
 
 
-def family(*branches: ExpansionBranch, parameter: ExpansionParameter | None = None) -> CandidateBuild:
+def family(*variants: ExpansionVariant, parameter: ExpansionParameter | None = None) -> CandidateBuild:
     return replace(
         fixed(2, volume=1, opening_time=1),
-        parameterization=DoorParameterization(
+        formulas=ExpansionFormulas(
             parameters=(
                 parameter
                 or ExpansionParameter(
@@ -60,7 +60,7 @@ def family(*branches: ExpansionBranch, parameter: ExpansionParameter | None = No
                     repeating_steps=(1,),
                 ),
             ),
-            branches=branches or (branch(),),
+            branches=variants or (variant(),),
         ),
     )
 
@@ -96,13 +96,13 @@ def test_undated_tie_loses_to_dated_build_and_is_reported() -> None:
 
 
 def test_changing_winning_configurations_keeps_the_builds_holder_period_open() -> None:
-    def dated(volume: str, year: int) -> ExpansionBranch:
+    def dated(volume: str, year: int) -> ExpansionVariant:
         completion = ExpansionCompletion(
             opening=(6, 3, 1),
             completed_at=NOW.replace(year=year),
             evidence=ExpansionEvidence(source_message_id=42, text="6x3 completed"),
         )
-        return branch(volume).model_copy(update={"completions": (completion,)})
+        return variant(volume).model_copy(update={"completions": (completion,)})
 
     result = lookup(family(dated("30", 2024), dated("10", 2025), dated("10", 2025)))
     assert result.holder_configuration_ids == (1, 2)
@@ -122,7 +122,7 @@ def test_unknown_membership_alone_cannot_claim_record() -> None:
 
 
 def test_unknown_primary_metric_preserves_existing_exclusion_rule() -> None:
-    result = lookup(fixed(), family(branch(volume="unsupported(n)")))
+    result = lookup(fixed(), family(variant(volume="unsupported(n)")))
     assert result.ranking.holder_ids == (1,)
     assert result.configurations[1].volume is None
     assert result.configurations[1].diagnostics
@@ -133,7 +133,7 @@ def test_frontier_credit_follows_each_familys_supported_openings() -> None:
         parameter = ExpansionParameter(
             name="n", minimum=start, maximum=end, maximum_kind="finite", initial_steps=(), repeating_steps=(1,)
         )
-        source = family(branch("10n", "4"), parameter=parameter)
+        source = family(variant("10n", "4"), parameter=parameter)
         return replace(source, candidate=replace(source.candidate, build_id=build_id))
 
     families = (ranged(1, 3, 8), ranged(2, 6, 12))

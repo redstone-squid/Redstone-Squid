@@ -412,7 +412,7 @@ class _Summaries:
             build.at_opening(None if formulas is None else DoorAtOpening.from_formulas(formulas, opening))
             for build_id in build_ids
             if (build := self.builds.get(build_id)) is not None
-            for formulas in (self.sources[build_id].parameterization,)
+            for formulas in (self.sources[build_id].formulas,)
         )
 
 

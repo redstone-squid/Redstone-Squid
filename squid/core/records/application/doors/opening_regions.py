@@ -15,8 +15,8 @@ from itertools import combinations, pairwise, product
 from math import gcd, lcm, prod
 from typing import Literal
 
-from squid.core.builds.domain.expansion import ExpansionBranch
-from squid.core.builds.domain.expansion_evaluation import NormalizedBranch, NormalizedExpansion, PointStatus
+from squid.core.builds.domain.expansion import ExpansionVariant
+from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion, NormalizedVariant, PointStatus
 from squid.core.builds.domain.expansion_math import (
     Comparison,
     DomainValue,
@@ -50,9 +50,9 @@ from squid.core.records.domain.regions.widths import (
 
 
 @dataclass(frozen=True, slots=True)
-class _Branch:
+class _Variant:
     source: CandidateBuild
-    branch: NormalizedBranch
+    variant: NormalizedVariant
 
 
 def analyze_door_regions(
@@ -102,12 +102,12 @@ def _settle(
     settled: list[CandidateBuild] = []
     unsettled: list[int] = []
     for source in sources:
-        if (document := source.parameterization) is not None:
+        if (document := source.formulas) is not None:
             expansion = NormalizedExpansion.from_source(document)
             known = expansion.settled()
             if known != document:
-                source = replace(source, parameterization=known)
-                reached = [OpeningSpan.from_branch(branch) for branch in expansion.branches if branch.opening_stated]
+                source = replace(source, formulas=known)
+                reached = [OpeningSpan.from_branch(variant) for variant in expansion.variants if variant.opening_stated]
                 if span is None or any(other is None or other.meets(span) for other in reached):
                     unsettled.append(source.candidate.build_id)
         settled.append(source)
@@ -118,11 +118,11 @@ def _analyze_line(
     sources: Sequence[CandidateBuild], line: OpeningLine, limits: RegionLimits
 ) -> tuple[DoorWinningRegion, ...]:
     budget = ArithmeticBudget(limits.arithmetic_steps)
-    families = [source for source in sources if source.parameterization is not None]
+    families = [source for source in sources if source.formulas is not None]
     fixed: dict[Opening, list[CandidateBuild]] = defaultdict(list)
     for source in sources:
         opening = source.door_opening
-        if source.parameterization is None and opening is not None and (line.index(opening) or 0) >= 1:
+        if source.formulas is None and opening is not None and (line.index(opening) or 0) >= 1:
             fixed[opening].append(source)
     regions = _line_regions(families, line, limits, budget)
     budget.spend(len(fixed) * (len(families) + 1) + sum(map(len, fixed.values())))
@@ -134,52 +134,52 @@ def _analyze(sources: Sequence[CandidateBuild], limits: RegionLimits) -> tuple[D
     families: list[CandidateBuild] = []
     points: set[Opening] = set()
     lines: set[OpeningLine] = set()
-    charts: dict[OpeningGrid, list[_Branch]] = defaultdict(list)
+    charts: dict[OpeningGrid, list[_Variant]] = defaultdict(list)
     symbolic: dict[int, CandidateBuild] = {}
     budget = ArithmeticBudget(limits.arithmetic_steps)
     family_configurations = 0
     for source in sorted(sources, key=lambda s: s.candidate.build_id):
-        if source.parameterization is None:
+        if source.formulas is None:
             if source.door_opening is None:
                 msg = f"Fixed build {source.candidate.build_id} has no verified opening."
                 raise RegionArithmeticError(msg)
             fixed[source.door_opening].append(source)
             points.add(source.door_opening)
             continue
-        family = NormalizedExpansion.from_source(source.parameterization)
+        family = NormalizedExpansion.from_source(source.formulas)
         families.append(source)
-        family_configurations += max(1, len(family.branches))
+        family_configurations += max(1, len(family.variants))
         parameters = family.source.parameters
         bounds = tuple((p.minimum or 0, p.maximum) for p in parameters)
         size = prod(high - low + 1 for low, high in bounds if high is not None)
         finite = all(high is not None for _, high in bounds) and size <= limits.regions
-        for branch in family.branches:
-            if not branch.opening_stated:
+        for variant in family.variants:
+            if not variant.opening_stated:
                 continue
-            if branch.inverse is None:
-                msg = f"Build {source.candidate.build_id}, branch {branch.index}: unsupported opening mapping."
+            if variant.inverse is None:
+                msg = f"Build {source.candidate.build_id}, variant {variant.index}: unsupported opening mapping."
                 raise RegionArithmeticError(msg)
             if any(p.minimum is None for p in parameters):
                 msg = f"Build {source.candidate.build_id} has a parameter with no established lower bound."
                 raise RegionArithmeticError(msg)
-            points.update(completion.opening for completion in branch.source.completions)
+            points.update(completion.opening for completion in variant.source.completions)
             if finite:
                 budget.spend(size)
                 for values in product(*(range(low, high + 1) for low, high in bounds if high is not None)):
-                    width, height, depth = (formula.evaluate(values) for formula in branch.opening)
+                    width, height, depth = (formula.evaluate(values) for formula in variant.opening)
                     if all(axis >= 1 and axis.denominator == 1 for axis in (width, height, depth)):
                         points.add((width.numerator, height.numerator, depth.numerator))
             else:
                 symbolic[source.candidate.build_id] = source
                 if len(parameters) == 1:
-                    lines.add(_opening_line(branch))
+                    lines.add(_opening_line(variant))
                 else:
                     try:
-                        grids = branch.opening_grids(parameters, most=limits.domain_pieces)
+                        grids = variant.opening_grids(parameters, most=limits.domain_pieces)
                     except OpeningGridError as error:
                         raise RegionArithmeticError(str(error)) from error
                     for grid in grids:
-                        charts[grid].append(_Branch(source, branch))
+                        charts[grid].append(_Variant(source, variant))
     if len(symbolic) > limits.candidates or len(charts) + len(lines) > limits.domain_pieces:
         msg = "Symbolic opening domains exceed the region analysis limits."
         raise RegionLimitError(msg)
@@ -243,7 +243,7 @@ def _line_regions(
     for piece in result.analysis.regions:
         if piece.ranking:
             winners = (result.configurations[index] for index in piece.holder_configuration_ids)
-            awards[piece.ranking, tuple((w.build_id, w.branch_index) for w in winners)].append(piece.domain)
+            awards[piece.ranking, tuple((w.build_id, w.variant_index) for w in winners)].append(piece.domain)
     return [
         DoorWinningRegion(
             domain=line.grid(domain.minimum, domain.maximum, domain.period),
@@ -304,7 +304,7 @@ def _at(opening: Opening, sources: Sequence[CandidateBuild]) -> DoorWinningRegio
     return DoorWinningRegion(
         domain=OpeningGrid(origin=opening),
         ranking=result.ranking,
-        configurations=tuple((c.build_id, c.branch_index) for c in configs),
+        configurations=tuple((c.build_id, c.variant_index) for c in configs),
     )
 
 
@@ -351,11 +351,11 @@ def _coalesce(points: list[DoorWinningRegion]) -> Iterator[DoorWinningRegion]:
     yield from pieces
 
 
-def _opening_line(branch: NormalizedBranch) -> OpeningLine:
-    """A canonical primitive ray containing every integer opening of this affine branch."""
+def _opening_line(variant: NormalizedVariant) -> OpeningLine:
+    """A canonical primitive ray containing every integer opening of this affine variant."""
     offsets: list[int] = []
     strides: list[int] = []
-    for axis in branch.opening:
+    for axis in variant.opening:
         if not isinstance(axis, Polynomial) or axis.degree > 1 or any(v.denominator != 1 for _, v in axis.terms):
             msg = "Unbounded opening lines require integral affine opening expressions."
             raise RegionArithmeticError(msg)
@@ -434,14 +434,14 @@ def _sign(poly: Polynomial, grid: OpeningGrid) -> int | None:
 
 
 def _partition_grids(
-    charts: dict[OpeningGrid, list[_Branch]], limits: RegionLimits
-) -> Iterator[tuple[OpeningGrid, list[_Branch]]]:
+    charts: dict[OpeningGrid, list[_Variant]], limits: RegionLimits
+) -> Iterator[tuple[OpeningGrid, list[_Variant]]]:
     """Partition aligned grids at every start and end in parameter coordinates."""
     pending = dict(charts)
     while pending:
         anchor = next(iter(pending))
         directions = tuple(step.delta for step in anchor.steps)
-        aligned: list[tuple[tuple[int, ...], OpeningGrid, list[_Branch]]] = []
+        aligned: list[tuple[tuple[int, ...], OpeningGrid, list[_Variant]]] = []
         for grid in tuple(pending):
             if tuple(step.delta for step in grid.steps) == directions:
                 origin = anchor.indices(grid.origin, bounded=False)
@@ -475,7 +475,9 @@ def _partition_grids(
                 for i, base in enumerate(anchor.origin)
             ]
             x, y, z = corner
-            participants = [branch for _, grid, branches in aligned if grid.contains((x, y, z)) for branch in branches]
+            participants = [
+                variant for _, grid, variants in aligned if grid.contains((x, y, z)) for variant in variants
+            ]
             if participants:
                 steps = tuple(
                     OpeningStep(delta=delta, last=None if hi is None else hi - lo)
@@ -486,7 +488,7 @@ def _partition_grids(
 
 
 def _rank_grid(
-    grid: OpeningGrid, participants: Sequence[_Branch], budget: ArithmeticBudget
+    grid: OpeningGrid, participants: Sequence[_Variant], budget: ArithmeticBudget
 ) -> Iterator[DoorWinningRegion]:
     budget.spend()
     surfaces: list[Polynomial] = []
@@ -623,27 +625,27 @@ def _condition(grid: OpeningGrid, poly: Polynomial, sign: int) -> OpeningConditi
     return OpeningCondition(terms=terms, sign=direction)
 
 
-def _boundaries(grid: OpeningGrid, participants: Sequence[_Branch]) -> Iterator[Polynomial]:
+def _boundaries(grid: OpeningGrid, participants: Sequence[_Variant]) -> Iterator[Polynomial]:
     """Polynomials whose signs decide membership, volume eligibility and rank."""
     variables = ("i", "j", "k")[: len(grid.steps)]
     volumes: list[Polynomial] = []
     for participant in participants:
-        branch = participant.branch
-        assert branch.inverse is not None
+        variant = participant.variant
+        assert variant.inverse is not None
         parameters = []
-        for inverse in branch.inverse:
+        for inverse in variant.inverse:
             base = sum((a * b for a, b in zip(inverse[:3], grid.origin, strict=True)), inverse[3])
             terms = {(0,) * len(variables): base}
             for i, step in enumerate(grid.steps):
                 powers = tuple(int(i == j) for j in range(len(variables)))
                 terms[powers] = sum((a * b for a, b in zip(inverse[:3], step.delta, strict=True)), Fraction(0))
             parameters.append(Polynomial.create(variables, terms))
-        if not branch.domain_valid:
-            msg = "A branch has an unsupported domain predicate."
+        if not variant.domain_valid:
+            msg = "A variant has an unsupported domain predicate."
             raise RegionArithmeticError(msg)
-        comparisons: list[Predicate] = [check for check, _ in branch.volume_checks]
-        if branch.domain is not None:
-            comparisons.append(branch.domain)
+        comparisons: list[Predicate] = [check for check, _ in variant.volume_checks]
+        if variant.domain is not None:
+            comparisons.append(variant.domain)
         while comparisons:
             check = comparisons.pop()
             if isinstance(check, Comparison):
@@ -651,8 +653,8 @@ def _boundaries(grid: OpeningGrid, participants: Sequence[_Branch]) -> Iterator[
                 yield left.add(right.scale(Fraction(-1)))
             else:
                 comparisons.extend(check.children)
-        if branch.volume is not None:
-            volume = _grid_value(DomainValue(branch.volume), tuple(parameters), variables)
+        if variant.volume is not None:
+            volume = _grid_value(DomainValue(variant.volume), tuple(parameters), variables)
             if any(c.denominator != 1 for _, c in volume.terms):
                 msg = "Volume integrality requires a finer opening grid."
                 raise RegionArithmeticError(msg)
@@ -672,27 +674,27 @@ def _grid_value(value: DomainValue, parameters: tuple[Polynomial, ...], variable
     return Polynomial.constant(variables, poly.evaluate((0,) * len(variables)) % value.modulus)
 
 
-def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Branch]) -> DoorWinningRegion | None:
+def _grid_result(opening: Opening, grid: OpeningGrid, participants: Iterable[_Variant]) -> DoorWinningRegion | None:
     # Rank at an undated opening. Explicitly dated configurations are checked as
     # exact points, including when a dated exception occurs at the grid's origin.
     branches_at_grid: dict[int, set[int]] = defaultdict(set)
     participants = tuple(participants)
     for participant in participants:
-        branches_at_grid[participant.source.candidate.build_id].add(participant.branch.index)
+        branches_at_grid[participant.source.candidate.build_id].add(participant.variant.index)
     sources: dict[int, CandidateBuild] = {}
     for participant in participants:
         source = participant.source
         if source.candidate.build_id in sources:
             continue
-        document = source.parameterization
+        document = source.formulas
         assert document is not None
         keep = branches_at_grid[source.candidate.build_id]
-        branches = tuple(
-            b.model_copy(update={"completions": ()}) if i in keep else ExpansionBranch()
+        variants = tuple(
+            b.model_copy(update={"completions": ()}) if i in keep else ExpansionVariant()
             for i, b in enumerate(document.branches)
         )
         sources[source.candidate.build_id] = replace(
-            source, parameterization=document.model_copy(update={"branches": branches})
+            source, formulas=document.model_copy(update={"branches": variants})
         )
     winner = _at(opening, tuple(sources.values()))
     return winner.model_copy(update={"domain": grid}) if winner else None

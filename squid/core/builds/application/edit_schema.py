@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from squid.core.builds.domain import Dimensions, DoorTypeLiteral, MediaLink, ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS, DoorMeasurements
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
@@ -49,7 +49,7 @@ class DoorChanges(EntranceChanges):
     """Changes to a door's opening, timings, orientation and expansion document."""
 
     orientation: DoorTypeLiteral = "Door"
-    parameterization: DoorParameterization | None = None
+    parameterization: ExpansionFormulas | None = None
     """How the door expands. A tileable door has none."""
     tile: DoorMeasurements | None = None
     """One tile's opening, size and timings. Only a tileable door has one."""

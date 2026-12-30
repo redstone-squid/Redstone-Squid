@@ -8,9 +8,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionParameter,
+    ExpansionVariant,
 )
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.doors.lines import DoorLineAnalysis, analyze_door_line
@@ -35,7 +35,7 @@ def parameter(name: str = "n", *, steps: tuple[int, ...] = (1,), initial: tuple[
 
 
 def family(
-    *branches: ExpansionBranch,
+    *variants: ExpansionVariant,
     parameters: tuple[ExpansionParameter, ...] | None = None,
     build_id: int = 1,
 ) -> CandidateBuild:
@@ -45,16 +45,14 @@ def family(
         version_ids=frozenset(),
         restrictions=(),
         types=(),
-        parameterization=DoorParameterization(
-            parameters=parameters or (parameter(),), branches=branches or (branch(),)
-        ),
+        formulas=ExpansionFormulas(parameters=parameters or (parameter(),), branches=variants or (variant(),)),
     )
 
 
-def branch(
+def variant(
     *, width: str = "n", height: str = "3", depth: str = "1", volume: str = "10n", domain: str | None = None
-) -> ExpansionBranch:
-    return ExpansionBranch(
+) -> ExpansionVariant:
+    return ExpansionVariant(
         opening_width=width, opening_height=height, opening_depth=depth, volume=volume, domain=domain
     )
 
@@ -83,25 +81,23 @@ def assert_points(
         regions = [region for region in result.analysis.regions if region.domain.contains(width)]
         assert len(regions) == 1
         active = [
-            source
-            for source in sources
-            if source.parameterization is not None or source.door_opening == (width, height, depth)
+            source for source in sources if source.formulas is not None or source.door_opening == (width, height, depth)
         ]
         expected = evaluate_door_record(DoorRecordLookup(opening=(width, height, depth)), active, evaluated_at=NOW)
         assert regions[0].ranking == expected.ranking
 
 
 def test_stored_formulas_and_fixed_exceptions() -> None:
-    sources = [family(branch(volume="ceil(3n/2)+20")), fixed(9999)]
+    sources = [family(variant(volume="ceil(3n/2)+20")), fixed(9999)]
     result = analyze_widths(sources, height=3)
     assert_points(sources, result, widths=[1, 2, 3, 9998, 9999, 10000])
-    assert [(c.build_id, c.branch_index) for c in result.configurations] == [(1, 0), (10, None)]
+    assert [(c.build_id, c.variant_index) for c in result.configurations] == [(1, 0), (10, None)]
 
 
 def test_xyz_family_becomes_a_width_slice() -> None:
     sources = [
         family(
-            branch(width="x", height="y", depth="z", volume="(x+3)(y+3)(z+1)"),
+            variant(width="x", height="y", depth="z", volume="(x+3)(y+3)(z+1)"),
             parameters=tuple(parameter(name) for name in ("x", "y", "z")),
         ),
         fixed(6, height=4, depth=2),
@@ -119,7 +115,7 @@ def test_xyz_family_becomes_a_width_slice() -> None:
     ],
 )
 def test_module_counts_and_coupled_or_rounded_openings(width: str, height: str, volume: str) -> None:
-    sources = [family(branch(width=width, height=height, volume=volume))]
+    sources = [family(variant(width=width, height=height, volume=volume))]
     assert_points(sources, analyze_widths(sources, height=3))
 
 
@@ -134,11 +130,11 @@ def test_incomplete_domain_blocks_only_queries_that_reach_unknown_sizes() -> Non
     assert_points(sources, result, widths=[1])
 
 
-def test_alternative_branches_keep_their_identity() -> None:
-    sources = [family(branch(volume="n+10"), branch(volume="2n+1", domain="n%2=0"))]
+def test_alternative_variants_keep_their_identity() -> None:
+    sources = [family(variant(volume="n+10"), variant(volume="2n+1", domain="n%2=0"))]
     result = analyze_widths(sources, height=3)
     assert_points(sources, result)
-    assert [(c.id, c.branch_index) for c in result.configurations] == [(0, 0), (1, 1)]
+    assert [(c.id, c.variant_index) for c in result.configurations] == [(0, 0), (1, 1)]
 
 
 @given(st.integers(1, 5), st.integers(-3, 4), st.lists(st.integers(1, 3), min_size=1, max_size=3))
@@ -146,7 +142,7 @@ def test_alternative_branches_keep_their_identity() -> None:
 def test_generated_module_mappings_and_progressions(scale: int, offset: int, steps: list[int]) -> None:
     sources = [
         family(
-            branch(width=f"{scale}n+({offset})", volume="ceil(3n/2)+10"), parameters=(parameter(steps=tuple(steps)),)
+            variant(width=f"{scale}n+({offset})", volume="ceil(3n/2)+10"), parameters=(parameter(steps=tuple(steps)),)
         )
     ]
     result = analyze_widths(sources, height=3, maximum=40)

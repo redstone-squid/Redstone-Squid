@@ -1,7 +1,7 @@
 """Source-stated expandable-door facts, independent of any arithmetic solver.
 
 Expressions retain source syntax and are not executable or computationally
-validated. Missing bounds and steps remain unknown. Formula branches describe
+validated. Missing bounds and steps remain unknown. Formula variants describe
 alternative constructions or phases; their overlap is not resolved at ingestion.
 """
 
@@ -85,7 +85,7 @@ class ExpansionBuildDimensions(ExpansionFact):
         return self
 
 
-class ExpansionBranchFacts(ExpansionFact):
+class ExpansionVariantFacts(ExpansionFact):
     """One construction or phase, including any source-claimed record domain."""
 
     label: SourceText | None = None
@@ -118,7 +118,7 @@ class ExpansionBranchFacts(ExpansionFact):
         return self.volume if dimensions is None or self.build_dimensions else None
 
     def reported_build_dimensions(self) -> ExpansionBuildDimensions | None:
-        """Read older branches whose evidence labels a dimension triple as Size."""
+        """Read older variants whose evidence labels a dimension triple as Size."""
         if self.build_dimensions is not None or self.volume is None:
             return self.build_dimensions
         if not any(
@@ -155,11 +155,11 @@ class ExpansionCompletion(ExpansionFact):
     evidence: ExpansionEvidence
 
 
-class ExpansionBranch(ExpansionBranchFacts):
+class ExpansionVariant(ExpansionVariantFacts):
     completions: tuple[ExpansionCompletion, ...] = Field(default=(), max_length=64)
 
 
-class DoorParameterization(ExpansionFact):
+class ExpansionFormulas(ExpansionFact):
     """Versioned source facts retained even when too incomplete for computation.
 
     A null document means no structured expansion facts, not proof that the door
@@ -171,20 +171,21 @@ class DoorParameterization(ExpansionFact):
     schema_version: Literal[1] = 1
     raw_description: SourceText | None = None
     parameters: tuple[ExpansionParameter, ...] = Field(default=(), max_length=16)
-    branches: tuple[ExpansionBranch, ...] = Field(default=(), max_length=64)
+    branches: tuple[ExpansionVariant, ...] = Field(default=(), max_length=64)
+    """The door's variants, under the name that edit history and submitted drafts store."""
     evidence: tuple[ExpansionEvidence, ...] = Field(default=(), max_length=64)
 
     def for_variation(self) -> Self:
         """Keep construction formulas without inheriting the predecessor's evidence or claims."""
-        branches: list[ExpansionBranch] = []
-        for branch in self.branches:
-            dimensions = branch.reported_build_dimensions()
-            legacy_size = dimensions is not None and branch.build_dimensions is None
-            branches.append(
-                branch.model_copy(
+        variants: list[ExpansionVariant] = []
+        for variant in self.branches:
+            dimensions = variant.reported_build_dimensions()
+            legacy_size = dimensions is not None and variant.build_dimensions is None
+            variants.append(
+                variant.model_copy(
                     update={
                         "build_dimensions": dimensions,
-                        "volume": None if legacy_size else branch.volume,
+                        "volume": None if legacy_size else variant.volume,
                         "claimed_record_domain": None,
                         "completion_time": None,
                         "completions": (),
@@ -192,7 +193,7 @@ class DoorParameterization(ExpansionFact):
                     }
                 )
             )
-        return self.model_copy(update={"branches": tuple(branches), "raw_description": None, "evidence": ()})
+        return self.model_copy(update={"branches": tuple(variants), "raw_description": None, "evidence": ()})
 
     @model_validator(mode="after")
     def unique_parameters(self) -> Self:

@@ -74717,7 +74717,7 @@
           "parameterization": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorParameterization"
+                "$ref": "#/components/schemas/ExpansionFormulas"
               },
               {
                 "type": "null"
@@ -74965,7 +74965,7 @@
       "DoorExpansionReviewRequest": {
         "properties": {
           "expansion": {
-            "$ref": "#/components/schemas/DoorParameterization"
+            "$ref": "#/components/schemas/ExpansionFormulas"
           },
           "opening": {
             "prefixItems": [
@@ -75206,52 +75206,6 @@
           "width"
         ],
         "title": "DoorOpeningSize"
-      },
-      "DoorParameterization": {
-        "properties": {
-          "schema_version": {
-            "type": "integer",
-            "const": 1,
-            "default": 1
-          },
-          "raw_description": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "parameters": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionParameter"
-            },
-            "type": "array",
-            "maxItems": 16,
-            "default": []
-          },
-          "branches": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionBranch"
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/ExpansionEvidence"
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "DoorParameterization"
       },
       "DoorPointQuery": {
         "properties": {
@@ -75758,7 +75712,7 @@
           "parameterization": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorParameterization"
+                "$ref": "#/components/schemas/ExpansionFormulas"
               },
               {
                 "type": "null"
@@ -76889,7 +76843,7 @@
       },
       "EnteredConfiguration": {
         "properties": {
-          "branch_index": {
+          "variant_index": {
             "oneOf": [
               {
                 "type": "integer"
@@ -76981,10 +76935,10 @@
         },
         "type": "object",
         "required": [
-          "branch_index",
           "build_id",
           "id",
-          "membership"
+          "membership",
+          "variant_index"
         ],
         "title": "EnteredConfiguration"
       },
@@ -77640,7 +77594,7 @@
           "formulas": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/DoorParameterization"
+                "$ref": "#/components/schemas/ExpansionFormulas"
               },
               {
                 "type": "null"
@@ -77724,142 +77678,6 @@
           "width"
         ],
         "title": "ExpandableSummary"
-      },
-      "ExpansionBranch": {
-        "properties": {
-          "label": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "opening_width": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "opening_height": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "opening_depth": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "domain": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "build_dimensions": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ExpansionBuildDimensions"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "volume": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "timings": {
-            "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionTiming"
-                },
-                {}
-              ]
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          },
-          "claimed_record_domain": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "completion_time": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "evidence": {
-            "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionEvidence"
-                },
-                {}
-              ]
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          },
-          "completions": {
-            "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/ExpansionCompletion"
-                },
-                {}
-              ]
-            },
-            "type": "array",
-            "maxItems": 64,
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "ExpansionBranch"
       },
       "ExpansionBuildDimensions": {
         "properties": {
@@ -78004,6 +77822,52 @@
         ],
         "title": "ExpansionEvidence"
       },
+      "ExpansionFormulas": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "default": 1
+          },
+          "raw_description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionParameter"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "default": []
+          },
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionVariant"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ExpansionEvidence"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "ExpansionFormulas"
+      },
       "ExpansionParameter": {
         "properties": {
           "name": {
@@ -78131,6 +77995,142 @@
           "method"
         ],
         "title": "ExpansionTiming"
+      },
+      "ExpansionVariant": {
+        "properties": {
+          "label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_width": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_height": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opening_depth": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domain": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_dimensions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExpansionBuildDimensions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timings": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ExpansionTiming"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "claimed_record_domain": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completion_time": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ExpansionEvidence"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          },
+          "completions": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ExpansionCompletion"
+                },
+                {}
+              ]
+            },
+            "type": "array",
+            "maxItems": 64,
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "ExpansionVariant"
       },
       "ExportFormat": {
         "type": "string",

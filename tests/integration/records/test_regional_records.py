@@ -10,7 +10,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.doors.live import DoorRecordQuery
@@ -48,7 +48,7 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             scaling=ExpandableDoor(
-                DoorParameterization(
+                ExpansionFormulas(
                     parameters=(
                         ExpansionParameter(
                             name="n",
@@ -59,7 +59,9 @@ async def test_worker_tracks_a_family_before_and_after_a_fixed_door_enters(
                             repeating_steps=(1,),
                         ),
                     ),
-                    branches=(ExpansionBranch(opening_width="n", opening_height="n", opening_depth="2", volume="10n"),),
+                    branches=(
+                        ExpansionVariant(opening_width="n", opening_height="n", opening_depth="2", volume="10n"),
+                    ),
                 )
             ),
         )
@@ -173,7 +175,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             scaling=ExpandableDoor(
-                DoorParameterization(
+                ExpansionFormulas(
                     parameters=(
                         ExpansionParameter(
                             name="n",
@@ -183,7 +185,7 @@ async def test_expandable_catalogue_lists_open_and_inherited_categories(
                             repeating_steps=(1,),
                         ),
                     ),
-                    branches=(ExpansionBranch(opening_width="n", opening_height="4", volume="10n"),),
+                    branches=(ExpansionVariant(opening_width="n", opening_height="4", volume="10n"),),
                 )
             ),
         )

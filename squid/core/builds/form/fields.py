@@ -18,7 +18,7 @@ from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorKind
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import MediaLink
@@ -117,7 +117,7 @@ class ValueKind(StrEnum):
     LINK_LIST = "link_list"
     """Links as `{"url": ..., "kind": ...}` objects; see `MediaLink.read_list`."""
     DOOR_EXPANSION = "door_expansion"
-    """A `DoorParameterization` document, or null for a door built at one size."""
+    """A `ExpansionFormulas` document, or null for a door built at one size."""
     PARTIAL_DATE = "partial_date"
     """A year, month or day as an ISO date cut short; see `CompletionDate`."""
 
@@ -887,7 +887,7 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
             return True
         case ValueKind.DOOR_EXPANSION:
             try:
-                DoorParameterization.model_validate(value)
+                ExpansionFormulas.model_validate(value)
             except PydanticValidationError:
                 return False
             return True

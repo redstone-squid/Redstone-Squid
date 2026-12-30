@@ -6,7 +6,7 @@ from uuid import UUID
 
 from whenever import Instant
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.form import (
     CURRENT_SUBMISSION_SCHEMA,
     CURRENT_SUBMISSION_SCHEMA_REVISION,
@@ -88,7 +88,7 @@ class Drafts(ActorBound, SubmissionDraftService):
         now: Instant | None = None,
         draft_id: UUID | None = None,
         inferred: bool = False,
-        door_expansion: DoorParameterization | None = None,
+        door_expansion: ExpansionFormulas | None = None,
         source_messages: tuple[MessageSnapshot, ...] = (),
         source_files: tuple[SubmissionSourceFile, ...] = (),
         source_issues: tuple[str, ...] = (),

@@ -9,7 +9,7 @@ from typing import Self
 
 from squid.core.builds.domain.door_form import DoorScaling, TileableDoor
 from squid.core.builds.domain.expandable_size import AdjustableAxis, FixedAxis, OpeningAxis, read_axis
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_evaluation import DoorConfiguration, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.expansion_math import ExpressionError
 from squid.core.builds.domain.opening_filter import ANY_DOOR_OPENING, DoorOpeningFilter
@@ -51,7 +51,7 @@ class DoorAtOpening:
     """The variant's name, when the door has more than one."""
 
     @classmethod
-    def from_formulas(cls, formulas: DoorParameterization, opening: Opening, *, flippable: bool = False) -> Self | None:
+    def from_formulas(cls, formulas: ExpansionFormulas, opening: Opening, *, flippable: bool = False) -> Self | None:
         """The door at `opening`, or with `flippable`, turned on its side; None when it can't be built there."""
         width, height, depth = opening
         ways = [opening, (height, width, depth)] if flippable and width != height else [opening]
@@ -67,8 +67,8 @@ class DoorAtOpening:
         smallest = min(fitting, key=size)
         # The first set of timings is the main one.
         timings = dict(zip(_TIMINGS, next(iter(smallest.timing_variants), ()), strict=False))
-        assert smallest.branch_index is not None
-        label = formulas.branches[smallest.branch_index].label if len(formulas.branches) > 1 else None
+        assert smallest.variant_index is not None
+        label = formulas.branches[smallest.variant_index].label if len(formulas.branches) > 1 else None
         return cls(opening, supported=True, volume=smallest.volume, variant=label, **timings)
 
 
@@ -85,31 +85,31 @@ class SupportedOpenings:
     """The smallest openings of the variants that aren't in `grids`."""
 
     @classmethod
-    def of(cls, formulas: DoorParameterization) -> Self:
+    def of(cls, formulas: ExpansionFormulas) -> Self:
         # Pydantic generates the hash of this frozen document at runtime.
         return cls._search(formulas)  # pyright: ignore[reportArgumentType]
 
     @classmethod
     @lru_cache(maxsize=2048)
-    def _search(cls, formulas: DoorParameterization) -> Self:
+    def _search(cls, formulas: ExpansionFormulas) -> Self:
         expansion = NormalizedExpansion.from_source(NormalizedExpansion.from_source(formulas).settled())
         parameters = expansion.source.parameters
         grids: list[OpeningGrid] = []
         restricted: list[OpeningGrid] = []
         tried: list[Opening] = []
-        for branch in expansion.branches:
-            if branch.inverse is None or not branch.domain_valid or any(p.minimum is None for p in parameters):
+        for variant in expansion.variants:
+            if variant.inverse is None or not variant.domain_valid or any(p.minimum is None for p in parameters):
                 continue
             try:
-                found = branch.opening_grids(parameters, most=_MOST_GRIDS)
+                found = variant.opening_grids(parameters, most=_MOST_GRIDS)
             except OpeningGridError, ExpressionError:
                 # Formulas that map back from an opening have at most three parameters.
                 side = {1: _MOST_TRIED, 2: 40}.get(len(parameters), 12)
                 values = product(*(range(p.minimum or 0, (p.minimum or 0) + side) for p in parameters))
-                openings = (branch.opening_at(parameters, value) for value in values)
+                openings = (variant.opening_at(parameters, value) for value in values)
                 tried.extend(opening for opening in openings if opening is not None)
                 continue
-            (grids if branch.domain is None else restricted).extend(found)
+            (grids if variant.domain is None else restricted).extend(found)
         result = cls(expansion, tuple(grids), tuple(restricted), tuple(tried))
         nearby = (opening for grid in restricted for opening in result._among(grid, ANY_DOOR_OPENING))
         return replace(result, tried=(*tried, *nearby))
@@ -203,7 +203,7 @@ class OpeningAxisRange:
     step: int | None = None
 
     @classmethod
-    def read(cls, formulas: DoorParameterization, axis: OpeningAxis) -> Self | None:
+    def read(cls, formulas: ExpansionFormulas, axis: OpeningAxis) -> Self | None:
         """How the door sizes `axis`, or None when nobody says or its variants differ."""
         match read_axis(formulas, axis):
             case FixedAxis(size=int(size)):
@@ -211,7 +211,7 @@ class OpeningAxisRange:
             case AdjustableAxis() as side:
                 return cls(side.parameter, side.minimum, side.maximum, side.maximum_kind == "unbounded", side.step)
             case _:
-                stated = {getattr(branch, f"opening_{axis}") for branch in formulas.branches}
+                stated = {getattr(variant, f"opening_{axis}") for variant in formulas.branches}
                 formula = stated.pop() if len(stated) == 1 else None
                 return cls(formula) if formula is not None else None
 
@@ -228,7 +228,7 @@ class OpeningCheck:
     """The closest smaller and larger openings the door supports, when it can't be built at this one."""
 
     @classmethod
-    def of(cls, formulas: DoorParameterization, opening: Opening | None, *, example: Opening | None) -> Self:
+    def of(cls, formulas: ExpansionFormulas, opening: Opening | None, *, example: Opening | None) -> Self:
         """Check `opening`, or without one the door's `example`, or else its smallest supported opening."""
         supported = SupportedOpenings.of(formulas)
         if opening is None:

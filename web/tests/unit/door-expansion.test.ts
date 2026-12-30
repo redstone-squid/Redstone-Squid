@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import ExpansionField from "@/features/submissions/ExpansionField.svelte";
 import { readAxis } from "@/features/submissions/expansion";
-import type { DoorParameterization } from "@/generated/types.gen";
+import type { ExpansionFormulas } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
-const saved: DoorParameterization = {
+const saved: ExpansionFormulas = {
   parameters: [{ name: "w", minimum: 2, maximum_kind: "unbounded", repeating_steps: [1] }],
   branches: [{ opening_width: "w", opening_height: "3", opening_depth: "1" }],
 };
@@ -21,7 +21,7 @@ describe("ExpansionField", () => {
     Promise.resolve({ title: "2+ wide", sample: "supported" as const, diagnostics: [] }),
   );
 
-  function setup(value: DoorParameterization | null) {
+  function setup(value: ExpansionFormulas | null) {
     const onedit = vi.fn();
     const onerror = vi.fn();
     render(ExpansionField, {
@@ -41,7 +41,7 @@ describe("ExpansionField", () => {
       name: m.draftExpansionAxisKind({ axis: m.draftExpansionWidth() }),
     });
     await userEvent.click(within(width).getByRole("radio", { name: m.draftExpansionAdjustable() }));
-    const doc = onedit.mock.lastCall?.[0] as DoorParameterization;
+    const doc = onedit.mock.lastCall?.[0] as ExpansionFormulas;
     expect(readAxis(doc, "width")).toMatchObject({ kind: "adjustable", minimum: 2 });
     expect(doc).toMatchObject({ measured: [2, 3, 1] });
   });
@@ -90,7 +90,7 @@ describe("ExpansionField", () => {
       onedit,
       onerror,
     });
-    const edited = () => onedit.mock.lastCall?.[0] as DoorParameterization;
+    const edited = () => onedit.mock.lastCall?.[0] as ExpansionFormulas;
     await userEvent.click(screen.getByRole("button", { name: m.draftExpansionAddVariant() }));
     expect(edited().branches).toEqual([
       first,
@@ -153,7 +153,7 @@ describe("ExpansionField", () => {
     expect(onedit).not.toHaveBeenCalled();
     await type(m.draftExpansionTo(), m.draftExpansionNoLimitValue());
     await type(m.draftExpansionSteps(), "2, 4");
-    expect((onedit.mock.lastCall?.[0] as DoorParameterization).parameters).toEqual([
+    expect((onedit.mock.lastCall?.[0] as ExpansionFormulas).parameters).toEqual([
       given(saved.parameters?.[0]),
       expect.objectContaining({
         name: "n",

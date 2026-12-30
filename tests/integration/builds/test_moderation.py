@@ -11,7 +11,7 @@ from squid.core.builds.application.moderation import BuildModeration, DoorNeeds,
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_form import ExpandableDoor
 from squid.core.builds.domain.door_needs import DoorNeed
-from squid.core.builds.domain.expansion import DoorParameterization, ExpansionBranch, ExpansionParameter
+from squid.core.builds.domain.expansion import ExpansionFormulas, ExpansionParameter, ExpansionVariant
 from squid.core.builds.errors import BuildRevisionMismatchError
 from squid.core.builds.history_models import BuildHistoryEntry
 from squid.core.builds.models import BuildCredit, Door
@@ -46,9 +46,9 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
             for status in (BuildStatus.APPROVED, BuildStatus.APPROVED, BuildStatus.PENDING)
         ]
         # One door that expands in an unknown way, and one whose largest size and volume nobody gave.
-        growing = DoorParameterization(
+        growing = ExpansionFormulas(
             parameters=(ExpansionParameter(name="n", minimum=2, initial_steps=(), repeating_steps=(1,)),),
-            branches=(ExpansionBranch(opening_width="n", opening_height="3"),),
+            branches=(ExpansionVariant(opening_width="n", opening_height="3"),),
         )
         unlimited, unknown = (
             Door(

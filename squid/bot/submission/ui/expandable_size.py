@@ -1,6 +1,6 @@
 """The Discord editor for the other sizes a door can be built at.
 
-The `door_expansion` answer holds the whole `DoorParameterization` document. This screen edits
+The `door_expansion` answer holds the whole `ExpansionFormulas` document. This screen edits
 it in the same layers as the web: a size per opening axis first, then each variant's formulas,
 build size, volume and timings, then parameters no axis follows. Source evidence is shown but
 never changed, and every save replaces the answer through the workspace, so undo works as for
@@ -30,11 +30,11 @@ from squid.core.builds.domain.expandable_size import (
     with_axis,
 )
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
     ExpansionBuildDimensions,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import ExpansionReview, NormalizedExpansion, PointStatus
 from squid.core.builds.domain.measurements import DoorMeasurements
@@ -66,15 +66,15 @@ _NO_LIMIT = frozenset({"no limit", "none", "unbounded", "∞", "inf", "infinite"
 _TIMING_LINE = re.compile(r"^\s*([a-z_ ]+?)\s*(?:\(([^)]*)\))?\s*:\s*(.+?)\s*$", re.IGNORECASE)
 
 
-def read_expansion(value: JSONValue) -> DoorParameterization | None:
+def read_expansion(value: JSONValue) -> ExpansionFormulas | None:
     """The answer as a document; an unreadable answer reads as no document."""
     try:
-        return DoorParameterization.model_validate(value) if value is not None else None
+        return ExpansionFormulas.model_validate(value) if value is not None else None
     except ValidationError:
         return None
 
 
-def expansion_summary(expansion: DoorParameterization | None) -> Text:
+def expansion_summary(expansion: ExpansionFormulas | None) -> Text:
     """The sizes on one line, such as "Width 3 and up · Height 4"."""
     if expansion is None:
         return tr(t"expansion-none = No sizes given yet")
@@ -111,7 +111,7 @@ def tile_summary(tile: DoorMeasurements) -> Text:
     return Text.join(" · ", parts)
 
 
-def review_lines(ws: AnswerWorkspace, expansion: DoorParameterization) -> list[Text]:
+def review_lines(ws: AnswerWorkspace, expansion: ExpansionFormulas) -> list[Text]:
     """The title the facts give, whether they cover the schematic, and formulas Squid can't use."""
     review = NormalizedExpansion.from_source(expansion).review(_sample(ws.answers))
     lines: list[Text] = []
@@ -137,7 +137,7 @@ class ExpansionScreen(Screen[None]):
     variant: int = ui.state(0)
 
     @property
-    def expansion(self) -> DoorParameterization | None:
+    def expansion(self) -> ExpansionFormulas | None:
         return read_expansion(self.workspace.answers.get(FIELD_ID))
 
     @override
@@ -172,7 +172,7 @@ class ExpansionScreen(Screen[None]):
         )
         return (ui.section(*content, accent=ui.AccentRole.BRAND),)
 
-    def _expansion_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
+    def _expansion_nodes(self, expansion: ExpansionFormulas) -> Sequence[ui.Conditional[ScreenNode]]:
         source = expansion.raw_description or ""
         excerpt = source if len(source) <= 300 else source[:299].rstrip() + "…"
         return (
@@ -182,20 +182,20 @@ class ExpansionScreen(Screen[None]):
             bool(source) and ui.quote(ui.plain(excerpt)),
         )
 
-    def _variant_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
-        branches = expansion.branches
-        index = min(self.variant, max(len(branches) - 1, 0))
-        branch = branches[index] if branches else ExpansionBranch()
-        several = len(branches) > 1
+    def _variant_nodes(self, expansion: ExpansionFormulas) -> Sequence[ui.Conditional[ScreenNode]]:
+        variants = expansion.branches
+        index = min(self.variant, max(len(variants) - 1, 0))
+        variant = variants[index] if variants else ExpansionVariant()
+        several = len(variants) > 1
         return (
             several
             and ui.choices(
-                *(ui.choice(_variant_name(branch, number), key=number) for number, branch in enumerate(branches)),
+                *(ui.choice(_variant_name(variant, number), key=number) for number, variant in enumerate(variants)),
                 selection=(index,),
                 placeholder=tr(t"expansion-pick-variant = Variant to edit"),
                 on_change=self._pick_variant,
             ).windowed(initial=index),
-            ui.paragraph(_branch_text(branch, index, several=several)).truncate(),
+            ui.paragraph(_variant_text(variant, index, several=several)).truncate(),
             ui.action_row(
                 ui.action(tr(t"expansion-formulas = Formulas"), partial(self._edit_formulas, index)),
                 ui.action(tr(t"expansion-size = Size and volume"), partial(self._edit_size, index)),
@@ -210,7 +210,7 @@ class ExpansionScreen(Screen[None]):
             ),
         )
 
-    def _parameter_nodes(self, expansion: DoorParameterization) -> Sequence[ui.Conditional[ScreenNode]]:
+    def _parameter_nodes(self, expansion: ExpansionFormulas) -> Sequence[ui.Conditional[ScreenNode]]:
         axis_names = {
             size.parameter for axis in OPENING_AXES if isinstance(size := read_axis(expansion, axis), AdjustableAxis)
         }
@@ -232,7 +232,7 @@ class ExpansionScreen(Screen[None]):
         )
 
     async def _save(
-        self, event: ui.ActionEventView | ui.SubmitEvent, expansion: DoorParameterization | None, *, base: int
+        self, event: ui.ActionEventView | ui.SubmitEvent, expansion: ExpansionFormulas | None, *, base: int
     ) -> None:
         value = expansion.model_dump(mode="json", exclude_defaults=True) if expansion is not None else None
         await self.workspace.save_values(event.transaction, {FIELD_ID: value}, base_revision=base)
@@ -329,26 +329,26 @@ class ExpansionScreen(Screen[None]):
         )
 
     async def _edit_formulas(self, index: int, event: ui.ActionEventView) -> None:
-        branch = self._branch(index)
+        variant = self._branch(index)
         fields = (
-            _text("label", tr(t"expansion-variant-name = Variant name"), branch.label, maximum=100),
-            _text("opening_width", tr(t"expansion-opening-width = Opening width formula"), branch.opening_width),
-            _text("opening_height", tr(t"expansion-opening-height = Opening height formula"), branch.opening_height),
-            _text("opening_depth", tr(t"expansion-opening-depth = Opening depth formula"), branch.opening_depth),
+            _text("label", tr(t"expansion-variant-name = Variant name"), variant.label, maximum=100),
+            _text("opening_width", tr(t"expansion-opening-width = Opening width formula"), variant.opening_width),
+            _text("opening_height", tr(t"expansion-opening-height = Opening height formula"), variant.opening_height),
+            _text("opening_depth", tr(t"expansion-opening-depth = Opening depth formula"), variant.opening_depth),
             _text(
                 "domain",
                 tr(t"expansion-condition = Only when"),
-                branch.domain,
+                variant.domain,
                 hint=tr(t"expansion-condition-help = For example: w >= 3 and w % 2 == 1"),
             ),
         )
-        await self._branch_form(index, tr(t"expansion-formulas = Formulas"), fields, event)
+        await self._variant_form(index, tr(t"expansion-formulas = Formulas"), fields, event)
 
     async def _edit_size(self, index: int, event: ui.ActionEventView) -> None:
-        branch = self._branch(index)
-        dimensions = branch.reported_build_dimensions()
+        variant = self._branch(index)
+        dimensions = variant.reported_build_dimensions()
         # Older imports kept a "Size" triple in the volume; it shows as the build size instead.
-        legacy = branch.build_dimensions is None and dimensions is not None
+        legacy = variant.build_dimensions is None and dimensions is not None
         width, height, depth = (
             (_axis(dimensions.width), _axis(dimensions.height), _axis(dimensions.depth)) if dimensions else (None,) * 3
         )
@@ -359,15 +359,15 @@ class ExpansionScreen(Screen[None]):
             _text(
                 "volume",
                 tr(t"expansion-volume = Volume formula"),
-                None if legacy else branch.volume,
+                None if legacy else variant.volume,
                 hint=tr(t"expansion-volume-help = Only if it isn't width x height x depth."),
             ),
         )
-        await self._branch_form(index, tr(t"expansion-size = Size and volume"), fields, event)
+        await self._variant_form(index, tr(t"expansion-size = Size and volume"), fields, event)
 
     async def _edit_timings(self, index: int, event: ui.ActionEventView) -> None:
-        branch = self._branch(index)
-        text = "\n".join(_timing_line(timing) for timing in branch.timings)
+        variant = self._branch(index)
+        text = "\n".join(_timing_line(timing) for timing in variant.timings)
         fields = (
             ui.forms.FormText(
                 md_tr(
@@ -384,15 +384,15 @@ class ExpansionScreen(Screen[None]):
                 default=text or None,
             ),
         )
-        await self._branch_form(index, tr(t"expansion-timings = Timings"), fields, event)
+        await self._variant_form(index, tr(t"expansion-timings = Timings"), fields, event)
 
-    async def _branch_form(self, index: int, title: Text, items: tuple[Any, ...], event: ui.ActionEventView) -> None:
+    async def _variant_form(self, index: int, title: Text, items: tuple[Any, ...], event: ui.ActionEventView) -> None:
         base = self.workspace.revision
 
-        def updated(values: Mapping[str, object]) -> DoorParameterization:
-            current = self.expansion or DoorParameterization()
-            branches = list(current.branches or (ExpansionBranch(),))
-            branch = branches[index]
+        def updated(values: Mapping[str, object]) -> ExpansionFormulas:
+            current = self.expansion or ExpansionFormulas()
+            variants = list(current.branches or (ExpansionVariant(),))
+            variant = variants[index]
             changes: dict[str, object] = {
                 key: _blank(values.get(key))
                 for key in ("label", "opening_width", "opening_height", "opening_depth", "domain", "volume")
@@ -407,8 +407,8 @@ class ExpansionScreen(Screen[None]):
                 )
             if "timings" in values:
                 changes["timings"] = _parse_timings(cast(str | None, values.get("timings")))
-            branches[index] = ExpansionBranch.model_validate(branch.model_dump() | changes)
-            return DoorParameterization.model_validate(current.model_dump() | {"branches": branches})
+            variants[index] = ExpansionVariant.model_validate(variant.model_dump() | changes)
+            return ExpansionFormulas.model_validate(current.model_dump() | {"branches": variants})
 
         def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
@@ -425,21 +425,21 @@ class ExpansionScreen(Screen[None]):
         )
 
     async def _add_variant(self, index: int, event: ui.ActionEventView) -> None:
-        current = self.expansion or DoorParameterization()
-        branches = list(current.branches or (ExpansionBranch(),))
+        current = self.expansion or ExpansionFormulas()
+        variants = list(current.branches or (ExpansionVariant(),))
         # A new variant starts as a copy of its sizes and formulas, without the source's evidence.
-        copy = branches[index].model_copy(update={"label": None, "evidence": (), "completions": ()})
-        branches.append(copy)
-        self.variant = len(branches) - 1
-        await self._save(event, current.model_copy(update={"branches": tuple(branches)}), base=self.workspace.revision)
+        copy = variants[index].model_copy(update={"label": None, "evidence": (), "completions": ()})
+        variants.append(copy)
+        self.variant = len(variants) - 1
+        await self._save(event, current.model_copy(update={"branches": tuple(variants)}), base=self.workspace.revision)
 
     async def _remove_variant(self, index: int, event: ui.ActionEventView) -> None:
         current = self.expansion
         if current is None or len(current.branches) < 2:
             return
-        branches = current.branches[:index] + current.branches[index + 1 :]
+        variants = current.branches[:index] + current.branches[index + 1 :]
         self.variant = max(index - 1, 0)
-        await self._save(event, current.model_copy(update={"branches": branches}), base=self.workspace.revision)
+        await self._save(event, current.model_copy(update={"branches": variants}), base=self.workspace.revision)
 
     async def _pick_variant(self, event: ui.ChoiceEvent[Any, int]) -> None:
         self.variant = event.selected[0]
@@ -451,7 +451,7 @@ class ExpansionScreen(Screen[None]):
         await self._parameter_form(event, None)
 
     async def _parameter_form(self, event: ui.ActionEventView, name: str | None) -> None:
-        current = self.expansion or DoorParameterization()
+        current = self.expansion or ExpansionFormulas()
         parameter = next((item for item in current.parameters if item.name == name), None)
         base = self.workspace.revision
         largest = (
@@ -501,7 +501,7 @@ class ExpansionScreen(Screen[None]):
             ),
         )
 
-        def updated(values: Mapping[str, object]) -> DoorParameterization:
+        def updated(values: Mapping[str, object]) -> ExpansionFormulas:
             kind, maximum = _largest(cast(str | None, values.get("largest")))
             raw_steps = _blank(values.get("steps"))
             words = [word for word in re.split(r"[,\s]+", raw_steps or "") if word]
@@ -537,7 +537,7 @@ class ExpansionScreen(Screen[None]):
             parameters = [edited if item.name == name else item for item in current.parameters]
             if parameter is None:
                 parameters.append(edited)
-            return DoorParameterization.model_validate(current.model_dump() | {"parameters": parameters})
+            return ExpansionFormulas.model_validate(current.model_dump() | {"parameters": parameters})
 
         def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
@@ -554,10 +554,10 @@ class ExpansionScreen(Screen[None]):
             ui.forms.FormSpec(title, items, validator=validate), key="expansion-parameter", on_submit=submitted
         )
 
-    def _branch(self, index: int) -> ExpansionBranch:
+    def _branch(self, index: int) -> ExpansionVariant:
         expansion = self.expansion
-        branches = expansion.branches if expansion is not None else ()
-        return branches[index] if index < len(branches) else ExpansionBranch()
+        variants = expansion.branches if expansion is not None else ()
+        return variants[index] if index < len(variants) else ExpansionVariant()
 
     async def _clear(self, event: PressEvent) -> None:
         await self._save(event, None, base=self.workspace.revision)
@@ -566,7 +566,7 @@ class ExpansionScreen(Screen[None]):
         self.complete(event, None)
 
 
-def _stated_axes(expansion: DoorParameterization) -> list[OpeningAxis]:
+def _stated_axes(expansion: ExpansionFormulas) -> list[OpeningAxis]:
     return [axis for axis in OPENING_AXES if read_axis(expansion, axis) != FixedAxis(None)]
 
 
@@ -603,24 +603,24 @@ def _parameter_text(parameter: ExpansionParameter) -> Text:
     return Text.join(" — ", (text, Text(parameter.meaning))) if parameter.meaning else text
 
 
-def _variant_name(branch: ExpansionBranch, index: int) -> str:
+def _variant_name(variant: ExpansionVariant, index: int) -> str:
     number = index + 1
-    return branch.label or Text.resolve(tr(t"expansion-variant = Variant {number}"))
+    return variant.label or Text.resolve(tr(t"expansion-variant = Variant {number}"))
 
 
-def _branch_text(branch: ExpansionBranch, index: int, *, several: bool) -> Text:
+def _variant_text(variant: ExpansionVariant, index: int, *, several: bool) -> Text:
     lines: list[Text] = []
     if several:
-        lines.append(md(t"**{_variant_name(branch, index)}**"))
-    if branch.domain:
-        lines.append(md(t"{tr(t'expansion-condition = Only when')}: `{branch.domain}`"))
-    if (dimensions := branch.reported_build_dimensions()) is not None:
+        lines.append(md(t"**{_variant_name(variant, index)}**"))
+    if variant.domain:
+        lines.append(md(t"{tr(t'expansion-condition = Only when')}: `{variant.domain}`"))
+    if (dimensions := variant.reported_build_dimensions()) is not None:
         size = " x ".join(_axis(value) or "?" for value in (dimensions.width, dimensions.height, dimensions.depth))
         lines.append(md(t"{tr(t'expansion-build-size = Build size')}: `{size}`"))
-    elif branch.volume:
-        lines.append(md(t"{tr(t'expansion-volume = Volume formula')}: `{branch.volume}`"))
-    if branch.timings:
-        lines.extend(md(t"`{_timing_line(timing)}`") for timing in branch.timings[:6])
+    elif variant.volume:
+        lines.append(md(t"{tr(t'expansion-volume = Volume formula')}: `{variant.volume}`"))
+    if variant.timings:
+        lines.extend(md(t"`{_timing_line(timing)}`") for timing in variant.timings[:6])
     if not lines:
         lines.append(tr(t"expansion-no-formulas = No formulas yet."))
     return Text.join("\n", lines)
@@ -698,8 +698,8 @@ def _sample_text(review: ExpansionReview) -> Text | None:
 
 
 def _path_text(path: str) -> Text:
-    """Name the field a diagnostic path such as `branches[1].timings[0]` points at."""
-    match = re.match(r"(branches|parameters)\[(\d+)\]\.?([a-z_]*)", path)
+    """Name the field a diagnostic path such as `variants[1].timings[0]` points at."""
+    match = re.match(r"(variants|parameters)\[(\d+)\]\.?([a-z_]*)", path)
     if match is None:
         return Text(path)
     number = int(match.group(2)) + 1

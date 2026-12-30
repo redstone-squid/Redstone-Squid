@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Protocol
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.errors import ErrorCode, ValidationError
 from squid.core.observability import add_counter
 from squid.core.pagination import MAX_PAGE_OFFSET, PageAnchor
@@ -151,7 +151,7 @@ class SearchService:
             except Exception:
                 logger.exception("Search query embedding generation failed")
         counts = None
-        formulas: Mapping[int, DoorParameterization] = {}
+        formulas: Mapping[int, ExpansionFormulas] = {}
         bins: dict[str, list[tuple[int, int, int]]] | None = None
         async with self._uow_factory() as uow:
             backend = uow.search
@@ -195,7 +195,7 @@ class SearchService:
         )
 
     async def _with_holders(
-        self, hits: tuple[SearchHit, ...], query: SearchQuery, formulas: Mapping[int, DoorParameterization]
+        self, hits: tuple[SearchHit, ...], query: SearchQuery, formulas: Mapping[int, ExpansionFormulas]
     ) -> tuple[SearchHit, ...]:
         """Name the public holders, and measure ranges of sizes with the `formulas` of doors that expand."""
         records = [

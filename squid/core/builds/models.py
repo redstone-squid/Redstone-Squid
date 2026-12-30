@@ -66,7 +66,7 @@ from squid.core.builds.domain.door_form import (
     FixedDoor,
     TileableDoor,
 )
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import PublicBuildPreview, freeze_fields, frozen_field
 from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
@@ -950,7 +950,7 @@ class Door(Entrance, kw_only=True):
         return self.scaling or FixedDoor(super().pictured)
 
     @property
-    def formulas(self) -> DoorParameterization | None:
+    def formulas(self) -> ExpansionFormulas | None:
         return self.scaling.formulas if isinstance(self.scaling, ExpandableDoor) else None
 
     @property

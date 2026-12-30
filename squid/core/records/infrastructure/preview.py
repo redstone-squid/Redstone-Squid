@@ -18,7 +18,7 @@ from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.queries import BuildQueries
 from squid.core.builds.domain import BuildCategory, UnresolvedTags
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.tags import (
     REGULAR_CATEGORIES,
@@ -395,7 +395,7 @@ def _historical_build(
         # The tags just read say whether these measurements are the door's own.
         details = replace(
             spec.door,
-            parameterization=DoorParameterization.model_validate(document) if document is not None else None,
+            parameterization=ExpansionFormulas.model_validate(document) if document is not None else None,
             tile=_TILE.validate_python(tile) if tile is not None else None,
         )
         build.apply_spec(replace(spec, details=details))

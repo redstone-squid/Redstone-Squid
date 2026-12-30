@@ -29,11 +29,11 @@ class DoorNeed(StrEnum):
             }
         else:
             expansion = NormalizedExpansion.from_source(door.formulas) if door.formulas is not None else None
-            branches = expansion.branches if expansion is not None else ()
-            usable = [branch for branch in branches if branch.inverse is not None and branch.domain_valid]
+            variants = expansion.variants if expansion is not None else ()
+            usable = [variant for variant in variants if variant.inverse is not None and variant.domain_valid]
             lacking = {
                 cls.OPENING: not usable,
-                cls.VOLUME: all(branch.volume is None for branch in usable or branches),
+                cls.VOLUME: all(variant.volume is None for variant in usable or variants),
                 cls.LIMITS: expansion is not None and not expansion.limits_known,
             }
         return tuple(need for need in cls if lacking.get(need))

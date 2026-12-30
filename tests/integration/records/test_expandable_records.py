@@ -45,13 +45,13 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         await session.flush()
         expansion = document()
         geometry = ExpansionBuildDimensions(width="ceil(n/2)", height=5, depth=2)
-        branch = expansion.branches[0].model_copy(update={"volume": None, "build_dimensions": geometry})
+        variant = expansion.branches[0].model_copy(update={"volume": None, "build_dimensions": geometry})
         family = Door(
             submitter_account_id=account.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
             scaling=ExpandableDoor(
-                expansion.model_copy(update={"branches": (branch,)}),
+                expansion.model_copy(update={"branches": (variant,)}),
                 DoorMeasurements(
                     door_dimensions=(99, 3, None), size=BuildSize(dimensions=(1, 1, 1)), normal_opening_time=0
                 ),

@@ -8,12 +8,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
-    ExpansionBranchFacts,
     ExpansionBuildDimensions,
     ExpansionEvidence,
+    ExpansionFormulas,
     ExpansionParameter,
+    ExpansionVariant,
+    ExpansionVariantFacts,
     PositiveInteger,
     SourceText,
 )
@@ -51,10 +51,10 @@ class InferredDoorExpansion(BaseModel):
         default=None, description="Verbatim primary-source excerpts; leave null instead of writing a summary."
     )
     parameters: list[InferredExpansionParameter] = Field(default_factory=list, max_length=16)
-    branches: list[ExpansionBranchFacts] = Field(default_factory=list, max_length=64)
+    branches: list[ExpansionVariantFacts] = Field(default_factory=list, max_length=64)
     evidence: list[ExpansionEvidence] = Field(default_factory=list, max_length=64)
 
-    def to_domain(self, sources: Mapping[int, str]) -> DoorParameterization | None:
+    def to_domain(self, sources: Mapping[int, str]) -> ExpansionFormulas | None:
         """Keep partial facts without guessing bounds or trusting invented quotations.
 
         Sources contain only this candidate's selected primary messages, with
@@ -85,14 +85,14 @@ class InferredDoorExpansion(BaseModel):
                 logger.warning("Discarded invalid inferred expansion parameter")
 
         evidence = _ground_evidence(self.evidence, sources)
-        branches: list[ExpansionBranch] = []
-        for branch in self.branches:
+        variants: list[ExpansionVariant] = []
+        for variant in self.branches:
             updates: dict[str, object] = {}
-            branch_evidence = _ground_evidence(branch.evidence, sources)
-            if branch.build_dimensions is not None:
+            branch_evidence = _ground_evidence(variant.evidence, sources)
+            if variant.build_dimensions is not None:
                 axes = {
                     axis: value
-                    for axis, value in branch.build_dimensions
+                    for axis, value in variant.build_dimensions
                     if value is not None and _quote(str(value), sources) is not None
                 }
                 updates["build_dimensions"] = ExpansionBuildDimensions.model_validate(axes) if axes else None
@@ -105,7 +105,7 @@ class InferredDoorExpansion(BaseModel):
                 "claimed_record_domain",
                 "completion_time",
             ):
-                text = getattr(branch, name)
+                text = getattr(variant, name)
                 if text is None:
                     continue
                 quote = _quote(text, sources)
@@ -113,12 +113,12 @@ class InferredDoorExpansion(BaseModel):
                     updates[name] = None
                 elif name in {"domain", "volume", "claimed_record_domain"} and quote not in branch_evidence:
                     branch_evidence.append(quote)
-            updates["timings"] = tuple(timing for timing in branch.timings if _quote(timing.expression, sources))
+            updates["timings"] = tuple(timing for timing in variant.timings if _quote(timing.expression, sources))
             updates["evidence"] = tuple(branch_evidence[:64])
-            grounded = ExpansionBranch.model_validate(branch.model_dump(exclude={"completions"}) | updates)
+            grounded = ExpansionVariant.model_validate(variant.model_dump(exclude={"completions"}) | updates)
             # A label alone states nothing about the door.
-            if grounded.model_copy(update={"label": None}) != ExpansionBranch():
-                branches.append(grounded)
+            if grounded.model_copy(update={"label": None}) != ExpansionVariant():
+                variants.append(grounded)
             evidence.extend(item for item in branch_evidence if item not in evidence)
         raw = _quote(self.raw_description, sources) if self.raw_description else None
         raw_description = raw.text if raw is not None else None
@@ -132,12 +132,12 @@ class InferredDoorExpansion(BaseModel):
                 if len("\n".join(combined)) <= 10_000:
                     excerpts = combined
             raw_description = "\n".join(excerpts) or None
-        if not (raw_description or parameters or branches or evidence):
+        if not (raw_description or parameters or variants or evidence):
             return None
-        return DoorParameterization(
+        return ExpansionFormulas(
             raw_description=raw_description,
             parameters=tuple(parameters.values()),
-            branches=tuple(branches),
+            branches=tuple(variants),
             evidence=tuple(evidence[:64]),
         )
 

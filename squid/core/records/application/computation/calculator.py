@@ -76,7 +76,7 @@ class RecordCalculator:
             for source in snapshot.sources
             if source.candidate.build_id in ids and (version_id is None or version_id in source.version_ids)
         )
-        scaled = any(source.parameterization is not None for source in sources)
+        scaled = any(source.formulas is not None for source in sources)
         evaluation: DoorComparison | None = None
         records: list[ComputedRecordResult] = []
         for criterion in category.criteria:

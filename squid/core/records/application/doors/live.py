@@ -1,8 +1,8 @@
 """Read-only comparisons at a concrete opening size.
 
-Families contribute separate branch configurations. Resolver IDs are local to a
+Families contribute separate variant configurations. Resolver IDs are local to a
 lookup so alternatives cannot overwrite each other or combine their metrics.
-The public result maps those IDs back to builds and retains branch evidence.
+The public result maps those IDs back to builds and retains variant evidence.
 """
 
 import hashlib

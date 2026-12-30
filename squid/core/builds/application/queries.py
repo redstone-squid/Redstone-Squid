@@ -17,7 +17,7 @@ from squid.core.builds.domain.credits import CreditAttribution, CreditKind, Cred
 from squid.core.builds.domain.door_form import ExpandableDoor, TileableDoor
 from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningAxisRange, OpeningCheck
 from squid.core.builds.domain.expandable_size import OPENING_AXES
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import (
     AttachmentKind,
@@ -263,10 +263,10 @@ class ExpandableSummary:
     kind: Literal["expandable"] = "expandable"
 
     @classmethod
-    def from_formulas(cls, formulas: DoorParameterization | None) -> Self:
+    def from_formulas(cls, formulas: ExpansionFormulas | None) -> Self:
         if formulas is None:
             return cls(None, None, None, 0, None)
-        volumes = {branch.volume_formula() for branch in formulas.branches}
+        volumes = {variant.volume_formula() for variant in formulas.branches}
         return cls(
             *(OpeningAxisRange.read(formulas, axis) for axis in OPENING_AXES),
             variants=len(formulas.branches),

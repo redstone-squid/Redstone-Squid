@@ -1,7 +1,7 @@
 import { omit } from "es-toolkit";
 import type {
-  DoorParameterization,
-  ExpansionBranch,
+  ExpansionFormulas,
+  ExpansionVariant,
   ExpansionParameter,
   ExpansionTiming,
 } from "@/generated/types.gen";
@@ -12,7 +12,7 @@ export const OPENING_AXES = ["width", "height", "depth"] as const;
 export type OpeningAxis = (typeof OPENING_AXES)[number];
 export type Opening = [number | null, number | null, number | null];
 type PendingAxis = { size: number | null } | Omit<AdjustableAxis, "kind">;
-export type OpeningEdit = DoorParameterization & {
+export type OpeningEdit = ExpansionFormulas & {
   axis_edits?: Partial<Record<OpeningAxis, PendingAxis>>;
   measured?: Opening;
 };
@@ -45,13 +45,13 @@ export function readExpansion(value: FieldValue): OpeningEdit | null {
   return record(value) ? value : null;
 }
 
-export const branchesOf = (expansion: DoorParameterization | null): ExpansionBranch[] =>
+export const variantsOf = (expansion: ExpansionFormulas | null): ExpansionVariant[] =>
   expansion?.branches ?? [];
-export const parametersOf = (expansion: DoorParameterization | null): ExpansionParameter[] =>
+export const parametersOf = (expansion: ExpansionFormulas | null): ExpansionParameter[] =>
   expansion?.parameters ?? [];
 /** Timings the server could not parse arrive as plain objects; only typed ones are editable. */
-export const timingsOf = (branch: ExpansionBranch): ExpansionTiming[] =>
-  (branch.timings ?? []).filter(
+export const timingsOf = (variant: ExpansionVariant): ExpansionTiming[] =>
+  (variant.timings ?? []).filter(
     (timing): timing is ExpansionTiming => record(timing) && typeof timing.expression === "string",
   );
 
@@ -61,7 +61,7 @@ export function readAxis(expansion: OpeningEdit | null, axis: OpeningAxis): Axis
   if (pending)
     return "size" in pending ? { kind: "fixed", ...pending } : { kind: "adjustable", ...pending };
   const formulas = new Set(
-    branchesOf(expansion).map((branch) => branch[`opening_${axis}`] ?? null),
+    variantsOf(expansion).map((variant) => variant[`opening_${axis}`] ?? null),
   );
   if (formulas.size > 1) return { kind: "varied" };
   const formula = [...formulas][0] ?? null;
@@ -131,13 +131,13 @@ const AXIS_LABELS = {
 } satisfies Record<OpeningAxis, () => string>;
 
 /** The sizes on one line, such as "Width 3 and up · Height 4", for the changes an edit makes. */
-export function expansionSummary(expansion: DoorParameterization): string {
+export function expansionSummary(expansion: ExpansionFormulas): string {
   const parts = OPENING_AXES.flatMap((axis) => {
     const size = readAxis(expansion, axis);
     if (size.kind === "fixed" && size.size === null) return [];
     return [m.draftExpansionAxisSummary({ axis: AXIS_LABELS[axis](), size: axisText(size) })];
   });
-  const count = branchesOf(expansion).length;
+  const count = variantsOf(expansion).length;
   if (count > 1) parts.push(m.draftExpansionVariantCount({ count }));
   return parts.length > 0 ? parts.join(" · ") : m.draftExpansionSourceOnly();
 }

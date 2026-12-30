@@ -27,7 +27,7 @@ from squid.api.v1.schemas.settings import RuntimeSettingsDetail, RuntimeSettings
 from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
 from squid.core.builds.domain.credits import Credit, CreditFields
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.collections.listing_filters import ListingFilter
 from squid.core.errors import JSONValue
 from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
@@ -177,10 +177,10 @@ def _postprocess(document: dict[str, Any]) -> None:
         schemas[name] = listing["$defs"][name]
     # Litestar emits the ellipsis in tuple[T, ...] as a second, unconstrained
     # item type. Publish the actual element types of the expansion collections.
-    expansion = DoorParameterization.model_json_schema(ref_template="#/components/schemas/{model}")
+    expansion = ExpansionFormulas.model_json_schema(ref_template="#/components/schemas/{model}")
     for name, prop in expansion["properties"].items():
         if "items" in prop:
-            schemas["DoorParameterization"]["properties"][name]["items"] = prop["items"]
+            schemas["ExpansionFormulas"]["properties"][name]["items"] = prop["items"]
     for model in _EXTENDED_MODELS:
         rendered = schemas[model.__name__]["properties"]
         for name, prop in model.model_json_schema()["properties"].items():

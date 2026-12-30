@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Mapping, Sequence
 
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.openings import Opening
 from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
@@ -38,7 +38,7 @@ class FakeCandidates:
     ) -> Sequence[CandidateBuild]:
         raise NotImplementedError
 
-    async def door_formulas(self, build_ids: Collection[int]) -> Mapping[int, DoorParameterization]:
+    async def door_formulas(self, build_ids: Collection[int]) -> Mapping[int, ExpansionFormulas]:
         raise NotImplementedError
 
     async def tags(self, slugs: Collection[str]) -> Mapping[str, CandidateTag]:
@@ -56,7 +56,7 @@ class FakeCandidates:
             if candidate.door is not None
             and candidate.door.orientation == orientation
             and (version_id is None or version_id in candidate.version_ids)
-            and (candidate.parameterization is not None or candidate.door_opening == opening)
+            and (candidate.formulas is not None or candidate.door_opening == opening)
         )
 
 

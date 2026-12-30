@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from squid.core.builds.domain.expandable_size import ExpandableSize
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.expansion_math import (
     Comparison,
     ExpressionError,
@@ -25,7 +25,7 @@ class OpeningTitle:
     even_parameter: str | None = None
 
     @classmethod
-    def from_expansion(cls, sample: OpeningSample, expansion: DoorParameterization | None) -> OpeningTitle:
+    def from_expansion(cls, sample: OpeningSample, expansion: ExpansionFormulas | None) -> OpeningTitle:
         width, height, depth = sample
         if expansion is None:
             if depth in (None, 1):
@@ -43,12 +43,12 @@ class OpeningTitle:
                 return cls(f"{width} wide")
 
         opening_texts = {
-            (branch.opening_width, branch.opening_height, branch.opening_depth) for branch in expansion.branches
+            (variant.opening_width, variant.opening_height, variant.opening_depth) for variant in expansion.branches
         }
         formulas = tuple(
-            OpeningConfiguration(formula, branch.label, branch.domain)
-            for branch in expansion.branches
-            if (formula := branch.opening_formula()) is not None
+            OpeningConfiguration(formula, variant.label, variant.domain)
+            for variant in expansion.branches
+            if (formula := variant.opening_formula()) is not None
         )
         if not formulas and not expansion.raw_description:
             formulas = None
@@ -77,7 +77,7 @@ class OpeningTitle:
         axes = rendered[:2] if d.degree == 0 and depth_text == "1" else rendered
         even = None
         if w == h and width_text and any(parameter.name == width_text for parameter in expansion.parameters):
-            if all(_even_domain(parser, branch.domain, w) for branch in expansion.branches):
+            if all(_even_domain(parser, variant.domain, w) for variant in expansion.branches):
                 even = width_text
             parameter = next(parameter for parameter in expansion.parameters if parameter.name == width_text)
             if (

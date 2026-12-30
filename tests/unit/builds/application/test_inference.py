@@ -259,18 +259,18 @@ async def test_expandable_source_facts_survive_inference_without_sample_dimensio
         ["A redstone door", document.raw_description or ""]
         + [
             value
-            for branch in document.branches
+            for variant in document.branches
             for value in (
-                branch.opening_width,
-                branch.opening_height,
-                branch.opening_depth,
-                branch.volume,
-                branch.domain,
-                branch.claimed_record_domain,
+                variant.opening_width,
+                variant.opening_height,
+                variant.opening_depth,
+                variant.volume,
+                variant.domain,
+                variant.claimed_record_domain,
             )
             if value is not None
         ]
-        + [timing.expression for branch in document.branches for timing in branch.timings]
+        + [timing.expression for variant in document.branches for timing in variant.timings]
     )
     inputs = source()
     inputs = replace(inputs, primary=(replace(inputs.primary[0], content=text),))
@@ -293,8 +293,8 @@ async def test_expandable_source_facts_survive_inference_without_sample_dimensio
     assert actual is not None
     assert actual.parameters == document.parameters
     assert actual.raw_description == document.raw_description
-    assert [branch.model_dump(exclude={"evidence"}) for branch in actual.branches] == [
-        branch.model_dump(exclude={"evidence"}) for branch in document.branches
+    assert [variant.model_dump(exclude={"evidence"}) for variant in actual.branches] == [
+        variant.model_dump(exclude={"evidence"}) for variant in document.branches
     ]
     assert builds[0].spec.details.door_dimensions == (None, None, None)
 

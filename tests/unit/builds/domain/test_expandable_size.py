@@ -7,9 +7,9 @@ from squid.core.builds.domain.expandable_size import (
     with_axis,
 )
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionParameter,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import NormalizedExpansion, PointStatus
 
@@ -31,11 +31,11 @@ def test_fixing_the_last_adjustable_axis_clears_the_document() -> None:
 
 
 def test_axes_that_need_a_formula_or_differ_by_variant_are_reported_as_such() -> None:
-    source = DoorParameterization(
+    source = ExpansionFormulas(
         parameters=(ExpansionParameter(name="n", minimum=2, initial_steps=(1,), repeating_steps=(2,)),),
         branches=(
-            ExpansionBranch(opening_width="2n+1", opening_height="n", opening_depth="2"),
-            ExpansionBranch(opening_width="2n+1", opening_height="n+1", opening_depth="2"),
+            ExpansionVariant(opening_width="2n+1", opening_height="n", opening_depth="2"),
+            ExpansionVariant(opening_width="2n+1", opening_height="n+1", opening_depth="2"),
         ),
     )
 

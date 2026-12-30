@@ -10,7 +10,7 @@ import asyncpg
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from squid.core.builds.domain.credits import Credit, CreditedName
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.timing import TimingConvention
 
 _TIMINGS = frozenset(
@@ -75,7 +75,7 @@ class CleanupEdit(BaseModel):
                 msg = f"Timing change would replace existing data or has the wrong type: {field}."
                 raise ValueError(msg)
         if self.parameterization is not None:
-            DoorParameterization.model_validate(self.parameterization)
+            ExpansionFormulas.model_validate(self.parameterization)
         elif self.old_parameterization is not None:
             msg = "This cleanup only fills or repairs expansion documents."
             raise ValueError(msg)

@@ -28,7 +28,7 @@
   import type {
     ChoiceOptionResponse,
     DoorExpansionReview,
-    DoorParameterization,
+    ExpansionFormulas,
   } from "@/generated/types.gen";
 
   /**
@@ -63,7 +63,7 @@
     proposals?: { names: string[]; onchange: (names: string[]) => void };
     expansion?: {
       measured: Opening;
-      review: (doc: DoorParameterization, opening: Opening) => Promise<DoorExpansionReview>;
+      review: (doc: ExpansionFormulas, opening: Opening) => Promise<DoorExpansionReview>;
       unbounded: boolean;
       /** The restrictions that belong to a kind of door, and those chosen. */
       tiers: ChoiceOptionResponse[];

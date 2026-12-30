@@ -6,10 +6,10 @@ from hypothesis import strategies as st
 
 from squid.core.builds.domain.door_openings import DoorAtOpening, OpeningCheck, SupportedOpenings
 from squid.core.builds.domain.expansion import (
-    DoorParameterization,
-    ExpansionBranch,
+    ExpansionFormulas,
     ExpansionParameter,
     ExpansionTiming,
+    ExpansionVariant,
 )
 from squid.core.builds.domain.expansion_evaluation import (
     NormalizedExpansion,
@@ -33,11 +33,11 @@ def parameter(name: str = "n", /, **changes: object) -> ExpansionParameter:
     )
 
 
-def family(parameters: tuple[ExpansionParameter, ...] | None = None, /, **changes: object) -> DoorParameterization:
-    branch = ExpansionBranch.model_validate(
+def family(parameters: tuple[ExpansionParameter, ...] | None = None, /, **changes: object) -> ExpansionFormulas:
+    variant = ExpansionVariant.model_validate(
         {"opening_width": "n", "opening_height": "3", "opening_depth": "1", "volume": "40+20n", **changes}
     )
-    return DoorParameterization(parameters=parameters if parameters is not None else (parameter(),), branches=(branch,))
+    return ExpansionFormulas(parameters=parameters if parameters is not None else (parameter(),), branches=(variant,))
 
 
 def test_an_opening_check_starts_at_a_supported_opening_and_names_the_nearest() -> None:

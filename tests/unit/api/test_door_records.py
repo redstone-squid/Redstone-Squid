@@ -15,7 +15,7 @@ from squid.core.records.application.doors.queries import (
 )
 from squid.core.records.domain import DoorCategory, RecordCriterion
 from tests.unit.api.fakes import build_app
-from tests.unit.records.application.test_live import NOW, branch, family, fixed
+from tests.unit.records.application.test_live import NOW, family, fixed, variant
 
 
 def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
@@ -28,7 +28,7 @@ def test_exact_lookup_reconstructs_dated_fixed_and_family_holders() -> None:
         evidence=ExpansionEvidence(source_message_id=12, text="The two-deep version was finished January 1."),
     )
     expanding = replace(
-        family(branch().model_copy(update={"opening_depth": "2", "completions": (completion,)})), door=category
+        family(variant().model_copy(update={"opening_depth": "2", "completions": (completion,)})), door=category
     )
     fixed_build = fixed()
     fixed_build = replace(

@@ -101,7 +101,7 @@ class PublicRecordQueryService:
         """
         async with self._uow_factory() as uow:
             candidate = await uow.record_candidates.get(build_id)
-            if candidate is None or candidate.parameterization is not None:
+            if candidate is None or candidate.formulas is not None:
                 return ()
             searches = []
             for edition in sorted(candidate.editions):

@@ -12,7 +12,7 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.domain import BuildKind, Candidate, DoorCategory, RecordCriterion
 from tests.support.database import TEST_WORKER
-from tests.unit.records.application.test_live import branch, family, fixed
+from tests.unit.records.application.test_live import family, fixed, variant
 
 
 def source(build: int, day: int | None, volume: int, *versions: int) -> CandidateBuild:
@@ -90,7 +90,7 @@ def test_dual_edition_build_only_competes_in_matching_release_ids() -> None:
 def test_family_frontier_current_matches_live_configuration_results() -> None:
     base = replace(fixed(), door=DoorCategory((), (), "6x3", (), "Door"), version_ids=frozenset({1}))
     expandable = replace(
-        family(branch("10", "1"), branch("10", "1")),
+        family(variant("10", "1"), variant("10", "1")),
         door=DoorCategory((), (), "variable", (), "Door"),
         version_ids=frozenset({1}),
     )

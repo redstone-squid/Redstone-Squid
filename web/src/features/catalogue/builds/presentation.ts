@@ -5,7 +5,7 @@ import { editionLabel, releaseRangeText } from "@/features/catalogue/releases";
 import type {
   BuildCategory,
   CatalogueName,
-  ExpansionBranch,
+  ExpansionVariant,
   ExpansionBuildDimensions,
   PublicBuildCreator,
   PublicBuildDimensions,
@@ -138,7 +138,7 @@ export function openingFormula({
   opening_width,
   opening_height,
   opening_depth,
-}: ExpansionBranch): string | null {
+}: ExpansionVariant): string | null {
   const axes = [opening_width, opening_height, opening_depth];
   if (axes.every((axis) => axis == null)) return null;
   const shown = opening_depth == null || opening_depth === "1" ? axes.slice(0, 2) : axes;

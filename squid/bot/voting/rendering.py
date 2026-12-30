@@ -29,7 +29,7 @@ from squid.bot.voting.poll_display import (
     voting_instructions,
 )
 from squid.core.builds.application.durations import TimeUnit
-from squid.core.builds.domain.expansion import DoorParameterization
+from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.models import Build
 from squid.core.conversations.reasons import REASONS
@@ -191,7 +191,7 @@ def _edit_value(field: str, value: object) -> Text:
     if field.endswith("dimensions") and isinstance(value, list) and len(value) == 3:
         return Text(format_dimensions(tuple(side if isinstance(side, int) else None for side in value)))
     if field == "parameterization":
-        return expansion_summary(DoorParameterization.model_validate(value))
+        return expansion_summary(ExpansionFormulas.model_validate(value))
     if field == "tile":
         return tile_summary(_TILE.validate_python(value))
     if field == "reported_volume" and isinstance(value, int):
