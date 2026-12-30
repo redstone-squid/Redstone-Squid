@@ -111,7 +111,14 @@ async def test_history_lists_every_holder_period_newest_first() -> None:
         ),
     )
     detail = PublicRecordDetail(
-        10, ROW.catalogue_name, BuildKind.DOOR, ROW.criterion, 22, "Java", None, builds, history=periods
+        10,
+        ROW.catalogue_name,
+        "Java",
+        build_kind=BuildKind.DOOR,
+        criterion=ROW.criterion,
+        category_id=22,
+        holder_builds=builds,
+        history=periods,
     )
     async with stage(HistoryScreen(detail)) as ui:
         assert ui.has_text("\\#7 Swift\n\\#8 Compact")

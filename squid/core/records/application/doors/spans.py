@@ -35,7 +35,7 @@ class SpanAnalysis:
 
 
 @dataclass(frozen=True, slots=True)
-class ComputedDoorSpan:
+class ComputedMultiSizeRecord:
     """The winners of one query within a span, ready to publish."""
 
     analysis: SpanAnalysis
@@ -44,7 +44,7 @@ class ComputedDoorSpan:
     @classmethod
     def name(
         cls, analysis: SpanAnalysis, query: DoorRecordQuery, entrant: CandidateBuild, formatter: TitleFormatter
-    ) -> ComputedDoorSpan:
+    ) -> ComputedMultiSizeRecord:
         """Title the record from any door that competes in `query`, since all of them carry its tags."""
         entrant = entrant.for_edition(query.edition)
         values = {tag: (operator, value) for tag, operator, value in query.restriction_values}

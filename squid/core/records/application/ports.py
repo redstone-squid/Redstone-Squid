@@ -19,8 +19,8 @@ from squid.core.pagination import Page, PageSelector
 from squid.core.records.application.candidates import CandidateBuild, CandidateTag
 from squid.core.records.application.computation.batch import ComputationBatch, RebuildSummary
 from squid.core.records.application.computation.snapshots import PriorPublication
+from squid.core.records.application.doors.multi_size_records import MultiSizeRecordReader, MultiSizeWins
 from squid.core.records.application.doors.region_publications import DoorRegionReader
-from squid.core.records.application.doors.span_records import SpanRecordReader, WonSpans
 from squid.core.records.application.inspection import (
     RecomputeItem,
     RecordDrift,
@@ -44,9 +44,9 @@ from squid.core.records.application.read_models import (
 )
 from squid.core.records.application.results import RecordInScope
 from squid.core.records.domain import BuildKind, FormattedTitle, MissingFact, RecordCriterion
-from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, ScopedCategory
 from squid.core.records.domain.frontier import Frontier
+from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.records.domain.models import RecomputeTarget
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWork
@@ -246,9 +246,13 @@ class RecordQueryRepository(Protocol):
         """Whether the kind has queued work that could still change its records."""
         ...
 
-    async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False, won: Mapping[int, WonSpans] | None = None
-    ) -> Mapping[int, BuildRecords]:
+    async def build_holdings(
+        self,
+        build_ids: Collection[int],
+        *,
+        headlines_only: bool = False,
+        won: Mapping[int, MultiSizeWins] | None = None,
+    ) -> Mapping[int, BuildHoldings]:
         """Return the titles each approved build holds, ties or held; builds with none are left out.
 
         `headlines_only` leaves out titles that a broader one the build holds or held implies, and ties.
@@ -317,7 +321,7 @@ class PublicRecordUnitOfWork(ReadUnitOfWork, Protocol):
     def record_regions(self) -> DoorRegionReader: ...
 
     @property
-    def record_spans(self) -> SpanRecordReader: ...
+    def multi_size_records(self) -> MultiSizeRecordReader: ...
 
 
 class RecordUnitOfWork(UnitOfWork, Protocol):

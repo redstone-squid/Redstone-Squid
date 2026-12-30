@@ -66,9 +66,9 @@ from squid.core.permissions.domain import BuiltinRoleKeys
 from squid.core.permissions.models import PermissionRole, PermissionRoleAssignment
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
-from squid.core.records.domain.build_records import headline_titles
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain
+from squid.core.records.domain.holdings import headline_records
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.reads import RecordCategory, RecordDefinition, RecordVersionAlias, TimelineTitle
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -1062,7 +1062,7 @@ class PostgresNotificationRepository:
         }
         for build_id in recipients_by_build:
             headlines = sorted(
-                headline_titles(gained_scopes[build_id]),
+                headline_records(gained_scopes[build_id]),
                 key=lambda title_id: (len(records[title_id].category.restriction_ids), title_id),
             )
             payload: dict[str, object] = {

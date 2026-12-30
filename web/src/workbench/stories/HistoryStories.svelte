@@ -6,7 +6,7 @@
   import RecordHistoryChart from "@/features/catalogue/records/RecordHistoryChart.svelte";
   import RecordFrontier from "@/features/catalogue/records/RecordFrontier.svelte";
   import RecordFrontierChart from "@/features/catalogue/records/RecordFrontierChart.svelte";
-  import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
+  import RestrictionGroups from "@/features/catalogue/records/RestrictionGroups.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
     buildDetailScenarios,
@@ -17,7 +17,7 @@
     holderChanges,
     longHistory,
     recordHistory,
-    seriesSpanFixtures,
+    multiSizeFixtures,
     unnamedHistory,
   } from "@/workbench/fixtures";
   import OtherSizes from "@/features/catalogue/records/OtherSizes.svelte";
@@ -42,20 +42,20 @@
 </Story>
 
 <Story
-  name="RecordFamilies"
-  source="features/catalogue/records/RecordFamilies.svelte"
+  name="RestrictionGroups"
+  source="features/catalogue/records/RestrictionGroups.svelte"
   description={m.storyRecordfamiliesDescription()}
 >
   <Variant label={m.storyOnABuildPage()}>
-    <RecordFamilies
-      families={buildPages.door.records ?? []}
-      spans={buildPages.door.span_records ?? []}
+    <RestrictionGroups
+      groups={buildPages.door.records ?? []}
+      spans={buildPages.door.multi_size_records ?? []}
     />
   </Variant>
   <Variant label={m.storyOnACreatorPage()}>
-    <RecordFamilies
-      families={creatorStats().records}
-      spans={creatorStats().span_records}
+    <RestrictionGroups
+      groups={creatorStats().records}
+      spans={creatorStats().multi_size_records}
       holders={creatorStats().record_holders}
     />
   </Variant>
@@ -117,7 +117,7 @@
 </Story>
 
 <Story name="OtherSizes" source="features/catalogue/records/OtherSizes.svelte">
-  <OtherSizes rows={doorSizeRows()} spans={seriesSpanFixtures()[911] ?? []} edition="Java" />
+  <OtherSizes rows={doorSizeRows()} spans={multiSizeFixtures()[911] ?? []} edition="Java" />
 </Story>
 
 <Story

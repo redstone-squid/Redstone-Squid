@@ -28,10 +28,10 @@ from squid.core.search.application.ranking import RankedCandidate, RankingBranch
 from squid.core.search.application.results import (
     BuildSearchHit,
     MetadataSearchHit,
+    MultiSizeSearchHit,
     RecordDocumentKey,
     RecordSearchHit,
     SearchHit,
-    SpanSearchHit,
 )
 from squid.core.search.domain import (
     FieldDefinition,
@@ -378,10 +378,10 @@ class ResultPager:
                         evidence=evidence[unit_id],
                     )
                 )
-            elif isinstance(hit, MetadataSearchHit | SpanSearchHit):
+            elif isinstance(hit, MetadataSearchHit | MultiSizeSearchHit):
                 hits.append(
                     replace(hit, evidence=evidence[unit_id])
-                    if isinstance(hit, SpanSearchHit)
+                    if isinstance(hit, MultiSizeSearchHit)
                     else replace(hit, matches=sources, evidence=evidence[unit_id])
                 )
         return tuple(hits)

@@ -169,7 +169,7 @@ describe("records page", () => {
     prev: null,
     start: 0,
     pages: items.length > 0 ? 1 : 0,
-    spans: {},
+    multi_size_records: {},
   });
 
   it("clears every filter from the empty state", () => {

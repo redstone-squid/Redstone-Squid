@@ -11,9 +11,9 @@ from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.search.application.results import (
     BuildSearchHit,
     MetadataSearchHit,
+    MultiSizeSearchHit,
     RecordSearchHit,
     SearchHit,
-    SpanSearchHit,
 )
 from squid.core.search.models import SearchDocument
 
@@ -99,7 +99,7 @@ def document_hit(
             name = baseline.render(name, kind="door", ids=restriction_ids, record_category=True)
         elif isinstance(name, FormattedTitle):
             name = name.render()
-        return SpanSearchHit(document.source_key, name, OpeningSpan.model_validate(data["span"]), score=score)
+        return MultiSizeSearchHit(document.source_key, name, OpeningSpan.model_validate(data["span"]), score=score)
     if document.resource_kind == "build":
         given_name = data.get("given_name")
         name = CatalogueName(

@@ -37347,9 +37347,9 @@
         "tags": [
           "records"
         ],
-        "summary": "GetSpanRecord",
-        "description": "Return a smallest-door record that covers many openings, such as every 3 high door.\n\nThese records have their own IDs, listed as `spans` on the records of single openings.",
-        "operationId": "records_span_get",
+        "summary": "GetMultiSizeRecord",
+        "description": "Return a smallest-door record that covers many openings, such as every 3 high door.\n\nThese records have their own IDs, listed as `multi_size_records` on the records of single openings.",
+        "operationId": "multi_size_records_get",
         "parameters": [
           {
             "name": "record_id",
@@ -37378,7 +37378,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicSpanRecord"
+                  "$ref": "#/components/schemas/PublicMultiSizeRecord"
                 }
               }
             }
@@ -37799,7 +37799,7 @@
           "records"
         ],
         "summary": "ListRecords",
-        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds and have all media in `has`.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord, but in catalogue order, series with equally many restrictions go by how many records\nthey have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,\n`spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
+        "description": "List current record results with their visible holders.\n\nBy default every selected tag must match. With tag_match=any, one suffices. Tags match patterns and restrictions\non the record and showcase tags on current holders' builds. pattern_match compares pattern_slug with the\ncategory's patterns, and restriction_match compares restriction_slug with its restrictions. creator_match compares\ncreator_name_id with the credits on one current holder build. Each accepts any, all, or exact; restrictions\ndefault to all and the others to any. Under any and all a stronger tier of a chosen restriction also matches.\nrestriction_match=exact without restriction_slug keeps categories without restrictions.\nOne current holder build must satisfy all measurement bounds and have all media in `has`.\nAn opening or door orientation keeps only door records.\nRetired records are not listed; search finds them with `record_state:retired`.\nDoor evidence is left out, so it is always null here; read it from the record.\n\nWith group_by, a group goes on the page its first record falls in, so a page holds about\npage_size records and `start` says where it begins. Groups follow the sort by their first\nrecord, but in catalogue order, series with equally many restrictions go by how many records\nthey have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,\n`multi_size_records` maps a `series_id` to its records that cover many sizes, such as every 3 high door,\nunless a filter depends on the holders.",
         "operationId": "records_list",
         "parameters": [
           {
@@ -70109,14 +70109,14 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/RecordFamily"
+              "$ref": "#/components/schemas/RestrictionGroup"
             },
             "type": "array",
             "default": []
           },
-          "span_records": {
+          "multi_size_records": {
             "items": {
-              "$ref": "#/components/schemas/BuildSpan"
+              "$ref": "#/components/schemas/MultiSizeHolding"
             },
             "type": "array",
             "default": []
@@ -70587,14 +70587,14 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/RecordFamily"
+              "$ref": "#/components/schemas/RestrictionGroup"
             },
             "type": "array",
             "default": []
           },
-          "span_records": {
+          "multi_size_records": {
             "items": {
-              "$ref": "#/components/schemas/BuildSpan"
+              "$ref": "#/components/schemas/MultiSizeHolding"
             },
             "type": "array",
             "default": []
@@ -71091,56 +71091,6 @@
           "reported_volume_approximate": false
         }
       },
-      "BuildSpan": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "span": {
-            "$ref": "#/components/schemas/OpeningSpan"
-          },
-          "regions": {
-            "items": {
-              "$ref": "#/components/schemas/DoorWinningRegion"
-            },
-            "type": "array"
-          },
-          "build_id": {
-            "type": "integer"
-          }
-        },
-        "type": "object",
-        "required": [
-          "build_id",
-          "catalogue_name",
-          "edition",
-          "record_id",
-          "regions",
-          "release",
-          "span"
-        ],
-        "title": "BuildSpan"
-      },
       "BuildSpec": {
         "properties": {
           "category": {
@@ -71586,117 +71536,6 @@
           "tags"
         ],
         "title": "BuildTagChoices"
-      },
-      "BuildTitle": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "family": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "category": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "restrictions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "all_time": {
-            "type": "boolean",
-            "default": false
-          },
-          "aliases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": []
-          },
-          "releases": {
-            "items": {
-              "$ref": "#/components/schemas/ReleaseRange"
-            },
-            "type": "array",
-            "default": []
-          },
-          "since": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "until": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "retired": {
-            "type": "boolean",
-            "default": false
-          },
-          "release": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "headline": {
-            "type": "boolean",
-            "default": false
-          },
-          "build_id": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "category",
-          "criterion",
-          "edition",
-          "family",
-          "record_id"
-        ],
-        "title": "BuildTitle"
       },
       "BuildViewer": {
         "properties": {
@@ -73898,13 +73737,13 @@
           },
           "records": {
             "items": {
-              "$ref": "#/components/schemas/RecordFamily"
+              "$ref": "#/components/schemas/RestrictionGroup"
             },
             "type": "array"
           },
-          "span_records": {
+          "multi_size_records": {
             "items": {
-              "$ref": "#/components/schemas/BuildSpan"
+              "$ref": "#/components/schemas/MultiSizeHolding"
             },
             "type": "array"
           },
@@ -73926,10 +73765,10 @@
           "build_count",
           "builds_by_year",
           "collaborators",
+          "multi_size_records",
           "record_builds",
           "record_holders",
-          "records",
-          "span_records"
+          "records"
         ],
         "title": "CreatorStats"
       },
@@ -79704,6 +79543,117 @@
         ],
         "title": "HolderPeriod"
       },
+      "Holding": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "unrestricted_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "category_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "all_time": {
+            "type": "boolean",
+            "default": false
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRange"
+            },
+            "type": "array",
+            "default": []
+          },
+          "since": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retired": {
+            "type": "boolean",
+            "default": false
+          },
+          "headline": {
+            "type": "boolean",
+            "default": false
+          },
+          "build_id": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "category_name",
+          "criterion",
+          "edition",
+          "record_id",
+          "unrestricted_name"
+        ],
+        "title": "Holding"
+      },
       "IdentityDetail": {
         "properties": {
           "id": {
@@ -81157,6 +81107,239 @@
         ],
         "title": "MissingFact"
       },
+      "MultiSizeHolding": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/DoorWinningRegion"
+            },
+            "type": "array"
+          },
+          "build_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "build_id",
+          "catalogue_name",
+          "edition",
+          "record_id",
+          "regions",
+          "span"
+        ],
+        "title": "MultiSizeHolding"
+      },
+      "MultiSizeRecordRef": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "edition",
+          "record_id",
+          "span"
+        ],
+        "title": "MultiSizeRecordRef"
+      },
+      "MultiSizeSearchEntry": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/MultiSizeSearchRange"
+            },
+            "type": "array"
+          },
+          "remaining_ranges": {
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FieldMatch"
+            },
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/RecordVariantEntry"
+            },
+            "type": "array"
+          },
+          "more_variants": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "edition",
+          "opening",
+          "ranges",
+          "record_id",
+          "release",
+          "remaining_ranges",
+          "span"
+        ],
+        "title": "MultiSizeSearchEntry"
+      },
+      "MultiSizeSearchRange": {
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/DoorWinningRegion"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/RecordHolderSummary"
+            },
+            "type": "array"
+          },
+          "volume": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VolumeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "holders",
+          "region",
+          "volume"
+        ],
+        "title": "MultiSizeSearchRange"
+      },
+      "MultiSizeSearchResult": {
+        "properties": {
+          "resource_kind": {
+            "type": "string",
+            "const": "span",
+            "default": "span"
+          },
+          "score": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/MultiSizeSearchEntry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "span"
+        ],
+        "title": "MultiSizeSearchResult"
+      },
       "NoHolderReason": {
         "type": "string",
         "enum": [
@@ -81901,9 +82084,9 @@
             "type": "array",
             "default": []
           },
-          "spans": {
+          "multi_size_records": {
             "items": {
-              "$ref": "#/components/schemas/SpanRecordLink"
+              "$ref": "#/components/schemas/MultiSizeRecordRef"
             },
             "type": "array",
             "default": []
@@ -85291,30 +85474,12 @@
         ],
         "title": "PublicBuildTag"
       },
-      "PublicRecordSummary": {
+      "PublicMultiSizeRecord": {
         "properties": {
           "record_id": {
             "type": "integer"
           },
           "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "build_kind": {
-            "$ref": "#/components/schemas/BuildKind"
-          },
-          "category_id": {
-            "type": "integer"
-          },
-          "category_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "series_id": {
-            "type": "integer"
-          },
-          "series_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
           "edition": {
@@ -85333,6 +85498,82 @@
                 "type": "null"
               }
             ]
+          },
+          "span": {
+            "$ref": "#/components/schemas/OpeningSpan"
+          },
+          "openings": {
+            "$ref": "#/components/schemas/OpeningRegions"
+          },
+          "tag_links": {
+            "items": {
+              "$ref": "#/components/schemas/TagLink"
+            },
+            "type": "array"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalogue_name",
+          "changed_at",
+          "edition",
+          "openings",
+          "record_id",
+          "retired",
+          "span",
+          "tag_links"
+        ],
+        "title": "PublicMultiSizeRecord"
+      },
+      "PublicRecordSummary": {
+        "properties": {
+          "record_id": {
+            "type": "integer"
+          },
+          "catalogue_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "category_id": {
+            "type": "integer"
+          },
+          "category_name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "series_id": {
+            "type": "integer"
+          },
+          "series_name": {
+            "$ref": "#/components/schemas/CatalogueName"
           },
           "status": {
             "$ref": "#/components/schemas/RecordStatus"
@@ -85430,7 +85671,6 @@
           "holder_build_ids",
           "holders",
           "record_id",
-          "release",
           "series_id",
           "series_name",
           "status"
@@ -85503,65 +85743,6 @@
           "website_url"
         ],
         "title": "PublicServerSummary"
-      },
-      "PublicSpanRecord": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "span": {
-            "$ref": "#/components/schemas/OpeningSpan"
-          },
-          "openings": {
-            "$ref": "#/components/schemas/OpeningRegions"
-          },
-          "tag_links": {
-            "items": {
-              "$ref": "#/components/schemas/TagLink"
-            },
-            "type": "array"
-          },
-          "changed_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "retired": {
-            "type": "boolean"
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "changed_at",
-          "edition",
-          "openings",
-          "record_id",
-          "release",
-          "retired",
-          "span",
-          "tag_links"
-        ],
-        "title": "PublicSpanRecord"
       },
       "PublishedRecordLookup": {
         "oneOf": [
@@ -86282,37 +86463,6 @@
         "title": "RecordFact",
         "description": "A fact a record comparison reads, as gaps name it; timing facts share TimingMethod values."
       },
-      "RecordFamily": {
-        "properties": {
-          "name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "titles": {
-            "items": {
-              "$ref": "#/components/schemas/BuildTitle"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "criterion",
-          "edition",
-          "name",
-          "titles"
-        ],
-        "title": "RecordFamily"
-      },
       "RecordFilterInput": {
         "properties": {
           "build_kinds": {
@@ -86763,10 +86913,10 @@
               }
             ]
           },
-          "spans": {
+          "multi_size_records": {
             "additionalProperties": {
               "items": {
-                "$ref": "#/components/schemas/SpanRecordLink"
+                "$ref": "#/components/schemas/MultiSizeRecordRef"
               },
               "type": "array"
             },
@@ -86776,10 +86926,10 @@
         "type": "object",
         "required": [
           "items",
+          "multi_size_records",
           "next",
           "pages",
           "prev",
-          "spans",
           "start",
           "total"
         ],
@@ -87231,15 +87381,6 @@
           "catalogue_name": {
             "$ref": "#/components/schemas/CatalogueName"
           },
-          "build_kind": {
-            "$ref": "#/components/schemas/BuildKind"
-          },
-          "criterion": {
-            "$ref": "#/components/schemas/RecordCriterion"
-          },
-          "category_id": {
-            "type": "integer"
-          },
           "edition": {
             "type": "string",
             "enum": [
@@ -87256,6 +87397,15 @@
                 "type": "null"
               }
             ]
+          },
+          "build_kind": {
+            "$ref": "#/components/schemas/BuildKind"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "category_id": {
+            "type": "integer"
           },
           "holder_builds": {
             "items": {
@@ -87407,9 +87557,9 @@
               }
             ]
           },
-          "spans": {
+          "multi_size_records": {
             "items": {
-              "$ref": "#/components/schemas/SpanRecordLink"
+              "$ref": "#/components/schemas/MultiSizeRecordRef"
             },
             "type": "array",
             "default": []
@@ -87443,8 +87593,7 @@
           "criterion",
           "edition",
           "holder_builds",
-          "record_id",
-          "release"
+          "record_id"
         ],
         "title": "RecordView"
       },
@@ -88107,6 +88256,37 @@
           "outcome"
         ],
         "title": "Resolution"
+      },
+      "RestrictionGroup": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/CatalogueName"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/RecordCriterion"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/Holding"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion",
+          "edition",
+          "holdings",
+          "name"
+        ],
+        "title": "RestrictionGroup"
       },
       "ReviewItem": {
         "properties": {
@@ -90798,7 +90978,7 @@
                   "$ref": "#/components/schemas/RecordSearchResult"
                 },
                 {
-                  "$ref": "#/components/schemas/SpanSearchResult"
+                  "$ref": "#/components/schemas/MultiSizeSearchResult"
                 },
                 {
                   "$ref": "#/components/schemas/MetadataSearchResult"
@@ -91277,172 +91457,6 @@
         ],
         "title": "SourceKind",
         "description": "How a source produces candidates."
-      },
-      "SpanRecordLink": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "span": {
-            "$ref": "#/components/schemas/OpeningSpan"
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "record_id",
-          "span"
-        ],
-        "title": "SpanRecordLink"
-      },
-      "SpanSearchEntry": {
-        "properties": {
-          "record_id": {
-            "type": "integer"
-          },
-          "catalogue_name": {
-            "$ref": "#/components/schemas/CatalogueName"
-          },
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "release": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RecordRelease"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "span": {
-            "$ref": "#/components/schemas/OpeningSpan"
-          },
-          "opening": {
-            "oneOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "integer"
-                  }
-                ],
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ranges": {
-            "items": {
-              "$ref": "#/components/schemas/SpanSearchRange"
-            },
-            "type": "array"
-          },
-          "remaining_ranges": {
-            "type": "integer"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/FieldMatch"
-            },
-            "type": "array"
-          },
-          "variants": {
-            "items": {
-              "$ref": "#/components/schemas/RecordVariantEntry"
-            },
-            "type": "array"
-          },
-          "more_variants": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "catalogue_name",
-          "edition",
-          "opening",
-          "ranges",
-          "record_id",
-          "release",
-          "remaining_ranges",
-          "span"
-        ],
-        "title": "SpanSearchEntry"
-      },
-      "SpanSearchRange": {
-        "properties": {
-          "region": {
-            "$ref": "#/components/schemas/DoorWinningRegion"
-          },
-          "holders": {
-            "items": {
-              "$ref": "#/components/schemas/RecordHolderSummary"
-            },
-            "type": "array"
-          },
-          "volume": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/VolumeRange"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "holders",
-          "region",
-          "volume"
-        ],
-        "title": "SpanSearchRange"
-      },
-      "SpanSearchResult": {
-        "properties": {
-          "resource_kind": {
-            "type": "string",
-            "const": "span",
-            "default": "span"
-          },
-          "score": {
-            "oneOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "span": {
-            "$ref": "#/components/schemas/SpanSearchEntry"
-          }
-        },
-        "type": "object",
-        "required": [
-          "score",
-          "span"
-        ],
-        "title": "SpanSearchResult"
       },
       "SpanShape": {
         "type": "string",

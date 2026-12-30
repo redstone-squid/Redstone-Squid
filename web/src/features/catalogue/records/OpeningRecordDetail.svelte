@@ -138,6 +138,6 @@
       </List>
     </Section>
   {/if}
-  <OtherSizes rows={sizes} spans={record.spans ?? []} {edition} />
+  <OtherSizes rows={sizes} spans={record.multi_size_records ?? []} {edition} />
   {#if facts.length > 0}<DescriptionList layout="inline" size="sm" items={facts} />{/if}
 </Layout>

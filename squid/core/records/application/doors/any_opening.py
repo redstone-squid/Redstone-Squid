@@ -26,16 +26,16 @@ from squid.core.records.application.doors.live import (
     DoorRecordQuery,
     evaluate_door_record,
 )
-from squid.core.records.application.doors.span_records import StoredSpanRecord, door_record_name
+from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord, door_record_name
 from squid.core.records.application.ports import PublicBuildSummaryReader, PublicRecordUnitOfWork
 from squid.core.records.application.read_models import (
     RecordListFilters,
     RecordViewer,
     SavedRecord,
-    SpanRecordLink,
 )
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut, RulesTitleFormatter
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
+from squid.core.records.domain.holdings import MultiSizeRecordRef
 from squid.core.records.domain.models import RecordTagRole
 from squid.core.records.errors import NoMatchingRecordCategoryError
 from squid.core.tags.domain.models import TagLink
@@ -82,7 +82,7 @@ class OpeningRecordDetail(OpeningRecord):
     """Doors that might reach this opening."""
     neighbours: tuple[OpeningRecord, ...] = ()
     """The same record one block narrower, wider, shorter and taller, where somebody holds it."""
-    spans: tuple[SpanRecordLink, ...] = ()
+    multi_size_records: tuple[MultiSizeRecordRef, ...] = ()
     """The records over many openings that include this one."""
     tag_links: tuple[TagLink, ...] = ()
     viewer: RecordViewer | None = None
@@ -275,14 +275,18 @@ class OpeningRecordService:
             )
             identity = tags.at(query.opening)
             slugs, links = await uow.record_queries.category_tags((*identity.shape.type_ids, *identity.restriction_ids))
-            spans: tuple[StoredSpanRecord, ...] = ()
+            wider: tuple[StoredMultiSizeRecord, ...] = ()
             regions = DoorRecordQuery.comparing(identity, next(iter(scope), None) if scope else None)
             if query.criterion is RecordCriterion.SMALLEST and regions is not None:
-                spans = tuple(
-                    span
-                    for span in await uow.record_spans.current((regions,))
-                    if span.span.contains(query.opening)
-                    and (span.release is None if scope is None else span.release and span.release.version_id in scope)
+                wider = tuple(
+                    record
+                    for record in await uow.multi_size_records.current((regions,))
+                    if record.span.contains(query.opening)
+                    and (
+                        record.release is None
+                        if scope is None
+                        else record.release and record.release.version_id in scope
+                    )
                 )
         here, runners_up, around = await anyio.to_thread.run_sync(
             _surroundings, query, tags, nearby, entrants, limiter=self._limiter
@@ -302,7 +306,7 @@ class OpeningRecordService:
             runners_up=named.at(query.opening, runners_up),
             unsettled=named.at(query.opening, here.unsettled_ids),
             neighbours=tuple(_record(standing, query.criterion, slugs, trapdoor_id, saved, named) for standing in held),
-            spans=tuple(SpanRecordLink(span.id, span.display_name(), span.span) for span in spans),
+            multi_size_records=tuple(record.ref() for record in wider),
             tag_links=links,
         )
 

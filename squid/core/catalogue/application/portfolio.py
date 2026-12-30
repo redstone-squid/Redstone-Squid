@@ -10,7 +10,7 @@ from squid.core.builds.application.queries import CreatorBuilds, PublicBuildSumm
 from squid.core.builds.domain import BuildCategory
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.records.domain import RecordFact
-from squid.core.records.domain.build_records import BuildRecords, BuildTitle
+from squid.core.records.domain.holdings import BuildHoldings, Holding
 from squid.core.tags.domain import TagSemanticKind
 from squid.core.tags.official import OFFICIAL_TAGS
 from squid.core.versions.domain import Edition
@@ -35,12 +35,12 @@ class PersonalBest:
 class Portfolio:
     builds: CreatorBuilds
     bests: tuple[PersonalBest, ...]
-    current: tuple[BuildTitle, ...]
-    former: tuple[BuildTitle, ...]
+    current: tuple[Holding, ...]
+    former: tuple[Holding, ...]
 
     @classmethod
     def of(
-        cls, builds: CreatorBuilds, summaries: Sequence[PublicBuildSummary], titles: Mapping[int, BuildRecords]
+        cls, builds: CreatorBuilds, summaries: Sequence[PublicBuildSummary], titles: Mapping[int, BuildHoldings]
     ) -> Self:
         """Track strict improvements by submission date. Undated builds can set a best without a date."""
         series: dict[tuple[str, Edition | None, RecordFact], list[Milestone]] = defaultdict(list)
@@ -84,8 +84,8 @@ class Portfolio:
                             points.append(point)
 
         # One creator can replace their own holder, or hold the same title across releases.
-        current: dict[int, BuildTitle] = {}
-        former: dict[int, BuildTitle] = {}
+        current: dict[int, Holding] = {}
+        former: dict[int, Holding] = {}
         for records in titles.values():
             for title in records.held:
                 if title.all_time or title.record_id not in current:

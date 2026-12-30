@@ -6,8 +6,8 @@ import type {
   OpeningCheck,
   MeasuredBuilds,
   BuildDetail,
-  BuildSpan,
-  BuildTitle,
+  MultiSizeHolding,
+  Holding,
   CollectionSummary,
   CompatibilityRun,
   CreatorStats,
@@ -19,12 +19,12 @@ import type {
   RecordCriterion,
   RecordHolderPeriod,
   RecordHolderSummary,
-  RecordFamily,
+  RestrictionGroup,
   RecordMetric,
   MinecraftVersion,
   ReleaseRange,
   VersionResults,
-  SpanRecordLink,
+  MultiSizeRecordRef,
   OpeningRecord,
   RecordEditionReleases,
   RecordHolderChange,
@@ -355,12 +355,12 @@ export function recordSeriesFixtures(): PublicRecordSummary[] {
 }
 
 /** The first series' records over many sizes. */
-export function seriesSpanFixtures(): Record<string, SpanRecordLink[]> {
+export function multiSizeFixtures(): Record<string, MultiSizeRecordRef[]> {
   const catalogue_name = fixtureName(m.storyIrisDoor());
   return {
     911: [
-      { record_id: 5, catalogue_name, span: { shape: "height", size: 3 } },
-      { record_id: 6, catalogue_name, span: { shape: "square" } },
+      { record_id: 5, catalogue_name, edition: "Java", span: { shape: "height", size: 3 } },
+      { record_id: 6, catalogue_name, edition: "Java", span: { shape: "square" } },
     ],
   };
 }
@@ -673,7 +673,8 @@ export function searchHits(): SearchResultPage["items"] {
       resource_kind: "span",
       score: 0.7,
       span: {
-        ...pick(span, ["record_id", "catalogue_name", "edition", "release", "span"]),
+        ...pick(span, ["record_id", "catalogue_name", "edition", "span"]),
+        release: span.release ?? null,
         opening: null,
         ranges: [{ region, holders: [holderOf(standard)], volume: { minimum: 80, maximum: 140 } }],
         remaining_ranges: 2,
@@ -730,12 +731,12 @@ const irisCategory = (restrictions: string[]) =>
 const irisTitle = (
   record_id: number,
   restrictions: string[],
-  scope: Partial<BuildTitle>,
-): BuildTitle => ({
+  scope: Partial<Holding>,
+): Holding => ({
   record_id,
   catalogue_name: fixtureName(irisName(restrictions)),
-  family: fixtureName(m.storySmallestIris()),
-  category: fixtureName(irisCategory(restrictions)),
+  unrestricted_name: fixtureName(m.storySmallestIris()),
+  category_name: fixtureName(irisCategory(restrictions)),
   restrictions,
   edition: "Java",
   criterion: "smallest",
@@ -745,20 +746,20 @@ const irisTitle = (
 });
 
 /**
- * The records the door holds: one fastest record held now, and a family of smallest records
+ * The records the door holds: one fastest record held now, and a group of smallest records
  * held now, in older releases and formerly, each narrowed by different restrictions.
  */
-const buildRecordFamilies = (): RecordFamily[] => [
+const restrictionGroups = (): RestrictionGroup[] => [
   {
     name: fixtureName(m.storyFastestFlushDoor()),
     criterion: "fastest",
     edition: "Java",
-    titles: [
+    holdings: [
       {
         record_id: 901,
         catalogue_name: fixtureName(m.storyFastestFlushDoor()),
-        family: fixtureName(m.storyFastestFlushDoor()),
-        category: fixtureName(m.storyFlushDoor()),
+        unrestricted_name: fixtureName(m.storyFastestFlushDoor()),
+        category_name: fixtureName(m.storyFlushDoor()),
         edition: "Java",
         criterion: "fastest",
         all_time: true,
@@ -773,7 +774,7 @@ const buildRecordFamilies = (): RecordFamily[] => [
     name: fixtureName(m.storySmallestIris()),
     criterion: "smallest",
     edition: "Java",
-    titles: [
+    holdings: [
       irisTitle(902, [m.storyNoSlime(), m.storyNoObservers()], {
         all_time: true,
         aliases: ["up_to_date"],
@@ -790,7 +791,7 @@ const buildRecordFamilies = (): RecordFamily[] => [
 ];
 
 /** The sizes the door wins in a record over many sizes. */
-const buildSpans = (): BuildSpan[] => [
+const buildSpans = (): MultiSizeHolding[] => [
   {
     record_id: 910,
     catalogue_name: fixtureName(m.storySmallestThreeHigh()),
@@ -834,13 +835,13 @@ export function creatorStats(): CreatorStats {
       { year: 2026, count: 2 },
       { year: 2024, count: 1 },
     ],
-    records: buildRecordFamilies().map((family) => ({
-      ...family,
-      titles: family.titles
+    records: restrictionGroups().map((group) => ({
+      ...group,
+      holdings: group.holdings
         .filter((title) => title.releases !== undefined)
         .map((title) => ({ ...title, build_id: copper.id })),
     })),
-    span_records: buildSpans().map((span) => ({ ...span, build_id: copper.id })),
+    multi_size_records: buildSpans().map((span) => ({ ...span, build_id: copper.id })),
     record_holders: [holderOf(copper)],
     record_builds: 2,
     collaborators: [{ name: "红石猫", account_id: null, shared_builds: 1 }],
@@ -908,8 +909,8 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
         schematics: ["https://downloads.fixture.invalid/copper-bolt.litematic"],
       },
       approved_at: "2026-01-14T00:00:00Z",
-      records: buildRecordFamilies(),
-      span_records: buildSpans(),
+      records: restrictionGroups(),
+      multi_size_records: buildSpans(),
       sponsor: {
         installation_id: "story-sponsor",
         display_name: m.storyCoppercraft(),

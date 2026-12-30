@@ -16,7 +16,7 @@ from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan
-from squid.core.search.application.results import MetadataSearchHit, RecordSearchHit, RecordVariant, SpanSearchHit
+from squid.core.search.application.results import MetadataSearchHit, MultiSizeSearchHit, RecordSearchHit, RecordVariant
 from squid.core.search.domain import (
     BooleanExpression,
     BooleanOperator,
@@ -170,7 +170,7 @@ class RecordSearchEntry(BaseModel):
         )
 
 
-class SpanSearchRange(BaseModel):
+class MultiSizeSearchRange(BaseModel):
     """Sizes a door wins, and its volume there, or at the searched size alone."""
 
     model_config = ConfigDict(extra="forbid")
@@ -180,7 +180,7 @@ class SpanSearchRange(BaseModel):
     volume: VolumeRange | None
 
 
-class SpanSearchEntry(BaseModel):
+class MultiSizeSearchEntry(BaseModel):
     """A door record that covers many sizes, such as every 3 high door.
 
     `ranges` lists the first few ranges of sizes, or those a searched creator wins. A search for
@@ -195,7 +195,7 @@ class SpanSearchEntry(BaseModel):
     release: RecordRelease | None
     span: OpeningSpan
     opening: tuple[int, int, int] | None
-    ranges: list[SpanSearchRange]
+    ranges: list[MultiSizeSearchRange]
     remaining_ranges: int
     evidence: list[FieldMatch] = Field(default_factory=list)
     """Values that made the record match, with character ranges to highlight."""
@@ -205,7 +205,7 @@ class SpanSearchEntry(BaseModel):
     """Whether `variants_of` would list more."""
 
     @classmethod
-    def from_domain(cls, hit: SpanSearchHit) -> SpanSearchEntry:
+    def from_domain(cls, hit: MultiSizeSearchHit) -> MultiSizeSearchEntry:
         return cls(
             record_id=hit.record_id,
             catalogue_name=hit.catalogue_name,
@@ -214,7 +214,7 @@ class SpanSearchEntry(BaseModel):
             span=hit.span,
             opening=hit.opening,
             ranges=[
-                SpanSearchRange(region=found.region, holders=list(found.holders), volume=found.volume)
+                MultiSizeSearchRange(region=found.region, holders=list(found.holders), volume=found.volume)
                 for found in hit.ranges
             ],
             remaining_ranges=hit.remaining_ranges,
@@ -273,14 +273,14 @@ class RecordSearchResult(BaseModel):
     record: RecordSearchEntry
 
 
-class SpanSearchResult(BaseModel):
+class MultiSizeSearchResult(BaseModel):
     """A match among door records that cover many sizes."""
 
     model_config = ConfigDict(extra="forbid")
 
     resource_kind: Literal["span"] = "span"
     score: float | None
-    span: SpanSearchEntry
+    span: MultiSizeSearchEntry
 
 
 class MetadataSearchResult(BaseModel):
@@ -297,7 +297,7 @@ class MetadataSearchResult(BaseModel):
 
 
 type SearchResult = Annotated[
-    BuildSearchResult | RecordSearchResult | SpanSearchResult | MetadataSearchResult,
+    BuildSearchResult | RecordSearchResult | MultiSizeSearchResult | MetadataSearchResult,
     Field(discriminator="resource_kind"),
 ]
 

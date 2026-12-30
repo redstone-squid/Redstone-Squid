@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sortBy } from "es-toolkit";
-  import type { PublicSpanRecord } from "@/generated/types.gen";
+  import type { PublicMultiSizeRecord } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
@@ -19,7 +19,7 @@
    * The page of a smallest-door record over many sizes, such as every 3 high door: each range of
    * sizes, the door that wins it and that door's volume there.
    */
-  let { record }: { record: PublicSpanRecord } = $props();
+  let { record }: { record: PublicMultiSizeRecord } = $props();
   const builds = $derived(new Map(record.openings.builds.map((build) => [build.id, build])));
   const rows = $derived(
     sortBy(record.openings.regions, [

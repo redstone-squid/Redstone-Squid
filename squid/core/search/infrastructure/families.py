@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.domain.models import RecordRelease
-from squid.core.records.models import DoorRegionQuery, DoorSpanRecord
+from squid.core.records.models import DoorRegionQuery, MultiSizeRecord
 from squid.core.records.timeline_models import RecordCategory, TimelineTitle
 from squid.core.search.domain import RecordReference
 from squid.core.search.models import SearchDocument
@@ -67,10 +67,10 @@ async def family_members(session: AsyncSession, document_ids: Collection[int]) -
     }
     trapdoor_id = await session.scalar(TagDefinition.trapdoor_id())
     spans = await session.execute(
-        select(SearchDocument.id, DoorSpanRecord, DoorRegionQuery.identity_document, Version)
-        .join(DoorSpanRecord, cast(DoorSpanRecord.id, Text) == SearchDocument.source_key)
-        .join(DoorRegionQuery, DoorRegionQuery.id == DoorSpanRecord.query_id)
-        .outerjoin(Version, Version.id == DoorSpanRecord.version_id)
+        select(SearchDocument.id, MultiSizeRecord, DoorRegionQuery.identity_document, Version)
+        .join(MultiSizeRecord, cast(MultiSizeRecord.id, Text) == SearchDocument.source_key)
+        .join(DoorRegionQuery, DoorRegionQuery.id == MultiSizeRecord.query_id)
+        .outerjoin(Version, Version.id == MultiSizeRecord.version_id)
         .where(SearchDocument.id.in_(document_ids), SearchDocument.resource_kind == "span")
     )
     for id_, span, identity, version in spans:
@@ -114,13 +114,13 @@ async def in_family_of(session: AsyncSession, record: RecordReference) -> Column
     """Match the documents of `record`'s family, including its own. An unknown record has none."""
     document = SearchDocument
     if record.kind == "span":
-        span = await session.get(DoorSpanRecord, record.id)
+        span = await session.get(MultiSizeRecord, record.id)
         if span is None:
             return false()
-        same_sizes = select(cast(DoorSpanRecord.id, Text)).where(
-            DoorSpanRecord.shape == span.shape,
-            DoorSpanRecord.size.is_not_distinct_from(span.size),
-            DoorSpanRecord.depth == span.depth,
+        same_sizes = select(cast(MultiSizeRecord.id, Text)).where(
+            MultiSizeRecord.shape == span.shape,
+            MultiSizeRecord.size.is_not_distinct_from(span.size),
+            MultiSizeRecord.depth == span.depth,
         )
         ids = await session.scalars(
             select(document.id).where(document.resource_kind == "span", document.source_key.in_(same_sizes))

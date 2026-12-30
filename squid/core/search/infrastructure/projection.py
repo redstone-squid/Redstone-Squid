@@ -50,7 +50,7 @@ from squid.core.records.domain import BuildKind, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, ExtenderShape, PatternShape
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.spans import SpanShape
-from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
+from squid.core.records.infrastructure.doors.multi_size_records import PostgresMultiSizeRecords
 from squid.core.records.infrastructure.reads import (
     RecordCategory,
     RecordVersionAlias,
@@ -59,7 +59,7 @@ from squid.core.records.infrastructure.reads import (
     record_in_scope,
     title_definitions,
 )
-from squid.core.records.models import DoorSpanHolder
+from squid.core.records.models import MultiSizeRecordHolder
 from squid.core.search.application.results import RecordDocumentKey
 from squid.core.search.domain import ACCOUNT_ID_STORAGE, FieldValue, SearchScope
 from squid.core.search.domain.fields import tag_name_fields
@@ -646,7 +646,7 @@ class SearchProjectionLoader:
 
     async def _span(self, record_id: int) -> SearchProjection | None:
         """Load a door record that covers many sizes. Retired ones aren't searchable."""
-        record = await PostgresSpanRecords(lambda: self._session).get(record_id)
+        record = await PostgresMultiSizeRecords(lambda: self._session).get(record_id)
         if record is None or record.retired:
             return None
         name, span, query = record.title.render(), record.span, record.query
@@ -883,7 +883,9 @@ class SearchProjectionWorker:
         A trigger does the same for records of one size.
         """
         if resource_kind == "build" and source_key.isdecimal():
-            dependents = select(cast(DoorSpanHolder.record_id, Text)).where(DoorSpanHolder.build_id == int(source_key))
+            dependents = select(cast(MultiSizeRecordHolder.record_id, Text)).where(
+                MultiSizeRecordHolder.build_id == int(source_key)
+            )
         elif resource_kind == "metadata" and (parsed := parse_projection_key(resource_kind, source_key)):
             subtype, tag_id = parsed
             if subtype != "tag":

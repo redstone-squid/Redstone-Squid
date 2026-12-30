@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PublicBuildSummary, SpanRecordLink } from "@/generated/types.gen";
+  import type { PublicBuildSummary, MultiSizeRecordRef } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -7,7 +7,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import DoorSizeTable, { type DoorSizeRow } from "./DoorSizeTable.svelte";
-  import { spanDestination } from "./presentation";
+  import { multiSizeDestination } from "./presentation";
   import UnsettledDoors from "./UnsettledDoors.svelte";
 
   /**
@@ -18,7 +18,7 @@
   type Props = {
     rows: DoorSizeRow[];
     all?: DoorSizeRow[];
-    spans: SpanRecordLink[];
+    spans: MultiSizeRecordRef[];
     edition: "Java" | "Bedrock";
     unsettled?: PublicBuildSummary[];
   };
@@ -43,7 +43,7 @@
           <Text as="span" size="sm" tone="muted">{m.recordsSpanSizes()}</Text>
           {#each spans as span (span.record_id)}
             <Text as="span" size="sm"
-              ><Link href={spanDestination({ ...span, edition }).href()}
+              ><Link href={multiSizeDestination({ ...span, edition }).href()}
                 >{span.catalogue_name.inline}</Link
               ></Text
             >

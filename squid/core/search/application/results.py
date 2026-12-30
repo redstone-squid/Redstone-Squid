@@ -147,7 +147,7 @@ class SpanRange:
 
 
 @dataclass(frozen=True, slots=True)
-class SpanSearchHit:
+class MultiSizeSearchHit:
     """A door record that covers many sizes, with the ranges that answer the search.
 
     A search for one size sets `opening` and has only the range that includes it, with the volume
@@ -175,7 +175,7 @@ class SpanSearchHit:
         return int(self.source_id)
 
 
-type SearchHit = RecordSearchHit | SpanSearchHit | BuildSearchHit | MetadataSearchHit
+type SearchHit = RecordSearchHit | MultiSizeSearchHit | BuildSearchHit | MetadataSearchHit
 
 
 @dataclass(frozen=True, slots=True)

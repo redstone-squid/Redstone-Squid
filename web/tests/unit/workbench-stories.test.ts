@@ -54,7 +54,7 @@ const PAGES = new Set([
   "catalogue/records/RecordOverview",
   "catalogue/records/RecordReleases",
   "catalogue/records/RecordsPage",
-  "catalogue/records/SpanRecord",
+  "catalogue/records/MultiSizeRecord",
   "catalogue/search/SearchPage",
   "catalogue/tags/CommunityTags",
   "catalogue/tags/PatternGallery",

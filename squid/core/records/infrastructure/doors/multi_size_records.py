@@ -15,34 +15,40 @@ from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.application.computation.progress import record_rebuild_checkpoint
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.span_records import SpanWinner, StoredSpanRecord, WonSpans
-from squid.core.records.application.doors.spans import ComputedDoorSpan, SpanFormula
+from squid.core.records.application.doors.multi_size_records import (
+    MultiSizeWinner,
+    MultiSizeWins,
+    StoredMultiSizeRecord,
+)
+from squid.core.records.application.doors.spans import ComputedMultiSizeRecord, SpanFormula
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.records.domain.regions.widths import RegionAnalysisStatus
 from squid.core.records.infrastructure.candidates import PostgresRecordCandidateRepository
-from squid.core.records.models import DoorRegionQuery, DoorSpanHolder, DoorSpanRecord
+from squid.core.records.models import DoorRegionQuery, MultiSizeRecord, MultiSizeRecordHolder
 from squid.core.versions.models import Version
 
 
-class PostgresSpanRecords:
+class PostgresMultiSizeRecords:
     def __init__(self, active_session: Callable[[], AsyncSession]) -> None:
         self._active_session = active_session
 
-    async def get(self, record_id: int) -> StoredSpanRecord | None:
-        row = (await self._active_session().execute(self._rows().where(DoorSpanRecord.id == record_id))).one_or_none()
+    async def get(self, record_id: int) -> StoredMultiSizeRecord | None:
+        row = (await self._active_session().execute(self._rows().where(MultiSizeRecord.id == record_id))).one_or_none()
         return None if row is None else _stored(*row)
 
-    async def get_many(self, record_ids: Iterable[int]) -> dict[int, StoredSpanRecord]:
-        rows = await self._active_session().execute(self._rows().where(DoorSpanRecord.id.in_(set(record_ids))))
+    async def get_many(self, record_ids: Iterable[int]) -> dict[int, StoredMultiSizeRecord]:
+        rows = await self._active_session().execute(self._rows().where(MultiSizeRecord.id.in_(set(record_ids))))
         return {record.id: record for record in (_stored(*row) for row in rows)}
 
-    async def winners_at(self, records: Iterable[StoredSpanRecord], opening: Opening) -> dict[int, SpanWinner]:
+    async def winners_at(
+        self, records: Iterable[StoredMultiSizeRecord], opening: Opening
+    ) -> dict[int, MultiSizeWinner]:
         """Find each record's winners at one opening, leaving out records that nobody wins there."""
         candidates = PostgresRecordCandidateRepository(self._active_session)
         volumes: dict[int, dict[int | None, int | None]] = {}
-        winners: dict[int, SpanWinner] = {}
+        winners: dict[int, MultiSizeWinner] = {}
         for record in records:
             region = record.result.at(opening)
             if region is None or not region.holder_ids:
@@ -60,15 +66,15 @@ class PostgresSpanRecords:
                 for build_id, branch in region.configurations
                 if (volume := volumes.get(build_id, {}).get(branch)) is not None
             ]
-            winners[record.id] = SpanWinner(region.holder_ids, min(known, default=None))
+            winners[record.id] = MultiSizeWinner(region.holder_ids, min(known, default=None))
         return winners
 
-    async def current(self, queries: Iterable[DoorRecordQuery]) -> tuple[StoredSpanRecord, ...]:
+    async def current(self, queries: Iterable[DoorRecordQuery]) -> tuple[StoredMultiSizeRecord, ...]:
         keys = {query.key for query in queries}
         if not keys:
             return ()
         rows = await self._active_session().execute(
-            self._rows().where(DoorRegionQuery.identity_key.in_(keys), ~DoorSpanRecord.retired)
+            self._rows().where(DoorRegionQuery.identity_key.in_(keys), ~MultiSizeRecord.retired)
         )
         return tuple(
             sorted(
@@ -77,13 +83,13 @@ class PostgresSpanRecords:
             )
         )
 
-    async def headlines(self, build_ids: Collection[int]) -> dict[int, WonSpans]:
+    async def headlines(self, build_ids: Collection[int]) -> dict[int, MultiSizeWins]:
         rows = await self._active_session().execute(
-            select(DoorSpanHolder.build_id, DoorSpanHolder.record_id)
-            .join(Build, Build.id == DoorSpanHolder.build_id)
+            select(MultiSizeRecordHolder.build_id, MultiSizeRecordHolder.record_id)
+            .join(Build, Build.id == MultiSizeRecordHolder.build_id)
             .where(
-                DoorSpanHolder.build_id.in_(build_ids),
-                DoorSpanHolder.headline,
+                MultiSizeRecordHolder.build_id.in_(build_ids),
+                MultiSizeRecordHolder.headline,
                 Build.submission_status == BuildStatus.APPROVED,
             )
         )
@@ -92,22 +98,23 @@ class PostgresSpanRecords:
             won[build_id].append(record_id)
         records = await self.get_many({record_id for ids in won.values() for record_id in ids}) if won else {}
         return {
-            build_id: WonSpans.from_records(build_id, (records[id_] for id_ in ids)) for build_id, ids in won.items()
+            build_id: MultiSizeWins.from_records(build_id, (records[id_] for id_ in ids))
+            for build_id, ids in won.items()
         }
 
     async def publish(
-        self, computed: Mapping[int, Sequence[ComputedDoorSpan]], versions: Mapping[int, int | None]
+        self, computed: Mapping[int, Sequence[ComputedMultiSizeRecord]], versions: Mapping[int, int | None]
     ) -> None:
-        """Replace the span records of every region query, given by query ID with the release each compared.
+        """Replace the multi-size records of every region query, given by query ID with the release each compared.
 
         A record retires when no door starts its span or no door wins in it. One that can't be
         compared exactly keeps its last result. The caller holds the door publication lock.
         """
         session = self._active_session()
         now = Instant.now()
-        existing = {(row.query_id, _span(row)): row for row in await session.scalars(select(DoorSpanRecord))}
-        changed: list[DoorSpanRecord] = []
-        renamed: list[DoorSpanRecord] = []
+        existing = {(row.query_id, _span(row)): row for row in await session.scalars(select(MultiSizeRecord))}
+        changed: list[MultiSizeRecord] = []
+        renamed: list[MultiSizeRecord] = []
         found: set[tuple[int, OpeningSpan]] = set()
         for query_id, spans in computed.items():
             for item in spans:
@@ -130,7 +137,7 @@ class PostgresSpanRecords:
                     "retired": False,
                 }
                 if row is None:
-                    row = DoorSpanRecord(
+                    row = MultiSizeRecord(
                         query_id=query_id,
                         shape=span.shape,
                         size=span.size,
@@ -158,7 +165,7 @@ class PostgresSpanRecords:
         await session.flush()
         # Every winner has a headline, so a build without one was stored before they were marked
         # and its records before they could be searched.
-        holders = DoorSpanHolder
+        holders = MultiSizeRecordHolder
         unmarked = select(holders.build_id).group_by(holders.build_id).having(~func.bool_or(holders.headline))
         old_builds = set(await session.scalars(unmarked))
         unindexed = await session.scalars(select(holders.record_id).where(holders.build_id.in_(old_builds)))
@@ -168,11 +175,11 @@ class PostgresSpanRecords:
             )
         await self._replace_holders(changed, old_builds)
 
-    async def _replace_holders(self, changed: Sequence[DoorSpanRecord], build_ids: Collection[int]) -> None:
+    async def _replace_holders(self, changed: Sequence[MultiSizeRecord], build_ids: Collection[int]) -> None:
         """Store who wins the changed records, and which records the pages of those builds and `build_ids` show."""
         session = self._active_session()
         changed_ids = {row.id for row in changed}
-        holders = DoorSpanHolder
+        holders = MultiSizeRecordHolder
         affected = set(build_ids)
         won: dict[int, set[int]] = defaultdict(set)
         for row in changed:
@@ -192,27 +199,27 @@ class PostgresSpanRecords:
         rows: list[dict[str, object]] = []
         for build_id, ids in sorted(won.items()):
             record_rebuild_checkpoint("choosing the ranges on door pages")
-            headlines = WonSpans.from_records(build_id, (records[id_] for id_ in ids)).headlines()
-            shown = {span.record.id for span in headlines.spans}
+            headlines = MultiSizeWins.from_records(build_id, (records[id_] for id_ in ids)).headlines()
+            shown = {win.record.id for win in headlines.wins}
             rows.extend({"record_id": id_, "build_id": build_id, "headline": id_ in shown} for id_ in sorted(ids))
         if rows:
             await session.execute(insert(holders), rows)
 
     @staticmethod
-    def _rows() -> Select[DoorSpanRecord, DoorRegionQuery, Version]:
+    def _rows() -> Select[MultiSizeRecord, DoorRegionQuery, Version]:
         return (
-            select(DoorSpanRecord, DoorRegionQuery, Version)
-            .join(DoorRegionQuery, DoorRegionQuery.id == DoorSpanRecord.query_id)
-            .outerjoin(Version, Version.id == DoorSpanRecord.version_id)
+            select(MultiSizeRecord, DoorRegionQuery, Version)
+            .join(DoorRegionQuery, DoorRegionQuery.id == MultiSizeRecord.query_id)
+            .outerjoin(Version, Version.id == MultiSizeRecord.version_id)
         )
 
 
-def _span(row: DoorSpanRecord) -> OpeningSpan:
+def _span(row: MultiSizeRecord) -> OpeningSpan:
     return OpeningSpan(shape=row.shape, size=row.size, depth=row.depth)
 
 
-def _stored(row: DoorSpanRecord, query: DoorRegionQuery, version: Version | None) -> StoredSpanRecord:
-    return StoredSpanRecord(
+def _stored(row: MultiSizeRecord, query: DoorRegionQuery, version: Version | None) -> StoredMultiSizeRecord:
+    return StoredMultiSizeRecord(
         id=row.id,
         query=DoorRecordQuery.model_validate(query.identity_document),
         span=_span(row),

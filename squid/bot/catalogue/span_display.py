@@ -8,14 +8,14 @@ from squid.bot.catalogue.build_records import HOLDER_LIMIT
 from squid.bot.ui import tr
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
-from squid.core.search.application.results import SpanSearchHit
+from squid.core.search.application.results import MultiSizeSearchHit
 from squid_i18n import Text
 
 _LISTED_SIZES = 4
 """The most sizes of a stepped range to write out before shortening it."""
 
 
-def span_lines(hit: SpanSearchHit) -> tuple[Text, ...]:
+def span_lines(hit: MultiSizeSearchHit) -> tuple[Text, ...]:
     """Show each range of sizes with the build that wins it and its volume."""
     lines: list[Text] = []
     for found in hit.ranges:

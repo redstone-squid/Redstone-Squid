@@ -27,9 +27,9 @@ from squid.core.records.application.results import RecordHolderPeriod, RecordInS
 from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordVersionShortcut
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch, DoorShape
 from squid.core.records.domain.frontier import Frontier
+from squid.core.records.domain.holdings import MultiSizeRecordRef, RecordRef
 from squid.core.records.domain.models import RecordRelease
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
-from squid.core.records.domain.regions.spans import OpeningSpan
 from squid.core.tags.domain.models import TagLink
 from squid.core.versions.domain import Edition, ReleaseRange
 
@@ -69,17 +69,19 @@ class RecordPage[ItemT](Page[ItemT]):
 
     `start` is the zero-based position of the first item and `pages` the number of pages at this
     page size; both are None for cursor pages. Grouped pages hold whole groups, so their sizes
-    vary around the page size and `start` may differ from the offset requested. `spans` lists each
+    vary around the page size and `start` may differ from the offset requested. `multi_size_records` lists each
     series' records that cover many sizes, by series ID.
     """
 
     start: int | None = None
     pages: int | None = None
-    spans: Mapping[int, tuple[SpanRecordLink, ...]] = field(default_factory=dict)
+    multi_size_records: Mapping[int, tuple[MultiSizeRecordRef, ...]] = field(default_factory=dict)
 
     @override
     def with_items[T](self, items: Iterable[T]) -> RecordPage[T]:
-        return RecordPage(tuple(items), self.total, self.next, self.prev, self.start, self.pages, self.spans)
+        return RecordPage(
+            tuple(items), self.total, self.next, self.prev, self.start, self.pages, self.multi_size_records
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,26 +300,22 @@ class ListedRecord:
     series_name: CatalogueName
 
 
-@dataclass(frozen=True, slots=True)
-class PublicRecordSummary:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicRecordSummary(RecordRef):
     """A record's current result in a public list, with summaries of its visible holders.
 
-    `release` is None for all-time. `holder_build_ids` keeps hidden holders' IDs. Records of one
+    `holder_build_ids` keeps hidden holders' IDs. Records of one
     category share `category_id` and `category_name`, which leaves out the criterion; records
     of one series share `series_id` and `series_name`, which also leaves out the size.
     `door_opening` and `length` give a door's or an extender's size.
     """
 
-    record_id: int
-    catalogue_name: CatalogueName
     criterion: RecordCriterion
     build_kind: BuildKind
     category_id: int
     category_name: CatalogueName
     series_id: int
     series_name: CatalogueName
-    edition: Edition
-    release: RecordRelease | None
     status: RecordStatus
     holder_build_ids: tuple[int, ...]
     holders: tuple[RecordHolderSummary, ...]
@@ -497,25 +495,13 @@ class OpeningRegions:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class SpanRecordLink:
-    record_id: int
-    catalogue_name: CatalogueName
-    span: OpeningSpan
-
-
-@dataclass(frozen=True, slots=True)
-class PublicSpanRecord:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicMultiSizeRecord(MultiSizeRecordRef):
     """Who has the smallest door across a span of openings, such as every 3 high door.
 
-    `openings` says who wins where. `release` is None for all-time. A `retired` record keeps its last winners.
+    `openings` says who wins where. A `retired` record keeps its last winners.
     """
 
-    record_id: int
-    catalogue_name: CatalogueName
-    edition: Edition
-    release: RecordRelease | None
-    span: OpeningSpan
     openings: OpeningRegions
     tag_links: tuple[TagLink, ...]
     changed_at: datetime
@@ -534,11 +520,11 @@ class RecordViewer:
     subscription_id: int | None
 
 
-@dataclass(frozen=True, slots=True)
-class PublicRecordDetail:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicRecordDetail(RecordRef):
     """A record's result in one scope, with the public builds it names.
 
-    `release` is None for all-time. A scope without holders has `retired_at`, and
+    A scope without holders has `retired_at`, and
     `history` still shows who held it last. `contender_builds` are the non-holders
     named by `gaps`: builds that could take the record once their missing facts are
     known. `releases` lists the title's runs of releases with the same outcome, and
@@ -549,13 +535,9 @@ class PublicRecordDetail:
     REST API serializes this type as it is, so a new field changes the published contract.
     """
 
-    record_id: int
-    catalogue_name: CatalogueName
     build_kind: BuildKind
     criterion: RecordCriterion
     category_id: int
-    edition: Edition
-    release: RecordRelease | None
     holder_builds: tuple[PublicBuildSummary, ...]
     tag_links: tuple[TagLink, ...] = ()
     tied_builds: tuple[PublicBuildSummary, ...] = ()
@@ -575,7 +557,7 @@ class PublicRecordDetail:
     previous_publication_at: datetime | None = None
     viewer: RecordViewer | None = None
     opening_regions: OpeningRegions | None = None
-    spans: tuple[SpanRecordLink, ...] = ()
+    multi_size_records: tuple[MultiSizeRecordRef, ...] = ()
     contenders: CategorySearch | None = None
 
     @property

@@ -15,7 +15,7 @@
     recordScenarios,
     recordSeriesFixtures,
     recordTableFixtures,
-    seriesSpanFixtures,
+    multiSizeFixtures,
   } from "@/workbench/fixtures";
   import FollowRecord from "@/features/catalogue/records/FollowRecord.svelte";
   import OpeningRecordRow from "@/features/catalogue/records/OpeningRecordRow.svelte";
@@ -98,7 +98,7 @@
   description={m.storyRecordseriescardsDescription()}
 >
   <Variant label={recordCriterionLabel("smallest")}>
-    <RecordSeriesCards records={recordSeriesFixtures()} spans={seriesSpanFixtures()} />
+    <RecordSeriesCards records={recordSeriesFixtures()} spans={multiSizeFixtures()} />
   </Variant>
   <Variant label={recordCriterionLabel("frontier")}>
     <RecordSeriesCards records={frontierSeriesFixtures()} />

@@ -18,7 +18,7 @@ from squid.core.pagination import FIRST_PAGE, PageSelector
 from squid.core.records.application.computation.planning import category_identity
 from squid.core.records.application.doors.categories import door_category_lookup
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.span_records import StoredSpanRecord
+from squid.core.records.application.doors.multi_size_records import StoredMultiSizeRecord
 from squid.core.records.application.metrics import PatternExample
 from squid.core.records.application.ports import (
     PublicRecordUnitOfWork,
@@ -28,9 +28,9 @@ from squid.core.records.application.read_models import (
     ALL_RECORDS,
     ListedRecord,
     OpeningRegions,
+    PublicMultiSizeRecord,
     PublicRecordDetail,
     PublicRecordSummary,
-    PublicSpanRecord,
     RecordCategoryChoices,
     RecordEditionReleases,
     RecordGrouping,
@@ -39,14 +39,13 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordPage,
     RecordVariants,
-    SpanRecordLink,
 )
 from squid.core.records.domain import (
     RecordCriterion,
     RecordVersionShortcut,
 )
-from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, CategorySearch
+from squid.core.records.domain.holdings import BuildHoldings, MultiSizeRecordRef
 from squid.core.records.domain.regions.openings import DoorRegionResult
 from squid.core.tags.domain.models import TagLink
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -82,16 +81,16 @@ class PublicRecordQueryService:
         self._builds = builds
         self._listings = listings or RecordListingCache(AnswerSharing())
 
-    async def build_titles(self, build_id: int) -> BuildRecords:
+    async def build_holdings(self, build_id: int) -> BuildHoldings:
         """Return the headline titles and size ranges a build holds, and the titles it held.
 
         Titles at sizes its ranges cover are left out. A build that is not approved has none.
         """
         async with self._uow_factory() as uow:
-            won = await uow.record_spans.headlines((build_id,))
-            titles = await uow.record_queries.build_titles((build_id,), headlines_only=True, won=won)
+            won = await uow.multi_size_records.headlines((build_id,))
+            titles = await uow.record_queries.build_holdings((build_id,), headlines_only=True, won=won)
         return replace(
-            titles.get(build_id, BuildRecords()), spans=won[build_id].for_display() if build_id in won else ()
+            titles.get(build_id, BuildHoldings()), multi_size=won[build_id].for_display() if build_id in won else ()
         )
 
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:
@@ -145,7 +144,7 @@ class PublicRecordQueryService:
                 )
                 if group_by is not RecordGrouping.SERIES or filters.query or filters.narrows_holders:
                     return page
-                return replace(page, spans=await _series_spans(uow, page.items, filters))
+                return replace(page, multi_size_records=await _multi_size_records(uow, page.items, filters))
 
         if filters.query or filters.record_ids:
             page = await load()
@@ -270,7 +269,7 @@ class PublicRecordQueryService:
             contenders, tag_links = await _category_search(uow, result.category)
             pending = await uow.record_queries.refresh_pending(result.build_kind)
             regions: DoorRegionResult | None = None
-            spans: tuple[StoredSpanRecord, ...] = ()
+            wider: tuple[StoredMultiSizeRecord, ...] = ()
             identity = result.category
             door = door_category_lookup(identity)
             ranking = result.result.ranking
@@ -290,9 +289,9 @@ class PublicRecordQueryService:
                 published = publication and publication.published
                 if published and published.version_id == result.version_id:
                     regions = published.result
-                spans = tuple(
+                wider = tuple(
                     record
-                    for record in await uow.record_spans.current((query,))
+                    for record in await uow.multi_size_records.current((query,))
                     if record.span.contains(door.opening)
                     and (record.release and record.release.version_id) == result.version_id
                 )
@@ -340,20 +339,20 @@ class PublicRecordQueryService:
             changed_at=result.changed_at,
             refresh_pending=pending,
             opening_regions=opening_regions if opening_regions and opening_regions.builds else None,
-            spans=tuple(SpanRecordLink(record.id, record.display_name(), record.span) for record in spans),
+            multi_size_records=tuple(record.ref() for record in wider),
         )
 
-    async def span(self, record_id: int) -> PublicSpanRecord | None:
+    async def span(self, record_id: int) -> PublicMultiSizeRecord | None:
         """Return a record that covers many door openings, with the public builds that win them."""
         async with self._uow_factory() as uow:
-            record = await uow.record_spans.get(record_id)
+            record = await uow.multi_size_records.get(record_id)
             if record is None:
                 return None
             tag_ids = (*sorted(record.query.type_ids), *sorted(record.query.restriction_ids))
             _, tag_links = await uow.record_queries.category_tags(tag_ids)
             formulas = await uow.record_candidates.door_formulas(record.result.build_ids)
         builds = {build.id: build for build in await self._builds.get_public_summaries(record.result.build_ids)}
-        return PublicSpanRecord(
+        return PublicMultiSizeRecord(
             record_id=record.id,
             catalogue_name=record.display_name(),
             edition=record.query.edition,
@@ -373,9 +372,9 @@ async def _category_search(
     return identity.search(slugs, trapdoor_id=await uow.record_queries.trapdoor_id()), links
 
 
-async def _series_spans(
+async def _multi_size_records(
     uow: PublicRecordUnitOfWork, listed: Sequence[ListedRecord], filters: RecordListFilters
-) -> dict[int, tuple[SpanRecordLink, ...]]:
+) -> dict[int, tuple[MultiSizeRecordRef, ...]]:
     """Find the records over many sizes of each listed series of smallest doors.
 
     With an opening filter, keep those that include an opening the page lists.
@@ -392,12 +391,12 @@ async def _series_spans(
             continue
         series[query.key] = query, item.series_id, result.version_id
         openings[item.series_id].add(door.opening)
-    links: dict[int, list[SpanRecordLink]] = defaultdict(list)
-    for record in await uow.record_spans.current(query for query, _, _ in series.values()):
+    links: dict[int, list[MultiSizeRecordRef]] = defaultdict(list)
+    for record in await uow.multi_size_records.current(query for query, _, _ in series.values()):
         _, series_id, version_id = series[record.query.key]
         if (record.release and record.release.version_id) != version_id:
             continue
         if filters.door_opening.expression and not any(map(record.span.contains, openings[series_id])):
             continue
-        links[series_id].append(SpanRecordLink(record.id, record.display_name(), record.span))
+        links[series_id].append(record.ref())
     return {series_id: tuple(found) for series_id, found in links.items()}

@@ -29,10 +29,10 @@ from squid.core.search.application.query_analysis import required_keywords
 from squid.core.search.application.results import (
     BuildSearchHit,
     MetadataSearchHit,
+    MultiSizeSearchHit,
     RecordSearchHit,
     SearchHit,
     SearchPage,
-    SpanSearchHit,
 )
 from squid.core.search.domain import (
     FieldMatch,
@@ -150,7 +150,7 @@ class _SearchDetail(ui.Component[ComponentsV2Target, AppRequest]):
         build_id = _build_id(self.hit)
         return (
             detail,
-            isinstance(self.hit, SpanSearchHit)
+            isinstance(self.hit, MultiSizeSearchHit)
             and self.site_url is not None
             and ui.actions(
                 ui.link(
@@ -691,14 +691,14 @@ def _result_description(
         )
     if isinstance(hit, RecordSearchHit):
         return catalogue_row(_record_line(hit, common_criterion), *record_result_line(hit), note)
-    if isinstance(hit, SpanSearchHit):
+    if isinstance(hit, MultiSizeSearchHit):
         title = _highlighted(hit.evidence.highlight(hit.catalogue_name.inline, "title"))
         return catalogue_row(title, *span_lines(hit), note)
     return catalogue_row(_title(hit), _metadata_label(hit.metadata_kind), note)
 
 
 def _detail_text(hit: SearchHit) -> ui.TextLike:
-    if isinstance(hit, SpanSearchHit):
+    if isinstance(hit, MultiSizeSearchHit):
         return Text.join("\n", span_lines(hit))
     if isinstance(hit, RecordSearchHit):
         tags = ""

@@ -7,7 +7,7 @@ import {
   openingRecordRoute,
   recordDetailRoute,
   recordReportRoute,
-  spanRecordRoute,
+  multiSizeRecordRoute,
 } from "./records-route";
 import type {
   BuildKind,
@@ -46,8 +46,8 @@ export const recordDestination = (record: RecordLink) =>
   recordDetailRoute(record.edition, record.record_id, recordSlug(record));
 
 /** The page of a record that covers many sizes, which has its own IDs. */
-export const spanDestination = (record: RecordLink) =>
-  spanRecordRoute(record.edition, record.record_id, recordSlug(record));
+export const multiSizeDestination = (record: RecordLink) =>
+  multiSizeRecordRoute(record.edition, record.record_id, recordSlug(record));
 
 export const recordReportHref = (record: RecordLink): string =>
   recordReportRoute(record.edition, record.record_id, recordSlug(record)).href();

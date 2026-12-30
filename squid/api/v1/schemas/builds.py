@@ -30,8 +30,8 @@ from squid.core.builds.domain.measurements import DoorMeasurements, EntranceSpec
 from squid.core.builds.history import BuildLastEdit, HistoryActor
 from squid.core.builds.models import Build, Door, Entrance, Extender
 from squid.core.media.application.build_media import PublishedMediaItem
-from squid.core.records.domain.build_records import BuildRecords, BuildSpan, RecordFamily
 from squid.core.records.domain.categories import CategorySearch
+from squid.core.records.domain.holdings import BuildHoldings, MultiSizeHolding, RestrictionGroup
 from squid.core.tags.domain.models import TagLink
 
 
@@ -449,9 +449,9 @@ class BuildDetail(PublicBuildSummary):
     last_edited: BuildLastEdit | None = None
     history_count: int = 0
     vote_session_id: int | None = None
-    records: tuple[RecordFamily, ...] = ()
-    """The records the build holds or held, by family. Titles a listed one implies are left out."""
-    span_records: tuple[BuildSpan, ...] = ()
+    records: tuple[RestrictionGroup, ...] = ()
+    """The records the build holds or held, grouped by what they are without restrictions. Records a listed one implies are left out."""
+    multi_size_records: tuple[MultiSizeHolding, ...] = ()
     """The sizes the build wins in records that cover many. `records` leaves out single sizes these include."""
     record_categories: tuple[CategorySearch, ...] = ()
     """The record category the build competes in with all its restrictions, per edition."""
@@ -466,11 +466,11 @@ class BuildDetail(PublicBuildSummary):
     compatibility_evidence: tuple[CompatibilityRun, ...] = ()
 
     @classmethod
-    def from_domain(cls, build: Build, titles: BuildRecords, /) -> Self:
+    def from_domain(cls, build: Build, titles: BuildHoldings, /) -> Self:
         """Render public detail without raw extra_info or account identifiers."""
         summary = replace(
             PublicBuildSummary.from_build(build),
-            holds_record=bool(titles.held or titles.spans),
+            holds_record=bool(titles.held or titles.multi_size),
         )
         return cls(
             **{field.name: getattr(summary, field.name) for field in fields(summary)},
@@ -479,8 +479,8 @@ class BuildDetail(PublicBuildSummary):
             details=_details(build),
             compatibility_evidence=CompatibilityRun.group(build.compatibility_evidence, build.release_catalogue),
             submitted_at=summary.created_at,
-            records=titles.families,
-            span_records=titles.spans,
+            records=titles.groups,
+            multi_size_records=titles.multi_size,
             restrictions=build.display_restrictions,
             tag_links=tuple(link for tag in build.display_tags if (link := tag.definition.page_link)),
             unofficial_tags=build.unresolved.names(),

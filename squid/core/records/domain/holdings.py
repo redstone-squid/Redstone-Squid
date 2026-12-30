@@ -1,4 +1,4 @@
-"""The record titles associated with a catalogue build."""
+"""The records a catalogue build holds, ties or held."""
 
 from collections import defaultdict
 from collections.abc import Iterable
@@ -15,29 +15,43 @@ from squid.core.versions.domain import Edition, ReleaseRange
 
 
 @dataclass(frozen=True, slots=True)
-class BuildTitle:
-    """A title a build holds, ties or held, listed once across its scopes.
-
-    `all_time`, `aliases` and `releases` are the scopes where the build has this
-    result now; a former title has none. `aliases` names the version aliases whose
-    release it holds, such as `up_to_date`. `since` is when its current holding began
-    and `until` when a former holding ended, both all-time when the build held it there.
-    `retired` means no build competes for the title any more. `release` is the scope a
-    link to the title opens: None for all-time, which a build holding it there and a
-    former title use, otherwise the newest release the build holds it in. `headline`
-    marks a title the build holds, or held, without a broader one; see `headline_titles`.
-
-    `family` names the title without its restrictions, such as "Smallest 5x5 Door", and
-    `restrictions` are the terms that narrow it, as the viewer's title baseline words them.
-    `category` names the title without its criterion, such as "No Observers 5x5 Door".
-    """
+class RecordRef:
+    """What it takes to name a record and link to it at one release, or all-time when `release` is None."""
 
     record_id: int
     catalogue_name: CatalogueName
-    criterion: RecordCriterion
     edition: Edition
-    family: CatalogueName
-    category: CatalogueName
+    release: RecordRelease | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MultiSizeRecordRef(RecordRef):
+    """A smallest-door record over the many openings in `span`, such as "Smallest 3 high Door"."""
+
+    span: OpeningSpan
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Holding(RecordRef):
+    """A record a build holds, ties or held, listed once across its scopes.
+
+    `all_time`, `aliases` and `releases` are the scopes where the build has this
+    result now; a former holding has none. `aliases` names the version aliases whose
+    release it holds, such as `up_to_date`. `since` is when its current holding began
+    and `until` when a former holding ended, both all-time when the build held it there.
+    `retired` means no build competes for the record any more. `release` is the scope a
+    link opens: None for all-time, which a build holding it there and a former holding
+    use, otherwise the newest release the build holds it in. `headline` marks a record
+    the build holds, or held, without a broader one; see `headline_records`.
+
+    `unrestricted_name` leaves out the restrictions, as in "Smallest 5x5 Door", and
+    `restrictions` are the terms that narrow it, as the viewer's title baseline words them.
+    `category_name` leaves out the criterion, as in "No Observers 5x5 Door".
+    """
+
+    criterion: RecordCriterion
+    unrestricted_name: CatalogueName
+    category_name: CatalogueName
     restrictions: tuple[str, ...] = ()
     all_time: bool = False
     aliases: tuple[str, ...] = ()
@@ -45,14 +59,13 @@ class BuildTitle:
     since: datetime | None = None
     until: datetime | None = None
     retired: bool = False
-    release: RecordRelease | None = None
     headline: bool = False
     build_id: int | None = None
-    """The build holding the title, where titles of several builds are listed together."""
+    """The build holding the record, where holdings of several builds are listed together."""
 
     @property
     def now(self) -> bool:
-        """Whether the build holds the title all-time or in the newest release."""
+        """Whether the build holds the record all-time or in the newest release."""
         return self.all_time or RecordVersionShortcut.UP_TO_DATE in self.aliases
 
     def sort_key(self) -> tuple[object, ...]:
@@ -68,63 +81,55 @@ class BuildTitle:
 
 
 @dataclass(frozen=True, slots=True)
-class RecordFamily:
-    """Titles that differ only in their restrictions, such as each smallest 5x5 door record.
+class RestrictionGroup:
+    """Holdings that differ only in their restrictions, such as each smallest 5x5 door record.
 
-    `titles` are only the headline ones, since every other title of the family follows from one
-    of them. Titles held now come first, then those held only in older releases, newest first,
+    `holdings` are only the headline ones, since every other one in the group follows from one
+    of them. Those held now come first, then those held only in older releases, newest first,
     then former ones; fewer restrictions come first within each.
     """
 
     name: CatalogueName
     criterion: RecordCriterion
     edition: Edition
-    titles: tuple[BuildTitle, ...]
+    holdings: tuple[Holding, ...]
 
     @classmethod
-    def group(cls, titles: Iterable[BuildTitle]) -> tuple[Self, ...]:
-        """Group the headline `titles` into families, ordered by their first title's standing, then name."""
-        found: dict[tuple[str, RecordCriterion, Edition], list[BuildTitle]] = defaultdict(list)
-        for title in titles:
-            if title.headline:
-                found[title.family.inline, title.criterion, title.edition].append(title)
-        families = [
-            cls(group[0].family, criterion, edition, tuple(sorted(group, key=BuildTitle.sort_key)))
-            for (_, criterion, edition), group in found.items()
+    def group(cls, holdings: Iterable[Holding]) -> tuple[Self, ...]:
+        """Group the headline `holdings`, ordered by their first one's standing, then name."""
+        found: dict[tuple[str, RecordCriterion, Edition], list[Holding]] = defaultdict(list)
+        for holding in holdings:
+            if holding.headline:
+                found[holding.unrestricted_name.inline, holding.criterion, holding.edition].append(holding)
+        groups = [
+            cls(alike[0].unrestricted_name, criterion, edition, tuple(sorted(alike, key=Holding.sort_key)))
+            for (_, criterion, edition), alike in found.items()
         ]
-        return tuple(sorted(families, key=lambda f: (f.titles[0].sort_key()[0], f.name.inline, f.edition)))
+        return tuple(sorted(groups, key=lambda g: (g.holdings[0].sort_key()[0], g.name.inline, g.edition)))
 
 
-@dataclass(frozen=True, slots=True)
-class BuildSpan:
-    """The sizes a door wins in a record that covers many, such as "Smallest 3 high Door".
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MultiSizeHolding(MultiSizeRecordRef):
+    """The sizes one door wins in a record over many."""
 
-    `release` is None for all-time.
-    """
-
-    record_id: int
-    catalogue_name: CatalogueName
-    edition: Edition
-    release: RecordRelease | None
-    span: OpeningSpan
     regions: tuple[DoorWinningRegion, ...]
     build_id: int
 
 
 @dataclass(frozen=True, slots=True)
-class BuildRecords:
-    held: tuple[BuildTitle, ...] = ()
-    former: tuple[BuildTitle, ...] = ()
-    tied: tuple[BuildTitle, ...] = ()
-    spans: tuple[BuildSpan, ...] = ()
+class BuildHoldings:
+    held: tuple[Holding, ...] = ()
+    former: tuple[Holding, ...] = ()
+    tied: tuple[Holding, ...] = ()
+    multi_size: tuple[MultiSizeHolding, ...] = ()
 
     @property
-    def families(self) -> tuple[RecordFamily, ...]:
-        """The headline titles the build holds or held, by family."""
-        return RecordFamily.group((*self.held, *self.former))
+    def groups(self) -> tuple[RestrictionGroup, ...]:
+        """The headline records the build holds or held, grouped by what they are without restrictions."""
+        return RestrictionGroup.group((*self.held, *self.former))
 
 
-def headline_titles(held: Iterable[tuple[int, str, CategoryIdentity, int | None]]) -> frozenset[int]:
+def headline_records(held: Iterable[tuple[int, str, CategoryIdentity, int | None]]) -> frozenset[int]:
     """Return the titles one build holds without holding a broader one, in some scope.
 
     `held` has a (title ID, criterion, category, scope) row for each scope where the build

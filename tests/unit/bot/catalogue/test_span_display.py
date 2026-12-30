@@ -8,7 +8,7 @@ from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain.ranking import Ranking
 from squid.core.records.domain.regions.openings import DoorWinningRegion
 from squid.core.records.domain.regions.spans import OpeningSpan, SpanShape
-from squid.core.search.application.results import SpanRange, SpanSearchHit
+from squid.core.search.application.results import MultiSizeSearchHit, SpanRange
 from tests.support.catalogue import catalogue_name
 
 HIGH = OpeningSpan(shape=SpanShape.HEIGHT, size=3)
@@ -34,7 +34,7 @@ def test_ranges_are_written_in_the_sizes_the_record_leaves_open(
         ranking=Ranking(holder_ids=(1,)),
         configurations=(),
     )
-    hit = SpanSearchHit(
+    hit = MultiSizeSearchHit(
         "1", catalogue_name("Smallest", None), span, ranges=(SpanRange(region, volume=VolumeRange(20, None)),)
     )
     (line,) = span_lines(hit)

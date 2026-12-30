@@ -15,7 +15,7 @@ from squid.core.catalogue.application import CatalogueStatsService
 from squid.core.permissions.application import PermissionService
 from squid.core.records.application import PublicRecordQueryService, RecordComputationService
 from squid.core.records.domain import BuildKind
-from squid.core.records.domain.build_records import BuildRecords
+from squid.core.records.domain.holdings import BuildHoldings
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 
@@ -58,7 +58,7 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
     records = PublicRecordQueryService(builds, uow_factory=factory)
     statistics = CatalogueStatsService(uow_factory=factory)
 
-    titles = await records.build_titles(door_id)
+    titles = await records.build_holdings(door_id)
     assert titles.held
     (summary,) = await builds.get_public_summaries((door_id,))
     assert summary.holds_record
@@ -68,7 +68,7 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
     assert (stats.build_count, stats.record_builds, (await statistics.stats()).record_builds) == (1, 1, 1)
     # An unrestricted door's records are all headlines.
     assert all(title.headline and not title.restrictions for title in titles.held)
-    assert {t.record_id for family in stats.records for t in family.titles} == {t.record_id for t in titles.held}
+    assert {t.record_id for group in stats.records for t in group.holdings} == {t.record_id for t in titles.held}
     assert [holder.build_id for holder in stats.record_holders] == [door_id]
 
     # Withdrawing a build keeps its published outcomes but hides its titles.
@@ -76,4 +76,4 @@ async def test_summaries_details_and_creator_stats_show_titles_of_approved_build
         withdrawn = await session.get(Door, door_id)
         assert withdrawn is not None
         withdrawn.submission_status = BuildStatus.REJECTED
-    assert await records.build_titles(door_id) == BuildRecords()
+    assert await records.build_holdings(door_id) == BuildHoldings()

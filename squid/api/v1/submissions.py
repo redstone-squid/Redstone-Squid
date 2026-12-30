@@ -94,7 +94,7 @@ from squid.core.observability import record_histogram
 from squid.core.pagination import FIRST_PAGE, ChronologicalSort, PageSelector
 from squid.core.pagination import Page as ResultPage
 from squid.core.records.application.preview import RecordPreview
-from squid.core.records.domain.build_records import BuildRecords
+from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.submissions.application import (
     DraftPreparationSnapshot,
     FinalizationJobSnapshot,
@@ -601,7 +601,7 @@ async def draft_build_preview(
     if editor is None:
         raise AuthorizationError
     build = await editor.preview(draft_id, locale_for_request(request))
-    detail = BuildDetail.from_domain(build, BuildRecords())
+    detail = BuildDetail.from_domain(build, BuildHoldings())
     uploads = [
         media
         for snapshot in await attachments.list(draft_id)

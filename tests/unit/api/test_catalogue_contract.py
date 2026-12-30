@@ -17,8 +17,8 @@ from squid.core.records.application import PublicRecordQueryService
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.results import RecordInScope, RecordResult
 from squid.core.records.domain import Ranking, RecordCriterion
-from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.holdings import BuildHoldings
 from tests.support.catalogue import catalogue_name
 from tests.support.tags import assign_tags, official_tag
 from tests.unit.api.fakes import build_application
@@ -90,7 +90,7 @@ class PublicRecordFake(PublicRecordQueryService):
 def test_public_build_shows_only_its_most_specific_restriction() -> None:
     build = catalogue_build(42)
     assign_tags(build, *(official_tag(name, "wiring-placement") for name in ("Full Seamless", "Quart Seamless")))
-    detail = BuildDetail.from_domain(build, BuildRecords())
+    detail = BuildDetail.from_domain(build, BuildHoldings())
     listing = PublicBuildSummary.from_build(build, include_broader_tags=True)
     assert [tag.name for tag in listing.tags] == ["Full Seamless", "Quart Seamless"]
     assert [tag.name for tag in detail.tags] == ["Full Seamless"]

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { groupBy } from "es-toolkit";
   import type {
-    BuildSpan,
-    BuildTitle,
-    RecordFamily,
+    MultiSizeHolding,
+    Holding,
+    RestrictionGroup,
     RecordHolderSummary,
   } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
@@ -17,33 +17,37 @@
   import { buildTitle, holderBuild } from "@/features/catalogue/builds/presentation";
   import { describeRegion } from "./door-regions";
   import { heldNow } from "./held-records";
-  import { recordHref, spanDestination } from "./presentation";
+  import { recordHref, multiSizeDestination } from "./presentation";
   import { releaseNumber, releaseRangeText } from "@/features/catalogue/releases";
   import { linkPreview } from "@/features/catalogue/links";
 
   /**
-   * Records by family, each family's titles differing only in restrictions. A family of one
-   * title is one row. A larger one lists its titles under when they were held: now, in older
-   * releases, or formerly. With `holders`, as on a creator's page, each family shows the builds
+   * Records in groups, whose records differ only in restrictions. A group of one
+   * is one row. A larger one lists its records under when they were held: now, in older
+   * releases, or formerly. With `holders`, as on a creator's page, each group shows the builds
    * holding it. `spans` come first: the sizes a door wins in records over many.
    */
-  type Props = { families: RecordFamily[]; spans?: BuildSpan[]; holders?: RecordHolderSummary[] };
-  let { families, spans = [], holders }: Props = $props();
+  type Props = {
+    groups: RestrictionGroup[];
+    spans?: MultiSizeHolding[];
+    holders?: RecordHolderSummary[];
+  };
+  let { groups, spans = [], holders }: Props = $props();
   /** The most ranges of sizes to list before linking to the rest. */
   const RANGE_LIMIT = 3;
   const holderById = $derived(new Map((holders ?? []).map((holder) => [holder.build_id, holder])));
 
-  const standing = (title: BuildTitle) =>
+  const standing = (title: Holding) =>
     heldNow(title)
       ? m.recordFamilyNow()
       : (title.releases ?? []).length > 0
         ? formatList((title.releases ?? []).map((range) => releaseRangeText(range)))
         : m.recordFormer();
   // Titles arrive ordered by standing, so each standing's titles are adjacent.
-  const standings = (titles: BuildTitle[]) =>
+  const standings = (titles: Holding[]) =>
     Object.entries(groupBy(titles, standing)).map(([label, group]) => ({ label, titles: group }));
-  const familyHolders = (family: RecordFamily) =>
-    [...new Set(family.titles.map((title) => title.build_id))].flatMap(
+  const groupHolders = (group: RestrictionGroup) =>
+    [...new Set(group.holdings.map((title) => title.build_id))].flatMap(
       (id) => holderById.get(id ?? -1) ?? [],
     );
 </script>
@@ -59,7 +63,7 @@
     {#snippet release()}{#if record.release}{releaseNumber(record.release)}{/if}{/snippet}
     <ListItem
       title={record.catalogue_name.inline}
-      href={spanDestination(record).href()}
+      href={multiSizeDestination(record).href()}
       description={holder && buildTitle(holder)}
       leading={holder ? thumbnail : undefined}
       meta={record.release ? release : undefined}
@@ -75,16 +79,16 @@
       {/if}
     </ListItem>
   {/each}
-  {#each families as family (`${family.name.inline}|${family.criterion}|${family.edition}`)}
-    {@const shown = familyHolders(family)}
+  {#each groups as group (`${group.name.inline}|${group.criterion}|${group.edition}`)}
+    {@const shown = groupHolders(group)}
     {@const description = shown.length > 0 ? formatList(shown.map(buildTitle)) : undefined}
     {#snippet thumbnail()}
       {#if shown[0]}
         <BuildPreview build={holderBuild(shown[0])} thumbnail="square" class="size-10 rounded-xs" />
       {/if}
     {/snippet}
-    {#if family.titles.length === 1 && family.titles[0]}
-      {@const title = family.titles[0]}
+    {#if group.holdings.length === 1 && group.holdings[0]}
+      {@const title = group.holdings[0]}
       {#snippet when()}
         {#if heldNow(title) && title.since != null}
           {m.recordSince({ date: title.since })}
@@ -103,12 +107,12 @@
       />
     {:else}
       <ListItem
-        title={family.name.inline}
+        title={group.name.inline}
         {description}
         leading={shown.length > 0 ? thumbnail : undefined}
       >
         <Layout pattern="stack" gap="2xs">
-          {#each standings(family.titles) as { label, titles } (label)}
+          {#each standings(group.holdings) as { label, titles } (label)}
             <Layout pattern="cluster" gap="xs" align="baseline" wrap={false}>
               <Text as="span" size="sm" tone="muted">{label}</Text>
               <Layout pattern="stack" gap="2xs">

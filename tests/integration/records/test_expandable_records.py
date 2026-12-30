@@ -23,9 +23,9 @@ from squid.core.records.application.queries import PublicRecordQueryService
 from squid.core.records.application.read_models import RecordGrouping, RecordListFilters, VolumeRange
 from squid.core.records.domain import BuildKind, RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
-from squid.core.records.models import DoorSpanHolder
+from squid.core.records.models import MultiSizeRecordHolder
 from squid.core.search.application import SearchService
-from squid.core.search.application.results import SpanSearchHit
+from squid.core.search.application.results import MultiSizeSearchHit
 from squid.core.search.domain import SearchRequest, SearchScope
 from squid.core.search.infrastructure.projection import SearchProjectionLoader, SearchProjectionRepository
 from squid.core.search.models import SearchProjectionQueueItem
@@ -103,14 +103,14 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     records = PublicRecordQueryService(public_builds(factory), uow_factory=factory)
     detail = await records.get(smallest.title_id)
     assert detail is not None
-    (link,) = detail.spans
+    (link,) = detail.multi_size_records
     assert link.catalogue_name.inline == "Smallest 3 high Door"
     page = await records.list_page(group_by=RecordGrouping.SERIES)
-    assert page.spans == {page.items[0].series_id: (link,)}
+    assert page.multi_size_records == {page.items[0].series_id: (link,)}
     for opening, listed in (("6x3", True), ("3x6", False)):
         filters = RecordListFilters(door_opening=DoorOpeningFilter.parse(opening))
         page = await records.list_page(group_by=RecordGrouping.SERIES, filters=filters)
-        assert bool(page.spans) is listed
+        assert bool(page.multi_size_records) is listed
     span = await records.span(link.record_id)
     assert span is not None
     assert [build.id for build in span.openings.builds] == [family_id]
@@ -119,28 +119,28 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
     assert held.volume == VolumeRange(minimum=10, maximum=None)
 
     # The door's page names the range, not the record at a size inside it.
-    titles = await records.build_titles(family_id)
-    (won,) = titles.spans
+    titles = await records.build_holdings(family_id)
+    (won,) = titles.multi_size
     assert (won.record_id, [region.domain.origin for region in won.regions]) == (link.record_id, [(1, 3, 1)])
     assert smallest.title_id not in {title.record_id for title in titles.held}
     stats = await CatalogueStatsService(uow_factory=factory).creator_stats(BuildListFilters())
-    assert [(span.record_id, span.build_id) for span in stats.span_records] == [(link.record_id, family_id)]
+    assert [(span.record_id, span.build_id) for span in stats.multi_size_records] == [(link.record_id, family_id)]
     assert stats.record_builds == 2
-    fixed_titles = await records.build_titles(fixed_id)
-    assert not fixed_titles.spans
+    fixed_titles = await records.build_holdings(fixed_id)
+    assert not fixed_titles.multi_size
     assert first.title_id in {title.record_id for title in fixed_titles.held}
 
     # Ranges stored by a release without headlines or search get both from the next rebuild, unchanged or not.
     async with sessions.begin() as session:
-        await session.execute(update(DoorSpanHolder).values(headline=False))
+        await session.execute(update(MultiSizeRecordHolder).values(headline=False))
         await session.execute(
             delete(SearchProjectionQueueItem).where(SearchProjectionQueueItem.resource_kind == "span")
         )
-    assert not (await records.build_titles(family_id)).spans
+    assert not (await records.build_holdings(family_id)).multi_size
     await computation(actor=AnonymousActor()).rebuild(kinds=(BuildKind.DOOR,))
-    assert (await records.build_titles(family_id)).spans == titles.spans
+    assert (await records.build_holdings(family_id)).multi_size == titles.multi_size
 
-    async def search(text: str) -> list[SpanSearchHit]:
+    async def search(text: str) -> list[MultiSizeSearchHit]:
         async with factory() as uow:
             while (await uow.search_projection.process_batch())[0]:
                 pass
@@ -148,7 +148,7 @@ async def test_ordinary_publication_uses_saved_configuration_and_survives_source
         page = await SearchService(uow_factory=factory, builds=public_builds(factory)).search(
             SearchRequest(text, scope=SearchScope.ALL)
         )
-        return [hit for hit in page.hits if isinstance(hit, SpanSearchHit)]
+        return [hit for hit in page.hits if isinstance(hit, MultiSizeSearchHit)]
 
     (hit,) = await search("smallest 3 high door")
     (found,) = hit.ranges

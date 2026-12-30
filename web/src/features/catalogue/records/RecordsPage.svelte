@@ -179,7 +179,7 @@
           {:else}
             <RecordSeriesCards
               records={listing.items}
-              spans={listing.spans}
+              spans={listing.multi_size_records}
               recordScope={state}
               names={reworded}
             />

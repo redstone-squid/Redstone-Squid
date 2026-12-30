@@ -176,7 +176,7 @@ async def edit_build(
     build = await application.builds.get(build_id)
     if build is None:
         raise BuildNotFoundError(build_id)
-    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id))
+    detail = BuildDetail.from_domain(build, await application.public_records.build_holdings(build_id))
     headers = {"ETag": build_etag(build)}
     if (vote_id := result.outcome.review_vote_id) is not None:
         review_url = relative_url_for(request, "get_vote_session", vote_session_id=vote_id)
@@ -227,7 +227,7 @@ async def change_build_category(
     build = await application.builds.get(build_id)
     if build is None:
         raise BuildNotFoundError(build_id)
-    detail = BuildDetail.from_domain(build, await application.public_records.build_titles(build_id))
+    detail = BuildDetail.from_domain(build, await application.public_records.build_holdings(build_id))
     return Response(detail, headers={"ETag": build_etag(build)})
 
 

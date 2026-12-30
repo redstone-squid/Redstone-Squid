@@ -26,9 +26,9 @@ from squid.core.records.application.computation.progress import record_rebuild_c
 from squid.core.records.application.computation.release_history import ReleasePeriod
 from squid.core.records.application.results import RecordResult
 from squid.core.records.domain import BuildKind, RecordCriterion
-from squid.core.records.domain.build_records import headline_titles
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.events import FrontierGain, RecordChange, RecordChangeKind
+from squid.core.records.domain.holdings import headline_records
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.infrastructure.reads import release_ids
 from squid.core.records.models import (
@@ -368,7 +368,7 @@ async def _refresh_headlines(session: AsyncSession, build_ids: Collection[int]) 
         headlines = [
             {"build_id": build_id, "title_id": title_id}
             for build_id, titles in held.items()
-            for title_id in headline_titles(titles)
+            for title_id in headline_records(titles)
         ]
         if headlines:
             await session.execute(insert(TimelineHeadline), headlines)

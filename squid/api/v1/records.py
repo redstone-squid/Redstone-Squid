@@ -71,8 +71,9 @@ from squid.core.records.application.doors.region_publications import (
 )
 from squid.core.records.application.inspection import RecomputeItem, RecordDrift, RecordInspection
 from squid.core.records.application.read_models import (
+    MultiSizeRecordRef,
+    PublicMultiSizeRecord,
     PublicRecordSummary,
-    PublicSpanRecord,
     RecordCategoryChoices,
     RecordEditionReleases,
     RecordGrouping,
@@ -81,7 +82,6 @@ from squid.core.records.application.read_models import (
     RecordListSort,
     RecordReleaseAlias,
     RecordVariants,
-    SpanRecordLink,
 )
 from squid.core.records.application.results import RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
@@ -103,8 +103,8 @@ class RecordListPage:
     """One page of records.
 
     `start` is the zero-based position of the first item and `pages` the number of pages at this
-    page size; both are null for cursor pages. `spans` maps a series ID to its records that cover
-    many sizes.
+    page size; both are null for cursor pages. `multi_size_records` maps a series ID to its
+    records that cover many sizes.
     """
 
     items: list[PublicRecordSummary]
@@ -113,7 +113,7 @@ class RecordListPage:
     prev: PageAnchor | None
     start: int | None
     pages: int | None
-    spans: dict[int, tuple[SpanRecordLink, ...]]
+    multi_size_records: dict[int, tuple[MultiSizeRecordRef, ...]]
 
 
 def record_filters(
@@ -263,15 +263,15 @@ async def get_record_summary(
 @get(
     "/spans/{record_id:int}",
     responses=responses(404, 422, 503),
-    operation_id="records_span_get",
+    operation_id="multi_size_records_get",
     dependencies={"records": Provide(get_public_records, sync_to_thread=False)},
     security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
 )
-async def get_span_record(record_id: FromPath[int], records: PublicRecords) -> PublicSpanRecord:
+async def get_multi_size_record(record_id: FromPath[int], records: PublicRecords) -> PublicMultiSizeRecord:
     """Return a smallest-door record that covers many openings, such as every 3 high door.
 
-    These records have their own IDs, listed as `spans` on the records of single openings.
+    These records have their own IDs, listed as `multi_size_records` on the records of single openings.
     """
     record = await records.span(record_id)
     if record is None:
@@ -358,7 +358,7 @@ async def list_records(
     page_size records and `start` says where it begins. Groups follow the sort by their first
     record, but in catalogue order, series with equally many restrictions go by how many records
     they have. Inside a group, smaller sizes come first, then criteria in order. Grouped by series,
-    `spans` maps a `series_id` to its records that cover many sizes, such as every 3 high door,
+    `multi_size_records` maps a `series_id` to its records that cover many sizes, such as every 3 high door,
     unless a filter depends on the holders.
     """
     if group_by is not None and cursor is not None:
@@ -385,7 +385,7 @@ async def list_records(
         None if page.prev is None else PageAnchor.from_domain(page.prev),
         page.start,
         page.pages,
-        dict(page.spans),
+        dict(page.multi_size_records),
     )
 
 
@@ -748,7 +748,7 @@ router = Router(
         export_records,
         get_record,
         get_record_summary,
-        get_span_record,
+        get_multi_size_record,
         list_record_competitors,
         get_record_variants,
         list_records,

@@ -202,7 +202,7 @@ class RecordDefinition(Base, kw_only=True):
         name = identity.display_name(self.source_name) if identity else self.source_name
         return name.without_criterion(criterion) if omit_criterion else name
 
-    def family_for_category(self, category: CategoryIdentity, criterion: str) -> tuple[CatalogueName, tuple[str, ...]]:
+    def unrestricted_name(self, category: CategoryIdentity, criterion: str) -> tuple[CatalogueName, tuple[str, ...]]:
         """The record's name without its restrictions, and the restriction terms, as `category` shows them.
 
         Definitions without title parts cannot tell restrictions apart, so their whole name is the family.
@@ -471,7 +471,7 @@ class DoorRegionAttemptRow(Base, kw_only=True):
     retired: Mapped[bool] = mapped_column(Boolean)
 
 
-class DoorSpanRecord(Base, kw_only=True):
+class MultiSizeRecord(Base, kw_only=True):
     """A smallest-door record over many openings, such as every 3 high door, within a region query.
 
     The row and its ID stay when the record retires, so links keep working and it can return.
@@ -513,8 +513,8 @@ class DoorSpanRecord(Base, kw_only=True):
     retired: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class DoorSpanHolder(Base, kw_only=True):
-    """A build that wins at least one opening of a current span record."""
+class MultiSizeRecordHolder(Base, kw_only=True):
+    """A build that wins at least one opening of a current multi-size record."""
 
     __tablename__ = "door_span_holders"
     __table_args__ = (Index("door_span_holders_build_idx", "build_id"),)

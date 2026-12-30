@@ -245,7 +245,7 @@ class NotificationMessage:
     """What one stored notification says, parsed from its persisted payload.
 
     Record kinds list at least one record. A gain leaves out records implied by a broader one
-    gained with them; see `headline_titles`. `account_ids` lists the followed creators of a
+    gained with them; see `headline_records`. `account_ids` lists the followed creators of a
     `CREATOR_BUILD_CONFIRMED` build. Case kinds carry their entry, and an outcome carries the
     staff decision behind it, if any.
     """

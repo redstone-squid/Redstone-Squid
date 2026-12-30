@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, it } from "vitest";
 import RecordSeriesCards from "@/features/catalogue/records/RecordSeriesCards.svelte";
-import { recordSeriesFixtures, seriesSpanFixtures } from "@/workbench/fixtures";
+import { recordSeriesFixtures, multiSizeFixtures } from "@/workbench/fixtures";
 
 it("links a series' records over many sizes, even when it lists one size", () => {
   const [first] = recordSeriesFixtures();
   if (first === undefined) throw new Error("The series fixture is empty.");
-  render(RecordSeriesCards, { records: [first], spans: seriesSpanFixtures() });
+  render(RecordSeriesCards, { records: [first], spans: multiSizeFixtures() });
   expect(screen.getByRole("link", { name: "3 high, any width" }).getAttribute("href")).toMatch(
     /^\/records\/java\/spans\/5-/,
   );

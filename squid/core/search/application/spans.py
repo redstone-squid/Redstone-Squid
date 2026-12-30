@@ -36,7 +36,7 @@ _COMPARISONS: dict[ComparisonOperator, Callable[[Any, Any], bool]] = {
 
 @dataclass(frozen=True, slots=True)
 class SpanQuery:
-    """A search split into what a span record's document answers and what its ranges answer.
+    """A search split into what a multi-size record's document answers and what its ranges answer.
 
     A document says "3 high", not "5x3", so a size becomes `opening` and leaves `query`. Volume
     limits compare the winner at that size.
@@ -50,7 +50,7 @@ class SpanQuery:
 
     @classmethod
     def from_query(cls, query: SearchQuery) -> Self | None:
-        """Split a search, or return None when span records can't answer it.
+        """Split a search, or return None when multi-size records can't answer it.
 
         That is a search for nothing in particular, for two sizes at once, for a volume without a
         size, since every expandable door is small at some size, or for another measurement.

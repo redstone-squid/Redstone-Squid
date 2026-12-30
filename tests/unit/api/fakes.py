@@ -96,8 +96,8 @@ from squid.core.records.application.read_models import (
     RecordPage,
 )
 from squid.core.records.domain import BuildKind
-from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategorySearch
+from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.reports.application import CatalogueReports
 from squid.core.review_queues import ReviewHistory
 from squid.core.schematics.application import SchematicService
@@ -599,8 +599,8 @@ class MockPublicRecords(PublicRecordQueryService):
         return {}
 
     @override
-    async def build_titles(self, build_id: int) -> BuildRecords:
-        return BuildRecords()
+    async def build_holdings(self, build_id: int) -> BuildHoldings:
+        return BuildHoldings()
 
     @override
     async def build_categories(self, build_id: int) -> tuple[CategorySearch, ...]:

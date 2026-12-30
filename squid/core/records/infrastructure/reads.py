@@ -38,17 +38,17 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Build
 from squid.core.catalogue.domain.titles import CatalogueName
 from squid.core.errors import DataIntegrityError
-from squid.core.records.application.doors.span_records import WonSpans
+from squid.core.records.application.doors.multi_size_records import MultiSizeWins
 from squid.core.records.application.metrics import RecordMetric
 from squid.core.records.application.read_models import RecordCriterionTab, ReleaseRun
 from squid.core.records.application.results import RecordHolderPeriod, RecordInScope, RecordResult
 from squid.core.records.domain import RecordCriterion, RecordVersionShortcut
-from squid.core.records.domain.build_records import BuildRecords, BuildTitle
 from squid.core.records.domain.categories import CategoryIdentity
+from squid.core.records.domain.holdings import BuildHoldings, Holding
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure.categories import category_ids
 from squid.core.records.models import (
-    DoorSpanHolder,
+    MultiSizeRecordHolder,
     RecordDefinition,
     RecordRecomputeQueueItem,
     RecordVersionAlias,
@@ -487,23 +487,23 @@ def record_holders(build_ids: Collection[int] | None = None) -> Select[int]:
         .where(~TimelineOutcomeBuild.tied, Build.submission_status == BuildStatus.APPROVED, named.exists())
     )
     spans = (
-        select(DoorSpanHolder.build_id)
-        .join(Build, Build.id == DoorSpanHolder.build_id)
+        select(MultiSizeRecordHolder.build_id)
+        .join(Build, Build.id == MultiSizeRecordHolder.build_id)
         .where(Build.submission_status == BuildStatus.APPROVED)
     )
     if build_ids is not None:
         titles = titles.where(TimelineOutcomeBuild.build_id.in_(build_ids))
-        spans = spans.where(DoorSpanHolder.build_id.in_(build_ids))
+        spans = spans.where(MultiSizeRecordHolder.build_id.in_(build_ids))
     return select(titles.union(spans).subquery().c.build_id)
 
 
-async def build_titles(
+async def build_holdings(
     session: AsyncSession,
     build_ids: Collection[int],
     *,
     headlines_only: bool = False,
-    won: Mapping[int, WonSpans] | None = None,
-) -> dict[int, BuildRecords]:
+    won: Mapping[int, MultiSizeWins] | None = None,
+) -> dict[int, BuildHoldings]:
     """Return the titles each build holds, ties or held, each once with its scopes.
 
     A build holds a title where a current outcome lists it as a holder, and held it
@@ -564,7 +564,7 @@ async def build_titles(
     ):
         aliases[type_cast(int, version_id)].append(name)
 
-    found: dict[int, dict[str, list[BuildTitle]]] = defaultdict(lambda: defaultdict(list))
+    found: dict[int, dict[str, list[Holding]]] = defaultdict(lambda: defaultdict(list))
     for (build_id, title_id, tied), group in group_of.items():
         headline = is_headline(build_id, title_id, group)
         if headlines_only and not headline:
@@ -572,7 +572,7 @@ async def build_titles(
         result = held[build_id, title_id, tied]
         title, definition = titles[title_id]
         identity = title.category.identity
-        family, restrictions = definition.family_for_category(identity, title.base_title)
+        unrestricted_name, restrictions = definition.unrestricted_name(identity, title.base_title)
         since, until = (None, None) if tied else result.dates(current=group == "held")
         newest = max(
             (id_ for id_ in result.releases if id_ in releases and not result.all_time),
@@ -580,31 +580,31 @@ async def build_titles(
             default=None,
         )
         found[build_id][group].append(
-            BuildTitle(
+            Holding(
                 title.id,
                 definition.name_for_category(identity, title.base_title),
-                RecordCriterion(title.base_title),
                 type_cast(Edition, title.edition),
-                family,
-                definition.name_for_category(identity, title.base_title, omit_criterion=True),
-                restrictions,
+                None if newest is None else RecordRelease.from_version(newest, releases[newest]),
+                criterion=RecordCriterion(title.base_title),
+                unrestricted_name=unrestricted_name,
+                category_name=definition.name_for_category(identity, title.base_title, omit_criterion=True),
+                restrictions=restrictions,
                 all_time=result.all_time,
                 aliases=tuple(name for id_ in sorted(result.releases) for name in aliases.get(id_, ())),
                 releases=snapshot.catalogue.ranges(str(releases[id_]) for id_ in result.releases if id_ in releases),
                 since=since,
                 until=until,
                 retired=not title.fingerprint,
-                release=None if newest is None else RecordRelease.from_version(newest, releases[newest]),
                 headline=headline,
                 build_id=build_id,
             )
         )
 
-    def named(titles: list[BuildTitle]) -> tuple[BuildTitle, ...]:
+    def named(titles: list[Holding]) -> tuple[Holding, ...]:
         return tuple(sorted(titles, key=lambda title: (title.catalogue_name.inline, title.record_id)))
 
     return {
-        build_id: BuildRecords(held=named(groups["held"]), former=named(groups["former"]), tied=named(groups["tied"]))
+        build_id: BuildHoldings(held=named(groups["held"]), former=named(groups["former"]), tied=named(groups["tied"]))
         for build_id, groups in found.items()
     }
 

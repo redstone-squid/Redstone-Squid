@@ -18,7 +18,7 @@ from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.errors import ValidationError
 from squid.core.records.application.read_models import VolumeRange
 from squid.core.records.domain.regions.spans import SpanShape
-from squid.core.records.infrastructure.doors.span_records import PostgresSpanRecords
+from squid.core.records.infrastructure.doors.multi_size_records import PostgresMultiSizeRecords
 from squid.core.search.application import (
     RankedCandidate,
     RankingBranch,
@@ -31,7 +31,13 @@ from squid.core.search.application.parser import SearchQueryParser
 from squid.core.search.application.ports import QueryEmbedding
 from squid.core.search.application.query_analysis import close_match_terms, mentions_field
 from squid.core.search.application.ranking import Relevance
-from squid.core.search.application.results import RecordSearchHit, RecordVariant, SearchHit, SpanRange, SpanSearchHit
+from squid.core.search.application.results import (
+    MultiSizeSearchHit,
+    RecordSearchHit,
+    RecordVariant,
+    SearchHit,
+    SpanRange,
+)
 from squid.core.search.application.spans import SpanQuery
 from squid.core.search.domain import (
     FieldDefinition,
@@ -356,7 +362,7 @@ class PostgresSearchBackend(SearchBackend):
             statement = statement.where(_span_includes(spans.opening))
         documents = {int(key): id_ for id_, key in await session.execute(statement)}
         if spans.volumes and spans.opening is not None and documents:
-            store = PostgresSpanRecords(self._active_session)
+            store = PostgresMultiSizeRecords(self._active_session)
             winners = await store.winners_at((await store.get_many(documents)).values(), spans.opening)
             documents = {
                 key: id_
@@ -366,19 +372,19 @@ class PostgresSearchBackend(SearchBackend):
         return or_(predicate, SearchDocument.id.in_(documents.values())) if documents else predicate
 
     async def _fill_spans(self, hits: tuple[SearchHit, ...], spans: SpanQuery | None) -> tuple[SearchHit, ...]:
-        """Read the ranges of the page's span records as last published, holders by ID only.
+        """Read the ranges of the page's multi-size records as last published, holders by ID only.
 
         Only a searched size has its volume here; `SearchService` measures the rest.
         """
-        ids = [hit.record_id for hit in hits if isinstance(hit, SpanSearchHit)]
+        ids = [hit.record_id for hit in hits if isinstance(hit, MultiSizeSearchHit)]
         if not ids:
             return hits
-        store = PostgresSpanRecords(self._active_session)
+        store = PostgresMultiSizeRecords(self._active_session)
         records = await store.get_many(ids)
         opening = spans.opening if spans is not None else None
         winners = await store.winners_at(records.values(), opening) if opening is not None else {}
 
-        def fill(hit: SpanSearchHit) -> SpanSearchHit:
+        def fill(hit: MultiSizeSearchHit) -> MultiSizeSearchHit:
             record = records[hit.record_id]
             regions = record.result.regions
             if opening is not None:
@@ -390,14 +396,14 @@ class PostgresSearchBackend(SearchBackend):
                 ranges = tuple(SpanRange(region) for region in sorted(regions, key=lambda region: region.domain.origin))
             return replace(hit, edition=record.query.edition, release=record.release, opening=opening, ranges=ranges)
 
-        return tuple(fill(hit) if isinstance(hit, SpanSearchHit) else hit for hit in hits)
+        return tuple(fill(hit) if isinstance(hit, MultiSizeSearchHit) else hit for hit in hits)
 
     @staticmethod
     async def _with_variants(
         session: AsyncSession, hits: tuple[SearchHit, ...], families: _Families, pager: ResultPager
     ) -> tuple[SearchHit, ...]:
         """Name the plainest variants of the page's records."""
-        records = [hit for hit in hits if isinstance(hit, RecordSearchHit | SpanSearchHit)]
+        records = [hit for hit in hits if isinstance(hit, RecordSearchHit | MultiSizeSearchHit)]
         documents = select(SearchDocument.id, SearchDocument.resource_kind, SearchDocument.source_key).where(
             SearchDocument.id.in_(families.variants),
             SearchDocument.source_key.in_([hit.source_id for hit in records]),
@@ -409,12 +415,12 @@ class PostgresSearchBackend(SearchBackend):
         loaded = select(SearchDocument).options(*HIT_COLUMNS).where(SearchDocument.id.in_(shown))
         for document in await session.scalars(loaded):
             hit = document_hit(document, None, release=releases.get(document.id))
-            assert isinstance(hit, RecordSearchHit | SpanSearchHit), "Only records have families."
-            release = families.members[document.id].release if isinstance(hit, SpanSearchHit) else hit.release
+            assert isinstance(hit, RecordSearchHit | MultiSizeSearchHit), "Only records have families."
+            release = families.members[document.id].release if isinstance(hit, MultiSizeSearchHit) else hit.release
             variants[document.id] = RecordVariant(hit.record_id, hit.catalogue_name, release)
 
         def fill(hit: SearchHit) -> SearchHit:
-            if not isinstance(hit, RecordSearchHit | SpanSearchHit):
+            if not isinstance(hit, RecordSearchHit | MultiSizeSearchHit):
                 return hit
             ids = others.get((hit.resource_kind, hit.source_id), [])
             return replace(
@@ -660,7 +666,7 @@ class PostgresSearchBackend(SearchBackend):
 
 
 def _span_includes(opening: Opening) -> ColumnElement[bool]:
-    """Whether a span record's sizes include an opening, as `OpeningSpan.contains` decides."""
+    """Whether a multi-size record's sizes include an opening, as `OpeningSpan.contains` decides."""
     width, height, depth = opening
     span = SearchDocumentContent.document_data["span"]
     shape, size = span["shape"].astext, span["size"].astext

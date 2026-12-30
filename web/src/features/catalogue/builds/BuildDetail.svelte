@@ -26,7 +26,7 @@
   import ListPosition from "@/features/catalogue/ListPosition.svelte";
   import { heldRecords } from "@/features/catalogue/records/held-records";
   import HeldRecords from "@/features/catalogue/records/HeldRecords.svelte";
-  import RecordFamilies from "@/features/catalogue/records/RecordFamilies.svelte";
+  import RestrictionGroups from "@/features/catalogue/records/RestrictionGroups.svelte";
   import { buildTitle, categoryLabel } from "./presentation";
   import { editionLabel } from "@/features/catalogue/releases";
 
@@ -102,7 +102,7 @@
       : build.catalogue_name.inline,
   );
   const records = $derived(build.records ?? []);
-  const spans = $derived(build.span_records ?? []);
+  const spans = $derived(build.multi_size_records ?? []);
   const held = $derived(heldRecords(recordsSection ? [] : records));
   // Links are untrusted input: only HTTPS ones are offered.
   const external = (url: string) =>
@@ -189,11 +189,12 @@
     {@render recordsSection()}
   {:else if held.rest.length > 0 || spans.length > 0}
     {#if held.categories.length > 0}
-      <Section title={m.buildMoreRecords()}><RecordFamilies families={held.rest} {spans} /></Section
+      <Section title={m.buildMoreRecords()}
+        ><RestrictionGroups groups={held.rest} {spans} /></Section
       >
     {:else}
       <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
-        <RecordFamilies families={held.rest} {spans} />
+        <RestrictionGroups groups={held.rest} {spans} />
       </Section>
     {/if}
   {/if}

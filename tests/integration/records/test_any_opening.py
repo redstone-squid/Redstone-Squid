@@ -114,7 +114,7 @@ async def test_an_unsaved_opening_is_answered_then_saved(
         ("6x3x1", True, fixed),
         ("8x3x1", False, small),
     ]
-    assert [span.catalogue_name.inline for span in detail.spans] == ["Smallest 3 high Woven Door"]
+    assert [span.catalogue_name.inline for span in detail.multi_size_records] == ["Smallest 3 high Woven Door"]
 
     filters = RecordListFilters(edition="Java", door_opening=DoorOpeningFilter.parse("7x3"))
     (listed,) = (await openings.listing(filters)).items

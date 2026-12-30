@@ -12,9 +12,9 @@ from squid.core.builds.application.queries import (
 )
 from squid.core.builds.domain import BuildListFilters, BuildStatus
 from squid.core.catalogue.application.portfolio import Portfolio
-from squid.core.records.application.doors.span_records import SpanRecordReader, WonSpans
+from squid.core.records.application.doors.multi_size_records import MultiSizeRecordReader, MultiSizeWins
 from squid.core.records.application.metrics import RecordHolderSummary
-from squid.core.records.domain.build_records import BuildRecords, BuildSpan, RecordFamily
+from squid.core.records.domain.holdings import BuildHoldings, MultiSizeHolding, RestrictionGroup
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
 
 
@@ -33,18 +33,18 @@ class CreatorStats:
     builds_by_year: tuple[CreatorYear, ...]
     record_builds: int
     """Builds that hold a record now."""
-    records: tuple[RecordFamily, ...]
-    """The headline records the builds hold, each once, by family; each title names its build."""
-    span_records: tuple[BuildSpan, ...]
+    records: tuple[RestrictionGroup, ...]
+    """The headline records the builds hold, each once, grouped by what they are without restrictions; each names its build."""
+    multi_size_records: tuple[MultiSizeHolding, ...]
     """The sizes each build wins in records that cover many. `records` leaves out single sizes these include."""
     record_holders: tuple[RecordHolderSummary, ...]
-    """The builds holding `records` and `span_records`."""
+    """The builds holding `records` and `multi_size_records`."""
     collaborators: tuple[CreatorCollaborator, ...]
     """The people sharing the most builds, most first, then by name."""
 
     @classmethod
     def of(
-        cls, builds: CreatorBuilds, titles: Collection[BuildRecords], holders: Sequence[PublicBuildSummary]
+        cls, builds: CreatorBuilds, titles: Collection[BuildHoldings], holders: Sequence[PublicBuildSummary]
     ) -> CreatorStats:
         """Summarize a creator's builds and the headline records they hold.
 
@@ -55,10 +55,12 @@ class CreatorStats:
         return cls(
             len(builds.build_ids),
             builds.builds_by_year,
-            sum(bool(records.held or records.spans) for records in titles),
-            RecordFamily.group(held.values()),
+            sum(bool(records.held or records.multi_size) for records in titles),
+            RestrictionGroup.group(held.values()),
             tuple(
-                sorted((span for records in titles for span in records.spans), key=lambda s: s.catalogue_name.inline)
+                sorted(
+                    (span for records in titles for span in records.multi_size), key=lambda s: s.catalogue_name.inline
+                )
             ),
             tuple(RecordHolderSummary.from_build(build) for build in holders),
             builds.collaborators,
@@ -78,9 +80,13 @@ class _BuildReads(Protocol):
 class _RecordReads(Protocol):
     async def count_record_holders(self) -> int: ...
 
-    async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False, won: Mapping[int, WonSpans] | None = None
-    ) -> Mapping[int, BuildRecords]: ...
+    async def build_holdings(
+        self,
+        build_ids: Collection[int],
+        *,
+        headlines_only: bool = False,
+        won: Mapping[int, MultiSizeWins] | None = None,
+    ) -> Mapping[int, BuildHoldings]: ...
 
 
 class CatalogueStatsUnitOfWork(ReadUnitOfWork, Protocol):
@@ -91,7 +97,7 @@ class CatalogueStatsUnitOfWork(ReadUnitOfWork, Protocol):
     def record_queries(self) -> _RecordReads: ...
 
     @property
-    def record_spans(self) -> SpanRecordReader: ...
+    def multi_size_records(self) -> MultiSizeRecordReader: ...
 
 
 class CatalogueStatsService:
@@ -112,10 +118,10 @@ class CatalogueStatsService:
         """Summarize the approved builds in a creator's catalogue listing and the records they hold."""
         async with self._uow_factory() as uow:
             builds = await uow.build_queries.creator_builds(filters)
-            won = await uow.record_spans.headlines(builds.build_ids)
-            titles = dict(await uow.record_queries.build_titles(builds.build_ids, headlines_only=True, won=won))
+            won = await uow.multi_size_records.headlines(builds.build_ids)
+            titles = dict(await uow.record_queries.build_holdings(builds.build_ids, headlines_only=True, won=won))
             for build_id, ranges in won.items():
-                titles[build_id] = replace(titles.get(build_id, BuildRecords()), spans=ranges.for_display())
+                titles[build_id] = replace(titles.get(build_id, BuildHoldings()), multi_size=ranges.for_display())
             holding = {t.build_id for r in titles.values() for t in r.held if t.headline and t.build_id is not None}
             holders = await uow.build_queries.get_public_summaries(sorted(holding | won.keys()))
         return CreatorStats.of(builds, titles.values(), holders)
@@ -124,5 +130,5 @@ class CatalogueStatsService:
         async with self._uow_factory() as uow:
             builds = await uow.build_queries.creator_builds(filters)
             summaries = await uow.build_queries.get_public_summaries(builds.build_ids)
-            titles = await uow.record_queries.build_titles(builds.build_ids)
+            titles = await uow.record_queries.build_holdings(builds.build_ids)
         return Portfolio.of(builds, summaries, titles)

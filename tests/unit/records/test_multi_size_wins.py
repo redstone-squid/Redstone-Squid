@@ -7,7 +7,7 @@ import pytest
 from squid.core.builds.domain.openings import OpeningGrid, OpeningStep
 from squid.core.catalogue.domain.titles import FormattedTitle
 from squid.core.records.application.doors.live import DoorRecordQuery
-from squid.core.records.application.doors.span_records import StoredSpanRecord, WonSpans
+from squid.core.records.application.doors.multi_size_records import MultiSizeWins, StoredMultiSizeRecord
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import Ranking
 from squid.core.records.domain.regions.openings import DoorRegionResult, DoorWinningRegion
@@ -20,11 +20,13 @@ WIDER = OpeningStep(delta=(1, 0, 0), last=None)
 TALLER = OpeningStep(delta=(0, 1, 0), last=None)
 
 
-def _record(id_: int, span: OpeningSpan, *grids: OpeningGrid, restrictions: tuple[int, ...] = ()) -> StoredSpanRecord:
+def _record(
+    id_: int, span: OpeningSpan, *grids: OpeningGrid, restrictions: tuple[int, ...] = ()
+) -> StoredMultiSizeRecord:
     regions = tuple(
         DoorWinningRegion(domain=grid, ranking=Ranking(holder_ids=(1,)), configurations=((1, 0),)) for grid in grids
     )
-    return StoredSpanRecord(
+    return StoredMultiSizeRecord(
         id=id_,
         query=DoorRecordQuery(orientation="Door", restriction_ids=frozenset(restrictions)),
         span=span,
@@ -52,9 +54,9 @@ def _grid(width: int, *steps: OpeningStep, height: int = 3) -> OpeningGrid:
         ((_record(1, HIGH, _grid(7, WIDER)), _record(2, ANY, _grid(1, TALLER, height=1))), [1, 2]),
     ],
 )
-def test_implied_ranges_are_left_out(records: tuple[StoredSpanRecord, ...], shown: list[int]) -> None:
-    won = WonSpans.from_records(1, records)
-    assert [span.record.id for span in won.headlines().spans] == shown
+def test_implied_ranges_are_left_out(records: tuple[StoredMultiSizeRecord, ...], shown: list[int]) -> None:
+    won = MultiSizeWins.from_records(1, records)
+    assert [span.record.id for span in won.headlines().wins] == shown
 
 
 @pytest.mark.parametrize(
@@ -71,6 +73,6 @@ def test_implied_ranges_are_left_out(records: tuple[StoredSpanRecord, ...], show
 def test_ranges_cover_records_at_the_sizes_they_include(
     size: str, restrictions: tuple[int, ...], all_time: bool, covered: bool
 ) -> None:
-    won = WonSpans.from_records(1, (_record(1, HIGH, _grid(7, WIDER)),))
+    won = MultiSizeWins.from_records(1, (_record(1, HIGH, _grid(7, WIDER)),))
     category = CategoryIdentity(DoorShape(size, "Door"), restrictions)
     assert won.covers(category, all_time=all_time, releases=() if all_time else (4,)) is covered

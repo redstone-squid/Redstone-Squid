@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { SpanSearchEntry } from "@/generated/types.gen";
+  import type { MultiSizeSearchEntry } from "@/generated/types.gen";
   import { formatList } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
   import Text from "@/ui/content/Text.svelte";
@@ -8,14 +8,14 @@
   import { buildName } from "@/features/catalogue/builds/presentation";
   import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
   import { describeRegion } from "./door-regions";
-  import { HOLDER_LIMIT, spanDestination, volumeText } from "./presentation";
+  import { HOLDER_LIMIT, multiSizeDestination, volumeText } from "./presentation";
 
   /**
    * A record over many sizes as one row of a `List`, as in search results: the searched size, or
    * the first range of sizes, with the door that wins it and its volume.
    */
   type Props = {
-    record: SpanSearchEntry;
+    record: MultiSizeSearchEntry;
     highlight?: Snippet<[string, string, number?]>;
     children?: Snippet;
   };
@@ -25,7 +25,7 @@
   const remaining = $derived(record.remaining_ranges + record.ranges.length - 1);
 </script>
 
-<ListItem href={spanDestination(record).href()}>
+<ListItem href={multiSizeDestination(record).href()}>
   {#snippet title()}
     {#if highlight}{@render highlight(record.catalogue_name.inline, "title")}{:else}{record
         .catalogue_name.inline}{/if}

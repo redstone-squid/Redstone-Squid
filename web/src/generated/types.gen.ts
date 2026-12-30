@@ -407,8 +407,8 @@ export type BuildDetail = {
     last_edited?: BuildLastEdit | null;
     history_count?: number;
     vote_session_id?: number | null;
-    records?: Array<RecordFamily>;
-    span_records?: Array<BuildSpan>;
+    records?: Array<RestrictionGroup>;
+    multi_size_records?: Array<MultiSizeHolding>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -480,8 +480,8 @@ export type BuildEditReview = {
     last_edited?: BuildLastEdit | null;
     history_count?: number;
     vote_session_id?: number | null;
-    records?: Array<RecordFamily>;
-    span_records?: Array<BuildSpan>;
+    records?: Array<RestrictionGroup>;
+    multi_size_records?: Array<MultiSizeHolding>;
     record_categories?: Array<CategorySearch>;
     submitted_at: string | null;
     schematics?: BuildSchematicOverview | null;
@@ -599,19 +599,6 @@ export type BuildSize = {
 };
 
 /**
- * BuildSpan
- */
-export type BuildSpan = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    edition: 'Java' | 'Bedrock';
-    release: RecordRelease | null;
-    span: OpeningSpan;
-    regions: Array<DoorWinningRegion>;
-    build_id: number;
-};
-
-/**
  * BuildSpec
  */
 export type BuildSpec = {
@@ -687,28 +674,6 @@ export type BuildTagChoices = {
     door_orientations?: Array<'Door' | 'Skydoor' | 'Trapdoor'>;
     extender_directions?: Array<'Horizontal' | 'Upward' | 'Downward'>;
     attachments?: Array<AttachmentKind>;
-};
-
-/**
- * BuildTitle
- */
-export type BuildTitle = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    criterion: RecordCriterion;
-    edition: 'Java' | 'Bedrock';
-    family: CatalogueName;
-    category: CatalogueName;
-    restrictions?: Array<string>;
-    all_time?: boolean;
-    aliases?: Array<string>;
-    releases?: Array<ReleaseRange>;
-    since?: string | null;
-    until?: string | null;
-    retired?: boolean;
-    release?: RecordRelease | null;
-    headline?: boolean;
-    build_id?: number | null;
 };
 
 /**
@@ -1353,8 +1318,8 @@ export type CreatorStats = {
     build_count: number;
     builds_by_year: Array<CreatorYear>;
     record_builds: number;
-    records: Array<RecordFamily>;
-    span_records: Array<BuildSpan>;
+    records: Array<RestrictionGroup>;
+    multi_size_records: Array<MultiSizeHolding>;
     record_holders: Array<RecordHolderSummary>;
     collaborators: Array<CreatorCollaborator>;
 };
@@ -2856,6 +2821,28 @@ export type HolderPeriod = {
 };
 
 /**
+ * Holding
+ */
+export type Holding = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
+    criterion: RecordCriterion;
+    unrestricted_name: CatalogueName;
+    category_name: CatalogueName;
+    restrictions?: Array<string>;
+    all_time?: boolean;
+    aliases?: Array<string>;
+    releases?: Array<ReleaseRange>;
+    since?: string | null;
+    until?: string | null;
+    retired?: boolean;
+    headline?: boolean;
+    build_id?: number | null;
+};
+
+/**
  * IdentityDetail
  */
 export type IdentityDetail = {
@@ -3306,6 +3293,69 @@ export type MissingFact = {
 };
 
 /**
+ * MultiSizeHolding
+ */
+export type MultiSizeHolding = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
+    span: OpeningSpan;
+    regions: Array<DoorWinningRegion>;
+    build_id: number;
+};
+
+/**
+ * MultiSizeRecordRef
+ */
+export type MultiSizeRecordRef = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
+    span: OpeningSpan;
+};
+
+/**
+ * MultiSizeSearchEntry
+ */
+export type MultiSizeSearchEntry = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release: RecordRelease | null;
+    span: OpeningSpan;
+    opening: [
+        number,
+        number,
+        number
+    ] | null;
+    ranges: Array<MultiSizeSearchRange>;
+    remaining_ranges: number;
+    evidence?: Array<FieldMatch>;
+    variants?: Array<RecordVariantEntry>;
+    more_variants?: boolean;
+};
+
+/**
+ * MultiSizeSearchRange
+ */
+export type MultiSizeSearchRange = {
+    region: DoorWinningRegion;
+    holders: Array<RecordHolderSummary>;
+    volume: VolumeRange | null;
+};
+
+/**
+ * MultiSizeSearchResult
+ */
+export type MultiSizeSearchResult = {
+    resource_kind?: 'span';
+    score: number | null;
+    span: MultiSizeSearchEntry;
+};
+
+/**
  * NoHolderReason
  *
  * Why nobody holds a record at an opening.
@@ -3524,7 +3574,7 @@ export type OpeningRecordDetail = {
     runners_up?: Array<PublicBuildSummary>;
     unsettled?: Array<PublicBuildSummary>;
     neighbours?: Array<OpeningRecord>;
-    spans?: Array<SpanRecordLink>;
+    multi_size_records?: Array<MultiSizeRecordRef>;
     tag_links?: Array<TagLink>;
     viewer?: RecordViewer | null;
 };
@@ -4379,19 +4429,34 @@ export type PublicBuildTag = {
 };
 
 /**
+ * PublicMultiSizeRecord
+ */
+export type PublicMultiSizeRecord = {
+    record_id: number;
+    catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
+    span: OpeningSpan;
+    openings: OpeningRegions;
+    tag_links: Array<TagLink>;
+    changed_at: string;
+    retired: boolean;
+};
+
+/**
  * PublicRecordSummary
  */
 export type PublicRecordSummary = {
     record_id: number;
     catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
     criterion: RecordCriterion;
     build_kind: BuildKind;
     category_id: number;
     category_name: CatalogueName;
     series_id: number;
     series_name: CatalogueName;
-    edition: 'Java' | 'Bedrock';
-    release: RecordRelease | null;
     status: RecordStatus;
     holder_build_ids: Array<number>;
     holders: Array<RecordHolderSummary>;
@@ -4418,21 +4483,6 @@ export type PublicServerSummary = {
     website_url: string | null;
     sponsor: boolean;
     listed_since: string;
-};
-
-/**
- * PublicSpanRecord
- */
-export type PublicSpanRecord = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    edition: 'Java' | 'Bedrock';
-    release: RecordRelease | null;
-    span: OpeningSpan;
-    openings: OpeningRegions;
-    tag_links: Array<TagLink>;
-    changed_at: string;
-    retired: boolean;
 };
 
 export type PublishedRecordLookup = DoorPointQuery | DoorRecordQuery;
@@ -4656,16 +4706,6 @@ export type RecordEditionReleases = {
 export type RecordFact = 'completion_at' | 'fixed_volume' | 'opening' | 'opening_visible' | 'closing' | 'closing_visible' | 'opening_reset' | 'closing_reset' | 'retraction' | 'extension' | 'retraction_reset' | 'extension_reset';
 
 /**
- * RecordFamily
- */
-export type RecordFamily = {
-    name: CatalogueName;
-    criterion: RecordCriterion;
-    edition: 'Java' | 'Bedrock';
-    titles: Array<BuildTitle>;
-};
-
-/**
  * RecordFilterInput
  */
 export type RecordFilterInput = {
@@ -4799,8 +4839,8 @@ export type RecordListPage = {
     prev: PageAnchor | null;
     start: number | null;
     pages: number | null;
-    spans: {
-        [key: string]: Array<SpanRecordLink>;
+    multi_size_records: {
+        [key: string]: Array<MultiSizeRecordRef>;
     };
 };
 
@@ -4961,11 +5001,11 @@ export type RecordVersionShortcut = 'all_time' | 'up_to_date';
 export type RecordView = {
     record_id: number;
     catalogue_name: CatalogueName;
+    edition: 'Java' | 'Bedrock';
+    release?: RecordRelease | null;
     build_kind: BuildKind;
     criterion: RecordCriterion;
     category_id: number;
-    edition: 'Java' | 'Bedrock';
-    release: RecordRelease | null;
     holder_builds: Array<PublicBuildSummary>;
     tag_links?: Array<TagLink>;
     tied_builds?: Array<PublicBuildSummary>;
@@ -4986,7 +5026,7 @@ export type RecordView = {
     previous_publication_at?: string | null;
     viewer?: RecordViewer | null;
     opening_regions?: OpeningRegions | null;
-    spans?: Array<SpanRecordLink>;
+    multi_size_records?: Array<MultiSizeRecordRef>;
     contenders?: CategorySearch | null;
     holder?: BuildDetail | null;
 };
@@ -5216,6 +5256,16 @@ export type RequiredValueParams = {
  */
 export type Resolution = {
     outcome: 'actioned' | 'dismissed';
+};
+
+/**
+ * RestrictionGroup
+ */
+export type RestrictionGroup = {
+    name: CatalogueName;
+    criterion: RecordCriterion;
+    edition: 'Java' | 'Bedrock';
+    holdings: Array<Holding>;
 };
 
 /**
@@ -5932,7 +5982,7 @@ export type SearchPredicate = {
  */
 export type SearchResultPage = {
     title_baseline?: BaselineRestriction | null;
-    items: Array<BuildSearchResult | RecordSearchResult | SpanSearchResult | MetadataSearchResult>;
+    items: Array<BuildSearchResult | RecordSearchResult | MultiSizeSearchResult | MetadataSearchResult>;
     total: number;
     /**
      * `total` is a lower bound: ranking limited the candidates or counting stopped early.
@@ -6075,54 +6125,6 @@ export type SimpleIssue = {
  * How a source produces candidates.
  */
 export type SourceKind = 'enumerable' | 'queried';
-
-/**
- * SpanRecordLink
- */
-export type SpanRecordLink = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    span: OpeningSpan;
-};
-
-/**
- * SpanSearchEntry
- */
-export type SpanSearchEntry = {
-    record_id: number;
-    catalogue_name: CatalogueName;
-    edition: 'Java' | 'Bedrock';
-    release: RecordRelease | null;
-    span: OpeningSpan;
-    opening: [
-        number,
-        number,
-        number
-    ] | null;
-    ranges: Array<SpanSearchRange>;
-    remaining_ranges: number;
-    evidence?: Array<FieldMatch>;
-    variants?: Array<RecordVariantEntry>;
-    more_variants?: boolean;
-};
-
-/**
- * SpanSearchRange
- */
-export type SpanSearchRange = {
-    region: DoorWinningRegion;
-    holders: Array<RecordHolderSummary>;
-    volume: VolumeRange | null;
-};
-
-/**
- * SpanSearchResult
- */
-export type SpanSearchResult = {
-    resource_kind?: 'span';
-    score: number | null;
-    span: SpanSearchEntry;
-};
 
 /**
  * SpanShape
@@ -15869,7 +15871,7 @@ export type RecordsSummaryGetResponses = {
 
 export type RecordsSummaryGetResponse = RecordsSummaryGetResponses[keyof RecordsSummaryGetResponses];
 
-export type RecordsSpanGetData = {
+export type MultiSizeRecordsGetData = {
     body?: never;
     path: {
         record_id: number;
@@ -15878,7 +15880,7 @@ export type RecordsSpanGetData = {
     url: '/v1/records/spans/{record_id}';
 };
 
-export type RecordsSpanGetErrors = {
+export type MultiSizeRecordsGetErrors = {
     /**
      * Not Found
      */
@@ -15897,16 +15899,16 @@ export type RecordsSpanGetErrors = {
     503: ProblemDetail;
 };
 
-export type RecordsSpanGetError = RecordsSpanGetErrors[keyof RecordsSpanGetErrors];
+export type MultiSizeRecordsGetError = MultiSizeRecordsGetErrors[keyof MultiSizeRecordsGetErrors];
 
-export type RecordsSpanGetResponses = {
+export type MultiSizeRecordsGetResponses = {
     /**
      * Request fulfilled, document follows
      */
-    200: PublicSpanRecord;
+    200: PublicMultiSizeRecord;
 };
 
-export type RecordsSpanGetResponse = RecordsSpanGetResponses[keyof RecordsSpanGetResponses];
+export type MultiSizeRecordsGetResponse = MultiSizeRecordsGetResponses[keyof MultiSizeRecordsGetResponses];
 
 export type RecordsCompetitorsData = {
     body?: never;

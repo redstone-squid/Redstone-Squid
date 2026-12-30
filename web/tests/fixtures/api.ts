@@ -38,7 +38,7 @@ import type {
   BuildSchematicsListResponse,
   SchematicSummary,
   ProblemDetail,
-  PublicSpanRecord,
+  PublicMultiSizeRecord,
   RecordView,
   PublicRecordSummary,
   RecordCategoryChoices,
@@ -440,15 +440,16 @@ const expandableRecord: RecordView = {
     ],
     builds: builds.slice(0, 2),
   },
-  spans: [
+  multi_size_records: [
     {
       record_id: 5,
       catalogue_name: fixtureName("Smallest 3 high door"),
+      edition: "Java",
       span: { shape: "height", size: 3 },
     },
   ],
 };
-const spanRecord: PublicSpanRecord = {
+const multiSizeRecord: PublicMultiSizeRecord = {
   record_id: 5,
   catalogue_name: fixtureName("Smallest 3 high door"),
   edition: "Java",
@@ -530,7 +531,7 @@ function recordPage(url: URL): RecordsListResponse {
       prev: null,
       start: 0,
       pages: 1,
-      spans: {},
+      multi_size_records: {},
     };
   if (url.searchParams.get("offset") === "20") {
     return {
@@ -540,7 +541,7 @@ function recordPage(url: URL): RecordsListResponse {
       prev: { offset: 0, cursor: null },
       start: 1,
       pages: 2,
-      spans: {},
+      multi_size_records: {},
     };
   }
   return {
@@ -550,7 +551,7 @@ function recordPage(url: URL): RecordsListResponse {
     prev: null,
     start: 0,
     pages: 2,
-    spans: {},
+    multi_size_records: {},
   };
 }
 
@@ -638,7 +639,15 @@ function catalogueRecords(url: URL): PublicRecordSummary[] {
 function groupedRecordPage(url: URL): RecordsListResponse {
   if (url.searchParams.get("opening")?.startsWith("nxnx1, ")) {
     const items = showcaseRecords(url);
-    return { items, total: items.length, next: null, prev: null, start: 0, pages: 1, spans: {} };
+    return {
+      items,
+      total: items.length,
+      next: null,
+      prev: null,
+      start: 0,
+      pages: 1,
+      multi_size_records: {},
+    };
   }
   const criteria = url.searchParams.getAll("criterion");
   const matching = catalogueRecords(url).filter(
@@ -652,7 +661,7 @@ function groupedRecordPage(url: URL): RecordsListResponse {
     prev: offset > 0 ? { offset: 0, cursor: null } : null,
     start: offset,
     pages: matching.length > 0 ? 1 : 0,
-    spans: {},
+    multi_size_records: {},
   };
 }
 
@@ -952,7 +961,7 @@ async function routeRequest(request: Request): Promise<Response> {
     build_count: 1,
     builds_by_year: [{ year: 2026, count: 1 }],
     records: [],
-    span_records: [],
+    multi_size_records: [],
     record_holders: [],
     record_builds: 0,
     collaborators: [],
@@ -1066,19 +1075,19 @@ async function routeRequest(request: Request): Promise<Response> {
         { year: 2024, count: 5 },
         { year: 2026, count: 1 },
       ],
-      // Nine families: more than the page shows before its "more" disclosure.
+      // Nine groups: more than the page shows before its "more" disclosure.
       records: Array.from({ length: 9 }, (_, index) => {
         const name = fixtureName(`Smallest ${String(index + 2)}×${String(index + 2)} door`);
         return {
           name,
           criterion: "smallest" as const,
           edition: records[0].edition,
-          titles: [
+          holdings: [
             {
               record_id: records[0].record_id + index,
               catalogue_name: name,
-              family: name,
-              category: name,
+              unrestricted_name: name,
+              category_name: name,
               criterion: "smallest" as const,
               edition: records[0].edition,
               all_time: true,
@@ -1088,7 +1097,7 @@ async function routeRequest(request: Request): Promise<Response> {
           ],
         };
       }),
-      span_records: [],
+      multi_size_records: [],
       record_holders: [
         {
           build_id: builds[0].id,
@@ -1694,7 +1703,14 @@ async function routeRequest(request: Request): Promise<Response> {
       record_id: follow === undefined ? null : SAVED_OPENING_ID,
       runners_up: [builds[1]],
       neighbours: [openingRecord(6, 60), openingRecord(8, 80)],
-      spans: [{ record_id: 5, catalogue_name: spanRecord.catalogue_name, span: spanRecord.span }],
+      multi_size_records: [
+        {
+          record_id: 5,
+          catalogue_name: multiSizeRecord.catalogue_name,
+          edition: multiSizeRecord.edition,
+          span: multiSizeRecord.span,
+        },
+      ],
       tag_links: recordDetail.tag_links,
       viewer: user === undefined ? null : { subscription_id: follow ?? null },
     } satisfies OpeningRecordDetail);
@@ -1720,7 +1736,8 @@ async function routeRequest(request: Request): Promise<Response> {
     return json(recordDetail satisfies RecordView);
   if (url.pathname === `/v1/records/${expandableRecord.record_id}`) return json(expandableRecord);
   if (url.pathname === `/v1/records/${fastestDoorRecord.record_id}`) return json(fastestDoorRecord);
-  if (url.pathname === `/v1/records/spans/${spanRecord.record_id}`) return json(spanRecord);
+  if (url.pathname === `/v1/records/spans/${multiSizeRecord.record_id}`)
+    return json(multiSizeRecord);
   if (/^\/v1\/records\/(?:spans\/)?\d+$/.test(url.pathname))
     return problem(request, 404, "not_found");
 
@@ -1793,9 +1810,10 @@ async function routeRequest(request: Request): Promise<Response> {
           resource_kind: "span",
           score: 0.7,
           span: {
-            ...pick(spanRecord, ["record_id", "catalogue_name", "edition", "release", "span"]),
+            ...pick(multiSizeRecord, ["record_id", "catalogue_name", "edition", "span"]),
+            release: multiSizeRecord.release ?? null,
             opening: null,
-            ranges: spanRecord.openings.regions.map(({ region, volume }) => ({
+            ranges: multiSizeRecord.openings.regions.map(({ region, volume }) => ({
               region,
               holders: [],
               volume,
@@ -1803,13 +1821,13 @@ async function routeRequest(request: Request): Promise<Response> {
             remaining_ranges: 2,
             variants: ["Not Locational", "Not Directional", "Observerless"].map(
               (restriction, index) => ({
-                record_id: spanRecord.record_id + index + 1,
+                record_id: multiSizeRecord.record_id + index + 1,
                 catalogue_name: {
                   formal: {
-                    first_line: spanRecord.catalogue_name.formal.first_line,
+                    first_line: multiSizeRecord.catalogue_name.formal.first_line,
                     second_line: restriction,
                   },
-                  inline: `${spanRecord.catalogue_name.inline} (${restriction})`,
+                  inline: `${multiSizeRecord.catalogue_name.inline} (${restriction})`,
                 },
                 release: null,
               }),

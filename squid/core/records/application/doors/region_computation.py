@@ -11,7 +11,7 @@ from squid.core.records.application.computation.snapshots import RecordSnapshot
 from squid.core.records.application.doors.lines import DoorSource
 from squid.core.records.application.doors.live import DoorRecordQuery
 from squid.core.records.application.doors.opening_regions import DoorRegionResult, analyze_door_regions
-from squid.core.records.application.doors.spans import ComputedDoorSpan, SpanAnalysis, analyze_spans
+from squid.core.records.application.doors.spans import ComputedMultiSizeRecord, SpanAnalysis, analyze_spans
 from squid.core.records.application.restrictions import (
     observed_thresholds,
     restriction_choice_groups,
@@ -29,7 +29,7 @@ class ComputedDoorRegions:
     captured_at: datetime
     sources: tuple[DoorSource, ...]
     result: DoorRegionResult
-    spans: tuple[ComputedDoorSpan, ...] = ()
+    spans: tuple[ComputedMultiSizeRecord, ...] = ()
 
 
 def compute_door_regions(
@@ -90,6 +90,6 @@ def compute_door_regions(
                 evidence = tuple(DoorSource.from_candidate(s) for s in ordered)
                 analyzed[ids] = everywhere, evidence, analyze_spans(ordered, everywhere)
             result, evidence, analyses = analyzed[ids]
-            spans = tuple(ComputedDoorSpan.name(analysis, query, ordered[0], formatter) for analysis in analyses)
+            spans = tuple(ComputedMultiSizeRecord.name(analysis, query, ordered[0], formatter) for analysis in analyses)
             computations.append(ComputedDoorRegions(query, version_id, snapshot.captured_at, evidence, result, spans))
     return tuple(computations)

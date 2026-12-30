@@ -19,11 +19,11 @@ from squid.core.search.application.ports import QueryEmbedding, SearchBackend
 from squid.core.search.application.query_analysis import is_filter_only
 from squid.core.search.application.results import (
     BuildSearchHit,
+    MultiSizeSearchHit,
     RecordSearchHit,
     SearchHit,
     SearchPage,
     SpanRange,
-    SpanSearchHit,
 )
 from squid.core.search.application.spans import SpanQuery
 from squid.core.search.domain import QueryClause, SearchMode, SearchQuery, SearchRequest, SearchScope
@@ -159,7 +159,7 @@ class SearchService:
             growing = {
                 build_id
                 for hit in result.hits
-                if isinstance(hit, SpanSearchHit) and hit.opening is None
+                if isinstance(hit, MultiSizeSearchHit) and hit.opening is None
                 for found in hit.ranges
                 for build_id in found.region.holder_ids
             }
@@ -204,7 +204,7 @@ class SearchService:
             for record in (hit.records if isinstance(hit, BuildSearchHit) else (hit,))
             if isinstance(record, RecordSearchHit)
         ]
-        ranges = [found for hit in hits if isinstance(hit, SpanSearchHit) for found in hit.ranges]
+        ranges = [found for hit in hits if isinstance(hit, MultiSizeSearchHit) for found in hit.ranges]
         holder_ids = tuple(
             dict.fromkeys(
                 (
@@ -239,7 +239,7 @@ class SearchService:
                 for name in (creator.name, str(creator.account_id))
             )
 
-        def fill_ranges(hit: SpanSearchHit) -> SpanSearchHit:
+        def fill_ranges(hit: MultiSizeSearchHit) -> MultiSizeSearchHit:
             named = [
                 replace(
                     found,
@@ -264,7 +264,7 @@ class SearchService:
             else summarize(hit)
             if isinstance(hit, RecordSearchHit)
             else fill_ranges(hit)
-            if isinstance(hit, SpanSearchHit)
+            if isinstance(hit, MultiSizeSearchHit)
             else hit
             for hit in hits
         )

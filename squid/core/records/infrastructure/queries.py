@@ -51,7 +51,7 @@ from squid.core.builds.models import Build, BuildCredit
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.pagination import FIRST_PAGE, MAX_PAGE_OFFSET, PageAnchor, PageSelector
 from squid.core.persistence.paging import KeysetOrder
-from squid.core.records.application.doors.span_records import WonSpans
+from squid.core.records.application.doors.multi_size_records import MultiSizeWins
 from squid.core.records.application.read_models import (
     ALL_RECORDS,
     ListedRecord,
@@ -71,8 +71,8 @@ from squid.core.records.application.read_models import (
 )
 from squid.core.records.application.results import RecordInScope, RecordResult, RecordStatus
 from squid.core.records.domain import BuildKind, RecordCriterion, RecordVersionShortcut
-from squid.core.records.domain.build_records import BuildRecords
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.holdings import BuildHoldings
 from squid.core.records.domain.models import RELEASE_KEY, RecordRelease
 from squid.core.records.infrastructure import reads
 from squid.core.records.infrastructure.reads import (
@@ -245,10 +245,14 @@ class PostgresRecordQueries:
             await self._active_session().scalar(select(exists().where(RecordRecomputeQueueItem.build_kind == kind)))
         )
 
-    async def build_titles(
-        self, build_ids: Collection[int], *, headlines_only: bool = False, won: Mapping[int, WonSpans] | None = None
-    ) -> dict[int, BuildRecords]:
-        return await reads.build_titles(
+    async def build_holdings(
+        self,
+        build_ids: Collection[int],
+        *,
+        headlines_only: bool = False,
+        won: Mapping[int, MultiSizeWins] | None = None,
+    ) -> dict[int, BuildHoldings]:
+        return await reads.build_holdings(
             self._active_session(), await self._approved(build_ids), headlines_only=headlines_only, won=won
         )
 

@@ -19,7 +19,7 @@
       | "criterion"
       | "contenders"
       | "opening_regions"
-      | "spans"
+      | "multi_size_records"
     >;
     recordScope?: RecordScope;
   };
@@ -71,7 +71,7 @@
 <OtherSizes
   rows={nearby.map(({ row }) => row)}
   all={regions.map(({ row }) => row)}
-  spans={record.spans ?? []}
+  spans={record.multi_size_records ?? []}
   edition={record.edition}
   unsettled={record.opening_regions?.unsettled}
 />

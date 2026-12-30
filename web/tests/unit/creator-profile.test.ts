@@ -13,7 +13,7 @@ const props = {
     build_count: 0,
     builds_by_year: [],
     records: [],
-    span_records: [],
+    multi_size_records: [],
     record_holders: [],
     record_builds: 0,
     collaborators: [],

@@ -200,7 +200,7 @@ class BrowserViews:
     async def build(self, build: Build, request: Request) -> BuildDetail:
         """Assemble a build page; the caller must already have checked that the viewer can see `build`."""
         publication = await self.application.build_queries.publication(build)
-        titles = await self.application.public_records.build_titles(build.id)
+        titles = await self.application.public_records.build_holdings(build.id)
         attachment_count, primary = await self.application.schematics.public_overview(build.id)
         summary = (
             SchematicSummary.of(

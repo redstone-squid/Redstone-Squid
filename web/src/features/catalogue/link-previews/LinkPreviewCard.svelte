@@ -1,6 +1,6 @@
 <script lang="ts">
   import Trophy from "@lucide/svelte/icons/trophy";
-  import type { CreatorYear, RecordFamily, RecordHolderSummary } from "@/generated/types.gen";
+  import type { CreatorYear, RestrictionGroup, RecordHolderSummary } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import MetaList from "@/ui/content/MetaList.svelte";
   import Text from "@/ui/content/Text.svelte";
@@ -21,8 +21,8 @@
   // A creator's records, held now first, as the ones they are known for.
   const RECORDS_SHOWN = 3;
 
-  const familyHolder = (family: RecordFamily, holders: RecordHolderSummary[]) =>
-    holders.find((holder) => family.titles.some((title) => title.build_id === holder.build_id));
+  const groupHolder = (group: RestrictionGroup, holders: RecordHolderSummary[]) =>
+    holders.find((holder) => group.holdings.some((title) => title.build_id === holder.build_id));
 
   /** The span of years with builds, or nothing when there are none. */
   function activeYears(years: CreatorYear[]): string[] {
@@ -71,8 +71,8 @@
         <Layout pattern="stack" gap="2xs">
           <Text size="xs" tone="muted">{m.creatorRecordsHeld()}</Text>
           <Layout as="ul" pattern="stack" gap="xs">
-            {#each shown as family (`${family.name.inline}|${family.criterion}|${family.edition}`)}
-              {@const holder = familyHolder(family, stats.record_holders)}
+            {#each shown as group (`${group.name.inline}|${group.criterion}|${group.edition}`)}
+              {@const holder = groupHolder(group, stats.record_holders)}
               <Layout as="li" pattern="cluster" gap="xs" align="center" wrap={false}>
                 {#if holder}
                   <BuildPreview
@@ -85,7 +85,7 @@
                     <Trophy class="size-4" aria-hidden="true" />
                   </span>
                 {/if}
-                <Text size="sm" lines={1}>{family.name.inline}</Text>
+                <Text size="sm" lines={1}>{group.name.inline}</Text>
               </Layout>
             {/each}
             {#if stats.records.length > RECORDS_SHOWN}

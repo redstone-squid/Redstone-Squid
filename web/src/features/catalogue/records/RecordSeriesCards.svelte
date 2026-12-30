@@ -3,7 +3,7 @@
     CatalogueName,
     FormalHeading,
     PublicRecordSummary,
-    SpanRecordLink,
+    MultiSizeRecordRef,
   } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Link from "@/ui/content/Link.svelte";
@@ -11,7 +11,7 @@
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import { spanLabel } from "./door-regions";
-  import { spanDestination } from "./presentation";
+  import { multiSizeDestination } from "./presentation";
   import RecordCards from "./RecordCards.svelte";
   import type { RecordScope } from "./records-route";
 
@@ -25,7 +25,7 @@
     records: PublicRecordSummary[];
     recordScope?: RecordScope;
     /** Each series' records over many sizes, by series ID. */
-    spans?: Record<string, SpanRecordLink[]>;
+    spans?: Record<string, MultiSizeRecordRef[]>;
     names?: (name: CatalogueName) => FormalHeading;
   };
   let { records, recordScope, spans = {}, names = (name) => name.formal }: Props = $props();
@@ -33,7 +33,7 @@
   // A run of series on the page: one with several sizes under its heading, or lone records.
   type Block = {
     series?: FormalHeading;
-    spans?: SpanRecordLink[];
+    spans?: MultiSizeRecordRef[];
     records: PublicRecordSummary[];
   };
 
@@ -69,7 +69,7 @@
             <Text as="span" size="sm" tone="muted">{m.recordsSpanSizes()}</Text>
             {#each block.spans as span (span.record_id)}
               <Text as="span" size="sm"
-                ><Link href={spanDestination({ ...span, edition: first.edition }).href()}
+                ><Link href={multiSizeDestination({ ...span, edition: first.edition }).href()}
                   >{spanLabel(span.span)}</Link
                 ></Text
               >

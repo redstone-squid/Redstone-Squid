@@ -14,7 +14,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.models import Door
 from squid.core.records.application import RecordComputationService
 from squid.core.records.domain import BuildKind, MissingFact, RecordCriterion, RecordFact
-from squid.core.records.infrastructure.reads import build_titles
+from squid.core.records.infrastructure.reads import build_holdings
 from tests.support.build_edits import build_edit_session
 from tests.support.database import TEST_WORKER
 
@@ -66,7 +66,7 @@ async def test_publication_separates_holder_tied_builds_and_contenders(
         assert smallest.title_id in {gap.record_id for gap in gaps}
 
     async with sessions() as session:
-        builds = await build_titles(session, [earliest_id, later_id, undated_id, beaten_id])
+        builds = await build_holdings(session, [earliest_id, later_id, undated_id, beaten_id])
     held = next(r for r in builds[earliest_id].held if r.criterion is RecordCriterion.FRONTIER)
     assert held.all_time
     assert held.until is None
