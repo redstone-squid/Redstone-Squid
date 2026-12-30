@@ -105,8 +105,7 @@ Things the code does not make obvious:
 
 - A new `src/ui` folder needs an entry in `src/workbench/groups.ts`, a line in
   `src/pages/design-system/[group].astro`, and one in the `it.each` list of
-  `tests/unit/workbench-stories.test.ts`. Vitest coverage for `src/ui` stays at 90% lines,
-  functions and statements and 85% branches.
+  `tests/unit/workbench-stories.test.ts`.
 - Broken-image demos use `https://media.fixture.invalid/broken.png`; a real 404 fails the
   console check.
 - ESLint resolves types imported from a `.svelte` module as `any`, so shared prop types
