@@ -49,8 +49,8 @@ Almost every visitor has JavaScript, so design for them first: acting on a page 
 to another page or lose the visitor's place. Build that from native elements (`<a>`, `<form>`,
 `<details>`), so content, links, pagination, filtered URLs and forms also work from the
 server-rendered HTML. Every action must work without JavaScript, but hide controls that only
-that case needs, such as a Save button beside a switch that saves itself, with `noscript:`
-styles. The shared upgrades in `src/layouts/navigation.ts` need no island:
+that case needs, such as a Save button beside a switch that saves itself, with
+`not-noscript:hidden`. The shared upgrades in `src/layouts/navigation.ts` need no island:
 
 - A form that posts to its own page submits in the background and the page updates in place,
   keeping unsaved edits in its other forms. Handle the POST as usual, with a redirect or a

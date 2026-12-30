@@ -4,16 +4,14 @@
   import Sun from "@lucide/svelte/icons/sun";
   import { appearanceRoute } from "@/navigation/site";
   import type { BaselinePreferences } from "@/generated/types.gen";
-  import { timeZoneNames } from "@/locales/format";
   import * as m from "@/locales/messages.gen";
-  import Button from "@/ui/actions/Button.svelte";
   import Text from "@/ui/content/Text.svelte";
   import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import FormActions from "@/ui/forms/FormActions.svelte";
   import SelectField from "@/ui/forms/SelectField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
   import Section from "@/ui/patterns/Section.svelte";
+  import SettingForm from "./SettingForm.svelte";
 
   /**
    * The title convention and time zone, saved on the account, and the display settings kept in this browser.
@@ -24,6 +22,8 @@
     baselines: BaselinePreferences;
     /** The saved IANA name, or null. */
     timeZone: string | null;
+    /** The zones to offer. Browsers and the server know different ones. */
+    timeZones: string[];
     theme: "light" | "dark" | undefined;
     contrast: "more" | "standard" | undefined;
     shortcuts: boolean;
@@ -31,7 +31,8 @@
     /** This page's address, to come back to after saving the theme. */
     back: string;
   };
-  let { baselines, timeZone, theme, contrast, shortcuts, languages, back }: Props = $props();
+  let { baselines, timeZone, timeZones, theme, contrast, shortcuts, languages, back }: Props =
+    $props();
 
   const catalogueDefault = $derived.by(() => {
     const names = baselines.options
@@ -40,12 +41,20 @@
       .join(", ");
     return names === "" ? m.baselineNone() : names;
   });
-  // The saved zone may be an older spelling that this list leaves out.
+  // The saved zone may be an older spelling that `timeZones` leaves out.
   const zones = $derived(
-    [...new Set([...timeZoneNames(), ...(timeZone === null ? [] : [timeZone])])]
+    [...new Set([...timeZones, ...(timeZone === null ? [] : [timeZone])])]
       .toSorted()
-      .map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") })),
+      .map((name) => ({ value: name, label: name.replaceAll("_", " ") })),
   );
+  // Both start from what is saved and then belong to the visitor. A selection this page
+  // doesn't offer leaves both titles unchosen.
+  // svelte-ignore state_referenced_locally
+  let baseline = $state(
+    baselines.selection === null ? "default" : baselines.selection.length === 0 ? "0" : "",
+  );
+  // svelte-ignore state_referenced_locally
+  let zone = $state(timeZone ?? "");
   const choices = $derived([
     {
       value: "default",
@@ -58,28 +67,16 @@
 
 <Layout pattern="stack" gap="xl">
   <Section id="titles" title={m.titleBaseline()} description={m.baselineDescription()} panel>
-    <form method="post">
-      <input type="hidden" name="intent" value="baseline" />
-      <Layout pattern="stack" gap="md">
-        <ChoiceGroup
-          name="baseline"
-          label={m.titleBaseline()}
-          labelVisibility="hidden"
-          options={choices}
-          value={baselines.selection === null
-            ? "default"
-            : baselines.selection.length === 0
-              ? "0"
-              : undefined}
-          search={{ label: m.settingsBaselineSearch(), empty: m.settingsBaselineSearchEmpty() }}
-        />
-        <FormActions>
-          {#snippet primary()}
-            <Button type="submit" variant="primary">{m.settingsSave()}</Button>
-          {/snippet}
-        </FormActions>
-      </Layout>
-    </form>
+    <SettingForm intent="baseline" bind:value={baseline}>
+      <ChoiceGroup
+        name="baseline"
+        label={m.titleBaseline()}
+        labelVisibility="hidden"
+        options={choices}
+        bind:value={baseline}
+        search={{ label: m.settingsBaselineSearch(), empty: m.settingsBaselineSearchEmpty() }}
+      />
+    </SettingForm>
   </Section>
   <Section
     id="time-zone"
@@ -87,25 +84,17 @@
     description={m.settingsTimeZoneDescription()}
     panel
   >
-    <form method="post">
-      <input type="hidden" name="intent" value="time-zone" />
-      <Layout pattern="stack" gap="md">
-        <SelectField
-          name="time_zone"
-          label={m.settingsTimeZone()}
-          labelVisibility="hidden"
-          placeholder={m.settingsTimeZoneUnset()}
-          options={zones}
-          value={timeZone ?? ""}
-          width="md"
-        />
-        <FormActions>
-          {#snippet primary()}
-            <Button type="submit" variant="primary">{m.settingsSave()}</Button>
-          {/snippet}
-        </FormActions>
-      </Layout>
-    </form>
+    <SettingForm intent="time-zone" bind:value={zone}>
+      <SelectField
+        name="time_zone"
+        label={m.settingsTimeZone()}
+        labelVisibility="hidden"
+        placeholder={m.settingsTimeZoneUnset()}
+        options={zones}
+        bind:value={zone}
+        width="md"
+      />
+    </SettingForm>
   </Section>
   <Section id="device" title={m.settingsDevice()} description={m.settingsDeviceDescription()} panel>
     <form method="post" action={appearanceRoute.href()} data-appearance-switch>

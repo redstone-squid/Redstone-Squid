@@ -4,6 +4,8 @@
   import NotificationList from "@/features/notifications/NotificationList.svelte";
   import CreditClaims from "@/features/settings/CreditClaims.svelte";
   import FollowList from "@/features/settings/FollowList.svelte";
+  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
+  import SettingForm from "@/features/settings/SettingForm.svelte";
   import SettingSwitch from "@/features/settings/SettingSwitch.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import {
@@ -55,6 +57,20 @@
     />
     <SettingSwitch intent="story" label={m.storyWeeklyDigest()} checked={false} disabled />
   </Layout>
+</Story>
+
+<Story name="SettingForm" source="features/settings/SettingForm.svelte" inert>
+  <SettingForm intent="story" value="java">
+    <ChoiceGroup
+      label={m.storyMinecraftEdition()}
+      name="story-setting"
+      value="java"
+      options={[
+        { value: "java", label: m.storyJava() },
+        { value: "bedrock", label: m.storyBedrock() },
+      ]}
+    />
+  </SettingForm>
 </Story>
 
 <Story name="CreditClaims" source="features/settings/CreditClaims.svelte">

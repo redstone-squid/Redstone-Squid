@@ -186,6 +186,7 @@ const budgets: EntryBudget[] = [
     "AppsAndDevices",
     "Connections",
     "NotificationSettings",
+    "Preferences",
     "ProfileForm",
     "Servers",
     "SignIns",

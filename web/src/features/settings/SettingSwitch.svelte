@@ -7,6 +7,7 @@
   import Switch from "@/ui/forms/Switch.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import { postInPlace } from "@/api-client/post-in-place";
+  import { saveLabels } from "./save-labels";
 
   /**
    * One setting that applies as soon as it changes. It is a form posting `intent`, `fields`,
@@ -42,7 +43,11 @@
   let error = $state<string | undefined>();
   let hydrated = $state(false);
   let form: HTMLFormElement | undefined = $state();
-  onMount(() => (hydrated = true));
+  onMount(() => {
+    hydrated = true;
+    // Flipped before this hydrated.
+    if (checked !== initial) void save();
+  });
 
   async function save(): Promise<void> {
     if (form === undefined) return;
@@ -79,21 +84,11 @@
       pending={saveState === "saving"}
       onchange={hydrated ? save : undefined}
     />
-    {#if !hydrated}
-      <div><Button type="submit" size="sm" {disabled}>{m.settingsSave()}</Button></div>
-    {:else if saveState === "saved"}
-      <SaveStatus
-        state={saveState}
-        labels={{
-          idle: "",
-          dirty: "",
-          saving: m.commonSaving(),
-          saved: m.settingsSaved(),
-          offline: m.errorOffline(),
-          error: m.errorGeneric(),
-          conflict: m.errorConflict(),
-        }}
-      />
+    <div class="not-noscript:hidden">
+      <Button type="submit" size="sm" {disabled}>{m.settingsSave()}</Button>
+    </div>
+    {#if saveState === "saved"}
+      <SaveStatus state={saveState} labels={saveLabels()} />
     {/if}
   </Layout>
 </form>

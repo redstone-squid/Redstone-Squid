@@ -3,6 +3,7 @@ import Preferences from "@/features/settings/Preferences.svelte";
 import { timeZoneSet, titleBaselineGet, titleBaselineSet } from "@/generated/sdk.gen";
 import SettingsLayout from "@/layouts/SettingsLayout.astro";
 import { LOCALES, PUBLIC_LOCALES, localizePath } from "@/locales/locale";
+import { timeZoneNames } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { ApiError } from "@/api-client/api-error";
 import { load } from "@/server/api";
@@ -40,8 +41,10 @@ if (result instanceof Response) return result;
 
 <SettingsLayout notices={{ saved: m.settingsSaved }} error={result.failure?.message ?? null}>
   <Preferences
+    client:load
     {baselines}
     timeZone={Astro.locals.session?.user?.time_zone ?? null}
+    timeZones={timeZoneNames()}
     {theme}
     {contrast}
     {shortcuts}
