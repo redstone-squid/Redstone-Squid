@@ -803,35 +803,15 @@ bot-submission-ui-views-edit-build = 编辑作品
 bot-submission-ui-views-no-changes-to-review-yet = 尚无更改。
 bot-submission-ui-views-reload-latest = 重新加载最新版本
 bot-submission-ui-views-review-changes = 检查更改
-bot-tags-view-approve = 批准
 bot-tags-view-archive = 归档
-bot-tags-view-choose-official-tag = 选择官方标签
-bot-tags-view-confirm-action =
-    { $action ->
-        [approve] 批准 **{ $tag_name }**？
-        [reject] 拒绝 **{ $tag_name }**？
-       *[archive] 归档 **{ $tag_name }**？
-    }
-bot-tags-view-confirm-mapping = 将 { $count } 个作品映射到此标签
-bot-tags-view-confirm-tag-moderation = 确认标签审核
 bot-tags-view-display-name = 显示名称
-bot-tags-view-map-unofficial = 映射到官方标签…
-bot-tags-view-drop-unofficial = 从作品中移除
-bot-tags-view-mapped = 已在 { $mapped } 个作品上将 **{ $name }** 映射到 **{ $tag_name }**。
-bot-tags-view-mapped-partly = 已在 { $mapped } 个作品上将 **{ $name }** 映射到 **{ $tag_name }**。{ $failed } 个作品无法使用该标签，例如版本冲突：{ $builds }
-bot-tags-view-dropped = 已从 { $removed } 个作品中移除 **{ $name }**。
-bot-tags-view-dropped-partly = 已从 { $removed } 个作品中移除 **{ $name }**。{ $failed } 个作品无法更改：{ $builds }
 bot-tags-view-new-alias = 新建别名
 bot-tags-view-propose-showcase-tag = 申请新的测量项
 bot-tags-view-propose-tag = 申请新的测量项
 bot-tags-view-query-field = 查询字段
 bot-tags-view-query-field-help = 用于搜索表达式。留空则根据名称生成。
 bot-tags-view-query-field-override = 高级：查询字段
-bot-tags-view-reject = 拒绝
 bot-tags-view-tag-is-awaiting-staff-approval = 测量项 #{ $tag_id } 正在等待工作人员批准。
-bot-tags-view-unofficial = 未匹配的名称
-bot-tags-view-unofficial-empty = 每个作品标签名称都对应一个官方标签。
-bot-tags-view-unofficial-help = 将名称映射到官方标签，会为使用该名称的 { $count } 个作品加上该标签。每个作品的历史中都会留下编辑记录。
 bot-tags-view-value = 值
 bot-tags-view-value-type = 数值类型
 bot-ui-add = 添加
@@ -1982,7 +1962,6 @@ report-inbox-change-category = 更改作品类型
 report-inbox-dismiss = 驳回
 report-inbox-empty = 没有待处理的举报。
 report-inbox-fixed = 标记为已修正
-report-inbox-heading = 举报
 report-inbox-holder = 当前保持者：{ $holder }
 report-inbox-incorrect-data = 数据有误，收到 { $count } 次举报
 report-inbox-invalid = 不是真正的作品，收到 { $count } 次举报
@@ -2407,7 +2386,6 @@ tags-expects-true-false = { $display_name } 需要 true 或 false。
 tags-history-alias = 添加限制别名
 tags-history-proposal = 申请新的测量项
 tags-names-start-letter = 查询名称必须以字母开头，且只能包含小写字母、数字或下划线
-tags-no-proposals-awaiting-review = 没有等待审核的标签提案。
 tags-public-catalogue-warning = 此操作会更改公开的标签目录，且无法在这里撤销。
 tags-requires-value = { $display_name } 需要{ $value_type }类型的值。
 tags-tag-name-length = 标签名称必须为 1 至 80 个字符。
@@ -2788,7 +2766,7 @@ command-message-actions = Squid 操作
 command-random-help = 随机查看一个已通过审核的作品
 command-random-name = 随机作品
 command-random-query = 用搜索条件限定抽取范围
-command-review-help = 审核待发布的作品，处理目录中的问题
+command-review-help = 处理投稿、举报、整理工作和标签
 command-review-name = 作品审核
 creator-name-portfolio = 查看某个署名下的作品
 creator-portfolio = 作品集
@@ -2839,42 +2817,31 @@ lineage-title = 设计沿革 · #{ $identifier }
 lineage-unconfirmed = 等待衍生作品的作者确认原作。
 lineage-variations = 衍生作品
 moderation-approved-pair = 请选择同一类别中两个不同的已发布作品。
-moderation-attachments = 附件处理失败
 moderation-cancel = 取消
 moderation-cancelled = 已取消合并。
 moderation-compare = 对比 #{ $other }
 moderation-confirm = 合并到 #{ $keep }
-moderation-conflict = 测量值冲突
-moderation-credit = 缺少署名
-moderation-duplicate = 疑似重复
 moderation-duplicate-open = 打开 #{ $duplicate }
 moderation-edit = 编辑
 moderation-empty = 这里没有待审核的作品。
-moderation-evidence = 缺少来源、链接和原理图
-moderation-incomplete = 资料不全
 moderation-inspect = 打开 #{ $keep }
 moderation-keep = 保留 #{ $keep }
 
 moderation-limits = 尺寸限制未知
 moderation-match = 可能与 { $ids } 重复
-moderation-media = 媒体问题
 moderation-media-fix = 修复附件
 moderation-merged = 已将 #{ $duplicate } 合并到 #{ $keep }。
-moderation-mirror = 图片备份失败
 moderation-missing = 其中一个作品已不存在。
 moderation-open = 审核
 
 moderation-opening = 没有可用的门洞公式
 moderation-pair = 对比作品
-moderation-pending = 待审核作品
 moderation-refresh = 刷新
 moderation-remove = 下架 #{ $duplicate }
-moderation-reports = 举报
 moderation-size = 体积未知
 moderation-swap = 对调作品
 
 moderation-tile = 单个单元的尺寸未知
-moderation-verify = 核实推断信息
 moderation-view = 打开作品
 moderation-volume = 填报体积为 { $reported } 方块，按尺寸计算为 { $calculated } 方块
 moderation-warning = 署名及作者编辑权限将复制到 #{ $keep }。文件和历史记录仍保留在各自的作品中。
@@ -3048,8 +3015,7 @@ notifications-records-updated = 纪录有更新
 notifications-records-retired = 已无符合条件的作品
 notifications-record-held-by = 由 { $holder } 保持
 notifications-view-on-site = 在网站上查看
-moderation-notes = 推断备注
-moderation-web = 在网站审核
+moderation-web = 在网站回答
 video-no-automatic-activation = 每次触发都已指定位置。请先添加一个坐标留空的触发，再选择此输入。
 account-unlink-stale = 未取消关联任何账户：在你确认之前，你的账户或所选项已发生变化。请重试。
 reason-build = 只有标记为重复时才能指定另一个作品。
@@ -3131,27 +3097,16 @@ bot-tags-view-add-alias = 添加别名
 bot-tags-view-aliases = 别名
 bot-tags-view-broader = 上级标签
 bot-tags-view-builds = 作品
-bot-tags-view-confirm-drop = 要从 { NUMBER($count) } 个作品中移除 **{ $name }** 吗？
-bot-tags-view-confirm-drop-note = 每个作品的编辑历史中都会记录这次更改。
-bot-tags-view-confirm-drop-title = 移除未匹配的名称
 bot-tags-view-empty = 此类标签尚未发布。
 bot-tags-view-group-other = 其他
 bot-tags-view-patterns = 样式
-bot-tags-view-proposal-row = **{ $name }** · { $proposed }
-bot-tags-view-proposals = 提案
 bot-tags-view-proposed = 提出于 { $when }
 bot-tags-view-proposed-by = 由 { $proposer } 于 { $when } 提出
 bot-tags-view-restrictions = 限制
-bot-tags-view-review = 审核
 bot-tags-view-row = **{ $name }** · { $count } 个作品
 bot-tags-view-search = 搜索
 bot-tags-view-show-builds = 查看作品
 bot-tags-view-showcase = 社区标签
-bot-tags-view-unofficial-row = **{ $name }** · { $kind ->
-        [restriction] 限制条件
-        [pattern] 样式
-       *[showcase] 社区标签
-    } · { $count } 个作品
 bot-tags-view-value-boolean = 是或否
 bot-tags-view-value-numeric = 数字
 bot-tags-view-value-text = 文本
@@ -3472,3 +3427,57 @@ time-invalid = 请输入时间，例如“in 2h”“tomorrow 18:00”或“2027
 time-zone-abbreviation = “{ $text }”不够明确。请使用城市（例如 { $city }）或时差（例如 GMT+8）。
 time-zone-offset-saved = 请填写城市，例如 Shanghai。固定时差在一年中的部分时间可能不准确。
 time-zone-unknown = 无法识别时区“{ $text }”。请使用城市英文名（例如 Shanghai）或时差（例如 GMT+8）。
+
+review-corrections = 建造日志修改
+review-edit = 修改
+review-new-build = 新作品
+review-open-edit = 在网站审核
+review-tab-claims = 署名认领
+review-tab-cleanup = 整理
+review-tab-files = 文件
+review-tab-member-reports = 成员举报
+review-tab-names = 单次使用的标签
+review-tab-questions = 疑问
+review-tab-reports = 举报
+review-tab-submissions = 投稿
+review-tab-tags = 标签
+review-versions = 版本争议
+review-waits-decision = 等待决定
+review-waits-reply = 等待回复
+review-waits-unapplied = 已通过，但从未应用
+review-waits-vote = 投票进行中
+tag-review-about =
+    { $kind ->
+        [restriction] 限制
+        [pattern] 样式
+       *[showcase] 社区标签
+    } · { $count ->
+        [0] 没有作品
+       *[other] { $count } 个作品
+    }
+tag-review-approve = 批准为新标签
+tag-review-approved = 已批准 **{ $name }**。
+tag-review-choose = 改为其他标签…
+tag-review-confirm-approve = 将 **{ $name }** 加入公开标签吗？
+tag-review-confirm-remove =
+    { NUMBER($count) ->
+        [0] 拒绝提议的标签 **{ $name }** 吗？
+       *[other] 要从 { NUMBER($count) } 个作品中移除 **{ $name }** 吗？
+    }
+tag-review-empty = 没有待处理的标签名称。
+tag-review-failed = { $outcome }以下作品无法更改，例如版本冲突：{ $builds }
+tag-review-final = 此操作无法在此撤销。
+tag-review-help = 将名称改为某个标签后，使用它的作品会改用该标签。每个作品的编辑历史中都会记录这次更改。
+tag-review-mapped = 已将 **{ $name }** 改为 **{ $tag }**。
+tag-review-open-build = 打开 #{ $build_id }
+tag-review-pick = 选择官方标签
+tag-review-pick-confirm = 改为此标签
+tag-review-reject = 拒绝
+tag-review-remove = 从作品中移除
+tag-review-remove-confirm = 移除
+tag-review-remove-title = 移除标签名称
+tag-review-removed = 已移除 **{ $name }**。
+tag-review-suggestion = 改为 { $tag }
+tags-archive-confirm = 归档 **{ $tag_name }** 吗？
+tags-archive-title = 归档标签
+tags-review-names = 审核标签名称

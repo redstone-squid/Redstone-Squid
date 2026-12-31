@@ -19,7 +19,6 @@ from squid.bot.catalogue.build_label import build_label
 from squid.bot.catalogue.build_records import BuildRecordsScreen, HistoryScreen
 from squid.bot.catalogue.discovery import similar_builds
 from squid.bot.catalogue.library import LibraryScreen, open_saved_search
-from squid.bot.catalogue.report_inbox import ReportInboxScreen
 from squid.bot.catalogue.save_build import SaveBuildScreen
 from squid.bot.catalogue.search.entry import SearchTarget, open_search, search_target_context
 from squid.bot.catalogue.search.results import SearchScreen
@@ -516,7 +515,6 @@ async def setup(bot: squid.bot.app.RedstoneSquid) -> None:
         BuildReportScreen.open,
         BuildVersionsScreen.open,
         BuildCategoryEditor.open,
-        ReportInboxScreen.open,
         review_attachments,
         preview_build_source,
         edit_build,

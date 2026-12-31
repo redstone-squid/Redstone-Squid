@@ -1064,62 +1064,21 @@ bot-tags-view-add-alias = Add alias
 
 bot-tags-view-aliases = Also called
 
-bot-tags-view-approve = Approve
-
 bot-tags-view-archive = Archive
 
 bot-tags-view-broader = Broader tags
 
 bot-tags-view-builds = Builds
 
-bot-tags-view-choose-official-tag = Choose the official tag
-
-bot-tags-view-confirm-action =
-    { $action ->
-        [approve] Approve **{ $tag_name }**?
-        [reject] Reject **{ $tag_name }**?
-       *[archive] Archive **{ $tag_name }**?
-    }
-
-bot-tags-view-confirm-drop =
-    { NUMBER($count) ->
-        [one] Remove **{ $name }** from { NUMBER($count) } build?
-       *[other] Remove **{ $name }** from { NUMBER($count) } builds?
-    }
-
-bot-tags-view-confirm-drop-note = Each build gets an edit in its history.
-
-bot-tags-view-confirm-drop-title = Remove unmatched name
-
-bot-tags-view-confirm-mapping = Map { $count } builds to this tag
-
-bot-tags-view-confirm-tag-moderation = Confirm tag moderation
-
 bot-tags-view-display-name = Display name
-
-bot-tags-view-drop-unofficial = Remove from builds
-
-bot-tags-view-dropped = Removed **{ $name }** from { $removed } builds.
-
-bot-tags-view-dropped-partly = Removed **{ $name }** from { $removed } builds. { $failed } could not change: { $builds }
 
 bot-tags-view-empty = No tags of this kind are published yet.
 
 bot-tags-view-group-other = Other
 
-bot-tags-view-map-unofficial = Map to official tag…
-
-bot-tags-view-mapped = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds.
-
-bot-tags-view-mapped-partly = Mapped **{ $name }** to **{ $tag_name }** on { $mapped } builds. { $failed } could not take the tag, such as an edition conflict: { $builds }
-
 bot-tags-view-new-alias = New alias
 
 bot-tags-view-patterns = Patterns
-
-bot-tags-view-proposal-row = **{ $name }** · { $proposed }
-
-bot-tags-view-proposals = Proposals
 
 bot-tags-view-propose-showcase-tag = Request measurement
 
@@ -1135,11 +1094,7 @@ bot-tags-view-query-field-help = Used in search expressions. Leave empty to deri
 
 bot-tags-view-query-field-override = Advanced: query field
 
-bot-tags-view-reject = Reject
-
 bot-tags-view-restrictions = Restrictions
-
-bot-tags-view-review = Review
 
 bot-tags-view-row = **{ $name }** · { $count ->
         [0] no builds
@@ -1154,21 +1109,6 @@ bot-tags-view-show-builds = Show builds
 bot-tags-view-showcase = Community tags
 
 bot-tags-view-tag-is-awaiting-staff-approval = Measurement #{ $tag_id } is awaiting staff approval.
-
-bot-tags-view-unofficial = Unmatched names
-
-bot-tags-view-unofficial-empty = Every build tag name matches an official tag.
-
-bot-tags-view-unofficial-help = Map this name to an official tag to give its { $count } builds that tag instead. Each build gets an edit in its history.
-
-bot-tags-view-unofficial-row = **{ $name }** · { $kind ->
-        [restriction] Restriction
-        [pattern] Pattern
-       *[showcase] Community tag
-    } · { $count ->
-        [one] 1 build
-       *[other] { $count } builds
-    }
 
 bot-tags-view-value = Value
 
@@ -2322,7 +2262,7 @@ command-redstoner-help = Inspect and deploy Redstoner automation
 
 command-redstoner-name = redstoner
 
-command-review-help = Review pending builds and catalogue issues
+command-review-help = Review submissions, reports, cleanup and tags
 
 command-review-name = review
 
@@ -3774,8 +3714,6 @@ minecraft-auth-too-many-authorization = Too many authorization challenges are ac
 
 moderation-approved-pair = Choose two different published builds in the same category.
 
-moderation-attachments = Failed attachments
-
 moderation-cancel = Cancel
 
 moderation-cancelled = Merge cancelled.
@@ -3784,23 +3722,13 @@ moderation-compare = Compare #{ $other }
 
 moderation-confirm = Merge into #{ $keep }
 
-moderation-conflict = Conflicting measurements
-
-moderation-credit = Missing credits
-
 moderation-drafts = Drafts to correct
-
-moderation-duplicate = Possible duplicates
 
 moderation-duplicate-open = Open #{ $duplicate }
 
 moderation-edit = Edit
 
 moderation-empty = Nothing to review here.
-
-moderation-evidence = No source, link or schematic
-
-moderation-incomplete = Incomplete builds
 
 moderation-inspect = Open #{ $keep }
 
@@ -3810,17 +3738,11 @@ moderation-limits = Unknown size limits
 
 moderation-match = Possible match with { $ids }
 
-moderation-media = Media issues
-
 moderation-media-fix = Fix attachments
 
 moderation-merged = Merged #{ $duplicate } into #{ $keep }.
 
-moderation-mirror = Image mirror failed
-
 moderation-missing = One of these builds no longer exists.
-
-moderation-notes = Inference notes
 
 moderation-open = Review
 
@@ -3828,13 +3750,9 @@ moderation-opening = No usable opening formula
 
 moderation-pair = Compare builds
 
-moderation-pending = Pending builds
-
 moderation-refresh = Refresh
 
 moderation-remove = Withdraw #{ $duplicate }
-
-moderation-reports = Reports
 
 moderation-size = Unknown volume
 
@@ -3842,15 +3760,13 @@ moderation-swap = Swap builds
 
 moderation-tile = Unknown tile size
 
-moderation-verify = Verify inferred details
-
 moderation-view = Open build
 
 moderation-volume = { $reported } blocks reported, { $calculated } from dimensions
 
 moderation-warning = Copies credits to #{ $keep }, including creator edit access. Files and history stay on each build.
 
-moderation-web = Review on web
+moderation-web = Answer on web
 
 navigation-build-unavailable = That build is unavailable.
 
@@ -5022,8 +4938,6 @@ report-inbox-empty = No reports are waiting.
 
 report-inbox-fixed = Mark fixed
 
-report-inbox-heading = Reports
-
 report-inbox-holder = Held by { $holder }
 
 report-inbox-incorrect-data =
@@ -5083,6 +4997,42 @@ reports-human-check-failed = Show that you're a person, or sign in to report.
 reports-note-length = Keep the note under 2000 characters.
 
 reports-note-required = Say what is wrong so it can be fixed.
+
+review-corrections = Build-log edits
+
+review-edit = Edit
+
+review-new-build = New build
+
+review-open-edit = Review on web
+
+review-tab-claims = Credit claims
+
+review-tab-cleanup = Cleanup
+
+review-tab-files = Files
+
+review-tab-member-reports = Member reports
+
+review-tab-names = One-off tags
+
+review-tab-questions = Questions
+
+review-tab-reports = Reports
+
+review-tab-submissions = Submissions
+
+review-tab-tags = Tags
+
+review-versions = Version disputes
+
+review-waits-decision = Waiting for a decision
+
+review-waits-reply = Waiting for a reply
+
+review-waits-unapplied = Passed, but never applied
+
+review-waits-vote = Vote open
 
 runtime-settings-account-required = Create your account with { $account_command } before changing runtime settings.
 
@@ -6153,9 +6103,67 @@ sync-claim-limit-between = claim limit must be between 1 and 100
 
 sync-max-attempts-positive = max_attempts must be positive
 
+tag-review-about =
+    { $kind ->
+        [restriction] Restriction
+        [pattern] Pattern
+       *[showcase] Community tag
+    } · { $count ->
+        [0] no builds
+        [one] 1 build
+       *[other] { $count } builds
+    }
+
+tag-review-approve = Approve as a new tag
+
+tag-review-approved = Approved **{ $name }**.
+
+tag-review-choose = Change to another tag…
+
+tag-review-confirm-approve = Add **{ $name }** to the public tags?
+
+tag-review-confirm-remove =
+    { NUMBER($count) ->
+        [0] Reject the proposed tag **{ $name }**?
+        [one] Remove **{ $name }** from { NUMBER($count) } build?
+       *[other] Remove **{ $name }** from { NUMBER($count) } builds?
+    }
+
+tag-review-empty = No tag names are waiting.
+
+tag-review-failed = { $outcome } These builds could not change, such as for an edition conflict: { $builds }
+
+tag-review-final = This cannot be undone here.
+
+tag-review-help = Changing the name to a tag gives its builds that tag instead. Each build gets an edit in its history.
+
+tag-review-mapped = Changed **{ $name }** to **{ $tag }**.
+
+tag-review-open-build = Open #{ $build_id }
+
+tag-review-pick = Choose the official tag
+
+tag-review-pick-confirm = Change to this tag
+
+tag-review-reject = Reject
+
+tag-review-remove = Remove from builds
+
+tag-review-remove-confirm = Remove
+
+tag-review-remove-title = Remove tag name
+
+tag-review-removed = Removed **{ $name }**.
+
+tag-review-suggestion = Change to { $tag }
+
 tags-alias-already-exists = That alias is already on this restriction.
 
 tags-all-editions = All editions
+
+tags-archive-confirm = Archive **{ $tag_name }**?
+
+tags-archive-title = Archive tag
 
 tags-does-not-accept-value = { $display_name } does not accept a value.
 
@@ -6173,13 +6181,13 @@ tags-history-proposal = Request measurement
 
 tags-names-start-letter = query names must start with a letter and contain only lowercase letters, digits, or underscores
 
-tags-no-proposals-awaiting-review = No tag proposals are awaiting review.
-
 tags-public-catalogue-warning = This changes the public tag catalogue and cannot be undone here.
 
 tags-query-name-built-in = Search already has a { $name } field. Choose another query field.
 
 tags-requires-value = { $display_name } requires a { $value_type } value.
+
+tags-review-names = Review tag names
 
 tags-tag-name-length = Tag names must contain between 1 and 80 characters.
 

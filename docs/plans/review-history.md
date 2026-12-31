@@ -25,6 +25,8 @@ even when the badge is zero. [Queue discovery](../../squid/core/review_queues.py
 returns a `history_path` for readers where available. Builds and corrections
 use their workflow queries. The other views read [retained records](../../squid/core/persistence/review_history.py).
 
+Discord's `/review` has the same four tabs. Edits, version disputes and build-log edits link to the website.
+
 | Queue | Current work | Other views |
 | --- | --- | --- |
 | Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. |

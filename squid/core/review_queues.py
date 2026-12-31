@@ -314,10 +314,10 @@ REVIEW_QUEUES = (
 )
 
 
-async def pending_counts(sources: QueueSources, actor: Actor) -> dict[str, int]:
-    """Count pending items by readable queue, including empty queues."""
+async def pending_counts(sources: QueueSources, actor: Actor, *, backlog: bool = True) -> dict[str, int]:
+    """Count pending items by readable queue, including empty queues. `backlog=False` leaves out those nobody waits on."""
     allowed = (await sources.permissions.check(actor, *{queue.read for queue in REVIEW_QUEUES})).allowed_nodes
-    readable = [queue for queue in REVIEW_QUEUES if queue.read.name in allowed]
+    readable = [queue for queue in REVIEW_QUEUES if queue.read.name in allowed and (backlog or not queue.backlog)]
     totals: dict[str, int] = {}
 
     async def count(queue: ReviewQueue) -> None:

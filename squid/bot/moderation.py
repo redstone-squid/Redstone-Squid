@@ -1,34 +1,52 @@
-"""Private catalogue review and duplicate resolution."""
+"""The staff review queues and duplicate resolution."""
 
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import KW_ONLY
 from functools import partial
-from typing import Any, Self, override
+from typing import Any, Literal, Self, override
 
 import squid_ui as ui
 import squid_ui.ext.discord as sd
 import squid_ui_widgets as widgets
+from squid.bot.accounts.claims import ClaimReviewComponent
 from squid.bot.accounts.identity import ensure_account
 from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_label, build_subtitle
-from squid.bot.catalogue.report_inbox import ReportInboxScreen
-from squid.bot.frame import ScreenFrame
-from squid.bot.routes import AppContent, AppRequest, AppRoutes
+from squid.bot.catalogue.report_inbox import ReportInbox
+from squid.bot.frame import Confirmation, ScreenFrame
+from squid.bot.page_source import PageSource
+from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes
 from squid.bot.submission.ui.attachment_review import original_preview, review_attachments
 from squid.bot.submission.ui.controls import edit_build
 from squid.bot.submission.ui.saved_drafts import SavedDraftsScreen
+from squid.bot.tag_review import TagNameReview
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants, enforce
-from squid.core.builds.application.moderation import PAGE_SIZE, BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
+from squid.core.actors import ActingContext, Actor
+from squid.core.builds.application.moderation import PAGE_SIZE, BuildModeration, DuplicatePair, Queue, ReviewItem
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.models import Build, Door
+from squid.core.errors import AuthorizationError
 from squid.core.permissions.domain.catalogue import (
+    ACCOUNT_CLAIM_APPROVE,
+    ACCOUNT_CLAIM_LIST,
+    ACCOUNT_CLAIM_REJECT,
     BUILD_SUBMISSION_EDIT,
+    BUILD_SUBMISSION_RECLASSIFY,
     BUILD_SUBMISSION_REJECT,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_LIST,
+    REPORT_RESOLVE,
+    TAG_PROPOSAL_APPROVE,
+    TAG_PROPOSAL_LIST,
+    TAG_PROPOSAL_REJECT,
 )
-from squid_i18n import Text
+from squid.core.review_queues import REVIEW_QUEUES, SubmissionQueue, pending_counts
+from squid.core.review_queues import ReviewItem as SubmissionItem
+from squid.core.submissions.application.reviews import ReviewReason
+from squid_i18n import Text, timestamp_text
 from squid_ui.ext.discord import (
     Cog,
     CommandResult,
@@ -45,15 +63,6 @@ from squid_ui.routing import RouteRef
 router = AppRoutes()
 type Node = ui.LayoutNode[ComponentsV2Target, AppRequest]
 
-QUEUES = {
-    Queue.PENDING: tr(t"moderation-pending = Pending builds"),
-    Queue.INCOMPLETE: tr(t"moderation-incomplete = Incomplete builds"),
-    Queue.NOTES: tr(t"moderation-notes = Inference notes"),
-    Queue.MEDIA: tr(t"moderation-media = Media issues"),
-    Queue.CONFLICT: tr(t"moderation-conflict = Conflicting measurements"),
-    Queue.DUPLICATE: tr(t"moderation-duplicate = Possible duplicates"),
-}
-
 NEEDS = {
     MissingDoorFact.TILE: tr(t"moderation-tile = Unknown tile size"),
     MissingDoorFact.OPENING: tr(t"moderation-opening = No usable opening formula"),
@@ -62,37 +71,15 @@ NEEDS = {
 }
 
 
-def issues(item: ReviewItem) -> Text:
-    build = item.build
-    size = build.pictured_size
-    notes: list[Text] = []
-    if item.no_evidence:
-        notes.append(tr(t"moderation-evidence = No source, link or schematic"))
-    if not build.credits:
-        notes.append(tr(t"moderation-credit = Missing credits"))
-    if isinstance(build, Door) and build.scaling is not None:
-        notes.extend(NEEDS[need] for need in MissingDoorFact.of(build.scaling))
-    elif build.lacks_size:
-        notes.append(NEEDS[MissingDoorFact.VOLUME])
-    if size.volume_conflict:
-        reported, calculated = size.reported_volume, size.calculated_volume
-        notes.append(tr(t"moderation-volume = {reported} blocks reported, {calculated} from dimensions"))
-    if item.mirror_failed:
-        notes.append(tr(t"moderation-mirror = Image mirror failed"))
-    if build.extra_info.get("attachment_failures"):
-        notes.append(tr(t"moderation-attachments = Failed attachments"))
-    if review_notes := build.extra_info.get("inference_review_notes"):
-        notes.append(Text(t"{truncate_display_text(review_notes[0], 150)}"))
-    elif build.ai_generated:
-        notes.append(tr(t"moderation-verify = Verify inferred details"))
-    if item.matches:
-        ids = ", ".join(f"#{key}" for key in item.matches[:4])
-        notes.append(tr(t"moderation-match = Possible match with {ids}"))
-    if build.submission_time:
-        notes.insert(
-            0, Text(t"{ui.timestamp(build.submission_time.to_stdlib(), style=ui.semantic.TimeStyle.RELATIVE)}")
-        )
-    return Text.join(" · ", notes)
+_REASONS = {
+    ReviewReason.REPLY: tr(t"review-waits-reply = Waiting for a reply"),
+    ReviewReason.VOTE: tr(t"review-waits-vote = Vote open"),
+    ReviewReason.DECISION: tr(t"review-waits-decision = Waiting for a decision"),
+    ReviewReason.UNAPPLIED: tr(t"review-waits-unapplied = Passed, but never applied"),
+}
+_SUBMISSIONS = next(queue for queue in REVIEW_QUEUES if isinstance(queue, SubmissionQueue))
+
+type ReviewTab = Literal["submissions", "reports", "cleanup", "tags"]
 
 
 class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
@@ -104,7 +91,7 @@ class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
     @override
     async def read(self, offset: int, limit: int) -> ui.sources.Slice[ReviewItem]:
         inbox = await self._moderation.inbox(self._category, offset)
-        if self._category == Queue.MEDIA:
+        if self._category == Queue.FILES:
             previews = {}
             for item in inbox.items:
                 failures = item.build.extra_info.get("attachment_failures", [])
@@ -115,58 +102,224 @@ class _QueueSource(ui.sources.OffsetSource[ReviewItem]):
 
 
 class ReviewInbox(Screen[None, Any, RedstoneSquid]):
-    """One tab for each review queue the viewer may see, starting from the inbox they opened."""
+    """What staff have to decide, under the same four tabs as the website.
 
-    moderation: BuildModeration
-    first: Inbox
+    Only Submissions and Reports have people waiting, so only they show how many. The screen opens
+    on the first of them with work.
+    """
+
+    client: RedstoneSquid
+    context: ActingContext
+    actor: Callable[[], Awaitable[Actor]]
+    _: KW_ONLY
     grants: Grants
-    site: str | None = None
+    waiting: dict[str, int]
+    """How many decisions people wait for, by the core queue's key."""
+    first: ReviewTab | None = None
 
     policy = ResponseSpec(audience="personal", timeout=900)
+    counts: dict[str, int] = ui.state(opaque=True)
 
     @override
     def setup(self) -> None:
-        self.media = _QueueSource(self.moderation, Queue.MEDIA)
+        self.counts = self.waiting
+        self.site = self.client.notification_site_url
+        self.navigation = widgets.Navigation()
+        self.confirmation = Confirmation(self.grants)
+        application = self.client.application_for(self.context.effective)
+        self.submissions = widgets.BrowseSession[SubmissionItem](
+            PageSource(
+                lambda selector, size: _SUBMISSIONS.items(application, selector, size, actor=self.context.effective)
+            ),
+            identity=lambda item: item.id,
+            pagination=ui.pages.auto(size=PAGE_SIZE),
+        )
+        self.files = _QueueSource(application.build_moderation, Queue.FILES)
         self.queues = {
             queue: widgets.BrowseSession[ReviewItem](
-                self.media if queue == Queue.MEDIA else _QueueSource(self.moderation, queue),
+                self.files if queue == Queue.FILES else _QueueSource(application.build_moderation, queue),
                 identity=lambda item: str(item.build.id),
                 pagination=ui.pages.auto(size=PAGE_SIZE),
-                initial=ui.sources.Batch(
-                    ui.sources.Position(offset=0),
-                    self.first.items,
-                    next=ui.sources.Position(offset=PAGE_SIZE) if self.first.total > PAGE_SIZE else None,
-                    item_count=self.first.total,
-                )
-                if queue == self.first.category
-                else None,
             )
             for queue in Queue
-            if (BUILD_SUBMISSION_VIEW_PENDING if queue == Queue.PENDING else BUILD_SUBMISSION_EDIT) in self.grants
         }
+        self.reports = ReportInbox(self.client, self.context, self.grants, self.site)
+        self.claims = ClaimReviewComponent(
+            self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation
+        )
+        names = partial(
+            TagNameReview, self.client, actor=self.actor, grants=self.grants, confirmation=self.confirmation
+        )
+        self.one_offs, self.names = names(one_off=True), names()
+        self.report_tabs = widgets.Tabs[Any, AppRequest](self._report_tabs, key="reports")
+        edits, tags = BUILD_SUBMISSION_EDIT in self.grants, TAG_PROPOSAL_LIST in self.grants
+        self.cleanup_tabs = widgets.Tabs[Any, AppRequest](
+            (
+                edits and widgets.Tab("files", tr(t"review-tab-files = Files"), partial(self._queue, Queue.FILES)),
+                edits
+                and widgets.Tab(
+                    "questions", tr(t"review-tab-questions = Questions"), partial(self._queue, Queue.QUESTIONS)
+                ),
+                tags and widgets.Tab("names", tr(t"review-tab-names = One-off tags"), self.one_offs),
+            ),
+            key="cleanup",
+        )
+        waiting = next((tab for tab in ("submissions", "reports") if self._count(tab)), None)
+        shown = [tab.key for tab in self._tabs() if tab]
         self.tabs = widgets.Tabs[Any, AppRequest](
-            tuple(widgets.Tab(queue.value, QUEUES[queue], partial(self._queue, queue)) for queue in self.queues),
-            key="queue",
-            initial=self.first.category.value,
+            self._tabs, key="queue", initial=self.first if self.first in shown else waiting
         )
 
     @router.route("/review")
     @classmethod
-    async def open(cls, request: AppRequest) -> Self:
+    async def open(cls, request: AppRequest, tab: ReviewTab | None = None) -> Self:
+        await ensure_account(request)
+        actor = await request.client.actors.resolve(request, refresh=True)
         grants = await Grants.load(
-            request, BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, BUILD_SUBMISSION_VIEW_PENDING, REPORT_LIST
+            request,
+            BUILD_SUBMISSION_EDIT,
+            BUILD_SUBMISSION_REJECT,
+            BUILD_SUBMISSION_VIEW_PENDING,
+            BUILD_SUBMISSION_RECLASSIFY,
+            REPORT_LIST,
+            REPORT_RESOLVE,
+            ACCOUNT_CLAIM_LIST,
+            ACCOUNT_CLAIM_APPROVE,
+            ACCOUNT_CLAIM_REJECT,
+            TAG_PROPOSAL_LIST,
+            TAG_PROPOSAL_APPROVE,
+            TAG_PROPOSAL_REJECT,
         )
-        category = Queue.PENDING if BUILD_SUBMISSION_VIEW_PENDING in grants else Queue.INCOMPLETE
-        actor = await request.client.actors.resolve(request)
-        moderation = request.client.application_for(actor).build_moderation
-        return cls(moderation, await moderation.inbox(category), grants, request.client.notification_site_url)
+        waiting = await pending_counts(request.client.application_for(actor), actor, backlog=False)
+        if not waiting and TAG_PROPOSAL_LIST not in grants:
+            raise AuthorizationError
+        return cls(
+            request.client,
+            invocation_context().with_actor(actor),
+            partial(request.client.actors.resolve, request, refresh=True),
+            grants=grants,
+            waiting=waiting,
+            first=tab,
+        )
+
+    def _count(self, tab: str) -> int:
+        return sum(self.counts.get(key, 0) for key in _WAITING[tab])
+
+    def _label(self, name: Text, count: int) -> Text:
+        return Text(t"{name} ({count})") if count else name
+
+    def _tabs(self) -> Sequence[ui.Conditional[widgets.Tab[Any, AppRequest]]]:
+        edits, tags = BUILD_SUBMISSION_EDIT in self.grants, TAG_PROPOSAL_LIST in self.grants
+        return (
+            (edits or BUILD_SUBMISSION_VIEW_PENDING in self.grants)
+            and widgets.Tab(
+                "submissions",
+                self._label(tr(t"review-tab-submissions = Submissions"), self._count("submissions")),
+                self._submissions,
+            ),
+            (edits or REPORT_LIST in self.grants or ACCOUNT_CLAIM_LIST in self.grants)
+            and widgets.Tab(
+                "reports",
+                self._label(tr(t"review-tab-reports = Reports"), self._count("reports")),
+                self._reports,
+            ),
+            (edits or tags) and widgets.Tab("cleanup", tr(t"review-tab-cleanup = Cleanup"), self.cleanup_tabs),
+            tags and widgets.Tab("tags", tr(t"review-tab-tags = Tags"), self.names),
+        )
+
+    def _report_tabs(self) -> Sequence[ui.Conditional[widgets.Tab[Any, AppRequest]]]:
+        return (
+            REPORT_LIST in self.grants
+            and widgets.Tab(
+                "reports",
+                self._label(tr(t"review-tab-member-reports = Member reports"), self.counts.get("reports", 0)),
+                self.reports,
+            ),
+            ACCOUNT_CLAIM_LIST in self.grants
+            and widgets.Tab(
+                "claims",
+                self._label(tr(t"review-tab-claims = Credit claims"), self.counts.get("claims", 0)),
+                self.claims,
+            ),
+        )
+
+    def _on_web(self, key: str, name: Text) -> ui.Conditional[AppNode]:
+        """Link to a queue Discord has no screen for, while it holds work."""
+        count = self.counts.get(key, 0)
+        return (
+            count > 0
+            and self.site is not None
+            and ui.action_row(ui.link(self._label(name, count), f"{self.site}/review?tab={key}"))
+        )
 
     async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
-        self.queues[Queue(self.tabs.machine_state.selected)].refresh()
+        actor = self.context.effective
+        self.counts = await pending_counts(self.client.application_for(actor), actor, backlog=False)
+        self.submissions.refresh()
+        self.reports.cases.refresh()
+        for browser in (*self.queues.values(), self.claims.browser.session):
+            browser.refresh()
+        for names in (self.names, self.one_offs):
+            names.browser.session.refresh()
+
+    def _submissions(self) -> AppContent:
+        controls = self.submissions.controls(key="submissions")
+        drafts = self.counts.get("attention", 0)
+        return (
+            *(
+                (
+                    controls.paginated(
+                        *(self._submission(item) for item in controls.items),
+                        empty=ui.note(tr(t"moderation-empty = Nothing to review here.")),
+                    ),
+                    *controls.feedback(),
+                )
+                if BUILD_SUBMISSION_VIEW_PENDING in self.grants
+                else ()
+            ),
+            # Build-log posts wait there too, which the count leaves out.
+            BUILD_SUBMISSION_EDIT in self.grants
+            and ui.action_row(
+                ui.action(
+                    self._label(tr(t"moderation-drafts = Drafts to correct"), drafts),
+                    SavedDraftsScreen.open.bind(inbox=True),
+                )
+            ),
+            self._on_web("corrections", tr(t"review-corrections = Build-log edits")),
+        )
+
+    def _submission(self, item: SubmissionItem) -> AppNode:
+        assert item.submission is not None
+        submission, reason = item.submission.submission, item.submission.reason
+        name = item.build.catalogue_name.reference if item.build is not None else submission.title or ""
+        name = truncate_display_text(name, 155)
+        kind = tr(t"review-new-build = New build") if submission.kind == "new_build" else tr(t"review-edit = Edit")
+        when = timestamp_text(submission.submitted_at, style="R")
+        waits = None if reason is None else _REASONS[reason]
+        return ui.stack(
+            ui.paragraph(f"#{submission.build_id} · {name}"),
+            ui.note(Text.join(" · ", [kind, *([waits] if waits is not None else []), when])),
+            ui.action_row(
+                # Discord shows a build as it is, so an edit's changes are only on the web.
+                ui.link(
+                    tr(t"review-open-edit = Review on web"),
+                    f"{self.site}/review/submissions?item={submission.id}",
+                )
+                if submission.kind == "edit" and self.site is not None
+                else ui.action(
+                    tr(t"moderation-open = Review"),
+                    BuildBrowseScreen.open_detail.bind(build_id=submission.build_id),
+                )
+            ),
+            key=item.id,
+        )
+
+    def _reports(self) -> AppContent:
+        return (self.report_tabs, self._on_web("versions", tr(t"review-versions = Version disputes")))
 
     async def _compare(self, keep: int, duplicate: int, event: PressEvent[RedstoneSquid]) -> None:
         async def merged(_event: ScreenResultEvent[None]) -> None:
-            self.queues[Queue.DUPLICATE].refresh()
+            self.queues[Queue.QUESTIONS].refresh()
 
         await self.open_child(event, await MergePreview.load(event.context, keep, duplicate), on_result=merged)
 
@@ -183,62 +336,68 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
 
     def _item(self, queue: Queue, item: ReviewItem) -> AppContent:
         build = item.build
-        key = build.id
         label = truncate_display_text(build_label(build).resolve(), 155)
         subtitle = build_subtitle(build)
         if subtitle:
             label += "\n" + truncate_display_text(subtitle.resolve(), 165)
-        can_edit = BUILD_SUBMISSION_EDIT in self.grants and queue != Queue.DUPLICATE
-        preview = self.media.previews.get(key) if queue == Queue.MEDIA else None
+        preview = self.files.previews.get(build.id) if queue == Queue.FILES else None
+        page = f"/review/questions?page={item.position}"
         return (
-            ui.paragraph(f"#{key} · {label}"),
-            ui.note(issues(item)),
+            ui.paragraph(f"#{build.id} · {label}"),
+            queue == Queue.QUESTIONS and ui.note(_questions(item)),
             preview is not None and ui.media(preview),
             ui.action_row(
-                ui.action(
-                    tr(t"moderation-open = Review") if queue == Queue.PENDING else tr(t"moderation-view = Open build"),
-                    BuildBrowseScreen.open_detail.bind(build_id=key),
-                ),
-                can_edit and ui.action(tr(t"moderation-edit = Edit"), edit_build.bind(build_id=key)),
-                can_edit
-                and self.site is not None
-                and (queue in {Queue.NOTES, Queue.CONFLICT} or bool(build.extra_info.get("attachment_failures")))
-                and ui.link(
-                    tr(t"moderation-web = Review on web"),
-                    f"{self.site}/review?tab=issues&build={key}",
-                ),
-                can_edit
-                and bool(build.extra_info.get("attachment_failures"))
+                ui.action(tr(t"moderation-view = Open build"), BuildBrowseScreen.open_detail.bind(build_id=build.id)),
+                queue == Queue.FILES
                 and ui.action(
-                    tr(t"moderation-media-fix = Fix attachments"),
-                    review_attachments.bind(build_id=key),
+                    tr(t"moderation-media-fix = Fix attachments"), review_attachments.bind(build_id=build.id)
                 ),
+                queue == Queue.QUESTIONS
+                and ui.action(tr(t"moderation-edit = Edit"), edit_build.bind(build_id=build.id)),
+                queue == Queue.QUESTIONS
+                and item.asked
+                and self.site is not None
+                and ui.link(tr(t"moderation-web = Answer on web"), f"{self.site}{page}"),
                 *(
-                    ui.action(
-                        tr(t"moderation-compare = Compare #{other}"),
-                        partial(self._compare, other, key),
-                    )
+                    ui.action(tr(t"moderation-compare = Compare #{other}"), partial(self._compare, other, build.id))
                     for other in item.matches[:2]
-                    if queue == Queue.DUPLICATE and BUILD_SUBMISSION_REJECT in self.grants
+                    if queue == Queue.QUESTIONS and BUILD_SUBMISSION_REJECT in self.grants
                 ),
             ),
         )
 
     @override
     def render(self) -> ScreenFrame[AppRequest]:
+        ui.provide(widgets.navigation.current, self.navigation)
         return ScreenFrame(
             body=self.tabs,
-            actions=(
-                ui.action(tr(t"moderation-refresh = Refresh"), self._refresh),
-                REPORT_LIST in self.grants
-                and ui.action(tr(t"moderation-reports = Reports"), ReportInboxScreen.open.bind()),
-                BUILD_SUBMISSION_EDIT in self.grants
-                and ui.action(
-                    tr(t"moderation-drafts = Drafts to correct"),
-                    SavedDraftsScreen.open.bind(inbox=True),
-                ),
-            ),
+            interrupt=self.confirmation.pending,
+            actions=(ui.action(tr(t"moderation-refresh = Refresh"), self._refresh),),
         )
+
+
+_WAITING = {
+    "submissions": ("submissions", "attention", "corrections"),
+    "reports": ("reports", "versions", "claims"),
+}
+
+
+def _questions(item: ReviewItem) -> Text:
+    """What staff should decide about a build, one question per line."""
+    build = item.build
+    size = build.pictured_size
+    notes = [Text(t"{truncate_display_text(asked.question, 300)}") for asked in item.questions]
+    if review_notes := build.extra_info.get("inference_review_notes"):
+        notes.append(Text(t"{truncate_display_text(review_notes[0], 300)}"))
+    if size.volume_conflict:
+        reported, calculated = size.reported_volume, size.calculated_volume
+        notes.append(tr(t"moderation-volume = {reported} blocks reported, {calculated} from dimensions"))
+    if isinstance(build, Door) and build.scaling is not None:
+        notes.extend(NEEDS[need] for need in MissingDoorFact.of(build.scaling))
+    if item.matches:
+        ids = ", ".join(f"#{key}" for key in item.matches[:4])
+        notes.append(tr(t"moderation-match = Possible match with {ids}"))
+    return Text.join("\n", notes)
 
 
 class MergePreview(Screen[None, Any, RedstoneSquid]):
@@ -342,7 +501,7 @@ class MergePreview(Screen[None, Any, RedstoneSquid]):
 class Moderation(Cog[RedstoneSquid]):
     @sd.command(
         name=tr(t"command-review-name = review"),
-        description=tr(t"command-review-help = Review pending builds and catalogue issues"),
+        description=tr(t"command-review-help = Review submissions, reports, cleanup and tags"),
         defer="private",
     )
     async def review(self, request: Request[Self, RedstoneSquid]) -> CommandResult:

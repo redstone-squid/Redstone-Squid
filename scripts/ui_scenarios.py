@@ -55,6 +55,7 @@ from tests.support.build_editor import BuildEditor, example_door
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.draft_editor import Intake, open_editor, setup
+from tests.support.review_inbox import review_inbox
 from tests.support.services import bot_application
 from tests.support.starboard_screen import starboard_settings, stars
 from tests.support.tag_library import tag_library
@@ -342,6 +343,7 @@ SCREENS: dict[str, dict[str, Callable[[], PreviewScreen | Awaitable[PreviewScree
         "No starboards": lambda: starboard_settings(empty=True),
     },
     "StarsScreen": {"One board": stars, "Two boards": lambda: stars(boards=2)},
+    "ReviewInbox": {"Staff": review_inbox},
     "TagsScreen": {"Staff": tag_library, "Member": lambda: tag_library(staff=False)},
     "catalogue": {"Sample catalogue": CataloguePreview},
     "counter": {"Zero": Counter},

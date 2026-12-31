@@ -1,10 +1,10 @@
 """Read the build review queues and copy credits without reassigning ownership."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
-from sqlalchemy import BigInteger, NotNullable, func, insert, or_, select, update
+from sqlalchemy import BigInteger, ColumnElement, NotNullable, func, insert, select, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -18,17 +18,13 @@ from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.domain.events import BuildEdited
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.infrastructure.repository import PostgresBuildRepository
-from squid.core.builds.models import Build, BuildCredit, BuildLink, BuildSourceMessage, Door
+from squid.core.builds.models import Build, BuildCredit, BuildSourceMessage, Door
 from squid.core.events.infrastructure.repository import publish_domain_event
-from squid.core.media.models import BuildImageMirror
 from squid.core.messages.models import Message
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.reports.domain import ReportStatus
 from squid.core.reports.models import CatalogueReport
-from squid.core.schematics.models import BuildSchematic
-from squid.core.submissions.application.reviews import SubmissionStatus
-from squid.core.submissions.models.reviews import BuildSubmission
 
 _CONFLICT = (
     ~Build.dimensions_approximate
@@ -199,21 +195,6 @@ class PostgresModeration:
 
     async def inbox(self, category: Queue, offset: int) -> Inbox:
         session = self._session()
-        no_evidence = (
-            ~select(BuildLink.build_id).where(BuildLink.build_id == Build.id).exists()
-            & ~select(BuildSourceMessage.build_id).where(BuildSourceMessage.build_id == Build.id).exists()
-            & ~select(BuildSchematic.build_id).where(BuildSchematic.build_id == Build.id).exists()
-        )
-        failed = (
-            select(BuildImageMirror.id)
-            .where(
-                BuildImageMirror.build_id == Build.id,
-                BuildImageMirror.attempts >= 2,
-                BuildImageMirror.content.is_(None),
-                BuildImageMirror.public_url.is_(None),
-            )
-            .exists()
-        )
         published = Build.submission_status == BuildStatus.APPROVED
         candidates = func.jsonb_array_elements(Build.extra_info["schematic_duplicates"]).table_valued("value")
         other = aliased(Build, name="candidate")
@@ -228,43 +209,19 @@ class PostgresModeration:
             )
             .correlate(Build)
         )
-        condition = {
-            # Builds sent back for changes wait on their authors, not on staff.
-            Queue.PENDING: (Build.submission_status == BuildStatus.PENDING)
-            & ~select(BuildSubmission.id)
-            .where(
-                BuildSubmission.build_id == Build.id,
-                BuildSubmission.edit_vote_id.is_(None),
-                BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED,
-            )
-            .exists(),
-            Queue.INCOMPLETE: published
-            & or_(
-                no_evidence,
-                Build.lacks_size_expression(),
-                Build.ai_generated.is_(True),
-                ~select(BuildCredit.id).where(BuildCredit.build_id == Build.id).exists(),
-            ),
-            Queue.CONFLICT: published & _CONFLICT,
-            Queue.NOTES: published & _NOTES,
-            Queue.MEDIA: published & (failed | _ATTACHMENTS),
-            Queue.DUPLICATE: published & matches.exists(),
-        }[category]
-        total = await session.scalar(select(func.count()).select_from(Build).where(condition)) or 0
-        size = PAGE_SIZE
-        offset = max(0, min(offset, ((total - 1) // size) * size))
-        rows = (
-            await session.execute(
-                select(Build.id, no_evidence, failed)
-                .where(condition)
-                .order_by(Build.submission_time, Build.id)
-                .limit(size)
-                .offset(offset)
-            )
-        ).all()
-        builds = await self._builds.get_many([row[0] for row in rows])
-        facts = {key: (missing, broken) for key, missing, broken in rows}
-        status = BuildStatus.PENDING if category == Queue.PENDING else BuildStatus.APPROVED
+
+        async def listed(condition: ColumnElement[bool]) -> Sequence[int]:
+            return (await session.scalars(select(Build.id).where(published, condition).order_by(Build.id))).all()
+
+        if category is Queue.FILES:
+            ids = await listed(_ATTACHMENTS)
+        else:
+            asked = await listed(_CONFLICT | _NOTES | _QUESTIONS)
+            doors = [door.build_id for door in await self.door_needs()]
+            ids = list(dict.fromkeys([*asked, *doors, *await listed(matches.exists())]))
+        offset = max(0, min(offset, ((len(ids) - 1) // PAGE_SIZE) * PAGE_SIZE))
+        shown = ids[offset : offset + PAGE_SIZE]
+        builds = await self._builds.get_many(shown)
         related = {entry["build_id"] for build in builds for entry in build.extra_info.get("schematic_duplicates", [])}
         live = (
             dict(
@@ -273,17 +230,21 @@ class PostgresModeration:
             if related
             else {}
         )
-        items = []
-        for build in builds:
-            if build.submission_status != status:
-                continue
-            matched = tuple(
-                entry["build_id"]
-                for entry in build.extra_info.get("schematic_duplicates", [])
-                if entry["build_id"] != build.id and live.get(entry["build_id"]) == build.category
+        items = [
+            ReviewItem(
+                build,
+                offset + shown.index(build.id) + 1,
+                tuple(await self.questions(build.id)),
+                tuple(
+                    entry["build_id"]
+                    for entry in build.extra_info.get("schematic_duplicates", [])
+                    if entry["build_id"] != build.id and live.get(entry["build_id"]) == build.category
+                ),
             )
-            items.append(ReviewItem(build, *facts[build.id], matched))
-        return Inbox(category, tuple(items), total, offset)
+            for build in builds
+            if build.submission_status == BuildStatus.APPROVED
+        ]
+        return Inbox(category, tuple(items), len(ids), offset)
 
     async def copy_credits(self, keep: Build, duplicate: Build) -> None:
         """Copy the underlying ownership, including hidden and conflict states that public DTOs omit."""

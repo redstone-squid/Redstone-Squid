@@ -27,7 +27,6 @@ from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_REJECT,
-    BUILD_SUBMISSION_VIEW_PENDING,
 )
 from squid.core.reports.domain import ReportStatus
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -36,20 +35,28 @@ PAGE_SIZE = 4
 
 
 class Queue(StrEnum):
-    PENDING = "pending"
-    INCOMPLETE = "incomplete"
-    NOTES = "notes"
-    MEDIA = "media"
-    CONFLICT = "conflict"
-    DUPLICATE = "duplicate"
+    """Published builds with something to clean up."""
+
+    FILES = "files"
+    """Files of their posts that nobody has sorted."""
+    QUESTIONS = "questions"
+    """Facts that disagree with the post or are missing, or a likely duplicate."""
 
 
 @dataclass(frozen=True, slots=True)
 class ReviewItem:
     build: Build
-    no_evidence: bool
-    mirror_failed: bool
+    position: int
+    """Its one-based place in the queue."""
+    questions: tuple[CleanupQuestion, ...] = ()
     matches: tuple[int, ...] = ()
+    """Published builds with the same schematic."""
+
+    @property
+    def asked(self) -> bool:
+        """Whether the build's own facts are in question. These come first, as on the web."""
+        notes = self.build.extra_info.get("inference_review_notes")
+        return bool(self.questions or notes or self.build.pictured_size.volume_conflict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +139,7 @@ class BuildModeration:
 
     async def inbox(self, category: Queue, offset: int = 0) -> Inbox:
         async with self._factory() as uow:
-            node = BUILD_SUBMISSION_VIEW_PENDING if category == Queue.PENDING else BUILD_SUBMISSION_EDIT
-            await self._permissions.require(self._actor, node, uow=uow)
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             return await uow.moderation.inbox(category, offset)
 
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]:

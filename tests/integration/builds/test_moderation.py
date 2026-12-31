@@ -88,12 +88,14 @@ async def test_moderators_review_and_merge_without_losing_ownership_or_history(
         return BuildModeration(factory, PermissionService(uow_factory=factory), actor=actor)
 
     service = moderation(staff=True)
-    inbox = await service.inbox(Queue.PENDING)
-    assert [row.build.id for row in inbox.items if row.no_evidence] == [pending_id]
-    assert (await service.inbox(Queue.CONFLICT)).total == 2
-    assert (await service.inbox(Queue.INCOMPLETE)).total == 4
-    assert (await service.inbox(Queue.MEDIA)).total == 1
-    assert (await service.inbox(Queue.DUPLICATE)).total == 1
+    assert [row.build.id for row in (await service.inbox(Queue.FILES)).items] == [duplicate_id]
+    questions = (await service.inbox(Queue.QUESTIONS)).items
+    assert [(row.build.id, row.asked, row.matches) for row in questions] == [
+        (keep_id, True, ()),
+        (duplicate_id, True, (keep_id,)),
+        (unknown_id, False, ()),
+        (unlimited_id, False, ()),
+    ]
     assert (await service.door_needs(FIRST_PAGE, 20)).items == (
         DoorMissingFacts(unknown_id, (MissingDoorFact.OPENING, MissingDoorFact.VOLUME)),
         DoorMissingFacts(unlimited_id, (MissingDoorFact.VOLUME, MissingDoorFact.LIMITS)),

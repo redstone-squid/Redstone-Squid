@@ -1,26 +1,24 @@
 """Moderators work through members' reports, one build or record and kind at a time, oldest first."""
 
 from collections.abc import Callable
-from typing import Any, Self, cast, override
+from typing import Any, cast, override
 
 from discord.utils import escape_markdown
 
 import squid_ui as ui
 import squid_ui_widgets as widgets
-from squid.bot.accounts.identity import ensure_account
-from squid.bot.actors import invocation_context
 from squid.bot.app import RedstoneSquid
 from squid.bot.catalogue.browse import BuildBrowseScreen
 from squid.bot.catalogue.build_label import build_reference
-from squid.bot.frame import ScreenFrame
-from squid.bot.routes import AppContent, AppNode, AppRequest, AppRoutes
+from squid.bot.chrome import CHROME
+from squid.bot.routes import AppContent, AppNode, AppRequest
 from squid.bot.submission.ui.category_change import BuildCategoryEditor
 from squid.bot.ui import tr, truncate_display_text
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.actors import ActingContext
 from squid.core.builds.models import Build
-from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_LIST, REPORT_RESOLVE
+from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_RECLASSIFY, REPORT_RESOLVE
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
@@ -28,10 +26,7 @@ from squid.core.reports.models import CatalogueReport, ReportGroup
 from squid.core.vocabulary import BUILD_KINDS
 from squid_i18n import Text, md_tr, timestamp_text, tree
 from squid_ui.content.text import mention
-from squid_ui.ext.discord import ResponseSpec, Screen
-
-router = AppRoutes()
-
+from squid_ui.ext.discord.target_types import ComponentsV2Target
 
 # Keep the case overview short. Longer notes and larger groups have a separate reader.
 _SHOWN_REPORTS = 4
@@ -64,10 +59,10 @@ class _CaseSource:
         )
 
 
-class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
+class ReportInbox(ui.Component[ComponentsV2Target, AppRequest]):
     """Decide one group of open reports, then move on to the next.
 
-    Reading a case's full reports is a step with its own Back.
+    Reading a case's full reports is a step on the screen's `widgets.navigation.current`.
     """
 
     client: RedstoneSquid
@@ -75,13 +70,12 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
     grants: Grants
     site_url: str | None = None
 
-    policy = ResponseSpec(audience="personal", timeout=900)
     reading_reports: bool = ui.state(False)
 
     @override
     def setup(self) -> None:
-        """The public catalogue, to link reported records to their pages."""
-        self.navigation = widgets.Navigation()
+        self._navigation: widgets.Navigation | None = None
+        self._scope: widgets.navigation.Scope = ()
         self.cases = widgets.BrowseSession[ReportCase](
             _CaseSource(self._reports),
             identity=lambda case: f"{case.group.kind}-{case.group.build_id or case.group.record_id}",
@@ -97,28 +91,15 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         items = self.cases.items
         return items[0] if items else None
 
-    @router.route("/reports")
-    @classmethod
-    async def open(cls, request: AppRequest) -> Self:
-        await ensure_account(request)
-        context = invocation_context().with_actor(await request.client.actors.resolve(request, refresh=True))
-        await request.client.open(context).permissions.require(context.effective, REPORT_LIST)
-        return cls(
-            request.client,
-            context,
-            await Grants.load(request, REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY),
-            request.client.notification_site_url,
-        )
-
     @override
-    def render(self) -> ScreenFrame[AppRequest]:
-        ui.provide(widgets.navigation.current, self.navigation)
-        heading = tr(t"report-inbox-heading = Reports")
+    def render(self) -> AppContent:
+        self._navigation = ui.use(widgets.navigation.current)
+        self._scope = ui.use(widgets.navigation.scope, default=())
         controls = self.cases.controls(key="cases")
         if controls.loaded is None:
-            return ScreenFrame(title=heading, body=controls.feedback() or None)
+            return tuple(controls.feedback()) or (ui.status(CHROME.loading),)
         if (case := self.case) is None:
-            return ScreenFrame(title=heading, body=ui.paragraph(tr(t"report-inbox-empty = No reports are waiting.")))
+            return (ui.paragraph(tr(t"report-inbox-empty = No reports are waiting.")),)
         group, build, record = case.group, case.build, case.record
         if build is not None:
             summary = _build_summary(group, build)
@@ -130,7 +111,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
                 *(line for report in group.reports for line in self._full_report(report)),
                 key=f"reports-{group.kind}-{group.build_id or group.record_id}",
             )
-            return ScreenFrame(title=heading, body=(*summary, reports))
+            return (*summary, reports)
         shown = group.reports[:_SHOWN_REPORTS]
         hidden = len(group.reports) - _SHOWN_REPORTS
         content = ui.stack(
@@ -146,7 +127,7 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
             and ui.action_row(ui.action(tr(t"report-inbox-read-reports = Read full reports"), self._read_reports)),
             self._decisions(group, build) if build is not None else self._record_decisions(record),
         )
-        return ScreenFrame(title=heading, body=(controls.paginated(content), *controls.feedback()))
+        return (controls.paginated(content), *controls.feedback())
 
     def _decisions(self, group: ReportGroup, build: Build) -> AppNode:
         assert build.id is not None
@@ -204,8 +185,9 @@ class ReportInboxScreen(Screen[None, Any, RedstoneSquid]):
         )
 
     async def _read_reports(self, _event: ui.PressEvent) -> None:
+        assert self._navigation is not None
         self.reading_reports = True
-        self.navigation.enter(self, scope=(), is_open=lambda: self.reading_reports, close=self._close_reports)
+        self._navigation.enter(self, scope=self._scope, is_open=lambda: self.reading_reports, close=self._close_reports)
 
     def _close_reports(self) -> None:
         self.reading_reports = False

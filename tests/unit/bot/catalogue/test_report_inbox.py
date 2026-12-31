@@ -1,12 +1,17 @@
 """Moderators decide members' reports one build or record and kind at a time."""
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, override
 from unittest.mock import AsyncMock, create_autospec
 
 from whenever import Instant
 
-from squid.bot.catalogue.report_inbox import ReportInboxScreen
+import squid_ui as ui
+import squid_ui_widgets as widgets
+from squid.bot.app import RedstoneSquid
+from squid.bot.catalogue.report_inbox import ReportInbox
+from squid.bot.frame import ScreenFrame
+from squid.bot.routes import AppRequest
 from squid.bot.utils.permissions import Grants
 from squid.core.accounts.domain import IdentityProvider
 from squid.core.accounts.models import Account, AccountIdentity
@@ -20,10 +25,27 @@ from squid.core.permissions.domain.models import PermissionNode
 from squid.core.reports.application import CatalogueReports, ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport, ReportGroup
+from squid_ui.ext.discord import Screen
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import FakeClient
 from tests.support.services import bot_application
+
+
+class InboxScreen(Screen[None, Any, RedstoneSquid]):
+    """The screen around the inbox, which places its Back."""
+
+    inbox: ReportInbox
+
+    @override
+    def setup(self) -> None:
+        self.navigation = widgets.Navigation()
+
+    @override
+    def render(self) -> ScreenFrame[AppRequest]:
+        ui.provide(widgets.navigation.current, self.navigation)
+        return ScreenFrame(body=self.inbox)
+
 
 CONTEXT = ActingContext.direct(UserActor(account_id=1))
 
@@ -47,7 +69,7 @@ def _screen(
     *groups: ReportGroup,
     held: tuple[PermissionNode, ...] = (REPORT_RESOLVE, BUILD_SUBMISSION_RECLASSIFY),
     record: object = None,
-) -> tuple[ReportInboxScreen, Any]:
+) -> tuple[InboxScreen, Any]:
     build = Door(id=12, submission_status=BuildStatus.APPROVED, door_width=2, door_height=2)
     discord = AccountIdentity(provider=IdentityProvider.DISCORD, subject="555", display_name="squidder", id=1)
     reporters = {3: Account(id=3, identities=(discord,))}
@@ -63,20 +85,20 @@ def _screen(
     )
     grants = Grants(frozenset(held), AsyncMock(return_value=True))
     client = FakeClient.serving(bot_application(catalogue_reports=reports))
-    return ReportInboxScreen(client, CONTEXT, grants, "https://squid.example"), reports
+    return InboxScreen(ReportInbox(client, CONTEXT, grants, "https://squid.example")), reports
 
 
 async def test_a_moderator_takes_down_a_build_reported_as_not_real() -> None:
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID, note="Just a meme")))
-    async with stage(screen) as ui:
-        ui.assert_within_limits()
-        assert ui.has_text("Not a real build, reported once")
-        assert ui.has_text("Just a meme — <@555>")
-        assert not ui.is_visible("Mark fixed")
+    async with stage(screen) as staged:
+        staged.assert_within_limits()
+        assert staged.has_text("Not a real build, reported once")
+        assert staged.has_text("Just a meme — <@555>")
+        assert not staged.is_visible("Mark fixed")
         reports.inbox_case.side_effect = lambda offset: (None, False)
-        form = await ui.press("Take down", expect="form")
+        form = await staged.press("Take down", expect="form")
         await form.submit({"reason": "Memes go in #off-topic"})
-        assert ui.has_text("No reports are waiting")
+        assert staged.has_text("No reports are waiting")
     reports.take_down.assert_awaited_once_with(12, message="Memes go in #off-topic")
 
 
@@ -84,14 +106,14 @@ async def test_a_wrong_category_offers_the_category_editor_and_pages_on() -> Non
     wrong = _group(ReportKind.WRONG_CATEGORY, _report(ReportKind.WRONG_CATEGORY, category=BuildKind.EXTENDER))
     data = _group(ReportKind.INCORRECT_DATA, _report(ReportKind.INCORRECT_DATA, note="It is 3x3"))
     screen, reports = _screen(wrong, data)
-    async with stage(screen) as ui:
-        ui.assert_within_limits()
-        assert ui.has_text("**Piston extender** — <@555>")
-        assert ui.is_visible(selector='Button[custom_id="ui:/builds/12/category"]')
-        assert all(ui.is_visible(name) for name in ("Mark fixed", "Dismiss"))
-        await ui.press("Next")
-        assert ui.has_text("Incorrect data, reported once")
-        await ui.press("Mark fixed")
+    async with stage(screen) as staged:
+        staged.assert_within_limits()
+        assert staged.has_text("**Piston extender** — <@555>")
+        assert staged.is_visible(selector='Button[custom_id="ui:/builds/12/category"]')
+        assert all(staged.is_visible(name) for name in ("Mark fixed", "Dismiss"))
+        await staged.press("Next")
+        assert staged.has_text("Incorrect data, reported once")
+        await staged.press("Mark fixed")
     reports.resolve_build.assert_awaited_once_with(12, ReportKind.INCORRECT_DATA, ReportStatus.ACTIONED)
 
 
@@ -100,31 +122,31 @@ async def test_read_full_reports_and_return_to_the_same_case() -> None:
     long_note = "x" * 1980 + " final detail"
     data = _group(kind, *(_report(kind, note=long_note) for _ in range(8)), _report(kind, note="Ninth report"))
     screen, reports = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), data)
-    async with stage(screen) as ui:
-        assert not ui.is_visible("Read full reports")
-        await ui.press("Next")
-        assert not ui.has_text("Ninth report")
-        await ui.press("Read full reports")
-        assert ui.has_text(long_note)
-        assert not any(ui.is_visible(name) for name in ("Mark fixed", "Dismiss", "Take down"))
+    async with stage(screen) as staged:
+        assert not staged.is_visible("Read full reports")
+        await staged.press("Next")
+        assert not staged.has_text("Ninth report")
+        await staged.press("Read full reports")
+        assert staged.has_text(long_note)
+        assert not any(staged.is_visible(name) for name in ("Mark fixed", "Dismiss", "Take down"))
         for _ in range(8):
-            if ui.has_text("Ninth report"):
+            if staged.has_text("Ninth report"):
                 break
-            await ui.press(selector='Button[label="Next"]')
-        assert ui.has_text("Ninth report")
-        await ui.press("Back")
-        assert ui.is_visible("Mark fixed")
-        assert ui.has_text("Incorrect data, reported 9 times")
-        await ui.press("Previous")
-        assert ui.is_visible("Take down")
+            await staged.press(selector='Button[label="Next"]')
+        assert staged.has_text("Ninth report")
+        await staged.press("Back")
+        assert staged.is_visible("Mark fixed")
+        assert staged.has_text("Incorrect data, reported 9 times")
+        await staged.press("Previous")
+        assert staged.is_visible("Take down")
     assert reports.inbox_case.await_count == 3
 
 
 async def test_without_resolve_permission_reports_are_read_only() -> None:
     screen, _ = _screen(_group(ReportKind.INVALID, _report(ReportKind.INVALID)), held=())
-    async with stage(screen) as ui:
-        assert ui.has_text("No details — <@555>")
-        assert not any(ui.is_visible(name) for name in ("Take down", "Dismiss", "Mark fixed"))
+    async with stage(screen) as staged:
+        assert staged.has_text("No details — <@555>")
+        assert not any(staged.is_visible(name) for name in ("Take down", "Dismiss", "Mark fixed"))
 
 
 async def test_a_record_report_lists_every_holder_and_links_the_record() -> None:
@@ -139,12 +161,12 @@ async def test_a_record_report_lists_every_holder_and_links_the_record() -> None
     screen, reports = _screen(
         _group(ReportKind.BETTER_BUILD, _report(ReportKind.BETTER_BUILD, note=note)), record=record
     )
-    async with stage(screen) as ui:
-        ui.assert_within_limits()
-        assert ui.has_text("Another build should hold this, reported once")
-        assert ui.has_text("Held by Fast 2x2 Door\nHeld by Slim 2x2 Door")
-        assert ui.has_text(f"{note} — <@555>")
-        assert ui.is_visible(selector='Button[url="https://squid.example/records/java/40"]')
-        assert not ui.is_visible("Take down")
-        await ui.press("Mark fixed")
+    async with stage(screen) as staged:
+        staged.assert_within_limits()
+        assert staged.has_text("Another build should hold this, reported once")
+        assert staged.has_text("Held by Fast 2x2 Door\nHeld by Slim 2x2 Door")
+        assert staged.has_text(f"{note} — <@555>")
+        assert staged.is_visible(selector='Button[url="https://squid.example/records/java/40"]')
+        assert not staged.is_visible("Take down")
+        await staged.press("Mark fixed")
     reports.resolve_record.assert_awaited_once_with(40, ReportStatus.ACTIONED)

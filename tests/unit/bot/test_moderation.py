@@ -1,47 +1,11 @@
-from typing import Any
-from unittest.mock import AsyncMock
-
-from whenever import Instant
-
 import squid_ui.ext.discord as sd
-from squid.bot.moderation import MergePreview, ReviewInbox
-from squid.bot.utils.permissions import Grants
-from squid.core.builds.application.moderation import BuildModeration, DuplicatePair, Inbox, Queue, ReviewItem
-from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.credits import name_credits
-from squid.core.builds.domain.door_form import ExpandableDoor
-from squid.core.builds.models import Door
-from squid.core.permissions.domain.catalogue import (
-    BUILD_SUBMISSION_EDIT,
-    BUILD_SUBMISSION_REJECT,
-    BUILD_SUBMISSION_VIEW_PENDING,
-    REPORT_LIST,
-)
-
-
-def _door(key: int) -> Door:
-    return Door(
-        id=key,
-        submission_status=BuildStatus.APPROVED,
-        submitter_account_id=1,
-        orientation="Door",
-        door_width=2,
-        door_height=2,
-        display_name=f"Swift {key}",
-        width=4,
-        height=4,
-        depth=4,
-        reported_volume=42,
-        credits=name_credits(["Alex", "Sam"]),
-        submission_time=Instant.parse_iso("2026-01-02T10:00:00Z"),
-        extra_info={
-            "attachment_failures": [{"stage": "download", "attachment_id": "1", "filename": "x", "detail": "missing"}]
-        },
-    )
+from squid.bot.moderation import MergePreview
+from squid.core.builds.application.moderation import DuplicatePair
+from tests.support.review_inbox import review_inbox, sample_door
 
 
 async def test_moderator_can_reverse_the_merge_direction_or_cancel_without_writing() -> None:
-    screen = MergePreview(DuplicatePair(_door(5), _door(9)))
+    screen = MergePreview(DuplicatePair(sample_door(5), sample_door(9)))
     async with sd.testing.stage(screen, user_id=42) as ui:
         assert ui.has_text("Keep #5")
         await ui.press("Swap builds")
@@ -50,24 +14,32 @@ async def test_moderator_can_reverse_the_merge_direction_or_cancel_without_writi
         assert ui.has_text("Merge cancelled.")
 
 
-async def test_review_inbox_fits_all_actions_and_flags_missing_evidence() -> None:
-    async def allow(_node: Any) -> bool:
-        return True
-
-    grants = Grants(
-        frozenset({BUILD_SUBMISSION_EDIT, BUILD_SUBMISSION_REJECT, BUILD_SUBMISSION_VIEW_PENDING, REPORT_LIST}), allow
-    )
-    doors = [_door(i) for i in range(1, 8)]
-    doors[-1].scaling = ExpandableDoor()
-    items = tuple(ReviewItem(door, no_evidence=True, mirror_failed=True, matches=(10, 12)) for door in doors)
-    moderation = AsyncMock(spec=BuildModeration)
-    moderation.inbox.side_effect = lambda queue, offset: Inbox(queue, items[offset : offset + 4], 7, offset)
-    inbox = ReviewInbox(moderation, Inbox(Queue.DUPLICATE, items[:4], 7, 0), grants)
-    async with sd.testing.stage(inbox, user_id=42) as ui:
-        assert ui.has_text("No source, link or schematic")
-        assert ui.has_text("42 blocks reported, 64 from dimensions")
+async def test_staff_work_through_the_four_tabs() -> None:
+    async with sd.testing.stage(review_inbox(), user_id=42) as ui:
+        # It opens on the first tab with people waiting.
+        assert ui.is_visible("Submissions (4)")
+        assert ui.has_text("New build · Vote open")
+        await ui.press("Reports (1)")
+        assert ui.has_text("Just a meme")
+        await ui.press("Cleanup")
         assert ui.has_text("Swift 4")
+        await ui.press("Questions")
+        assert ui.has_text("whether the floor counts")
+        assert ui.has_text("42 blocks reported, 64 from dimensions")
+        assert ui.is_visible("Compare #12")
         await ui.press("Next")
-        assert ui.has_text("Swift 7")
-        assert ui.has_text("No usable opening formula · Unknown volume")
-        moderation.inbox.assert_awaited_once_with(Queue.DUPLICATE, 4)
+        assert ui.has_text("Unknown volume")
+        await ui.press("One-off tags")
+        await ui.select(["Full-seamles"])
+        assert ui.has_text("3x3 door, **full-seamles**, fast")
+        await ui.press("Change to Full Seamless")
+        assert ui.has_text("No tag names are waiting.")
+        await ui.press("Tags")
+        await ui.select(["Seemless"])
+        await ui.press("Remove from builds")
+        assert ui.has_text("Remove **Seemless** from 4 builds?")
+        await ui.press("Remove")
+        await ui.select(["Compact"])
+        await ui.press("Approve as a new tag")
+        await ui.press("Approve as a new tag")
+        assert ui.has_text("No tag names are waiting.")
