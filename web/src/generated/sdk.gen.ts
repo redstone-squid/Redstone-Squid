@@ -1086,23 +1086,47 @@ export const buildMediaContentGet = <ThrowOnError extends boolean = false>(optio
 /**
  * GetMirroredImage
  *
- * Serve the saved image while its build and source link are public.
+ * Serve the saved image of a link the viewer can see.
  */
-export const buildMirroredImageGet = <ThrowOnError extends boolean = false>(options: Options<BuildMirroredImageGetData, ThrowOnError>): RequestResult<BuildMirroredImageGetResponses, BuildMirroredImageGetErrors, ThrowOnError> => (options.client ?? client).get<BuildMirroredImageGetResponses, BuildMirroredImageGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/images/{mirror_id}', ...options });
+export const buildMirroredImageGet = <ThrowOnError extends boolean = false>(options: Options<BuildMirroredImageGetData, ThrowOnError>): RequestResult<BuildMirroredImageGetResponses, BuildMirroredImageGetErrors, ThrowOnError> => (options.client ?? client).get<BuildMirroredImageGetResponses, BuildMirroredImageGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/builds/{build_id}/images/{mirror_id}',
+    ...options
+});
 
 /**
  * GetThumbnail
  *
- * Serve a WebP preview of a public build link.
+ * Serve a WebP preview of a build link the viewer can see.
  */
-export const buildThumbnailGet = <ThrowOnError extends boolean = false>(options: Options<BuildThumbnailGetData, ThrowOnError>): RequestResult<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError> => (options.client ?? client).get<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/images/{mirror_id}/thumbnail', ...options });
+export const buildThumbnailGet = <ThrowOnError extends boolean = false>(options: Options<BuildThumbnailGetData, ThrowOnError>): RequestResult<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError> => (options.client ?? client).get<BuildThumbnailGetResponses, BuildThumbnailGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/builds/{build_id}/images/{mirror_id}/thumbnail',
+    ...options
+});
 
 /**
  * GetRetainedThumbnail
  *
- * Serve a WebP preview of a retained image on an approved build.
+ * Serve a WebP preview of an upload on a build the viewer can see.
  */
-export const buildRetainedThumbnailGet = <ThrowOnError extends boolean = false>(options: Options<BuildRetainedThumbnailGetData, ThrowOnError>): RequestResult<BuildRetainedThumbnailGetResponses, BuildRetainedThumbnailGetErrors, ThrowOnError> => (options.client ?? client).get<BuildRetainedThumbnailGetResponses, BuildRetainedThumbnailGetErrors, ThrowOnError>({ url: '/v1/builds/{build_id}/media/{upload_id}/thumbnail', ...options });
+export const buildRetainedThumbnailGet = <ThrowOnError extends boolean = false>(options: Options<BuildRetainedThumbnailGetData, ThrowOnError>): RequestResult<BuildRetainedThumbnailGetResponses, BuildRetainedThumbnailGetErrors, ThrowOnError> => (options.client ?? client).get<BuildRetainedThumbnailGetResponses, BuildRetainedThumbnailGetErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: '__Host-squid_session',
+            type: 'apiKey'
+        }],
+    url: '/v1/builds/{build_id}/media/{upload_id}/thumbnail',
+    ...options
+});
 
 /**
  * ListBuildOpenings

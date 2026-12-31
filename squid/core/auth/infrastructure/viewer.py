@@ -238,6 +238,23 @@ class PostgresViewerRepository:
             as_voter=as_voter,
         )
 
+    async def is_voted_on(self, build_id: int) -> bool:
+        """Whether a new build's review vote is open."""
+        return bool(
+            await self._active_session().scalar(
+                select(
+                    select(BuildVoteSession.vote_session_id)
+                    .join(VoteSession, VoteSession.id == BuildVoteSession.vote_session_id)
+                    .where(
+                        BuildVoteSession.build_id == build_id,
+                        BuildVoteSession.proposal_revision.is_(None),
+                        VoteSession.status == VoteStatus.OPEN,
+                    )
+                    .exists()
+                )
+            )
+        )
+
     async def session(self, account_id: int, *, staff: bool) -> tuple[SessionUser, SessionCounts]:
         unread = (
             select(func.count())

@@ -345,7 +345,7 @@ class PostgresImageMirrorRepository:
         )
 
     async def claim_thumbnail(self) -> tuple[MirrorClaim, bytes | None] | None:
-        """Claim an approved image, render, or video cover, including links mirrored before thumbnails existed.
+        """Claim a pending or approved image, render, or video cover, including links mirrored before thumbnails existed.
 
         A link without a mirrored copy waits while its host is paused.
         """
@@ -358,7 +358,7 @@ class PostgresImageMirrorRepository:
             FROM build_links l
             JOIN builds b ON b.id = l.build_id
             LEFT JOIN build_image_mirrors m ON m.build_id = l.build_id AND m.url = l.url
-            WHERE b.submission_status = 1
+            WHERE b.submission_status IN (0, 1)
                 AND (m.cover_url IS NOT NULL OR (l.media_type IN ('image', 'render')
                     AND (l.url LIKE 'https://%' OR m.content IS NOT NULL)))
                 AND (m.medium_content IS NULL OR m.preview_version < :version)

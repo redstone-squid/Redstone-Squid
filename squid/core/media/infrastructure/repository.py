@@ -94,29 +94,33 @@ class PostgresMediaJobRepository(MediaJobRepository):
         self._active_session = active_session
         self._publications = PostgresArtifactPublicationRepository(active_session)
 
-    async def mirror_content(self, build_id: int, mirror_id: UUID) -> tuple[str, bytes] | None:
+    async def mirror_content(
+        self, build_id: int, mirror_id: UUID, *, approved_only: bool = True
+    ) -> tuple[str, bytes] | None:
         row = (
             await self._active_session().execute(
                 text("""
             SELECT m.content_type,m.content FROM build_image_mirrors m JOIN builds b ON b.id=m.build_id
             JOIN build_links l USING (build_id,url)
-            WHERE m.build_id=:build AND m.id=:id AND b.submission_status=1 AND l.media_type='image' AND m.content IS NOT NULL
+            WHERE m.build_id=:build AND m.id=:id AND (b.submission_status=1 OR NOT :approved_only) AND l.media_type='image' AND m.content IS NOT NULL
         """),
-                {"build": build_id, "id": mirror_id},
+                {"build": build_id, "id": mirror_id, "approved_only": approved_only},
             )
         ).first()
         return (row.content_type, row.content) if row else None
 
-    async def thumbnail_content(self, build_id: int, mirror_id: UUID, *, medium: bool) -> bytes | None:
+    async def thumbnail_content(
+        self, build_id: int, mirror_id: UUID, *, medium: bool, approved_only: bool = True
+    ) -> bytes | None:
         return await self._active_session().scalar(
             text("""
             SELECT CASE WHEN :medium THEN m.medium_content ELSE m.thumbnail_content END FROM build_image_mirrors m
             JOIN builds b ON b.id = m.build_id
             JOIN build_links l ON l.build_id = m.build_id AND l.url = m.url
             WHERE m.build_id = :build AND m.id = :id
-                AND b.submission_status = 1 AND l.media_type IN ('image', 'render', 'video')
+                AND (b.submission_status = 1 OR NOT :approved_only) AND l.media_type IN ('image', 'render', 'video')
         """),
-            {"build": build_id, "id": mirror_id, "medium": medium},
+            {"build": build_id, "id": mirror_id, "medium": medium, "approved_only": approved_only},
         )
 
     async def published_outputs(
@@ -138,15 +142,17 @@ class PostgresMediaJobRepository(MediaJobRepository):
             stmt = stmt.where(MediaArtifactRecord.upload_id == upload_id)
         return list(await self._active_session().scalars(stmt))
 
-    async def retained_preview_content(self, build_id: int, upload_id: UUID, *, medium: bool) -> bytes | None:
+    async def retained_preview_content(
+        self, build_id: int, upload_id: UUID, *, medium: bool, approved_only: bool = True
+    ) -> bytes | None:
         return await self._active_session().scalar(
             text("""
                 SELECT CASE WHEN :medium THEN p.medium_content ELSE p.square_content END
                 FROM build_retained_media m JOIN retained_media_previews p ON p.artifact_id = m.artifact_id
                 WHERE m.build_id = :build_id AND m.upload_id = :upload_id
-                    AND m.submission_status = 1 AND m.preview_ready
+                    AND (m.submission_status = 1 OR NOT :approved_only) AND m.preview_ready
             """),
-            {"build_id": build_id, "upload_id": upload_id, "medium": medium},
+            {"build_id": build_id, "upload_id": upload_id, "medium": medium, "approved_only": approved_only},
         )
 
     async def claim_retained_previews(self) -> list[RetainedPreviewClaim]:
@@ -155,7 +161,7 @@ class PostgresMediaJobRepository(MediaJobRepository):
                 text("""
                     -- A correlated retention probe scans the builds once per pending artifact.
                     WITH retained AS MATERIALIZED (
-                        SELECT artifact_id FROM build_retained_media WHERE submission_status = 1
+                        SELECT artifact_id FROM build_retained_media WHERE submission_status IN (0, 1)
                     ), pending AS (
                         SELECT a.id FROM media_artifacts a
                         LEFT JOIN retained_media_previews p ON p.artifact_id = a.id

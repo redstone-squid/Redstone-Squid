@@ -81,6 +81,7 @@ class ViewerRepository(Protocol):
     async def submission(
         self, identifier: UUID, owner: int | None, review_session_id: int | None = None
     ) -> SubmissionDetail | None: ...
+    async def is_voted_on(self, build_id: int) -> bool: ...
     async def session(self, account_id: int, *, staff: bool) -> tuple[SessionUser, SessionCounts]: ...
     async def build_state(self, account_id: int, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]: ...
     async def subscription(self, account_id: int, target: SubscriptionTarget) -> int | None: ...
@@ -169,6 +170,12 @@ class ViewerQueries:
                 can_approve=can_decide and BUILD_SUBMISSION_APPROVE.name in allowed.allowed_nodes,
                 can_reject=can_decide and BUILD_SUBMISSION_REJECT.name in allowed.allowed_nodes,
             )
+
+    async def may_vote_on(self, build_id: int) -> bool:
+        """Whether the caller may see an unapproved build because its review vote is open to them."""
+        async with self._uow_factory() as uow:
+            await self._reader(uow)
+            return await uow.viewer.is_voted_on(build_id)
 
     async def session(self) -> tuple[SessionUser, SessionCounts, tuple[str, ...]]:
         async with self._uow_factory() as uow:

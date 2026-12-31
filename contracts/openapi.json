@@ -13236,7 +13236,7 @@
           "builds"
         ],
         "summary": "GetMirroredImage",
-        "description": "Serve the saved image while its build and source link are public.",
+        "description": "Serve the saved image of a link the viewer can see.",
         "operationId": "build_mirrored_image_get",
         "parameters": [
           {
@@ -13350,7 +13350,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"
@@ -13363,7 +13366,7 @@
           "builds"
         ],
         "summary": "GetThumbnail",
-        "description": "Serve a WebP preview of a public build link.",
+        "description": "Serve a WebP preview of a build link the viewer can see.",
         "operationId": "build_thumbnail_get",
         "parameters": [
           {
@@ -13493,7 +13496,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"
@@ -13506,7 +13512,7 @@
           "builds"
         ],
         "summary": "GetRetainedThumbnail",
-        "description": "Serve a WebP preview of a retained image on an approved build.",
+        "description": "Serve a WebP preview of an upload on a build the viewer can see.",
         "operationId": "build_retained_thumbnail_get",
         "parameters": [
           {
@@ -13636,7 +13642,10 @@
         },
         "deprecated": false,
         "security": [
-          {}
+          {},
+          {
+            "WebSession": []
+          }
         ],
         "x-squid-cli": {
           "classification": "transport-only"

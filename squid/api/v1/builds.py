@@ -1,6 +1,8 @@
 """Build read and write routes."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -75,7 +77,7 @@ from squid.core.builds.application import (
 from squid.core.builds.application.category_edits import BUILD_CATEGORY_EDIT, BuildCategoryChange
 from squid.core.builds.application.edit_answers import BuildAnswers
 from squid.core.builds.application.edits import BUILD_EDIT
-from squid.core.builds.application.queries import BuildTagChoices, CreatorChoice
+from squid.core.builds.application.queries import BuildQueryService, BuildTagChoices, CreatorChoice
 from squid.core.builds.domain import (
     AttachmentKind,
     BuildListFilters,
@@ -108,6 +110,7 @@ from squid.core.permissions.domain.catalogue import (
 )
 from squid.core.records.application.preview import RecordPreview
 from squid.core.versions.domain import Edition
+from squid.runtime import ApiApplication
 
 UserWriter = CurrentCaller
 
@@ -533,23 +536,55 @@ async def get_build_form(
     return Response(content, headers={"ETag": build_etag(build)})
 
 
+async def _reviewable[T](
+    build_id: int,
+    read: Callable[..., Awaitable[T | None]],
+    application: ApiApplication,
+    build_queries: BuildQueryService,
+    caller: Caller,
+) -> tuple[T, bool]:
+    """Read a build's media, and whether anyone may see it.
+
+    `read` takes `unreviewed`, which is True only for a viewer who can see the build
+    before it is approved: its submitter, reviewers, and signed-in users while its vote is open.
+    """
+    if content := await read(unreviewed=False):
+        return content, True
+    if await build_queries.get_access(build_id) is not None or (
+        caller.account_id is not None and await application.viewer_queries.may_vote_on(build_id)
+    ):
+        content = await read(unreviewed=True)
+    if not content:
+        raise BuildNotFoundError(build_id)
+    return content, False
+
+
 @get(
     "/{build_id:int}/images/{mirror_id:uuid}",
     responses=responses(404),
     operation_id="build_mirrored_image_get",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
     media_type="application/octet-stream",
 )
 async def get_mirrored_image(
-    build_id: FromPath[int], mirror_id: FromPath[UUID], application: Application
+    build_id: FromPath[int],
+    mirror_id: FromPath[UUID],
+    application: Application,
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
 ) -> Response[bytes]:
-    """Serve the saved image while its build and source link are public."""
+    """Serve the saved image of a link the viewer can see."""
     media = application.published_build_media
-    result = await media.mirror_content(build_id, mirror_id) if media else None
-    if result is None:
+    if media is None:
         raise BuildNotFoundError(build_id)
-    mime, content = result
+    (mime, content), _ = await _reviewable(
+        build_id,
+        partial(media.mirror_content, build_id, mirror_id),
+        application,
+        build_queries,
+        caller,
+    )
     return Response(
         content, media_type=mime, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
     )
@@ -559,7 +594,7 @@ async def get_mirrored_image(
     "/{build_id:int}/images/{mirror_id:uuid}/thumbnail",
     responses=responses(404),
     operation_id="build_thumbnail_get",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
     media_type="image/webp",
 )
@@ -567,19 +602,30 @@ async def get_thumbnail(
     build_id: FromPath[int],
     mirror_id: FromPath[UUID],
     application: Application,
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
     size: FromQuery[Literal["square", "medium"]] = "square",
 ) -> Response[bytes]:
-    """Serve a WebP preview of a public build link."""
+    """Serve a WebP preview of a build link the viewer can see."""
     media = application.published_build_media
-    content = await media.thumbnail_content(build_id, mirror_id, medium=size == "medium") if media else None
-    return _thumbnail_response(build_id, content)
+    if media is None:
+        raise BuildNotFoundError(build_id)
+    return _thumbnail_response(
+        *await _reviewable(
+            build_id,
+            partial(media.thumbnail_content, build_id, mirror_id, medium=size == "medium"),
+            application,
+            build_queries,
+            caller,
+        )
+    )
 
 
 @get(
     "/{build_id:int}/media/{upload_id:uuid}/thumbnail",
     responses=responses(404),
     operation_id="build_retained_thumbnail_get",
-    security=[ANONYMOUS],
+    security=[ANONYMOUS, WEB],
     opt=contract(cli=transport_only()),
     media_type="image/webp",
 )
@@ -587,21 +633,33 @@ async def get_retained_thumbnail(
     build_id: FromPath[int],
     upload_id: FromPath[UUID],
     application: Application,
+    build_queries: BuildQueries,
+    caller: CurrentCaller,
     size: FromQuery[Literal["square", "medium"]] = "square",
 ) -> Response[bytes]:
-    """Serve a WebP preview of a retained image on an approved build."""
+    """Serve a WebP preview of an upload on a build the viewer can see."""
     media = application.published_build_media
-    content = await media.retained_preview_content(build_id, upload_id, medium=size == "medium") if media else None
-    return _thumbnail_response(build_id, content)
-
-
-def _thumbnail_response(build_id: int, content: bytes | None) -> Response[bytes]:
-    if content is None:
+    if media is None:
         raise BuildNotFoundError(build_id)
+    return _thumbnail_response(
+        *await _reviewable(
+            build_id,
+            partial(media.retained_preview_content, build_id, upload_id, medium=size == "medium"),
+            application,
+            build_queries,
+            caller,
+        )
+    )
+
+
+def _thumbnail_response(content: bytes, public: bool) -> Response[bytes]:
     return Response(
         content,
         media_type="image/webp",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=300"},
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": f"{'public' if public else 'private'}, max-age=300",
+        },
     )
 
 
@@ -622,12 +680,15 @@ async def get_build_media(
 ) -> File:
     """Serve a retained media output while its build is approved, or to whoever can review it before then."""
     media = application.published_build_media
-    outputs = await media.outputs(build_id, upload_id=upload_id) if media else []
-    if media is not None and not outputs and await build_queries.get_access(build_id) is not None:
-        outputs = await media.outputs(build_id, upload_id=upload_id, unreviewed=True)
-    if media is None or not outputs:
+    if media is None:
         raise BuildNotFoundError(build_id)
-    artifact = outputs[0]
+    (artifact, *_), _ = await _reviewable(
+        build_id,
+        partial(media.outputs, build_id, upload_id=upload_id),
+        application,
+        build_queries,
+        caller,
+    )
 
     async def fetch(path: Path) -> str:
         downloaded = await media.artifacts.get_path(artifact.object_key, path, max_bytes=artifact.byte_size)
