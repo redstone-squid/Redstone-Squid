@@ -3,6 +3,7 @@
   import ThumbsUp from "@lucide/svelte/icons/thumbs-up";
   import type { SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import { MEASUREMENTS_FORM } from "./corrections";
   import { reviewParts, type SubmissionFailure } from "./status";
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";
@@ -31,8 +32,10 @@
     vote: VoteSessionDetail | null;
     /** Why the last decision was refused, with what was chosen so it is not lost. */
     failure?: SubmissionFailure["decision"];
+    /** Whether the measurements beside it can be corrected, so approving saves them first. */
+    correctable?: boolean;
   };
-  let { detail, vote, failure }: Props = $props();
+  let { detail, vote, failure, correctable = false }: Props = $props();
   const reasonsFor = (use: Decision) =>
     (detail.reasons ?? [])
       .filter((reason) => reason.uses.includes(use))
@@ -98,7 +101,19 @@
           <!-- Not FormActions: its container query inside this narrow panel kept Chromium
                    relaying out the page for seconds at phone widths. -->
           <Layout pattern="cluster" gap="xs">
-            <Button type="submit" name="decision" value="approve" variant="success">
+            {#if correctable}
+              <!-- Enter in a measurement presses its form's first button, which must save, not approve. -->
+              <Button type="submit" name="action" value="correct" form={MEASUREMENTS_FORM} hidden
+                >{m.submissionMeasurementsSave()}</Button
+              >
+            {/if}
+            <Button
+              type="submit"
+              name="decision"
+              value="approve"
+              variant="success"
+              form={correctable ? MEASUREMENTS_FORM : undefined}
+            >
               {m.submissionDecideApprove()}
             </Button>
           </Layout>

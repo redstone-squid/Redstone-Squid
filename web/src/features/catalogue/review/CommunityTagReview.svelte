@@ -41,7 +41,7 @@
 {#if !management}
   <Link href={reviewRoute.href({ query: { tab: "tags", manage: 0 } })}>{m.reviewManageTags()}</Link>
 {:else}
-  <Section title={m.reviewManageTags()} level={3}>
+  <Section title={m.reviewManageTags()}>
     <Layout pattern="stack" gap="lg">
       <form method="get" data-in-place>
         <input type="hidden" name="tab" value="tags" />

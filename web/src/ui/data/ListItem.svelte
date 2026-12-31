@@ -18,6 +18,8 @@
     /** A hover card previewing the destination, from `hoverCard()` in `overlays/hover-card`. */
     hoverCard?: string;
     description?: string;
+    /** Marks the row of the item shown beside the list. */
+    current?: boolean;
     unread?: boolean;
     unreadLabel?: string;
     density?: "comfortable" | "compact";
@@ -32,6 +34,7 @@
     href,
     hoverCard,
     description,
+    current = false,
     unread = false,
     unreadLabel,
     density = "comfortable",
@@ -51,6 +54,7 @@
     href !== undefined &&
       "hover:bg-surface-muted has-[[data-row-link]:focus-visible]:outline-3 has-[[data-row-link]:focus-visible]:-outline-offset-3 has-[[data-row-link]:focus-visible]:outline-focus",
     unread && "bg-accent-soft/40",
+    current && "forced-highlight bg-selected hover:bg-selected",
   )}
 >
   {#if leading}<div data-morph-media class="relative shrink-0">
@@ -76,6 +80,7 @@
           {#if href !== undefined}<a
               {href}
               data-row-link
+              aria-current={current ? "true" : undefined}
               data-hover-card={hoverCard}
               class="no-underline after:absolute after:inset-0 hover:underline focus-visible:outline-none"
               >{#if typeof title === "string"}{title}{:else}{@render title()}{/if}</a

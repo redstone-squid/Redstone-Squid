@@ -1,211 +1,53 @@
 ---
-import { buildRoute, myBuildsRoute, submissionRoute } from "@/navigation/builds";
-import { reviewRoute } from "@/navigation/review";
-import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
-import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
+import { myBuildsRoute, submissionRoute } from "@/navigation/builds";
+import { submissionQueueRoute } from "@/navigation/review";
 import { buildsRoute } from "@/features/catalogue/builds/builds-route";
 import { buildName } from "@/features/catalogue/builds/presentation";
-import ListPosition from "@/features/catalogue/ListPosition.svelte";
-import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
-import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
-import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
-import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
-import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
 import { statusLabel, voteResultLabel } from "@/locales/review";
-import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
-import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
-import {
-  accountPublicGet,
-  submissionRecordPreview,
-  submissionsConverse,
-  submissionsDecide,
-  submissionsGet,
-  voteCast,
-  voteClear,
-  voteSessionGet,
-} from "@/generated/sdk.gen";
-import { ApiError } from "@/api-client/api-error";
-import { errorMessage } from "@/api-client/mutation";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import Submission from "./_Submission.astro";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Link from "@/ui/content/Link.svelte";
-import { load } from "@/server/api";
 import { pathUuid } from "@/server/path-id";
-import { PostedForm } from "@/server/posted-form";
-import { requireSession, writeHeaders } from "@/server/session";
+import { loadSubmission } from "./_submission";
 
-// The submitter and reviewers read the submission here, and anyone signed in can while its vote is
-// open. An edit shows what it changes. A new
-// build shows its build page while the reviewed revision is the build's current one, and its
-// submitted details otherwise. The vote and decision forms post here and redirect back.
-const client = Astro.locals.api;
-const headers = { Cookie: requireSession(Astro) };
+// The submitter and reviewers read the submission here, and anyone signed in can while its vote
+// is open. Staff work through the queue at /review/submissions.
+const id = pathUuid(Astro.params.id);
 const { review_session_id: reviewSession } = submissionRoute.read(Astro.url);
-const query = reviewSession === undefined ? {} : { review_session_id: Number(reviewSession) };
-const detail = await load(
-  submissionsGet({ client, headers, query, path: { submission_id: pathUuid(Astro.params.id) } }),
-);
+const page = await loadSubmission(Astro, id, {
+  round: reviewSession === undefined ? undefined : Number(reviewSession),
+  landing: () => submissionRoute({ id }).href(),
+});
+if (page instanceof Response) return page;
+Astro.response.status = page.status;
+const { detail, vote, historical } = page;
 const row = detail.submission;
-const votePath =
-  detail.vote_session_id === null ? null : { vote_session_id: detail.vote_session_id };
-// A refused decision or message shows its reason beside its form, keeping what was entered.
-const failure: SubmissionFailure = {};
-const refused = (caught: unknown): string => {
-  const error = ApiError.from(caught);
-  if (error.status === 401) throw error;
-  Astro.response.status = error.status;
-  return errorMessage(error);
-};
-if (Astro.request.method === "POST") {
-  if (reviewSession !== undefined) throw new ApiError(405);
-  const writes = writeHeaders(Astro);
-  if (!writes) throw new ApiError(403);
-  const form = await PostedForm.read(Astro.request);
-  const decision = form.data.get("decision");
-  const back = submissionRoute({ id: row.id }).href();
-  if (decision === "approve" || decision === "reject" || decision === "request_changes") {
-    const reasons = form.data.getAll("reasons").filter((code) => typeof code === "string");
-    const fields = Object.fromEntries(
-      reasons.map((code) => [
-        code,
-        form.data.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
-      ]),
-    );
-    try {
-      await load(
-        submissionsDecide({
-          client,
-          headers: writes,
-          path: { submission_id: row.id },
-          body: {
-            decision,
-            revision: form.integer("revision"),
-            reasons: reasons.map((code) =>
-              fields[code]?.length ? { code, fields: fields[code] } : { code },
-            ),
-            message: form.optional("message"),
-          },
-        }),
-      );
-      return Astro.redirect(back, 303);
-    } catch (caught) {
-      failure.decision = {
-        message: refused(caught),
-        decision,
-        reasons,
-        fields,
-        text: form.text("message"),
-      };
-    }
-  } else if (form.text("action") === "converse") {
-    const kind = form.text("kind") === "note" ? "note" : "message";
-    const signed = form.text("signed") === "true";
-    try {
-      await load(
-        submissionsConverse({
-          client,
-          headers: writes,
-          path: { submission_id: row.id },
-          body: {
-            kind,
-            body: form.text("body"),
-            signed_as_staff: kind === "message" && signed,
-          },
-        }),
-      );
-      return Astro.redirect(back, 303);
-    } catch (caught) {
-      failure.conversation = { message: refused(caught), kind, signed, text: form.text("body") };
-    }
-  } else {
-    if (!votePath || form.id("vote_session_id") !== detail.vote_session_id) throw new ApiError(409);
-    const option = form.data.get("option");
-    if (typeof option !== "string") throw new ApiError(400);
-    if (option)
-      await load(
-        voteCast({ client, headers: writes, path: votePath, body: { option_ids: [option] } }),
-      );
-    else await load(voteClear({ client, headers: writes, path: votePath }));
-    return Astro.redirect(submissionRoute({ id: row.id }).from(Astro.url), 303);
-  }
-}
-const [vote, records, nominations] = await Promise.all([
-  votePath ? load(voteSessionGet({ client, headers, path: votePath })) : null,
-  load(submissionRecordPreview({ client, headers, query, path: { submission_id: row.id } })),
-  Promise.all(
-    nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
-      credit: name,
-      account: await load(accountPublicGet({ client, path: { account_id: accountId } })),
-    })),
-  ),
-]);
-const historical = reviewSession !== undefined;
 if (historical && vote?.status === "open")
-  return Astro.redirect(submissionRoute({ id: row.id }).href(), 303);
-const build = historical ? null : (detail.build ?? null);
-const title = build
-  ? buildName(build)
-  : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
-// The count is null for people who can read no review queue, who see their own submissions.
+  return Astro.redirect(submissionRoute({ id }).href(), 303);
+const title =
+  !historical && detail.build
+    ? buildName(detail.build)
+    : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
+// People who can read no submission queue see their own submissions.
 const parent = detail.as_voter
   ? { label: m.navBuilds(), href: buildsRoute.href() }
-  : Astro.locals.session?.counts.review_queue == null
+  : Astro.locals.session?.counts.review_queues?.submissions === undefined
     ? { label: m.accountBuilds(), href: myBuildsRoute.href() }
-    : { label: m.submissionReviewQueue(), href: reviewRoute.href() };
-const api = Astro.locals.config.apiBaseUrl;
-const primary = build?.schematics?.primary;
-const schematic = primary
-  ? {
-      url: new URL(primary.view_url, api).href,
-      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
-    }
-  : undefined;
-const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
+    : {
+        label: m.submissionReviewQueue(),
+        href: submissionQueueRoute.href({ query: { item: id } }),
+      };
 ---
 
 <CatalogueLayout wide {title} noindex>
   {historical && vote && (
     <Notice title={m.reviewRound({ id: vote.id, result: voteResultLabel(vote.result) })}>
-      <Link href={submissionRoute({ id: row.id }).href()}>
+      <Link href={submissionRoute({ id }).href()}>
         {m.reviewCurrent({ status: statusLabel(row.status) })}
       </Link>
     </Notice>
   )}
-  <SubmissionLayout {detail} {vote} {historical} {failure}>
-    {row.kind === "edit" ? (
-      <SubmissionEdit
-        {historical}
-        {title}
-        {parent}
-        {detail}
-        buildHref={buildRoute({ id: row.build_id }).href()}
-      >
-        <ListPosition slot="position" />
-        <SubmissionNominations {nominations} />
-        <SubmissionRecords preview={records} />
-      </SubmissionEdit>
-    ) : build ? (
-      <BuildDetail {build} {parent} schematicUrl={downloadUrl}>
-        <SubmissionStatus slot="notice" {detail} />
-        <BuildMedia
-          slot="media"
-          client:visible
-          {schematic}
-          build={{
-            media: build.media,
-            catalogue_name: build.catalogue_name,
-            given_name: build.given_name,
-            preview: build.preview,
-          }}
-        />
-        <SubmissionRecords slot="records" preview={records} />
-      </BuildDetail>
-    ) : (
-      <SubmissionReview {historical} {title} {parent} {detail}>
-        <ListPosition slot="position" />
-        <SubmissionRecords preview={records} />
-      </SubmissionReview>
-    )}
-  </SubmissionLayout>
+  <Submission {page} {parent} />
 </CatalogueLayout>

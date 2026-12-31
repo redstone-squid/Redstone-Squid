@@ -37,7 +37,6 @@ from squid.core.conversations.domain import (
     NewEntry,
     Subject,
     TimelineEntry,
-    WaitingCase,
 )
 from squid.core.conversations.models import (
     CaseStaffRoleHolder,
@@ -48,9 +47,7 @@ from squid.core.conversations.models import (
 )
 from squid.core.conversations.reasons import ReasonChoice
 from squid.core.events.infrastructure.repository import publish_domain_event
-from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.models import PermissionGrant, PermissionRoleAssignment
-from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.reviews import SubmissionStatus
 from squid.core.submissions.models.reviews import BuildSubmission
 
@@ -103,6 +100,32 @@ def _submission_of(
 
 CASE_SUBMISSION = _submission_of(Conversation.build_id, Conversation.edit_submission_id)
 _OPEN = (SubmissionStatus.PENDING, SubmissionStatus.CHANGES_REQUESTED)
+
+
+def replied_submission() -> ColumnElement[bool]:
+    """Whether staff owe the submission's author the next entry.
+
+    A closed case waits only when a message ended it. A vote, a withdrawal or a newer revision
+    can close one that last changed hands with a resubmission or reopening.
+    """
+    latest = (
+        select(ConversationEntry.kind)
+        .where(ConversationEntry.conversation_id == Conversation.id, ConversationEntry.kind != EntryKind.NOTE)
+        .order_by(ConversationEntry.id.desc())
+        .limit(1)
+        .correlate(Conversation)
+        .scalar_subquery()
+    )
+    return (
+        select(Conversation.id)
+        .where(
+            CASE_SUBMISSION,
+            Conversation.awaiting == Awaiting.STAFF,
+            or_(latest == EntryKind.MESSAGE, and_(latest.is_not(None), BuildSubmission.decision.in_(_OPEN))),
+        )
+        .correlate(BuildSubmission)
+        .exists()
+    )
 
 
 async def _create(session: AsyncSession, subject: Subject) -> None:
@@ -202,47 +225,6 @@ class PostgresConversations:
             .order_by(ConversationEntry.id.desc())
             .limit(1)
         )
-
-    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
-        """Cases whose next entry is staff's, longest waiting first.
-
-        A closed case waits only when a message ended it. A vote, a withdrawal or a newer
-        revision can close one that last changed hands with a resubmission or reopening.
-        """
-        session = self._active_session()
-        latest = (
-            select(
-                Conversation.id,
-                Conversation.build_id,
-                Conversation.edit_submission_id,
-                ConversationEntry.kind,
-                ConversationEntry.created_at.label("since"),
-            )
-            .join(ConversationEntry, ConversationEntry.conversation_id == Conversation.id)
-            .where(Conversation.awaiting == Awaiting.STAFF, ConversationEntry.kind != EntryKind.NOTE)
-            .distinct(Conversation.id)
-            .order_by(Conversation.id, ConversationEntry.id.desc())
-            .subquery()
-        )
-        submission = (
-            select(
-                latest.c.id,
-                latest.c.since,
-                BuildSubmission.id,
-                BuildSubmission.build_id,
-                latest.c.edit_submission_id.is_not(None),
-            )
-            .select_from(latest)
-            .join(BuildSubmission, _submission_of(latest.c.build_id, latest.c.edit_submission_id))
-            .where(or_(latest.c.kind == EntryKind.MESSAGE, BuildSubmission.decision.in_(_OPEN)))
-        )
-        page = await KeysetOrder("cases_waiting", latest.c.since, latest.c.id, descending=False).page(
-            session, submission, selector, page_size=page_size
-        )
-        items = tuple(
-            WaitingCase(submission_id, build_id, edit, since) for _, since, submission_id, build_id, edit in page.items
-        )
-        return page.with_items(items)
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]:
         """Cases sent back for changes where staff had the last word before `before`, oldest first.

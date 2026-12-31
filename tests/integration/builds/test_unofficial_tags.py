@@ -84,9 +84,7 @@ async def decisions(
     selector = PageSelector()
     while True:
         async with factory() as uow:
-            page = await uow.review_archive.page(
-                "tags", selector, page_size, viewer=None, all_builds=True, waiting=False, item=None
-            )
+            page = await uow.review_archive.page("tags", selector, page_size, viewer=None, all_builds=True, item=None)
         found.extend(page.items)
         if page.next is None:
             break

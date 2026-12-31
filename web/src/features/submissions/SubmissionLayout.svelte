@@ -14,6 +14,9 @@
    * What was submitted, with its review and conversation beside it, so reviewers can act while
    * reading any part of it. On a narrow screen they follow the submission. A viewer with neither
    * gets the submission alone.
+   *
+   * In the review queue the measurements staff can correct take the conversation's place, which
+   * moves below the submission.
    */
   type Props = {
     detail: SubmissionView;
@@ -21,20 +24,38 @@
     /** A past round of review, whose conversation takes no more messages. */
     historical?: boolean;
     failure?: SubmissionFailure;
+    queued?: boolean;
+    /** Whether `measurements` holds the form for correcting the build's. */
+    correctable?: boolean;
+    measurements?: Snippet;
     children: Snippet;
   };
-  let { detail, vote, historical = false, failure, children }: Props = $props();
+  let {
+    detail,
+    vote,
+    historical = false,
+    failure,
+    queued = false,
+    correctable = false,
+    measurements,
+    children,
+  }: Props = $props();
   const id = $props.id();
   const parts = $derived(reviewParts(detail, vote));
   const actionable = $derived(parts.deciding || vote?.viewer?.eligible === true);
 </script>
 
+{#snippet conversation()}
+  <SubmissionConversation readOnly={historical} {detail} failure={failure?.conversation} />
+{/snippet}
+
 {#if parts.deciding || parts.voting || detail.conversation}
   <SplitLayout sidebarLabel={m.submissionReviewTitle()} side="end" wide sticky collapse="follow">
     {#snippet sidebar()}
       <Layout pattern="stack" gap="md" {id} class="scroll-mt-4">
-        <SubmissionVote {detail} {vote} failure={failure?.decision} />
-        <SubmissionConversation readOnly={historical} {detail} failure={failure?.conversation} />
+        <SubmissionVote {detail} {vote} failure={failure?.decision} {correctable} />
+        {#if correctable}{@render measurements?.()}{/if}
+        {#if !queued}{@render conversation()}{/if}
       </Layout>
     {/snippet}
     <Layout pattern="stack" gap="md">
@@ -44,6 +65,7 @@
         </div>
       {/if}
       {@render children()}
+      {#if queued}{@render conversation()}{/if}
     </Layout>
   </SplitLayout>
 {:else}

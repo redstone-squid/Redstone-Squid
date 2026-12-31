@@ -46255,7 +46255,7 @@
           "catalogue"
         ],
         "summary": "ListItems",
-        "description": "Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.",
+        "description": "Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.\n\nSubmissions also have `view=author`, for those staff sent back, and `view=decided`.",
         "operationId": "review_queue_items",
         "parameters": [
           {
@@ -46319,6 +46319,18 @@
               "default": 20
             },
             "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReviewView"
+            },
+            "description": "Which submissions a reviewer lists.",
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -46435,7 +46447,7 @@
           "catalogue"
         ],
         "summary": "ListHistory",
-        "description": "Page past decisions or case conversations, including those waiting on their author.",
+        "description": "Page past decisions, newest first.",
         "operationId": "review_queue_history",
         "parameters": [
           {
@@ -46499,18 +46511,6 @@
               "default": 20
             },
             "description": "Maximum number of items to return.",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "waiting",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
             "required": false,
             "deprecated": false,
             "allowEmptyValue": false,
@@ -89034,6 +89034,16 @@
             },
             "type": "array",
             "default": []
+          },
+          "submission": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedSubmission"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -89111,6 +89121,17 @@
           "revision"
         ],
         "title": "ReviewPatch"
+      },
+      "ReviewReason": {
+        "type": "string",
+        "enum": [
+          "reply",
+          "vote",
+          "decision",
+          "unapplied"
+        ],
+        "title": "ReviewReason",
+        "description": "What an open submission waits for."
       },
       "ReviewReceipt": {
         "properties": {
@@ -89387,6 +89408,17 @@
           "other"
         ],
         "title": "ReviewTopic"
+      },
+      "ReviewView": {
+        "type": "string",
+        "enum": [
+          "open",
+          "author",
+          "decided"
+        ],
+        "title": "ReviewView",
+        "description": "Which submissions a reviewer lists.",
+        "default": "open"
       },
       "ReviewVoteSummary": {
         "properties": {
@@ -89684,6 +89716,29 @@
           "proposal"
         ],
         "title": "ReviewedNameView"
+      },
+      "ReviewedSubmission": {
+        "properties": {
+          "submission": {
+            "$ref": "#/components/schemas/SubmissionSummary"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReviewReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "submission"
+        ],
+        "title": "ReviewedSubmission"
       },
       "RevokeChange": {
         "properties": {

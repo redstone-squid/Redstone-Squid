@@ -5321,6 +5321,7 @@ export type ReviewItem = {
     description?: string | null;
     build?: PublicBuildSummary | null;
     needs?: Array<MissingDoorFact>;
+    submission?: ReviewedSubmission | null;
 };
 
 /**
@@ -5344,6 +5345,13 @@ export type ReviewPatch = {
     size?: ReviewSize | null;
     timing?: ReviewTiming | null;
 };
+
+/**
+ * ReviewReason
+ *
+ * What an open submission waits for.
+ */
+export type ReviewReason = 'reply' | 'vote' | 'decision' | 'unapplied';
 
 /**
  * ReviewReceipt
@@ -5407,6 +5415,13 @@ export type ReviewTiming = {
 export type ReviewTopic = 'attachments' | 'size' | 'timings' | 'variants' | 'type' | 'restrictions' | 'credits' | 'other';
 
 /**
+ * ReviewView
+ *
+ * Which submissions a reviewer lists.
+ */
+export type ReviewView = 'open' | 'author' | 'decided';
+
+/**
  * ReviewVoteSummary
  */
 export type ReviewVoteSummary = {
@@ -5456,6 +5471,14 @@ export type ReviewedNameView = {
     builds: number;
     examples: Array<PublicBuildSummary>;
     proposal: TagProposalDetail | null;
+};
+
+/**
+ * ReviewedSubmission
+ */
+export type ReviewedSubmission = {
+    submission: SubmissionSummary;
+    reason: ReviewReason | null;
 };
 
 /**
@@ -17954,6 +17977,10 @@ export type ReviewQueueItemsData = {
          * Maximum number of items to return.
          */
         page_size?: number;
+        /**
+         * Which submissions a reviewer lists.
+         */
+        view?: ReviewView;
     };
     url: '/v1/review-queues/{queue_key}/items';
 };
@@ -18002,7 +18029,6 @@ export type ReviewQueueHistoryData = {
          * Maximum number of items to return.
          */
         page_size?: number;
-        waiting?: boolean;
         item?: number | null;
     };
     url: '/v1/review-queues/{queue_key}/history';

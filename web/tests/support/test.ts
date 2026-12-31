@@ -82,14 +82,12 @@ export async function openFilterRows(page: Page, active: number) {
   if (await toggle.isVisible()) await toggle.click();
 }
 
-/** Open one queue of the review page, whose list is in a sheet on narrow screens. */
+/** Open one tab of the review pages. */
 export async function openReviewQueue(page: Page, name: string) {
-  const queue = page
+  await page
     .getByRole("navigation", { name: m.reviewQueues("en") })
-    .getByRole("link", { name });
-  if (!(await queue.isVisible()))
-    await page.getByRole("button", { name: m.reviewQueues("en"), exact: true }).click();
-  await queue.click();
+    .getByRole("link", { name })
+    .click();
 }
 
 export const expect = baseExpect.extend({

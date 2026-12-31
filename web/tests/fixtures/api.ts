@@ -22,7 +22,6 @@ import type {
   ReviewItem,
   ReviewedNameView,
   MappingResponse,
-  ReviewVoteSummary,
   SubmissionView,
   ReportGroupView,
   ReportInput,
@@ -861,13 +860,12 @@ function session(request: Request): SessionSnapshot {
       unread_notifications: inbox(request).filter((item) => item.read_at === null).length,
       drafts: 0,
       drafts_needing_attention: 0,
-      // One item in each of the eight queues moderators read.
-      review_queue: name === "moderator" ? 8 : null,
+      // The queues people wait on, so not sizes or tags.
+      review_queue: name === "moderator" ? 7 : null,
       review_queues:
         name === "moderator"
           ? {
-              builds: 1,
-              cases: 1,
+              submissions: 2,
               attention: 1,
               corrections: 1,
               reports: 1,
@@ -1512,14 +1510,12 @@ async function routeRequest(request: Request): Promise<Response> {
     const reads = session(request).permissions.includes("catalogue.report.list");
     return json([
       ...(reads
-        ? ["builds", "cases", "attention", "corrections", "versions", "tags", "claims"].map(
-            (key) => ({
-              key,
-              pending_path: `/v1/${key}`,
-              history_path: key === "attention" ? null : `/v1/review-queues/${key}/history`,
-              submit_path: null,
-            }),
-          )
+        ? ["submissions", "attention", "corrections", "versions", "tags", "claims"].map((key) => ({
+            key,
+            pending_path: `/v1/${key}`,
+            history_path: key === "attention" ? null : `/v1/review-queues/${key}/history`,
+            submit_path: null,
+          }))
         : []),
       {
         key: "reports",
@@ -1935,12 +1931,46 @@ function reviewPage(url: URL, items: unknown[]) {
   });
 }
 
+function queuedSubmission(
+  id: string,
+  kind: "new_build" | "edit",
+  reason: "vote" | "reply",
+  submitted_at: string,
+) {
+  return {
+    id,
+    subject: "submission",
+    subject_id: id,
+    description: kind,
+    build: detail,
+    submission: {
+      reason,
+      submission: {
+        id,
+        build_id: 1,
+        title: detail.catalogue_name.inline,
+        kind,
+        status: "pending",
+        submitted_at,
+        published: kind === "edit",
+        decided_revision: null,
+      },
+    },
+  } satisfies ReviewItem;
+}
+
 /** One waiting item in each staff queue other than reports, for the moderator. */
 function reviewQueueItem(request: Request, url: URL): Response | undefined {
   if (!session(request).permissions.includes("catalogue.report.list")) return undefined;
   const page = (items: unknown[]) => reviewPage(url, items);
   const actor = { name: "squidder", account_id: "00000000-0000-4000-8000-000000000011" };
   const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  if (request.method === "POST" && url.pathname.endsWith("000031/decision"))
+    return csrfMatches(request) ? json({}) : problem(request, 403, "FORBIDDEN");
+  if (request.method === "PATCH" && url.pathname === "/v1/builds/1")
+    return csrfMatches(request)
+      ? json({ ...detail, revision: detail.revision + 1 })
+      : problem(request, 403, "FORBIDDEN");
   if (request.method === "POST" && url.pathname.startsWith("/v1/tags/review/"))
     return csrfMatches(request)
       ? json({ changed: [1], failed: [] } satisfies MappingResponse)
@@ -1960,39 +1990,11 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         },
       ]);
     }
-    case "/v1/review-queues/cases/history":
     case "/v1/review-queues/tags/history":
     case "/v1/review-queues/versions/history":
     case "/v1/review-queues/reports/history":
     case "/v1/review-queues/issues/history": {
       return page([]);
-    }
-    case "/v1/vote-sessions": {
-      // The fixture moderator hasn't voted, so "not voted by me" keeps the session.
-      return page([
-        {
-          id: 3,
-          kind: "build",
-          status: "open",
-          result: "pending",
-          pass_threshold: 3,
-          fail_threshold: -3,
-          quorum: 5,
-          staff_review_at: null,
-          awaits_staff: false,
-          denial_reasons: {},
-          submission_id: "00000000-0000-4000-8000-000000000031",
-          build_id: 1,
-          options: [],
-          tallies: { raw: {}, weighted: {}, upvotes: 2, downvotes: 1, net: 1, ballots: 3 },
-          poll: null,
-          own_selection: null,
-          voters: null,
-          build: { ...detail, status: "pending" },
-          submitted_by: actor,
-          created_at: week,
-        },
-      ] satisfies ReviewVoteSummary[]);
     }
     case "/v1/submissions/00000000-0000-4000-8000-000000000031": {
       return json({
@@ -2007,7 +2009,7 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           decided_revision: null,
         },
         base_revision: null,
-        vote_session_id: 3,
+        vote_session_id: 31,
         facts: {},
         review_revision: detail.revision,
         reviewed_facts: {},
@@ -2025,7 +2027,27 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         },
       } satisfies SubmissionView);
     }
-    case "/v1/submissions/00000000-0000-4000-8000-000000000031/record-preview": {
+    case "/v1/submissions/00000000-0000-4000-8000-000000000032": {
+      const queued = queuedSubmission(
+        "00000000-0000-4000-8000-000000000032",
+        "edit",
+        "reply",
+        week,
+      );
+      return json({
+        submission: queued.submission.submission,
+        base_revision: detail.revision,
+        vote_session_id: null,
+        facts: {},
+        review_revision: detail.revision,
+        reviewed_facts: {},
+        comment: "Measured again in game",
+        changes: [{ field: "dimensions", before: [9, 7, 5], after: [9, 7, 4] }],
+        conversation: { awaiting: "staff", entries: [], notes: true, as_staff: true },
+      } satisfies SubmissionView);
+    }
+    case "/v1/submissions/00000000-0000-4000-8000-000000000031/record-preview":
+    case "/v1/submissions/00000000-0000-4000-8000-000000000032/record-preview": {
       return json({
         revision: detail.revision,
         evaluated_at: frozenDate,
@@ -2033,9 +2055,9 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         records: [],
       } satisfies RecordPreview);
     }
-    case "/v1/vote-sessions/3": {
+    case "/v1/vote-sessions/31": {
       return json({
-        id: 3,
+        id: 31,
         kind: "build",
         status: "open",
         result: "pending",
@@ -2083,16 +2105,12 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         },
       ] satisfies RecalculationProposalResponse[]);
     }
-    case "/v1/review-queues/cases/items": {
+    case "/v1/review-queues/submissions/items": {
+      if (url.searchParams.get("view") !== "open") return page([]);
       return page([
-        {
-          build: detail,
-          id: "00000000-0000-4000-8000-000000000031",
-          subject: "submission",
-          subject_id: "00000000-0000-4000-8000-000000000031",
-          description: "build",
-        },
-      ] satisfies ReviewItem[]);
+        queuedSubmission("00000000-0000-4000-8000-000000000031", "new_build", "vote", week),
+        queuedSubmission("00000000-0000-4000-8000-000000000032", "edit", "reply", week),
+      ]);
     }
     case "/v1/review-queues/sizes/items": {
       const [build] = openingRecord(7, 70).holders;

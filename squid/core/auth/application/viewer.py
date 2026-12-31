@@ -15,6 +15,7 @@ from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_SELF_READ,
     BUILD_SUBMISSION_APPROVE,
+    BUILD_SUBMISSION_DISCUSS,
     BUILD_SUBMISSION_REJECT,
     BUILD_SUBMISSION_VIEW_PENDING,
 )
@@ -22,9 +23,10 @@ from squid.core.permissions.domain.models import NodeScope
 from squid.core.submissions.application.reviews import (
     ALL_SUBMISSIONS,
     PortfolioBuild,
+    ReviewedSubmission,
+    ReviewView,
     SubmissionDetail,
     SubmissionListFilters,
-    SubmissionStatus,
     SubmissionSummary,
 )
 from squid.core.unit_of_work import UnitOfWorkFactory
@@ -50,7 +52,7 @@ class SessionCounts:
     drafts: int
     drafts_needing_attention: int
     review_queue: int | None
-    """Items waiting in every review queue the viewer can read; None when they can read none.
+    """Items people wait on in the review queues the viewer can read; None when they can read none.
 
     `ViewerRepository.session` leaves it None; the review queues fill it in.
     """
@@ -73,6 +75,9 @@ class ViewerRepository(Protocol):
         *,
         filters: SubmissionListFilters = ALL_SUBMISSIONS,
     ) -> Page[SubmissionSummary]: ...
+    async def reviewed_submissions(
+        self, view: ReviewView, selector: PageSelector, page_size: int, *, replies: bool
+    ) -> Page[ReviewedSubmission]: ...
     async def submission(
         self, identifier: UUID, owner: int | None, review_session_id: int | None = None
     ) -> SubmissionDetail | None: ...
@@ -114,12 +119,17 @@ class ViewerQueries:
         async with self._uow_factory() as uow:
             return await uow.viewer.submissions(await self._reader(uow), selector, page_size, filters=filters)
 
-    async def pending_submissions(self, selector: PageSelector, page_size: int) -> Page[SubmissionSummary]:
-        """List submissions awaiting staff review outside the open vote queue."""
+    async def reviewed_submissions(
+        self, view: ReviewView, selector: PageSelector, page_size: int
+    ) -> Page[ReviewedSubmission]:
+        """List everyone's submissions: open ones oldest first, the rest newest first.
+
+        A reply on a decided submission is open too, for those who may answer it.
+        """
         async with self._uow_factory() as uow:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_VIEW_PENDING, uow=uow)
-            filters = SubmissionListFilters((SubmissionStatus.PENDING,), without_open_vote=True)
-            return await uow.viewer.submissions(None, selector, page_size, filters=filters)
+            replies = (await self._permissions.check(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)).allowed
+            return await uow.viewer.reviewed_submissions(view, selector, page_size, replies=replies)
 
     async def submission(self, identifier: UUID, *, review_session_id: int | None = None) -> SubmissionDetail:
         """Read a submission as its submitter, a reviewer, or anyone while its review vote is open.

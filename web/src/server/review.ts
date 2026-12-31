@@ -3,8 +3,8 @@ import { ApiError } from "@/api-client/api-error";
 import type { Client } from "@/generated/client";
 import {
   hasReviewHistory,
-  readReviewState,
-  REVIEW_TABS,
+  REVIEW_QUEUES,
+  reviewQueueHref,
   reviewRoute,
   type ReviewTab,
 } from "@/navigation/review";
@@ -19,7 +19,6 @@ import {
   submissionRevisionList,
   tagProposalsList,
   tagReviewList,
-  voteSessionList,
 } from "@/generated/sdk.gen";
 import type {
   CatalogueIssue,
@@ -31,7 +30,6 @@ import type {
   ReviewRecord,
   ReviewItem,
   ReviewedNameView,
-  ReviewVoteSummary,
   TagProposalDetail,
 } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
@@ -42,7 +40,7 @@ import { loadTagChoices, loadTagManagement } from "./review-tags";
 import { requireSession } from "./session";
 
 /**
- * Loading for `/review`, every queue waiting on staff, one tab each. A posted decision goes to
+ * Loading for `/review`, which shows every staff queue but submissions. A posted decision goes to
  * `answerDecision`; the page renders again only if it failed.
  */
 
@@ -51,9 +49,6 @@ type Address = { offset: number; page_size: number };
 
 type Items = {
   issues: CatalogueIssue;
-  builds: ReviewVoteSummary;
-  submissions: ReviewItem;
-  cases: ReviewItem;
   attention: DraftSummaryResponse;
   corrections: RecalculationProposalResponse;
   reports: ReportGroupView;
@@ -77,10 +72,9 @@ export async function loadReviewQueue(context: Context) {
   const client = context.locals.api;
   const headers = { Cookie: requireSession(context) };
   const permissions = new Set(context.locals.session?.permissions ?? []);
-  const state = readReviewState(context.url.searchParams);
   const navigation = reviewRoute.at(context.url);
 
-  const { manage, build, status, item } = reviewRoute.read(context.url);
+  const { tab: asked, manage, build, status, item } = reviewRoute.read(context.url);
   const history = status !== undefined;
   if (history && context.request.method === "POST") throw new ApiError(405);
 
@@ -90,21 +84,17 @@ export async function loadReviewQueue(context: Context) {
   const failure = outcome;
 
   const counts = context.locals.session?.counts.review_queues ?? {};
-  const visible = REVIEW_TABS.filter((key) => Object.hasOwn(counts, key));
+  const visible = REVIEW_QUEUES.filter((key) => Object.hasOwn(counts, key));
   const [first] = visible;
   if (first === undefined) throw new ApiError(403);
 
   const tab =
-    (state.tab !== null && visible.includes(state.tab) ? state.tab : null) ??
-    visible.find((key) => (counts[key] ?? 0) > 0) ??
-    first;
+    asked !== undefined && visible.includes(asked)
+      ? asked
+      : (visible.find((key) => (counts[key] ?? 0) > 0) ?? first);
+  if (tab === "submissions") return context.redirect(reviewQueueHref(tab), 303);
 
-  if (
-    history &&
-    (!hasReviewHistory(tab) ||
-      (status === "waiting" && tab !== "cases") ||
-      (status !== "waiting" && status !== "history" && tab !== "tags"))
-  )
+  if (history && (!hasReviewHistory(tab) || (status !== "history" && tab !== "tags")))
     throw new ApiError(404);
   const address = readPageAddress(context.url.searchParams, tab === "issues" && !history ? 1 : 20);
   if (!history && tab === "issues" && build !== undefined) {
@@ -117,7 +107,6 @@ export async function loadReviewQueue(context: Context) {
       address,
       status,
       item,
-      unvoted: !history && state.unvoted,
     }),
     tab === "attention" ? load(submissionFormCurrent({ client })) : null,
     !history && tab === "tags" ? loadTagChoices(context) : null,
@@ -144,16 +133,11 @@ export async function loadReviewQueue(context: Context) {
       : undefined;
   return {
     tab,
-    /** The queues the visitor may open, with how many items wait in each. */
-    queues: new Map(visible.map((key) => [key, counts[key] ?? 0])),
     listing,
     pagination,
     history,
     status,
     item,
-    unvoted: !history && state.unvoted,
-    filterHref: (unvoted: boolean) =>
-      navigation.update({ unvoted: unvoted ? "1" : null, page: null, done: null }),
     categories: Object.fromEntries(
       (manifest?.categories ?? []).map((item) => [item.code, item.label]),
     ),
@@ -184,16 +168,15 @@ type ListingQuery = {
   status?: ReturnType<typeof reviewRoute.read>["status"];
   /** Only this item's history. */
   item?: number;
-  unvoted: boolean;
 };
 
 async function loadListing(
   client: Client,
   headers: { Cookie: string },
-  { tab, address, status, item, unvoted }: ListingQuery,
+  { tab, address, status, item }: ListingQuery,
 ): Promise<ReviewListing> {
   const history = status !== undefined;
-  if (tab === "tags" && status !== undefined && status !== "history" && status !== "waiting") {
+  if (tab === "tags" && status !== undefined && status !== "history") {
     return {
       tab: "proposals",
       ...(await load(
@@ -205,7 +188,7 @@ async function loadListing(
       )),
     };
   }
-  if (history && tab !== "builds" && tab !== "corrections") {
+  if (history && tab !== "corrections") {
     return {
       tab: "history",
       ...(await load(
@@ -213,7 +196,7 @@ async function loadListing(
           client,
           headers,
           path: { queue_key: tab },
-          query: { ...address, item, waiting: status === "waiting" },
+          query: { ...address, item },
         }),
       )),
     };
@@ -233,24 +216,6 @@ async function loadListing(
           ]
         : [];
       return { tab, ...page, items };
-    }
-    case "builds": {
-      return {
-        tab,
-        ...(await load(
-          voteSessionList({
-            client,
-            headers,
-            query: {
-              ...query,
-              sort: history ? "decided" : "oldest",
-              status: history ? ["closed"] : ["open"],
-              kind: ["build", "build_edit"],
-              not_voted_by_me: unvoted || undefined,
-            },
-          }),
-        )),
-      };
     }
     case "attention": {
       return { tab, ...(await load(submissionCorrectionInbox({ client, headers, query }))) };
@@ -289,8 +254,6 @@ async function loadListing(
         )),
       };
     }
-    case "submissions":
-    case "cases":
     case "sizes":
     case "versions": {
       return {

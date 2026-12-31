@@ -58,6 +58,8 @@
     parent?: { label: string; href: string };
     /** The page of a build being written: no breadcrumbs, actions or link to its source post. */
     preview?: boolean;
+    /** The page of a build in the review queue, which has its own navigation and measurements. */
+    queued?: boolean;
   };
   let {
     build,
@@ -72,6 +74,7 @@
     records: recordsSection,
     parent,
     preview = false,
+    queued = false,
   }: Props = $props();
   // The categories the build competes in, one per edition. Editions are named only when the
   // build has more than one; the breadcrumbs lead to the first category's builds, or to the
@@ -79,7 +82,7 @@
   const categories = $derived(build.record_categories ?? []);
   const named = $derived(categories.length > 1);
   const breadcrumbs = $derived.by(() => {
-    if (preview) return undefined;
+    if (preview || queued) return undefined;
     const current = { label: buildTitle(build) };
     if (parent) return { label: m.navBreadcrumbs(), items: [parent, current] };
     const [first] = categories;
@@ -146,7 +149,7 @@
     {breadcrumbs}
     {notice}
   >
-    {#snippet position()}{#if !preview}<ListPosition />{/if}{/snippet}
+    {#snippet position()}{#if !preview && !queued}<ListPosition />{/if}{/snippet}
     {#snippet title()}<BuildLabel {build} formal subtitle={false} />{/snippet}
     {#snippet meta()}
       {#if build.original_message_url != null && !preview}
@@ -158,7 +161,12 @@
       {/if}
     {/snippet}
     {#snippet actions()}
-      {#if !preview}<BuildActions {build} {favourite} {collectionHref} {collections} />{/if}
+      {#if !preview && !queued}<BuildActions
+          {build}
+          {favourite}
+          {collectionHref}
+          {collections}
+        />{/if}
     {/snippet}
   </PageHeader>
   {#if build.predecessor_id}
@@ -183,7 +191,7 @@
         >{/each}
     </Section>
   {/if}
-  <BuildOverview {build} {media} {sizes}>
+  <BuildOverview {build} {media} {sizes} figures={!queued}>
     {#if held.categories.length > 0}
       <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
         <HeldRecords categories={held.categories} />

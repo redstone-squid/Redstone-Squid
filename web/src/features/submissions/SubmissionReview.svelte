@@ -20,7 +20,7 @@
     historical?: boolean;
     title: string;
     /** The list this submission is in, for the breadcrumbs. */
-    parent: { label: string; href: string };
+    parent?: { label: string; href: string };
     detail: SubmissionView;
     /** Controls for the queue the visitor came from. */
     position?: Snippet;
@@ -35,7 +35,7 @@
   <PageHeader
     {title}
     eyebrow={m.submissionNew()}
-    breadcrumbs={{ label: m.navBreadcrumbs(), items: [parent, { label: title }] }}
+    breadcrumbs={parent && { label: m.navBreadcrumbs(), items: [parent, { label: title }] }}
     {position}
   >
     {#snippet notice()}{#if !historical}<SubmissionStatus {detail} />{/if}{/snippet}

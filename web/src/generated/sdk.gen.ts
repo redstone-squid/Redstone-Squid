@@ -3344,6 +3344,8 @@ export const catalogueIssueFile = <ThrowOnError extends boolean = false>(options
  * ListItems
  *
  * Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.
+ *
+ * Submissions also have `view=author`, for those staff sent back, and `view=decided`.
  */
 export const reviewQueueItems = <ThrowOnError extends boolean = false>(options: Options<ReviewQueueItemsData, ThrowOnError>): RequestResult<ReviewQueueItemsResponses, ReviewQueueItemsErrors, ThrowOnError> => (options.client ?? client).get<ReviewQueueItemsResponses, ReviewQueueItemsErrors, ThrowOnError>({
     security: [{
@@ -3362,7 +3364,7 @@ export const reviewQueueItems = <ThrowOnError extends boolean = false>(options: 
 /**
  * ListHistory
  *
- * Page past decisions or case conversations, including those waiting on their author.
+ * Page past decisions, newest first.
  */
 export const reviewQueueHistory = <ThrowOnError extends boolean = false>(options: Options<ReviewQueueHistoryData, ThrowOnError>): RequestResult<ReviewQueueHistoryResponses, ReviewQueueHistoryErrors, ThrowOnError> => (options.client ?? client).get<ReviewQueueHistoryResponses, ReviewQueueHistoryErrors, ThrowOnError>({
     security: [{

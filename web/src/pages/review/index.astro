@@ -2,12 +2,13 @@
 import { changeRows } from "@/features/submissions/status";
 import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
 import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
-import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
 import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
 import Button from "@/ui/actions/Button.svelte";
+import { queueLabels } from "@/features/catalogue/review/queues";
+import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
 import {
   catalogueWorkspaceRoute,
   hasReviewHistory,
@@ -17,7 +18,6 @@ import {
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
-import CaseList from "@/features/submissions/CaseList.svelte";
 import DraftList from "@/features/submissions/DraftList.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -27,12 +27,9 @@ import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Pagination from "@/ui/navigation/Pagination.svelte";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
-import NavList from "@/ui/navigation/NavList.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
-import Section from "@/ui/patterns/Section.svelte";
-import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
-// Every queue waiting on staff, listed beside the open one, oldest first. Decisions are plain POST forms
+// Every staff queue but submissions, oldest first. Decisions are plain POST forms
 // that redirect back to the same queue and page with a notice.
 const page = await loadReviewQueue(Astro);
 if (page instanceof Response) return page;
@@ -40,67 +37,23 @@ if (page.failure) Astro.response.status = page.failure.status;
 const { tab, listing } = page;
 
 // A description says only what the queue's name and items don't.
-const tabs: Record<ReviewTab, { label: () => string; description?: () => string }> = {
-  issues: { label: m.reviewTabIssues },
-  builds: { label: m.reviewTabBuilds },
-  submissions: { label: m.reviewTabSubmissions, description: m.reviewSubmissionsDescription },
-  cases: { label: m.reviewTabCases, description: m.reviewCasesDescription },
-  attention: { label: m.reviewTabAttention, description: m.reviewAttentionDescription },
-  corrections: { label: m.reviewTabCorrections, description: m.reviewCorrectionsDescription },
-  reports: { label: m.reportsTitle },
-  versions: { label: m.reviewTabVersions, description: m.reviewVersionsDescription },
-  tags: { label: m.reviewTabTags, description: m.reviewTagsDescription },
-  claims: { label: m.reviewTabClaims, description: m.reviewClaimsDescription },
-  sizes: { label: m.reviewTabSizes, description: m.reviewSizesDescription },
+const descriptions: Partial<Record<ReviewTab, () => string>> = {
+  attention: m.reviewAttentionDescription,
+  corrections: m.reviewCorrectionsDescription,
+  versions: m.reviewVersionsDescription,
+  tags: m.reviewTagsDescription,
+  claims: m.reviewClaimsDescription,
+  sizes: m.reviewSizesDescription,
 };
-const groups: { heading: string; keys: ReviewTab[] }[] = [
-  { heading: m.reviewGroupSubmissions(), keys: ["builds", "submissions", "cases", "attention"] },
-  {
-    heading: m.reviewGroupCatalogue(),
-    keys: ["reports", "issues", "corrections", "versions", "sizes"],
-  },
-  { heading: m.reviewGroupCommunity(), keys: ["tags", "claims"] },
-];
-const navigation = groups
-  .map(({ heading, keys }) => ({
-    heading,
-    items: keys
-      .filter((key) => page.queues.has(key))
-      .map((key) => {
-        const count = page.queues.get(key) ?? 0;
-        return {
-          label: tabs[key].label(),
-          href: reviewRoute.href({ query: { tab: key } }),
-          current: key === tab,
-          // Only queues with work carry a number.
-          count: count > 0 ? m.reviewCount({ count }) : undefined,
-        };
-      }),
-  }))
-  .filter(({ items }) => items.length > 0);
-const description = page.history ? undefined : tabs[tab].description?.();
+const description = page.history ? undefined : descriptions[tab]?.();
 const views = [
   {
-    label: tab === "cases" ? m.reviewWaitingStaff() : m.reviewPending(),
+    label: m.reviewPending(),
     href: reviewRoute.href({ query: { tab } }),
     current: !page.history,
   },
-  ...(tab === "cases"
-    ? [
-        {
-          label: m.reviewWaitingAuthor(),
-          href: reviewRoute.href({ query: { tab, status: "waiting" } }),
-          current: page.status === "waiting",
-        },
-      ]
-    : []),
   {
-    label:
-      tab === "cases"
-        ? m.reviewAllCases()
-        : tab === "issues" || tab === "tags"
-          ? m.reviewRecentActions()
-          : m.reviewHistory(),
+    label: tab === "issues" || tab === "tags" ? m.reviewRecentActions() : m.reviewHistory(),
     href: reviewRoute.href({ query: { tab, status: "history" } }),
     current: page.status === "history" && !page.item,
   },
@@ -116,7 +69,7 @@ const views = [
       }))
     : []),
 ];
-const label = tabs[tab].label();
+const label = queueLabels[tab]();
 // Issues come one to a page, so their pager goes above, where it stays put between issues.
 const pager = {
   ...page.pagination,
@@ -125,9 +78,9 @@ const pager = {
 const title = m.submissionReviewQueue();
 ---
 
-<CatalogueLayout {title} noindex>
+<CatalogueLayout wide {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <PageHeader {title} />
+    <ReviewTabs counts={Astro.locals.session?.counts.review_queues ?? {}} current={tab} />
     {page.notice && (
       <Notice outcome tone="success" role="status">
         {page.notice}
@@ -139,135 +92,96 @@ const title = m.submissionReviewQueue();
         {page.failure.message}
       </Notice>
     )}
-    <SplitLayout
-      sidebarLabel={m.reviewQueues()}
-      closeLabel={m.reviewQueuesClose()}
-      collapse="sheet"
-      sticky
-    >
-      <NavList slot="sidebar" label={m.reviewQueues()} groups={navigation} />
-      <Section title={label} {description}>
-        <Fragment slot="actions">
-          {tab === "issues" && (
-            <Button variant="primary" href={catalogueWorkspaceRoute.href()}>
-              {m.reviewOpenWorkspace()}
-            </Button>
-          )}
-          {!page.history && tab === "builds" && (
-            <SegmentedControl
-              label={m.reviewFilter()}
-              items={[
-                {
-                  label: m.reviewFilterAll(),
-                  href: page.filterHref(false),
-                  current: !page.unvoted,
-                },
-                {
-                  label: m.reviewFilterUnvoted(),
-                  href: page.filterHref(true),
-                  current: page.unvoted,
-                },
-              ]}
-            />
-          )}
-          {hasReviewHistory(tab) && <SegmentedControl label={m.reviewView()} items={views} />}
-        </Fragment>
-        <Layout pattern="stack" gap="lg" data-list={listing.tab === "builds" ? "" : undefined}>
-          {!page.history && tab === "corrections" && (
-            <Notice tone="info">{m.reviewCorrectionsDiscord()}</Notice>
-          )}
-          {!page.history && tab === "tags" && (
-            <CommunityTagReview
-              management={page.management}
-              canRevise={page.can.approveTags}
-              canReassign={page.canReassign}
-            />
-          )}
-          {listing.tab === "issues" && <Pagination {...pager} />}
-          {listing.items.length === 0 ? (
-            <EmptyState
-              title={
-                page.history
-                  ? m.reviewHistoryEmpty()
-                  : page.unvoted
-                    ? m.reviewEmptyUnvoted()
-                    : m.reviewEmpty()
-              }
-            />
-          ) : listing.tab === "history" ? (
-            <ReviewHistory items={listing.items} {label} {tab} />
-          ) : listing.tab === "proposals" ? (
-            <ReviewHistory
-              items={listing.items.map((tag) => ({
-                id: tag.id,
-                subject: tag.name,
-                note: tag.description,
-                outcome: tag.status,
-                occurred_at: tag.created_at,
-                filed: true,
-                participant: tag.proposer?.name,
-              }))}
-              {label}
-              {tab}
-              proposals
-            />
-          ) : listing.tab === "issues" ? (
-            <CatalogueIssues
-              canMerge={Astro.locals.session?.permissions.includes("build.submission.reject")}
-              issue={listing.items[0]!}
-              skip={page.pagination.nextHref ?? reviewRoute.href({ query: { tab: "issues" } })}
-            />
-          ) : listing.tab === "builds" ? (
-            <BuildVoteList votes={listing.items} {label} />
-          ) : listing.tab === "attention" ? (
-            <DraftList drafts={listing.items} categories={page.categories} {label} />
-          ) : listing.tab === "corrections" ? (
-            <CorrectionList
-              proposals={listing.items.map((proposal) => ({
-                ...proposal,
-                rows: changeRows(
-                  [...new Set([...Object.keys(proposal.before), ...Object.keys(proposal.after)])]
-                    .map((field) => ({
-                      field,
-                      before: proposal.before[field] ?? null,
-                      after: proposal.after[field] ?? null,
-                    }))
-                    .filter(
-                      ({ before, after }) => JSON.stringify(before) !== JSON.stringify(after),
-                    ),
-                ),
-              }))}
-              {label}
-            />
-          ) : listing.tab === "reports" ? (
-            <ReportList groups={listing.items} />
-          ) : listing.tab === "submissions" || listing.tab === "cases" ? (
-            <CaseList items={listing.items} {label} />
-          ) : listing.tab === "versions" ? (
-            <VersionResultList items={listing.items} {label} />
-          ) : listing.tab === "sizes" ? (
-            <DoorNeedList items={listing.items} {label} />
-          ) : listing.tab === "tags" ? (
-            <TagNameList
-              client:load
-              names={listing.items}
-              choices={page.tagChoices ?? { restriction: [], pattern: [], showcase: [] }}
-              {label}
-              canApprove={page.can.approveTags}
-              canReject={page.can.rejectTags}
-            />
-          ) : (
-            <ClaimList
-              claims={listing.items}
-              {label}
-              canApprove={page.can.approveClaims}
-              canReject={page.can.rejectClaims}
-            />
-          )}
-          {listing.tab !== "issues" && <Pagination {...pager} />}
-        </Layout>
-      </Section>
-    </SplitLayout>
+    <PageHeader title={label} {description}>
+      <Fragment slot="actions">
+        {tab === "issues" && (
+          <Button variant="primary" href={catalogueWorkspaceRoute.href()}>
+            {m.reviewOpenWorkspace()}
+          </Button>
+        )}
+        {hasReviewHistory(tab) && <SegmentedControl label={m.reviewView()} items={views} />}
+      </Fragment>
+    </PageHeader>
+    <Layout pattern="stack" gap="lg">
+      {!page.history && tab === "corrections" && (
+        <Notice tone="info">{m.reviewCorrectionsDiscord()}</Notice>
+      )}
+      {!page.history && tab === "tags" && (
+        <CommunityTagReview
+          management={page.management}
+          canRevise={page.can.approveTags}
+          canReassign={page.canReassign}
+        />
+      )}
+      {listing.tab === "issues" && <Pagination {...pager} />}
+      {listing.items.length === 0 ? (
+        <EmptyState title={page.history ? m.reviewHistoryEmpty() : m.reviewEmpty()} />
+      ) : listing.tab === "history" ? (
+        <ReviewHistory items={listing.items} {label} {tab} />
+      ) : listing.tab === "proposals" ? (
+        <ReviewHistory
+          items={listing.items.map((tag) => ({
+            id: tag.id,
+            subject: tag.name,
+            note: tag.description,
+            outcome: tag.status,
+            occurred_at: tag.created_at,
+            filed: true,
+            participant: tag.proposer?.name,
+          }))}
+          {label}
+          {tab}
+          proposals
+        />
+      ) : listing.tab === "issues" ? (
+        <CatalogueIssues
+          canMerge={Astro.locals.session?.permissions.includes("build.submission.reject")}
+          issue={listing.items[0]!}
+          skip={page.pagination.nextHref ?? reviewRoute.href({ query: { tab: "issues" } })}
+        />
+      ) : listing.tab === "attention" ? (
+        <DraftList drafts={listing.items} categories={page.categories} {label} />
+      ) : listing.tab === "corrections" ? (
+        <CorrectionList
+          proposals={listing.items.map((proposal) => ({
+            ...proposal,
+            rows: changeRows(
+              [...new Set([...Object.keys(proposal.before), ...Object.keys(proposal.after)])]
+                .map((field) => ({
+                  field,
+                  before: proposal.before[field] ?? null,
+                  after: proposal.after[field] ?? null,
+                }))
+                .filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after)),
+            ),
+          }))}
+          {label}
+        />
+      ) : listing.tab === "reports" ? (
+        <ReportList groups={listing.items} />
+      ) : listing.tab === "versions" ? (
+        <VersionResultList items={listing.items} {label} />
+      ) : listing.tab === "sizes" ? (
+        <DoorNeedList items={listing.items} {label} />
+      ) : listing.tab === "tags" ? (
+        <TagNameList
+          client:load
+          names={listing.items}
+          choices={page.tagChoices ?? { restriction: [], pattern: [], showcase: [] }}
+          {label}
+          canApprove={page.can.approveTags}
+          canReject={page.can.rejectTags}
+        />
+      ) : (
+        <ClaimList
+          claims={listing.items}
+          {label}
+          canApprove={page.can.approveClaims}
+          canReject={page.can.rejectClaims}
+        />
+      )}
+      {listing.tab !== "issues" && <Pagination {...pager} />}
+    </Layout>
   </Layout>
 </CatalogueLayout>
 <script src="../../features/catalogue/review/assign.ts"></script>

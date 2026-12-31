@@ -1,4 +1,4 @@
-import type { VoteSessionResult } from "@/generated/types.gen";
+import type { ReviewReason, VoteSessionResult } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 
 export const voteResultLabel = (result: VoteSessionResult) =>
@@ -8,6 +8,15 @@ export const voteResultLabel = (result: VoteSessionResult) =>
     cancelled: m.submissionCancelled,
     pending: m.creatorClaimPending,
   })[result]();
+
+/** What an open submission waits for. */
+export const reviewReasonLabel = (reason: ReviewReason) =>
+  ({
+    reply: m.reviewReasonReply,
+    vote: m.reviewReasonVote,
+    decision: m.reviewReasonDecision,
+    unapplied: m.reviewReasonUnapplied,
+  })[reason]();
 
 const STATUSES = {
   approved: { label: m.creatorClaimApproved, tone: "success" },

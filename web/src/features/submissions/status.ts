@@ -160,7 +160,7 @@ export function reviewParts(detail: SubmissionView, vote: VoteSessionDetail | nu
   };
 }
 
-/** Why a decision or a message on the submission page was refused, with what was entered. */
+/** Why a decision, correction or message on a submission was refused, with what was entered. */
 export type SubmissionFailure = {
   decision?: {
     message: string;
@@ -170,5 +170,7 @@ export type SubmissionFailure = {
     fields: Record<string, string[]>;
     text: string;
   };
+  /** The measurements as entered, by field name. */
+  correction?: { message: string; values: Record<string, string> };
   conversation?: { message: string; kind: "note" | "message"; signed: boolean; text: string };
 };

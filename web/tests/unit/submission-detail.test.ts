@@ -103,8 +103,8 @@ it("reopens a refused decision with its reasons, and leaves the other one alone"
   expect(changes.getByRole("checkbox", { name: /^Missing evidence/ })).toBeChecked();
   expect(changes.queryByRole("checkbox", { name: /Outside the build rules/ })).toBeNull();
 
-  await userEvent.click(screen.getByText("Reject submission", { selector: "summary *, summary" }));
-  const reject = form("Reject submission");
+  await userEvent.click(screen.getByText("Reject", { selector: "summary *, summary" }));
+  const reject = form("Reject");
   expect(reject.getByRole("textbox")).toHaveValue("");
   expect(reject.getByRole("checkbox", { name: /^Missing evidence/ })).not.toBeChecked();
 });

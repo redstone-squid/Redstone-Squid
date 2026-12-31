@@ -11,16 +11,12 @@ from squid.core.accounts.models import AliasClaim, CreatorAlias
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistoryEntry, BuildHistorySnapshot
 from squid.core.builds.models import Build, BuildVersionReport
-from squid.core.conversations.domain import Awaiting
-from squid.core.conversations.infrastructure import CASE_SUBMISSION
-from squid.core.conversations.models import Conversation
 from squid.core.errors import NotFoundError
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.reports.infrastructure import visible_report
 from squid.core.reports.models import CatalogueReport
 from squid.core.review_queues import ReviewRecord
-from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.models import TagReviewAction
 from squid.core.versions.models import Version
 
@@ -37,7 +33,6 @@ class PostgresReviewArchive:
         *,
         viewer: int | None,
         all_builds: bool,
-        waiting: bool,
         item: int | None,
     ) -> Page[ReviewRecord]:
         session = self._active_session()
@@ -55,13 +50,6 @@ class PostgresReviewArchive:
                 if not all_builds:
                     query = query.where(visible_report(viewer))
                 order = KeysetOrder(queue, CatalogueReport.resolved_at, CatalogueReport.id, descending=True)
-            case "cases":
-                query = select(Conversation, BuildSubmission.id, BuildSubmission.decision).join(
-                    BuildSubmission, CASE_SUBMISSION
-                )
-                if waiting:
-                    query = query.where(Conversation.awaiting == Awaiting.AUTHOR)
-                order = KeysetOrder(queue, Conversation.updated_at, Conversation.id, descending=True)
             case "issues":
                 query = (
                     select(BuildHistoryEntry, BuildHistorySnapshot.build_revision)
@@ -103,8 +91,6 @@ class PostgresReviewArchive:
                     reviewer = row.resolved_by_account_id
                 case BuildHistoryEntry():
                     reviewer = row.actor_account_id
-                case Conversation():
-                    continue
                 case _:
                     reviewer = row.reviewer_id
             if reviewer is not None:
@@ -146,15 +132,6 @@ class PostgresReviewArchive:
                         record_id=row.record_id,
                         reviewer=actors.get(row.reviewer_id or 0),
                         batch=str(row.resolution_id) if row.resolution_id else None,
-                    )
-                case Conversation():
-                    return ReviewRecord(
-                        id=row.id,
-                        outcome=details[1],
-                        submission_id=str(details[0]),
-                        build_id=row.build_id,
-                        occurred_at=row.updated_at.to_stdlib(),
-                        kind=row.awaiting.value if row.awaiting else None,
                     )
                 case BuildHistoryEntry():
                     return ReviewRecord(

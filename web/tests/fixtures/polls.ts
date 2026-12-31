@@ -38,5 +38,5 @@ export async function routePolls(
     } satisfies NetworkPollsListResponse);
   }
   const poll = polls.find(({ id }) => id === Number(segment));
-  return poll === undefined ? problem(request, 404, "NOT_FOUND") : Response.json(poll);
+  return poll && Response.json(poll);
 }

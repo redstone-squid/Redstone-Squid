@@ -27,8 +27,7 @@ use their workflow queries. The other views read [retained records](../../squid/
 
 | Queue | Current work | Other views |
 | --- | --- | --- |
-| Builds | Open build and edit votes | Closed rounds, including cancellations. A submission link with `review_session_id` shows the reviewed revision and round result separately from the current status. |
-| Cases | Staff owe a reply | Waiting on author and All conversations. The submission determines completion. |
+| Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. |
 | Attention | Drafts needing help | Live only. Drafts can expire, be discarded or return to the inbox. |
 | Issues | Published builds matching live checks | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. |
 | Corrections | Unapplied, unexpired proposals | Applied and expired proposals with field comparisons. |

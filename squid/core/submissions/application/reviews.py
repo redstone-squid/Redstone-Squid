@@ -36,6 +36,34 @@ class SubmissionSummary:
     decided_revision: int | None
 
 
+class ReviewView(StrEnum):
+    """Which submissions a reviewer lists."""
+
+    OPEN = "open"
+    """Staff owe a decision or a reply."""
+    AUTHOR = "author"
+    """Staff asked for changes and the author has not made them."""
+    DECIDED = "decided"
+
+
+class ReviewReason(StrEnum):
+    """What an open submission waits for."""
+
+    REPLY = "reply"
+    """Its author wrote or resubmitted last."""
+    VOTE = "vote"
+    DECISION = "decision"
+    UNAPPLIED = "unapplied"
+    """An edit whose vote has closed, though the edit was never applied."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewedSubmission:
+    submission: SubmissionSummary
+    reason: ReviewReason | None
+    """None unless staff owe the next step."""
+
+
 @dataclass(frozen=True)
 class SubmissionChange:
     """One changed field, with its JSON value before and after review."""
@@ -156,7 +184,6 @@ class PortfolioBuild:
 @dataclass(frozen=True, slots=True)
 class SubmissionListFilters:
     statuses: tuple[SubmissionStatus, ...] = ()
-    without_open_vote: bool = False
 
 
 ALL_SUBMISSIONS = SubmissionListFilters()

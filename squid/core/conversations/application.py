@@ -19,12 +19,10 @@ from squid.core.conversations.domain import (
     NewEntry,
     Subject,
     TimelineEntry,
-    WaitingCase,
 )
 from squid.core.conversations.errors import AwaitingStaffError
 from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.i18n import tr
-from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_DISCUSS
@@ -43,8 +41,6 @@ class ConversationRepository(Protocol):
     async def requested_changes(self, subject: Subject, *, staff: bool) -> TimelineEntry | None: ...
 
     async def unanswered_changes(self, *, before: Instant, limit: int) -> tuple[Subject, ...]: ...
-
-    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]: ...
 
     async def unanswered(self, subject: Subject) -> int: ...
 
@@ -187,12 +183,6 @@ class Conversations:
             timeline = await uow.conversations.timeline(subject, staff=staff, as_staff=from_staff)
             await uow.commit()
         return timeline
-
-    async def waiting_on_staff(self, selector: PageSelector, page_size: int) -> Page[WaitingCase]:
-        """Cases whose next entry is staff's, longest waiting first, for those who may discuss them."""
-        async with self._uow_factory() as uow:
-            await self._permissions.require(self._actor, BUILD_SUBMISSION_DISCUSS, uow=uow)
-            return await uow.conversations.waiting_on_staff(selector, page_size)
 
     async def note_resubmission(self, build_id: int, revision: int) -> None:
         """Hand a build back to staff when its author edits it after staff asked for changes.

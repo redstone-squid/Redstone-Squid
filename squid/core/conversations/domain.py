@@ -156,13 +156,3 @@ class ForumItem:
     """None until the bot opens the conversation's post."""
     awaiting: Awaiting | None
     entry: TimelineEntry
-
-
-@dataclass(frozen=True, slots=True)
-class WaitingCase:
-    """A case waiting on staff, and since when: its last message or event."""
-
-    submission_id: UUID
-    build_id: int
-    edit: bool
-    since: Instant

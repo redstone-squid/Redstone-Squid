@@ -37,8 +37,6 @@
     ["undo", m.reviewResolvedUndo],
   ]);
   const kinds = new Map<string, () => string>([
-    ["staff", m.reviewWaitingStaff],
-    ["author", m.reviewWaitingAuthor],
     ["incorrect_data", m.reportsIncorrectData],
     ["wrong_category", m.reportsWrongCategory],
     ["invalid", m.reportsInvalid],
@@ -93,9 +91,7 @@
           : reviewRoute.href({ query: { tab, status: "history", item: item.id } })}
       description={item.filed
         ? m.submissionSubmittedOn({ date: item.occurred_at })
-        : tab === "cases"
-          ? m.reviewUpdated({ date: item.occurred_at })
-          : m.reviewDecidedOn({ date: item.occurred_at })}
+        : m.reviewDecidedOn({ date: item.occurred_at })}
     >
       {#snippet meta()}
         <Layout pattern="cluster" gap="xs">

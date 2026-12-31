@@ -4,7 +4,7 @@ import { expect, openNavigation, openReviewQueue, test } from "@tests/support/te
 
 test.use({ reducedMotion: "reduce" });
 
-test("a moderator opens a case waiting on staff, takes a meme down and maps a misspelled tag", async ({
+test("a moderator corrects and approves a submission, takes a meme down and maps a misspelled tag", async ({
   context,
   page,
 }) => {
@@ -13,12 +13,28 @@ test("a moderator opens a case waiting on staff, takes a meme down and maps a mi
   await openNavigation(page, "en");
   await page.getByRole("button", { name: "Lamp Keeper" }).click();
   await page.getByRole("link", { name: m.submissionReviewQueue("en") }).click();
-  await openReviewQueue(page, m.reviewTabCases("en"));
-  await expect(page.getByRole("link", { name: "Copper Bolt 5×5" })).toHaveAttribute(
-    "href",
-    "/submissions/00000000-0000-4000-8000-000000000031",
-  );
-  await openReviewQueue(page, m.reportsTitle("en"));
+  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).fill("240");
+  await expect(page).toPassAxe();
+  // Enter saves the measurements; only the button approves.
+  const save = page.waitForRequest((request) => request.method() === "POST");
+  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).press("Enter");
+  expect((await save).postData()).not.toContain("approve");
+  await expect(
+    page.getByRole("status").filter({ hasText: m.reviewDoneCorrected("en") }),
+  ).toBeVisible();
+  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).fill("250");
+  const approve = page.waitForRequest((request) => request.method() === "POST");
+  await page.getByRole("button", { name: m.submissionDecideApprove("en"), exact: true }).click();
+  expect((await approve).postData()).toContain("250");
+  await expect(
+    page.getByRole("status").filter({ hasText: m.reviewDoneApproved("en") }),
+  ).toBeVisible();
+  // The next submission opens in its place.
+  await expect(page.getByText("Measured again in game")).toBeVisible();
+  await page.getByRole("link", { name: m.reviewListHide("en") }).click();
+  await expect(page.getByRole("list", { name: m.reviewTabSubmissions("en") })).toHaveCount(0);
+
+  await openReviewQueue(page, m.reviewGroupReports("en"));
 
   const group = page.getByRole("article").filter({ hasText: m.reportsInvalid("en") });
   await expect(group.getByText("Just a meme")).toBeVisible();
@@ -32,7 +48,7 @@ test("a moderator opens a case waiting on staff, takes a meme down and maps a mi
   ).toBeVisible();
   await expect(group).toHaveCount(0);
 
-  await openReviewQueue(page, m.reviewTabTags("en"));
+  await openReviewQueue(page, m.reviewGroupTags("en"));
   const map = m.reviewTagMapNamed({ tag: "Full Seamless" }, "en");
   await page.getByRole("button", { name: map }).click();
   await expect(

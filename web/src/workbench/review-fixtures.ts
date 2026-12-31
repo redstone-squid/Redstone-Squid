@@ -109,7 +109,23 @@ export function reviewFixtures() {
       }),
     ],
     versions: [item("versions", { description: "Java 1.21.4" })],
-    cases: [item("cases", { subject: "submission", subject_id: "story-submission" })],
+    submissions: (["decision", "reply"] as const).map((reason, index) => ({
+      ...item(reason, { subject: "submission" }),
+      href: "#submissionqueue",
+      submission: {
+        reason,
+        submission: {
+          id: reason,
+          build_id: standard.id,
+          title: null,
+          kind: index === 0 ? ("new_build" as const) : ("edit" as const),
+          status: "pending" as const,
+          submitted_at: created_at,
+          published: index === 1,
+          decided_revision: null,
+        },
+      },
+    })),
     reports: [
       {
         build: standard,

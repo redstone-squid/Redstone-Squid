@@ -38,7 +38,8 @@ from squid.core.permissions.domain.catalogue import (
 from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
-from squid.core.review_queues import REVIEW_QUEUES, ReviewItem, ReviewRecord
+from squid.core.review_queues import REVIEW_QUEUES, ReviewItem, ReviewRecord, SubmissionQueue
+from squid.core.submissions.application.reviews import ReviewView
 from squid.core.versions.domain import Edition
 
 
@@ -301,12 +302,24 @@ async def list_items(
     offset: OffsetParam = None,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
+    view: FromQuery[ReviewView] = ReviewView.OPEN,
 ) -> Page[ReviewItem]:
-    """Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most."""
+    """Page the queue's pending items, oldest first. Doors missing facts start with those that miss the most.
+
+    Submissions also have `view=author`, for those staff sent back, and `view=decided`.
+    """
     caller.require_account_id()
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
             await caller.require(application.permissions, queue.read)
+            if view is not ReviewView.OPEN:
+                if not isinstance(queue, SubmissionQueue):
+                    raise NotFoundError
+                return Page.from_domain(
+                    await queue.submissions(
+                        application, view, resolve_selector(offset=offset, cursor=cursor), page_size
+                    )
+                )
             return Page.from_domain(
                 await queue.items(
                     application,
@@ -331,10 +344,9 @@ async def list_history(
     offset: OffsetParam = None,
     cursor: CursorParam = None,
     page_size: PageSizeParam = 20,
-    waiting: FromQuery[bool] = False,
     item: FromQuery[int | None] = None,
 ) -> Page[ReviewRecord]:
-    """Page past decisions or case conversations, including those waiting on their author."""
+    """Page past decisions, newest first."""
     caller.require_account_id()
     for queue in REVIEW_QUEUES:
         if queue.key == queue_key:
@@ -344,7 +356,6 @@ async def list_history(
                     queue,
                     resolve_selector(offset=offset, cursor=cursor),
                     page_size,
-                    waiting=waiting,
                     item=item,
                 )
             )

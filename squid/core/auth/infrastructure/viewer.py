@@ -5,7 +5,7 @@ from typing import cast
 from uuid import UUID
 
 from pydantic import JsonValue
-from sqlalchemy import func, null, select, true
+from sqlalchemy import case, false, func, null, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
@@ -20,6 +20,7 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.history_models import BuildHistorySnapshot
 from squid.core.builds.infrastructure.queries import PostgresBuildQueries
 from squid.core.builds.models import Build
+from squid.core.conversations.infrastructure import replied_submission
 from squid.core.notifications.domain import InboxVisibility, SubscriptionTarget
 from squid.core.notifications.infrastructure.repository import inbox_predicates
 from squid.core.notifications.models import InboxNotification, NotificationSubscription
@@ -28,7 +29,11 @@ from squid.core.persistence.paging import KeysetOrder
 from squid.core.submissions.application.reviews import (
     ACTIVE_SUBMISSIONS,
     ALL_SUBMISSIONS,
+    COMPLETED_SUBMISSIONS,
     PortfolioBuild,
+    ReviewedSubmission,
+    ReviewReason,
+    ReviewView,
     SubmissionChange,
     SubmissionDetail,
     SubmissionListFilters,
@@ -108,19 +113,6 @@ class PostgresViewerRepository:
     ) -> Page[SubmissionSummary]:
         session = self._active_session()
         where = BuildSubmission.submitter_account_id == account_id if account_id is not None else true()
-        if filters.without_open_vote:
-            # An edit has its own vote. A new build can have several rounds of review.
-            open_vote = (
-                select(BuildVoteSession.vote_session_id)
-                .join(VoteSession, VoteSession.id == BuildVoteSession.vote_session_id)
-                .where(
-                    VoteSession.status == VoteStatus.OPEN,
-                    BuildVoteSession.build_id == BuildSubmission.build_id,
-                    (BuildVoteSession.vote_session_id == BuildSubmission.edit_vote_id)
-                    | (BuildSubmission.edit_vote_id.is_(None) & BuildVoteSession.proposal_revision.is_(None)),
-                )
-            )
-            where = where & ~open_vote.exists()
         if filters.statuses:
             where = where & BuildSubmission.decision.in_(filters.statuses)
         query = (
@@ -129,12 +121,59 @@ class PostgresViewerRepository:
             .where(where)
         )
         page = await KeysetOrder(
-            "my_submissions" if account_id is not None else "submission_queue",
+            "my_submissions" if account_id is not None else "all_submissions",
             BuildSubmission.submitted_at,
             BuildSubmission.id,
             descending=account_id is not None,
         ).page(session, query, selector, page_size=page_size)
         return page.with_items(self._submission_summary(*row) for row in page.items)
+
+    async def reviewed_submissions(
+        self, view: ReviewView, selector: PageSelector, page_size: int, *, replies: bool
+    ) -> Page[ReviewedSubmission]:
+        # An edit has its own vote. A new build can have several rounds of review.
+        voting = (
+            select(BuildVoteSession.vote_session_id)
+            .join(VoteSession, VoteSession.id == BuildVoteSession.vote_session_id)
+            .where(
+                VoteSession.status == VoteStatus.OPEN,
+                BuildVoteSession.build_id == BuildSubmission.build_id,
+                (BuildVoteSession.vote_session_id == BuildSubmission.edit_vote_id)
+                | (BuildSubmission.edit_vote_id.is_(None) & BuildVoteSession.proposal_revision.is_(None)),
+            )
+            .exists()
+        )
+        replied = replied_submission() if replies else false()
+        pending = BuildSubmission.decision == SubmissionStatus.PENDING
+        reason = case(
+            (replied, ReviewReason.REPLY.value),
+            (~pending, None),
+            (voting, ReviewReason.VOTE.value),
+            (BuildSubmission.edit_vote_id.is_not(None), ReviewReason.UNAPPLIED.value),
+            else_=ReviewReason.DECISION.value,
+        )
+        match view:
+            case ReviewView.OPEN:
+                where = pending | replied
+            case ReviewView.AUTHOR:
+                where = (BuildSubmission.decision == SubmissionStatus.CHANGES_REQUESTED) & ~replied
+            case ReviewView.DECIDED:
+                where = BuildSubmission.decision.in_(COMPLETED_SUBMISSIONS.statuses)
+        query = (
+            select(BuildSubmission, Build.display_name, Build.submission_status, reason)
+            .outerjoin(Build, Build.id == BuildSubmission.build_id)
+            .where(where)
+        )
+        page = await KeysetOrder(
+            f"{view}_reviews",
+            BuildSubmission.submitted_at,
+            BuildSubmission.id,
+            descending=view is not ReviewView.OPEN,
+        ).page(self._active_session(), query, selector, page_size=page_size)
+        return page.with_items(
+            ReviewedSubmission(self._submission_summary(*row), None if waits is None else ReviewReason(waits))
+            for *row, waits in page.items
+        )
 
     async def submission(
         self, identifier: UUID, owner: int | None, review_session_id: int | None = None

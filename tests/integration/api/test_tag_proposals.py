@@ -112,9 +112,7 @@ async def test_tag_review_and_restriction_alias(
         assert (await client.post(f"{base}/archive", json={"revision": approved.json()["revision"]})).status_code == 200
         assert (await client.get("/tags", params={"q": "First"})).json()["total"] == 0
         async with factory() as uow:
-            history = await uow.review_archive.page(
-                "tags", PageSelector(), 20, viewer=None, all_builds=True, waiting=False, item=None
-            )
+            history = await uow.review_archive.page("tags", PageSelector(), 20, viewer=None, all_builds=True, item=None)
         assert [(record.outcome, record.subject) for record in history.items] == [
             ("archived", "First"),
             ("rejected", "Second"),

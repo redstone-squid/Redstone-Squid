@@ -16,13 +16,11 @@ from squid.core.builds.application.queries import PublicBuildSummary, private_bu
 from squid.core.builds.application.tag_review import TagReview
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.history import HistoryActor
-from squid.core.conversations.application import Conversations
 from squid.core.errors import NotFoundError
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import (
     ACCOUNT_CLAIM_LIST,
-    BUILD_SUBMISSION_DISCUSS,
     BUILD_SUBMISSION_EDIT,
     BUILD_SUBMISSION_VIEW_PENDING,
     REPORT_LIST,
@@ -38,9 +36,8 @@ from squid.core.submissions.application.recalculation_values import (
     RecalculationProposalSort,
     RecalculationProposalStatus,
 )
+from squid.core.submissions.application.reviews import ReviewedSubmission, ReviewView
 from squid.core.unit_of_work import ReadUnitOfWork, UnitOfWorkFactory
-from squid.core.voting.application import VoteService
-from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, ReviewFilters, ReviewSort, VoteStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,10 +55,10 @@ class ReviewQueue(ABC):
     @property
     def history_path(self) -> str | None:
         match self.key:
-            case "attention" | "sizes" | "submissions":
+            case "attention" | "sizes":
                 return None
-            case "builds":
-                return "/v1/vote-sessions?status=closed&sort=decided"
+            case "submissions":
+                return "/v1/review-queues/submissions/items?view=decided"
             case "corrections":
                 return "/v1/submissions/revisions?status=applied&status=expired&sort=decided"
             case _:
@@ -88,6 +85,7 @@ class ReviewItem:
     build: PublicBuildSummary | None = None
     needs: tuple[MissingDoorFact, ...] = ()
     """What the build lacks before it can hold records, most important first."""
+    submission: ReviewedSubmission | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -122,7 +120,6 @@ class ReviewArchive(Protocol):
         *,
         viewer: int | None,
         all_builds: bool,
-        waiting: bool,
         item: int | None,
     ) -> Page[ReviewRecord]: ...
 
@@ -139,16 +136,16 @@ class ReviewHistory:
     actor: Actor
 
     async def page(
-        self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, waiting: bool, item: int | None
+        self, queue: ReviewQueue, selector: PageSelector, page_size: int, *, item: int | None
     ) -> Page[ReviewRecord]:
-        if queue.history_path is None or queue.key in {"builds", "corrections"} or (waiting and queue.key != "cases"):
+        if queue.history_path is None or queue.key in {"submissions", "corrections"}:
             raise NotFoundError
         await self.permissions.require(self.actor, queue.read)
         viewer = private_build_submitter(self.actor)
         all_builds = (await self.permissions.check(self.actor, BUILD_SUBMISSION_VIEW_PENDING)).allowed
         async with self.factory() as uow:
             return await uow.review_archive.page(
-                queue.key, selector, page_size, viewer=viewer, all_builds=all_builds, waiting=waiting, item=item
+                queue.key, selector, page_size, viewer=viewer, all_builds=all_builds, item=item
             )
 
 
@@ -162,8 +159,6 @@ class QueueSources(Protocol):
     @property
     def permissions(self) -> PermissionService: ...
     @property
-    def votes(self) -> VoteService: ...
-    @property
     def submission_recalculations(self) -> RecalculationProposalService: ...
     @property
     def tag_review(self) -> TagReview: ...
@@ -175,25 +170,6 @@ class QueueSources(Protocol):
     def submission_drafts(self) -> SubmissionDraftService: ...
     @property
     def accounts(self) -> AccountService: ...
-    @property
-    def conversations(self) -> Conversations: ...
-
-
-class BuildReviewQueue(ReviewQueue):
-    @override
-    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        votes = await sources.votes.list_reviews(
-            ReviewFilters(statuses=(VoteStatus.OPEN,)),
-            sort=ReviewSort.OLDEST,
-            selector=selector,
-            page_size=page_size,
-        )
-        items = (
-            ReviewItem(str(vote.id), "build", str(vote.target.build_id))
-            for vote in votes.items
-            if isinstance(vote.target, BuildVoteTarget | BuildEditVoteTarget)
-        )
-        return votes.with_items(items)
 
 
 class RecalculationQueue(ReviewQueue):
@@ -266,41 +242,30 @@ class VersionResultQueue(ReviewQueue):
         return pending_results_page.with_items(items)
 
 
-class PendingSubmissionQueue(ReviewQueue):
+class SubmissionQueue(ReviewQueue):
     @override
     async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        page = await sources.viewer_queries.pending_submissions(selector, page_size)
+        return await self.submissions(sources, ReviewView.OPEN, selector, page_size)
+
+    async def submissions(
+        self, sources: QueueSources, view: ReviewView, selector: PageSelector, page_size: int
+    ) -> Page[ReviewItem]:
+        page = await sources.viewer_queries.reviewed_submissions(view, selector, page_size)
         summaries = {
             summary.id: summary
-            for summary in await sources.build_queries.get_summaries([row.build_id for row in page.items])
+            for summary in await sources.build_queries.get_summaries([row.submission.build_id for row in page.items])
         }
         return page.with_items(
-            ReviewItem(str(row.id), "submission", str(row.id), row.kind, summaries.get(row.build_id))
+            ReviewItem(
+                str(row.submission.id),
+                "submission",
+                str(row.submission.id),
+                row.submission.kind,
+                summaries.get(row.submission.build_id),
+                submission=row,
+            )
             for row in page.items
         )
-
-
-class CaseQueue(ReviewQueue):
-    """Case conversations whose author wrote or resubmitted last, so staff owe a reply."""
-
-    @override
-    async def _pending(self, sources: QueueSources, selector: PageSelector, page_size: int) -> Page[ReviewItem]:
-        cases = await sources.conversations.waiting_on_staff(selector, page_size)
-        summaries = {
-            summary.id: summary
-            for summary in await sources.build_queries.get_summaries([case.build_id for case in cases.items])
-        }
-        items = tuple(
-            ReviewItem(
-                str(case.submission_id),
-                "submission",
-                str(case.submission_id),
-                "edit" if case.edit else "build",
-                summaries.get(case.build_id),
-            )
-            for case in cases.items
-        )
-        return cases.with_items(items)
 
 
 class CreditClaimQueue(ReviewQueue):
@@ -335,13 +300,11 @@ class DoorSizeQueue(ReviewQueue):
 
 
 REVIEW_QUEUES = (
-    CatalogueIssues("issues", "/v1/review-queues/issues/items", BUILD_SUBMISSION_EDIT),
-    BuildReviewQueue("builds", "/v1/vote-sessions?status=open&sort=oldest", BUILD_SUBMISSION_VIEW_PENDING),
-    PendingSubmissionQueue("submissions", "/v1/review-queues/submissions/items", BUILD_SUBMISSION_VIEW_PENDING),
-    CaseQueue("cases", "/v1/review-queues/cases/items", BUILD_SUBMISSION_DISCUSS),
+    CatalogueIssues("issues", "/v1/review-queues/issues/items", BUILD_SUBMISSION_EDIT, backlog=True),
+    SubmissionQueue("submissions", "/v1/review-queues/submissions/items", BUILD_SUBMISSION_VIEW_PENDING),
     DraftAttentionQueue("attention", "/v1/submissions/inbox?sort=oldest", BUILD_SUBMISSION_EDIT),
     RecalculationQueue("corrections", "/v1/submissions/revisions?status=pending&sort=oldest", BUILD_SUBMISSION_EDIT),
-    TagNameQueue("tags", "/v1/tags/review", TAG_PROPOSAL_LIST),
+    TagNameQueue("tags", "/v1/tags/review", TAG_PROPOSAL_LIST, backlog=True),
     VersionResultQueue("versions", "/v1/review-queues/versions/items", BUILD_SUBMISSION_EDIT),
     CatalogueReportQueue(
         "reports", "/v1/review-queues/reports", REPORT_LIST, REPORT_SUBMIT, "/v1/review-queues/reports"

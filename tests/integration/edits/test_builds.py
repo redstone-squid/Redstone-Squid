@@ -83,7 +83,7 @@ from squid.core.settings.models import RuntimeSetting
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
-from squid.core.submissions.application.reviews import SubmissionChange
+from squid.core.submissions.application.reviews import ReviewReason, ReviewView, SubmissionChange
 from squid.core.submissions.domain import DraftChange, DraftChangeKey, FieldOperation, FieldOperationKind
 from squid.core.submissions.domain.build_edit import EditFileSelection
 from squid.core.submissions.domain.finalization import (
@@ -528,8 +528,8 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
             EventKind.RESUBMITTED,
         ]
         # The revised edit waits on staff until it is withdrawn.
-        inbox = Conversations(factory, permissions, actor=staff)
-        assert (await inbox.waiting_on_staff(FIRST_PAGE, 10)).total == 1
+        [waiting] = (await views.reviewed_submissions(ReviewView.OPEN, FIRST_PAGE, 10)).items
+        assert (waiting.submission.id, waiting.reason) == (submission_id, ReviewReason.REPLY)
         author = UserActor(account_id=creator.id)
         withdrawal = SubmissionReviews(
             ViewerQueries(factory, permissions, actor=author),
@@ -540,7 +540,7 @@ async def test_staff_decide_a_proposed_edit_without_waiting_for_its_vote(
             actor=author,
         )
         await withdrawal.withdraw(submission_id)
-        assert (await inbox.waiting_on_staff(FIRST_PAGE, 10)).total == 0
+        assert (await views.reviewed_submissions(ReviewView.OPEN, FIRST_PAGE, 10)).total == 0
         assert await proposer.requested_changes(build.id) is None
         return
     with pytest.raises(SubmissionNotPendingError):
@@ -702,8 +702,9 @@ async def test_staff_ask_for_changes_and_the_author_edit_returns_the_build_to_re
         await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Why?")
     with pytest.raises(AwaitingStaffError):
         await conversations(owner).post(submission_id, EntryKind.MESSAGE, "Hello?")
-    [waiting] = (await conversations(staff).waiting_on_staff(FIRST_PAGE, 10)).items
-    assert (waiting.submission_id, waiting.build_id, waiting.edit) == (submission_id, build.id, False)
+    queue = ViewerQueries(factory, permissions, actor=staff)
+    [waiting] = (await queue.reviewed_submissions(ReviewView.OPEN, FIRST_PAGE, 10)).items
+    assert (waiting.submission.id, waiting.reason) == (submission_id, ReviewReason.REPLY)
 
     # The author hears every staff message and request, and the reasons for the rejection, but no note.
     async with sessions() as session:

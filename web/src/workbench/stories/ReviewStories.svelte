@@ -1,8 +1,6 @@
 <script lang="ts">
   import * as m from "@/locales/messages-review.gen";
-  import BuildVoteList from "@/features/catalogue/review/BuildVoteList.svelte";
   import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
-  import { reviewVotes } from "@/workbench/submission-fixtures";
   import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
   import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
   import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
@@ -11,7 +9,11 @@
   import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
   import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
   import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
-  import CaseList from "@/features/submissions/CaseList.svelte";
+  import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
+  import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
+  import SubmissionMeasurements from "@/features/submissions/SubmissionMeasurements.svelte";
+  import SubmissionQueue from "@/features/catalogue/review/SubmissionQueue.svelte";
+  import { buildDetailScenarios } from "@/workbench/fixtures";
   import { reviewFixtures } from "@/workbench/review-fixtures";
   import Story from "./Story.svelte";
 
@@ -19,8 +21,21 @@
   const queues = reviewFixtures();
 </script>
 
-<Story name="BuildVoteList" source="features/catalogue/review/BuildVoteList.svelte">
-  <BuildVoteList label={m.reviewTabBuilds()} votes={reviewVotes()} />
+<Story name="ReviewTabs" source="features/catalogue/review/ReviewTabs.svelte">
+  <ReviewTabs
+    counts={{ submissions: 28, attention: 0, corrections: 2, reports: 1, issues: 531, tags: 540 }}
+    current="submissions"
+  />
+</Story>
+
+<Story name="QueueBar" source="features/catalogue/review/QueueBar.svelte">
+  <QueueBar
+    status={m.reviewReasonDecision()}
+    position={{ current: 1, total: 28 }}
+    previousHref={null}
+    nextHref="#queuebar"
+    toggle={{ href: "#queuebar", hidden: false }}
+  />
 </Story>
 
 <Story
@@ -63,8 +78,20 @@
   </fieldset>
 </Story>
 
-<Story name="CaseList" source="features/submissions/CaseList.svelte">
-  <CaseList items={queues.cases} label={m.reviewTabCases()} />
+<Story name="SubmissionQueue" source="features/catalogue/review/SubmissionQueue.svelte">
+  <SubmissionQueue
+    items={queues.submissions}
+    label={m.reviewTabSubmissions()}
+    current={queues.submissions[0]?.id}
+  />
+</Story>
+
+<Story
+  name="SubmissionMeasurements"
+  source="features/submissions/SubmissionMeasurements.svelte"
+  inert
+>
+  <SubmissionMeasurements build={buildDetailScenarios().door} />
 </Story>
 
 <Story name="ReportList" source="features/catalogue/review/ReportList.svelte" inert>

@@ -63,7 +63,7 @@
 
 <Layout pattern="stack" gap="lg">
   {#each groups.map( (group) => ({ group, ...subject(group) }) ) as { group, title, href, field, id } (`${field}:${String(id)}:${group.kind}`)}
-    <Card {title} headingLevel={3} {href} eyebrow={kinds[group.kind]()}>
+    <Card {title} headingLevel={2} {href} eyebrow={kinds[group.kind]()}>
       <Layout pattern="stack" gap="md">
         {#if group.record && group.record.holder_builds.length > 0}
           <Layout pattern="stack" gap="xs">
