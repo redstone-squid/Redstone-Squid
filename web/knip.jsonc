@@ -17,7 +17,7 @@
     "src/layouts/navigation.ts",
     "src/features/notifications/bell.ts",
     "src/features/catalogue/link-previews/link-previews.ts",
-    "src/features/catalogue/review/assign.ts",
+    "src/features/catalogue/review/open-tag.ts",
   ],
   "ignore": ["src/generated/**", "**/*.gen.ts"],
   // Approved libraries installed before their first use, so agents reach for them instead of

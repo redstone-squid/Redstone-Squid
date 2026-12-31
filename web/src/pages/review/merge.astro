@@ -1,12 +1,15 @@
 ---
 import DuplicateReview from "@/features/catalogue/review/DuplicateReview.svelte";
 import { ApiError } from "@/api-client/api-error";
-import { buildsGet } from "@/generated/sdk.gen";
+import { errorMessage } from "@/api-client/mutation";
+import { buildsGet, catalogueMergeDuplicate } from "@/generated/sdk.gen";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
-import { mergeReviewRoute, reviewRoute } from "@/navigation/review";
+import { mergeReviewRoute, questionsRoute } from "@/navigation/review";
 import { load } from "@/server/api";
-import { requireSession } from "@/server/session";
+import { PostedForm } from "@/server/posted-form";
+import { requireSession, requireWriteSession } from "@/server/session";
+import Notice from "@/ui/feedback/Notice.svelte";
 import Button from "@/ui/actions/Button.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
@@ -22,6 +25,30 @@ const { build, other } = mergeReviewRoute.read(Astro.url);
 if (!build || !other || build < 1 || other < 1) throw new ApiError(400);
 const read = (id: number) =>
   load(buildsGet({ client: Astro.locals.api, headers, path: { build_id: id } }));
+let failure = "";
+if (Astro.request.method === "POST") {
+  const writes = requireWriteSession(Astro);
+  const form = await PostedForm.read(Astro.request);
+  try {
+    await load(
+      catalogueMergeDuplicate({
+        client: Astro.locals.api,
+        headers: writes,
+        path: { keep: form.id("keep"), duplicate: form.id("duplicate") },
+        body: {
+          keep_revision: form.id("keep_revision"),
+          duplicate_revision: form.id("duplicate_revision"),
+        },
+      }),
+    );
+    return Astro.redirect(questionsRoute.href({ query: { done: "merged" } }), 303);
+  } catch (caught) {
+    const error = ApiError.from(caught);
+    if (error.status === 401) throw error;
+    failure = errorMessage(error);
+    Astro.response.status = error.status;
+  }
+}
 const [first, second] = await Promise.all([read(build), read(other)]);
 const title = m.issueMerge();
 ---
@@ -29,7 +56,12 @@ const title = m.issueMerge();
 <CatalogueLayout {title} noindex>
   <Layout pattern="stack" gap="lg">
     <PageHeader {title} description={m.issueMergeHelp()} />
+    {failure && (
+      <Notice tone="danger" role="alert">
+        {failure}
+      </Notice>
+    )}
     <DuplicateReview {first} {second} />
-    <Button href={reviewRoute.href({ query: { tab: "issues", build } })}>{m.draftCancel()}</Button>
+    <Button href={questionsRoute.href()}>{m.draftCancel()}</Button>
   </Layout>
 </CatalogueLayout>

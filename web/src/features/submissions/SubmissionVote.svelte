@@ -3,7 +3,7 @@
   import ThumbsUp from "@lucide/svelte/icons/thumbs-up";
   import type { SubmissionView, VoteSessionDetail } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import { MEASUREMENTS_FORM } from "./corrections";
+  import { MEASUREMENTS_FORM } from "@/navigation/review";
   import { reviewParts, type SubmissionFailure } from "./status";
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
   import Button from "@/ui/actions/Button.svelte";

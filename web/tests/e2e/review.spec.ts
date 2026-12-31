@@ -1,4 +1,5 @@
 import * as m from "@/locales/messages.gen";
+import * as workspace from "@/locales/messages-workspace.gen";
 import { signInAs } from "@tests/support/session";
 import { expect, openNavigation, openReviewQueue, test } from "@tests/support/test";
 
@@ -33,6 +34,23 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await expect(page.getByText("Measured again in game")).toBeVisible();
   await page.getByRole("link", { name: m.reviewListHide("en") }).click();
   await expect(page.getByRole("list", { name: m.reviewTabSubmissions("en") })).toHaveCount(0);
+
+  await openReviewQueue(page, m.reviewGroupCleanup("en"));
+  const thunderbolt = page.getByRole("checkbox", { name: "Thunderbolt", exact: true });
+  await thunderbolt.check();
+  await page.getByRole("button", { name: /^2\. / }).click();
+  // Each file keeps its own builds.
+  await expect(thunderbolt).not.toBeChecked();
+  await expect(page).toPassAxe();
+  const sort = page.waitForRequest((request) => request.method() === "POST");
+  await page.getByRole("button", { name: workspace.workspaceSave("en") }).click();
+  expect((await sort).postData()).toMatch(/name="file-first"\s+1\s/);
+  await expect(
+    page.getByRole("status").filter({ hasText: workspace.issueSaved("en") }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: m.reviewTabQuestions("en") }).click();
+  await expect(page.getByText("its reply says 0.6 s").first()).toBeVisible();
+  await expect(page).toPassAxe();
 
   await openReviewQueue(page, m.reviewGroupReports("en"));
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { text as readText } from "node:stream/consumers";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -19,6 +20,8 @@ import type {
   QueueLinks,
   RecalculationProposalResponse,
   RecordPreview,
+  CatalogueIssue,
+  ReviewIndex,
   ReviewItem,
   ReviewedNameView,
   MappingResponse,
@@ -866,6 +869,7 @@ function session(request: Request): SessionSnapshot {
         name === "moderator"
           ? {
               submissions: 2,
+              issues: 2,
               attention: 1,
               corrections: 1,
               reports: 1,
@@ -1931,6 +1935,41 @@ function reviewPage(url: URL, items: unknown[]) {
   });
 }
 
+/** Two builds from one post, with two files nobody sorted and a question about the second. */
+function catalogueIssue(id: number) {
+  return {
+    category: "door",
+    id,
+    revision: builds[id - 1]?.revision ?? 1,
+    title: detail.catalogue_name.inline,
+    description: null,
+    credits: ["CircuitSage"],
+    timings: {},
+    position: id,
+    width: 9,
+    height: 7,
+    depth: 4,
+    reported: null,
+    calculated: 252,
+    conflict: false,
+    notes: id === 2 ? ["The post says 0.4 s to close, but its reply says 0.6 s."] : [],
+    sources: [
+      {
+        link: "https://discord.com/channels/1/2/3",
+        content: "in order:\nsmallest 5x5 door\nsame door, hidden input",
+      },
+    ],
+    attachments: ["first", "second"].map((identity) => ({
+      identity,
+      filename: `${identity}.png`,
+      detail: "",
+      mime: "image/png",
+    })),
+    images: [],
+    videos: [],
+  } satisfies CatalogueIssue;
+}
+
 function queuedSubmission(
   id: string,
   kind: "new_build" | "edit",
@@ -1974,6 +2013,16 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
   if (request.method === "POST" && url.pathname.startsWith("/v1/tags/review/"))
     return csrfMatches(request)
       ? json({ changed: [1], failed: [] } satisfies MappingResponse)
+      : problem(request, 403, "FORBIDDEN");
+  const issue = /^\/v1\/review-queues\/catalogue-issues\/(\d+)$/.exec(url.pathname)?.[1];
+  if (issue !== undefined) return json(catalogueIssue(Number(issue)));
+  if (url.pathname.startsWith("/v1/review-queues/catalogue-issues/"))
+    return new Response(readFileSync("public/fixtures/copper-door.svg"), {
+      headers: { "Content-Type": "image/svg+xml" },
+    });
+  if (request.method === "POST" && url.pathname === "/v1/review-queues/catalogue/save")
+    return csrfMatches(request)
+      ? json({ receipt: "00000000-0000-4000-8000-000000000071" })
       : problem(request, 403, "FORBIDDEN");
   switch (url.pathname) {
     case "/v1/review-queues/claims/history": {
@@ -2104,6 +2153,22 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           applied_revision: null,
         },
       ] satisfies RecalculationProposalResponse[]);
+    }
+    case "/v1/review-queues/catalogue": {
+      const queued = (id: number, notes: string[]) => ({
+        id,
+        revision: catalogueIssue(id).revision,
+        date: "2024-07-27",
+        creators: ["CircuitSage"],
+        sources: ["3"],
+        attachments: ["first", "second"],
+        notes,
+        conflict: false,
+      });
+      return json({
+        builds: [queued(1, []), queued(2, catalogueIssue(2).notes)],
+        groups: [{ topic: "attachments", builds: [1, 2], count: 2 }],
+      } satisfies ReviewIndex);
     }
     case "/v1/review-queues/submissions/items": {
       if (url.searchParams.get("view") !== "open") return page([]);

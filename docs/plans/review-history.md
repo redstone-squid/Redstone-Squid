@@ -29,7 +29,7 @@ use their workflow queries. The other views read [retained records](../../squid/
 | --- | --- | --- |
 | Submissions | Open builds and edits needing a decision, vote or reply, or whose passed edit was never applied | With author and Decided. A submission link with `review_session_id` shows a past round and its result separately from the current status. |
 | Attention | Drafts needing help | Live only. Drafts can expire, be discarded or return to the inbox. |
-| Issues | Published builds matching live checks | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. |
+| Cleanup: Files and Questions | Unsorted files by post, builds whose post and facts disagree, and doors without the sizes they support | Recent actions shows recorded catalogue issue edits and revision numbers. Ordinary edits can clear an issue too. |
 | Corrections | Unapplied, unexpired proposals | Applied and expired proposals with field comparisons. |
 | Reports | Open reports grouped by subject and kind | Individual actioned or dismissed reports. A resolution ID connects reports handled together, including takedowns across kinds. |
 | Versions | Pending results grouped by build and release | Settled results with their shared decision and settlement ID. |

@@ -4,12 +4,13 @@ import type { Client } from "@/generated/client";
 import {
   hasReviewHistory,
   REVIEW_QUEUES,
+  reviewCounts,
   reviewQueueHref,
   reviewRoute,
+  type ReviewQueueKey,
   type ReviewTab,
 } from "@/navigation/review";
 import {
-  catalogueIssue,
   catalogueReportList,
   creditClaimQueue,
   reviewQueueHistory,
@@ -21,7 +22,6 @@ import {
   tagReviewList,
 } from "@/generated/sdk.gen";
 import type {
-  CatalogueIssue,
   CreditClaimReview,
   DraftSummaryResponse,
   PageAnchor,
@@ -40,7 +40,7 @@ import { loadTagChoices, loadTagManagement } from "./review-tags";
 import { requireSession } from "./session";
 
 /**
- * Loading for `/review`, which shows every staff queue but submissions. A posted decision goes to
+ * Loading for `/review`, which shows the queues listed whole. A posted decision goes to
  * `answerDecision`; the page renders again only if it failed.
  */
 
@@ -48,14 +48,12 @@ type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redi
 type Address = { offset: number; page_size: number };
 
 type Items = {
-  issues: CatalogueIssue;
   attention: DraftSummaryResponse;
   corrections: RecalculationProposalResponse;
   reports: ReportGroupView;
   versions: ReviewItem;
   tags: ReviewedNameView;
   claims: CreditClaimReview;
-  sizes: ReviewItem;
 };
 type Page<T> = {
   items: T[];
@@ -64,7 +62,7 @@ type Page<T> = {
   next: PageAnchor | null;
 };
 export type ReviewListing =
-  | { [K in ReviewTab]: { tab: K } & Page<Items[K]> }[ReviewTab]
+  | { [K in keyof Items]: { tab: K } & Page<Items[K]> }[keyof Items]
   | ({ tab: "history" } & Page<ReviewRecord>)
   | ({ tab: "proposals" } & Page<TagProposalDetail>);
 
@@ -74,7 +72,7 @@ export async function loadReviewQueue(context: Context) {
   const permissions = new Set(context.locals.session?.permissions ?? []);
   const navigation = reviewRoute.at(context.url);
 
-  const { tab: asked, manage, build, status, item } = reviewRoute.read(context.url);
+  const { tab: asked, manage, status, item } = reviewRoute.read(context.url);
   const history = status !== undefined;
   if (history && context.request.method === "POST") throw new ApiError(405);
 
@@ -83,24 +81,24 @@ export async function loadReviewQueue(context: Context) {
   if (outcome instanceof Response) return outcome;
   const failure = outcome;
 
-  const counts = context.locals.session?.counts.review_queues ?? {};
+  const counts = reviewCounts(context.locals.session?.counts.review_queues);
   const visible = REVIEW_QUEUES.filter((key) => Object.hasOwn(counts, key));
   const [first] = visible;
   if (first === undefined) throw new ApiError(403);
-
-  const tab =
-    asked !== undefined && visible.includes(asked)
-      ? asked
-      : (visible.find((key) => (counts[key] ?? 0) > 0) ?? first);
-  if (tab === "submissions") return context.redirect(reviewQueueHref(tab), 303);
+  // What was decided about catalogue issues is kept here, but they are decided on two other pages.
+  const past = history && asked === "issues" && visible.includes("files");
+  const queue = past
+    ? "files"
+    : (visible.find((key) => key === asked) ??
+      visible.find((key) => (counts[key] ?? 0) > 0) ??
+      first);
+  const tab: ReviewTab | ReviewQueueKey = past ? "issues" : queue;
+  if (tab === "submissions" || tab === "files" || tab === "questions")
+    return context.redirect(reviewQueueHref(tab), 303);
 
   if (history && (!hasReviewHistory(tab) || (status !== "history" && tab !== "tags")))
     throw new ApiError(404);
-  const address = readPageAddress(context.url.searchParams, tab === "issues" && !history ? 1 : 20);
-  if (!history && tab === "issues" && build !== undefined) {
-    const issue = await load(catalogueIssue({ client, headers, path: { build_id: build } }));
-    return context.redirect(navigation.update({ build: null, page: issue.position }), 303);
-  }
+  const address = readPageAddress(context.url.searchParams);
   const [listing, manifest, choices, management] = await Promise.all([
     loadListing(client, headers, {
       tab,
@@ -133,6 +131,8 @@ export async function loadReviewQueue(context: Context) {
       : undefined;
   return {
     tab,
+    counts,
+    queue,
     listing,
     pagination,
     history,
@@ -147,12 +147,7 @@ export async function loadReviewQueue(context: Context) {
       approveClaims: permissions.has("account.claim.approve"),
       rejectClaims: permissions.has("account.claim.reject"),
     },
-    notice:
-      done === "processing"
-        ? m.issueProcessing()
-        : target
-          ? m.reviewTagMappedNamed({ tag: target.name })
-          : decisionNotice(done),
+    notice: target ? m.reviewTagMappedNamed({ tag: target.name }) : decisionNotice(done),
     unchanged: failed > 0 ? m.reviewTagFailed({ count: failed }) : null,
     failure,
     tagChoices: choices,
@@ -201,22 +196,9 @@ async function loadListing(
       )),
     };
   }
+  if (tab === "issues") throw new ApiError(404);
   const query = { ...address, sort: "oldest" as const };
   switch (tab) {
-    case "issues": {
-      const page = await load(
-        reviewQueueItems({ client, headers, path: { queue_key: tab }, query: address }),
-      );
-      const item = page.items[0];
-      const items = item
-        ? [
-            await load(
-              catalogueIssue({ client, headers, path: { build_id: Number(item.subject_id) } }),
-            ),
-          ]
-        : [];
-      return { tab, ...page, items };
-    }
     case "attention": {
       return { tab, ...(await load(submissionCorrectionInbox({ client, headers, query }))) };
     }
@@ -254,7 +236,6 @@ async function loadListing(
         )),
       };
     }
-    case "sizes":
     case "versions": {
       return {
         tab,

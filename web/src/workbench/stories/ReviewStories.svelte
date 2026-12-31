@@ -1,29 +1,78 @@
 <script lang="ts">
   import * as m from "@/locales/messages-review.gen";
-  import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
   import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
   import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
   import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
-  import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
   import ReportList from "@/features/catalogue/review/ReportList.svelte";
   import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
   import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
   import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
   import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
+  import BuildQuestion from "@/features/catalogue/review/BuildQuestion.svelte";
+  import CleanupList from "@/features/catalogue/review/CleanupList.svelte";
+  import DuplicateReview from "@/features/catalogue/review/DuplicateReview.svelte";
+  import FileSorter from "@/features/catalogue/review/FileSorter.svelte";
   import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
-  import SubmissionMeasurements from "@/features/submissions/SubmissionMeasurements.svelte";
+  import SubmissionMeasurements from "@/features/catalogue/review/SubmissionMeasurements.svelte";
   import SubmissionQueue from "@/features/catalogue/review/SubmissionQueue.svelte";
   import { buildDetailScenarios } from "@/workbench/fixtures";
   import { reviewFixtures } from "@/workbench/review-fixtures";
   import Story from "./Story.svelte";
 
-  const pageFrame = "min-w-0 rounded-md border border-dashed border-line-strong p-4";
   const queues = reviewFixtures();
 </script>
 
+<Story name="FileSorter" source="features/catalogue/review/FileSorter.svelte" inert>
+  <FileSorter
+    sources={[{ link: "https://discord.com/channels/1/2/3", content: m.storyAFastFlush55Door() }]}
+    files={["one", "two"].map((identity) => ({
+      identity,
+      filename: `${identity}.webp`,
+      mime: "image/webp",
+      src: "/fixtures/copper-door.svg",
+      build: 1,
+      revision: 1,
+    }))}
+    builds={[buildDetailScenarios().door, { ...buildDetailScenarios().extender, id: 2 }]}
+  />
+</Story>
+
+<Story name="CleanupList" source="features/catalogue/review/CleanupList.svelte">
+  <CleanupList
+    label={m.reviewTabFiles()}
+    rows={[1, 2].map((id) => ({
+      id: String(id),
+      title: "CircuitSage",
+      detail: m.filesListed({ files: 4, builds: 3 }),
+      date: "2024-07-27",
+      href: "#cleanuplist",
+      current: id === 1,
+    }))}
+  />
+</Story>
+
+<Story name="BuildQuestion" source="features/catalogue/review/BuildQuestion.svelte" inert>
+  <BuildQuestion build={buildDetailScenarios().door} issue={null} needs={["volume"]} canMerge />
+</Story>
+
+<Story name="DuplicateReview" source="features/catalogue/review/DuplicateReview.svelte" inert>
+  <DuplicateReview
+    first={buildDetailScenarios().door}
+    second={{ ...buildDetailScenarios().door, id: 2 }}
+  />
+</Story>
+
 <Story name="ReviewTabs" source="features/catalogue/review/ReviewTabs.svelte">
   <ReviewTabs
-    counts={{ submissions: 28, attention: 0, corrections: 2, reports: 1, issues: 531, tags: 540 }}
+    counts={{
+      submissions: 28,
+      attention: 0,
+      corrections: 2,
+      reports: 1,
+      files: 162,
+      questions: 0,
+      tags: 540,
+    }}
     current="submissions"
   />
 </Story>
@@ -38,46 +87,6 @@
   />
 </Story>
 
-<Story
-  name="CatalogueIssues"
-  source="features/catalogue/review/CatalogueIssues.svelte"
-  description={m.storyIssueEvidence()}
->
-  <fieldset disabled class={pageFrame}>
-    <CatalogueIssues
-      skip="#buildvotelist"
-      issue={{
-        category: "door",
-        id: 1,
-        revision: 3,
-        title: m.storyCopperBolt55(),
-        description: m.storyAFastFlush55Door(),
-        credits: ["CircuitSage", "红石猫"],
-        timings: { opening_time: 12, closing_time: 9, visible_opening_time: 8 },
-        position: 1,
-        width: 9,
-        height: 7,
-        depth: 4,
-        reported: 256,
-        calculated: 252,
-        conflict: true,
-        notes: [m.storyEvidenceVideoMissing()],
-        sources: [{ link: "#catalogueissues", content: m.storyMotionMeasured() }],
-        attachments: [
-          {
-            identity: "example",
-            filename: "copper-bolt.zip",
-            detail: m.storyUploadFailed(),
-            mime: null,
-          },
-        ],
-        images: ["/fixtures/copper-door.svg"],
-        videos: [],
-      }}
-    />
-  </fieldset>
-</Story>
-
 <Story name="SubmissionQueue" source="features/catalogue/review/SubmissionQueue.svelte">
   <SubmissionQueue
     items={queues.submissions}
@@ -88,7 +97,7 @@
 
 <Story
   name="SubmissionMeasurements"
-  source="features/submissions/SubmissionMeasurements.svelte"
+  source="features/catalogue/review/SubmissionMeasurements.svelte"
   inert
 >
   <SubmissionMeasurements build={buildDetailScenarios().door} />
@@ -104,10 +113,6 @@
 
 <Story name="VersionResultList" source="features/catalogue/review/VersionResultList.svelte">
   <VersionResultList items={queues.versions} label={m.reviewTabVersions()} />
-</Story>
-
-<Story name="DoorNeedList" source="features/catalogue/review/DoorNeedList.svelte">
-  <DoorNeedList items={queues.sizes} label={m.reviewTabSizes()} />
 </Story>
 
 <Story name="TagNameList" source="features/catalogue/review/TagNameList.svelte" inert>

@@ -1,0 +1,67 @@
+---
+import CleanupList from "@/features/catalogue/review/CleanupList.svelte";
+import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
+import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages-workspace.gen";
+import { reviewRoute } from "@/navigation/review";
+import InlineButton from "@/ui/actions/InlineButton.svelte";
+import Text from "@/ui/content/Text.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
+import type { ComponentProps } from "svelte";
+import type { loadFiles, loadQuestions } from "./_cleanup";
+
+/** The frame Files and Questions share: tabs, the item's place, its list, and what a save did. */
+type Props = {
+  current: "files" | "questions";
+  title: string;
+  page: Exclude<Awaited<ReturnType<typeof loadFiles | typeof loadQuestions>>, Response>;
+};
+const { current, title, page } = Astro.props;
+const bar: ComponentProps<typeof QueueBar> = page;
+---
+
+<CatalogueLayout wide {title} noindex>
+  <Layout pattern="stack" gap="md">
+    {page.notice && (
+      <Notice outcome tone="success" role="status">
+        {page.notice}
+      </Notice>
+    )}
+    {page.failure && (
+      <Notice tone="danger" role="alert">
+        {page.failure.message}
+      </Notice>
+    )}
+    <ReviewTabs counts={{ ...page.counts, [current]: page.position?.total ?? 0 }} {current}>
+      <QueueBar {...bar} />
+    </ReviewTabs>
+    {page.hidden || page.rows.length === 0 ? (
+      <slot />
+    ) : (
+      <SplitLayout sidebarLabel={title} closeLabel={m.reviewQueuesClose()} collapse="sheet" sticky>
+        <CleanupList slot="sidebar" rows={page.rows} label={title} />
+        <slot />
+      </SplitLayout>
+    )}
+    <Layout pattern="cluster" gap="md">
+      {page.receipt && (
+        <form method="post">
+          <input type="hidden" name="receipt" value={page.receipt} />
+          <Text as="span" size="sm">
+            <InlineButton type="submit" name="action" value="undo">
+              {m.workspaceUndo()}
+            </InlineButton>
+          </Text>
+        </form>
+      )}
+      <Text as="span" size="sm">
+        <InlineButton href={reviewRoute.href({ query: { tab: "issues", status: "history" } })}>
+          {m.reviewRecentActions()}
+        </InlineButton>
+      </Text>
+    </Layout>
+  </Layout>
+</CatalogueLayout>

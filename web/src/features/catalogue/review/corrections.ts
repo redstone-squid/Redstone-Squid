@@ -2,12 +2,9 @@ import type { BuildChanges, BuildDetail } from "@/generated/types.gen";
 import { parseInteger } from "@/navigation/query";
 import * as m from "@/locales/messages.gen";
 
-/** The form of the measurements, which the Approve button outside it submits. */
-export const MEASUREMENTS_FORM = "measurements";
-
 /** A measurement a reviewer can correct beside the submission. Timings are in game ticks. */
 type Measured = { name: string; label: string; value: number | null };
-type MeasuredRow = { label: string; unit?: "blocks" | "game_ticks"; fields: Measured[] };
+export type MeasuredRow = { label: string; unit?: "blocks" | "game_ticks"; fields: Measured[] };
 
 const SIDES = ["width", "height", "depth"] as const;
 const sideLabels = {

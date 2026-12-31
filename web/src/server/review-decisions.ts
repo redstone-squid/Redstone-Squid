@@ -1,14 +1,9 @@
-import { draftRoute } from "@/navigation/builds";
-import { WEB_CAPABILITIES } from "@/api-client/draft-capabilities";
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import type { Client } from "@/generated/client";
 import { errorMessage } from "@/api-client/mutation";
 import { reviewRoute, type ReviewTab } from "@/navigation/review";
 import {
-  catalogueIssueDecide,
-  catalogueMergeDuplicate,
-  submissionDraftCreate,
   catalogueReportResolve,
   catalogueReportResolveRecord,
   catalogueReportTakeDown,
@@ -33,11 +28,6 @@ const BUILD_REPORT_KINDS: readonly ReportKind[] = ["incorrect_data", "wrong_cate
 
 /** Confirmations for the `done` query a decision redirects with. */
 const DONE = {
-  merge: { tab: "issues", notice: m.issueMerged },
-  measurements: { tab: "issues", notice: m.issueSaved },
-  resolve: { tab: "issues", notice: m.issueSaved },
-  exclude: { tab: "issues", notice: m.issueSaved },
-  assign: { tab: "issues", notice: m.issueSaved },
   "report-fixed": { tab: "reports", notice: m.reportsFixedDone },
   "report-dismissed": { tab: "reports", notice: m.reportsDismissedDone },
   "report-take-down": { tab: "reports", notice: m.reportsTakenDown },
@@ -75,31 +65,8 @@ export async function answerDecision(context: Context): Promise<Response | Decis
 
   const inPlace = context.request.headers.get("Accept") === "application/json";
   try {
-    if (action === "split") {
-      const draft = await load(
-        submissionDraftCreate({
-          client: context.locals.api,
-          headers: writes,
-          body: {
-            origin: "web",
-            category: form.required("category"),
-            source_build_id: form.id("build_id"),
-            split_revision: form.id("revision"),
-            client_capabilities: WEB_CAPABILITIES,
-          },
-        }),
-      );
-      return context.redirect(draftRoute({ id: draft.id }).href(), 303);
-    }
     if (!isDecision(action)) return new Response(null, { status: 400 });
     const failed = await decide(context.locals.api, action, form, writes);
-    if (action === "assign" && failed > 0) {
-      if (inPlace) return new Response(null, { status: 202 });
-      return context.redirect(
-        navigation.update({ tab: "issues", done: "processing", mapped: null, failed: null }),
-        303,
-      );
-    }
     if (inPlace) {
       // The name stays queued while some of its builds still hold it.
       return failed > 0
@@ -132,47 +99,6 @@ async function decide(
   writes: Record<string, string>,
 ): Promise<number> {
   switch (action) {
-    case "merge": {
-      await load(
-        catalogueMergeDuplicate({
-          client,
-          headers: writes,
-          path: { keep: form.id("keep"), duplicate: form.id("duplicate") },
-          body: {
-            keep_revision: form.id("keep_revision"),
-            duplicate_revision: form.id("duplicate_revision"),
-          },
-        }),
-      );
-      return 0;
-    }
-    case "assign":
-    case "resolve":
-    case "exclude":
-    case "measurements": {
-      const result = await load(
-        catalogueIssueDecide({
-          client,
-          headers: writes,
-          path: { build_id: form.id("build_id") },
-          body: {
-            decision: action,
-            revision: form.integer("revision"),
-            index: form.integer("index"),
-            reason: form.text("reason"),
-            ...(action === "measurements"
-              ? {
-                  width: form.integer("width", 1),
-                  height: form.integer("height", 1),
-                  depth: form.integer("depth", 1),
-                  reported: form.text("reported") !== "" ? form.integer("reported", 1) : null,
-                }
-              : {}),
-          },
-        }),
-      );
-      return result.saved ? 0 : 1;
-    }
     case "report-take-down": {
       await load(
         catalogueReportTakeDown({

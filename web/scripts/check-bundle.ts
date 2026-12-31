@@ -300,17 +300,17 @@ const budgets: EntryBudget[] = [
   },
   {
     entries: ["src/pages/review/index.astro?astro&type=script&index=0&lang.ts"],
-    label: "Catalogue attachment review",
+    label: "Opening a tag to manage",
     renderer: false,
     initialKiB: 3,
     completeKiB: 5,
   },
   {
-    entries: ["src/features/catalogue/review/ReviewWorkspace.svelte"],
-    label: "Grouped catalogue review",
-    // The assignment matrix, form editors and authenticated client hydrate together.
-    initialKiB: 220,
-    completeKiB: 225,
+    entries: ["src/features/catalogue/review/FileSorter.svelte"],
+    label: "Sorting files in review",
+    ...interactiveBudget,
+    // Staff only: the build comparison brings the formatting and message catalog.
+    initialKiB: 130,
   },
   {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.

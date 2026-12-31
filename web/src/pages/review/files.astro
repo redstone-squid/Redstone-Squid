@@ -1,0 +1,29 @@
+---
+import CleanupPage from "./_CleanupPage.astro";
+import FileSorter from "@/features/catalogue/review/FileSorter.svelte";
+import { loadFiles } from "./_cleanup";
+import * as m from "@/locales/messages-workspace.gen";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const page = await loadFiles(Astro);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+---
+
+<CleanupPage current="files" title={m.reviewTabFiles()} page={page}>
+  {page.files.length > 0 ? (
+    <FileSorter
+      client:load
+      sources={page.sources}
+      files={page.files}
+      builds={page.builds}
+      chosen={page.failure?.values}
+    />
+  ) : (
+    <>
+      <PageHeader title={m.reviewTabFiles()} />
+      <EmptyState title={m.reviewEmpty()} />
+    </>
+  )}
+</CleanupPage>

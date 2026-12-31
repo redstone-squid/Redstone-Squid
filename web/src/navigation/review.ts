@@ -1,24 +1,44 @@
 import { integer, oneOf, text } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 
+/** The form of a submission's measurements, which its Approve button outside it submits. */
+export const MEASUREMENTS_FORM = "measurements";
+
 /** The review queues by the tab they are under, in the order the first with work opens. Keys match the API's. */
 export const REVIEW_GROUPS = {
   submissions: ["submissions", "attention", "corrections"],
   reports: ["reports", "versions", "claims"],
   // Nobody waits on the last two, so they never open first while a decision waits.
-  cleanup: ["issues", "sizes"],
+  cleanup: ["files", "questions"],
   tags: ["tags"],
 } as const;
 export type ReviewGroup = keyof typeof REVIEW_GROUPS;
 export type ReviewQueueKey = (typeof REVIEW_GROUPS)[ReviewGroup][number];
 export const REVIEW_QUEUES: readonly ReviewQueueKey[] = Object.values(REVIEW_GROUPS).flat();
 
-/** The queues `/review` shows. Submissions have a page of their own. */
-export type ReviewTab = Exclude<ReviewQueueKey, "submissions">;
-const REVIEW_TABS = REVIEW_QUEUES.filter((key): key is ReviewTab => key !== "submissions");
+/** Queues decided one item at a time, each on a page of its own. */
+type FocusedQueue = "submissions" | "files" | "questions";
+const isFocused = (key: ReviewQueueKey): key is FocusedQueue =>
+  key === "submissions" || key === "files" || key === "questions";
+
+/** What `/review` shows: the other queues, and what was decided about catalogue issues. */
+export type ReviewTab = Exclude<ReviewQueueKey, FocusedQueue> | "issues";
+const REVIEW_TABS: ReviewTab[] = [
+  ...REVIEW_QUEUES.filter((key) => !isFocused(key)).map((key) => key as ReviewTab),
+  "issues",
+];
+
+/** How many items each queue the viewer may read holds. Cleanup's come from two of the API's. */
+export function reviewCounts(
+  counts: Record<string, number> | null | undefined,
+): Record<string, number> {
+  const { issues, sizes, ...rest } = counts ?? {};
+  // Files and questions overlap in `issues`, so only their own pages know how many there are.
+  return issues === undefined && sizes === undefined ? rest : { ...rest, files: 0, questions: 0 };
+}
 
 /** Work lists whose items leave once fixed, with no decisions to look back on. */
-export const hasReviewHistory = (tab: ReviewTab) => tab !== "attention" && tab !== "sizes";
+export const hasReviewHistory = (tab: ReviewTab) => tab !== "attention";
 
 /** `view` is absent for submissions staff owe a decision or a reply. `list` saves whether the list shows. */
 export const submissionQueueRoute = defineRoute("/review/submissions", {
@@ -35,7 +55,6 @@ export const reviewRoute = defineRoute("/review", {
   status: oneOf(["history", "approved", "rejected", "archived"]),
   item: integer,
   page: integer,
-  build: integer,
   done: text,
   mapped: text,
   manage: integer,
@@ -51,17 +70,27 @@ export const originalFileRoute = defineRoute("/review/original", {
   revision: integer,
 });
 
+const cleanupFields = {
+  page: integer,
+  list: oneOf(["shown", "hidden"]),
+  done: text,
+  /** The last save, which can be undone while its builds are unchanged. */
+  receipt: text,
+};
+/** Posts whose files fit several builds, or none yet. */
+export const filesRoute = defineRoute("/review/files", cleanupFields);
+/** Builds whose post and facts disagree, and doors without the sizes they support. */
+export const questionsRoute = defineRoute("/review/questions", cleanupFields);
+const FOCUSED = {
+  submissions: submissionQueueRoute,
+  files: filesRoute,
+  questions: questionsRoute,
+};
+
 export const reviewQueueHref = (key: ReviewQueueKey) =>
-  key === "submissions" ? submissionQueueRoute.href() : reviewRoute.href({ query: { tab: key } });
+  isFocused(key) ? FOCUSED[key].href() : reviewRoute.href({ query: { tab: key } });
 
 export const mergeReviewRoute = defineRoute("/review/merge", {
   build: integer,
   other: integer,
-});
-
-export const catalogueWorkspaceRoute = defineRoute("/review/catalogue");
-export const reviewGroupRoute = defineRoute("/review/groups", {
-  page: integer,
-  topic: text,
-  receipt: text,
 });

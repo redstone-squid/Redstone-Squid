@@ -1,0 +1,29 @@
+---
+import CleanupPage from "./_CleanupPage.astro";
+import BuildQuestion from "@/features/catalogue/review/BuildQuestion.svelte";
+import { loadQuestions } from "./_cleanup";
+import * as m from "@/locales/messages-workspace.gen";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+const page = await loadQuestions(Astro);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+---
+
+<CleanupPage current="questions" title={m.reviewTabQuestions()} page={page}>
+  {page.question ? (
+    <BuildQuestion
+      {...page.question}
+      canMerge={page.canMerge}
+      values={Object.fromEntries(
+        Object.entries(page.failure?.values ?? {}).map(([name, [value = ""]]) => [name, value]),
+      )}
+    />
+  ) : (
+    <>
+      <PageHeader title={m.reviewTabQuestions()} />
+      <EmptyState title={m.reviewEmpty()} />
+    </>
+  )}
+</CleanupPage>

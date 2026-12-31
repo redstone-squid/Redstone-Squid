@@ -3,7 +3,7 @@
 import asyncio
 import hashlib
 from dataclasses import dataclass, replace
-from typing import Literal, cast
+from typing import cast
 from uuid import UUID, uuid5
 
 from pydantic import BaseModel, Field, JsonValue
@@ -37,76 +37,6 @@ async def issue_build(builds: BuildService, key: int) -> Build:
     ):
         raise NotFoundError
     return build
-
-
-class IssueDecision(BaseModel):
-    revision: int
-    decision: Literal["measurements", "resolve", "exclude", "assign"]
-    index: int = Field(default=0, ge=0)
-    reason: str = Field(default="", max_length=400)
-    width: int | None = Field(default=None, gt=0, le=1_000_000)
-    height: int | None = Field(default=None, gt=0, le=1_000_000)
-    depth: int | None = Field(default=None, gt=0, le=1_000_000)
-    reported: int | None = Field(default=None, gt=0, le=10**18)
-
-    async def apply(self, builds: BuildService, key: int, jobs: MediaProcessingJobService | None) -> bool:
-        """Return false while the worker is preparing an assignment. Keep the issue open until publication."""
-        build = await issue_build(builds, key)
-        if self.revision != build.revision:
-            raise BuildRevisionMismatchError(key, expected=self.revision, current=build.revision)
-        spec = build.spec()
-        info = build.extra_info.copy()
-        files = None
-        if self.decision == "measurements":
-            if not self.width or not self.height or not self.depth:
-                msg = "Enter all three dimensions."
-                raise ValidationError(msg)
-            spec = replace(
-                spec,
-                dimensions=(self.width, self.height, self.depth),
-                reported_volume=self.reported,
-                reported_volume_approximate=spec.reported_volume_approximate and self.reported is not None,
-            )
-        elif self.decision == "resolve":
-            notes = list(info.get("inference_review_notes", []))
-            if self.index >= len(notes):
-                raise NotFoundError
-            notes.pop(self.index)
-            if notes:
-                info["inference_review_notes"] = notes
-            else:
-                del info["inference_review_notes"]
-        else:
-            failures = list(info.get("attachment_failures", []))
-            if self.index >= len(failures):
-                raise NotFoundError
-            issue = failures.pop(self.index)
-            reason = self.reason.strip()
-            if self.decision == "assign":
-                upload = await verified_upload(build, issue, jobs)
-                if upload is None:
-                    return False
-                draft = build.source_submission_draft_id
-                assert draft is not None
-                files = DraftFileEdit(draft, (upload,), (), None, EditFileSelection())
-                reason = "Assigned verified original to this build."
-            elif not reason:
-                msg = "Give a reason for excluding the file."
-                raise ValidationError(msg)
-            info["attachment_failures"] = failures
-            info["attachment_resolutions"] = [
-                *info.get("attachment_resolutions", []),
-                {"issue": issue, "reason": reason, "added_url": None},
-            ]
-        await builds.apply_edit(
-            key,
-            spec,
-            extra_info=info,
-            reviewed_files=files,
-            expected_revision=self.revision,
-            source="catalogue_issue_" + self.decision,
-        )
-        return True
 
 
 async def verified_upload(

@@ -25,6 +25,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   "/drafts": "/me/builds",
   "/me/submissions": "/me/builds",
   "/settings/credits": "/settings/profile",
+  "/review/catalogue": "/review/files",
+  "/review/groups": "/review/files",
 };
 
 export type CompiledRedirect = { pattern: RegExp; target: string };

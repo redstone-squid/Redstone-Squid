@@ -3,6 +3,7 @@
   import Badge from "@/ui/feedback/Badge.svelte";
   import EmptyState from "@/ui/feedback/EmptyState.svelte";
   import Pagination from "@/ui/navigation/Pagination.svelte";
+  import CompareTable from "@/ui/table/CompareTable.svelte";
   import DataTable from "@/ui/table/DataTable.svelte";
   import type { DataTableColumn } from "@/ui/table/types";
   import Story from "./Story.svelte";
@@ -117,6 +118,22 @@
     },
   ];
 </script>
+
+<Story name="CompareTable" source="table/CompareTable">
+  <CompareTable
+    label={m.filesCompare()}
+    columns={[
+      { id: "1", label: "#1" },
+      { id: "2", label: "#2" },
+    ]}
+    rows={[
+      { label: m.catalogueVolume(), values: ["28", "81"] },
+      { label: m.buildOpening(), values: ["0.15 s", null] },
+      { label: m.filesVersions(), values: ["Java 1.21+", "Java 1.21+"] },
+    ]}
+    unknown={m.workspaceUnknown()}
+  />
+</Story>
 
 <Story name="DataTable" source="table/DataTable" description={m.storyDataTableDescription()}>
   <Variant label={m.storySortedByOpeningLinkedRowsCustomCells()}>

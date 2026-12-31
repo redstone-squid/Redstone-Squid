@@ -16,7 +16,7 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import PRIVATE_RESPONSE
 from squid.api.security import requires
 from squid.core.accounts.domain import IdentityProvider
-from squid.core.builds.application.issues import IssueDecision, ReviewBatch, ReviewCandidate, issue_build
+from squid.core.builds.application.issues import ReviewBatch, ReviewCandidate, issue_build
 from squid.core.builds.application.moderation import IssueSource
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.application.review_groups import ReviewIndex
@@ -568,27 +568,6 @@ async def review_undo(application: Application, caller: CurrentCaller, receipt: 
     await application.build_moderation.undo_reviews(receipt, application.builds)
 
 
-class IssueResult(BaseModel):
-    saved: bool
-
-
-@post(
-    "/catalogue-issues/{build_id:int}",
-    operation_id="catalogue_issue_decide",
-    security=[WEB_WRITE, DEVICE],
-    guards=[requires(BUILD_SUBMISSION_EDIT)],
-    opt=contract(cli=transport_only(), scopes=(BUILD_SUBMISSION_EDIT.name,)),
-    before_request=reserve_idempotent_before_request,
-    status_code=200,
-)
-async def decide_issue(
-    application: Application, caller: CurrentCaller, build_id: FromPath[int], data: JSONBody[IssueDecision]
-) -> IssueResult:
-    """Resolve one issue or start preparing its attachment for publication."""
-    caller.require_account_id()
-    return IssueResult(saved=await data.apply(application.builds, build_id, application.media_jobs))
-
-
 router = Router(
     path="/review-queues",
     tags=["catalogue"],
@@ -601,7 +580,6 @@ router = Router(
         merge_duplicate,
         catalogue_issue,
         issue_file,
-        decide_issue,
         list_items,
         list_history,
         list_queues,

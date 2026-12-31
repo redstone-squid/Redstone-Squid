@@ -3,10 +3,10 @@ import { ApiError } from "@/api-client/api-error";
 import { reviewQueueItems } from "@/generated/sdk.gen";
 import * as m from "@/locales/messages.gen";
 import { parseUuid } from "@/navigation/query";
-import { submissionQueueRoute } from "@/navigation/review";
+import { reviewCounts, submissionQueueRoute } from "@/navigation/review";
 import { load } from "@/server/api";
-import { readPreference, writePreference } from "@/server/cookies";
 import { pageLinks, readPageAddress } from "@/server/pagination";
+import { reviewListHidden } from "@/server/review-list";
 import { requireSession } from "@/server/session";
 import { loadSubmission, type SubmissionOutcome } from "@/pages/submissions/_submission";
 
@@ -36,9 +36,7 @@ export async function loadSubmissionQueue(
   if (!Object.hasOwn(counts, "submissions")) throw new ApiError(403);
   const { item, view, done = "", list } = submissionQueueRoute.read(context.url);
   const navigation = submissionQueueRoute.at(context.url);
-  if (list !== undefined)
-    writePreference(context, "review_list", list === "hidden" ? list : undefined);
-  const hidden = (list ?? readPreference(context, "review_list")) === "hidden";
+  const hidden = reviewListHidden(context, list);
 
   const address = readPageAddress(context.url.searchParams, PAGE_SIZE);
   const listing = await load(
@@ -78,7 +76,7 @@ export async function loadSubmissionQueue(
         });
   if (page instanceof Response) return page;
   return {
-    counts,
+    counts: reviewCounts(counts),
     view,
     items: listing.items.map((row) => ({ ...row, href: href(row.id) })),
     pagination,

@@ -1,20 +1,12 @@
 ---
 import { changeRows } from "@/features/submissions/status";
 import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
-import CatalogueIssues from "@/features/catalogue/review/CatalogueIssues.svelte";
 import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
-import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
-import Button from "@/ui/actions/Button.svelte";
 import { queueLabels } from "@/features/catalogue/review/queues";
 import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
-import {
-  catalogueWorkspaceRoute,
-  hasReviewHistory,
-  reviewRoute,
-  type ReviewTab,
-} from "@/navigation/review";
+import { hasReviewHistory, reviewRoute, type ReviewTab } from "@/navigation/review";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
@@ -29,7 +21,7 @@ import Pagination from "@/ui/navigation/Pagination.svelte";
 import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 
-// Every staff queue but submissions, oldest first. Decisions are plain POST forms
+// The staff queues that are listed whole, oldest first. Decisions are plain POST forms
 // that redirect back to the same queue and page with a notice.
 const page = await loadReviewQueue(Astro);
 if (page instanceof Response) return page;
@@ -43,7 +35,6 @@ const descriptions: Partial<Record<ReviewTab, () => string>> = {
   versions: m.reviewVersionsDescription,
   tags: m.reviewTagsDescription,
   claims: m.reviewClaimsDescription,
-  sizes: m.reviewSizesDescription,
 };
 const description = page.history ? undefined : descriptions[tab]?.();
 const views = [
@@ -53,7 +44,7 @@ const views = [
     current: !page.history,
   },
   {
-    label: tab === "issues" || tab === "tags" ? m.reviewRecentActions() : m.reviewHistory(),
+    label: tab === "tags" ? m.reviewRecentActions() : m.reviewHistory(),
     href: reviewRoute.href({ query: { tab, status: "history" } }),
     current: page.status === "history" && !page.item,
   },
@@ -69,8 +60,7 @@ const views = [
       }))
     : []),
 ];
-const label = queueLabels[tab]();
-// Issues come one to a page, so their pager goes above, where it stays put between issues.
+const label = tab === "issues" ? m.reviewRecentActions() : queueLabels[tab]();
 const pager = {
   ...page.pagination,
   labels: { nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() },
@@ -80,7 +70,7 @@ const title = m.submissionReviewQueue();
 
 <CatalogueLayout wide {title} noindex>
   <Layout pattern="stack" gap="xl">
-    <ReviewTabs counts={Astro.locals.session?.counts.review_queues ?? {}} current={tab} />
+    <ReviewTabs counts={page.counts} current={page.queue} />
     {page.notice && (
       <Notice outcome tone="success" role="status">
         {page.notice}
@@ -94,12 +84,9 @@ const title = m.submissionReviewQueue();
     )}
     <PageHeader title={label} {description}>
       <Fragment slot="actions">
-        {tab === "issues" && (
-          <Button variant="primary" href={catalogueWorkspaceRoute.href()}>
-            {m.reviewOpenWorkspace()}
-          </Button>
+        {hasReviewHistory(tab) && tab !== "issues" && (
+          <SegmentedControl label={m.reviewView()} items={views} />
         )}
-        {hasReviewHistory(tab) && <SegmentedControl label={m.reviewView()} items={views} />}
       </Fragment>
     </PageHeader>
     <Layout pattern="stack" gap="lg">
@@ -113,7 +100,6 @@ const title = m.submissionReviewQueue();
           canReassign={page.canReassign}
         />
       )}
-      {listing.tab === "issues" && <Pagination {...pager} />}
       {listing.items.length === 0 ? (
         <EmptyState title={page.history ? m.reviewHistoryEmpty() : m.reviewEmpty()} />
       ) : listing.tab === "history" ? (
@@ -132,12 +118,6 @@ const title = m.submissionReviewQueue();
           {label}
           {tab}
           proposals
-        />
-      ) : listing.tab === "issues" ? (
-        <CatalogueIssues
-          canMerge={Astro.locals.session?.permissions.includes("build.submission.reject")}
-          issue={listing.items[0]!}
-          skip={page.pagination.nextHref ?? reviewRoute.href({ query: { tab: "issues" } })}
         />
       ) : listing.tab === "attention" ? (
         <DraftList drafts={listing.items} categories={page.categories} {label} />
@@ -161,8 +141,6 @@ const title = m.submissionReviewQueue();
         <ReportList groups={listing.items} />
       ) : listing.tab === "versions" ? (
         <VersionResultList items={listing.items} {label} />
-      ) : listing.tab === "sizes" ? (
-        <DoorNeedList items={listing.items} {label} />
       ) : listing.tab === "tags" ? (
         <TagNameList
           client:load
@@ -180,8 +158,8 @@ const title = m.submissionReviewQueue();
           canReject={page.can.rejectClaims}
         />
       )}
-      {listing.tab !== "issues" && <Pagination {...pager} />}
+      <Pagination {...pager} />
     </Layout>
   </Layout>
 </CatalogueLayout>
-<script src="../../features/catalogue/review/assign.ts"></script>
+<script src="../../features/catalogue/review/open-tag.ts"></script>

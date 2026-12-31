@@ -1,7 +1,7 @@
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
-import { corrections } from "@/features/submissions/corrections";
+import { corrections } from "@/features/catalogue/review/corrections";
 import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import {
   accountPublicGet,
