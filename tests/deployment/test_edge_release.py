@@ -61,6 +61,8 @@ elif args[0] == "compose":
             print("singletons", os.environ["SQUID_WORKER_IMAGE"], file=log)
         if failure == "worker" and os.environ["SQUID_WORKER_IMAGE"].endswith("b"):
             sys.exit(1)
+    if args[-1] == "squid.core.persistence.migration_mode":
+        print("maintenance" if failure == "migration" else "online")
     if args[-1] == "migrate" and failure == "migration":
         sys.exit(1)
     if "--name" in args:
@@ -126,7 +128,13 @@ def test_failed_rollout_preserves_serving_release(host: Path, failure: str) -> N
     log = poll("b", failure=failure)
     assert json.loads(host.read_text())["current"] == before
     assert routes.read_text() == original
-    assert "stop redstone-api-blue" not in log
+    if failure == "migration":
+        assert log.index("compose stop bot worker") < log.index("stop redstone-api-blue") < log.index("--rm migrate\n")
+        assert (
+            log.index("--rm migrate\n") < log.index("start redstone-api-blue") < log.index("compose start bot worker")
+        )
+    else:
+        assert "stop redstone-api-blue" not in log
     assert log.count("caddy reload") == (2 if failure in {"public", "worker"} else 0)
     if failure == "worker":
         assert f"singletons {before['worker']}" in log

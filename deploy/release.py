@@ -134,7 +134,8 @@ class Release:
             **overrides,
         )
 
-    def stage(self) -> None:
+    def prepare(self) -> bool:
+        """Build or pull the candidate and check whether it needs exclusive database access."""
         self.configure()
         if self.local_channel is None:
             docker("compose", "pull", "api", "worker", "web")
@@ -156,6 +157,14 @@ class Release:
                 check=True,
             )
         # The production overlay otherwise pulls even when the image exists locally.
+        run = ("compose", "run", "--pull", "never", "--no-deps")
+        mode = docker(*run, "--rm", "migrate", "python", "-m", "squid.core.persistence.migration_mode")
+        if mode not in {"online", "maintenance"}:
+            msg = f"Unexpected migration mode: {mode!r}"
+            raise RuntimeError(msg)
+        return mode == "maintenance"
+
+    def stage(self) -> None:
         run = ("compose", "run", "--pull", "never", "--no-deps")
         docker(*run, "--rm", "migrate")
         api, web = self.containers
@@ -251,6 +260,7 @@ class Deployment:
     retired: Release | None = None
     blocked: list[str] | None = None
     phase: str = "idle"
+    maintenance: bool = False
     events: list[str] = field(default_factory=list)
 
     def record(self, action: str, release: Release) -> None:
@@ -324,6 +334,12 @@ class Deployment:
     def recover(self) -> None:
         if self.pending:
             print("Restoring the last known good release", self.current.slot)
+            if self.maintenance:
+                docker("start", self.current.api_container)
+                if self.phase != "singletons":
+                    self.current.configure()
+                    docker("compose", "start", "bot", "worker")
+                self.maintenance = False
             if self.phase in ("routing", "singletons"):
                 self.current.route()
                 # Avoid cutting traffic back to a known broken release every five minutes.
@@ -358,6 +374,12 @@ class Deployment:
             if rollback:
                 docker("start", *target.containers)
             else:
+                if target.prepare():
+                    print("Stopping database clients for incompatible migrations", flush=True)
+                    self.maintenance = True
+                    self.save()
+                    docker("compose", "stop", "bot", "worker")
+                    docker("stop", self.current.api_container)
                 target.stage()
             target.check()
             self.phase = "routing"
@@ -371,6 +393,7 @@ class Deployment:
             self.recover()
             raise
 
+        self.maintenance = False
         old = self.current
         self.retired = None if rollback else self.previous
         self.previous = old

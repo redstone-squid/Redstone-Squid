@@ -25,7 +25,9 @@ when deployment code, Compose files or host mounts change.
 and website with Docker’s cache. It skips CI and publishes nothing. The timer
 keeps the local build until the published image digests change.
 
-Both paths migrate the shared database, sync the official tags, start a second API and website,
+Both paths check pending migrations in the candidate image. If any upgrade is incompatible,
+the API, bot and worker stop before migration and stay offline until their replacements start.
+Otherwise the serving release stays online. Both paths migrate, sync tags, start a new API and website,
 and check API readiness and homepage rendering. Caddy switches both routes together.
 Public `/readyz` and `/` must return 200 from the new pair before the bot and
 worker restart. The bot reconnects. After 30 seconds the old pair stops.
