@@ -33,6 +33,8 @@
     ["exclude", m.reviewExcluded],
     ["assign", m.reviewAssigned],
     ["measurements", m.reviewMeasured],
+    ["batch", m.issueSaved],
+    ["undo", m.reviewResolvedUndo],
   ]);
   const kinds = new Map<string, () => string>([
     ["staff", m.reviewWaitingStaff],

@@ -1,0 +1,38 @@
+---
+import { ApiError } from "@/api-client/api-error";
+import ReviewWorkspace from "@/features/catalogue/review/ReviewWorkspace.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages-workspace.gen";
+import { reviewGroupRoute, reviewRoute } from "@/navigation/review";
+import { requireSession } from "@/server/session";
+import Button from "@/ui/actions/Button.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+
+requireSession(Astro);
+const session = Astro.locals.session;
+if (!session?.user || session.counts.review_queues?.issues === undefined) throw new ApiError(403);
+const title = m.workspaceTitle();
+---
+
+<CatalogueLayout {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    <PageHeader {title}>
+      <Layout pattern="cluster" slot="actions">
+        <Button href={reviewGroupRoute.href({ query: { topic: "attachments" } })}>
+          {m.workspaceForm()}
+        </Button>
+        <Button href={reviewRoute.href({ query: { tab: "issues" } })}>{m.workspaceSingle()}</Button>
+        <Button href={reviewRoute.href({ query: { tab: "issues", status: "history" } })}>
+          {m.reviewRecentActions()}
+        </Button>
+      </Layout>
+    </PageHeader>
+    <ReviewWorkspace
+      client:load
+      apiBaseUrl={Astro.locals.config.apiBaseUrl}
+      account={session.user.id}
+      canMerge={session.permissions.includes("build.submission.reject")}
+    />
+  </Layout>
+</CatalogueLayout>

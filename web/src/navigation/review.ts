@@ -61,3 +61,10 @@ export const mergeReviewRoute = defineRoute("/review/merge", {
   build: integer,
   other: integer,
 });
+
+export const catalogueWorkspaceRoute = defineRoute("/review/catalogue");
+export const reviewGroupRoute = defineRoute("/review/groups", {
+  page: integer,
+  topic: text,
+  receipt: text,
+});

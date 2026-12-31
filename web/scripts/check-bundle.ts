@@ -306,6 +306,13 @@ const budgets: EntryBudget[] = [
     completeKiB: 5,
   },
   {
+    entries: ["src/features/catalogue/review/ReviewWorkspace.svelte"],
+    label: "Grouped catalogue review",
+    // The assignment matrix, form editors and authenticated client hydrate together.
+    initialKiB: 220,
+    completeKiB: 225,
+  },
+  {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.
     entries: ["src/features/catalogue/review/TagNameList.svelte"],
     label: "Tag review queue",

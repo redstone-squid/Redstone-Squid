@@ -7,7 +7,13 @@ import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
 import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import DoorNeedList from "@/features/catalogue/review/DoorNeedList.svelte";
-import { hasReviewHistory, reviewRoute, type ReviewTab } from "@/navigation/review";
+import Button from "@/ui/actions/Button.svelte";
+import {
+  catalogueWorkspaceRoute,
+  hasReviewHistory,
+  reviewRoute,
+  type ReviewTab,
+} from "@/navigation/review";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
@@ -142,6 +148,11 @@ const title = m.submissionReviewQueue();
       <NavList slot="sidebar" label={m.reviewQueues()} groups={navigation} />
       <Section title={label} {description}>
         <Fragment slot="actions">
+          {tab === "issues" && (
+            <Button variant="primary" href={catalogueWorkspaceRoute.href()}>
+              {m.reviewOpenWorkspace()}
+            </Button>
+          )}
           {!page.history && tab === "builds" && (
             <SegmentedControl
               label={m.reviewFilter()}

@@ -27,26 +27,33 @@ for (const locale of catalogLocales.slice(1)) {
 
 // Catalog imports use the namespace m, so each call names its message statically.
 // The bundler shares modules between hydrated islands. Emit story-only functions in
-// their own modules, and those several workbench files use in one more, so a page does not
+// their own modules and keep staff workspace messages separate so public pages do not
 // download the entire workbench catalog.
 const WORKBENCH = "workbench";
-const usedByWorkbench = new Map<string, Set<string>>();
+const usedByModule = new Map<string, Set<string>>();
 const owners = new Map<string, string>();
 for (const file of globSync("src/**/*.{ts,svelte,astro}")) {
   if (file.endsWith(".gen.ts")) continue;
   const story = /\/workbench\/stories\/(\w+)Stories\.svelte$/.exec(file)?.[1]?.toLowerCase() ?? "";
-  const user =
-    story !== "" ? story : /\/(?:workbench|design-system)[/.]/.test(file) ? WORKBENCH : "";
-  for (const match of readFileSync(file, "utf8").matchAll(/\bm\.([A-Za-z0-9]+)/g)) {
+  const source = readFileSync(file, "utf8");
+  const user = source.includes("@/locales/messages-workspace.gen")
+    ? "workspace"
+    : story !== ""
+      ? story
+      : /\/(?:workbench|design-system)[/.]/.test(file)
+        ? WORKBENCH
+        : "";
+  for (const match of source.matchAll(/\bm\.([A-Za-z0-9]+)/g)) {
     const name = match[1];
     if (name === undefined) continue;
     if (user !== "") {
-      const uses = usedByWorkbench.get(user) ?? new Set<string>();
+      const uses = usedByModule.get(user) ?? new Set<string>();
       uses.add(name);
-      usedByWorkbench.set(user, uses);
+      usedByModule.set(user, uses);
     }
     const owner = owners.get(name);
-    const inWorkbench = owner !== "" && user !== "";
+    const inWorkbench =
+      owner !== "" && user !== "" && owner !== "workspace" && user !== "workspace";
     owners.set(name, owner === undefined || owner === user ? user : inWorkbench ? WORKBENCH : "");
   }
 }
@@ -68,7 +75,7 @@ const compile = (owner: string) =>
   compileCatalogs(catalogs, pseudoLocales, ownedBy(owner), messageModule);
 
 emit("src/locales/messages.gen.ts", compile(""));
-for (const [owner, uses] of usedByWorkbench) {
+for (const [owner, uses] of usedByModule) {
   const others = ["", WORKBENCH].filter((other) => other !== owner);
   emit(
     `src/locales/messages-${owner}.gen.ts`,
