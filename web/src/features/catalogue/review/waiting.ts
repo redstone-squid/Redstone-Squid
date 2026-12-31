@@ -1,6 +1,16 @@
-import type { ReviewItem } from "@/generated/types.gen";
+import type { PublicBuildSummary, ReviewItem } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
 import { catalogueReference } from "@/locales/openings";
+
+/** One line of the review queue's list, with why it waits. */
+export type QueueRow = {
+  id: string;
+  href: string;
+  title: string;
+  description: string;
+  meta: string[];
+  build: PublicBuildSummary | null;
+};
 
 /** "Waiting 3 days" since `date`, for items in the review queue. */
 export const waitingSince = (date: string): string =>

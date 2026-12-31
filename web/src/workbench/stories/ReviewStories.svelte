@@ -2,7 +2,7 @@
   import * as m from "@/locales/messages-review.gen";
   import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
   import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
-  import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
+  import CorrectionReview from "@/features/catalogue/review/CorrectionReview.svelte";
   import ReportList from "@/features/catalogue/review/ReportList.svelte";
   import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
   import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
@@ -88,8 +88,6 @@
   <ReviewTabs
     counts={{
       submissions: 28,
-      attention: 0,
-      corrections: 2,
       reports: 1,
       files: 162,
       questions: 0,
@@ -126,8 +124,8 @@
   <ReportList groups={queues.reports} />
 </Story>
 
-<Story name="CorrectionList" source="features/catalogue/review/CorrectionList.svelte">
-  <CorrectionList proposals={queues.corrections} label={m.reviewTabCorrections()} />
+<Story name="CorrectionReview" source="features/catalogue/review/CorrectionReview.svelte" inert>
+  <CorrectionReview {...queues.correction} />
 </Story>
 
 <Story name="VersionResultList" source="features/catalogue/review/VersionResultList.svelte">

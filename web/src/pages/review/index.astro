@@ -1,16 +1,13 @@
 ---
-import { changeRows } from "@/features/submissions/status";
 import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
 import ClaimList from "@/features/catalogue/review/ClaimList.svelte";
-import CorrectionList from "@/features/catalogue/review/CorrectionList.svelte";
 import ReportList from "@/features/catalogue/review/ReportList.svelte";
 import { queueLabels } from "@/features/catalogue/review/queues";
 import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
-import { hasReviewHistory, reviewRoute, type ReviewTab } from "@/navigation/review";
+import { reviewRoute, type ReviewTab } from "@/navigation/review";
 import CommunityTagReview from "@/features/catalogue/review/CommunityTagReview.svelte";
 import TagNameList from "@/features/catalogue/review/TagNameList.svelte";
 import VersionResultList from "@/features/catalogue/review/VersionResultList.svelte";
-import DraftList from "@/features/submissions/DraftList.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { loadReviewQueue } from "@/server/review";
@@ -30,8 +27,6 @@ const { tab, listing } = page;
 
 // A description says only what the queue's name and items don't.
 const descriptions: Partial<Record<ReviewTab, () => string>> = {
-  attention: m.reviewAttentionDescription,
-  corrections: m.reviewCorrectionsDescription,
   versions: m.reviewVersionsDescription,
   tags: m.reviewTagsDescription,
   claims: m.reviewClaimsDescription,
@@ -84,15 +79,10 @@ const title = m.submissionReviewQueue();
     )}
     <PageHeader title={label} {description}>
       <Fragment slot="actions">
-        {hasReviewHistory(tab) && tab !== "issues" && (
-          <SegmentedControl label={m.reviewView()} items={views} />
-        )}
+        {tab !== "issues" && <SegmentedControl label={m.reviewView()} items={views} />}
       </Fragment>
     </PageHeader>
     <Layout pattern="stack" gap="lg">
-      {!page.history && tab === "corrections" && (
-        <Notice tone="info">{m.reviewCorrectionsDiscord()}</Notice>
-      )}
       {!page.history && tab === "tags" && (
         <CommunityTagReview
           management={page.management}
@@ -118,24 +108,6 @@ const title = m.submissionReviewQueue();
           {label}
           {tab}
           proposals
-        />
-      ) : listing.tab === "attention" ? (
-        <DraftList drafts={listing.items} categories={page.categories} {label} />
-      ) : listing.tab === "corrections" ? (
-        <CorrectionList
-          proposals={listing.items.map((proposal) => ({
-            ...proposal,
-            rows: changeRows(
-              [...new Set([...Object.keys(proposal.before), ...Object.keys(proposal.after)])]
-                .map((field) => ({
-                  field,
-                  before: proposal.before[field] ?? null,
-                  after: proposal.after[field] ?? null,
-                }))
-                .filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after)),
-            ),
-          }))}
-          {label}
         />
       ) : listing.tab === "reports" ? (
         <ReportList groups={listing.items} />

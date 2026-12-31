@@ -91,17 +91,7 @@ export function reviewFixtures() {
         credits: [credit(1, null), credit(2, moderator)],
       },
     ] satisfies CreditClaimReview[],
-    corrections: [
-      { ...correction, rows },
-      {
-        ...correction,
-        id: "applied",
-        rows,
-        status: "applied",
-        applied_at: "2026-01-14T00:00:00Z",
-        applied_revision: 2,
-      },
-    ] satisfies (RecalculationProposalResponse & { rows: typeof rows })[],
+    correction: { proposal: correction, rows },
     sizes: [
       item("sizes", {
         build: { ...expandable, scaling: null },
@@ -109,23 +99,24 @@ export function reviewFixtures() {
       }),
     ],
     versions: [item("versions", { description: "Java 1.21.4" })],
-    submissions: (["decision", "reply"] as const).map((reason, index) => ({
-      ...item(reason, { subject: "submission" }),
-      href: "#submissionqueue",
-      submission: {
-        reason,
-        submission: {
-          id: reason,
-          build_id: standard.id,
-          title: null,
-          kind: index === 0 ? ("new_build" as const) : ("edit" as const),
-          status: "pending" as const,
-          submitted_at: created_at,
-          published: index === 1,
-          decided_revision: null,
-        },
+    submissions: [
+      {
+        id: "decision",
+        href: "#submissionqueue",
+        title: standard.catalogue_name.inline,
+        description: m.reviewReasonDecision(),
+        meta: [m.reviewWaiting({ days: 3 })],
+        build: standard,
       },
-    })),
+      {
+        id: "correction",
+        href: "#submissionqueue",
+        title: crowded.catalogue_name.inline,
+        description: m.reviewLogEdit(),
+        meta: [m.reviewExpires({ date: new Date(correction.expires_at) })],
+        build: crowded,
+      },
+    ],
     reports: [
       {
         build: standard,

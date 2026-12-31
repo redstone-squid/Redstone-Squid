@@ -1619,14 +1619,9 @@ submission-measurement-invalid = Enter whole numbers, or leave a measurement bla
 submission-edit-all = Edit everything
 review-count = { NUMBER($count) }
 review-tab-submissions = Submissions
-review-tab-attention = Drafts to correct
-review-tab-corrections = Build-log edits
 review-tab-versions = Version disputes
 review-tab-tags = Tag proposals
 review-tab-claims = Credit claims
-review-attention-description = Drafts stuck on something only staff can fix.
-review-corrections-description = Changes the bot read from edited build-log posts. Each lapses after 7 days.
-review-corrections-discord = Corrections can't be reviewed on the website yet. Apply them from the build-log post on Discord.
 review-versions-description = Builds whose members disagree on whether they work in a Minecraft version.
 door-need-tile = the size of one tile
 door-need-opening = a usable opening formula
@@ -1642,10 +1637,12 @@ review-waiting = { $days ->
    *[other] Waiting { NUMBER($days) } days
 }
 review-unmatched = Unmatched post
-review-changed-fields = { $count ->
-    [one] 1 changed field
-   *[other] { NUMBER($count) } changed fields
-}
+review-log-edit = Build-log edit
+review-log-edit-apply = Apply changes
+review-log-edit-applied = Changes applied.
+review-log-edit-unmatched = This post covers several builds. Pick the one it is about from the post on Discord.
+review-draft-untitled = Untitled draft
+review-stuck-draft = Draft stuck on an error
 review-expires = Lapses { DATETIME($date, dateStyle: "medium") }
 review-version-pending = Disputed in { $version }
 review-proposed-by = Proposed by { $name }
@@ -2091,7 +2088,6 @@ draft-changes-requested = Staff asked for changes
 draft-changes-requested-hint = Fix these, then submit your edit to send the build back for review.
 draft-field-requested = Staff asked you to check this: { $reasons }
 conversation-reason-fields = { $reason }: { $guidance } Fields: { $fields }
-submission-reviewed-changes = Changes in the reviewed revision
 submission-diff-field = Field
 submission-diff-submitted = Submitted
 submission-diff-reviewed = Reviewed
@@ -2967,8 +2963,6 @@ review-participant = { $subject } · { $name }
 reviewed-by = Reviewed by { $name }
 review-settlement = Decision for this version · { $result }
 review-batch = Decision group { $batch }
-review-applied = Applied in revision { $revision }
-review-expired = Expired { DATETIME($date, dateStyle: "medium") }
 review-round = Review #{ $id } · { $result }
 review-current = Current submission · { $status }
 

@@ -1,7 +1,8 @@
 ---
+import CorrectionReview from "@/features/catalogue/review/CorrectionReview.svelte";
 import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
 import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
-import { queuedTitle, waitingSince } from "@/features/catalogue/review/waiting";
+import { waitingSince } from "@/features/catalogue/review/waiting";
 import SubmissionQueue from "@/features/catalogue/review/SubmissionQueue.svelte";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
@@ -17,11 +18,12 @@ import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
 // Every submission staff owe a decision or a reply, one at a time beside a list that can be
-// hidden. Forms post here, and a decision opens the next submission.
+// hidden. Forms post here, and a decision opens the next submission. Edited build-log posts
+// and stuck drafts are in the same list.
 const page = await loadSubmissionQueue(Astro);
 if (page instanceof Response) return page;
-const { submission, current } = page;
-if (submission) Astro.response.status = submission.status;
+const { submission, correction, current } = page;
+Astro.response.status = page.status;
 const views = (
   [
     { label: m.reviewViewOpen(), view: undefined },
@@ -33,19 +35,16 @@ const views = (
   href: submissionQueueRoute.href({ query: { view } }),
   current: page.view === view,
 }));
-const status = current?.submission
-  ? current.submission.reason === null
-    ? statusLabel(current.submission.submission.status)
-    : m.reviewReasonWaiting({
-        reason: reviewReasonLabel(current.submission.reason),
-        waiting: waitingSince(current.submission.submission.submitted_at),
+const status = submission
+  ? page.reason
+    ? m.reviewReasonWaiting({
+        reason: reviewReasonLabel(page.reason),
+        waiting: waitingSince(submission.detail.submission.submitted_at),
       })
-  : submission
-    ? statusLabel(submission.detail.submission.status)
-    : undefined;
-const title = current
-  ? m.reviewQueueTitle({ title: queuedTitle(current) })
-  : m.submissionReviewQueue();
+    : statusLabel(submission.detail.submission.status)
+  : current?.description;
+const title = current ? m.reviewQueueTitle({ title: current.title }) : m.submissionReviewQueue();
+const review = submission ?? correction;
 ---
 
 <CatalogueLayout wide {title} noindex>
@@ -62,39 +61,55 @@ const title = current
         position={page.position}
         previousHref={page.previousHref}
         nextHref={page.nextHref}
-        toggle={submission ? { href: page.toggleHref, hidden: page.hidden } : undefined}
+        toggle={review ? { href: page.toggleHref, hidden: page.hidden } : undefined}
       />
     </ReviewTabs>
-    {current?.submission?.reason === "unapplied" && (
-      <Notice tone="warning">{m.reviewUnapplied()}</Notice>
-    )}
-    {submission === null ? (
+    {page.reason === "unapplied" && <Notice tone="warning">{m.reviewUnapplied()}</Notice>}
+    {page.items.length === 0 && review === undefined ? (
       <>
         <PageHeader title={m.reviewTabSubmissions()} />
         <EmptyState title={page.view ? m.reviewHistoryEmpty() : m.reviewEmpty()} />
       </>
-    ) : page.hidden ? (
-      <Review page={submission} savedHref={page.savedHref} />
     ) : (
-      <SplitLayout
-        sidebarLabel={m.reviewTabSubmissions()}
-        closeLabel={m.reviewQueuesClose()}
-        collapse="sheet"
-        sticky
-      >
-        <Layout slot="sidebar" pattern="stack" gap="sm">
-          <SubmissionQueue
-            items={page.items}
-            label={m.reviewTabSubmissions()}
-            current={submission.detail.submission.id}
-          />
-          <Pagination
-            {...page.pagination}
-            labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
-          />
-        </Layout>
-        <Review page={submission} savedHref={page.savedHref} />
-      </SplitLayout>
+      <Fragment>
+        {page.hidden && review ? (
+          submission ? (
+            <Review page={submission} savedHref={page.savedHref} />
+          ) : (
+            correction && <CorrectionReview {...correction} />
+          )
+        ) : (
+          <SplitLayout
+            sidebarLabel={m.reviewTabSubmissions()}
+            closeLabel={m.reviewQueuesClose()}
+            collapse="sheet"
+            sticky
+          >
+            <Layout slot="sidebar" pattern="stack" gap="sm">
+              <SubmissionQueue
+                items={page.items}
+                label={m.reviewTabSubmissions()}
+                current={page.chosen}
+              />
+              <Pagination
+                {...page.pagination}
+                labels={{
+                  nav: m.navPagination(),
+                  previous: m.commonPrevious(),
+                  next: m.commonNext(),
+                }}
+              />
+            </Layout>
+            {submission ? (
+              <Review page={submission} savedHref={page.savedHref} />
+            ) : correction ? (
+              <CorrectionReview {...correction} />
+            ) : (
+              <EmptyState title={m.reviewEmpty()} />
+            )}
+          </SplitLayout>
+        )}
+      </Fragment>
     )}
   </Layout>
 </CatalogueLayout>

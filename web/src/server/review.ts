@@ -2,7 +2,6 @@ import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import type { Client } from "@/generated/client";
 import {
-  hasReviewHistory,
   REVIEW_QUEUES,
   reviewCounts,
   reviewQueueHref,
@@ -16,17 +15,12 @@ import {
   creditClaimQueue,
   reviewQueueHistory,
   reviewQueueItems,
-  submissionCorrectionInbox,
-  submissionFormCurrent,
-  submissionRevisionList,
   tagProposalsList,
   tagReviewList,
 } from "@/generated/sdk.gen";
 import type {
   CreditClaimReview,
-  DraftSummaryResponse,
   PageAnchor,
-  RecalculationProposalResponse,
   ReportGroupView,
   ReviewRecord,
   ReviewItem,
@@ -49,8 +43,6 @@ type Context = Pick<APIContext, "cookies" | "locals" | "request" | "url" | "redi
 type Address = { offset: number; page_size: number };
 
 type Items = {
-  attention: DraftSummaryResponse;
-  corrections: RecalculationProposalResponse;
   reports: ReportGroupView;
   versions: ReviewItem;
   tags: ReviewedNameView;
@@ -96,17 +88,15 @@ export async function loadReviewQueue(context: Context) {
   const tab: ReviewTab | ReviewQueueKey = past ? "issues" : queue;
   if (isFocused(tab)) return context.redirect(reviewQueueHref(tab), 303);
 
-  if (history && (!hasReviewHistory(tab) || (status !== "history" && tab !== "tags")))
-    throw new ApiError(404);
+  if (history && status !== "history" && tab !== "tags") throw new ApiError(404);
   const address = readPageAddress(context.url.searchParams);
-  const [listing, manifest, choices, management] = await Promise.all([
+  const [listing, choices, management] = await Promise.all([
     loadListing(client, headers, {
       tab,
       address,
       status,
       item,
     }),
-    tab === "attention" ? load(submissionFormCurrent({ client })) : null,
     !history && tab === "tags" ? loadTagChoices(context) : null,
     !history && tab === "tags" && manage !== undefined
       ? loadTagManagement(context, headers, manage)
@@ -138,9 +128,6 @@ export async function loadReviewQueue(context: Context) {
     history,
     status,
     item,
-    categories: Object.fromEntries(
-      (manifest?.categories ?? []).map((item) => [item.code, item.label]),
-    ),
     can: {
       approveTags: permissions.has("tag.proposal.approve"),
       rejectTags: permissions.has("tag.proposal.reject"),
@@ -183,7 +170,7 @@ async function loadListing(
       )),
     };
   }
-  if (history && tab !== "corrections") {
+  if (history) {
     return {
       tab: "history",
       ...(await load(
@@ -197,32 +184,17 @@ async function loadListing(
     };
   }
   if (tab === "issues") throw new ApiError(404);
-  const query = { ...address, sort: "oldest" as const };
   switch (tab) {
-    case "attention": {
-      return { tab, ...(await load(submissionCorrectionInbox({ client, headers, query }))) };
-    }
-    case "corrections": {
-      return {
-        tab,
-        ...(await load(
-          submissionRevisionList({
-            client,
-            headers,
-            query: {
-              ...query,
-              sort: history ? "decided" : "oldest",
-              status: history ? ["applied", "expired"] : ["pending"],
-            },
-          }),
-        )),
-      };
-    }
     case "tags": {
       return { tab, ...(await load(tagReviewList({ client, headers, query: address }))) };
     }
     case "claims": {
-      return { tab, ...(await load(creditClaimQueue({ client, headers, query }))) };
+      return {
+        tab,
+        ...(await load(
+          creditClaimQueue({ client, headers, query: { ...address, sort: "oldest" } }),
+        )),
+      };
     }
     case "reports": {
       return {

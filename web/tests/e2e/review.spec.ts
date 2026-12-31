@@ -43,6 +43,13 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await expect(page.getByText("Measured again in game")).toBeVisible();
   await page.getByRole("link", { name: m.reviewListHide("en") }).click();
   await expect(page.getByRole("list", { name: m.reviewTabSubmissions("en") })).toHaveCount(0);
+  // An edited build-log post is in the same queue.
+  await page.getByRole("link", { name: m.commonNext("en"), exact: true }).click();
+  await expect(page).toPassAxe();
+  await page.getByRole("button", { name: m.reviewLogEditApply("en") }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: m.reviewLogEditApplied("en") }),
+  ).toBeVisible();
 
   await openReviewQueue(page, m.reviewGroupCleanup("en"));
   const thunderbolt = page.getByRole("checkbox", { name: "Thunderbolt", exact: true });

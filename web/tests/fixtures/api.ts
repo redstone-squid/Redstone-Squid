@@ -2017,6 +2017,11 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
   const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
   if (request.method === "POST" && url.pathname.endsWith("000031/decision"))
     return csrfMatches(request) ? json({}) : problem(request, 403, "FORBIDDEN");
+  if (
+    request.method === "POST" &&
+    url.pathname === "/v1/submissions/revisions/00000000-0000-4000-8000-000000000041/approve"
+  )
+    return csrfMatches(request) ? json({}) : problem(request, 403, "FORBIDDEN");
   if (request.method === "PATCH" && url.pathname === "/v1/builds/1")
     return csrfMatches(request)
       ? json({ ...detail, revision: detail.revision + 1 })

@@ -15,7 +15,7 @@
   /**
    * The review pages' navigation: a tab for each kind of work, then the queues under the open
    * one. A tab counts its queues only where people are waiting. `counts` holds the queues the
-   * viewer may read, and `children` sits at the end of the second row.
+   * viewer may read, and `children` sits at the end of the second row, or fills it.
    */
   type Props = { counts: Record<string, number>; current: ReviewQueueKey; children?: Snippet };
   let { counts, current, children }: Props = $props();
@@ -61,8 +61,8 @@
           ];
     })}
   />
-  <Layout pattern="split" gap="sm">
-    {#if open && open.queues.length > 1}
+  {#if open && open.queues.length > 1}
+    <Layout pattern="split" gap="sm">
       <SegmentedControl
         label={labels[open.group]()}
         items={open.queues.map((key) => ({
@@ -74,7 +74,9 @@
           current: key === current,
         }))}
       />
-    {/if}
+      {@render children?.()}
+    </Layout>
+  {:else}
     {@render children?.()}
-  </Layout>
+  {/if}
 </Layout>

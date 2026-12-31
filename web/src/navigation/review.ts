@@ -3,7 +3,7 @@ import { defineRoute } from "@/navigation/route";
 
 /** The review queues by the tab they are under, in the order the first with work opens. Keys match the API's. */
 export const REVIEW_GROUPS = {
-  submissions: ["submissions", "attention", "corrections"],
+  submissions: ["submissions"],
   reports: ["reports", "versions", "claims"],
   // Nobody waits on the last two tabs, so they never open first while a decision waits.
   cleanup: ["files", "questions", "names"],
@@ -17,18 +17,19 @@ export const REVIEW_QUEUES: readonly ReviewQueueKey[] = Object.values(REVIEW_GRO
 export function reviewCounts(
   counts: Record<string, number> | null | undefined,
 ): Record<string, number> {
-  const { issues, sizes, ...rest } = counts ?? {};
+  const { issues, sizes, attention = 0, corrections = 0, ...rest } = counts ?? {};
   // Only their own pages count these: files and questions overlap in `issues`, and counting
   // one-off names would slow every page a moderator opens.
   return {
     ...rest,
+    // Stuck drafts and build-log edits are listed with the submissions.
+    ...(rest.submissions === undefined
+      ? {}
+      : { submissions: rest.submissions + attention + corrections }),
     ...(issues === undefined && sizes === undefined ? {} : { files: 0, questions: 0 }),
     ...(rest.tags === undefined ? {} : { names: 0 }),
   };
 }
-
-/** Work lists whose items leave once fixed, with no decisions to look back on. */
-export const hasReviewHistory = (tab: ReviewTab) => tab !== "attention";
 
 /** `view` is absent for submissions staff owe a decision or a reply. `list` saves whether the list shows. */
 export const submissionQueueRoute = defineRoute("/review/submissions", {

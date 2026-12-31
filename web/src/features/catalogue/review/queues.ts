@@ -3,8 +3,6 @@ import type { ReviewQueueKey } from "@/navigation/review";
 
 export const queueLabels = {
   submissions: m.reviewTabSubmissions,
-  attention: m.reviewTabAttention,
-  corrections: m.reviewTabCorrections,
   reports: m.reportsTitle,
   versions: m.reviewTabVersions,
   claims: m.reviewTabClaims,

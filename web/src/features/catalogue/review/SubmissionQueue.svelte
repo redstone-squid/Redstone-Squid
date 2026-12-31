@@ -1,18 +1,17 @@
 <script lang="ts">
   import BuildPreview from "@/features/catalogue/builds/BuildPreview.svelte";
-  import { queuedTitle, waitingSince } from "./waiting";
-  import type { ReviewItem } from "@/generated/types.gen";
-  import * as m from "@/locales/messages.gen";
-  import { reviewReasonLabel, statusLabel } from "@/locales/review";
   import MetaList from "@/ui/content/MetaList.svelte";
   import List from "@/ui/data/List.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
+  import type { QueueRow } from "./waiting";
 
-  /** The submissions of a review queue, each opening beside the list, with what it waits for. */
+  /**
+   * What waits in the review queue, each opening beside the list, with why it waits.
+   */
   type Props = {
-    items: (ReviewItem & { href: string })[];
+    items: QueueRow[];
     label: string;
-    /** The submission shown beside the list. */
+    /** The item shown beside the list. */
     current?: string;
   };
   let { items, label, current }: Props = $props();
@@ -21,34 +20,19 @@
 <div data-in-place>
   <List {label}>
     {#each items as item (item.id)}
-      {@const queued = item.submission}
       <ListItem
         density="compact"
-        title={queuedTitle(item)}
+        title={item.title}
         href={item.href}
         current={item.id === current}
-        description={queued
-          ? queued.reason === null
-            ? statusLabel(queued.submission.status)
-            : reviewReasonLabel(queued.reason)
-          : undefined}
+        description={item.description}
       >
         {#snippet leading()}
           {#if item.build}<div class="w-16">
               <BuildPreview build={item.build} thumbnail="wide" class="rounded-xs" />
             </div>{/if}
         {/snippet}
-        {#snippet meta()}
-          {#if queued}<MetaList
-              size="xs"
-              items={[
-                ...(queued.submission.kind === "edit" ? [m.submissionEdit()] : []),
-                queued.reason === null
-                  ? m.submissionSubmittedOn({ date: queued.submission.submitted_at })
-                  : waitingSince(queued.submission.submitted_at),
-              ]}
-            />{/if}
-        {/snippet}
+        {#snippet meta()}<MetaList size="xs" items={item.meta} />{/snippet}
       </ListItem>
     {/each}
   </List>

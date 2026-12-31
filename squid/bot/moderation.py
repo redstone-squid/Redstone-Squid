@@ -243,13 +243,13 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
             ),
         )
 
-    def _on_web(self, key: str, name: Text) -> ui.Conditional[AppNode]:
+    def _on_web(self, key: str, name: Text, path: str) -> ui.Conditional[AppNode]:
         """Link to a queue Discord has no screen for, while it holds work."""
         count = self.counts.get(key, 0)
         return (
             count > 0
             and self.site is not None
-            and ui.action_row(ui.link(self._label(name, count), f"{self.site}/review?tab={key}"))
+            and ui.action_row(ui.link(self._label(name, count), f"{self.site}{path}"))
         )
 
     async def _refresh(self, _event: PressEvent[RedstoneSquid]) -> None:
@@ -285,7 +285,7 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
                     SavedDraftsScreen.open.bind(inbox=True),
                 )
             ),
-            self._on_web("corrections", tr(t"review-corrections = Build-log edits")),
+            self._on_web("corrections", tr(t"review-corrections = Build-log edits"), "/review/submissions"),
         )
 
     def _submission(self, item: SubmissionItem) -> AppNode:
@@ -315,7 +315,10 @@ class ReviewInbox(Screen[None, Any, RedstoneSquid]):
         )
 
     def _reports(self) -> AppContent:
-        return (self.report_tabs, self._on_web("versions", tr(t"review-versions = Version disputes")))
+        return (
+            self.report_tabs,
+            self._on_web("versions", tr(t"review-versions = Version disputes"), "/review?tab=versions"),
+        )
 
     async def _compare(self, keep: int, duplicate: int, event: PressEvent[RedstoneSquid]) -> None:
         async def merged(_event: ScreenResultEvent[None]) -> None:
