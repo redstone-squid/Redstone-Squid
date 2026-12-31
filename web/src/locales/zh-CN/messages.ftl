@@ -1628,6 +1628,7 @@ review-claim-reject = 拒绝认领
 review-claim-approved = 已批准认领。
 review-claim-rejected = 已拒绝认领。
 submission-records = 纪录
+submission-records-failed = 无法加载纪录
 submission-records-holds = 将保持
 submission-records-shares = 将共同保持
 submission-records-ties = 将并列

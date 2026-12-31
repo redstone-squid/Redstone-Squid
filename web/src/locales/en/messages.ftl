@@ -1681,6 +1681,7 @@ review-claim-reject = Reject claim
 review-claim-approved = Claim approved.
 review-claim-rejected = Claim rejected.
 submission-records = Records
+submission-records-failed = Could not load the records
 submission-records-holds = Would hold
 submission-records-shares = Would share
 submission-records-ties = Would tie

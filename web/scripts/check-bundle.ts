@@ -306,6 +306,12 @@ const budgets: EntryBudget[] = [
     completeKiB: 5,
   },
   {
+    // Fetches a submission's records after its page opens.
+    entries: ["src/features/catalogue/records/PendingRecords.svelte"],
+    label: "Submission records",
+    ...interactiveBudget,
+  },
+  {
     entries: ["src/features/catalogue/review/FileSorter.svelte"],
     label: "Sorting files in review",
     ...interactiveBudget,

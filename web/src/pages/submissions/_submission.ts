@@ -6,7 +6,6 @@ import { nominatedCredits, type SubmissionFailure } from "@/features/submissions
 import {
   accountPublicGet,
   buildsUpdate,
-  submissionRecordPreview,
   submissionsConverse,
   submissionsDecide,
   submissionsGet,
@@ -16,6 +15,7 @@ import {
 } from "@/generated/sdk.gen";
 import type { SubmissionView } from "@/generated/types.gen";
 import * as m from "@/locales/messages.gen";
+import { submissionRecordsRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
@@ -37,9 +37,10 @@ type Options = {
 };
 
 /**
- * A submission with its vote and the records it would change, for a page whose decision,
- * correction, conversation and vote forms post back to it. A form that worked redirects to its
- * `landing`. A refused one leaves its reason in `failure`, with what was entered.
+ * A submission with its vote, for a page whose decision, correction, conversation and vote forms
+ * post back to it. The page fetches the records it would change from `recordsUrl` once open. A
+ * form that worked redirects to its `landing`. A refused one leaves its reason in `failure`,
+ * with what was entered.
  */
 export async function loadSubmission(context: Context, id: string, { round, landing }: Options) {
   const client = context.locals.api;
@@ -58,13 +59,12 @@ export async function loadSubmission(context: Context, id: string, { round, land
     // A correction can be saved before its approval is refused.
     detail = await read();
   }
-  const [vote, records, nominations] = await Promise.all([
+  const [vote, nominations] = await Promise.all([
     detail.vote_session_id === null
       ? null
       : load(
           voteSessionGet({ client, headers, path: { vote_session_id: detail.vote_session_id } }),
         ),
-    load(submissionRecordPreview({ client, headers, query, path })),
     Promise.all(
       nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
         credit: name,
@@ -72,7 +72,17 @@ export async function loadSubmission(context: Context, id: string, { round, land
       })),
     ),
   ]);
-  return { detail, vote, records, nominations, failure, status, historical: round !== undefined };
+  return {
+    detail,
+    vote,
+    recordsUrl: submissionRecordsRoute({ id }).href({
+      query: { review_session_id: round === undefined ? undefined : String(round) },
+    }),
+    nominations,
+    failure,
+    status,
+    historical: round !== undefined,
+  };
 }
 
 /** Carry out a posted form, or fill in `failure` and return the refusal. */

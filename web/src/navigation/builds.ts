@@ -24,6 +24,10 @@ export const draftPreviewRoute = defineDynamicRoute("/drafts/:id/preview", {
 export const submissionRoute = defineDynamicRoute("/submissions/:id", {
   review_session_id: text,
 });
+/** The records a submission would change, as a region its page fetches. */
+export const submissionRecordsRoute = defineDynamicRoute("/submissions/:id/records", {
+  review_session_id: text,
+});
 /**
  * The visitor's drafts, submissions and published builds, and where a submission starts.
  * `done=deleted` follows a deleted draft; `confirm` names the draft a visitor without

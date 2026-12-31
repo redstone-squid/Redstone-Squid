@@ -1,0 +1,25 @@
+---
+import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
+import { submissionRecordPreview } from "@/generated/sdk.gen";
+import { submissionRecordsRoute } from "@/navigation/builds";
+import { load } from "@/server/api";
+import { pathUuid } from "@/server/path-id";
+import { requireSession } from "@/server/session";
+
+// A submission's page swaps this region in after it opens, so slow records never hold it up.
+export const partial = true;
+
+const { review_session_id: round } = submissionRecordsRoute.read(Astro.url);
+const preview = await load(
+  submissionRecordPreview({
+    client: Astro.locals.api,
+    headers: { Cookie: requireSession(Astro) },
+    path: { submission_id: pathUuid(Astro.params.id) },
+    query: round === undefined ? {} : { review_session_id: Number(round) },
+  }),
+);
+---
+
+<div data-swap="records">
+  <SubmissionRecords {preview} />
+</div>

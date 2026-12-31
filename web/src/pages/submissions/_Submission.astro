@@ -5,7 +5,7 @@ import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/builds/presentation";
 import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
 import ListPosition from "@/features/catalogue/ListPosition.svelte";
-import SubmissionRecords from "@/features/catalogue/records/SubmissionRecords.svelte";
+import PendingRecords from "@/features/catalogue/records/PendingRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
 import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
 import SubmissionMeasurements from "@/features/catalogue/review/SubmissionMeasurements.svelte";
@@ -23,7 +23,7 @@ type Props = {
   parent?: { label: string; href: string };
 };
 const { page, parent } = Astro.props;
-const { detail, vote, records, nominations, failure, historical } = page;
+const { detail, vote, recordsUrl, nominations, failure, historical } = page;
 const row = detail.submission;
 const queued = parent === undefined;
 const build = historical ? null : (detail.build ?? null);
@@ -63,7 +63,7 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
     >
       <ListPosition slot="position" />
       <SubmissionNominations {nominations} />
-      <SubmissionRecords preview={records} />
+      <PendingRecords client:load url={recordsUrl} />
     </SubmissionEdit>
   ) : build ? (
     <BuildDetail {build} {parent} {queued} schematicUrl={downloadUrl}>
@@ -79,12 +79,12 @@ const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).h
           preview: build.preview,
         }}
       />
-      <SubmissionRecords slot="records" preview={records} />
+      <PendingRecords slot="records" client:load url={recordsUrl} />
     </BuildDetail>
   ) : (
     <SubmissionReview historical={quiet} {title} {parent} {detail}>
       <ListPosition slot="position" />
-      <SubmissionRecords preview={records} />
+      <PendingRecords client:load url={recordsUrl} />
     </SubmissionReview>
   )}
 </SubmissionLayout>
