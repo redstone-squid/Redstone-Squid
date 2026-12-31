@@ -22,7 +22,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionVariant,
 )
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.permissions.application.services import PermissionService
 from squid.core.records.application import (
     PublicRecordQueryService,
@@ -84,8 +84,7 @@ def _public_build(build_id: int) -> PublicBuildSummary:
         creators=(),
         tags=(),
         preview=None,
-        compatibility=BuildCompatibility((EditionClaims("Java"),)),
-        version_spec=None,
+        version_spec=VersionSpec(java=EditionSpec()),
         versions=(),
         version_ranges=(),
         opening_time=None,

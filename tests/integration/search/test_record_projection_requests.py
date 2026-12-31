@@ -85,7 +85,7 @@ async def held(migrated_session_factory: async_sessionmaker[AsyncSession]) -> He
             depth=2,
             normal_opening_time=10,
             build_versions=[BuildVersion(version_id=older.id), BuildVersion(version_id=newer.id)],
-            release_declaration=declared(older.name, newer.name),
+            version_spec_json=declared(older.name, newer.name),
         )
         session.add(door)
         await session.flush()

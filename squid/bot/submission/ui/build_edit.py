@@ -590,7 +590,7 @@ class BuildEditScreen(BuildEditorScreen[None, BuildEditWorkspace]):
             tags = (await self.controller.application()).tags
             definitions = {definition.stable_key: definition for definition in await tags.public_definitions()}
             preview.tags = list(ResolvedTags.of_answers(self.workspace.staged, definitions).assignments)
-        if staged.compatibility != self.build.compatibility:
+        if staged.version_spec != self.build.version_spec:
             preview.project_releases()
         return self.render_build(preview)
 

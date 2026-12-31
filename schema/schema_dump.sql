@@ -125,12 +125,9 @@ BEGIN
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
-        WHERE EXISTS (
-            SELECT 1 FROM jsonb_array_elements(b.release_declaration -> 'editions') e
-            WHERE e ->> 'edition' = target_edition AND coalesce(e -> 'claims', '[]') = '[]'
-        )
+        WHERE b.version_spec -> lower(target_edition) = '{}'::jsonb
           -- Other text is a release the catalogue lacks, so the submission date says nothing.
-          AND coalesce(lower(btrim(b.version_spec)), '') IN ('', lower(target_edition))
+          AND coalesce(lower(btrim(b.unresolved_versions)), '') IN ('', lower(target_edition))
           AND NOT EXISTS (
               SELECT 1 FROM public.build_version_reports r JOIN public.versions v ON v.id = r.version_id
               WHERE r.build_id = b.id AND r.status = 'confirmed' AND v.edition = target_edition
@@ -243,7 +240,7 @@ SELECT jsonb_build_object(
         'unknown_restrictions', (SELECT jsonb_object_agg(f.restriction_field, f.names) FROM (SELECT u.restriction_field, jsonb_agg(u.name ORDER BY u.position) AS names FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'restriction' GROUP BY u.restriction_field) f),
         'unknown_patterns', (SELECT jsonb_agg(u.name ORDER BY u.position) FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'pattern'),
         'unknown_showcase_tags', (SELECT jsonb_agg(u.name ORDER BY u.position) FROM public.build_unresolved_tags u WHERE u.build_id = b.id AND u.kind = 'showcase')
-    )), 'retained_media_ids', b.retained_media_ids, 'width', COALESCE(b.width, (s.example #>> '{size,dimensions,0}')::integer), 'height', COALESCE(b.height, (s.example #>> '{size,dimensions,1}')::integer), 'depth', COALESCE(b.depth, (s.example #>> '{size,dimensions,2}')::integer), 'reported_volume', COALESCE(b.reported_volume, (s.example #>> '{size,reported_volume}')::bigint), 'reported_volume_approximate', b.reported_volume_approximate OR COALESCE((s.example #>> '{size,reported_volume_approximate}')::boolean, false), 'dimensions_approximate', b.dimensions_approximate OR COALESCE((s.example #>> '{size,dimensions_approximate}')::boolean, false), 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', initcap(b.category), 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'release_declaration', b.release_declaration, 'version_spec', b.version_spec, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
+    )), 'retained_media_ids', b.retained_media_ids, 'width', COALESCE(b.width, (s.example #>> '{size,dimensions,0}')::integer), 'height', COALESCE(b.height, (s.example #>> '{size,dimensions,1}')::integer), 'depth', COALESCE(b.depth, (s.example #>> '{size,dimensions,2}')::integer), 'reported_volume', COALESCE(b.reported_volume, (s.example #>> '{size,reported_volume}')::bigint), 'reported_volume_approximate', b.reported_volume_approximate OR COALESCE((s.example #>> '{size,reported_volume_approximate}')::boolean, false), 'dimensions_approximate', b.dimensions_approximate OR COALESCE((s.example #>> '{size,dimensions_approximate}')::boolean, false), 'completion_time', b.completion_time, 'submission_time', b.submission_time, 'category', initcap(b.category), 'ai_generated', b.ai_generated, 'record_eligible', b.record_eligible, 'version_spec', b.version_spec, 'unresolved_versions', b.unresolved_versions, 'timing_convention', b.timing_convention, 'completion_at', b.completion_at, 'completion_evidence', b.completion_evidence, 'description', b.description, 'submitter_account_id', b.submitter_account_id, 'display_name', b.display_name, 'server_address', b.server_address, 'server_coordinates', b.server_coordinates, 'server_command', b.server_command, 'source_submission_draft_id', b.source_submission_draft_id, 'sponsor_installation_id', b.sponsor_installation_id, 'sponsor_display_name', b.sponsor_display_name, 'sponsor_address', b.sponsor_address, 'sponsor_description', b.sponsor_description, 'sponsor_website_url', b.sponsor_website_url, 'predecessor_id', b.predecessor_id, 'iteration_note', b.iteration_note),
     'doors', (SELECT jsonb_build_object('orientation', d.orientation, 'door_width', COALESCE(d.door_width, (s.example #>> '{door_dimensions,0}')::integer), 'door_height', COALESCE(d.door_height, (s.example #>> '{door_dimensions,1}')::integer), 'door_depth', COALESCE(d.door_depth, (s.example #>> '{door_dimensions,2}')::integer), 'expansion', d.scaling -> 'formulas', 'normal_opening_time', COALESCE(d.opening_time, (s.example ->> 'normal_opening_time')::bigint), 'normal_closing_time', COALESCE(d.closing_time, (s.example ->> 'normal_closing_time')::bigint), 'visible_opening_time', COALESCE(d.opening_visible_time, (s.example ->> 'visible_opening_time')::bigint), 'visible_closing_time', COALESCE(d.closing_visible_time, (s.example ->> 'visible_closing_time')::bigint), 'opening_reset_time', COALESCE(d.opening_reset_time, (s.example ->> 'opening_reset_time')::bigint), 'closing_reset_time', COALESCE(d.closing_reset_time, (s.example ->> 'closing_reset_time')::bigint), 'normal_opening_time_approximate', d.opening_time_approximate OR COALESCE((s.example ->> 'normal_opening_time_approximate')::boolean, false), 'normal_closing_time_approximate', d.closing_time_approximate OR COALESCE((s.example ->> 'normal_closing_time_approximate')::boolean, false), 'visible_opening_time_approximate', d.opening_visible_time_approximate OR COALESCE((s.example ->> 'visible_opening_time_approximate')::boolean, false), 'visible_closing_time_approximate', d.closing_visible_time_approximate OR COALESCE((s.example ->> 'visible_closing_time_approximate')::boolean, false), 'opening_reset_time_approximate', d.opening_reset_time_approximate OR COALESCE((s.example ->> 'opening_reset_time_approximate')::boolean, false), 'closing_reset_time_approximate', d.closing_reset_time_approximate OR COALESCE((s.example ->> 'closing_reset_time_approximate')::boolean, false)) || jsonb_strip_nulls(jsonb_build_object('tile', d.scaling -> 'tile')) FROM (SELECT e.*, door.orientation, door.scaling FROM public.entrances e JOIN public.doors door USING (build_id)) d WHERE d.build_id = b.id),
     'extenders', (SELECT jsonb_build_object('orientation', d.orientation, 'extension_length', d.extension_length, 'extender_type', d.extender_type, 'extension_time', d.extension_time, 'retraction_time', d.retraction_time, 'extension_reset_time', d.extension_reset_time, 'retraction_reset_time', d.retraction_reset_time, 'extension_time_approximate', d.extension_time_approximate, 'retraction_time_approximate', d.retraction_time_approximate, 'extension_reset_time_approximate', d.extension_reset_time_approximate, 'retraction_reset_time_approximate', d.retraction_reset_time_approximate) FROM public.extenders d WHERE d.build_id = b.id),
     'creators', COALESCE((SELECT jsonb_agg(jsonb_build_object('alias_id', a.id, 'name', a.name, 'account_id', c.account_id) ORDER BY a.id) FROM public.build_credits c JOIN public.creator_aliases a ON a.id = c.alias_id WHERE c.build_id = b.id), '[]'::jsonb),
@@ -1322,7 +1319,7 @@ BEGIN
             INSERT INTO public.build_submissions (build_id, submitter_account_id, content)
             SELECT b.id, b.submitter_account_id, jsonb_build_object('spec', jsonb_build_object(
                 'category', b.category, 'display_name', b.display_name, 'description', b.description,
-                'compatibility', b.release_declaration, 'version_spec', b.version_spec, 'dimensions', jsonb_build_array(b.width, b.height, b.depth)))
+                'version_spec', b.version_spec, 'dimensions', jsonb_build_array(b.width, b.height, b.depth)))
             FROM public.builds b WHERE b.id = NEW.build_id AND b.submitter_account_id IS NOT NULL
             ON CONFLICT (build_id) WHERE edit_vote_id IS NULL DO NOTHING;
         END IF;
@@ -1504,26 +1501,27 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     LANGUAGE sql
     AS $$
     WITH bounds AS (
-        SELECT b.id AS build_id, e->>'edition' AS edition, lo.release_kind,
-               lo.sort_order AS first_order,
-               CASE c->>'kind' WHEN 'exact' THEN lo.sort_order WHEN 'between' THEN hi.sort_order END AS last_order,
-               coalesce((c->>'exclude')::boolean, false) AS excluded,
-               c->>'kind' = 'from' OR coalesce((c->>'onward')::boolean, false) AS onward
+        SELECT b.id AS build_id, lo.edition, lo.release_kind,
+               lo.sort_order AS first_order, hi.sort_order AS last_order,
+               group_name = 'exclude' AS excluded
         FROM public.builds b
-        CROSS JOIN LATERAL jsonb_array_elements(b.release_declaration->'editions') e
-        CROSS JOIN LATERAL jsonb_array_elements(e->'claims') c
-        JOIN public.versions lo ON lo.edition = e->>'edition' AND lo.label = c->>'first'
-        LEFT JOIN public.versions hi ON hi.edition = lo.edition AND hi.label = c->>'last'
+        CROSS JOIN LATERAL jsonb_each(b.version_spec) AS edition(name, ranges)
+        CROSS JOIN LATERAL jsonb_each(ranges) AS groups(group_name, items)
+        CROSS JOIN LATERAL jsonb_array_elements(items) AS item
+        JOIN public.versions lo ON lo.edition = initcap(edition.name) AND lo.label = item->>'from'
+        LEFT JOIN public.versions hi ON hi.edition = lo.edition AND hi.label = item->>'to'
         WHERE (target_build_id IS NULL OR b.id = target_build_id)
-          AND (c->>'kind' <> 'between' OR hi.release_kind = lo.release_kind)
+          AND (item->>'to' IS NULL OR hi.release_kind = lo.release_kind)
     ), selections AS (
+        -- An open range declares only its start. The rest can be interrupted by a failure.
         SELECT r.build_id, v.id AS version_id, bool_or(r.excluded) AS excluded,
-               bool_or(r.onward AND NOT r.excluded) AS onward
+               bool_or(NOT r.excluded AND (r.last_order IS NOT NULL OR v.sort_order = r.first_order)) AS declared,
+               bool_or(NOT r.excluded AND r.last_order IS NULL) AS onward
         FROM bounds r JOIN public.versions v ON v.edition = r.edition AND v.release_kind = r.release_kind
             AND v.sort_order >= r.first_order AND (r.last_order IS NULL OR v.sort_order <= r.last_order)
         GROUP BY r.build_id, v.id
     ), declared_releases AS (
-        SELECT build_id, version_id, onward FROM selections WHERE NOT excluded
+        SELECT build_id, version_id, onward FROM selections WHERE declared AND NOT excluded
     ), latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome, reported_at
@@ -1531,8 +1529,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only AND status = 'confirmed'
           AND EXISTS (
               SELECT 1 FROM public.builds b JOIN public.versions v ON v.id = version_id
-              WHERE b.id = build_id AND b.release_declaration @>
-                  jsonb_build_object('editions', jsonb_build_array(jsonb_build_object('edition', v.edition)))
+              WHERE b.id = build_id AND b.version_spec ? lower(v.edition)
           )
         ORDER BY build_id, version_id, id DESC
     ), claims AS (
@@ -1545,7 +1542,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
                )) AS onward
         FROM latest_reports r
         JOIN public.versions v ON v.id = r.version_id
-        LEFT JOIN declared_releases d ON d.build_id = r.build_id AND d.version_id = r.version_id
+        LEFT JOIN selections d ON d.build_id = r.build_id AND d.version_id = r.version_id
         UNION ALL
         SELECT declared.build_id, declared.version_id, NULL, 'declared', declared.onward
         FROM declared_releases declared
@@ -1564,8 +1561,8 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     ), releases AS (
         SELECT s.build_id, v.id AS version_id, v.edition, v.release_kind, v.sort_order,
                c.report_id, c.outcome, coalesce(c.onward, false) AS onward,
-               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility
-                   OR coalesce(x.excluded, false) AS stops
+               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility AS stops,
+               coalesce(x.excluded, false) AS excluded
         FROM starts s
         JOIN public.versions v ON v.edition = s.edition AND
             v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
@@ -1578,7 +1575,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         FROM releases
         WINDOW earlier AS (PARTITION BY build_id, edition, release_kind ORDER BY sort_order)
     ), inherited AS (
-        SELECT build_id, version_id, outcome,
+        SELECT build_id, version_id, outcome, excluded,
             bool_or(onward) OVER (
                 PARTITION BY build_id, edition, release_kind, stretch ORDER BY sort_order
             ) AS onward,
@@ -1590,7 +1587,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     ), compatibility AS MATERIALIZED (
         SELECT build_id, version_id, basis_version_id, report_id, basis_origin
         FROM inherited
-        WHERE basis_origin <> 'incompatible' AND (outcome IS NOT NULL OR onward)
+        WHERE basis_origin <> 'incompatible' AND (outcome IS NOT NULL OR (onward AND NOT excluded))
     ), removed AS (
         DELETE FROM public.build_compatible_versions old
         WHERE (target_build_id IS NULL OR old.build_id = target_build_id)
@@ -2597,7 +2594,7 @@ CREATE TABLE public.builds (
     submission_time timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     category text NOT NULL,
     ai_generated boolean NOT NULL,
-    version_spec text,
+    unresolved_versions text,
     embedding public.vector(1536),
     locked_at timestamp with time zone,
     completion_at timestamp with time zone,
@@ -2624,7 +2621,7 @@ CREATE TABLE public.builds (
     iteration_note text,
     retained_media_ids uuid[],
     timing_convention text,
-    release_declaration jsonb DEFAULT '{"editions": [{"claims": [], "edition": "Java"}]}'::jsonb NOT NULL,
+    version_spec jsonb DEFAULT '{"java": {}}'::jsonb NOT NULL,
     record_eligible boolean DEFAULT true NOT NULL,
     CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['door'::text, 'extender'::text, 'utility'::text, 'entrance'::text, 'other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
@@ -2711,10 +2708,10 @@ COMMENT ON COLUMN public.builds.server_command IS 'Command that takes a player t
 
 
 --
--- Name: COLUMN builds.release_declaration; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN builds.version_spec; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.builds.release_declaration IS 'Builds are for Java unless something says otherwise.';
+COMMENT ON COLUMN public.builds.version_spec IS 'Builds are for Java unless something says otherwise.';
 
 
 --

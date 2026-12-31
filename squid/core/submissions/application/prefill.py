@@ -86,9 +86,9 @@ def project_submission(
             current.append(value)
     patterns = [*source.patterns, *unresolved_tags.patterns]
     unresolved: list[str] = []
-    if source.version_spec is not None:
+    if source.unresolved_versions is not None:
         # Some of the wording names no release in the catalogue.
-        unresolved.append("compatibility")
+        unresolved.append("version_spec")
     for field_id, proposed_id, names, catalog in (("patterns", "pattern_proposals", patterns, "approved_patterns"),):
         if not names:
             continue

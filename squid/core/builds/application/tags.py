@@ -84,7 +84,7 @@ async def apply_build_tags(build: Build, resolver: BuildTagResolver) -> None:
     ]
     build.tags = [*retained, *resolution.assignments]
 
-    validate_tag_editions([assignment.definition for assignment in build.tags], build.compatibility.edition_names)
+    validate_tag_editions([assignment.definition for assignment in build.tags], build.version_spec.edition_names)
     build.derive_tag_names()
 
 

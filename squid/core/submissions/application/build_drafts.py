@@ -270,9 +270,9 @@ class BuildDraftEditor:
             raise BuildNotFoundError(source.build_id)
         unresolved = build.unresolved
         state = BuildState.of(build)
-        declared = build.compatibility
+        declared = build.version_spec
         build = await self.builds.stage(build, await self._edited(draft, state, unresolved, locale))
-        if build.compatibility != declared:
+        if build.version_spec != declared:
             build.project_releases()
         return build
 

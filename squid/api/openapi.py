@@ -28,6 +28,7 @@ from squid.api.v1.schemas.submissions import StoredDraftResponse
 from squid.api.validation import ValidationContext
 from squid.core.builds.domain.credits import Credit, CreditFields
 from squid.core.builds.domain.expansion import ExpansionFormulas
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.collections.listing_filters import ListingFilter
 from squid.core.errors import JSONValue
 from squid.core.snowflake import SNOWFLAKE_PATTERN, Snowflake
@@ -177,6 +178,10 @@ def _postprocess(document: dict[str, Any]) -> None:
         schemas[name] = listing["$defs"][name]
     # Litestar emits the ellipsis in tuple[T, ...] as a second, unconstrained
     # item type. Publish the actual element types of the expansion collections.
+    # Use the wire alias "from" and omit empty range lists.
+    spec = VersionSpec.model_json_schema(mode="serialization", ref_template="#/components/schemas/{model}")
+    schemas.update(spec.pop("$defs"))
+    schemas["VersionSpec"] = spec
     expansion = ExpansionFormulas.model_json_schema(ref_template="#/components/schemas/{model}")
     for name, prop in expansion["properties"].items():
         if "items" in prop:

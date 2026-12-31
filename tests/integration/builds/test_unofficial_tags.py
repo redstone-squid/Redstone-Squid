@@ -35,7 +35,6 @@ from squid.core.tags.application.edits import (
     TagProposalEdit,
 )
 from squid.core.tags.domain import TagSemanticKind, TagValueType
-from squid.core.versions.application import VersionService
 from tests.support.build_edits import build_edit_session
 from tests.support.build_edits import transact_build_edit as transact
 from tests.support.database import TEST_WORKER, acting_as
@@ -104,7 +103,6 @@ async def test_review_approves_and_drops_names_through_build_edits(
     builds = BuildService(
         BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
         RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
-        VersionService(uow_factory=factory, actor=actor),
         BuildTagService(uow_factory=factory),
         uow_factory=factory,
         permissions=permissions,
@@ -124,7 +122,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
         submission_status=BuildStatus.APPROVED,
         submitter_account_id=account_id,
         ai_generated=False,
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
     )
     build.unresolved = UnresolvedTags(showcase=("Glowing", "junk"))
     await transact(factory, lambda uow: uow.builds.save(build), commit=True)

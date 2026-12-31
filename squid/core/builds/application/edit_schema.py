@@ -13,9 +13,9 @@ from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.credits import Credit
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import UNKNOWN_DIMENSIONS, DoorMeasurements
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import MAX_REPORTED_VOLUME
 from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.errors import JSONValue, ValidationError
 
 
@@ -24,7 +24,7 @@ class _Changes(BaseModel):
 
     def document(self) -> dict[str, JSONValue]:
         """The supplied fields as edit-document JSON."""
-        return self.model_dump(mode="json", exclude_unset=True)
+        return self.model_dump(mode="json", exclude_unset=True, by_alias=True)
 
 
 class EntranceChanges(_Changes):
@@ -88,7 +88,7 @@ class BuildChanges(_Changes):
     dimensions_approximate: bool = False
     reported_volume: int | None = Field(default=None, gt=0, le=MAX_REPORTED_VOLUME)
     reported_volume_approximate: bool = False
-    compatibility: BuildCompatibility | None = None
+    version_spec: VersionSpec | None = None
     timing_convention: TimingConvention | None = None
     patterns: list[str] = Field(default_factory=list, max_length=100)
     wiring_placement_restrictions: list[str] = Field(default_factory=list, max_length=100)
@@ -114,8 +114,8 @@ class BuildChanges(_Changes):
     """Changes to the fields particular to the build's category. Omitted fields stay as they are."""
 
     @model_validator(mode="after")
-    def validate_compatibility(self) -> Self:
-        if "compatibility" in self.model_fields_set and self.compatibility is None:
+    def validate_version_spec(self) -> Self:
+        if "version_spec" in self.model_fields_set and self.version_spec is None:
             msg = "Select at least one Minecraft edition."
             raise ValidationError(msg)
         return self

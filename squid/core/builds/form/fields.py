@@ -19,9 +19,9 @@ from squid.core.builds.domain.completion import CompletionDate
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.showcase import read_showcase_tags
 from squid.core.builds.domain.spec import MediaLink
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.i18n import tr
 from squid.core.tags.official import OFFICIAL_TAGS
@@ -881,7 +881,7 @@ def _matches_kind(value: JSONValue, kind: ValueKind) -> bool:
     match kind:
         case ValueKind.COMPATIBILITY:
             try:
-                BuildCompatibility.from_json(value)
+                VersionSpec.from_json(value)
             except InvalidVersionError:
                 return False
             return True

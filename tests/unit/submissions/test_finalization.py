@@ -10,7 +10,7 @@ from whenever import Instant
 
 from squid.core.actors import ActingContext, Actor, UserActor, WorkerActor
 from squid.core.builds.domain.credits import Credit, name_credits
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, CheckedInFormManifestRegistry, SubmissionOrigin
 from squid.core.errors import JSONValue
 from squid.core.pagination import Page, PageSelector, offset_page
@@ -280,7 +280,7 @@ def _answers() -> dict[str, JSONValue]:
         "capture_height": 4,
         "capture_depth": 5,
         "source_version": "26.1.2",
-        "compatibility": BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "26.1.2"),)),)).to_json(),
+        "version_spec": VersionSpec.from_json({"java": {"include": [{"from": "26.1.2", "to": "26.1.2"}]}}).to_json(),
         "credits": [credit.to_json() for credit in name_credits(["Builder"])],
         "restrictions": ["locational"],
         "restriction_proposals": ["Needs a new restriction"],

@@ -578,7 +578,7 @@ class _BuildComparison(ui.StatelessComponent[ComponentsV2Target, AppRequest]):
 
     @staticmethod
     def _versions_and_tags(build: PublicBuildSummary) -> ui.Conditional[AppNode]:
-        releases = ", ".join(map(str, build.version_ranges)) or build.version_spec
+        releases = ", ".join(map(str, build.version_ranges)) or str(build.version_spec)
         tags = ", ".join(tag.name for tag in build.tags)
         details = " · ".join(item for item in (releases, tags) if item)
         return details and ui.note(truncate_display_text(f"#{build.id} {details}", 500))

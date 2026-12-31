@@ -31,8 +31,8 @@ from squid.core.builds.domain.models import (
 from squid.core.builds.domain.models import PublicBuildPreview as PublicBuildPreview
 from squid.core.builds.domain.models import PublicBuildStatus as PublicBuildStatus
 from squid.core.builds.domain.openings import Opening
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.timing import ENTRANCE_TIMINGS, EXTENDER_TIMINGS, TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.history import BuildPublication, HistoryActor, PublicBuildRevision
 from squid.core.builds.models import Build, Door, Entrance
@@ -312,9 +312,7 @@ class PublicBuildSummary:
     creators: tuple[PublicBuildCreator, ...]
     tags: tuple[PublicBuildTag, ...]
     preview: PublicBuildPreview | None
-    compatibility: BuildCompatibility
-    version_spec: str | None
-    """The source's wording for the releases, when `compatibility` could not hold all of it."""
+    version_spec: VersionSpec
     versions: tuple[str, ...]
     version_ranges: tuple[ReleaseRange, ...]
     """`versions` collapsed into consecutive runs: show these rather than the full list."""
@@ -420,7 +418,6 @@ class PublicBuildSummary:
                 for assignment in (build.tags if include_broader_tags else build.display_tags)
             ),
             preview=_public_preview(build),
-            compatibility=build.compatibility,
             version_spec=build.version_spec,
             versions=versions,
             version_ranges=build.version_ranges,

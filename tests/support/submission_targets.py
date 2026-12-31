@@ -10,7 +10,7 @@ from squid.core.accounts.models import Account
 from squid.core.builds.domain import BuildSpec, BuildStatus
 from squid.core.builds.domain.credits import name_credits
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import BUILD_CLASS_BY_CATEGORY, Build, Door, Extender
 from squid.core.sponsors import PublicSponsor
@@ -86,8 +86,8 @@ def normalized_submission(account_id: int, draft_id: UUID, source_version: str) 
             display_name="Version integrity test",
             credits=tuple(name_credits(["Builder"], legacy=True)),
             dimensions=(3, 4, 5),
-            compatibility=BuildCompatibility(
-                (EditionClaims(release.edition, (ReleaseClaim("exact", release.number),)),)
+            version_spec=VersionSpec.from_json(
+                {release.edition.lower(): {"include": [{"from": release.number, "to": release.number}]}}
             ),
         ),
         source_version=source_version,

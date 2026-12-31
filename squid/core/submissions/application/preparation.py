@@ -136,11 +136,11 @@ class SubmissionPreparation:
             source_installation_id=draft.source_installation_id,
         )
         spec = submission.spec
-        if self._forms is not None and spec.compatibility is not None:
+        if self._forms is not None and spec.version_spec is not None:
             # A build whose submitter names no release was built in the newest one.
             versions = await self._forms.options("approved_source_versions", draft.snapshot.category, locale=None)
-            declaration = spec.compatibility.with_default_release(versions.releases, submission.source_version)
-            submission = replace(submission, spec=replace(spec, compatibility=declaration))
+            declaration = spec.version_spec.with_default_release(versions.releases, submission.source_version)
+            submission = replace(submission, spec=replace(spec, version_spec=declaration))
         return PreparedSubmission(submission)
 
     async def _resolve_sponsor(

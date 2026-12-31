@@ -124,9 +124,9 @@ class BuildState:
             # The form checks only the kinds of link it can edit.
             message = "Each link needs a web URL."
             raise ValidationError(message)
-        if "compatibility" in changes and "version_spec" not in changes:
+        if "version_spec" in changes and "unresolved_versions" not in changes:
             # Stated claims settle the source's wording. Undo documents carry both.
-            spec = replace(spec, version_spec=None)
+            spec = replace(spec, unresolved_versions=None)
         replaced = changes.keys() & {*RESTRICTION_FIELDS, "patterns"}
         if replaced and "unresolved" not in changes:
             # Saving resolves unresolved names again with the listed ones, which would bring a
@@ -154,8 +154,8 @@ class BuildState:
         """
         mine, theirs = self.document(), other.document()
         changed = {key for key, value in theirs.items() if mine[key] != value}
-        if "compatibility" in changed:
-            changed.discard("version_spec")
+        if "version_spec" in changed:
+            changed.discard("unresolved_versions")
         if changed & {*RESTRICTION_FIELDS, "patterns"}:
             changed.add("unresolved")
         return {key: theirs[key] for key in changed}
@@ -166,7 +166,7 @@ class BuildState:
         return tuple(
             (key, previous.get(key), proposed.get(key))
             for key in sorted(previous.keys() | proposed.keys())
-            if previous.get(key) != proposed.get(key)
+            if key != "unresolved_versions" and previous.get(key) != proposed.get(key)
         )
 
 

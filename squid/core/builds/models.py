@@ -68,7 +68,6 @@ from squid.core.builds.domain.door_form import (
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements, EntranceSpec
 from squid.core.builds.domain.models import BuildKind, PublicBuildPreview, freeze_fields, frozen_field
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
 from squid.core.builds.domain.spec import BuildSpec, DoorSpec, ExtenderSpec, MediaLink
 from squid.core.builds.domain.tags import (
     RESTRICTION_FIELD_BY_TYPE,
@@ -84,6 +83,7 @@ from squid.core.builds.domain.timing import (
     TIMING_FIELDS,
     TimingConvention,
 )
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.persistence_types import MultiSizeDoorJSON
 from squid.core.catalogue.domain.baseline import display_baseline
@@ -103,7 +103,7 @@ from squid.core.versions.errors import InvalidVersionError
 
 _SEQUENCE_SPEC_FIELDS = ("patterns", "credits", *RESTRICTION_FIELDS)
 _SIZE_FIELDS = tuple(item.name for item in fields(BuildSize))
-_SPECIAL_SPEC_FIELDS = {"category", "compatibility", "unresolved", "links", "details", *_SIZE_FIELDS}
+_SPECIAL_SPEC_FIELDS = {"category", "version_spec", "unresolved", "links", "details", *_SIZE_FIELDS}
 _DIRECT_SPEC_FIELDS = tuple(
     item.name
     for item in fields(BuildSpec)
@@ -221,23 +221,24 @@ class Build(Base, kw_only=True):
         nullable=False,
         default=None,
     )
-    release_declaration: Mapped[dict[str, JSONValue]] = mapped_column(
+    version_spec_json: Mapped[dict[str, JSONValue]] = mapped_column(
+        "version_spec",
         JSONB,
         nullable=False,
-        server_default=text("""'{"editions": [{"edition": "Java", "claims": []}]}'::jsonb"""),
-        default_factory=lambda: BuildCompatibility((EditionClaims("Java"),)).to_json(),
+        server_default=text("""'{"java": {}}'::jsonb"""),
+        default_factory=lambda: VersionSpec(java=EditionSpec()).to_json(),
     )
     """Builds are for Java unless something says otherwise."""
 
     @property
-    def compatibility(self) -> BuildCompatibility:
-        return BuildCompatibility.from_json(self.release_declaration)
+    def version_spec(self) -> VersionSpec:
+        return VersionSpec.from_json(self.version_spec_json)
 
-    @compatibility.setter
-    def compatibility(self, value: BuildCompatibility) -> None:
-        self.release_declaration = value.to_json()
+    @version_spec.setter
+    def version_spec(self, value: VersionSpec) -> None:
+        self.version_spec_json = value.to_json()
 
-    version_spec: Mapped[str | None] = mapped_column(Text, default=None)
+    unresolved_versions: Mapped[str | None] = mapped_column(Text, default=None)
     timing_convention: Mapped[TimingConvention | None] = mapped_column(StrEnumText(TimingConvention), default=None)
     # Builds load without the vector; read and write it through the build vector index.
     embedding: Mapped[list[float] | None] = mapped_column(
@@ -317,7 +318,7 @@ class Build(Base, kw_only=True):
     }
 
     versions: list[str] = field(default_factory=list)
-    """The releases `compatibility` selects. Saving works them out again."""
+    """The releases `version_spec` selects. Saving works them out again."""
 
     effective_version_names: list[str] | None = field(default=None, repr=False, compare=False)
     compatibility_evidence: tuple[VersionCompatibility, ...] = field(default=(), repr=False, compare=False)
@@ -455,7 +456,21 @@ class Build(Base, kw_only=True):
     def version_ranges(self) -> tuple[ReleaseRange, ...]:
         """The releases the build works in."""
         working = self.versions if self.effective_version_names is None else self.effective_version_names
-        return self.release_catalogue.ranges(working)
+        spans = self.release_catalogue.ranges(working)
+        # Reaching the newest release doesn't make an explicitly closed range open.
+        editions = self.version_spec.editions
+        result: list[ReleaseRange] = []
+        for span in spans:
+            entry = editions.get(span.last.edition)
+            if (
+                span.through_newest
+                and entry
+                and any(item.to == span.last.number for item in entry.include)
+                and all(item.to is not None for item in entry.include)
+            ):
+                span = ReleaseRange(span.first, span.last)
+            result.append(span)
+        return tuple(result)
 
     def project_releases(self) -> None:
         """Set `effective_version_names` from an unsaved declaration, keeping results already reported.
@@ -464,9 +479,9 @@ class Build(Base, kw_only=True):
         """
         self.effective_version_names = None
         with suppress(InvalidVersionError):
-            self.effective_version_names = self.compatibility.with_onward(
-                map(str, self.release_catalogue.newest_releases)
-            ).working_releases(self.release_catalogue, self.compatibility_evidence)
+            self.effective_version_names = self.version_spec.working_releases(
+                self.release_catalogue, self.compatibility_evidence
+            )
 
     @property
     def original_link(self) -> str | None:
@@ -635,7 +650,7 @@ class Build(Base, kw_only=True):
         values.update((name, tuple(getattr(self, name) or ())) for name in _SEQUENCE_SPEC_FIELDS)
         return BuildSpec(
             category=self.category,
-            compatibility=self.compatibility,
+            version_spec=self.version_spec,
             unresolved=self.unresolved,
             links=tuple(
                 MediaLink(link.url, media_type)
@@ -667,8 +682,8 @@ class Build(Base, kw_only=True):
         for name in _DIRECT_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, getattr(spec, name))
-        if spec.compatibility is not None and spec.compatibility != current.compatibility:
-            self.compatibility = spec.compatibility
+        if spec.version_spec is not None and spec.version_spec != current.version_spec:
+            self.version_spec = spec.version_spec
         for name in _SEQUENCE_SPEC_FIELDS:
             if getattr(spec, name) != getattr(current, name):
                 setattr(self, name, list(getattr(spec, name)))

@@ -25,9 +25,9 @@ from squid.core.builds.domain.measurements import (
     EntranceSpec,
 )
 from squid.core.builds.domain.models import BuildKind, DoorOrientation, MediaTypeLiteral
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.tags import RESTRICTION_FIELDS, RestrictionField, UnresolvedTags
 from squid.core.builds.domain.timing import EXTENDER_TIMINGS, TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.domain.official import Trait
@@ -178,9 +178,9 @@ class BuildSpec:
     dimensions_approximate: bool = False
     reported_volume: int | None = None
     reported_volume_approximate: bool = False
-    compatibility: BuildCompatibility | None = None
-    version_spec: str | None = None
-    """The source's wording about releases, kept when `compatibility` could not hold all of it."""
+    version_spec: VersionSpec | None = None
+    unresolved_versions: str | None = None
+    """The source's wording about releases, kept when `version_spec` could not hold all of it."""
     timing_convention: TimingConvention | None = None
     patterns: tuple[str, ...] = ()
     wiring_placement_restrictions: tuple[str, ...] = ()
@@ -309,6 +309,12 @@ class BuildSpec:
     @classmethod
     def from_json(cls, value: object) -> Self:
         """Decode a spec stored by `to_json`."""
+        if isinstance(value, dict) and "compatibility" in value:
+            legacy = value.copy()
+            declaration = legacy.pop("compatibility")
+            legacy["unresolved_versions"] = legacy.pop("version_spec", None)
+            legacy["version_spec"] = VersionSpec.from_legacy(declaration) if declaration else None
+            value = legacy
         return _JSON.validate_python(value)  # type: ignore[return-value]
 
     def to_json(self) -> dict[str, JSONValue]:

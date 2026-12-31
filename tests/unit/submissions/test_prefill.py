@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from squid.core.builds.domain import BuildSpec, UnresolvedTags
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.form import ChoiceOption, SubmissionOrigin, build_submission_manifest
 from squid.core.submissions.application.prefill import project_submission
 from squid.core.submissions.domain import DraftSnapshot
@@ -16,8 +16,8 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
     draft = BuildSpec(
         patterns=("Regular", "New pattern"),
         component_restrictions=("Observerless",),
-        compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "1.21.0"),)),)),
-        version_spec="Java 1.21, some snapshot",
+        version_spec=VersionSpec.from_json({"java": {"include": [{"from": "1.21.0", "to": "1.21.0"}]}}),
+        unresolved_versions="Java 1.21, some snapshot",
     ).with_category(BuildKind.DOOR)
     result = project_submission(
         draft,
@@ -33,12 +33,10 @@ def test_known_labels_become_keys_and_unknown_names_remain_proposals() -> None:
     assert result.answers["pattern_proposals"] == ["New pattern"]
     assert result.answers["restrictions"] == ["observerless"]
     assert "source_version" not in result.answers
-    assert "compatibility" in result.unresolved
+    assert "version_spec" in result.unresolved
     assert (
-        result.answers["compatibility"]
-        == BuildCompatibility.from_json(
-            {"editions": [{"edition": "Java", "claims": [{"kind": "exact", "first": "1.21.0"}]}]}
-        ).to_json()
+        result.answers["version_spec"]
+        == VersionSpec.from_json({"java": {"include": [{"from": "1.21.0", "to": "1.21.0"}]}}).to_json()
     )
     assert result.answers["schematic_visibility"] == "reviewer_only"
     assert {"include_inventories", "include_free_text"}.isdisjoint(result.answers)

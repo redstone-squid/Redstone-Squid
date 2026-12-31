@@ -121,10 +121,10 @@ def _release_name(build: Build, version: str, *, confirming: bool = False) -> st
     version = version.strip()
     if version.split(" ", 1)[0].casefold() in {"java", "bedrock"}:
         edition = version.split(" ", 1)[0].title()
-        if confirming and edition not in build.compatibility.edition_names:
+        if confirming and edition not in build.version_spec.edition_names:
             msg = f"Add {edition} to the build before confirming a working release."
             raise ValidationError(msg)
         return version
-    editions = build.compatibility.edition_names
+    editions = build.version_spec.edition_names
     edition = next(iter(editions)) if len(editions) == 1 else "Java"
     return f"{edition} {version}"

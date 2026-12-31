@@ -34,7 +34,7 @@ from squid.core.builds.domain.community import CommunityTag
 from squid.core.builds.domain.compatibility import BuildEditions
 from squid.core.builds.domain.credits import read_credits
 from squid.core.builds.domain.door_form import DoorFormKind
-from squid.core.builds.domain.release_claims import BuildCompatibility
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.form import ChoiceOption, FormField, FormManifest, FormSection, SubmissionOrigin, ValueKind
 from squid.core.builds.form.fields import is_empty
 from squid.core.errors import JSONValue, ValidationError
@@ -637,7 +637,7 @@ def _dimensions_line(
 def _value_text(ws: AnswerWorkspace, field: FormField, value: JSONValue) -> TextLike:
     """Show an answer the way the submitter chose it: option labels, Yes or No, and seconds."""
     if field.value_kind is ValueKind.COMPATIBILITY:
-        return md(t"{summary(BuildCompatibility.from_json(value))}")
+        return md(t"{summary(VersionSpec.from_json(value))}")
     if field.value_kind is ValueKind.DOOR_EXPANSION:
         return expansion_summary(read_expansion(value))
     if isinstance(value, bool):

@@ -10,7 +10,7 @@ from squid.bootstrap.unit_of_work import SqlAlchemyUnitOfWork
 from squid.core.accounts.models import Account
 from squid.core.actors import ActingContext, AnonymousActor, UserActor
 from squid.core.builds.domain import BuildStatus
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.models import BuildCompatibleVersion, BuildVersion, Door
 from squid.core.errors import ConflictError
 from squid.core.versions.application.services import VersionService
@@ -88,11 +88,11 @@ async def test_correcting_a_claim_endpoint_updates_its_build_and_preserves_range
     first = await service.add("99.21.40")
     last = await service.add("99.21.42")
     await service.add("99.21.40", edition="Bedrock")
-    declaration = BuildCompatibility(
-        (
-            EditionClaims("Java", (ReleaseClaim("between", "99.21.40", "99.21.42"),)),
-            EditionClaims("Bedrock", (ReleaseClaim("exact", "99.21.40"),)),
-        )
+    declaration = VersionSpec.from_json(
+        {
+            "java": {"include": [{"from": "99.21.40", "to": "99.21.42"}]},
+            "bedrock": {"include": [{"from": "99.21.40", "to": "99.21.40"}]},
+        }
     )
     async with build_edit_session(migrated_session_factory) as session:
         account = Account()
@@ -107,7 +107,7 @@ async def test_correcting_a_claim_endpoint_updates_its_build_and_preserves_range
             width=4,
             height=4,
             depth=2,
-            release_declaration=declaration.to_json(),
+            version_spec_json=declaration.to_json(),
             build_versions=[BuildVersion(version_id=first.id), BuildVersion(version_id=last.id)],
         )
         session.add(door)
@@ -127,11 +127,11 @@ async def test_correcting_a_claim_endpoint_updates_its_build_and_preserves_range
     async with migrated_session_factory() as session:
         saved = await session.get(Door, build_id)
         assert saved is not None
-        assert saved.compatibility == BuildCompatibility(
-            (
-                EditionClaims("Java", (ReleaseClaim("between", "99.21.41", "99.21.42"),)),
-                EditionClaims("Bedrock", (ReleaseClaim("exact", "99.21.40"),)),
-            )
+        assert saved.version_spec == VersionSpec.from_json(
+            {
+                "java": {"include": [{"from": "99.21.41", "to": "99.21.42"}]},
+                "bedrock": {"include": [{"from": "99.21.40", "to": "99.21.40"}]},
+            }
         )
         declared = set(
             await session.scalars(

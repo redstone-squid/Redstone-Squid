@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from copy import copy
 from dataclasses import replace
 from functools import partial
-from typing import Literal, cast, override
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -186,11 +186,6 @@ class FakeBuildLocks:
             await self.release(build_id)
 
 
-class FakeVersions:
-    async def newest(self, edition: Literal["Java", "Bedrock"]) -> str:
-        return f"{edition} 1.21.0"
-
-
 class FakeTagResolver:
     """Resolve configured restriction and pattern names to official tag assignments.
 
@@ -305,7 +300,6 @@ def build_service(
         BuildService,
         locks or FakeBuildLocks(),
         FakeRestrictionRepository(),
-        FakeVersions(),
         FakeTagResolver(),
         permissions=None if permissions is None else PermissionService(uow_factory=permission_uow_factory(permissions)),
         uow_factory=lambda: BuildScope(repository, permissions),
@@ -351,7 +345,6 @@ async def test_save_commits_without_waiting_for_an_embedding() -> None:
     service = BuildService(
         locks,
         FakeRestrictionRepository(),
-        FakeVersions(),
         FakeTagResolver(),
         uow_factory=lambda: BuildScope(repository),
         actor=WorkerActor(worker_name="test"),

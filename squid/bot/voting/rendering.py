@@ -32,6 +32,7 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import DoorMeasurements
 from squid.core.builds.domain.models import BuildKind
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.models import Build
 from squid.core.conversations.reasons import REASONS
 from squid.core.i18n import tr
@@ -186,6 +187,8 @@ def _edit_values(field: str, before: object, after: object) -> tuple[Text, Text]
 
 
 def _edit_value(field: str, value: object) -> Text:
+    if field == "version_spec" and isinstance(value, dict):
+        return Text(str(VersionSpec.from_json(value)))
     if value is None or value == [] or value == "":
         return Text("—")
     if isinstance(value, bool):

@@ -19,6 +19,7 @@ def test_open_and_closed_claims_keep_their_meaning_when_the_catalogue_grows() ->
     )
     assert declaration.resolve((*RELEASES, MinecraftVersion.parse("Java 1.22"))) == (
         "Java 1.20.0",
+        "Java 1.22.0",
         "Bedrock 1.20.0",
     )
 

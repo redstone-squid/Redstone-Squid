@@ -167,15 +167,9 @@ class BuildEditions(frozenset[str]):
 
     @classmethod
     def from_answers(cls, answers: Mapping[str, object], reports: Iterable[str] = ()) -> BuildEditions:
-        compatibility = answers.get("compatibility")
-        if isinstance(compatibility, dict) and isinstance(entries := compatibility.get("editions"), list):
-            return cls(
-                entry["edition"]
-                for entry in entries
-                if isinstance(entry, dict)
-                and isinstance(entry.get("edition"), str)
-                and entry["edition"] in {"Java", "Bedrock"}
-            )
+        compatibility = answers.get("version_spec")
+        if isinstance(compatibility, dict):
+            return cls(name for name in ("Java", "Bedrock") if name.lower() in compatibility)
         return cls(release.split(" ", 1)[0] for release in reports)
 
     def allows(self, edition: Edition | None) -> bool:

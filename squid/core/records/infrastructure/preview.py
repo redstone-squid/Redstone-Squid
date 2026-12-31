@@ -28,6 +28,7 @@ from squid.core.builds.domain.tags import (
     normalize_tag_name,
 )
 from squid.core.builds.domain.timing import TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import ChoiceOption
 from squid.core.builds.history_models import BuildHistorySnapshot
@@ -130,7 +131,7 @@ class PostgresPreviewReader:
             )
             if not history:
                 return RecordPreview(revision, at, ("review_revision",), ())
-            current = await session.scalar(select(Build.release_declaration).where(Build.id == build_id))
+            current = await session.scalar(select(Build.version_spec_json).where(Build.id == build_id))
             build = _historical_build(history, definitions, current or {})
             if build is not None:
                 state = BuildState.of(build)
@@ -157,9 +158,9 @@ class PostgresPreviewReader:
             return RecordPreview(revision, at, (), (), build.catalogue_name if build is not None else None)
         build.id = build_id
         try:
-            build.versions = list(build.compatibility.resolve(v.release for v in catalogue))
+            build.versions = list(build.version_spec.resolve(v.release for v in catalogue))
         except InvalidVersionError:
-            return RecordPreview(revision, at, ("compatibility",), ())
+            return RecordPreview(revision, at, ("version_spec",), ())
         compatible = frozenset(versions[name] for name in build.versions if name in versions)
         if changes:
             selected: dict[str, set[str]] = {}
@@ -372,8 +373,14 @@ def _historical_build(
     build.dimensions_approximate = common.get("dimensions_approximate", False)
     build.reported_volume = common.get("reported_volume")
     build.reported_volume_approximate = common.get("reported_volume_approximate", False)
-    build.release_declaration = common.get("release_declaration") or declaration
-    build.version_spec = common.get("version_spec")
+    if "release_declaration" in common:
+        build.version_spec = VersionSpec.from_legacy(common["release_declaration"])
+        build.unresolved_versions = common.get("version_spec")
+    else:
+        build.version_spec_json = (
+            common["version_spec"] if isinstance(common.get("version_spec"), dict) else declaration
+        )
+        build.unresolved_versions = common.get("unresolved_versions")
     if convention := common.get("timing_convention"):
         build.timing_convention = TimingConvention(convention)
     build.extra_info = common.get("extra_info") or {}

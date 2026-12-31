@@ -35,7 +35,7 @@ from squid.core.builds.domain.expansion import (
     ExpansionVariant,
 )
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.errors import InvalidBuildError
 from squid.core.builds.models import (
     BUILD_CLASS_BY_CATEGORY,
@@ -158,8 +158,8 @@ def _make_build(category: BuildKind, account_id: int) -> Build:
     common: dict[str, Any] = {
         "submission_status": BuildStatus.PENDING,
         "submitter_account_id": account_id,
-        "release_declaration": declared("Java 1.21.0"),
-        "version_spec": "1.21+",
+        "version_spec_json": declared("Java 1.21.0"),
+        "unresolved_versions": "1.21+",
         "width": 5,
         "height": 7,
         "depth": 3,
@@ -359,7 +359,7 @@ async def test_source_messages_round_trip(
     frozen = OtherBuild(
         submission_status=build.submission_status,
         submitter_account_id=account_id,
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
         source_messages=(
             MessageSnapshot(
                 id=request_id,
@@ -581,7 +581,7 @@ async def test_round_trip_property(
     build = BUILD_CLASS_BY_CATEGORY[category](
         submission_status=BuildStatus.PENDING,
         submitter_account_id=account_id,
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
         **field_values,  # type: ignore[arg-type]
     )
     await _resolve_and_save(session_factory, repository, build)
@@ -654,15 +654,15 @@ async def test_edition_edit_rechecks_assigned_tags(migrated_session_factory: asy
         definition.edition = "Bedrock"
     repository = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
     build = _make_build(BuildKind.DOOR, account)
-    build.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
+    build.version_spec = VersionSpec(bedrock=EditionSpec())
     await _resolve_and_save(migrated_session_factory, repository, build)
 
-    build.compatibility = BuildCompatibility((EditionClaims("Java"),))
+    build.version_spec = VersionSpec(java=EditionSpec())
     with pytest.raises(InvalidBuildError, match=r"Observerless .*Bedrock only"):
         await _resolve_and_save(migrated_session_factory, repository, build)
     loaded = await transact(repository, lambda uow: uow.builds.get(build.id))
     assert loaded is not None
-    assert loaded.compatibility == BuildCompatibility((EditionClaims("Bedrock"),))
+    assert loaded.version_spec == VersionSpec(bedrock=EditionSpec())
     assert loaded.versions == []
 
     build.component_restrictions = []

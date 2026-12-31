@@ -22,7 +22,7 @@ from squid.bot.submission.ui.sections import field_names
 from squid.bot.ui import error_node
 from squid.core.builds.domain import BuildSpec, DoorOrientation
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.form import FormManifest, SubmissionOrigin, match_choice
 from squid.core.builds.models import Build
 from squid.core.submissions.application.credit_text import parse_credit_lines
@@ -235,9 +235,9 @@ async def open_submission_form(
     forms = request.client.current_application().submission_forms
     if versions is not None and (version := optional_text(versions)) is not None:
         if version.casefold() == "java":
-            entry = EditionClaims("Java")
+            entry = VersionSpec(java=EditionSpec())
         elif version.casefold() == "bedrock":
-            entry = EditionClaims("Bedrock")
+            entry = VersionSpec(bedrock=EditionSpec())
         else:
             options = await forms.options("approved_source_versions", category_code, locale=None)
             selected = match_choice(version, options.options) or match_choice(f"Java {version}", options.options)
@@ -247,8 +247,10 @@ async def open_submission_form(
                     tr(t"submit-choose-known-edition-release = Enter Java, Bedrock, or a release from the catalogue."),
                 )
             release = MinecraftVersion.parse(selected)
-            entry = EditionClaims(release.edition, (ReleaseClaim("exact", release.number),))
-        spec = replace(spec, compatibility=BuildCompatibility((entry,)))
+            entry = VersionSpec.from_json(
+                {release.edition.lower(): {"include": [{"from": release.number, "to": release.number}]}}
+            )
+        spec = replace(spec, version_spec=entry)
     manifest = await forms.manifest(locale=None)
     # Derive the draft ID from the interaction so a retried command reopens the same draft.
     draft_id = (

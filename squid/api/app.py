@@ -15,6 +15,7 @@ from litestar.openapi import OpenAPIConfig
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec import Tag
 from litestar.params import JSONBody
+from litestar.plugins.pydantic import PydanticPlugin
 from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 lazy import uvicorn
@@ -243,7 +244,7 @@ def create_api_app(
             v1_router,
         ],
         dependencies=service_dependencies(),
-        plugins=[ApplicationValueSchemaPlugin()],
+        plugins=[ApplicationValueSchemaPlugin(), PydanticPlugin(prefer_alias=True)],
         type_encoders={Instant: Instant.format_iso},
         lifespan=[lifespan],
         logging_config=None,

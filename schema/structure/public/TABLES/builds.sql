@@ -10,7 +10,7 @@ CREATE TABLE public.builds (
     submission_time timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     category text NOT NULL,
     ai_generated boolean NOT NULL,
-    version_spec text,
+    unresolved_versions text,
     embedding public.vector(1536),
     locked_at timestamp with time zone,
     completion_at timestamp with time zone,
@@ -37,7 +37,7 @@ CREATE TABLE public.builds (
     iteration_note text,
     retained_media_ids uuid[],
     timing_convention text,
-    release_declaration jsonb DEFAULT '{"editions": [{"claims": [], "edition": "Java"}]}'::jsonb NOT NULL,
+    version_spec jsonb DEFAULT '{"java": {}}'::jsonb NOT NULL,
     record_eligible boolean DEFAULT true NOT NULL,
     CONSTRAINT builds_category_check CHECK ((category = ANY (ARRAY['door'::text, 'extender'::text, 'utility'::text, 'entrance'::text, 'other'::text]))),
     CONSTRAINT builds_dimensions_precision CHECK (((NOT dimensions_approximate) OR (COALESCE(width, height, depth) IS NOT NULL))),
@@ -77,7 +77,7 @@ COMMENT ON COLUMN public.builds.server_address IS 'Minecraft server where player
 
 COMMENT ON COLUMN public.builds.server_command IS 'Command that takes a player to the build on that server.';
 
-COMMENT ON COLUMN public.builds.release_declaration IS 'Builds are for Java unless something says otherwise.';
+COMMENT ON COLUMN public.builds.version_spec IS 'Builds are for Java unless something says otherwise.';
 
 ALTER TABLE ONLY public.builds ALTER COLUMN id SET DEFAULT nextval('public.submissions_submission_id_seq'::regclass);
 

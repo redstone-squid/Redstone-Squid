@@ -59,12 +59,11 @@ class BuildSubmission(Base, kw_only=True):
                 "category",
                 "display_name",
                 "description",
-                "compatibility",
+                "version_spec",
                 "dimensions",
                 "dimensions_approximate",
                 "reported_volume",
                 "reported_volume_approximate",
-                "version_spec",
                 "completion_time",
             )
         }

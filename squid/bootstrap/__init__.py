@@ -484,7 +484,6 @@ class Services:
         return BuildService(
             self.build_locks,
             self.restrictions,
-            self.versions,
             self.build_tags,
             permissions=self.permissions,
             uow_factory=self.uow_factory,

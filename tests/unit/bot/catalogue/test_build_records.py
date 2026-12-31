@@ -36,9 +36,7 @@ ROW = PreviewRecord(
 
 def _build(build_id: int, name: str) -> PublicBuildSummary:
     door = Door(id=build_id, submission_status=BuildStatus.APPROVED)
-    return replace(
-        PublicBuildSummary.from_build(door), given_name=name, volume=49, opening_time=7, version_spec="Java 1.21"
-    )
+    return replace(PublicBuildSummary.from_build(door), given_name=name, volume=49, opening_time=7)
 
 
 async def test_compare_holder_and_another_build_without_losing_category() -> None:

@@ -1,16 +1,16 @@
 """Account-facing views of submitted builds and proposed edits."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Protocol, cast
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
 from whenever import Instant
 
 from squid.core.builds.domain.models import BuildKind, PublicBuildStatus
-from squid.core.builds.domain.release_claims import BuildCompatibility
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.catalogue.domain.titles import CatalogueName
 
 
@@ -73,19 +73,6 @@ class SubmissionChange:
     after: JsonValue
 
 
-def _unmarked(declaration: JsonValue) -> JsonValue:
-    if not isinstance(declaration, dict):
-        return declaration
-    read = BuildCompatibility.from_json(declaration)
-    unmarked = BuildCompatibility(
-        tuple(
-            replace(entry, claims=tuple(replace(claim, onward=False) for claim in entry.claims))
-            for entry in read.editions
-        )
-    )
-    return cast(JsonValue, unmarked.to_json())
-
-
 def reviewed_submission(
     facts: dict[str, JsonValue], snapshot: dict[str, JsonValue]
 ) -> tuple[dict[str, JsonValue], tuple[SubmissionChange, ...]]:
@@ -102,15 +89,14 @@ def reviewed_submission(
             "reported_volume",
             "reported_volume_approximate",
             "dimensions_approximate",
-            "version_spec",
             "completion_time",
         )
         if key in build
     }
-    # Older submissions only supplied version_spec. A derived release declaration
-    # on the build is not a change to the original claim.
-    if "compatibility" in facts and "release_declaration" in build:
-        reviewed["compatibility"] = build["release_declaration"]
+    if "version_spec" in facts and "release_declaration" in build:
+        reviewed["version_spec"] = VersionSpec.from_legacy(build["release_declaration"]).model_dump(mode="json")
+    elif "version_spec" in facts and "version_spec" in build:
+        reviewed["version_spec"] = build["version_spec"]
     details = snapshot.get("doors") or snapshot.get("entrances") or snapshot.get("extenders")
     if not isinstance(details, dict):
         details = {}
@@ -139,9 +125,6 @@ def reviewed_submission(
     changes = []
     for key, value in reviewed.items():
         before = facts.get(key)
-        if key == "compatibility":
-            # Saving a build marks the claims that carry on, which is not a change to them.
-            before, value = _unmarked(before), _unmarked(value)
         if key == "category" and isinstance(before, str) and isinstance(value, str):
             # Snapshots and older submissions capitalise the kind.
             before, value = BuildKind(before).value, BuildKind(value).value

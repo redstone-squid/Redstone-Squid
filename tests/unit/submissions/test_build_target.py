@@ -18,7 +18,7 @@ from squid.core.builds.domain.credits import (
     name_credits,
 )
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.form import CURRENT_SUBMISSION_SCHEMA_REVISION, SubmissionOrigin
 from squid.core.builds.models import Build, Door
 from squid.core.errors import DataIntegrityError
@@ -126,7 +126,7 @@ def _submission(category: BuildKind) -> NormalizedSubmission:
         description="A synchronized submission",
         credits=tuple(name_credits(["Builder"], legacy=True)),
         dimensions=(8, 9, 10),
-        compatibility=BuildCompatibility((EditionClaims("Java", (ReleaseClaim("exact", "26.1.2"),)),)),
+        version_spec=VersionSpec.from_json({"java": {"include": [{"from": "26.1.2", "to": "26.1.2"}]}}),
         completion_time="August 2026",
     )
     if spec.door is not None:

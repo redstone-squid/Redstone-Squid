@@ -24,9 +24,9 @@ from squid.core.builds.domain.credits import (
 )
 from squid.core.builds.domain.measurements import EntranceSpec
 from squid.core.builds.domain.models import BuildKind, MediaTypeLiteral
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import CategorySpec, DoorSpec, ExtenderSpec
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.concurrency import run_all
 from squid.core.errors import ValidationError
 from squid.core.messages.domain import MessageSnapshot
@@ -169,7 +169,7 @@ class InferredBuild(BaseModel):
     credits: list[InferredCredit] = Field(
         description="Every explicit attribution, including MC Username or IGN labels."
     )
-    version_spec: str | None = Field(
+    unresolved_versions: str | None = Field(
         description=(
             "Working Minecraft releases for the build as shown, before any proposed modifications. "
             "Exclude releases that would require changes to the build. Retain explicit incompatibilities with exclusions, "
@@ -667,9 +667,9 @@ class BuildInferenceService:
             if media_type is None:
                 notes.mention(url)
 
-        wording = (inferred.version_spec or "").strip()
+        wording = (inferred.unresolved_versions or "").strip()
         releases = ReleaseCatalogue(entry.version for entry in await self._versions.list_all())
-        compatibility, understood = BuildCompatibility.read(wording, inferred.edition or "Java", releases)
+        compatibility, understood = VersionSpec.read(wording, inferred.edition or "Java", releases)
         if not understood:
             logger.warning("Could not read all of the inferred releases %r; retained for review", wording)
 
@@ -681,8 +681,8 @@ class BuildInferenceService:
             dimensions_approximate=inferred.dimensions_approximate,
             reported_volume=read_volume(inferred.volume),
             reported_volume_approximate=is_approximate(inferred.volume),
-            compatibility=compatibility,
-            version_spec=None if understood else wording,
+            version_spec=compatibility,
+            unresolved_versions=None if understood else wording,
             timing_convention=inferred.timing_convention if isinstance(details, EntranceSpec) else None,
             display_name=inferred.display_name,
             completion_time=(inferred.completion_time or "").strip() or None,

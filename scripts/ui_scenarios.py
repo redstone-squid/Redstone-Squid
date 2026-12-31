@@ -29,7 +29,7 @@ from squid.bot.voting.poll_review import PollReviewScreen
 from squid.core.actors import UserActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims, ReleaseClaim
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.models import Door
 from squid.core.catalogue.domain import FormalHeading
 from squid.core.i18n import localization_for
@@ -152,9 +152,7 @@ class CataloguePreview(Screen[None, Any, RedstoneSquid]):
             door_depth=1,
             normal_opening_time=8,
             component_restrictions=["Observerless"],
-            release_declaration=BuildCompatibility(
-                (EditionClaims("Java", (ReleaseClaim("from", "1.20.0"),)),)
-            ).to_json(),
+            version_spec_json=VersionSpec.from_json({"java": {"include": [{"from": "1.20.0"}]}}).to_json(),
         )
         self.tabs = widgets.Tabs[ComponentsV2Target, AppRequest](
             (

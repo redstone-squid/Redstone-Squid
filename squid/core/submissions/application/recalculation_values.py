@@ -86,9 +86,9 @@ class RecalculationProposal:
         restrictions: dict[str, Any] = {
             name: tuple(stated[name] or values) for name, values in current.restrictions.items()
         }
-        compatibility, version_spec = current.compatibility, current.version_spec
-        if found.compatibility is not None and any(entry.claims for entry in found.compatibility.editions):
-            compatibility, version_spec = found.compatibility, found.version_spec
+        compatibility, unresolved_versions = current.version_spec, current.unresolved_versions
+        if found.version_spec is not None and any(entry.include for entry in found.version_spec.editions.values()):
+            compatibility, unresolved_versions = found.version_spec, found.unresolved_versions
         spec = replace(
             current,
             dimensions=_fill(found.dimensions, current.dimensions),
@@ -104,8 +104,8 @@ class RecalculationProposal:
                 if found.reported_volume is not None
                 else current.reported_volume_approximate
             ),
-            compatibility=compatibility,
-            version_spec=version_spec,
+            version_spec=compatibility,
+            unresolved_versions=unresolved_versions,
             credits=found.credits or current.credits,
             description=found.description if found.description is not None else current.description,
             unresolved=UnresolvedTags(

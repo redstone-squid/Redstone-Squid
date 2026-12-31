@@ -307,7 +307,7 @@ def _tag_set_conditions(
 
 def _in_edition(edition: Edition) -> ColumnElement[bool]:
     """Builds declared for `edition`, as record candidates read editions."""
-    return Build.release_declaration.contains({"editions": [{"edition": edition}]})
+    return Build.version_spec_json.contains({edition.lower(): {}})
 
 
 def _has_credit(names: tuple[int, ...], accounts: tuple[uuid.UUID, ...], *, unattributed: bool) -> ColumnElement[bool]:

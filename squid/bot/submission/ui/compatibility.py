@@ -5,7 +5,7 @@ from functools import partial
 from typing import TYPE_CHECKING, cast
 
 import squid_ui as ui
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.i18n import tr
 from squid.core.versions.domain import Edition, MinecraftVersion, ReleaseCatalogue
 from squid.core.versions.errors import InvalidVersionError
@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from squid.bot.submission.ui.sections import AnswerWorkspace
 
 
-def summary(declaration: BuildCompatibility) -> str:
-    return "\n".join(map(str, declaration.editions))
+def summary(declaration: VersionSpec) -> str:
+    return str(declaration)
 
 
 class CompatibilityEditor:
@@ -25,8 +25,8 @@ class CompatibilityEditor:
         self.workspace = workspace
 
     @property
-    def declaration(self) -> BuildCompatibility:
-        return BuildCompatibility.from_json(self.workspace.answers["compatibility"])
+    def declaration(self) -> VersionSpec:
+        return VersionSpec.from_json(self.workspace.answers["version_spec"])
 
     def render(self) -> list[ScreenNode]:
         editions = self.declaration.editions
@@ -34,43 +34,42 @@ class CompatibilityEditor:
             ui.choices(
                 ui.choice("Java", key="Java"),
                 ui.choice("Bedrock", key="Bedrock"),
-                selection=tuple(entry.edition for entry in editions),
+                selection=tuple(editions),
                 minimum=1,
                 maximum=2,
                 placeholder=tr(t"build-edit-editions = Editions"),
                 on_change=self._select_editions,
             ),
-            *(node for entry in editions for node in self._edition(entry)),
+            *(node for name, entry in editions.items() for node in self._edition(name, entry)),
         ]
 
-    def _edition(self, entry: EditionClaims) -> tuple[ScreenNode, ...]:
-        edition = entry.edition
+    def _edition(self, edition: Edition, entry: EditionSpec) -> tuple[ScreenNode, ...]:
         return (
-            ui.paragraph(md(t"{entry!s}")).truncate(),
+            ui.paragraph(md(t"{edition} {entry!s}")).truncate(),
             ui.action_row(
                 ui.action(
                     tr(t"build-edit-change-version = Change {edition} version"),
-                    partial(self._change, entry),
+                    partial(self._change, edition, entry),
                 )
             ),
         )
 
     async def _select_editions(self, event: ui.ChoiceEvent) -> None:
-        current = {entry.edition: entry for entry in self.declaration.editions}
-        entries = tuple(current.get(name, EditionClaims(name)) for name in cast(tuple[Edition, ...], event.selected))
-        await self.workspace.save_values(event.transaction, {"compatibility": BuildCompatibility(entries).to_json()})
+        current = self.declaration.editions
+        entries = {name.lower(): current.get(name, EditionSpec()) for name in cast(tuple[Edition, ...], event.selected)}
+        await self.workspace.save_values(event.transaction, {"version_spec": VersionSpec.from_json(entries).to_json()})
 
-    async def _change(self, entry: EditionClaims, event: PressEvent) -> None:
+    async def _change(self, edition: Edition, entry: EditionSpec, event: PressEvent) -> None:
         declaration = self.declaration
         revision = self.workspace.revision
-        current = ", ".join(map(str, entry.claims))
+        current = str(entry)
         options = self.workspace.option_sets.get("approved_source_versions", ())
         releases = ReleaseCatalogue(MinecraftVersion.parse(option.value) for option in options)
 
-        def updated(values: Mapping[str, object]) -> BuildCompatibility:
+        def updated(values: Mapping[str, object]) -> VersionSpec:
             text = str(values.get("versions") or "").strip()
-            changed = entry if text == current else EditionClaims.parse(entry.edition, text, releases)
-            return declaration.with_edition(changed)
+            changed = entry if text == current else EditionSpec.parse(edition, text, releases)
+            return declaration.model_copy(update={edition.lower(): changed}).normalized(releases)
 
         def validate(values: Mapping[str, object]) -> tuple[ui.forms.FormError, ...]:
             try:
@@ -81,12 +80,12 @@ class CompatibilityEditor:
 
         async def submit(event: ui.SubmitEvent) -> None:
             await self.workspace.save_values(
-                event.transaction, {"compatibility": updated(event.values).to_json()}, base_revision=revision
+                event.transaction, {"version_spec": updated(event.values).to_json()}, base_revision=revision
             )
 
         await event.present_form(
             ui.forms.FormSpec[Request](
-                entry.edition,
+                edition,
                 (
                     ui.forms.TextField(
                         key="versions",
@@ -101,6 +100,6 @@ class CompatibilityEditor:
                 ),
                 validator=validate,
             ),
-            key=f"change_version_{entry.edition}",
+            key=f"change_version_{edition}",
             on_submit=submit,
         )

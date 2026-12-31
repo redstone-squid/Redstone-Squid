@@ -20,9 +20,9 @@ from squid.core.builds.domain.door_form import DoorFormKind
 from squid.core.builds.domain.expansion import ExpansionFormulas
 from squid.core.builds.domain.measurements import BuildSize, DoorMeasurements
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility
 from squid.core.builds.domain.spec import LINK_KINDS
 from squid.core.builds.domain.timing import TIMING_FIELDS, TimingConvention
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.errors import JSONValue, ValidationError
 from squid.core.tags.official import OFFICIAL_TAGS
 
@@ -34,7 +34,7 @@ SPEC_FIELDS: Mapping[str, tuple[str, ...]] = {
     "dimensions_approximate": ("dimensions_approximate", "capture_width", "capture_height", "capture_depth"),
     "reported_volume": ("reported_volume",),
     "reported_volume_approximate": ("reported_volume_approximate", "reported_volume"),
-    "compatibility": ("compatibility",),
+    "version_spec": ("version_spec",),
     "timing_convention": ("timing_convention",),
     "completion_time": ("completion_date", "completion"),
     "completion_evidence": ("completion_evidence",),
@@ -81,7 +81,7 @@ def answers_from_spec(spec: BuildSpec) -> dict[str, JSONValue]:
         "reported_volume": spec.reported_volume,
         "reported_volume_approximate": spec.reported_volume_approximate or None,
         "dimensions_approximate": spec.dimensions_approximate or None,
-        "compatibility": spec.compatibility.to_json() if spec.compatibility is not None else None,
+        "version_spec": spec.version_spec.to_json() if spec.version_spec is not None else None,
         "credits": [credit.to_json() for credit in spec.credits],
         "links": [
             link.to_json() for link in {link.url: link for link in spec.links if link.media_type in LINK_KINDS}.values()
@@ -193,8 +193,8 @@ def spec_from_answers(category: BuildKind | None, answers: Mapping[str, JSONValu
         timing_convention=TimingConvention(convention)
         if convention is not None and convention in TimingConvention
         else None,
-        compatibility=BuildCompatibility.from_json(answers["compatibility"])
-        if answers.get("compatibility") is not None
+        version_spec=VersionSpec.from_json(answers["version_spec"])
+        if answers.get("version_spec") is not None
         else None,
         credits=tuple(read_credits(answers.get("credits") or [])),
         links=tuple({link.url: link for link in links()}.values()),

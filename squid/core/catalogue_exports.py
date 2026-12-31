@@ -35,8 +35,7 @@ BUILD_COLUMNS = {
     "width": "integer?",
     "height": "integer?",
     "depth": "integer?",
-    "compatibility": "json",
-    "version_spec": "string?",
+    "version_spec": "json",
 }
 
 
@@ -68,8 +67,7 @@ def build_row(build: Build) -> dict[str, object]:
         "width": build.width,
         "height": build.height,
         "depth": build.depth,
-        "compatibility": build.compatibility.to_json(),
-        "version_spec": build.version_spec,
+        "version_spec": build.version_spec.to_json(),
     }
 
 

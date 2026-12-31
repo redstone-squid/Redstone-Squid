@@ -14,7 +14,7 @@ SUBMISSION_ONLY = {
 EDIT_ONLY = {"server_ip", "coordinates", "details_verified", "record_eligible"}
 SHARED_FIELDS = {
     "links",
-    "compatibility",
+    "version_spec",
     "restriction_proposals",
     "community_tags",
     "new_community_tags",

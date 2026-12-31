@@ -2,26 +2,27 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     LANGUAGE sql
     AS $$
     WITH bounds AS (
-        SELECT b.id AS build_id, e->>'edition' AS edition, lo.release_kind,
-               lo.sort_order AS first_order,
-               CASE c->>'kind' WHEN 'exact' THEN lo.sort_order WHEN 'between' THEN hi.sort_order END AS last_order,
-               coalesce((c->>'exclude')::boolean, false) AS excluded,
-               c->>'kind' = 'from' OR coalesce((c->>'onward')::boolean, false) AS onward
+        SELECT b.id AS build_id, lo.edition, lo.release_kind,
+               lo.sort_order AS first_order, hi.sort_order AS last_order,
+               group_name = 'exclude' AS excluded
         FROM public.builds b
-        CROSS JOIN LATERAL jsonb_array_elements(b.release_declaration->'editions') e
-        CROSS JOIN LATERAL jsonb_array_elements(e->'claims') c
-        JOIN public.versions lo ON lo.edition = e->>'edition' AND lo.label = c->>'first'
-        LEFT JOIN public.versions hi ON hi.edition = lo.edition AND hi.label = c->>'last'
+        CROSS JOIN LATERAL jsonb_each(b.version_spec) AS edition(name, ranges)
+        CROSS JOIN LATERAL jsonb_each(ranges) AS groups(group_name, items)
+        CROSS JOIN LATERAL jsonb_array_elements(items) AS item
+        JOIN public.versions lo ON lo.edition = initcap(edition.name) AND lo.label = item->>'from'
+        LEFT JOIN public.versions hi ON hi.edition = lo.edition AND hi.label = item->>'to'
         WHERE (target_build_id IS NULL OR b.id = target_build_id)
-          AND (c->>'kind' <> 'between' OR hi.release_kind = lo.release_kind)
+          AND (item->>'to' IS NULL OR hi.release_kind = lo.release_kind)
     ), selections AS (
+        -- An open range declares only its start. The rest can be interrupted by a failure.
         SELECT r.build_id, v.id AS version_id, bool_or(r.excluded) AS excluded,
-               bool_or(r.onward AND NOT r.excluded) AS onward
+               bool_or(NOT r.excluded AND (r.last_order IS NOT NULL OR v.sort_order = r.first_order)) AS declared,
+               bool_or(NOT r.excluded AND r.last_order IS NULL) AS onward
         FROM bounds r JOIN public.versions v ON v.edition = r.edition AND v.release_kind = r.release_kind
             AND v.sort_order >= r.first_order AND (r.last_order IS NULL OR v.sort_order <= r.last_order)
         GROUP BY r.build_id, v.id
     ), declared_releases AS (
-        SELECT build_id, version_id, onward FROM selections WHERE NOT excluded
+        SELECT build_id, version_id, onward FROM selections WHERE declared AND NOT excluded
     ), latest_reports AS (
         SELECT DISTINCT ON (build_id, version_id)
             build_id, version_id, id AS report_id, outcome, reported_at
@@ -29,8 +30,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         WHERE (target_build_id IS NULL OR build_id = target_build_id) AND NOT server_only AND status = 'confirmed'
           AND EXISTS (
               SELECT 1 FROM public.builds b JOIN public.versions v ON v.id = version_id
-              WHERE b.id = build_id AND b.release_declaration @>
-                  jsonb_build_object('editions', jsonb_build_array(jsonb_build_object('edition', v.edition)))
+              WHERE b.id = build_id AND b.version_spec ? lower(v.edition)
           )
         ORDER BY build_id, version_id, id DESC
     ), claims AS (
@@ -43,7 +43,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
                )) AS onward
         FROM latest_reports r
         JOIN public.versions v ON v.id = r.version_id
-        LEFT JOIN declared_releases d ON d.build_id = r.build_id AND d.version_id = r.version_id
+        LEFT JOIN selections d ON d.build_id = r.build_id AND d.version_id = r.version_id
         UNION ALL
         SELECT declared.build_id, declared.version_id, NULL, 'declared', declared.onward
         FROM declared_releases declared
@@ -62,8 +62,8 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     ), releases AS (
         SELECT s.build_id, v.id AS version_id, v.edition, v.release_kind, v.sort_order,
                c.report_id, c.outcome, coalesce(c.onward, false) AS onward,
-               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility
-                   OR coalesce(x.excluded, false) AS stops
+               coalesce(c.outcome = 'incompatible', false) OR v.breaks_compatibility AS stops,
+               coalesce(x.excluded, false) AS excluded
         FROM starts s
         JOIN public.versions v ON v.edition = s.edition AND
             v.release_kind = s.release_kind AND v.sort_order >= s.sort_order
@@ -76,7 +76,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
         FROM releases
         WINDOW earlier AS (PARTITION BY build_id, edition, release_kind ORDER BY sort_order)
     ), inherited AS (
-        SELECT build_id, version_id, outcome,
+        SELECT build_id, version_id, outcome, excluded,
             bool_or(onward) OVER (
                 PARTITION BY build_id, edition, release_kind, stretch ORDER BY sort_order
             ) AS onward,
@@ -88,7 +88,7 @@ CREATE FUNCTION public.refresh_build_compatibility(target_build_id bigint) RETUR
     ), compatibility AS MATERIALIZED (
         SELECT build_id, version_id, basis_version_id, report_id, basis_origin
         FROM inherited
-        WHERE basis_origin <> 'incompatible' AND (outcome IS NOT NULL OR onward)
+        WHERE basis_origin <> 'incompatible' AND (outcome IS NOT NULL OR (onward AND NOT excluded))
     ), removed AS (
         DELETE FROM public.build_compatible_versions old
         WHERE (target_build_id IS NULL OR old.build_id = target_build_id)

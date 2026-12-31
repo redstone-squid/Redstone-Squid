@@ -50,7 +50,7 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession], count: int) -
         build = OtherBuild(
             submission_status=BuildStatus.PENDING,
             submitter_account_id=account_id,
-            release_declaration=declared("Java 1.21.0"),
+            version_spec_json=declared("Java 1.21.0"),
             credits=name_credits([f"Builder {index}"], legacy=True),
             ai_generated=False,
         )

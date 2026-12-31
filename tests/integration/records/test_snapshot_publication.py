@@ -119,7 +119,7 @@ async def test_older_snapshot_cannot_replace_a_newer_publication(
         door = await session.get(Door, build_id)
         assert door is not None
         door.completion_at = Instant(completed)
-        door.release_declaration = declared(release.name)
+        door.version_spec_json = declared(release.name)
         session.add(BuildVersion(build=door, version_id=release.id))
         await session.flush()
         await session.execute(select(func.refresh_build_compatibility(build_id)))

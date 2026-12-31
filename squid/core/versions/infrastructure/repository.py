@@ -4,12 +4,12 @@ import builtins
 from collections.abc import Callable
 from dataclasses import replace
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
-from squid.core.builds.domain.release_claims import BuildCompatibility
+from squid.core.builds.domain.version_spec import EditionSpec, VersionRange, VersionSpec
 from squid.core.builds.models import Build
 from squid.core.errors import ConflictError
 from squid.core.i18n import tr
@@ -137,17 +137,19 @@ class PostgresVersionRepository:
 
     @staticmethod
     def _bound_matches(row: Version) -> ColumnElement[bool]:
-        return Build.release_declaration.contains(
-            {"editions": [{"edition": row.edition, "claims": [{"first": row.label}]}]}
-        ) | Build.release_declaration.contains(
-            {"editions": [{"edition": row.edition, "claims": [{"last": row.label}]}]}
+        return or_(
+            *(
+                Build.version_spec_json.contains({row.edition.lower(): {group: [{key: row.label}]}})
+                for group in ("include", "exclude")
+                for key in ("from", "to")
+            )
         )
 
     async def _correct_claim_bounds(self, row: Version, corrected: MinecraftVersion) -> None:
         session = self._active_session()
         affected = (
             await session.execute(
-                select(Build.id, Build.release_declaration)
+                select(Build.id, Build.version_spec_json)
                 .where(self._bound_matches(row))
                 .order_by(Build.id)
                 .with_for_update()
@@ -163,35 +165,27 @@ class PostgresVersionRepository:
         del catalogue[row.name]
         catalogue[str(corrected)] = corrected
         for build_id, value in affected:
-            declaration = BuildCompatibility.from_json(value)
-            entries = []
-            for entry in declaration.editions:
-                if entry.edition != corrected.edition:
-                    entries.append(entry)
-                    continue
-                claims = tuple(
-                    replace(
-                        claim,
-                        first=corrected.number if claim.first == row.label else claim.first,
-                        last=corrected.number if claim.last == row.label else claim.last,
-                    )
-                    for claim in entry.claims
+            spec = VersionSpec.from_json(value)
+            entry = spec.editions[corrected.edition]
+
+            def rename(item: VersionRange) -> VersionRange:
+                return item.model_copy(
+                    update={
+                        "from_": corrected.number if item.from_ == row.label else item.from_,
+                        "to": corrected.number if item.to == row.label else item.to,
+                    }
                 )
-                for claim in claims:
-                    if claim.kind == "between" and corrected.number in (claim.first, claim.last):
-                        try:
-                            claim.select(entry.edition, catalogue)
-                        except InvalidVersionError as error:
-                            msg = "This catalogue position reverses a build's release range. Adjust its bounds first."
-                            raise ConflictError(
-                                msg, public_context={"version_id": row.id, "build_id": build_id}
-                            ) from error
-                entries.append(replace(entry, claims=claims))
+
+            changed = EditionSpec(include=tuple(map(rename, entry.include)), exclude=tuple(map(rename, entry.exclude)))
+            try:
+                updated = spec.model_copy(update={corrected.edition.lower(): changed})
+                changed.normalized(corrected.edition, {v.number: v for v in catalogue.values()})
+            except InvalidVersionError as error:
+                msg = "This catalogue position reverses a build's release range. Adjust its bounds first."
+                raise ConflictError(msg, public_context={"version_id": row.id, "build_id": build_id}) from error
             if row.label != corrected.number:
                 await session.execute(
-                    update(Build)
-                    .where(Build.id == build_id)
-                    .values(release_declaration=BuildCompatibility(tuple(entries)).to_json())
+                    update(Build).where(Build.id == build_id).values(version_spec_json=updated.to_json())
                 )
 
     async def list(self, edition: Edition | None = None) -> builtins.list[VersionEntry]:

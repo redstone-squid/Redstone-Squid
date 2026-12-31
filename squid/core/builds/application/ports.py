@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Protocol
 from uuid import UUID
 
 from squid.core.builds.application.queries import BuildAccess
@@ -112,12 +112,6 @@ class BuildLockManager(Protocol):
     def locked(self, build_id: int, *, timeout: float = 30) -> AbstractAsyncContextManager[None]: ...
 
     async def clean_stale(self) -> None: ...
-
-
-class DefaultVersionResolver(Protocol):
-    """Resolve the default version used when a build omits compatibility."""
-
-    async def newest(self, edition: Literal["Java", "Bedrock"]) -> str: ...
 
 
 class BuildSchematicSummaryProvider(Protocol):

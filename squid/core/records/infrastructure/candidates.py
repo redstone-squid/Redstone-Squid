@@ -298,7 +298,7 @@ class PostgresRecordCandidateRepository:
 
 
 def _editions(build: Build) -> frozenset[Edition]:
-    return frozenset(entry.edition for entry in build.compatibility.editions)
+    return frozenset(build.version_spec.editions)
 
 
 def _with_tile_volume(candidate: Candidate, size: BuildSize) -> Candidate:

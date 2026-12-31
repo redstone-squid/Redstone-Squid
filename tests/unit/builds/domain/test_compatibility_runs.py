@@ -68,7 +68,7 @@ def test_evidence_groups_by_what_it_says() -> None:
     ]
 
 
-def test_versions_carry_on_only_when_they_reached_the_newest_at_the_time() -> None:
+def test_open_ranges_carry_forward_until_a_failure() -> None:
     def spans(text: str, *evidence: VersionCompatibility, newest: int = 3) -> list[str]:
         """What a declaration made while 1.21.`newest` was the newest covers now, at 1.21.5."""
         then = ReleaseCatalogue(release for release in CATALOGUE if release.patch <= newest)

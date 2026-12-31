@@ -23,7 +23,7 @@ def sample_build() -> Door:
         door_depth=1,
         orientation="Door",
         credits=name_credits(["testuser"], legacy=True),
-        version_spec="1.19+",
+        unresolved_versions="1.19+",
         versions=["Java 1.19.0", "Java 1.19.1", "Java 1.19.2", "Java 1.20.0"],
         ai_generated=False,
         extra_info={},

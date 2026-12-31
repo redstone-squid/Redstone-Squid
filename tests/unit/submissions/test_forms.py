@@ -26,7 +26,7 @@ def _valid_common_answers() -> dict[str, JSONValue]:
         "capture_height": 6,
         "capture_depth": 7,
         "source_version": "26.1.2",
-        "compatibility": {"editions": [{"edition": "Java", "claims": []}]},
+        "version_spec": {"java": {}},
         "credits": [{"name": "Builder"}],
         "schematic_visibility": "reviewer_only",
     }

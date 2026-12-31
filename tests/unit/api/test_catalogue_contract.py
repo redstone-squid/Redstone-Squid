@@ -30,7 +30,7 @@ def catalogue_build(build_id: int, **changes: Any) -> Build:
         "submitter_account_id": 123,
         "submission_status": BuildStatus.APPROVED,
         "versions": ["Java 1.21.5"],
-        "version_spec": ">=1.21",
+        "unresolved_versions": ">=1.21",
         "width": 3,
         "height": 4,
         "depth": 5,

@@ -13,7 +13,6 @@ from squid.core.builds.application.edit_values import DRAFT_FILE_EDIT, BuildStat
 from squid.core.builds.application.ports import (
     BuildLockManager,
     BuildUnitOfWork,
-    DefaultVersionResolver,
 )
 from squid.core.builds.application.queries import visible_builds
 from squid.core.builds.application.restrictions import RestrictionReader
@@ -76,7 +75,6 @@ class BuildService:
         self,
         locks: BuildLockManager,
         restrictions: RestrictionReader,
-        versions: DefaultVersionResolver,
         tags: BuildTagResolver,
         *,
         uow_factory: UnitOfWorkFactory[BuildServiceUnitOfWork],
@@ -87,7 +85,6 @@ class BuildService:
         self._uow_factory = uow_factory
         self._locks = locks
         self._restrictions = restrictions
-        self._versions = versions
         self._tags = tags
         self._permissions = permissions
 
@@ -483,14 +480,13 @@ class BuildService:
         Previews stage an edit on a build they never save.
         """
         showcase_tags = BuildState.of(build).showcase_tags
-        declared = build.compatibility
         if (category := state.spec.category) is not None and category is not build.category:
             build = build.recategorized(category)
-        build.apply_spec(state.spec)
-        if (compatibility := build.compatibility) != declared:
-            # Decide now what the claims reached, since a proposal may be approved after a new release.
-            newest = [await self._versions.newest(entry.edition) for entry in compatibility.editions if entry.claims]
-            build.compatibility = compatibility.with_onward(newest)
+        if state.spec.version_spec is not None and state.spec.version_spec != build.version_spec:
+            spec = state.spec.version_spec.normalized(build.release_catalogue)
+            build.apply_spec(replace(state.spec, version_spec=spec))
+        else:
+            build.apply_spec(state.spec)
         build.record_eligible = state.record_eligible
         if state.new_community_tags:
             build.extra_info["new_community_tags"] = [tag.document() for tag in state.new_community_tags]

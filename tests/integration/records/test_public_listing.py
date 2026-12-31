@@ -20,7 +20,7 @@ from squid.core.builds.domain import (
     StoredDoorOrientation,
 )
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.models import BuildCredit, BuildLink, Door
 from squid.core.filters import MatchMode, SetMatchMode
 from squid.core.i18n import localization_for
@@ -805,7 +805,7 @@ async def test_reclassifying_a_holder_keeps_the_java_record_id(
     async with build_edit_session(migrated_session_factory) as session:
         corrected = await session.get(Door, bedrock_id)
         assert corrected is not None
-        corrected.compatibility = BuildCompatibility((EditionClaims("Bedrock"),))
+        corrected.version_spec = VersionSpec(bedrock=EditionSpec())
     await computation(actor=context.effective).process_queue()
 
     async with factory() as uow:

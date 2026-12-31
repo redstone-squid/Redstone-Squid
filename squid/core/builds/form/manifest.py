@@ -107,8 +107,8 @@ def _localized_manifest(localization: Localization, purpose: FormPurpose) -> For
         return manifest
 
 
-def _default_compatibility() -> JSONValue:
-    return {"editions": [{"edition": "Java", "claims": []}]}
+def _default_version_spec() -> JSONValue:
+    return {"java": {}}
 
 
 _SUBMIT_ONLY = frozenset({FormPurpose.SUBMIT})
@@ -194,14 +194,14 @@ def _build_form_manifest(purpose: FormPurpose) -> FormManifest:
             purposes=_SUBMIT_ONLY,
         ),
         FormField(
-            id="compatibility",
+            id="version_spec",
             label=localize(tr(t"submissions-minecraft-compatibility = Minecraft version")),
             control=ControlKind.COMPATIBILITY,
             required_capability="release_claims",
             value_kind=ValueKind.COMPATIBILITY,
             option_source="approved_source_versions",
             required=True,
-            default_factory=_default_compatibility,
+            default_factory=_default_version_spec,
         ),
         FormField(
             id="tested_server",

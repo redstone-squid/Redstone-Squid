@@ -133,8 +133,8 @@ class BuildFieldsEdit:
             raise BuildNotFoundError(build_id)
         require_revision(expected, current.revision)
         after = BuildState.of(build)
-        if "compatibility" in requested and after.spec.compatibility is not None:
-            requested["compatibility"] = cast(JsonValue, after.spec.compatibility.to_json())
+        if "version_spec" in requested and after.spec.version_spec is not None:
+            requested["version_spec"] = cast(JsonValue, after.spec.version_spec.to_json())
         changes = before.changes_to(after)
         if files is not None:
             requested["draft_files"] = DRAFT_FILE_EDIT.dump_python(files, mode="json")

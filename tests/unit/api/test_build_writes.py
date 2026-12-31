@@ -141,7 +141,7 @@ def test_lists_and_details_cannot_be_null() -> None:
     assert valued.document() == {"showcase_tags": [{"key": "compact", "value": None}, {"key": "speed", "value": "1.5"}]}
     for invalid in (
         {"showcase_tags": ["compact"]},
-        {"compatibility": None},
+        {"version_spec": None},
         {"version_spec": "Bedrock"},
         {"showcase_tags": None},
         {"patterns": None},

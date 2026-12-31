@@ -15,12 +15,9 @@ BEGIN
     ), candidates AS (
         SELECT b.id, b.submission_time
         FROM public.builds b
-        WHERE EXISTS (
-            SELECT 1 FROM jsonb_array_elements(b.release_declaration -> 'editions') e
-            WHERE e ->> 'edition' = target_edition AND coalesce(e -> 'claims', '[]') = '[]'
-        )
+        WHERE b.version_spec -> lower(target_edition) = '{}'::jsonb
           -- Other text is a release the catalogue lacks, so the submission date says nothing.
-          AND coalesce(lower(btrim(b.version_spec)), '') IN ('', lower(target_edition))
+          AND coalesce(lower(btrim(b.unresolved_versions)), '') IN ('', lower(target_edition))
           AND NOT EXISTS (
               SELECT 1 FROM public.build_version_reports r JOIN public.versions v ON v.id = r.version_id
               WHERE r.build_id = b.id AND r.status = 'confirmed' AND v.edition = target_edition

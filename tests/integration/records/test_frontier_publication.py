@@ -14,7 +14,7 @@ from squid.core.accounts.models import Account
 from squid.core.actors import AnonymousActor, WorkerActor
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
-from squid.core.builds.domain.release_claims import BuildCompatibility, EditionClaims
+from squid.core.builds.domain.version_spec import EditionSpec, VersionSpec
 from squid.core.builds.models import Door
 from squid.core.events.models import DomainEvent
 from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
@@ -130,7 +130,7 @@ async def test_frontier_inspection_and_revival_keep_achievement_identity(
             submitter_account_id=owner.id,
             submission_status=BuildStatus.APPROVED,
             orientation="Door",
-            release_declaration=BuildCompatibility((EditionClaims("Bedrock"),)).to_json(),
+            version_spec_json=VersionSpec(bedrock=EditionSpec()).to_json(),
             door_width=2,
             door_height=2,
             width=10,

@@ -48,7 +48,7 @@ def inferred(**overrides: Any) -> InferredBuild:
             {"name": name, "kind": "name", "role": "creator", "source_message_id": 10}
             for name in ["BuilderOne", "BuilderTwo"]
         ],
-        "version_spec": "1.20+",
+        "unresolved_versions": "1.20+",
         "author_notes": [],
         "confidence": "high",
     }
@@ -131,7 +131,7 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     assert build.source_messages[0].guild_id == 40
     assert str(build.source_messages[0].created_at) == "2026-01-01T00:00:00Z"
     assert build.spec.category is not None
-    assert build.spec.compatibility is not None
+    assert build.spec.version_spec is not None
     assert build.spec.category.value == "door"
     assert isinstance(build.spec.details, DoorSpec)
     assert build.spec.details.door_dimensions == (3, 4, 1)
@@ -140,8 +140,8 @@ async def test_infer_maps_structured_build_and_validates_tags() -> None:
     assert build.spec.unresolved.restrictions == (("component_restrictions", "Mystery"),)
     assert build.spec.patterns == ("Regular",)
     assert build.spec.unresolved.patterns == ("Unknown Pattern",)
-    assert build.spec.version_spec is None
-    assert str(build.spec.compatibility.editions[0]) == "Java 1.20.0+"
+    assert build.spec.unresolved_versions is None
+    assert str(build.spec.version_spec) == "Java 1.20.0+"
     assert build.spec.description is None
     assert build.spec.details.normal_opening_time == 20
     assert build.spec.details.normal_closing_time == 10
@@ -174,7 +174,9 @@ async def test_infer_passes_images_to_generator() -> None:
 
 async def test_unknown_release_keeps_the_wording_and_the_readable_parts() -> None:
     service = BuildInferenceService(
-        FakeTextGenerator(InferenceResult(builds=[inferred(version_spec="Java 1.20, some snapshot"), inferred()])),
+        FakeTextGenerator(
+            InferenceResult(builds=[inferred(unresolved_versions="Java 1.20, some snapshot"), inferred()])
+        ),
         FakeTags(),
         FakeVersions(),
         "prompt",
@@ -182,10 +184,10 @@ async def test_unknown_release_keeps_the_wording_and_the_readable_parts() -> Non
 
     unread, understood = await service.infer(source(), model="model")
 
-    assert unread.spec.version_spec == "Java 1.20, some snapshot"
-    assert unread.spec.compatibility is not None
-    assert str(unread.spec.compatibility.editions[0]) == "Java 1.20.0"
-    assert understood.spec.version_spec is None
+    assert unread.spec.unresolved_versions == "Java 1.20, some snapshot"
+    assert unread.spec.version_spec is not None
+    assert str(unread.spec.version_spec) == "Java 1.20.0"
+    assert understood.spec.unresolved_versions is None
 
 
 async def test_unparseable_timings_preserve_source_facts_without_model_review_commentary() -> None:

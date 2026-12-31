@@ -99,7 +99,6 @@ from squid.core.submissions.errors import SubmissionNotPendingError
 from squid.core.submissions.models.reviews import BuildSubmission
 from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanticKind, TagValueType
 from squid.core.tags.models import TagApplicability, TagDefinition
-from squid.core.versions.application import VersionService
 from squid.core.voting.application.services import VoteService
 from squid.core.voting.domain import BuildEditVoteTarget, Thresholds, VoteChoice, VoteKind, Voter, VoteSessionResult
 from squid.worker.events import ApplyBuildVoteOutcomeHandler
@@ -123,7 +122,6 @@ async def setup(
         return BuildService(
             BuildLockService(uow_factory=factory, tracker=BuildLockTracker()),
             RestrictionService(uow_factory=factory, definitions=TtlCache(ttl_seconds=math.inf)),
-            VersionService(uow_factory=factory, actor=actor),
             BuildTagService(uow_factory=factory),
             uow_factory=factory,
             permissions=PermissionService(uow_factory=factory),
@@ -138,7 +136,7 @@ async def setup(
     build = OtherBuild(
         submitter_account_id=account_id,
         submission_status=BuildStatus.PENDING,
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
         description="original",
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
@@ -171,7 +169,7 @@ async def test_moderator_changes_category_in_place_and_archives_old_timings(
         door_height=4,
         normal_opening_time=12,
         credits=[Credit(who=CreditedName("Builder"))],
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
         display_name="Example",
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
@@ -987,7 +985,7 @@ async def test_edit_draft_moves_a_published_build_to_another_category(
         door_height=4,
         normal_opening_time=12,
         credits=[Credit(who=CreditedName("Builder"))],
-        release_declaration=declared("Java 1.21.0"),
+        version_spec_json=declared("Java 1.21.0"),
     )
     async with factory() as uow, uow.builds.editing(actor=account_id, source="test"):
         await uow.builds.save(door)

@@ -442,15 +442,7 @@ class PostgresBuildRepository:
         await self._setup_tag_assignments(build, session, sql_build)
 
         releases = {row.name: row for row in await session.scalars(select(Version))}
-        # A new build may come from an old post, so judge its claims by the releases out back then.
-        declared_at = build.submission_time if sql_build in session.new else None
-        known = ReleaseCatalogue(
-            row.release
-            for row in releases.values()
-            if declared_at is None or row.released_at is None or row.released_at <= declared_at
-        )
-        declaration = build.compatibility.with_onward(map(str, known.newest_releases))
-        build.compatibility = sql_build.compatibility = declaration
+        declaration = build.version_spec
         conflicts = (
             (
                 await session.scalars(
@@ -472,7 +464,9 @@ class PostgresBuildRepository:
             )
             raise InvalidBuildError(message)
         try:
-            build.versions = list(declaration.resolve(row.release for row in releases.values()))
+            catalogue = ReleaseCatalogue(row.release for row in releases.values())
+            build.version_spec = sql_build.version_spec = declaration.normalized(catalogue)
+            build.versions = declaration.working_releases(catalogue, build.compatibility_evidence)
         except ValueError as error:
             raise InvalidBuildError(str(error)) from error
         sql_build.versions = build.versions

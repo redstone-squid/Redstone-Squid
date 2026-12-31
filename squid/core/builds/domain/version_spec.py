@@ -72,13 +72,13 @@ class EditionSpec(BaseModel):
     def __str__(self) -> str:
         return ", ".join([*map(str, self.include), *(f"!{item}" for item in self.exclude)])
 
-    def normalized(self, editions: dict[str, MinecraftVersion]) -> Self:
+    def normalized(self, edition: Edition, editions: dict[str, MinecraftVersion]) -> Self:
         def merge(ranges: tuple[VersionRange, ...]) -> tuple[VersionRange, ...]:
             for item in ranges:
                 start = editions.get(item.from_)
                 end = editions.get(item.to or item.from_)
                 if start is None or end is None:
-                    msg = f"Unknown release in {item}."
+                    msg = f"Unknown {edition} release in {item}."
                     raise InvalidVersionError(msg)
                 if start.release_kind != end.release_kind or start.sort_key > end.sort_key:
                     msg = "Choose release bounds in order from the same release series."
@@ -87,13 +87,13 @@ class EditionSpec(BaseModel):
             for item in sorted(set(ranges), key=lambda r: (editions[r.from_].sort_key, r.to or "")):
                 if (
                     result
-                    and (previous := result[-1]).to is not None
+                    and (previous_end := result[-1].to) is not None
                     and item.to is not None
-                    and editions[item.from_].sort_key <= editions[previous.to].sort_key
-                    and editions[previous.from_].release_kind == editions[item.from_].release_kind
+                    and editions[item.from_].sort_key <= editions[previous_end].sort_key
+                    and editions[result[-1].from_].release_kind == editions[item.from_].release_kind
                 ):
-                    if editions[item.to].sort_key > editions[previous.to].sort_key:
-                        result[-1] = previous.model_copy(update={"to": item.to})
+                    if editions[item.to].sort_key > editions[previous_end].sort_key:
+                        result[-1] = result[-1].model_copy(update={"to": item.to})
                 else:
                     # An open range starts an assumption. A later explicit range can restart it after a failure.
                     result.append(item)
@@ -132,6 +132,25 @@ class VersionSpec(BaseModel):
         return "\n".join(f"{edition} {spec}".rstrip() for edition, spec in self.editions.items())
 
     @classmethod
+    def from_legacy(cls, value: object) -> Self:
+        """Read a declaration from immutable history or a queued finalization payload."""
+        if not isinstance(value, dict) or not isinstance(value.get("editions"), list):
+            return cls.from_json(value)
+        entries: dict[str, EditionSpec] = {}
+        for entry in value["editions"]:
+            include: list[VersionRange] = []
+            exclude: list[VersionRange] = []
+            for claim in entry.get("claims", []):
+                excluded = claim.get("exclude", False)
+                onward = claim["kind"] == "from" or (not excluded and claim.get("onward"))
+                end = None if onward else claim.get("last") or claim["first"]
+                (exclude if excluded else include).append(
+                    VersionRange.model_validate({"from": claim["first"], "to": end})
+                )
+            entries[entry["edition"].lower()] = EditionSpec(include=tuple(include), exclude=tuple(exclude))
+        return cls.from_json(entries)
+
+    @classmethod
     def from_json(cls, value: object) -> Self:
         try:
             return cls.model_validate(value)
@@ -146,7 +165,7 @@ class VersionSpec(BaseModel):
     def read(cls, text: str, edition: Edition, catalogue: ReleaseCatalogue) -> tuple[Self, bool]:
         """Keep recognized ranges even when part of a source post is unclear."""
         understood = True
-        claims: dict[Edition, list[str]] = {}
+        claims: dict[Edition, list[tuple[VersionRange, bool]]] = {}
         for part in filter(None, map(str.strip, text.casefold().split(","))):
             named: list[Edition] = [name for name in EDITIONS if name.casefold() in part]
             for name in named:
@@ -160,20 +179,26 @@ class VersionSpec(BaseModel):
                 understood = False
                 continue
             try:
-                VersionRange.parse(part.removeprefix("!").strip(), edition, catalogue)
-                selected.append(part)
+                item = VersionRange.parse(part.removeprefix("!").strip(), edition, catalogue)
+                selected.append((item, part.startswith("!")))
             except InvalidVersionError:
                 understood = False
         claims = claims or {edition: []}
         return cls.from_json(
-            {name.lower(): EditionSpec.parse(name, ",".join(parts), catalogue) for name, parts in claims.items()}
+            {
+                name.lower(): EditionSpec(
+                    include=tuple(item for item, excluded in parts if not excluded),
+                    exclude=tuple(item for item, excluded in parts if excluded),
+                )
+                for name, parts in claims.items()
+            }
         ).normalized(catalogue), understood
 
     def normalized(self, releases: Iterable[MinecraftVersion]) -> Self:
         catalogue = tuple(releases)
         return type(self).from_json(
             {
-                name.lower(): entry.normalized({v.number: v for v in catalogue if v.edition == name})
+                name.lower(): entry.normalized(name, {v.number: v for v in catalogue if v.edition == name})
                 for name, entry in self.editions.items()
             }
         )
@@ -230,7 +255,7 @@ class VersionSpec(BaseModel):
                 open_series.add(series)
             excluded = any(map(covers, entry.exclude))
             report = reports.get(name)
-            if excluded or release.breaks_compatibility or (report and report.origin == "incompatible"):
+            if release.breaks_compatibility or (report and report.origin == "incompatible"):
                 active.discard(series)
             if report:
                 if report.origin == "incompatible":

@@ -92,10 +92,10 @@ class SubmissionBuildPreparation:
         if isinstance(resolved, BuildSubmissionRejected):
             return resolved
         build = _to_build(submission, *resolved)
-        declaration = submission.spec.compatibility
+        declaration = submission.spec.version_spec
         if declaration is None:
             return BuildSubmissionRejected(
-                (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.REQUIRED),)
+                (SubmissionAttentionIssue("version_spec", SubmissionAttentionReason.REQUIRED),)
             )
         if submission.tested_server:
             selected = CompatibilityChoice.parse(submission.tested_server)
@@ -108,7 +108,7 @@ class SubmissionBuildPreparation:
             build.versions = list(declaration.resolve(entry.version for entry in await self._versions.list_all()))
         except InvalidVersionError:
             return BuildSubmissionRejected(
-                (SubmissionAttentionIssue("compatibility", SubmissionAttentionReason.UNKNOWN_OPTION),)
+                (SubmissionAttentionIssue("version_spec", SubmissionAttentionReason.UNKNOWN_OPTION),)
             )
         try:
             return await self._builds.prepare_for_account(
@@ -143,7 +143,7 @@ class SubmissionBuildPreparation:
             for definition in await self._tags.public_definitions()
             if definition.moderation_status is TagModerationStatus.APPROVED
         }
-        compatibility = submission.spec.compatibility
+        compatibility = submission.spec.version_spec
         editions = compatibility.edition_names if compatibility is not None else BuildEditions()
         requested: dict[str, tuple[tuple[str, ...], TagSemanticKind]] = {
             "restrictions": (submission.tags.restriction_keys, TagSemanticKind.RESTRICTION),
@@ -399,8 +399,8 @@ def preview_build(
         ),
     )
     spec = tags.apply(spec)
-    if spec.compatibility is not None:
-        spec = replace(spec, compatibility=spec.compatibility.with_default_release(releases))
+    if spec.version_spec is not None:
+        spec = replace(spec, version_spec=spec.version_spec.with_default_release(releases))
     build = Build.from_spec(spec, tags=tags.assignments)
     build.release_catalogue = releases
     build.project_releases()

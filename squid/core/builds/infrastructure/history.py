@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 
 from squid.core.accounts.infrastructure.names import history_actors
 from squid.core.builds.domain import BuildStatus
+from squid.core.builds.domain.version_spec import VersionSpec
 from squid.core.builds.history import (
     BuildEditContext,
     BuildHistoryDetail,
@@ -161,8 +162,7 @@ class BuildHistoryQueries:
                     "dimensions_approximate": "dimensions_approximate",
                     "reported_volume": "reported_volume",
                     "reported_volume_approximate": "reported_volume_approximate",
-                    "release_declaration": "compatibility",
-                    "version_spec": "version_compatibility",
+                    "version_spec": "version_spec",
                     "timing_convention": "timing_convention",
                     "category": "category",
                     "predecessor_id": "earlier_version",
@@ -214,6 +214,8 @@ class BuildHistoryQueries:
                         for column, field in names.items()
                     }
                 )
+        if "release_declaration" in build:
+            fields["version_spec"] = VersionSpec.from_legacy(build["release_declaration"]).model_dump(mode="json")
         credits = state.snapshot.get("credits", state.snapshot.get("creators"))
         if isinstance(credits, list):
             fields["credits"] = [credit.get("name") for credit in credits if isinstance(credit, dict)]

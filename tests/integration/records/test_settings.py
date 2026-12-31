@@ -104,7 +104,7 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
                     depth=depth,
                     normal_opening_time=10,
                     build_versions=[BuildVersion(version_id=release.id)],
-                    release_declaration=declared(release.name),
+                    version_spec_json=declared(release.name),
                 )
             )
         older_id, newer_id = older.id, newer.id
