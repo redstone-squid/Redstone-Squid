@@ -313,6 +313,13 @@ const budgets: EntryBudget[] = [
     initialKiB: 130,
   },
   {
+    entries: ["src/features/catalogue/review/OneOffNames.svelte"],
+    label: "Changing one-off tags in review",
+    ...interactiveBudget,
+    // Staff only: the build links bring the formatting and message catalog.
+    initialKiB: 130,
+  },
+  {
     // Staff deciding tag names in place: mostly the combobox primitive and the message catalog.
     entries: ["src/features/catalogue/review/TagNameList.svelte"],
     label: "Tag review queue",

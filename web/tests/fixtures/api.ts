@@ -23,6 +23,7 @@ import type {
   CatalogueIssue,
   ReviewIndex,
   ReviewItem,
+  OneOffNameView,
   ReviewedNameView,
   MappingResponse,
   SubmissionView,
@@ -2201,6 +2202,18 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
           description: "Java 1.21.4",
         },
       ] satisfies ReviewItem[]);
+    }
+    case "/v1/tags/review/one-off": {
+      return page([
+        {
+          kind: "restriction",
+          name: "Full-seamles",
+          build: detail,
+          suggestions: ["full_seamless"],
+          excerpt: { before: "3x3 door, ", name: "full-seamles", after: ", 81 blocks" },
+        },
+        { kind: "pattern", name: "Cake funnel", build: detail, suggestions: [], excerpt: null },
+      ] satisfies OneOffNameView[]);
     }
     case "/v1/tags/review": {
       return page([

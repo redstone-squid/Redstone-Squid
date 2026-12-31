@@ -93,6 +93,7 @@ router = Router(
         get_tag,
         look_up_tag,
         tag_proposals.list_review,
+        tag_proposals.list_one_offs,
         tag_proposals.revise_community,
         tag_proposals.community_uses,
         tag_proposals.reassign_community,

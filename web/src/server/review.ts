@@ -9,6 +9,7 @@ import {
   reviewRoute,
   type ReviewQueueKey,
   type ReviewTab,
+  isFocused,
 } from "@/navigation/review";
 import {
   catalogueReportList,
@@ -93,8 +94,7 @@ export async function loadReviewQueue(context: Context) {
       visible.find((key) => (counts[key] ?? 0) > 0) ??
       first);
   const tab: ReviewTab | ReviewQueueKey = past ? "issues" : queue;
-  if (tab === "submissions" || tab === "files" || tab === "questions")
-    return context.redirect(reviewQueueHref(tab), 303);
+  if (isFocused(tab)) return context.redirect(reviewQueueHref(tab), 303);
 
   if (history && (!hasReviewHistory(tab) || (status !== "history" && tab !== "tags")))
     throw new ApiError(404);

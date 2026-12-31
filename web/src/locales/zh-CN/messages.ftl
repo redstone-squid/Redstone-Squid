@@ -3074,3 +3074,22 @@ questions-unclear = 无法从消息中判断
 questions-needs = 缺少：{ $facts }。请在完整编辑器中补充。
 questions-sizes = 缺少门的尺寸
 questions-duplicate = 与此作品重复（ID）
+review-tab-names = 单次标签
+names-description = 每个名称只出现在一个作品上，且不匹配任何标签。未处理的行会保留在此。
+names-all = 全部名称
+names-suggested = 有建议
+names-other = 无建议
+names-post = 原消息中
+names-no-post = 原消息中未出现
+names-build = 作品
+names-tags = 现有标签
+names-change = 更改为
+names-change-named = 将“{ $name }”更改为
+names-leave = 暂不处理
+names-remove = 移除该名称
+names-new = 以此名称新建标签
+names-save = { $count ->
+    [0] 保存更改
+   *[other] 保存 { NUMBER($count) } 项更改
+}
+names-saved = 标签名称已保存。

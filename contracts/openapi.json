@@ -63173,7 +63173,7 @@
           "tags"
         ],
         "summary": "ListReview",
-        "description": "Page the tag names waiting on staff, most builds first.\n\nEach is a name builds hold that matches no tag, a pending showcase proposal, or both.",
+        "description": "Page the tag names waiting on staff, most builds first.\n\nEach is a name several builds hold that matches no tag, a pending showcase proposal, or both.",
         "operationId": "tag_review_list",
         "parameters": [
           {
@@ -63232,6 +63232,219 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page_squid.api.v1.tag_proposals.ReviewedNameView_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": []
+          },
+          {
+            "DeviceSession": []
+          }
+        ],
+        "x-squid-cli": {
+          "classification": "transport-only"
+        },
+        "x-required-api-scopes": [
+          "tag.proposal.list"
+        ]
+      }
+    },
+    "/v1/tags/review/one-off": {
+      "get": {
+        "tags": [
+          "tags"
+        ],
+        "summary": "ListOneOffs",
+        "description": "Page the names that match no tag and that only one build holds, newest build first.\n\n`suggested` keeps only the names with a suggested tag, or only those without one.",
+        "operationId": "tag_review_one_offs",
+        "parameters": [
+          {
+            "name": "suggested",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 1.0,
+              "description": "Maximum number of items to return.",
+              "default": 20
+            },
+            "description": "Maximum number of items to return.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "maximum": 10000,
+              "description": "Number of items to skip. Excludes cursor."
+            },
+            "description": "Number of items to skip. Excludes cursor.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_squid.api.v1.tag_proposals.OneOffNameView_"
                 }
               }
             }
@@ -82088,6 +82301,49 @@
         ],
         "title": "ObservedBlock"
       },
+      "OneOffNameView": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "restriction",
+              "pattern",
+              "showcase"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "build": {
+            "$ref": "#/components/schemas/PublicBuildSummary"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "excerpt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PostExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "build",
+          "excerpt",
+          "kind",
+          "name",
+          "suggestions"
+        ],
+        "title": "OneOffNameView"
+      },
       "OpeningAxisRange": {
         "properties": {
           "formula": {
@@ -83615,6 +83871,47 @@
         ],
         "title": "Page[RecalculationProposalResponse]"
       },
+      "Page_squid.api.v1.tag_proposals.OneOffNameView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OneOffNameView"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "prev",
+          "total"
+        ],
+        "title": "Page[OneOffNameView]"
+      },
       "Page_squid.api.v1.tag_proposals.ReviewedNameView_": {
         "properties": {
           "items": {
@@ -84529,6 +84826,26 @@
           "roles"
         ],
         "title": "PortfolioBuild"
+      },
+      "PostExcerpt": {
+        "properties": {
+          "before": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "after",
+          "before",
+          "name"
+        ],
+        "title": "PostExcerpt"
       },
       "PreviewHolder": {
         "properties": {

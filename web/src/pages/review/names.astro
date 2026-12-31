@@ -1,0 +1,54 @@
+---
+import OneOffNames from "@/features/catalogue/review/OneOffNames.svelte";
+import ReviewTabs from "@/features/catalogue/review/ReviewTabs.svelte";
+import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
+import * as m from "@/locales/messages-workspace.gen";
+import EmptyState from "@/ui/feedback/EmptyState.svelte";
+import Notice from "@/ui/feedback/Notice.svelte";
+import Layout from "@/ui/layout/Layout.svelte";
+import Pagination from "@/ui/navigation/Pagination.svelte";
+import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
+import PageHeader from "@/ui/patterns/PageHeader.svelte";
+import { loadNames } from "./_names";
+
+const page = await loadNames(Astro);
+if (page instanceof Response) return page;
+if (page.failure) Astro.response.status = page.failure.status;
+const title = m.reviewTabNames();
+---
+
+<CatalogueLayout wide {title} noindex>
+  <Layout pattern="stack" gap="lg">
+    {page.notice && (
+      <Notice outcome tone="success" role="status">
+        {page.notice}
+      </Notice>
+    )}
+    {page.unchanged && <Notice tone="warning">{page.unchanged}</Notice>}
+    {page.failure && (
+      <Notice tone="danger" role="alert">
+        {page.failure.message}
+      </Notice>
+    )}
+    <ReviewTabs counts={page.counts} current="names" />
+    <PageHeader {title} description={m.namesDescription()}>
+      <SegmentedControl slot="actions" label={m.reviewView()} items={page.views} />
+    </PageHeader>
+    {page.names.length === 0 ? (
+      <EmptyState title={m.reviewEmpty()} />
+    ) : (
+      <OneOffNames
+        client:load
+        names={page.names}
+        choices={page.choices}
+        canApprove={page.canApprove}
+        canReject={page.canReject}
+        chosen={page.failure?.chosen}
+      />
+    )}
+    <Pagination
+      {...page.pagination}
+      labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
+    />
+  </Layout>
+</CatalogueLayout>

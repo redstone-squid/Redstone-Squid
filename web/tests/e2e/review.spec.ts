@@ -54,6 +54,14 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await expect(page.getByText("its reply says 0.6 s").first()).toBeVisible();
   await expect(page).toPassAxe();
 
+  await page.getByRole("link", { name: m.reviewTabNames("en") }).click();
+  await expect(page).toPassAxe();
+  await page.getByRole("button", { name: "Full Seamless", exact: true }).click();
+  await page.getByRole("button", { name: workspace.namesSave({ count: 1 }, "en") }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: workspace.namesSaved("en") }),
+  ).toBeVisible();
+
   await openReviewQueue(page, m.reviewGroupReports("en"));
 
   const group = page.getByRole("article").filter({ hasText: m.reportsInvalid("en") });

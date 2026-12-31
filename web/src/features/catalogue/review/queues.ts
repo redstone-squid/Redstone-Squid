@@ -10,5 +10,6 @@ export const queueLabels = {
   claims: m.reviewTabClaims,
   files: m.reviewTabFiles,
   questions: m.reviewTabQuestions,
+  names: m.reviewTabNames,
   tags: m.reviewTabTags,
 } satisfies Record<ReviewQueueKey, () => string>;

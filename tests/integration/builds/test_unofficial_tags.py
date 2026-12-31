@@ -129,11 +129,9 @@ async def test_review_approves_and_drops_names_through_build_edits(
     build.unresolved = UnresolvedTags(showcase=("Glowing", "junk"))
     await transact(factory, lambda uow: uow.builds.save(build), commit=True)
 
-    listed = await review.page(PageSelector(), 20)
-    assert [(row.name, row.builds, row.examples) for row in listed.items] == [
-        ("Glowing", 1, (build.id,)),
-        ("junk", 1, (build.id,)),
-    ]
+    assert (await review.page(PageSelector(), 20)).total == 0
+    listed = await review.one_offs(PageSelector(), 20, suggested=None)
+    assert [(row.name, row.build_id) for row in listed.items] == [("Glowing", build.id), ("junk", build.id)]
     assert (await review.approve("glowing")).mapped == (build.id,)
     for spelling in ("Junk", "junk"):
         proposed = Revision(EditTarget.tag(await tags.reserve_identity()), 0)
@@ -151,7 +149,7 @@ async def test_review_approves_and_drops_names_through_build_edits(
     assert saved is not None
     assert saved.unresolved.showcase == ()
     assert [showcase.key for showcase in BuildState.of(saved).showcase_tags] == [tag.stable_key]
-    assert (await review.page(PageSelector(), 20)).total == 0
+    assert (await review.one_offs(PageSelector(), 20, suggested=False)).total == 0
 
 
 async def test_publish_and_split_community_tags(migrated_session_factory: async_sessionmaker[AsyncSession]) -> None:

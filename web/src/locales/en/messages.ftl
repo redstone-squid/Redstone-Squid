@@ -3247,3 +3247,23 @@ questions-unclear = Can’t tell from the post
 questions-needs = Missing: { $facts }. Add them in the full editor.
 questions-sizes = Door sizes missing
 questions-duplicate = Duplicate of build (ID)
+review-tab-names = One-off tags
+names-description = Each name is on one build and matches no tag. Rows you leave alone stay here.
+names-all = All names
+names-suggested = With a suggestion
+names-other = No suggestion
+names-post = In the post
+names-no-post = Not in the post
+names-build = Build
+names-tags = Its tags now
+names-change = Change to
+names-change-named = Change { $name } to
+names-leave = Leave for now
+names-remove = Remove the name
+names-new = New tag of this name
+names-save = Save { $count ->
+    [0] changes
+    [one] 1 change
+   *[other] { NUMBER($count) } changes
+}
+names-saved = Tag names saved.

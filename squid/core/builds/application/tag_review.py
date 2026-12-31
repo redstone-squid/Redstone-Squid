@@ -26,6 +26,7 @@ from squid.core.actors import Actor
 from squid.core.builds.application.edit_values import BuildState
 from squid.core.builds.application.edits import BUILD_EDIT
 from squid.core.builds.application.queries import BuildReader
+from squid.core.builds.application.tag_suggestions import TAG_KINDS, PostExcerpt, TagSuggestions
 from squid.core.builds.domain import ShowcaseTag
 from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.tags import UnresolvedTagKind, normalize_tag_name
@@ -55,12 +56,6 @@ from squid.core.tags.domain import TagAuthority, TagModerationStatus, TagSemanti
 from squid.core.tags.models import TagDefinition, TagReviewAction
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
-_KINDS: dict[UnresolvedTagKind, TagSemanticKind] = {
-    "restriction": TagSemanticKind.RESTRICTION,
-    "pattern": TagSemanticKind.PATTERN,
-    "showcase": TagSemanticKind.SHOWCASE,
-}
-
 
 @dataclass(frozen=True, slots=True)
 class UnofficialName:
@@ -85,6 +80,19 @@ class ReviewedName:
 
 
 @dataclass(frozen=True, slots=True)
+class OneOffName:
+    """A name only one build holds and nobody proposed, with what helps staff read it."""
+
+    kind: UnresolvedTagKind
+    name: str
+    build_id: int
+    suggestions: tuple[str, ...]
+    """Keys of the tags it may mean, closest first. Often wrong, so staff choose."""
+    excerpt: PostExcerpt | None
+    """Where the build's post uses the name, or None when it doesn't."""
+
+
+@dataclass(frozen=True, slots=True)
 class MappingResult:
     """The builds that changed, and the ones that could not."""
 
@@ -99,6 +107,10 @@ class UnofficialTagQueries(Protocol):
 
     async def unofficial_holders(self, kind: UnresolvedTagKind, name: str) -> Sequence[int]:
         """IDs of builds holding `name` as an unofficial name of `kind`, matched normalized."""
+        ...
+
+    async def posts(self, build_ids: Sequence[int]) -> dict[int, str]:
+        """The text of the Discord messages each build came from, for builds that have any."""
         ...
 
     async def approved_tag(self, stable_key: str) -> TagDefinition | None: ...
@@ -185,10 +197,11 @@ class TagReview:
             return revision
 
     async def page(self, selector: PageSelector, page_size: int) -> Page[ReviewedName]:
-        """Page the names waiting on staff, most builds first, then proposals no build names yet."""
-        await self._permissions.require(self._actor, TAG_PROPOSAL_LIST)
-        async with self._factory() as uow:
-            names = await uow.build_queries.unofficial_names()
+        """Page the names waiting on staff, most builds first, then proposals no build names yet.
+
+        Leaves out the names `one_offs` lists.
+        """
+        names = await self.names()
         proposals = await self._tags.list_proposals(TagModerationStatus.PENDING)
         by_name = {
             normalize_tag_name(p.definition.display_name): p
@@ -205,6 +218,7 @@ class TagReview:
             )
             for name in names
         ]
+        rows = [row for row in rows if row.builds > 1 or row.proposal is not None]
         rows.extend(ReviewedName("showcase", p.definition.display_name, 0, (), p) for p in by_name.values())
         rows.extend(
             ReviewedName("showcase", p.definition.display_name, 0, (), p)
@@ -212,6 +226,40 @@ class TagReview:
             if p.definition.value_type != TagValueType.NONE
         )
         return offset_page(rows, offset=selector.offset, page_size=page_size)
+
+    async def one_offs(self, selector: PageSelector, page_size: int, *, suggested: bool | None) -> Page[OneOffName]:
+        """Page the names only one build holds, newest build first.
+
+        `suggested` keeps only the names with a suggested tag, or only those without one.
+        """
+        names = await self.names()
+        pending = {
+            normalize_tag_name(tag.display_name)
+            for tag in await self._tags.pending()
+            if tag.value_type == TagValueType.NONE
+        }
+        suggestions = TagSuggestions(await self._tags.public_definitions())
+        rows = [
+            (name, () if suggested is None else suggestions.best(name.kind, name.name))
+            for name in names
+            if name.builds == 1 and not (name.kind == "showcase" and normalize_tag_name(name.name) in pending)
+        ]
+        if suggested is not None:
+            rows = [row for row in rows if bool(row[1]) == suggested]
+        rows.sort(key=lambda row: (-row[0].examples[0], row[0].name.casefold()))
+        page = offset_page(rows, offset=selector.offset, page_size=page_size)
+        async with self._factory() as uow:
+            posts = await uow.build_queries.posts([name.examples[0] for name, _ in page.items])
+        return page.with_items(
+            OneOffName(
+                name.kind,
+                name.name,
+                name.examples[0],
+                best or suggestions.best(name.kind, name.name),
+                PostExcerpt.find(name.name, posts.get(name.examples[0], "")),
+            )
+            for name, best in page.items
+        )
 
     async def names(self) -> Sequence[UnofficialName]:
         await self._permissions.require(self._actor, TAG_PROPOSAL_LIST)
@@ -278,7 +326,7 @@ class TagReview:
             tag = await uow.build_queries.approved_tag(tag_key)
         if (
             tag is None
-            or tag.semantic_kind is not _KINDS[kind]
+            or tag.semantic_kind is not TAG_KINDS[kind]
             or (kind == "showcase" and tag.value_type != TagValueType.NONE)
             or (kind != "showcase" and tag.authority is not TagAuthority.OFFICIAL)
         ):
@@ -414,4 +462,4 @@ def mapped_state(state: BuildState, kind: UnresolvedTagKind, name: str, tag: Tag
     return replace(state, spec=spec)
 
 
-__all__ = ["MappingResult", "ReviewedName", "TagReview", "UnofficialName", "mapped_state", "without_name"]
+__all__ = ["MappingResult", "OneOffName", "ReviewedName", "TagReview", "UnofficialName", "mapped_state", "without_name"]

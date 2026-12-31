@@ -3448,6 +3448,17 @@ export type ObservedBlock = {
 };
 
 /**
+ * OneOffNameView
+ */
+export type OneOffNameView = {
+    kind: 'restriction' | 'pattern' | 'showcase';
+    name: string;
+    build: PublicBuildSummary;
+    suggestions: Array<string>;
+    excerpt: PostExcerpt | null;
+};
+
+/**
  * OpeningAxisRange
  */
 export type OpeningAxisRange = {
@@ -3848,6 +3859,16 @@ export type PageSquidApiV1SubmissionRecalculationsRecalculationProposalResponse 
 };
 
 /**
+ * Page[OneOffNameView]
+ */
+export type PageSquidApiV1TagProposalsOneOffNameView = {
+    items: Array<OneOffNameView>;
+    total: number;
+    next: PageAnchor | null;
+    prev: PageAnchor | null;
+};
+
+/**
  * Page[ReviewedNameView]
  */
 export type PageSquidApiV1TagProposalsReviewedNameView = {
@@ -4123,6 +4144,15 @@ export type PortfolioBuild = {
     roles: Array<string>;
     status?: PublicBuildStatus;
     details_need_verification?: boolean;
+};
+
+/**
+ * PostExcerpt
+ */
+export type PostExcerpt = {
+    before: string;
+    name: string;
+    after: string;
 };
 
 /**
@@ -22183,6 +22213,57 @@ export type TagReviewListResponses = {
 };
 
 export type TagReviewListResponse = TagReviewListResponses[keyof TagReviewListResponses];
+
+export type TagReviewOneOffsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        suggested?: boolean | null;
+        /**
+         * Maximum number of items to return.
+         */
+        page_size?: number;
+        /**
+         * Number of items to skip. Excludes cursor.
+         */
+        offset?: number | null;
+    };
+    url: '/v1/tags/review/one-off';
+};
+
+export type TagReviewOneOffsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetail;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetail;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetail;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type TagReviewOneOffsError = TagReviewOneOffsErrors[keyof TagReviewOneOffsErrors];
+
+export type TagReviewOneOffsResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: PageSquidApiV1TagProposalsOneOffNameView;
+};
+
+export type TagReviewOneOffsResponse = TagReviewOneOffsResponses[keyof TagReviewOneOffsResponses];
 
 export type CommunityTagReviseData = {
     body: DefinitionRequest;

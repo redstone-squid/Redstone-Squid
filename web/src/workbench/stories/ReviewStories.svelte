@@ -12,6 +12,7 @@
   import CleanupList from "@/features/catalogue/review/CleanupList.svelte";
   import DuplicateReview from "@/features/catalogue/review/DuplicateReview.svelte";
   import FileSorter from "@/features/catalogue/review/FileSorter.svelte";
+  import OneOffNames from "@/features/catalogue/review/OneOffNames.svelte";
   import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
   import SubmissionMeasurements from "@/features/catalogue/review/SubmissionMeasurements.svelte";
   import SubmissionQueue from "@/features/catalogue/review/SubmissionQueue.svelte";
@@ -53,6 +54,27 @@
 
 <Story name="BuildQuestion" source="features/catalogue/review/BuildQuestion.svelte" inert>
   <BuildQuestion build={buildDetailScenarios().door} issue={null} needs={["volume"]} canMerge />
+</Story>
+
+<Story name="OneOffNames" source="features/catalogue/review/OneOffNames.svelte" inert>
+  <OneOffNames
+    names={[
+      {
+        kind: "restriction",
+        name: "Full-seamles",
+        build: buildDetailScenarios().door,
+        suggestions: ["full_seamless"],
+        excerpt: { before: "3x3 door, ", name: "full-seamles", after: ", 81 blocks" },
+      },
+    ]}
+    choices={{
+      restriction: [{ key: "full_seamless", name: "Full Seamless", aliases: [] }],
+      pattern: [],
+      showcase: [],
+    }}
+    canApprove
+    canReject
+  />
 </Story>
 
 <Story name="DuplicateReview" source="features/catalogue/review/DuplicateReview.svelte" inert>

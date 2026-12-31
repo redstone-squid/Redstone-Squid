@@ -18,7 +18,8 @@ from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, 
 from squid.api.private_responses import private_response
 from squid.api.security import requires
 from squid.core.builds.application.queries import PublicBuildSummary
-from squid.core.builds.application.tag_review import MappingResult, ReviewedName
+from squid.core.builds.application.tag_review import MappingResult, OneOffName, ReviewedName
+from squid.core.builds.application.tag_suggestions import PostExcerpt
 from squid.core.builds.domain.community import CommunityTag, TagUse
 from squid.core.builds.domain.tags import UnresolvedTagKind
 from squid.core.builds.history import HistoryActor
@@ -123,6 +124,20 @@ class ReviewedNameView(BaseModel):
         )
 
 
+class OneOffNameView(BaseModel):
+    kind: UnresolvedTagKind
+    name: str
+    build: PublicBuildSummary
+    suggestions: list[str]
+    """Keys of the approved tags the name may mean, closest first. Often wrong, so don't apply one unasked."""
+    excerpt: PostExcerpt | None
+    """Where the build's post uses the name, or null when it doesn't."""
+
+    @classmethod
+    def from_domain(cls, row: OneOffName, build: PublicBuildSummary) -> OneOffNameView:
+        return cls(kind=row.kind, name=row.name, build=build, suggestions=list(row.suggestions), excerpt=row.excerpt)
+
+
 class ApproveNameRequest(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     proposal: TagEditResponse | None = None
@@ -169,13 +184,44 @@ async def list_review(
 ) -> Page[ReviewedNameView]:
     """Page the tag names waiting on staff, most builds first.
 
-    Each is a name builds hold that matches no tag, a pending showcase proposal, or both.
+    Each is a name several builds hold that matches no tag, a pending showcase proposal, or both.
     """
     caller.require_account_id()
     page = await application.tag_review.page(resolve_selector(offset=offset), page_size)
     ids = [build_id for row in page.items for build_id in row.examples]
     summaries = {summary.id: summary for summary in await application.build_queries.get_summaries(ids)}
     return Page[ReviewedNameView].from_domain(page, lambda row: ReviewedNameView.from_domain(row, summaries))
+
+
+@get(
+    "/review/one-off",
+    responses=responses(400, 401, 403, 422),
+    operation_id="tag_review_one_offs",
+    security=[WEB, DEVICE],
+    guards=[requires(TAG_PROPOSAL_LIST)],
+    opt=contract(cli=transport_only(), scopes=(TAG_PROPOSAL_LIST.name,)),
+)
+@private_response
+async def list_one_offs(
+    application: Application,
+    caller: CurrentCaller,
+    suggested: FromQuery[bool | None] = None,
+    page_size: PageSizeParam = 20,
+    offset: OffsetParam = None,
+) -> Page[OneOffNameView]:
+    """Page the names that match no tag and that only one build holds, newest build first.
+
+    `suggested` keeps only the names with a suggested tag, or only those without one.
+    """
+    caller.require_account_id()
+    page = await application.tag_review.one_offs(resolve_selector(offset=offset), page_size, suggested=suggested)
+    builds = {
+        build.id: build for build in await application.build_queries.get_summaries([row.build_id for row in page.items])
+    }
+    return Page[OneOffNameView].from_domain(
+        page.with_items(row for row in page.items if row.build_id in builds),
+        lambda row: OneOffNameView.from_domain(row, builds[row.build_id]),
+    )
 
 
 def _review_route(action: str, permission: PermissionNode) -> HTTPRouteHandler:

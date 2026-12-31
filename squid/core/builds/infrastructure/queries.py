@@ -82,6 +82,7 @@ from squid.core.builds.models import (
     BuildCompatibleVersion,
     BuildCredit,
     BuildLink,
+    BuildSourceMessage,
     BuildUnresolvedTag,
     Door,
     Entrance,
@@ -89,6 +90,7 @@ from squid.core.builds.models import (
 )
 from squid.core.errors import DataIntegrityError
 from squid.core.filters import SetMatchMode
+from squid.core.messages.models import Message
 from squid.core.pagination import FIRST_PAGE, Page, PageSelector
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.search.domain import SearchRequest, SearchScope
@@ -960,6 +962,20 @@ class PostgresBuildQueries:
             .order_by(BuildUnresolvedTag.build_id)
         )
         return tuple(rows)
+
+    async def posts(self, build_ids: Sequence[int]) -> dict[int, str]:
+        rows = await self._active_session().execute(
+            select(
+                BuildSourceMessage.build_id,
+                func.string_agg(Message.content, aggregate_order_by(literal("\n"), Message.id)),
+            )
+            .join(Message, Message.id == BuildSourceMessage.message_id)
+            .where(
+                BuildSourceMessage.build_id.in_(build_ids), Message.deleted_at.is_(None), Message.content.is_not(None)
+            )
+            .group_by(BuildSourceMessage.build_id)
+        )
+        return {build_id: text for build_id, text in rows}
 
     async def approved_tag(self, stable_key: str) -> TagDefinition | None:
         return await self._active_session().scalar(
