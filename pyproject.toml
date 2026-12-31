@@ -102,7 +102,7 @@ dev = [
     "squid-ui-slack",
     # UI galleries and scripts/ui_preview.py draw Discord scenes as HTML.
     "squid-ui-discord[preview]",
-    "simcord==4.0.1",
+    "simcord==5.0.1",
     "wrapture==1.0.0b4",
     "pytest-xdist>=3.6",
     "types-jsonschema>=4.26.0.20261006",

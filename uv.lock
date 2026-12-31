@@ -2389,7 +2389,7 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.6" },
     { name = "redstone-squid", extras = ["schematics", "observability"] },
     { name = "ruff", specifier = ">=0.5.1" },
-    { name = "simcord", specifier = "==4.0.1" },
+    { name = "simcord", specifier = "==5.0.1" },
     { name = "squid-replication", editable = "packages/squid-replication" },
     { name = "squid-ui-discord", extras = ["preview"], editable = "packages/squid-ui-discord" },
     { name = "squid-ui-slack", editable = "packages/squid-ui-slack" },
@@ -2584,15 +2584,15 @@ wheels = [
 
 [[package]]
 name = "simcord"
-version = "4.0.1"
+version = "5.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "discord-py" },
     { name = "sortedcontainers" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bc/ab/d6fe38bff646a2879bc4630db38f17e1eec3c9cd0689f0c2d7df96d49849/simcord-4.0.1.tar.gz", hash = "sha256:75b4b647183f29a1fcc01b5a6ef3913c5725f8038fd6ad30fe84ae28fa0f4a5d", size = 24626696, upload-time = "2026-11-20T19:39:14.089Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/f5/b5c689046c16a20154a3ab4c9af435af99d3120c1500c010255c37e1cb1c/simcord-5.0.1.tar.gz", hash = "sha256:c0e9429d5c4a47e0eb20bb0317f94f844b37e1d1fa4320ec05717b4c7a35c782", size = 24742422, upload-time = "2026-12-24T13:05:23.141Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/b0/e0d83c80bf07565d1b23377327d6caf8f052585a865040bb883a51a2a5ec/simcord-4.0.1-py3-none-any.whl", hash = "sha256:b74027b65260fd08e33ba1279fba69c1619d4553df8b3976da795c248da6fd2e", size = 19184810, upload-time = "2026-11-20T19:39:11.139Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/8e/e6305194e279a9476fc24a0a8c2e72cf6a64a81edba59879e69ab42a19cc/simcord-5.0.1-py3-none-any.whl", hash = "sha256:b2a7e710f81d00027e0355d5e8593ca7ae134f0231277792d54efd383f5ff463", size = 19232867, upload-time = "2026-12-24T13:05:20.63Z" },
 ]
 
 [[package]]

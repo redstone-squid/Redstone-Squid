@@ -12,7 +12,7 @@ import discord
 import pytest
 import simcord
 from discord.ext import commands
-from simcord import _settlement, interactions
+from simcord import _settlement
 from simcord._runtime import _CallbackRecord as CallbackRecord
 
 from squid.bot.app import RedstoneSquid
@@ -29,12 +29,12 @@ from tests.support.runtime import ServingRuntime
 from tests.support.services import bot_application, is_configured
 from tests.support.settings import FakeSettingsUnitOfWork, settings_state
 
-# SimCord 4.0.1 uses one deadline for two things: how long a settle may take in wall-clock time, and how far ahead a
+# SimCord 5.0.1 uses one deadline for two things: how long a settle may take in wall-clock time, and how far ahead a
 # sleeping task or timer still counts as pending work. Parallel test workers can starve the loop past the default
 # 5s without anything being stuck, but a later horizon makes settles wait in real time for poll and view timers.
 # Every environment gets SETTLE_TIMEOUT, and the patched checks look only IDLE_HORIZON ahead.
 # TODO(simcord#): remove once SimCord can configure the two separately.
-if importlib.metadata.version("simcord") != "4.0.1":
+if importlib.metadata.version("simcord") != "5.0.1":
     msg = "Check that the SimCord settle patch in tests/e2e/discord/environment.py still applies."
     raise RuntimeError(msg)
 SETTLE_TIMEOUT = 30.0
@@ -101,16 +101,7 @@ async def command_environment(
         # Mark that external input before simulated login starts extension workers.
         await simulated._env.external_wait(_wait_for_wake(wake, interval), reason="next background job run")
 
-    # SimCord 4.0.1 leaves authorizing_integration_owners empty, even in the bot's own guild.
-    base_payload = interactions.base_payload
-
-    def guild_payload(*args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
-        record, payload = base_payload(*args, **kwargs)
-        if "guild_id" in payload:
-            payload["authorizing_integration_owners"] = {"0": payload["guild_id"]}
-        return record, payload
-
-    with patch("squid.runtime._wait_for_wake", wait_for_job), patch.object(interactions, "base_payload", guild_payload):
+    with patch("squid.runtime._wait_for_wake", wait_for_job):
         # The UI runtime starts inside the simulation so its background tasks inherit
         # SimCord's context-local webhook adapter, which carries interaction follow-ups.
         async with bot.background_tasks.running(), simulated as env, bot.ui.running():
