@@ -309,6 +309,8 @@ export class DraftSync {
       if (!held) void this.flush();
     };
     const leaving = (event: BeforeUnloadEvent): void => {
+      // The site asks with an event of its own before it swaps the page, which the tab outlives.
+      if (held && !event.isTrusted) return;
       if (this.unsent || this.#conflicts.size > 0) event.preventDefault();
     };
     target.addEventListener("online", online);
