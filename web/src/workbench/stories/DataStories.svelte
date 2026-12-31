@@ -8,6 +8,8 @@
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Diff from "@/ui/data/Diff.svelte";
   import Disclosure from "@/ui/data/Disclosure.svelte";
+  import EditableList from "@/ui/data/EditableList.svelte";
+  import EditableRow from "@/ui/data/EditableRow.svelte";
   import FileRow from "@/ui/data/FileRow.svelte";
   import Gallery from "@/ui/data/Gallery.svelte";
   import Image from "@/ui/data/Image.svelte";
@@ -17,6 +19,7 @@
   import StatGroup from "@/ui/data/StatGroup.svelte";
   import Timeline from "@/ui/data/Timeline.svelte";
   import Text from "@/ui/content/Text.svelte";
+  import TextField from "@/ui/forms/TextField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Story from "./Story.svelte";
   import Variant from "./Variant.svelte";
@@ -27,6 +30,8 @@
     { term: m.storyVersion(), value: m.storyJava1214() },
     { term: m.storyCreator(), value: "CircuitSage", href: "#descriptionlist" },
   ];
+  let version = $state(m.storyJava1214());
+  let editing = $state(false);
 </script>
 
 <Story name="Card" source="data/Card" description={m.storyCardDescription()}>
@@ -170,6 +175,40 @@
       <DescriptionList {layout} items={specs} divided={layout === "inline"} />
     </Variant>
   {/each}
+</Story>
+
+<Story name="EditableList" source="data/EditableList">
+  <EditableList>
+    {#each specs.slice(0, 2) as { term, value } (term)}
+      <EditableRow
+        label={term}
+        editLabel={m.draftFactEdit({ fact: term })}
+        doneLabel={m.draftFactDone({ fact: term })}
+        open={false}
+        disabled
+        ontoggle={() => undefined}
+      >
+        {#snippet editor()}{value}{/snippet}
+        {value}
+      </EditableRow>
+    {/each}
+  </EditableList>
+</Story>
+
+<Story name="EditableRow" source="data/EditableRow">
+  <EditableList>
+    <EditableRow
+      label={m.storyVersion()}
+      editLabel={m.draftFactEdit({ fact: m.storyVersion() })}
+      doneLabel={m.draftFactDone({ fact: m.storyVersion() })}
+      open={editing}
+      changed={version !== m.storyJava1214()}
+      ontoggle={(open) => (editing = open)}
+    >
+      {#snippet editor()}<TextField label={m.storyVersion()} bind:value={version} />{/snippet}
+      {version}
+    </EditableRow>
+  </EditableList>
 </Story>
 
 <Story name="StatGroup" source="data/StatGroup">

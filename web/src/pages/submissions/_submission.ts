@@ -1,11 +1,9 @@
 import type { APIContext } from "astro";
 import { ApiError } from "@/api-client/api-error";
 import { errorMessage } from "@/api-client/mutation";
-import { corrections } from "@/features/catalogue/review/corrections";
 import { nominatedCredits, type SubmissionFailure } from "@/features/submissions/status";
 import {
   accountPublicGet,
-  buildsUpdate,
   submissionsConverse,
   submissionsDecide,
   submissionsGet,
@@ -14,8 +12,8 @@ import {
   voteSessionGet,
 } from "@/generated/sdk.gen";
 import type { SubmissionView } from "@/generated/types.gen";
-import * as m from "@/locales/messages.gen";
-import { submissionRecordsRoute } from "@/navigation/builds";
+import { submissionRecordsRoute, submissionRoute } from "@/navigation/builds";
+import { loadReviewEditor } from "@/pages/drafts/_editor";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
 import { requireSession, writeHeaders } from "@/server/session";
@@ -23,8 +21,7 @@ import { requireSession, writeHeaders } from "@/server/session";
 type Context = Pick<APIContext, "cookies" | "locals" | "request" | "redirect">;
 
 /** What a form on a submission did. */
-export type SubmissionOutcome =
-  "approve" | "reject" | "request_changes" | "correct" | "converse" | "vote";
+export type SubmissionOutcome = "approve" | "reject" | "request_changes" | "converse" | "vote";
 
 const isDecision = (value: unknown) =>
   value === "approve" || value === "reject" || value === "request_changes" ? value : null;
@@ -32,17 +29,23 @@ const isDecision = (value: unknown) =>
 type Options = {
   /** The vote whose round of review to show, read-only, instead of the current one. */
   round?: number;
+  /** Load what editing the build in place needs, for staff who can. */
+  editing?: boolean;
   /** Where to go once a posted form has been carried out. */
   landing: (outcome: SubmissionOutcome) => string;
 };
 
 /**
- * A submission with its vote, for a page whose decision, correction, conversation and vote forms
+ * A submission with its vote, for a page whose decision, conversation and vote forms
  * post back to it. The page fetches the records it would change from `recordsUrl` once open. A
  * form that worked redirects to its `landing`. A refused one leaves its reason in `failure`,
  * with what was entered.
  */
-export async function loadSubmission(context: Context, id: string, { round, landing }: Options) {
+export async function loadSubmission(
+  context: Context,
+  id: string,
+  { round, editing, landing }: Options,
+) {
   const client = context.locals.api;
   const headers = { Cookie: requireSession(context) };
   const path = { submission_id: id };
@@ -56,15 +59,23 @@ export async function loadSubmission(context: Context, id: string, { round, land
     const outcome = await answer(context, detail, failure);
     if (typeof outcome === "string") return context.redirect(landing(outcome), 303);
     status = outcome.status;
-    // A correction can be saved before its approval is refused.
     detail = await read();
   }
-  const [vote, nominations] = await Promise.all([
+  const { build } = detail;
+  const editable =
+    editing === true &&
+    detail.can_approve === true &&
+    detail.submission.kind === "new_build" &&
+    build?.viewer?.edit_mode === "direct"
+      ? build
+      : null;
+  const [vote, editor, nominations] = await Promise.all([
     detail.vote_session_id === null
       ? null
       : load(
           voteSessionGet({ client, headers, path: { vote_session_id: detail.vote_session_id } }),
         ),
+    editable && loadReviewEditor(context, headers, editable, submissionRoute({ id }).href()),
     Promise.all(
       nominatedCredits(detail.changes ?? []).map(async ({ name, accountId }) => ({
         credit: name,
@@ -75,6 +86,7 @@ export async function loadSubmission(context: Context, id: string, { round, land
   return {
     detail,
     vote,
+    editor,
     recordsUrl: submissionRecordsRoute({ id }).href({
       query: { review_session_id: round === undefined ? undefined : String(round) },
     }),
@@ -104,60 +116,8 @@ async function answer(
   };
 
   const decision = isDecision(form.data.get("decision"));
-  const correcting = form.text("action") === "correct";
-  if (correcting || decision === "approve") {
-    const typed = corrections(detail.build ?? null, form.data);
-    if (!typed.valid) {
-      failure.correction = { message: m.submissionMeasurementInvalid(), values: typed.values };
-      return new ApiError(422);
-    }
-    let revision = form.integer("revision");
-    try {
-      if (typed.changes !== null) {
-        const build = await load(
-          buildsUpdate({
-            client,
-            headers: {
-              ...writes,
-              "If-Match": `"build-${detail.submission.build_id}-r${revision}"`,
-            },
-            path: { build_id: detail.submission.build_id },
-            body: typed.changes,
-          }),
-        );
-        revision = build.revision;
-      }
-    } catch (caught) {
-      const error = refusal(caught);
-      failure.correction = { message: errorMessage(error), values: typed.values };
-      return error;
-    }
-    if (decision !== "approve") return "correct";
-    try {
-      await load(
-        submissionsDecide({ client, headers: writes, path, body: { decision, revision } }),
-      );
-      return decision;
-    } catch (caught) {
-      const error = refusal(caught);
-      failure.decision = {
-        message: errorMessage(error),
-        decision,
-        reasons: [],
-        fields: {},
-        text: "",
-      };
-      return error;
-    }
-  }
   if (decision !== null) {
     const reasons = form.data.getAll("reasons").filter((code) => typeof code === "string");
-    const fields = Object.fromEntries(
-      reasons.map((code) => [
-        code,
-        form.data.getAll(`fields.${code}`).filter((field) => typeof field === "string"),
-      ]),
-    );
     try {
       await load(
         submissionsDecide({
@@ -167,9 +127,7 @@ async function answer(
           body: {
             decision,
             revision: form.integer("revision"),
-            reasons: reasons.map((code) =>
-              (fields[code]?.length ?? 0) > 0 ? { code, fields: fields[code] } : { code },
-            ),
+            reasons: reasons.map((code) => ({ code })),
             message: form.optional("message"),
           },
         }),
@@ -181,7 +139,6 @@ async function answer(
         message: errorMessage(error),
         decision,
         reasons,
-        fields,
         text: form.text("message"),
       };
       return error;

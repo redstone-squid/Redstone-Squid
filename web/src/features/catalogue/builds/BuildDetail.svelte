@@ -22,6 +22,7 @@
   import PageHeader from "@/ui/patterns/PageHeader.svelte";
   import Section from "@/ui/patterns/Section.svelte";
   import BuildOverview from "./BuildOverview.svelte";
+  import BuildPredecessor from "./BuildPredecessor.svelte";
   import BuildReference from "./BuildReference.svelte";
   import BuildVersions from "./BuildVersions.svelte";
   import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
@@ -58,7 +59,7 @@
     parent?: { label: string; href: string };
     /** The page of a build being written: no breadcrumbs, actions or link to its source post. */
     preview?: boolean;
-    /** The page of a build in the review queue, which has its own navigation and measurements. */
+    /** The page of a build in the review queue, which has its own navigation. */
     queued?: boolean;
   };
   let {
@@ -169,21 +170,7 @@
         />{/if}
     {/snippet}
   </PageHeader>
-  {#if build.predecessor_id}
-    <Section title={m.buildIterationChanges()}>
-      <Link href={buildRoute({ id: build.predecessor_id }).href()}
-        >{m.buildIterationBasedOn({ id: build.predecessor_id })}</Link
-      >
-      <p>{build.iteration_note}</p>
-      {#each build.measurement_changes ?? [] as change (change.label)}
-        <p>
-          {change.label} · {change.before ?? m.buildIterationNew()} → {change.after ??
-            m.buildTimingUnknown()}
-          {change.unit === "blocks" ? m.draftUnitBlocks() : m.draftUnitGameTicks()}
-        </p>
-      {/each}
-    </Section>
-  {/if}
+  <BuildPredecessor {build} />
   {#if build.successor_ids?.length}
     <Section title={m.buildIterationList()}>
       {#each build.successor_ids as id (id)}<Link href={buildRoute({ id }).href()}
@@ -191,7 +178,7 @@
         >{/each}
     </Section>
   {/if}
-  <BuildOverview {build} {media} {sizes} figures={!queued}>
+  <BuildOverview {build} {media} {sizes}>
     {#if held.categories.length > 0}
       <Section id="build-records" title={m.buildRecords()} actions={categoryRecords}>
         <HeldRecords categories={held.categories} />

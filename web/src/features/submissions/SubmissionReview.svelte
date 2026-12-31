@@ -2,7 +2,6 @@
   import type { Snippet } from "svelte";
   import type { SubmissionView } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
-  import Text from "@/ui/content/Text.svelte";
   import DescriptionList from "@/ui/data/DescriptionList.svelte";
   import Diff from "@/ui/data/Diff.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
@@ -13,8 +12,7 @@
 
   /**
    * A new build's submission shown by its submitted details, for when there is no build page of the
-   * reviewed revision to show instead: what was submitted and what the reviewed revision
-   * changed. `children` follows the details, for the records approval would change.
+   * version under review to show instead: what was submitted and what changed since. `children` follows the details, for the records approval would change.
    */
   type Props = {
     historical?: boolean;
@@ -43,26 +41,22 @@
   <Section title={m.submissionReviewFacts()}>
     <DescriptionList layout="grid" items={submitted} />
   </Section>
-  {#if Object.keys(detail.reviewed_facts).length > 0}
-    <Section title={m.submissionReviewedVersion({ revision: detail.review_revision ?? 0 })}>
-      {#if changes.length > 0}
-        <Diff
-          rows={changes}
-          caption={m.submissionReviewedChanges()}
-          labels={{
-            field: m.submissionDiffField(),
-            before: m.submissionDiffSubmitted(),
-            after: m.submissionDiffReviewed(),
-            empty: m.submissionDiffEmpty(),
-            added: m.submissionDiffAdded(),
-            removed: m.submissionDiffRemoved(),
-            changed: m.submissionDiffChanged(),
-            unchanged: m.submissionDiffUnchanged(),
-          }}
-        />
-      {:else}
-        <Text tone="muted">{m.submissionReviewedSame()}</Text>
-      {/if}
+  {#if changes.length > 0}
+    <Section title={m.reviewEditedSince()}>
+      <Diff
+        rows={changes}
+        caption={m.reviewEditedSince()}
+        labels={{
+          field: m.submissionDiffField(),
+          before: m.submissionDiffSubmitted(),
+          after: m.submissionDiffReviewed(),
+          empty: m.submissionDiffEmpty(),
+          added: m.submissionDiffAdded(),
+          removed: m.submissionDiffRemoved(),
+          changed: m.submissionDiffChanged(),
+          unchanged: m.submissionDiffUnchanged(),
+        }}
+      />
     </Section>
   {/if}
   {@render children?.()}

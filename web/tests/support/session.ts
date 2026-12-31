@@ -36,7 +36,7 @@ export async function signInAs(context: BrowserContext, session: Session) {
  * origin, where browsers keep the site's cookies to themselves; production serves it from the
  * site's own origin, so the cookies go along. The fixture API must allow the extra header.
  */
-export async function shareSessionWithIslands(page: Page, session: "member") {
+export async function shareSessionWithIslands(page: Page, session: Session) {
   const cookie = `__Host-squid_session=${sessionValue(session)}; squid_csrf=fixture-csrf`;
   // Browsers refuse a Cookie header set here, so the fixture API reads its own header.
   await page.route(`http://127.0.0.2:${API_PORT}/**`, (route) =>

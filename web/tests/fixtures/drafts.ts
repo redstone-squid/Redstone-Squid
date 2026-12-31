@@ -3,8 +3,10 @@ import type {
   DraftCategoryRequest,
   DraftChangeRequest,
   DraftCreateRequest,
+  DraftEditResult,
   DraftListResponse,
   DraftSummaryResponse,
+  EditDraftResponse,
   FormOptionSetResponse,
   RecordPreview,
   StoredDraftResponse,
@@ -68,6 +70,42 @@ function summary(draft: StoredDraftResponse): DraftSummaryResponse {
     created_at: draft.created_at,
     updated_at: draft.updated_at,
     expires_at: draft.expires_at,
+  };
+}
+
+const mediaLimits = {
+  max_image_bytes: 50_000_000,
+  max_video_bytes: 50_000_000,
+  max_schematic_bytes: 16 * 1024 * 1024,
+  max_source_bytes: 50_000_000,
+  max_images: 8,
+  max_videos: 2,
+  max_output_bytes: 1,
+} satisfies EditDraftResponse["media_limits"];
+
+function newDraft(
+  body: DraftCreateRequest,
+  source: StoredDraftResponse["answers"] | null,
+): StoredDraftResponse {
+  const now = new Date().toISOString();
+  const answers = source ?? {};
+  return {
+    viewer: { role: "owner", can_edit: true, can_discard: true },
+    id: body.draft_id ?? crypto.randomUUID(),
+    schema_id: source ? `${manifest.schema_id}.edit` : manifest.schema_id,
+    schema_revision: manifest.revision,
+    category: body.category,
+    revision: 1,
+    status: "editing",
+    answers,
+    origin: body.origin,
+    created_at: now,
+    updated_at: now,
+    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    progress: progress(answers),
+    ...(source === null
+      ? {}
+      : { source_build_id: body.source_build_id, source_revision: 1, source_answers: source }),
   };
 }
 
@@ -136,28 +174,24 @@ export async function routeDrafts(
       if (resumed) return json(resumed, 201);
     }
     const source = body.source_build_id == null ? null : publicAnswers(body.source_build_id);
-    const now = new Date().toISOString();
-    const answers = source ?? {};
-    const draft: StoredDraftResponse = {
-      viewer: { role: "owner", can_edit: true, can_discard: true },
-      id: crypto.randomUUID(),
-      schema_id: source ? `${manifest.schema_id}.edit` : manifest.schema_id,
-      schema_revision: manifest.revision,
-      category: body.category,
-      revision: 1,
-      status: "editing",
-      answers,
-      origin: body.origin,
-      created_at: now,
-      updated_at: now,
-      expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-      progress: progress(answers),
-      ...(source === null
-        ? {}
-        : { source_build_id: body.source_build_id, source_revision: 1, source_answers: source }),
-    };
+    const draft = newDraft(body, source);
     owned.set(draft.id, draft);
     return json(draft, 201);
+  }
+
+  const edited = /^\/v1\/submissions\/drafts\/edits\/(\d+)$/.exec(path)?.[1];
+  if (edited !== undefined) {
+    const id = Number(edited);
+    const saved = owned
+      .values()
+      .find((draft) => draft.source_build_id === id && draft.status === "editing");
+    return json({
+      draft:
+        saved ??
+        newDraft({ category: "door", origin: "web", source_build_id: id }, publicAnswers(id)),
+      saved: saved !== undefined,
+      media_limits: mediaLimits,
+    } satisfies EditDraftResponse);
   }
 
   const [, id, rest] = /^\/v1\/submissions\/drafts\/([^/]+)(\/.*)?$/.exec(path) ?? [];
@@ -186,6 +220,14 @@ export async function routeDrafts(
     };
     owned.set(draft.id, next);
     return json({ draft: next, replayed: false });
+  }
+  if (rest === "/attempts" && draft.source_build_id != null) {
+    owned.delete(draft.id);
+    return json({
+      build_id: draft.source_build_id,
+      revision: 2,
+      review_vote_id: null,
+    } satisfies DraftEditResult);
   }
   if (rest === "/duplicate") {
     const answers = { ...draft.answers };
@@ -223,15 +265,7 @@ export async function routeDrafts(
   if (rest === "/media")
     return json({
       media: [],
-      limits: {
-        max_image_bytes: 50_000_000,
-        max_video_bytes: 50_000_000,
-        max_schematic_bytes: 16 * 1024 * 1024,
-        max_source_bytes: 50_000_000,
-        max_images: 8,
-        max_videos: 2,
-        max_output_bytes: 1,
-      },
+      limits: mediaLimits,
     });
   if (rest === "/build-preview") {
     const name = draft.answers.display_name;

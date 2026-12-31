@@ -78,7 +78,7 @@ const budgets: EntryBudget[] = [
     entries: ["src/workbench/stories/SubmissionReviewPreview.svelte"],
     label: "Design workbench: submission review preview",
     initialKiB: 230,
-    completeKiB: 255,
+    completeKiB: 260,
   },
   {
     // Loads only when a visitor opens a schematic in 3D. Nucleation's WebAssembly (about 1 MB
@@ -304,6 +304,14 @@ const budgets: EntryBudget[] = [
     renderer: false,
     initialKiB: 3,
     completeKiB: 5,
+  },
+  {
+    // Staff only: the draft editor's fields, upload controls and decision forms on one page.
+    entries: ["src/features/submissions/SubmissionEditor.svelte"],
+    deferredEntries: ["src/features/submissions/ExpansionField.svelte"],
+    label: "Submission review",
+    initialKiB: 300,
+    completeKiB: 340,
   },
   {
     // Fetches a submission's records after its page opens.

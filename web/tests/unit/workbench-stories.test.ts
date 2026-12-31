@@ -60,6 +60,8 @@ const PAGES = new Set([
   "catalogue/tags/PatternGallery",
   "catalogue/tags/RestrictionRulebook",
   "catalogue/tags/TagPage",
+  "submissions/DraftFacts",
+  "submissions/SubmissionEditor",
   "settings/AccountSettings",
   "settings/AppsAndDevices",
   "settings/ConfirmAction",
@@ -71,6 +73,7 @@ const PAGES = new Set([
   "settings/SignIns",
   // These load from the API or a third party as soon as they open.
   "catalogue/HumanCheck",
+  "catalogue/records/PendingRecords",
   "catalogue/collections/CollectionPicker",
   "catalogue/search/QuickSearchDialog",
   "catalogue/search/QuickSearchPanel",

@@ -2,12 +2,7 @@ import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { buildKindLabel, recordFactLabel } from "@/locales/vocabulary.gen";
-import type {
-  BuildKind,
-  SubmissionChange,
-  SubmissionView,
-  VoteSessionDetail,
-} from "@/generated/types.gen";
+import type { BuildKind, SubmissionChange, VoteSessionDetail } from "@/generated/types.gen";
 
 const FIELD_LABELS: Record<string, () => string> = {
   category: m.draftCategory,
@@ -146,12 +141,11 @@ export function nominatedCredits(changes: SubmissionChange[]) {
   );
 }
 
-/** Which parts of a submission's review the viewer sees. */
-export function reviewParts(detail: SubmissionView, vote: VoteSessionDetail | null) {
+/** Whether the viewer sees a submission's vote, and whether they are banned from it. */
+export function votePart(vote: VoteSessionDetail | null) {
   const banned = vote?.viewer?.refusal === "banned";
   return {
-    deciding: detail.can_approve === true || detail.can_reject === true,
-    voting:
+    shown:
       vote?.tallies != null ||
       vote?.viewer?.eligible === true ||
       vote?.awaits_staff === true ||
@@ -160,17 +154,13 @@ export function reviewParts(detail: SubmissionView, vote: VoteSessionDetail | nu
   };
 }
 
-/** Why a decision, correction or message on a submission was refused, with what was entered. */
+/** Why a decision or message on a submission was refused, with what was entered. */
 export type SubmissionFailure = {
   decision?: {
     message: string;
     decision: string;
     reasons: string[];
-    /** The fields chosen for each reason, by reason code. */
-    fields: Record<string, string[]>;
     text: string;
   };
-  /** The measurements as entered, by field name. */
-  correction?: { message: string; values: Record<string, string> };
   conversation?: { message: string; kind: "note" | "message"; signed: boolean; text: string };
 };

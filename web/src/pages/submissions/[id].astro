@@ -6,16 +6,23 @@ import { buildName } from "@/features/catalogue/builds/presentation";
 import { statusLabel, voteResultLabel } from "@/locales/review";
 import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
+import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
 import Submission from "./_Submission.astro";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Link from "@/ui/content/Link.svelte";
 import { pathUuid } from "@/server/path-id";
 import { loadSubmission } from "./_submission";
 
-// The submitter and reviewers read the submission here, and anyone signed in can while its vote
-// is open. Staff work through the queue at /review/submissions.
+// The submitter reads the submission here, and anyone signed in can while its vote is open.
+// Staff get it in the review queue instead, except for a past round of its review.
 const id = pathUuid(Astro.params.id);
 const { review_session_id: reviewSession } = submissionRoute.read(Astro.url);
+if (
+  reviewSession === undefined &&
+  Astro.request.method === "GET" &&
+  Astro.locals.session?.counts.review_queues?.submissions !== undefined
+)
+  return Astro.redirect(submissionQueueRoute.href({ query: { item: id } }), 303);
 const page = await loadSubmission(Astro, id, {
   round: reviewSession === undefined ? undefined : Number(reviewSession),
   landing: () => submissionRoute({ id }).href(),
@@ -49,5 +56,7 @@ const parent = detail.as_voter
       </Link>
     </Notice>
   )}
-  <Submission {page} {parent} />
+  <SubmissionLayout {detail} {vote} {historical} failure={page.failure}>
+    <Submission {page} {parent} />
+  </SubmissionLayout>
 </CatalogueLayout>

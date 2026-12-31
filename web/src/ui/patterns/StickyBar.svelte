@@ -7,19 +7,32 @@
    * long form needs at hand: a view switch at the `start`, and its state and main action at the
    * `end`. It wraps on narrow screens. It is shorter than `--spacing-header`, so anchors that
    * scroll by that margin land below it.
+   *
+   * On the `bottom` it stays at the foot of the viewport until the end of what it follows, for
+   * deciding about something while reading it. `above` spans the bar's width before the rest,
+   * such as an error.
    */
-  type Props = { start?: Snippet; end?: Snippet; fullBleed?: boolean; class?: string };
-  let { start, end, fullBleed = false, class: className }: Props = $props();
+  type Props = {
+    start?: Snippet;
+    end?: Snippet;
+    above?: Snippet;
+    side?: "top" | "bottom";
+    fullBleed?: boolean;
+    class?: string;
+  };
+  let { start, end, above, side = "top", fullBleed = false, class: className }: Props = $props();
 </script>
 
 <div
   data-wide={fullBleed || undefined}
   class={cn(
-    "sticky top-0 z-sticky flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface py-2",
+    "sticky z-sticky flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-line bg-surface py-2",
+    side === "top" ? "top-0 border-b" : "bottom-0 rounded-t-md border-x border-t px-3",
     fullBleed && "gap-x-1",
     className,
   )}
 >
+  {#if above}<div class="grid w-full gap-2 empty:hidden">{@render above()}</div>{/if}
   {@render start?.()}
   <div
     class={cn(

@@ -30,11 +30,9 @@
     measurements?: Measurement[];
     /** Replaces the plain sizes of an expandable door, such as with hydrated ones. */
     sizes?: Snippet;
-    /** Whether to show the measurements of a build of one size, which a reviewer corrects beside it. */
-    figures?: boolean;
     children?: Snippet;
   };
-  let { build, media, intro, measurements = [], sizes, figures = true, children }: Props = $props();
+  let { build, media, intro, measurements = [], sizes, children }: Props = $props();
   const details = $derived(build.details);
   // Keys match record metric keys, so a record's measurement replaces the build's own.
   const timings = $derived.by(() => {
@@ -214,7 +212,7 @@
         })}
       </Text>
     {/if}
-    {#if figures && headline.length > 0 && !sample}
+    {#if headline.length > 0 && !sample}
       <StatGroup layout="inline" size={measurements.length > 0 ? "sm" : "md"} items={headline} />
     {/if}
     {#if build.scaling != null && "variants" in build.scaling}

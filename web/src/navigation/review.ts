@@ -1,9 +1,6 @@
 import { integer, oneOf, text } from "@/navigation/query";
 import { defineRoute } from "@/navigation/route";
 
-/** The form of a submission's measurements, which its Approve button outside it submits. */
-export const MEASUREMENTS_FORM = "measurements";
-
 /** The review queues by the tab they are under, in the order the first with work opens. Keys match the API's. */
 export const REVIEW_GROUPS = {
   submissions: ["submissions", "attention", "corrections"],

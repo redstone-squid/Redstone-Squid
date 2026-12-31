@@ -1,30 +1,23 @@
 <script lang="ts">
   import type { SubmissionView, TimelineEntry } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
+  import MessageForm from "./MessageForm.svelte";
   import type { SubmissionFailure } from "./status";
   import { formatList, formatMessageParts } from "@/locales/format";
   import { creatorRoute } from "@/navigation/accounts";
   import { hoverCard } from "@/ui/overlays/hover-card";
   import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
-  import Button from "@/ui/actions/Button.svelte";
   import BulletList from "@/ui/content/BulletList.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Timeline from "@/ui/data/Timeline.svelte";
   import Badge from "@/ui/feedback/Badge.svelte";
-  import Notice from "@/ui/feedback/Notice.svelte";
-  import CheckField from "@/ui/forms/CheckField.svelte";
-  import ChoiceGroup from "@/ui/forms/ChoiceGroup.svelte";
-  import TextareaField from "@/ui/forms/TextareaField.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
   import Section from "@/ui/patterns/Section.svelte";
 
   /**
    * A submission's conversation between staff and its maintainers: decisions with their
-   * reasons, messages, and for staff their notes, then a box to write the next one. Renders
-   * nothing for a viewer who may not take part. The form posts to the current page.
-   *
-   * Staff start on a note, which never leaves staff, so a reply to the submitter is a choice.
-   * A refused message keeps that choice.
+   * reasons, messages, and for staff their notes, then unless `readOnly` a box to write the
+   * next one. Renders nothing for a viewer who may not take part.
    */
   type Props = {
     readOnly?: boolean;
@@ -134,60 +127,7 @@
           {/snippet}
         </Timeline>
       {/if}
-      {#if !readOnly}<form method="post">
-          <input type="hidden" name="submission_id" value={detail.submission.id} />
-          <input type="hidden" name="action" value="converse" />
-          <Layout pattern="stack" gap="md">
-            {#if failure}
-              <Notice tone="danger" role="alert">{failure.message}</Notice>
-            {/if}
-            {#if conversation.notes}
-              <ChoiceGroup
-                name="kind"
-                label={m.conversationKind()}
-                variant="inline"
-                value={failure?.kind ?? "note"}
-                options={[
-                  {
-                    value: "note",
-                    label: m.conversationKindNote(),
-                    description: m.conversationKindNoteHint(),
-                  },
-                  {
-                    value: "message",
-                    label: m.conversationKindMessage(),
-                    description: m.conversationKindMessageHint(),
-                  },
-                ]}
-              />
-            {:else}
-              <input type="hidden" name="kind" value="message" />
-            {/if}
-            <TextareaField
-              label={m.conversationBody()}
-              name="body"
-              required
-              maxlength={2000}
-              rows={3}
-              value={failure?.text ?? ""}
-            />
-            {#if conversation.as_staff}
-              <!-- Notes are never sent, so there is nothing to sign. -->
-              <div class="writing-note:hidden">
-                <CheckField
-                  name="signed"
-                  value="true"
-                  checked={failure?.signed}
-                  label={m.conversationSign()}
-                  hint={m.conversationSignHint()}
-                />
-              </div>
-            {/if}
-            <Layout pattern="cluster" gap="xs">
-              <Button type="submit" variant="primary">{m.conversationSend()}</Button>
-            </Layout>
-          </Layout>
-        </form>{/if}
+      {#if !readOnly}<MessageForm {detail} {failure} />{/if}
     </Layout>
   </Section>
 {/if}

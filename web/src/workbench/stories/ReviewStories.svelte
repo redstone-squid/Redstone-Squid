@@ -14,7 +14,6 @@
   import FileSorter from "@/features/catalogue/review/FileSorter.svelte";
   import OneOffNames from "@/features/catalogue/review/OneOffNames.svelte";
   import QueueBar from "@/features/catalogue/review/QueueBar.svelte";
-  import SubmissionMeasurements from "@/features/catalogue/review/SubmissionMeasurements.svelte";
   import SubmissionQueue from "@/features/catalogue/review/SubmissionQueue.svelte";
   import { buildDetailScenarios } from "@/workbench/fixtures";
   import { reviewFixtures } from "@/workbench/review-fixtures";
@@ -102,6 +101,11 @@
 
 <Story name="QueueBar" source="features/catalogue/review/QueueBar.svelte">
   <QueueBar
+    views={[
+      { label: m.reviewViewOpen(), href: "#queuebar", current: true },
+      { label: m.reviewViewAuthor(), href: "#queuebar-author", current: false },
+      { label: m.reviewViewDecided(), href: "#queuebar-decided", current: false },
+    ]}
     status={m.reviewReasonDecision()}
     position={{ current: 1, total: 28 }}
     previousHref={null}
@@ -116,14 +120,6 @@
     label={m.reviewTabSubmissions()}
     current={queues.submissions[0]?.id}
   />
-</Story>
-
-<Story
-  name="SubmissionMeasurements"
-  source="features/catalogue/review/SubmissionMeasurements.svelte"
-  inert
->
-  <SubmissionMeasurements submission="story" build={buildDetailScenarios().door} />
 </Story>
 
 <Story name="ReportList" source="features/catalogue/review/ReportList.svelte" inert>

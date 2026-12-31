@@ -1,29 +1,26 @@
 ---
 import type { loadSubmission } from "./_submission";
+import Media from "./_Media.astro";
 import BuildDetail from "@/features/catalogue/builds/BuildDetail.svelte";
-import BuildMedia from "@/features/catalogue/builds/BuildMedia.svelte";
 import { buildName } from "@/features/catalogue/builds/presentation";
 import SubmissionNominations from "@/features/catalogue/creators/SubmissionNominations.svelte";
 import ListPosition from "@/features/catalogue/ListPosition.svelte";
 import PendingRecords from "@/features/catalogue/records/PendingRecords.svelte";
 import SubmissionEdit from "@/features/submissions/SubmissionEdit.svelte";
-import SubmissionLayout from "@/features/submissions/SubmissionLayout.svelte";
-import SubmissionMeasurements from "@/features/catalogue/review/SubmissionMeasurements.svelte";
 import SubmissionReview from "@/features/submissions/SubmissionReview.svelte";
 import SubmissionStatus from "@/features/submissions/SubmissionStatus.svelte";
 import * as m from "@/locales/messages.gen";
 import { buildRoute } from "@/navigation/builds";
 
-// A submission with its review beside it, on its own page and in the review queue. An edit shows
-// what it changes. A new build shows its build page while the reviewed revision is the build's
-// current one, and its submitted details otherwise. In the queue, whose list and controls say
-// where it stands, it has no breadcrumbs and staff can correct its measurements.
+// What was submitted. An edit shows what it changes. A new build shows its build page while the
+// reviewed revision is the build's current one, and its submitted details otherwise. In the
+// review queue, whose list and controls say where it stands, it has no breadcrumbs.
 type Props = {
   page: Exclude<Awaited<ReturnType<typeof loadSubmission>>, Response>;
   parent?: { label: string; href: string };
 };
 const { page, parent } = Astro.props;
-const { detail, vote, recordsUrl, nominations, failure, historical } = page;
+const { detail, recordsUrl, nominations, historical } = page;
 const row = detail.submission;
 const queued = parent === undefined;
 const build = historical ? null : (detail.build ?? null);
@@ -31,60 +28,35 @@ const title = build
   ? buildName(build)
   : (row.title ?? m.submissionBuildNumber({ id: row.build_id }));
 const quiet = historical || (queued && row.status === "pending");
-const correctable =
-  queued && build !== null && detail.can_approve === true && row.kind === "new_build";
-const api = Astro.locals.config.apiBaseUrl;
-const primary = build?.schematics?.primary;
-const schematic = primary
-  ? {
-      url: new URL(primary.view_url, api).href,
-      resourcePackUrl: `${api}/v1/schematic-resource-pack`,
-    }
-  : undefined;
-const downloadUrl = primary?.download_url ? new URL(primary.download_url, api).href : undefined;
+const download = build?.schematics?.primary?.download_url;
 ---
 
-<SubmissionLayout {detail} {vote} {historical} {failure} {queued} {correctable}>
-  {correctable && build && (
-    <SubmissionMeasurements
-      slot="measurements"
-      submission={detail.submission.id}
-      {build}
-      failure={failure.correction}
-    />
-  )}
-  {row.kind === "edit" ? (
-    <SubmissionEdit
-      historical={quiet}
-      {title}
-      {parent}
-      {detail}
-      buildHref={buildRoute({ id: row.build_id }).href()}
-    >
-      <ListPosition slot="position" />
-      <SubmissionNominations {nominations} />
-      <PendingRecords client:load url={recordsUrl} />
-    </SubmissionEdit>
-  ) : build ? (
-    <BuildDetail {build} {parent} {queued} schematicUrl={downloadUrl}>
-      {!quiet && <SubmissionStatus slot="notice" {detail} />}
-      <BuildMedia
-        slot="media"
-        client:visible
-        {schematic}
-        build={{
-          media: build.media,
-          catalogue_name: build.catalogue_name,
-          given_name: build.given_name,
-          preview: build.preview,
-        }}
-      />
-      <PendingRecords slot="records" client:load url={recordsUrl} />
-    </BuildDetail>
-  ) : (
-    <SubmissionReview historical={quiet} {title} {parent} {detail}>
-      <ListPosition slot="position" />
-      <PendingRecords client:load url={recordsUrl} />
-    </SubmissionReview>
-  )}
-</SubmissionLayout>
+{row.kind === "edit" ? (
+  <SubmissionEdit
+    historical={quiet}
+    {title}
+    {parent}
+    {detail}
+    buildHref={buildRoute({ id: row.build_id }).href()}
+  >
+    <ListPosition slot="position" />
+    <SubmissionNominations {nominations} />
+    <PendingRecords client:load url={recordsUrl} />
+  </SubmissionEdit>
+) : build ? (
+  <BuildDetail
+    {build}
+    {parent}
+    {queued}
+    schematicUrl={download ? new URL(download, Astro.locals.config.apiBaseUrl).href : undefined}
+  >
+    {!quiet && <SubmissionStatus slot="notice" {detail} />}
+    <Media slot="media" {build} />
+    <PendingRecords slot="records" client:load url={recordsUrl} />
+  </BuildDetail>
+) : (
+  <SubmissionReview historical={quiet} {title} {parent} {detail}>
+    <ListPosition slot="position" />
+    <PendingRecords client:load url={recordsUrl} />
+  </SubmissionReview>
+)}

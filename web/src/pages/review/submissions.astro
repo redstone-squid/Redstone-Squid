@@ -7,13 +7,12 @@ import CatalogueLayout from "@/layouts/CatalogueLayout.astro";
 import * as m from "@/locales/messages.gen";
 import { reviewReasonLabel, statusLabel } from "@/locales/review";
 import { submissionQueueRoute } from "@/navigation/review";
-import Submission from "@/pages/submissions/_Submission.astro";
+import Review from "./_Review.astro";
 import { loadSubmissionQueue } from "./_submission-queue";
 import EmptyState from "@/ui/feedback/EmptyState.svelte";
 import Notice from "@/ui/feedback/Notice.svelte";
 import Layout from "@/ui/layout/Layout.svelte";
 import Pagination from "@/ui/navigation/Pagination.svelte";
-import SegmentedControl from "@/ui/navigation/SegmentedControl.svelte";
 import PageHeader from "@/ui/patterns/PageHeader.svelte";
 import SplitLayout from "@/ui/patterns/SplitLayout.svelte";
 
@@ -26,7 +25,7 @@ if (submission) Astro.response.status = submission.status;
 const views = (
   [
     { label: m.reviewViewOpen(), view: undefined },
-    { label: m.reviewWaitingAuthor(), view: "author" },
+    { label: m.reviewViewAuthor(), view: "author" },
     { label: m.reviewViewDecided(), view: "decided" },
   ] as const
 ).map(({ label, view }) => ({
@@ -57,15 +56,14 @@ const title = current
       </Notice>
     )}
     <ReviewTabs counts={page.counts} current="submissions">
-      {submission && (
-        <QueueBar
-          {status}
-          position={page.position}
-          previousHref={page.previousHref}
-          nextHref={page.nextHref}
-          toggle={{ href: page.toggleHref, hidden: page.hidden }}
-        />
-      )}
+      <QueueBar
+        {views}
+        {status}
+        position={page.position}
+        previousHref={page.previousHref}
+        nextHref={page.nextHref}
+        toggle={submission ? { href: page.toggleHref, hidden: page.hidden } : undefined}
+      />
     </ReviewTabs>
     {current?.submission?.reason === "unapplied" && (
       <Notice tone="warning">{m.reviewUnapplied()}</Notice>
@@ -73,11 +71,10 @@ const title = current
     {submission === null ? (
       <>
         <PageHeader title={m.reviewTabSubmissions()} />
-        <SegmentedControl label={m.reviewView()} items={views} />
         <EmptyState title={page.view ? m.reviewHistoryEmpty() : m.reviewEmpty()} />
       </>
     ) : page.hidden ? (
-      <Submission page={submission} />
+      <Review page={submission} savedHref={page.savedHref} />
     ) : (
       <SplitLayout
         sidebarLabel={m.reviewTabSubmissions()}
@@ -86,7 +83,6 @@ const title = current
         sticky
       >
         <Layout slot="sidebar" pattern="stack" gap="sm">
-          <SegmentedControl label={m.reviewView()} items={views} />
           <SubmissionQueue
             items={page.items}
             label={m.reviewTabSubmissions()}
@@ -97,7 +93,7 @@ const title = current
             labels={{ nav: m.navPagination(), previous: m.commonPrevious(), next: m.commonNext() }}
           />
         </Layout>
-        <Submission page={submission} />
+        <Review page={submission} savedHref={page.savedHref} />
       </SplitLayout>
     )}
   </Layout>

@@ -2079,8 +2079,23 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
         reviewed_facts: {},
         can_approve: true,
         can_reject: true,
-        build: { ...detail, status: "pending" },
+        build: {
+          ...detail,
+          status: "pending",
+          viewer: {
+            edit_mode: "direct",
+            can_edit: true,
+            can_change_category: true,
+            can_review: true,
+            can_download_private_schematics: true,
+            followed_account_subscription_ids: {},
+            ballot: null,
+          },
+        },
         reasons: [
+          { code: "missing_evidence", uses: ["reject", "request_changes"], fields: false },
+          { code: "details", uses: ["reject", "request_changes"], fields: false },
+          { code: "rules", uses: ["reject", "take_down"], fields: false },
           { code: "other", uses: ["reject", "request_changes", "take_down"], fields: false },
         ],
         conversation: {

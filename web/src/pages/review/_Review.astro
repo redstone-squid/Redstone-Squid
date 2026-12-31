@@ -1,0 +1,60 @@
+---
+import type { loadSubmission } from "@/pages/submissions/_submission";
+import BuildLabel from "@/features/catalogue/builds/BuildLabel.svelte";
+import BuildPredecessor from "@/features/catalogue/builds/BuildPredecessor.svelte";
+import CreatorLinks from "@/features/catalogue/creators/CreatorLinks.svelte";
+import PendingRecords from "@/features/catalogue/records/PendingRecords.svelte";
+import DecisionBar from "@/features/submissions/DecisionBar.svelte";
+import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
+import SubmissionEditor from "@/features/submissions/SubmissionEditor.svelte";
+import Media from "@/pages/submissions/_Media.astro";
+import Submission from "@/pages/submissions/_Submission.astro";
+import Layout from "@/ui/layout/Layout.svelte";
+
+// A submission in the review queue, with what staff can do about it in a bar at the bottom. A
+// new build they can edit shows its facts to change in place.
+type Props = {
+  page: Exclude<Awaited<ReturnType<typeof loadSubmission>>, Response>;
+  savedHref: string;
+};
+const { page, savedHref } = Astro.props;
+const { detail, vote, editor, failure, recordsUrl } = page;
+const build = detail.build;
+---
+
+{editor && build ? (
+  <SubmissionEditor
+    client:load
+    baseUrl={Astro.locals.config.apiBaseUrl}
+    {detail}
+    {build}
+    {vote}
+    {failure}
+    draft={editor.draft}
+    unsaved={editor.unsaved}
+    manifest={editor.manifest}
+    options={editor.options}
+    categoryLabel={editor.categoryLabel}
+    edit={editor.edit}
+    files={editor.files}
+    {savedHref}
+    description={
+      (build.given_name == null
+        ? build.catalogue_name.formal.second_line
+        : build.catalogue_name.inline) ?? undefined
+    }
+  >
+    <BuildLabel slot="title" {build} formal subtitle={false} />
+    {build.creators.length > 0 && <CreatorLinks slot="byline" creators={build.creators} />}
+    <BuildPredecessor slot="predecessor" {build} />
+    <Media slot="media" {build} />
+    <PendingRecords slot="records" client:load url={recordsUrl} />
+    <SubmissionConversation slot="conversation" readOnly {detail} />
+  </SubmissionEditor>
+) : (
+  <Layout pattern="stack" gap="lg">
+    <Submission {page} />
+    <SubmissionConversation readOnly {detail} />
+    <DecisionBar {detail} {vote} {failure} />
+  </Layout>
+)}

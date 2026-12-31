@@ -1,9 +1,12 @@
+import type { APIContext } from "astro";
 import type { Client } from "@/generated/client";
 import { ApiError } from "@/api-client/api-error";
 import {
   buildsGet,
   buildsRequestedChangesGet,
   buildSchematicSharingList,
+  submissionDraftOpenEdit,
+  submissionDraftRebase,
   submissionDraftRecordPreview,
   submissionFormCurrent,
   submissionFormOptionsGet,
@@ -13,19 +16,21 @@ import {
   submissionsGet,
 } from "@/generated/sdk.gen";
 import type {
+  BuildDetail,
   DraftMediaLimitsResponse,
   StoredDraftResponse,
   TimelineEntry,
 } from "@/generated/types.gen";
 import { buildName } from "@/features/catalogue/builds/presentation";
 import { editionLabel, releaseRangeText } from "@/features/catalogue/releases";
-import type { OptionSets } from "@/features/submissions/draft-form";
+import { WEB_CAPABILITIES, type OptionSets } from "@/features/submissions/draft-form";
 import type { EditTarget, RequestedChanges } from "@/features/submissions/edit-target";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
 import { decisionReasonGuidanceLabel, decisionReasonLabel } from "@/locales/vocabulary.gen";
 import { buildRoute, submissionRoute } from "@/navigation/builds";
 import { load } from "@/server/api";
+import { writeHeaders } from "@/server/session";
 
 const SHARING_FIELDS = new Set(["schematic_visibility", "schematic_license", "rights_attestation"]);
 
@@ -82,15 +87,58 @@ async function loadSource(
 }
 
 /**
+ * Load the visitor's edit of a pending build, to change it on its review page: the one they have
+ * saved, brought up to date with the build, or else an unsaved one.
+ */
+export async function loadReviewEditor(
+  context: Pick<APIContext, "cookies" | "locals">,
+  headers: { Cookie: string },
+  build: BuildDetail,
+  href: string,
+) {
+  const client = context.locals.api;
+  const opened = await load(
+    submissionDraftOpenEdit({
+      client,
+      headers,
+      path: { build_id: build.id },
+      query: { client_capabilities: WEB_CAPABILITIES },
+    }),
+  );
+  const { saved, media_limits: limits } = opened;
+  let { draft } = opened;
+  const writes = writeHeaders(context);
+  if (saved && writes !== undefined && draft.source_revision !== build.revision)
+    draft = await load(
+      submissionDraftRebase({
+        client,
+        headers: writes,
+        path: { draft_id: draft.id },
+        body: { base_revision: draft.revision },
+      }),
+    );
+  const loaded = await loadDraftEditor(client, headers, draft, saved ? undefined : limits, {
+    build,
+    pending: true,
+    href,
+  });
+  // Always set: the draft edits a build.
+  if (loaded.edit === undefined) throw new Error("The draft edits no build.");
+  return { ...loaded, edit: loaded.edit, draft, unsaved: !saved };
+}
+
+/**
  * Load what the draft editor shows besides the draft: its pinned form and option sets, its
  * files, and the record preview, or for an edit draft the build it edits. The draft pages share
- * this. An unsaved draft has no files yet, only the `limits` on what it may upload.
+ * this. An unsaved draft has no files yet, only the `limits` on what it may upload. `source` is
+ * the build being edited, when the page has it already.
  */
 export async function loadDraftEditor(
   client: Client,
   headers: { Cookie: string },
   draft: StoredDraftResponse,
   limits?: DraftMediaLimitsResponse,
+  source?: { build: BuildDetail; pending: boolean; href: string },
 ) {
   const path = { draft_id: draft.id };
   const manifest = await load(
@@ -126,7 +174,7 @@ export async function loadDraftEditor(
           return [source, set.options] as const;
         }),
       ).then((entries): OptionSets => Object.fromEntries(entries)),
-      loadSource(client, headers, draft),
+      source ?? loadSource(client, headers, draft),
       limits
         ? { schematics: [], media: { limits, media: [] } }
         : Promise.all([

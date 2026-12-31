@@ -17,11 +17,11 @@ const NOTICES = {
   approve: m.reviewDoneApproved,
   reject: m.reviewDoneRejected,
   request_changes: m.reviewDoneSentBack,
-  correct: m.reviewDoneCorrected,
   converse: m.reviewDoneSent,
   vote: m.reviewDoneVoted,
-} satisfies Record<SubmissionOutcome, () => string>;
-const isOutcome = (value: string): value is SubmissionOutcome => Object.hasOwn(NOTICES, value);
+  saved: m.reviewDoneSaved,
+} satisfies Record<SubmissionOutcome | "saved", () => string>;
+const isOutcome = (value: string): value is keyof typeof NOTICES => Object.hasOwn(NOTICES, value);
 
 /**
  * Loading for `/review/submissions`: a page of the queue and one of its submissions, the first
@@ -74,8 +74,9 @@ export async function loadSubmissionQueue(
     chosen === undefined
       ? null
       : await loadSubmission(context, chosen, {
+          editing: true,
           landing: (outcome) => {
-            const stays = outcome === "correct" || outcome === "converse" || outcome === "vote";
+            const stays = outcome === "converse" || outcome === "vote";
             return navigation.update({
               item: stays ? chosen : (after?.id ?? null),
               done: outcome,
@@ -90,6 +91,7 @@ export async function loadSubmissionQueue(
     items: listing.items.map((row) => ({ ...row, href: href(row.id) })),
     pagination,
     submission: page,
+    savedHref: navigation.update({ item: chosen ?? null, done: "saved", list: null }),
     current: index === -1 ? undefined : listing.items[index],
     position: index === -1 ? null : { current: address.offset + index + 1, total: listing.total },
     previousHref: previous ? href(previous.id) : pagination.prevHref,

@@ -1,6 +1,6 @@
 import * as m from "@/locales/messages.gen";
 import * as workspace from "@/locales/messages-workspace.gen";
-import { signInAs } from "@tests/support/session";
+import { shareSessionWithIslands, signInAs } from "@tests/support/session";
 import { expect, openNavigation, openReviewQueue, test } from "@tests/support/test";
 
 test.use({ reducedMotion: "reduce" });
@@ -10,24 +10,31 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   page,
 }) => {
   await signInAs(context, "moderator");
+  await shareSessionWithIslands(page, "moderator");
   await page.goto("/");
   await openNavigation(page, "en");
   await page.getByRole("button", { name: "Lamp Keeper" }).click();
   await page.getByRole("link", { name: m.submissionReviewQueue("en") }).click();
-  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).fill("240");
+  // A fact opens where it is read, and nothing is sent until it is saved.
+  const description = page.getByRole("button", {
+    name: m.draftFactEdit({ fact: "Description" }, "en"),
+  });
+  await expect(page.locator("astro-island[ssr]").filter({ has: description })).toHaveCount(0);
+  await description.click();
+  await page.getByRole("textbox", { name: "Description" }).fill("Opens with a lever.");
   await expect(page).toPassAxe();
-  // Enter saves the measurements; only the button approves.
-  const save = page.waitForRequest((request) => request.method() === "POST");
-  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).press("Enter");
-  expect((await save).postData()).not.toContain("approve");
+  await page.getByRole("button", { name: m.draftFactDone({ fact: "Description" }, "en") }).click();
+  await expect(page.getByText(m.reviewUnsaved({ edits: "Description" }, "en"))).toBeVisible();
   await expect(
-    page.getByRole("status").filter({ hasText: m.reviewDoneCorrected("en") }),
-  ).toBeVisible();
-  await page.getByRole("textbox", { name: m.catalogueVolume("en"), exact: true }).fill("250");
-  const approve = page.waitForRequest((request) => request.method() === "POST");
-  await page.getByRole("button", { name: m.submissionDecideApprove("en"), exact: true }).click();
+    page.getByRole("button", { name: m.submissionDecideReject("en"), exact: true }),
+  ).toBeHidden();
+  const approve = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().includes("/review/submissions"),
+  );
+  await page.getByRole("button", { name: m.reviewSaveApprove("en") }).click();
   const approved = (await approve).postData();
-  expect(approved).toContain("250");
+  // The approval is for the build as just saved.
+  expect(approved).toMatch(/name="revision"\s+2\s/);
   expect(approved).toContain("00000000-0000-4000-8000-000000000031");
   await expect(
     page.getByRole("status").filter({ hasText: m.reviewDoneApproved("en") }),

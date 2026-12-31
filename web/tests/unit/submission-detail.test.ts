@@ -1,9 +1,8 @@
 import { render, screen, within } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import ReviewHistory from "@/features/catalogue/review/ReviewHistory.svelte";
 import SubmissionConversation from "@/features/submissions/SubmissionConversation.svelte";
-import SubmissionVote from "@/features/submissions/SubmissionVote.svelte";
+import DecisionBar from "@/features/submissions/DecisionBar.svelte";
 import { statusLabel } from "@/locales/review";
 import { submissionScenarios } from "@/workbench/submission-fixtures";
 import { changeRows, factRows } from "@/features/submissions/status";
@@ -79,34 +78,34 @@ it("says who did what in a review, with the fields a reason points at", () => {
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-it("reopens a refused decision with its reasons, and leaves the other one alone", async () => {
+it("keeps a refused decision's reasons and message, and leaves the other one alone", () => {
   const { detail, vote } = submissionScenarios().reviewer;
-  render(SubmissionVote, {
+  render(DecisionBar, {
     detail,
     vote,
     failure: {
-      message: "The build changed",
-      decision: "request_changes",
-      reasons: ["missing_evidence"],
-      fields: { missing_evidence: ["links"] },
-      text: "Add a video",
+      decision: {
+        message: "The build changed",
+        decision: "request_changes",
+        reasons: ["missing_evidence"],
+        text: "Add a video",
+      },
     },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("The build changed");
-  const form = (name: string) => {
-    const element = screen.getByRole("button", { name }).closest("form");
-    if (!element) throw new Error(`${name} is outside a form.`);
+  const form = (value: string) => {
+    const element = document.querySelector<HTMLElement>(`form:has([value=${value}])`);
+    if (!element) throw new Error(`No form to ${value}.`);
     return within(element);
   };
-  const changes = form("Send back for changes");
-  expect(changes.getByRole("textbox")).toHaveValue("Add a video");
-  expect(changes.getByRole("checkbox", { name: /^Missing evidence/ })).toBeChecked();
-  expect(changes.queryByRole("checkbox", { name: /Outside the build rules/ })).toBeNull();
-
-  await userEvent.click(screen.getByText("Reject", { selector: "summary *, summary" }));
-  const reject = form("Reject");
-  expect(reject.getByRole("textbox")).toHaveValue("");
-  expect(reject.getByRole("checkbox", { name: /^Missing evidence/ })).not.toBeChecked();
+  const hidden = { hidden: true };
+  const changes = form("request_changes");
+  expect(changes.getByRole("textbox", hidden)).toHaveValue("Add a video");
+  expect(changes.getByRole("checkbox", { name: "Missing evidence", ...hidden })).toBeChecked();
+  expect(changes.queryByRole("checkbox", { name: "Not allowed", ...hidden })).toBeNull();
+  const reject = form("reject");
+  expect(reject.getByRole("textbox", hidden)).toHaveValue("");
+  expect(reject.getByRole("checkbox", { name: "Missing evidence", ...hidden })).not.toBeChecked();
 });
 
 it("links each past decision to its submission or its own page, and lists what it covered", () => {

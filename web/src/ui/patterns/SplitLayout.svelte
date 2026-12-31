@@ -12,7 +12,7 @@
    * `side` once the layout is wide enough, measured on the layout itself, not the window.
    * `even` makes the two columns equal, for a sidebar as important as the content, such as a
    * live preview beside a form; `wide` gives it room for forms of its own. Either way the columns
-   * wait for more room.
+   * wait for more room, unless `even` is `"early"`, for content that reads well when narrow.
    *
    * When narrow, `collapse="stack"` puts the sidebar above the content, `"follow"` below it, `"swap"` shows only the
    * content or only the sidebar, as `shown` says, such as a form and its preview behind a
@@ -27,7 +27,7 @@
     /** Names the sidebar landmark and titles the sheet. */
     sidebarLabel: string;
     side?: "start" | "end";
-    even?: boolean;
+    even?: boolean | "early";
     wide?: boolean;
     /** Keeps the wide sidebar in view while the content scrolls; `"under-bar"` clears a StickyBar. */
     sticky?: boolean | "under-bar";
@@ -55,18 +55,20 @@
   const id = $props.id();
   // Tailwind needs whole class names, so each breakpoint's set is spelled out.
   const columns = $derived(
-    even
-      ? "@5xl:grid-cols-2 @5xl:gap-8"
-      : wide
-        ? side === "start"
-          ? "@5xl:grid-cols-[var(--container-sidebar-wide)_minmax(0,1fr)] @5xl:gap-8"
-          : "@5xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar-wide)] @5xl:gap-8"
-        : side === "start"
-          ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
-          : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",
+    even === "early"
+      ? "@3xl:grid-cols-2 @3xl:gap-6"
+      : even
+        ? "@5xl:grid-cols-2 @5xl:gap-8"
+        : wide
+          ? side === "start"
+            ? "@5xl:grid-cols-[var(--container-sidebar-wide)_minmax(0,1fr)] @5xl:gap-8"
+            : "@5xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar-wide)] @5xl:gap-8"
+          : side === "start"
+            ? "@3xl:grid-cols-[var(--container-sidebar)_minmax(0,1fr)] @3xl:gap-8"
+            : "@3xl:grid-cols-[minmax(0,1fr)_var(--container-sidebar)] @3xl:gap-8",
   );
   /** Two columns wait for the wider breakpoint. */
-  const late = $derived(even || wide);
+  const late = $derived(even === true || wide);
   const last = $derived(collapse === "swap" || collapse === "follow");
   const swapped = (part: "content" | "sidebar") =>
     collapse === "swap" && shown !== part && (late ? "@max-5xl:hidden" : "@max-3xl:hidden");
