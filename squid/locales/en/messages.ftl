@@ -6793,7 +6793,7 @@ vote-card-poll-voters =
        *[other] { $count } voters
     }
 
-vote-card-poll-weighted = { $votes } ({ $worth } weighted)
+vote-card-poll-weighted = { $worth } pts · { $votes }
 
 vote-card-poll-won = Winner: { $winner }
 

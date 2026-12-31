@@ -179,14 +179,16 @@ def poll_tally(
         share = score / total if total else 0
         # Any vote shows, however small its share.
         filled = max(round(share * BAR_WIDTH), 1 if score else 0)
-        # The percentage is monospaced with the bar, so it lines up from row to row.
-        bar = ui.inline_code(f"{'█' * filled:░<{BAR_WIDTH}} {share:>4.0%}")
-        votes = vote_count(raw.get(key, 0))
-        # The share follows the weighted score, so give that where it differs from the count.
-        if score != raw.get(key, 0):
+        bar = ui.inline_code(f"{'█' * filled:░<{BAR_WIDTH}}")
+        percentage = format(share, ".1%")
+        count = raw.get(key, 0)
+        if score == count:
+            tally = str(count)
+        else:
             worth = format(score, "g")
-            votes = tr(t"vote-card-poll-weighted = {votes} ({worth} weighted)")
-        detail = ui.md(t"{bar} {votes}")
+            votes = vote_count(count)
+            tally = tr(t"vote-card-poll-weighted = {worth} pts · {votes}")
+        detail = ui.md(t"{bar} **{percentage}** ({tally})")
         details[key] = []
         named = voters.get(key, ())[:CHOICE_VOTER_LIMIT]
         for count in range(len(named), 0, -1):
