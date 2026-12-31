@@ -6743,8 +6743,6 @@ vote-card-poll-ended = Closed { $ended }
 
 vote-card-poll-how-pick = Select one or more choices.
 
-vote-card-poll-how-react = React to vote.
-
 vote-card-poll-how-react-many = React to select one or more choices.
 
 vote-card-poll-instructions = { $how } { $seen }

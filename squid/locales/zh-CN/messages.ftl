@@ -3317,7 +3317,6 @@ vote-card-poll-paused = 等待工作人员审核。部分选票无法统计。
 vote-controls-website = 在网站上打开
 vote-mine-change-button = 选择其他选项即可更改投票。
 recount-votes-by-button = 按钮投票会自动记录，无需重新计票。
-vote-card-poll-how-react = 添加表情回应即可投票。
 vote-card-poll-how-react-many = 添加表情回应可选择一个或多个选项。
 vote-card-poll-how-pick = 选择一个或多个选项。
 vote-card-poll-seen-named = 投票是公开的。

@@ -92,15 +92,6 @@ def voting_instructions(
     visibility: VoteVisibility, *, multiple_choice: bool = False, winner_count: int = 1
 ) -> ui.semantic.Note:
     """Explain how to vote on an open poll, how many choices win if several do, and what others will see."""
-    match visibility, multiple_choice:
-        case VoteVisibility.VISIBLE_LIVE, False:
-            how = tr(t"vote-card-poll-how-react = React to vote.")
-        case VoteVisibility.VISIBLE_LIVE, True:
-            how = tr(t"vote-card-poll-how-react-many = React to select one or more choices.")
-        case _, False:
-            how = None
-        case _:
-            how = tr(t"vote-card-poll-how-pick = Select one or more choices.")
     seen = {
         VoteVisibility.VISIBLE_LIVE: tr(t"vote-card-poll-seen-named = Votes are public."),
         VoteVisibility.ANONYMOUS_LIVE: VOTES_ANONYMOUS,
@@ -108,8 +99,12 @@ def voting_instructions(
             t"vote-card-poll-seen-hidden = Votes are anonymous. Results appear when voting closes."
         ),
     }[visibility]
-    if how is None:
+    if not multiple_choice:
         return ui.note(seen)
+    if visibility is VoteVisibility.VISIBLE_LIVE:
+        how = tr(t"vote-card-poll-how-react-many = React to select one or more choices.")
+    else:
+        how = tr(t"vote-card-poll-how-pick = Select one or more choices.")
     if winner_count > 1:
         return ui.note(tr(t"vote-card-poll-instructions-winners = {how} Top {winner_count} choices win. {seen}"))
     return ui.note(tr(t"vote-card-poll-instructions = {how} {seen}"))
