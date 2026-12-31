@@ -6,9 +6,9 @@
   import type { GroupedReport, ReportGroupView, ReportKind } from "@/generated/types.gen";
   import * as m from "@/locales/messages.gen";
   import Button from "@/ui/actions/Button.svelte";
+  import InlineButton from "@/ui/actions/InlineButton.svelte";
   import Text from "@/ui/content/Text.svelte";
   import Card from "@/ui/data/Card.svelte";
-  import Disclosure from "@/ui/data/Disclosure.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
   import List from "@/ui/data/List.svelte";
   import TextareaField from "@/ui/forms/TextareaField.svelte";
@@ -58,7 +58,11 @@
 </script>
 
 {#snippet dismiss()}
-  <Button type="submit" name="action" value="report-dismissed">{m.reportsDismiss()}</Button>
+  <Text as="span" size="sm"
+    ><InlineButton type="submit" name="action" value="report-dismissed"
+      >{m.reportsDismiss()}</InlineButton
+    ></Text
+  >
 {/snippet}
 
 <Layout pattern="stack" gap="lg">
@@ -82,34 +86,36 @@
           <input type="hidden" name="kind" value={group.kind} />
           {#if group.kind === "invalid"}
             <Layout pattern="stack" gap="sm">
-              <Layout pattern="cluster" gap="xs">{@render dismiss()}</Layout>
-              <Disclosure summary={m.reportsTakeDownOpen()}>
-                <Layout pattern="stack" gap="sm">
-                  <TextareaField
-                    name="reason"
-                    label={m.reportsTakeDownReason()}
-                    hint={m.reportsTakeDownHint()}
-                    maxlength={2000}
-                  />
-                  <Layout pattern="cluster" gap="xs">
-                    <Button type="submit" name="action" value="report-take-down" variant="danger">
-                      {m.reportsTakeDown()}
-                    </Button>
-                  </Layout>
-                </Layout>
-              </Disclosure>
+              <TextareaField
+                name="reason"
+                label={m.reportsTakeDownReason()}
+                hint={m.reportsTakeDownHint()}
+                maxlength={2000}
+              />
+              <Layout pattern="cluster" gap="md">
+                <Button
+                  type="submit"
+                  name="action"
+                  value="report-take-down"
+                  variant="danger"
+                  size="sm">{m.reportsTakeDown()}</Button
+                >
+                {@render dismiss()}
+              </Layout>
             </Layout>
           {:else}
-            <Layout pattern="cluster" gap="xs">
-              {#if group.build}
-                <Button href={buildEditRoute({ id: group.build.id }).href()}>
-                  {m.submissionEditBuild()}
-                </Button>
-              {/if}
-              <Button type="submit" name="action" value="report-fixed" variant="primary">
+            <Layout pattern="cluster" gap="md">
+              <Button type="submit" name="action" value="report-fixed" variant="primary" size="sm">
                 {m.reportsFixed()}
               </Button>
               {@render dismiss()}
+              {#if group.build}
+                <Text as="span" size="sm"
+                  ><InlineButton href={buildEditRoute({ id: group.build.id }).href()}
+                    >{m.submissionEditBuild()}</InlineButton
+                  ></Text
+                >
+              {/if}
             </Layout>
           {/if}
         </form>

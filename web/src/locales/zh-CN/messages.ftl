@@ -1523,7 +1523,6 @@ reports-anonymous = 匿名用户
 reports-fixed = 标记为已修正
 reports-dismiss = 驳回
 reports-take-down = 下架
-reports-take-down-open = 下架此作品
 reports-take-down-reason = 给维护者的理由
 reports-take-down-hint = 作品会从目录中移除，并通知其维护者。在作品历史中撤销此操作后，它会回到审核中。
 reports-fixed-done = 已标记为已修正，并关闭了相关举报。

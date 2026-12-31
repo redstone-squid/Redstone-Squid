@@ -1565,7 +1565,6 @@ reports-anonymous = Someone anonymous
 reports-fixed = Mark fixed
 reports-dismiss = Dismiss
 reports-take-down = Take down
-reports-take-down-open = Take the build down
 reports-take-down-reason = Reason for its maintainers
 reports-take-down-hint = The build leaves the catalogue and its maintainers are told. Undoing it from the build's history returns it to review.
 reports-fixed-done = Marked fixed and closed its reports.

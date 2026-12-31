@@ -74,7 +74,6 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
 
   const group = page.getByRole("article").filter({ hasText: m.reportsInvalid("en") });
   await expect(group.getByText("Just a meme")).toBeVisible();
-  await group.getByText(m.reportsTakeDownOpen("en")).click();
   await group.getByRole("textbox", { name: m.reportsTakeDownReason("en") }).fill("Not a door");
   await expect(page).toPassAxe();
   await group.getByRole("button", { name: m.reportsTakeDown("en"), exact: true }).click();
