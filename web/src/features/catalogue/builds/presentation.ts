@@ -14,7 +14,7 @@ import type {
 } from "@/generated/types.gen";
 import { formatList } from "@/locales/format";
 import { withOpening } from "@/locales/openings";
-import { editionSummary } from "@/locales/releases";
+import { editionRows, editionSummary } from "@/locales/releases";
 import { buildStatusLabel } from "@/locales/vocabulary.gen";
 import { buildRoute } from "@/navigation/builds";
 
@@ -90,9 +90,9 @@ export const buildHref = (
 
 /** Where a build works, one line per edition, such as "Java 1.21.5+". */
 export function buildVersionLines(
-  build: Pick<PublicBuildSummary, "version_ranges" | "compatibility">,
+  build: Pick<PublicBuildSummary, "version_ranges" | "version_spec">,
 ): string[] {
-  return build.compatibility.editions.map((entry) => {
+  return editionRows(build.version_spec).map((entry) => {
     const known = build.version_ranges.filter((range) => range.first.edition === entry.edition);
     return known.length > 0
       ? m.buildEditionReleases({

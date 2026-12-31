@@ -170,8 +170,8 @@ describe("DraftEditor", () => {
     await vi.waitFor(() =>
       expect(sent.flatMap((change) => change.operations)).toContainEqual(
         expect.objectContaining({
-          field_id: "compatibility",
-          value: { editions: [{ edition: "Bedrock", claims: [] }] },
+          field_id: "version_spec",
+          value: { bedrock: {} },
         }),
       ),
     );
@@ -183,9 +183,9 @@ describe("DraftEditor", () => {
     await vi.waitFor(() =>
       expect(sent.flatMap((change) => change.operations)).toContainEqual(
         expect.objectContaining({
-          field_id: "compatibility",
+          field_id: "version_spec",
           value: {
-            editions: [{ edition: "Bedrock", claims: [{ kind: "exact", first: "1.21.50" }] }],
+            bedrock: { include: [{ from: "1.21.50", to: "1.21.50" }] },
           },
         }),
       ),
@@ -202,15 +202,12 @@ describe("DraftEditor", () => {
       expect(sent.flatMap((change) => change.operations)).toContainEqual(
         expect.objectContaining({
           value: {
-            editions: [
-              {
-                edition: "Java",
-                claims: [
-                  { kind: "exact", first: "1.20.6" },
-                  { kind: "exact", first: "1.21.4" },
-                ],
-              },
-            ],
+            java: {
+              include: [
+                { from: "1.20.6", to: "1.20.6" },
+                { from: "1.21.4", to: "1.21.4" },
+              ],
+            },
           },
         }),
       ),

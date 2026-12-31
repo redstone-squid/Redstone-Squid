@@ -32,7 +32,7 @@
    * `VersionReport`) shows below; without `report`, a sign-in link takes its place.
    */
   type Props = {
-    build: Pick<BuildDetail, "id" | "compatibility_evidence" | "version_ranges" | "compatibility">;
+    build: Pick<BuildDetail, "id" | "compatibility_evidence" | "version_ranges" | "version_spec">;
     results?: VersionResults;
     form?: VersionForm;
     report?: Snippet;

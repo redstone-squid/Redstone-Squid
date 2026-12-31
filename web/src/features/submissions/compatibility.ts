@@ -1,21 +1,29 @@
-import { z } from "zod";
+import type { EditionSpec, VersionRange } from "@/generated/types.gen";
+import { editionRows, type EditionRows } from "@/locales/releases";
 
-export const editions = ["Java", "Bedrock"] as const;
-export type Edition = (typeof editions)[number];
-const claimKinds = ["exact", "from", "between"] as const;
-const claim = z.object({
-  kind: z.enum(claimKinds),
-  first: z.string(),
-  last: z.string().nullable().optional(),
-  exclude: z.boolean().optional(),
-  onward: z.boolean().optional(),
-});
-const declaration = z.object({
-  editions: z.array(z.object({ edition: z.enum(editions), claims: z.array(claim) })),
-});
-export type ReleaseClaim = z.infer<typeof claim>;
-export type EditionClaims = z.infer<typeof declaration>["editions"][number];
+function isRange(value: unknown): value is VersionRange {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "from" in value &&
+    typeof value.from === "string" &&
+    (!("to" in value) || value.to == null || typeof value.to === "string")
+  );
+}
 
-export function readCompatibility(value: unknown): EditionClaims[] {
-  return declaration.safeParse(value).data?.editions ?? [];
+function isEdition(value: unknown): value is EditionSpec {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (!("include" in value) || (Array.isArray(value.include) && value.include.every(isRange))) &&
+    (!("exclude" in value) || (Array.isArray(value.exclude) && value.exclude.every(isRange)))
+  );
+}
+
+export function readCompatibility(value: unknown): EditionRows[] {
+  if (typeof value !== "object" || value === null) return [];
+  return editionRows({
+    java: "java" in value && isEdition(value.java) ? value.java : null,
+    bedrock: "bedrock" in value && isEdition(value.bedrock) ? value.bedrock : null,
+  });
 }

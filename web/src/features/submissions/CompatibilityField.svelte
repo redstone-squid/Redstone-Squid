@@ -1,10 +1,8 @@
 <script lang="ts">
   import type { ChoiceOptionResponse } from "@/generated/types.gen";
-  import { tick, untrack, type ComponentProps } from "svelte";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import { tick, type ComponentProps } from "svelte";
   import X from "@lucide/svelte/icons/x";
-  import { carriesOn, claimLabel, compatibilityEdition } from "@/locales/releases";
+  import { claimLabel, compatibilityEdition } from "@/locales/releases";
   import * as m from "@/locales/messages.gen";
   import IconButton from "@/ui/actions/IconButton.svelte";
   import InlineButton from "@/ui/actions/InlineButton.svelte";
@@ -13,13 +11,9 @@
   import Combobox from "@/ui/forms/Combobox.svelte";
   import FieldGroup from "@/ui/forms/FieldGroup.svelte";
   import Layout from "@/ui/layout/Layout.svelte";
-  import {
-    editions,
-    readCompatibility,
-    type Edition,
-    type EditionClaims,
-    type ReleaseClaim,
-  } from "./compatibility";
+  import { editions, type Edition, type EditionRows, type RangeRow } from "@/locales/releases";
+  import { readCompatibility } from "./compatibility";
+  import type { VersionSpec } from "@/generated/types.gen";
   import type { FieldValue } from "./draft-form";
 
   /** Keep version ranges and server evidence optional, even when both editions are selected. */
@@ -38,7 +32,7 @@
     value: FieldValue;
     options: ChoiceOptionResponse[];
     labels: ComponentProps<typeof Combobox>["labels"];
-    onedit: (value: { editions: EditionClaims[] }) => void;
+    onedit: (value: VersionSpec) => void;
   };
   let {
     label,
@@ -56,11 +50,22 @@
   const entries = $derived(readCompatibility(value));
   /** The choice for a range without an end; the picker treats "" as nothing chosen. */
   const ONWARD = "onward";
-  let removed = $state<EditionClaims[]>([]);
-  let expanded = $state(
-    untrack(() => (server?.value ?? "") !== "" || entries.some((entry) => entry.claims.length > 0)),
-  );
-  const open = $derived(expanded || error !== undefined || server?.error !== undefined);
+  let removed = $state<EditionRows[]>([]);
+  let excluding = $state<Edition[]>([]);
+  function save(entries: EditionRows[]) {
+    const spec: VersionSpec = {};
+    for (const { edition, claims } of entries) {
+      const include = claims.filter((item) => !item.exclude);
+      const exclude = claims
+        .filter((item) => item.exclude)
+        .map(({ from, to }) => (to == null ? { from } : { from, to }));
+      spec[edition === "Java" ? "java" : "bedrock"] = {
+        ...(include.length > 0 && { include }),
+        ...(exclude.length > 0 && { exclude }),
+      };
+    }
+    onedit(spec);
+  }
   const preset = $derived(server?.options.find((option) => option.value === server.value));
 
   /** An edition's releases, newest first. */
@@ -75,24 +80,22 @@
     if (enabled) {
       const entry = removed.find((item) => item.edition === edition) ?? { edition, claims: [] };
       removed = removed.filter((item) => item.edition !== edition);
-      onedit({ editions: [...entries, entry] });
+      save([...entries, entry]);
     } else {
       const entry = entries.find((item) => item.edition === edition);
       if (preset?.edition === edition) server?.onedit(null);
       if (entry) removed = [...removed, entry];
-      onedit({ editions: entries.filter((item) => item.edition !== edition) });
+      save(entries.filter((item) => item.edition !== edition));
     }
   }
 
-  const replace = (edition: Edition, claims: EditionClaims["claims"]) =>
-    onedit({
-      editions: entries.map((item) => (item.edition === edition ? { edition, claims } : item)),
-    });
+  const replace = (edition: Edition, claims: EditionRows["claims"]) =>
+    save(entries.map((item) => (item.edition === edition ? { edition, claims } : item)));
 
   const fromId = (edition: Edition, index: number) => `${id}-${edition}-${index}`;
 
   /** Remove a range, and focus the one now in its place, whose remove button may be gone. */
-  async function removeRange(edition: Edition, claims: ReleaseClaim[], index: number) {
+  async function removeRange(edition: Edition, claims: RangeRow[], index: number) {
     replace(
       edition,
       claims.filter((_, n) => n !== index),
@@ -101,35 +104,14 @@
     document.getElementById(fromId(edition, index))?.focus();
   }
 
-  const saved = (rows: ReleaseClaim[]) => rows.filter((claim) => claim.first !== "");
+  const saved = (rows: RangeRow[]) => rows.filter((claim) => claim.from !== "");
 
-  /** Where a range ends, or `ONWARD` when it covers later releases, as one reaching the newest does. */
-  function rangeEnd(claim: ReleaseClaim, known: ReturnType<typeof releases>) {
-    const end = claim.last ?? claim.first;
-    return carriesOn(claim) || isNewest(end, known) ? ONWARD : end;
-  }
-
-  const isNewest = (number: string, known: ReturnType<typeof releases>) => {
-    const chosen = known.find((item) => item.value === number);
-    return (
-      chosen !== undefined &&
-      !known.some((item) => item.kind === chosen.kind && item.rank < chosen.rank)
-    );
-  };
-
-  function setRow(
-    edition: Edition,
-    rows: ReleaseClaim[],
-    index: number,
-    first: string,
-    last: string,
-  ) {
-    const claim: ReleaseClaim =
-      last === ONWARD
-        ? { kind: "from", first }
-        : last === first
-          ? { kind: "exact", first }
-          : { kind: "between", first, last };
+  function setRow(edition: Edition, rows: RangeRow[], index: number, first: string, last: string) {
+    const claim: RangeRow = {
+      from: first,
+      ...(last !== ONWARD && { to: last }),
+      ...(rows[index]?.exclude && { exclude: true }),
+    };
     replace(edition, saved(rows.map((item, n) => (n === index ? claim : item))));
   }
 </script>
@@ -158,8 +140,8 @@
           <Text size="sm" tone="muted"
             >{selected.claims.length > 0
               ? selected.claims.map(claimLabel).join(", ")
-              : submitting
-                ? latest
+              : submitting && latest !== undefined
+                ? m.buildReleasesOnward({ first: latest })
                 : ""}</Text
           >
         {/if}
@@ -174,126 +156,119 @@
       })}</Text
     >
   {/each}
-  {#if open}
-    {#each entries as { edition, claims } (edition)}
-      {@const known = releases(edition)}
-      {@const presets = server?.options.filter((item) => item.edition === edition) ?? []}
-      {@const rows = [...claims, { kind: "exact" as const, first: "", exclude: false }]}
-      <Layout gap="xs">
-        {#if entries.length > 1}<Text weight="semibold">{compatibilityEdition(edition)}</Text>{/if}
-        {#each rows as claim, index (index)}
-          <Layout pattern="cluster" gap="xs" wrap={false}>
-            {#if claim.exclude}
-              <Text>{claimLabel(claim)}</Text>
-            {:else}
-              {@const from = known.find((item) => item.value === claim.first)}
-              <Combobox
-                {labels}
-                {disabled}
-                id={fromId(edition, index)}
-                name="from"
-                label={m.draftCompatibilityFrom()}
-                labelVisibility="hidden"
-                width="full"
-                class="min-w-0 flex-1"
-                placeholder={claims.length === 0 && submitting
-                  ? known.find((item) => item.kind === "release")?.value
-                  : m.draftCompatibilityFrom()}
-                options={[
-                  ...presets.map((item) => ({
-                    ...item,
-                    group: m.draftServers(),
-                    description: undefined,
-                  })),
-                  ...known,
-                ]}
-                value={claim.first}
-                onchange={(next) => {
-                  if (typeof next !== "string" || next === "") return;
-                  const match = presets.some((item) => item.value === next);
-                  if (match) {
-                    server?.onedit(next);
-                    if (next.startsWith("server-only:")) return;
-                    const release = next.split(" ").at(-1);
-                    if (release !== undefined && known.some((item) => item.value === release))
-                      setRow(edition, rows, index, release, release);
-                    return;
-                  }
-                  const start = known.find((item) => item.value === next);
-                  const last = rangeEnd(claim, known);
-                  const end = known.find((item) => item.value === last);
-                  const kept =
-                    claim.kind !== "exact" &&
-                    (last === ONWARD || (start && end && end.rank <= start.rank));
-                  setRow(edition, rows, index, next, kept ? last : next);
-                }}
-              />
-              {#if from}
-                <span aria-hidden="true">–</span>
-                <Combobox
-                  {labels}
-                  {disabled}
-                  name="to"
-                  label={m.draftCompatibilityTo()}
-                  labelVisibility="hidden"
-                  width="full"
-                  class="min-w-0 flex-1"
-                  options={[
-                    { value: ONWARD, label: m.draftCompatibilityOnward() },
-                    ...known.filter((item) => item.kind === from.kind && item.rank <= from.rank),
-                  ]}
-                  value={rangeEnd(claim, known)}
-                  onchange={(next) => {
-                    if (typeof next === "string" && next !== "")
-                      setRow(edition, rows, index, claim.first, next);
-                  }}
-                />
-              {/if}
-            {/if}
-            {#if claim.first}
-              <IconButton
-                icon={X}
-                variant="quiet"
-                size="sm"
-                label={m.draftCompatibilityRemoveRange()}
-                {disabled}
-                onclick={() => void removeRange(edition, claims, index)}
-              />
-            {/if}
-          </Layout>
-        {/each}
-      </Layout>
-    {/each}
-    {#if server?.value}
-      <Layout pattern="cluster">
-        <Text size="sm">{preset?.label ?? m.draftServers()}</Text>
-        <IconButton
-          size="sm"
-          icon={X}
-          variant="quiet"
-          {disabled}
-          label={m.draftRemoveOption({ label: preset?.label ?? m.draftServers() })}
-          onclick={() => {
-            server.onedit(null);
-            const [first] = entries;
-            if (first) document.getElementById(fromId(first.edition, 0))?.focus();
-          }}
-        />
-      </Layout>
-    {/if}
-    {#if server?.error}<Text tone="danger">{server.error}</Text>{/if}
+  {#each entries as { edition, claims } (edition)}
+    {@const known = releases(edition)}
+    {@const presets = server?.options.filter((item) => item.edition === edition) ?? []}
+    {@const latest = known.find((item) => item.kind === "release")?.value}
+    {@const ranges =
+      submitting && claims.length === 0 && latest !== undefined ? [{ from: latest }] : claims}
+    {@const rows: RangeRow[] = [...ranges, {from:""}, ...(excluding.includes(edition) ? [{from:"",exclude:true}] : [])]}
+    <Layout gap="xs">
+      {#if entries.length > 1}<Text weight="semibold">{compatibilityEdition(edition)}</Text>{/if}
+      {#each rows as claim, index (index)}
+        <Layout pattern="cluster" gap="xs" wrap={false}>
+          {#if claim.exclude}
+            <Text>{m.draftExcludeVersions()}</Text>
+          {/if}
+          {@const from = known.find((item) => item.value === claim.from)}
+          <Combobox
+            {labels}
+            {disabled}
+            id={fromId(edition, index)}
+            name="from"
+            label={m.draftCompatibilityFrom()}
+            labelVisibility="hidden"
+            width="full"
+            class="min-w-0 flex-1"
+            placeholder={m.draftCompatibilityFrom()}
+            options={[
+              ...(claim.exclude ? [] : presets).map((item) => ({
+                ...item,
+                group: m.draftServers(),
+                description: undefined,
+              })),
+              ...known,
+            ]}
+            value={claim.from}
+            onchange={(next) => {
+              if (typeof next !== "string" || next === "") return;
+              const match = presets.some((item) => item.value === next);
+              if (match) {
+                server?.onedit(next);
+                if (next.startsWith("server-only:")) return;
+                const release = next.split(" ").at(-1);
+                if (release !== undefined && known.some((item) => item.value === release))
+                  setRow(edition, rows, index, release, release);
+                return;
+              }
+              const start = known.find((item) => item.value === next);
+              const last = claim.to ?? ONWARD;
+              const end = known.find((item) => item.value === last);
+              const kept =
+                claim.from !== "" &&
+                claim.from !== claim.to &&
+                (last === ONWARD || (start && start.kind === end?.kind && end.rank <= start.rank));
+              setRow(edition, rows, index, next, kept ? last : next);
+            }}
+          />
+          {#if from}
+            <span aria-hidden="true">–</span>
+            <Combobox
+              {labels}
+              {disabled}
+              name="to"
+              label={m.draftCompatibilityTo()}
+              labelVisibility="hidden"
+              width="full"
+              class="min-w-0 flex-1"
+              options={[
+                { value: ONWARD, label: m.draftCompatibilityOnward() },
+                ...known.filter((item) => item.kind === from.kind && item.rank <= from.rank),
+              ]}
+              value={claim.to ?? ONWARD}
+              onchange={(next) => {
+                if (typeof next === "string" && next !== "")
+                  setRow(edition, rows, index, claim.from, next);
+              }}
+            />
+          {/if}
+          {#if claim.from !== "" && claims.length > 0}
+            <IconButton
+              icon={X}
+              variant="quiet"
+              size="sm"
+              label={m.draftCompatibilityRemoveRange()}
+              {disabled}
+              onclick={() => void removeRange(edition, claims, index)}
+            />
+          {/if}
+        </Layout>
+      {/each}
+      {#if !excluding.includes(edition)}
+        <div>
+          <InlineButton {disabled} onclick={() => (excluding = [...excluding, edition])}
+            >{m.draftExcludeVersions()}</InlineButton
+          >
+        </div>
+      {/if}
+    </Layout>
+  {/each}
+  {#if server?.value}
+    <Layout pattern="cluster">
+      <Text size="sm">{preset?.label ?? m.draftServers()}</Text>
+      <IconButton
+        size="sm"
+        icon={X}
+        variant="quiet"
+        {disabled}
+        label={m.draftRemoveOption({ label: preset?.label ?? m.draftServers() })}
+        onclick={() => {
+          server.onedit(null);
+          const [first] = entries;
+          if (first) document.getElementById(fromId(first.edition, 0))?.focus();
+        }}
+      />
+    </Layout>
   {/if}
-  <div>
-    <InlineButton
-      icon={open ? ChevronUp : ChevronDown}
-      aria-expanded={open}
-      disabled={error !== undefined || server?.error !== undefined}
-      onclick={() => (expanded = !expanded)}
-      >{open
-        ? m.draftCompatibilityHide()
-        : (server?.options.length ?? 0) > 0
-          ? m.draftCompatibilitySpecifyServers()
-          : m.draftCompatibilitySpecify()}</InlineButton
-    >
-  </div>
+  {#if server?.error}<Text tone="danger">{server.error}</Text>{/if}
 </FieldGroup>

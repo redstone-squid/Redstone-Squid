@@ -1,3 +1,5 @@
+import { editionSummary } from "@/locales/releases";
+import { readCompatibility } from "./compatibility";
 import { durationText } from "@/locales/durations";
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages.gen";
@@ -25,6 +27,7 @@ const FIELD_LABELS: Record<string, () => string> = {
   retraction_time: m.buildRetraction,
   extension_reset_time: () => recordFactLabel("extension_reset"),
   retraction_reset_time: () => recordFactLabel("retraction_reset"),
+  version_spec: m.draftVersions,
   versions: m.recordVersionScope,
   completion_date: () => recordFactLabel("completion_at"),
 };
@@ -42,6 +45,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function display(key: string, value: unknown): string | null {
   if (value == null) return null;
+  if (key === "version_spec") {
+    const entries = readCompatibility(value);
+    return entries.length > 0 ? entries.map(editionSummary).join("\n") : null;
+  }
   if (typeof value === "boolean") return value ? m.commonYes() : m.commonNo();
   if (typeof value === "number" && key.endsWith("_time")) return durationText(value);
   if (typeof value === "number" && key === "reported_volume")
@@ -67,6 +74,7 @@ function display(key: string, value: unknown): string | null {
   }
   if (Array.isArray(value)) {
     const items = value.flatMap((item): string[] => {
+      if (isRecord(item) && typeof item.url === "string") return [item.url];
       if (isRecord(item) && typeof item.name === "string") return [item.name];
       return typeof item === "object" || item == null ? [] : [String(item)];
     });
@@ -104,14 +112,22 @@ export function factRows(
   });
 }
 
-/**
- * An edit's changes as `Diff` rows, labelled and formatted like submitted facts. A value this
- * site cannot format reads as JSON rather than as missing.
- */
 export function changeRows(changes: SubmissionChange[]) {
-  const shown = (key: string, value: unknown) =>
-    display(key, value) ??
-    (value == null || (Array.isArray(value) && value.length === 0) ? null : JSON.stringify(value));
+  function shown(key: string, value: unknown): string | null {
+    const text = display(key, value);
+    if (text !== null) return text;
+    if (Array.isArray(value)) {
+      const items = value.map((item) => shown(key, item)).filter(Boolean);
+      return items.length > 0 ? items.join(", ") : null;
+    }
+    if (isRecord(value)) {
+      const rows = factRows(value);
+      return rows.length > 0
+        ? rows.map(({ term, value }) => `${term} · ${value}`).join("\n")
+        : null;
+    }
+    return null;
+  }
   return changes.map(({ field, before, after }) => {
     const was = shown(field, before);
     const now = shown(field, after);

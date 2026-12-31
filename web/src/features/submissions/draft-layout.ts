@@ -30,7 +30,7 @@ const TIMINGS = new Set([
 /** Place fields by ID. A new field keeps its manifest section until the editor places it. */
 export function formCards(form: DraftForm, categoryLabel: string, shown: DraftField[]) {
   const cards = [
-    { id: "versions", title: m.draftVersions(), ids: ["compatibility", "tested_server"] },
+    { id: "versions", title: m.draftVersions(), ids: ["version_spec", "tested_server"] },
     {
       id: "spec",
       title: categoryLabel,

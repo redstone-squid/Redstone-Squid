@@ -14,7 +14,7 @@ export function compatibilityConflicts(
   fields: Field[],
   testedReleases: TestedRelease[] = [],
 ) {
-  const compatibility = form.field("compatibility");
+  const compatibility = form.field("version_spec");
   const selectedEditions = compatibility
     ? readCompatibility(form.value(compatibility, values)).map((entry) => entry.edition)
     : [];
@@ -88,7 +88,7 @@ export function validateDraft({
   compatibilityIssues,
 }: ValidationInput) {
   const { values } = snapshot;
-  const compatibility = form.field("compatibility");
+  const compatibility = form.field("version_spec");
   const issues = uniqBy(
     [...snapshot.issues, ...attemptIssues],
     (issue) => `${issue.field_id}:${issue.reason}`,
@@ -117,7 +117,7 @@ export function validateDraft({
       missing: false,
     })),
     ...compatibilityIssues.map((message) => ({
-      fieldId: form.anchor("compatibility"),
+      fieldId: form.anchor("version_spec"),
       field: compatibility,
       message,
       missing: false,

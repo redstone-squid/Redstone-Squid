@@ -80,8 +80,7 @@ function build(
     creators: [],
     tags: [],
     preview: null,
-    version_spec: null,
-    compatibility: { editions: [{ edition: "Java", claims: [] }] },
+    version_spec: { java: {} },
     versions: [],
     version_ranges: [],
     opening_time: 8,
@@ -867,7 +866,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
       ...copper,
       ...base,
       closing_time: 10,
-      version_spec: "Java 1.16 - 1.20.4, 1.21+",
+      version_spec: { java: { include: [{ from: "1.16", to: "1.20.4" }, { from: "1.21" }] } },
       version_ranges: [
         {
           first: { edition: "Java", major: 1, minor: 16, patch: 0 },
@@ -950,7 +949,7 @@ export function buildDetailScenarios(): Record<"door" | "extender", BuildDetail>
 
 type VersionsScenario = Pick<
   BuildDetail,
-  "id" | "compatibility_evidence" | "version_ranges" | "compatibility"
+  "id" | "compatibility_evidence" | "version_ranges" | "version_spec"
 >;
 
 /** Build 8785's Versions section with no failures reported, with one, and with a result awaiting a moderator. */
@@ -971,7 +970,7 @@ export function buildVersionScenarios(): Record<
   });
   const base = {
     id: 8785,
-    compatibility: { editions: [{ edition: "Java" as const, claims: [] }] },
+    version_spec: { java: {} },
   };
   const submitted: CompatibilityRun = {
     releases: range(java(20, 4)),

@@ -40,17 +40,23 @@ it("labels submitted facts, keeping zero and false and reading sizes and credits
   ]);
 });
 
-it("reads an edit's changes as diff rows, keeping values it cannot format", () => {
+it("reads an edit's changes as diff rows, formatting links and version ranges", () => {
   expect(
     changeRows([
       { field: "dimensions", before: [9, null, 4], after: [9, 6, 4] },
       { field: "display_name", before: null, after: "Bolt" },
+      {
+        field: "version_spec",
+        before: { java: { include: [{ from: "26.3.0" }] } },
+        after: { java: { include: [{ from: "1.11.0", to: "1.11.0" }] } },
+      },
       { field: "links", before: [{ url: "https://a" }], after: [] },
     ]),
   ).toEqual([
     { label: "Build dimensions", before: "9 × ? × 4", after: "9 × 6 × 4", kind: "changed" },
     { label: "Title", before: null, after: "Bolt", kind: "added" },
-    { label: "Links", before: '[{"url":"https://a"}]', after: null, kind: "removed" },
+    { label: "Minecraft versions", before: "Java 26.3.0+", after: "Java 1.11.0", kind: "changed" },
+    { label: "Links", before: "https://a", after: null, kind: "removed" },
   ]);
 });
 

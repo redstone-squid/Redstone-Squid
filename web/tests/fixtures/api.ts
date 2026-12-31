@@ -94,8 +94,7 @@ const builds = [
       thumbnail_url: "https://media.fixture.invalid/square.webp",
       medium_url: "https://media.fixture.invalid/medium.webp",
     },
-    version_spec: "Java 1.21+",
-    compatibility: { editions: [{ edition: "Java", claims: [] }] },
+    version_spec: { java: {} },
     versions: ["Java 1.21.0", "Java 1.21.1"],
     version_ranges: [
       {
@@ -121,8 +120,7 @@ const builds = [
     creators: [{ name: "Space Builder", account_id: null }],
     tags: [],
     preview: { kind: "image", url: "https://media.fixture.invalid/broken.png" },
-    version_spec: null,
-    compatibility: { editions: [{ edition: "Bedrock", claims: [] }] },
+    version_spec: { bedrock: {} },
     versions: ["Bedrock 1.21.50"],
     version_ranges: [
       {
@@ -146,8 +144,7 @@ const builds = [
     creators: [{ name: "CircuitSage", account_id: null }],
     tags: [],
     preview: null,
-    version_spec: null,
-    compatibility: { editions: [{ edition: "Java", claims: [] }] },
+    version_spec: { java: {} },
     versions: ["Java 1.20.0"],
     version_ranges: [
       {

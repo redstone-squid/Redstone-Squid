@@ -486,7 +486,6 @@ it("shows extender timings and length without offering an unavailable edit", () 
   render(BuildDetailPage, {
     build: {
       ...extender,
-      version_spec: null,
       version_ranges: [{ first: java(21, 0), last: java(21, 4) }],
       details: { ...extender.details, extender_type: "Double piston", retraction_time: 8 },
       viewer: { ...door.viewer, edit_mode: "unavailable" },
@@ -507,17 +506,9 @@ it("distinguishes an open declaration from a tested release in a second edition"
   render(BuildDetailPage, {
     build: {
       ...door,
-      compatibility: {
-        editions: [
-          {
-            edition: "Java",
-            claims: [
-              { kind: "between", first: "1.16.0", last: "1.20.4" },
-              { kind: "from", first: "1.21.2" },
-            ],
-          },
-          { edition: "Bedrock", claims: [] },
-        ],
+      version_spec: {
+        java: { include: [{ from: "1.16.0", to: "1.20.4" }, { from: "1.21.2" }] },
+        bedrock: {},
       },
       version_ranges: [
         { first: java(16, 0), last: java(20, 4) },

@@ -203,7 +203,7 @@ export class DraftForm {
           ),
         ),
     );
-    const compatibility = this.#fields.get("compatibility");
+    const compatibility = this.#fields.get("version_spec");
     if (compatibility && this.#fields.has("tested_server"))
       owners.set("tested_server", compatibility);
     const tags = this.#fields.get("community_tags");

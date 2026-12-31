@@ -1,7 +1,7 @@
 import { SvelteMap } from "svelte/reactivity";
 import type { DraftField, DraftForm, FieldValue } from "./draft-form";
 import type { DraftSnapshot, DraftSync } from "./draft-sync";
-import type { Edition } from "./compatibility";
+import type { Edition } from "@/locales/releases";
 
 type Options = {
   form: DraftForm;

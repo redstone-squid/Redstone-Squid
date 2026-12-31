@@ -309,7 +309,7 @@ export type BuildChanges = {
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
-    compatibility?: BuildCompatibility | null;
+    version_spec?: VersionSpec | null;
     timing_convention?: TimingConvention | null;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
@@ -331,13 +331,6 @@ export type BuildChanges = {
 };
 
 /**
- * BuildCompatibility
- */
-export type BuildCompatibility = {
-    editions: Array<EditionClaims>;
-};
-
-/**
  * BuildDetail
  */
 export type BuildDetail = {
@@ -351,8 +344,7 @@ export type BuildDetail = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
-    compatibility: BuildCompatibility;
-    version_spec: string | null;
+    version_spec: VersionSpec;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
     opening_time: number | null;
@@ -424,8 +416,7 @@ export type BuildEditReview = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
-    compatibility: BuildCompatibility;
-    version_spec: string | null;
+    version_spec: VersionSpec;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
     opening_time: number | null;
@@ -595,8 +586,8 @@ export type BuildSpec = {
     dimensions_approximate?: boolean;
     reported_volume?: number | null;
     reported_volume_approximate?: boolean;
-    compatibility?: BuildCompatibility | null;
-    version_spec?: string | null;
+    version_spec?: VersionSpec | null;
+    unresolved_versions?: string | null;
     timing_convention?: TimingConvention | null;
     patterns?: Array<string>;
     wiring_placement_restrictions?: Array<string>;
@@ -2152,11 +2143,17 @@ export type EditFileSelection = {
 };
 
 /**
- * EditionClaims
+ * EditionSpec
  */
-export type EditionClaims = {
-    edition: 'Java' | 'Bedrock';
-    claims?: Array<ReleaseClaim>;
+export type EditionSpec = {
+    /**
+     * Include
+     */
+    include?: Array<VersionRange>;
+    /**
+     * Exclude
+     */
+    exclude?: Array<VersionRange>;
 };
 
 /**
@@ -3277,6 +3274,7 @@ export type MinecraftVersion = {
     patch: number;
     label?: string | null;
     position?: number | null;
+    breaks_compatibility?: boolean;
 };
 
 /**
@@ -4424,8 +4422,7 @@ export type PublicBuildSummary = {
     creators: Array<PublicBuildCreator>;
     tags: Array<PublicBuildTag>;
     preview: PublicBuildPreview | null;
-    compatibility: BuildCompatibility;
-    version_spec: string | null;
+    version_spec: VersionSpec;
     versions: Array<string>;
     version_ranges: Array<ReleaseRange>;
     opening_time: number | null;
@@ -5166,17 +5163,6 @@ export type RelatedTag = {
     id: number;
     slug: string;
     name: string;
-};
-
-/**
- * ReleaseClaim
- */
-export type ReleaseClaim = {
-    kind: 'exact' | 'from' | 'between';
-    first: string;
-    last?: string | null;
-    exclude?: boolean;
-    onward?: boolean;
 };
 
 /**
@@ -7098,6 +7084,20 @@ export type VersionDetail = {
 export type VersionListSort = 'id' | 'release';
 
 /**
+ * VersionRange
+ */
+export type VersionRange = {
+    /**
+     * From
+     */
+    from: string;
+    /**
+     * To
+     */
+    to?: string | null;
+};
+
+/**
  * VersionResultDecision
  */
 export type VersionResultDecision = {
@@ -7111,6 +7111,14 @@ export type VersionResultDecision = {
 export type VersionResults = {
     pending: Array<PendingVersionResultsView>;
     can_decide: boolean;
+};
+
+/**
+ * VersionSpec
+ */
+export type VersionSpec = {
+    java?: EditionSpec | null;
+    bedrock?: EditionSpec | null;
 };
 
 /**

@@ -493,9 +493,9 @@ export function doorManifest(locale: Locale): FormManifestResponse {
         id: "versions",
         title: m.workbenchMinecraftVersion(locale),
         fields: [
-          field("compatibility", m.workbenchMinecraftVersion(locale), "compatibility", {
+          field("version_spec", m.workbenchMinecraftVersion(locale), "compatibility", {
             required: true,
-            default: { editions: [{ edition: "Java", claims: [] }] },
+            default: { java: {} },
             option_source: "approved_source_versions",
           }),
           field("tested_server", m.draftServers(locale), "choice", {
@@ -811,9 +811,7 @@ export function draftEditorScenarios() {
   const options = doorOptions(getLocale());
   const files = draftAttachmentScenarios().uploaded;
   const published = {
-    compatibility: {
-      editions: [{ edition: "Java", claims: [{ kind: "exact", first: "1.20.6" }] }],
-    },
+    version_spec: { java: { include: [{ from: "1.20.6", to: "1.20.6" }] } },
     display_name: null,
     description: m.storyDraftExampleDescription(),
     opening_width: 2,

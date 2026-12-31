@@ -70312,10 +70312,10 @@
             "type": "boolean",
             "default": false
           },
-          "compatibility": {
+          "version_spec": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCompatibility"
+                "$ref": "#/components/schemas/VersionSpec"
               },
               {
                 "type": "null"
@@ -70487,21 +70487,6 @@
         "required": [],
         "title": "BuildChanges"
       },
-      "BuildCompatibility": {
-        "properties": {
-          "editions": {
-            "items": {
-              "$ref": "#/components/schemas/EditionClaims"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "editions"
-        ],
-        "title": "BuildCompatibility"
-      },
       "BuildDetail": {
         "properties": {
           "id": {
@@ -70554,18 +70539,8 @@
               }
             ]
           },
-          "compatibility": {
-            "$ref": "#/components/schemas/BuildCompatibility"
-          },
           "version_spec": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/VersionSpec"
           },
           "versions": {
             "items": {
@@ -70945,7 +70920,6 @@
           "catalogue_name",
           "category",
           "closing_time",
-          "compatibility",
           "created_at",
           "creators",
           "description",
@@ -71032,18 +71006,8 @@
               }
             ]
           },
-          "compatibility": {
-            "$ref": "#/components/schemas/BuildCompatibility"
-          },
           "version_spec": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/VersionSpec"
           },
           "versions": {
             "items": {
@@ -71429,7 +71393,6 @@
           "catalogue_name",
           "category",
           "closing_time",
-          "compatibility",
           "created_at",
           "creators",
           "description",
@@ -71911,17 +71874,17 @@
             "type": "boolean",
             "default": false
           },
-          "compatibility": {
+          "version_spec": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/BuildCompatibility"
+                "$ref": "#/components/schemas/VersionSpec"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "version_spec": {
+          "unresolved_versions": {
             "oneOf": [
               {
                 "type": "string"
@@ -77492,28 +77455,28 @@
         "required": [],
         "title": "EditFileSelection"
       },
-      "EditionClaims": {
+      "EditionSpec": {
+        "additionalProperties": false,
         "properties": {
-          "edition": {
-            "type": "string",
-            "enum": [
-              "Java",
-              "Bedrock"
-            ]
-          },
-          "claims": {
+          "include": {
+            "default": [],
             "items": {
-              "$ref": "#/components/schemas/ReleaseClaim"
+              "$ref": "#/components/schemas/VersionRange"
             },
-            "type": "array",
-            "default": []
+            "title": "Include",
+            "type": "array"
+          },
+          "exclude": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionRange"
+            },
+            "title": "Exclude",
+            "type": "array"
           }
         },
-        "type": "object",
-        "required": [
-          "edition"
-        ],
-        "title": "EditionClaims"
+        "title": "EditionSpec",
+        "type": "object"
       },
       "EffectDetail": {
         "properties": {
@@ -81863,6 +81826,10 @@
                 "type": "null"
               }
             ]
+          },
+          "breaks_compatibility": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
@@ -86133,18 +86100,8 @@
               }
             ]
           },
-          "compatibility": {
-            "$ref": "#/components/schemas/BuildCompatibility"
-          },
           "version_spec": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/VersionSpec"
           },
           "versions": {
             "items": {
@@ -86288,7 +86245,6 @@
           "catalogue_name",
           "category",
           "closing_time",
-          "compatibility",
           "created_at",
           "creators",
           "dimensions",
@@ -88791,45 +88747,6 @@
           "slug"
         ],
         "title": "RelatedTag"
-      },
-      "ReleaseClaim": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "exact",
-              "from",
-              "between"
-            ]
-          },
-          "first": {
-            "type": "string"
-          },
-          "last": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "exclude": {
-            "type": "boolean",
-            "default": false
-          },
-          "onward": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "first",
-          "kind"
-        ],
-        "title": "ReleaseClaim"
       },
       "ReleaseOption": {
         "properties": {
@@ -95602,6 +95519,34 @@
         "title": "VersionListSort",
         "default": "release"
       },
+      "VersionRange": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "minLength": 1,
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "To"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "title": "VersionRange",
+        "type": "object"
+      },
       "VersionResultDecision": {
         "properties": {
           "version": {
@@ -95645,6 +95590,35 @@
           "pending"
         ],
         "title": "VersionResults"
+      },
+      "VersionSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "java": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "bedrock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "VersionSpec",
+        "type": "object"
       },
       "VideoCamera": {
         "properties": {
