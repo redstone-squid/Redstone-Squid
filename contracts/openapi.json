@@ -79891,6 +79891,57 @@
         ],
         "title": "FrontierGainKind"
       },
+      "FrontierImpact": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array"
+          },
+          "rivals": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierRival"
+            },
+            "type": "array"
+          },
+          "timings": {
+            "items": {
+              "$ref": "#/components/schemas/RecordFact"
+            },
+            "type": "array"
+          },
+          "is_new": {
+            "type": "boolean",
+            "default": false
+          },
+          "ends": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "smallest",
+                "fastest"
+              ]
+            },
+            "type": "array",
+            "default": []
+          },
+          "previous": {
+            "items": {
+              "$ref": "#/components/schemas/FrontierPoint"
+            },
+            "type": "array",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "rivals",
+          "timings"
+        ],
+        "title": "FrontierImpact"
+      },
       "FrontierPoint": {
         "properties": {
           "volume": {
@@ -79937,6 +79988,39 @@
           "volume"
         ],
         "title": "FrontierPoint"
+      },
+      "FrontierRival": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "displaced",
+              "matched",
+              "smaller",
+              "faster",
+              "beaten_by"
+            ]
+          },
+          "point": {
+            "$ref": "#/components/schemas/FrontierPoint"
+          },
+          "unmeasured": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordFact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "point",
+          "role"
+        ],
+        "title": "FrontierRival"
       },
       "GeneralDetails": {
         "properties": {
@@ -85103,26 +85187,15 @@
             },
             "type": "array"
           },
-          "frontier_gained": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPoint"
-            },
-            "type": "array",
-            "default": []
-          },
-          "frontier_matched": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPoint"
-            },
-            "type": "array",
-            "default": []
-          },
-          "frontier_displaced": {
-            "items": {
-              "$ref": "#/components/schemas/FrontierPoint"
-            },
-            "type": "array",
-            "default": []
+          "frontier": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FrontierImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "previous_outcome": {
             "oneOf": [

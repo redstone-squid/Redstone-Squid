@@ -280,6 +280,29 @@ export function previewScenarios(): Record<"outcomes" | "missingFacts" | "edit",
           release: { version_id: 7, major: 1, minor: 21, patch: 7 },
         }),
         previewed(m.storySlimExtender(), "ties_later"),
+        previewed(m.storyCopperBolt55(), "holds", {
+          criterion: "frontier",
+          frontier: {
+            points: [{ volume: 54, timings: [42], holder_ids: [1], tied_ids: [] }],
+            is_new: true,
+            timings: ["opening"],
+            rivals: [
+              {
+                role: "displaced",
+                point: { volume: 55, timings: [60], holder_ids: [2], tied_ids: [] },
+              },
+              {
+                role: "smaller",
+                point: { volume: 42, timings: [null], holder_ids: [3], tied_ids: [] },
+                unmeasured: "opening",
+              },
+              {
+                role: "faster",
+                point: { volume: 56, timings: [33], holder_ids: [4], tied_ids: [] },
+              },
+            ],
+          },
+        }),
       ],
     },
     edit: {

@@ -14,6 +14,7 @@
   import { buildHref } from "@/features/catalogue/builds/presentation";
   import { editionLabel } from "@/features/catalogue/releases";
   import { metricLabel, metricValue } from "@/features/catalogue/measurements";
+  import FrontierImpact from "./FrontierImpact.svelte";
   import { recordHref } from "./presentation";
   import { linkPreview } from "@/features/catalogue/links";
 
@@ -91,38 +92,46 @@
         {#if row.outcome === "ties_later"}
           <Text size="sm" tone="muted">{m.submissionRecordsTiesDescription()}</Text>
         {/if}
-        <!-- Each holder gets a line, and its comparison the line below: almost every record has one. -->
-        {#each row.current_holders as holder (holder.build_id)}
-          <Text size="sm">
-            {m.submissionRecordsCurrentHolder()}
-            <Link href={buildHref(holder.build_id)} hoverCard={linkPreview.build(holder.build_id)}>
-              {#if holder.catalogue_name}<BuildLabel
-                  build={{ ...holder, catalogue_name: holder.catalogue_name }}
-                  subtitle={false}
-                  hint
-                />{:else}{m.submissionBuildNumber({ id: holder.build_id })}{/if}
-            </Link>
-          </Text>
-          {#if holder.deltas.length > 0}
-            <Layout pattern="cluster" gap="sm" align="baseline">
-              {#each holder.deltas as delta (delta.metric)}
-                {@const result = comparison(delta)}
-                <Text as="span" size="sm">
-                  <span class="text-fg-muted">{metricLabel(delta.metric)}</span>
-                  <Text as="span" weight="semibold" numeric>
-                    {m.submissionRecordsDelta({
-                      holder: metricValue(delta.holder, delta.unit, deltaUnit(delta)),
-                      candidate: metricValue(delta.candidate, delta.unit, deltaUnit(delta)),
-                    })}
+        {#if row.frontier}<FrontierImpact
+            frontier={row.frontier}
+            holders={row.current_holders}
+          />{:else}
+          <!-- Each holder gets a line, and its comparison the line below: almost every record has one. -->
+          {#each row.current_holders as holder (holder.build_id)}
+            <Text size="sm">
+              {m.submissionRecordsCurrentHolder()}
+              <Link
+                href={buildHref(holder.build_id)}
+                hoverCard={linkPreview.build(holder.build_id)}
+              >
+                {#if holder.catalogue_name}<BuildLabel
+                    build={{ ...holder, catalogue_name: holder.catalogue_name }}
+                    subtitle={false}
+                    hint
+                  />{:else}{m.submissionBuildNumber({ id: holder.build_id })}{/if}
+              </Link>
+            </Text>
+            {#if holder.deltas.length > 0}
+              <Layout pattern="cluster" gap="sm" align="baseline">
+                {#each holder.deltas as delta (delta.metric)}
+                  {@const result = comparison(delta)}
+                  <Text as="span" size="sm">
+                    <span class="text-fg-muted">{metricLabel(delta.metric)}</span>
+                    <Text as="span" weight="semibold" numeric>
+                      {m.submissionRecordsDelta({
+                        holder: metricValue(delta.holder, delta.unit, deltaUnit(delta)),
+                        candidate: metricValue(delta.candidate, delta.unit, deltaUnit(delta)),
+                      })}
+                    </Text>
+                    <Text as="span" tone={result.tone === "neutral" ? "muted" : result.tone}
+                      >({result.text})</Text
+                    >
                   </Text>
-                  <Text as="span" tone={result.tone === "neutral" ? "muted" : result.tone}
-                    >({result.text})</Text
-                  >
-                </Text>
-              {/each}
-            </Layout>
-          {/if}
-        {/each}
+                {/each}
+              </Layout>
+            {/if}
+          {/each}
+        {/if}
       </ListItem>
     {/each}
   </List>

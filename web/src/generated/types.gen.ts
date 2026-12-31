@@ -2724,6 +2724,18 @@ export type FrontierGain = {
 export type FrontierGainKind = 'improved' | 'restored' | 'attributed';
 
 /**
+ * FrontierImpact
+ */
+export type FrontierImpact = {
+    points: Array<FrontierPoint>;
+    rivals: Array<FrontierRival>;
+    timings: Array<RecordFact>;
+    is_new?: boolean;
+    ends?: Array<'smallest' | 'fastest'>;
+    previous?: Array<FrontierPoint>;
+};
+
+/**
  * FrontierPoint
  */
 export type FrontierPoint = {
@@ -2731,6 +2743,15 @@ export type FrontierPoint = {
     timings: Array<number | null>;
     holder_ids: Array<number>;
     tied_ids: Array<number>;
+};
+
+/**
+ * FrontierRival
+ */
+export type FrontierRival = {
+    role: 'displaced' | 'matched' | 'smaller' | 'faster' | 'beaten_by';
+    point: FrontierPoint;
+    unmeasured?: RecordFact | null;
 };
 
 /**
@@ -4188,9 +4209,7 @@ export type PreviewRecord = {
     outcome: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided';
     missing: Array<RecordFact>;
     current_holders: Array<PreviewHolder>;
-    frontier_gained?: Array<FrontierPoint>;
-    frontier_matched?: Array<FrontierPoint>;
-    frontier_displaced?: Array<FrontierPoint>;
+    frontier?: FrontierImpact | null;
     previous_outcome?: 'holds' | 'shares' | 'ties_later' | 'loses' | 'undecided' | null;
 };
 

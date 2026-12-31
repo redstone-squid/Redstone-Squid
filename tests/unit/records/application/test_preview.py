@@ -1,9 +1,11 @@
 """A record preview keeps only the results a submitter or reviewer would act on."""
 
 from squid.core.catalogue.domain.titles import CatalogueName, FormalHeading
+from squid.core.records.application.frontier_impact import FrontierImpact
 from squid.core.records.application.preview import PreviewOutcome, PreviewRecord, PreviewRow, RecordImpact
 from squid.core.records.domain import RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
+from squid.core.records.domain.frontier import Frontier, FrontierPoint
 
 FASTEST, SMALLEST = RecordCriterion.FASTEST, RecordCriterion.SMALLEST
 
@@ -59,3 +61,29 @@ def test_an_edit_lists_only_changed_titles() -> None:
     assert summary(impact.records) == [(FASTEST, (), "holds", "loses")]
     assert summary(impact.left) == [(SMALLEST, (1,), None, "holds")]
     assert impact.missing == ()
+
+
+def test_a_frontier_compares_only_the_points_around_the_build() -> None:
+    unknown = FrontierPoint(42, (None, None), (1,), ())
+    beaten = FrontierPoint(55, (60, 60), (2,), ())
+    faster = FrontierPoint(56, (42, 30), (3,), ())
+    fastest = FrontierPoint(243, (3, 0), (4,), ())
+    mine = FrontierPoint(54, (42, 42), (9,), ())
+    before = Frontier((unknown, beaten, faster, fastest))
+    after = Frontier((unknown, mine, faster, fastest))
+    timings = (RecordFact.OPENING, RecordFact.CLOSING)
+
+    impact = FrontierImpact.compare(9, before, after, timings, mine)
+    assert impact.is_new
+    assert [(rival.role, rival.point, rival.unmeasured) for rival in impact.rivals] == [
+        ("displaced", beaten, None),
+        ("smaller", unknown, RecordFact.OPENING),
+        ("faster", faster, None),
+    ]
+    # Closing time stays, because it alone separates the build from the next point.
+    assert impact.with_deciding_timings().timings == timings
+
+    slow = FrontierPoint(60, (50, 50), (), ())
+    lost = FrontierImpact.compare(9, before, before, timings, slow)
+    assert (lost.points, [(rival.role, rival.point) for rival in lost.rivals]) == ((slow,), [("beaten_by", faster)])
+    assert lost.with_deciding_timings().timings == (RecordFact.OPENING,)

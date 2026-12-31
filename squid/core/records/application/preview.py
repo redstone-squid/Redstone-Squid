@@ -14,12 +14,13 @@ from squid.core.errors import JSONValue
 from squid.core.records.application.candidates import CandidateBuild
 from squid.core.records.application.computation.results import ComputedRecordResult
 from squid.core.records.application.computation.snapshots import RecordSnapshot
+from squid.core.records.application.frontier_impact import FrontierImpact
 from squid.core.records.application.measurements import metric_snapshot
 from squid.core.records.application.metrics import snapshot_values
 from squid.core.records.domain import RecordCriterion, RecordFact
 from squid.core.records.domain.categories import CategoryIdentity
 from squid.core.records.domain.frontier import FrontierPoint
-from squid.core.records.domain.models import RecordRelease
+from squid.core.records.domain.models import RecordRelease, timing_methods
 from squid.core.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from squid.core.versions.domain import Edition
 from squid.core.voting.domain import BuildEditVoteTarget, BuildVoteTarget, VoteSessionSnapshot
@@ -61,6 +62,9 @@ class PreviewRecord:
     preview of an edit, `previous_outcome` is the build's result before the edit, or None
     when the build is not in this record yet. `missing` has the build's own absent facts that
     leave it undecided; like publication, a missing fact of another build does not.
+
+    A frontier has many holders, most of them far from the build. It fills `frontier` instead of
+    comparing them all, and `current_holders` names only the builds mentioned there, without deltas.
     """
 
     record_id: int | None
@@ -71,10 +75,19 @@ class PreviewRecord:
     outcome: PreviewOutcome
     missing: tuple[RecordFact, ...]
     current_holders: tuple[PreviewHolder, ...]
-    frontier_gained: tuple[FrontierPoint, ...] = ()
-    frontier_matched: tuple[FrontierPoint, ...] = ()
-    frontier_displaced: tuple[FrontierPoint, ...] = ()
+    frontier: FrontierImpact | None = None
     previous_outcome: PreviewOutcome | None = None
+
+    def after_edit(self, before: PreviewRecord | None) -> Self | None:
+        """This result with the one before the edit, or None if the edit changes neither outcome nor frontier points."""
+        if before is None:
+            return self
+        frontier = self.frontier
+        if frontier is not None and before.frontier is not None and frontier.moved_from(before.frontier):
+            frontier = replace(frontier, previous=before.frontier.points)
+        elif self.outcome == before.outcome:
+            return None
+        return replace(self, frontier=frontier, previous_outcome=before.outcome)
 
 
 @dataclass(frozen=True)
@@ -154,13 +167,14 @@ class RecordImpact:
         lost = [(key, record) for key, record in cls._taken(current) if key not in kept]
         # Headlines come first, so a title that follows from an unchanged one is not news.
         changed = [
-            (key, replace(record, previous_outcome=previous.outcome if (previous := before.get(key)) else None))
+            (key, edited)
             for key, record in cls._headlines(taken)
-            if key not in before or before[key].outcome != record.outcome
+            if (edited := record.after_edit(before.get(key))) is not None
         ]
         beaten = [
-            (key, replace(after[key], previous_outcome=record.outcome))
+            (key, edited)
             for key, record in cls._headlines([row for row in lost if row[0] in after])
+            if (edited := after[key].after_edit(record)) is not None
         ]
         already_missing = cls._missing(current)
         return cls(
@@ -244,19 +258,12 @@ def preview_record(
             omitted.append(primary_time)
     missing = tuple(dict.fromkeys((*(gap.field for gap in ranking.gaps if gap.build_id == build_id), *omitted)))
     outcome: PreviewOutcome
-    before = existing.frontier.points if existing and existing.frontier else ()
-    after = proposed.frontier.points if proposed.frontier else ()
-    old = {(p.volume, p.timings) for p in before}
-    current = {(p.volume, p.timings) for p in after}
-    gained = tuple(p for p in after if build_id in p.holder_ids and (p.volume, p.timings) not in old)
-    matched = tuple(p for p in after if build_id in (*p.holder_ids, *p.tied_ids) and (p.volume, p.timings) in old)
-    displaced = tuple(p for p in before if (p.volume, p.timings) not in current)
     if missing:
         outcome = "undecided"
     elif build_id in ranking.holder_ids:
         shares = (
-            any(build_id in p.holder_ids and len(p.holder_ids) > 1 for p in after)
-            if after
+            any(build_id in p.holder_ids and len(p.holder_ids) > 1 for p in proposed.frontier.points)
+            if proposed.frontier is not None
             else len(ranking.holder_ids) > 1
         )
         outcome = "shares" if shares else "holds"
@@ -264,6 +271,27 @@ def preview_record(
         outcome = "ties_later"
     else:
         outcome = "loses"
+    if proposed.frontier is not None:
+        facts = tuple(RecordFact(method.value) for method in timing_methods(kind))
+        numbers = {name: value for name, (value, _) in mine.items() if isinstance(value, int)}
+        frontier = FrontierImpact.compare(
+            build_id,
+            existing.frontier if existing else None,
+            proposed.frontier,
+            facts,
+            FrontierPoint(numbers.get("volume"), tuple(numbers.get(_FACT_METRICS[fact]) for fact in facts), (), ()),
+        )
+        return PreviewRecord(
+            record_id,
+            proposed.category.identity.edition,
+            proposed.title.catalogue_name,
+            proposed.criterion,
+            release,
+            outcome,
+            missing,
+            tuple(PreviewHolder(holder, None, None, ()) for holder in frontier.rival_ids),
+            frontier,
+        )
     holders = []
     for holder in existing.ranking.holder_ids if existing else ():
         assert existing is not None
@@ -291,9 +319,6 @@ def preview_record(
         outcome,
         missing,
         tuple(holders),
-        gained,
-        matched,
-        displaced,
     )
 
 
@@ -496,6 +521,7 @@ class RecordPreviews:
             replace(
                 record,
                 record_id=titles.get(key),
+                frontier=record.frontier and record.frontier.with_deciding_timings(),
                 current_holders=tuple(
                     self._name_holder(holder, builds.get(holder.build_id), dates=dates)
                     for holder in record.current_holders

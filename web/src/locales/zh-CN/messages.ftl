@@ -2035,6 +2035,16 @@ story-tiles = 卡片
 story-inline-leading = 行内，首个数字突出
 story-icon-fallback = 缩略图占位
 submission-records-ties-description = 各项指标与现有纪录相同，但完成时间较晚，因此现有纪录保持不变。
+submission-frontier-new = 新的前沿点：{ $point }
+submission-frontier-displaced = 挤下
+submission-frontier-matched = 成绩相同
+submission-frontier-smaller = 前一个更小的
+submission-frontier-faster = 后一个更快的
+submission-frontier-beaten-by = 落后于
+submission-frontier-fills-gap = 填补空缺，没有作品离开前沿。
+submission-frontier-smallest = 前沿上最小
+submission-frontier-fastest = 前沿上最快
+submission-frontier-unmeasured = { $build }：{ $fact }未知。如果不超过 { $limit }，此作品可能不在前沿上。
 
 records-by-size = 各尺寸纪录
 records-volume-between = { NUMBER($minimum) } 至 { NUMBER($maximum) } 个方块

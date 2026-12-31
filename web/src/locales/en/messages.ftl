@@ -2135,6 +2135,16 @@ story-tiles = Tiles
 story-inline-leading = Inline, first number leading
 story-icon-fallback = Thumbnail fallback
 submission-records-ties-description = It matches the record on every measure but was completed later, so the record stands.
+submission-frontier-new = New point: { $point }
+submission-frontier-displaced = Knocks off
+submission-frontier-matched = Same point
+submission-frontier-smaller = Next smaller
+submission-frontier-faster = Next faster
+submission-frontier-beaten-by = Beaten by
+submission-frontier-fills-gap = Fills a gap. No build leaves the frontier.
+submission-frontier-smallest = Smallest on the frontier
+submission-frontier-fastest = Fastest on the frontier
+submission-frontier-unmeasured = { $build }: { $fact } unknown. If it is { $limit } or less, this build may not belong on the frontier.
 
 records-by-size = Records by size
 records-volume-between = { NUMBER($minimum) } to { NUMBER($maximum) } blocks

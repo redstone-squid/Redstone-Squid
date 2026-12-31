@@ -19,11 +19,13 @@ from squid.core.builds.application.durations import TimeUnit
 from squid.core.builds.application.queries import PublicBuildSummary
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
+from squid.core.records.application.frontier_impact import FrontierImpact, FrontierRole
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
-from squid.core.records.application.preview import MetricDelta, PreviewRecord, RecordPreview
+from squid.core.records.application.preview import MetricDelta, PreviewHolder, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.results import RecordHolderPeriod
-from squid.core.records.domain import RecordCriterion, RecordRelease, RecordVersionShortcut
+from squid.core.records.domain import RecordCriterion, RecordFact, RecordRelease, RecordVersionShortcut
+from squid.core.records.domain.frontier import FrontierPoint
 from squid.core.vocabulary import RECORD_FACTS, SEARCH_FIELDS, VERSION_SCOPES
 from squid_i18n import Text
 from squid_ui.content.text import md
@@ -152,6 +154,14 @@ _OUTCOMES = {
     "ties_later": tr(t"record-result-later = Tied, completed later"),
     "loses": tr(t"record-result-behind = Behind"),
     "undecided": tr(t"record-result-undecided = Undecided"),
+}
+
+_FRONTIER_ROLES: Mapping[FrontierRole, Text] = {
+    "displaced": tr(t"record-frontier-displaced = Knocks off"),
+    "matched": tr(t"record-frontier-matched = Same point"),
+    "smaller": tr(t"record-frontier-smaller = Next smaller"),
+    "faster": tr(t"record-frontier-faster = Next faster"),
+    "beaten_by": tr(t"record-frontier-beaten-by = Beaten by"),
 }
 
 
@@ -291,6 +301,108 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
     async def _back(self, _event: ui.PressEvent[AppRequest]) -> None:
         self._close_comparison()
 
+    def _frontier(self, record: PreviewRecord, frontier: FrontierImpact) -> AppContent:
+        """The build's points, then the points around them, each with its holders."""
+        points = (*frontier.points, *frontier.previous, *(rival.point for rival in frontier.rivals))
+        unit = TimeUnit.for_timings([ticks for point in points for ticks in point.timings if ticks is not None])
+
+        def performance(point: FrontierPoint) -> Text:
+            parts = [
+                tr(t"record-frontier-unknown-volume = Unknown volume")
+                if point.volume is None
+                else Text(RecordMetric.render(point.volume, MetricUnit.BLOCKS).display)
+            ]
+            for index, (method, ticks) in enumerate(zip(frontier.timings, point.timings, strict=True)):
+                fact = RECORD_FACTS[method]
+                if ticks is None:
+                    parts.append(tr(t"record-frontier-unknown-timing = {fact} unknown"))
+                else:
+                    parts.append(unit.text(ticks) if index == 0 else Text(t"{fact} {unit.text(ticks)}"))
+            return Text.join(" · ", parts)
+
+        own = Text.join(", ", [performance(point) for point in frontier.points])
+        if frontier.previous:
+            own = Text.join(" → ", (Text.join(", ", [performance(point) for point in frontier.previous]), own))
+        elif frontier.is_new:
+            own = tr(t"record-frontier-new = New point: {own}")
+        lines: list[ui.TextLike] = [md(t"**{own}**")]
+        if frontier.is_new and not frontier.previous and all(rival.role != "displaced" for rival in frontier.rivals):
+            lines.append(tr(t"record-frontier-fills-gap = Fills a gap. No build leaves the frontier."))
+        if "smallest" in frontier.ends:
+            lines.append(tr(t"record-frontier-smallest = Smallest on the frontier"))
+        if "fastest" in frontier.ends:
+            lines.append(tr(t"record-frontier-fastest = Fastest on the frontier"))
+
+        holders = {holder.build_id: holder for holder in record.current_holders}
+        listed: set[int] = set()
+        rows: list[widgets.CollectionRow] = []
+        warnings: list[AppNode] = []
+        for index, rival in enumerate(frontier.rivals):
+            texts: list[ui.TextLike] = [
+                Text.join(" · ", (md(t"**{_FRONTIER_ROLES[rival.role]}**"), performance(rival.point)))
+            ]
+            choices: list[ui.semantic.Choice] = []
+            for build_id in rival.point.holder_ids:
+                holder = holders[build_id]
+                texts.append(Text(self._holder_name(holder)))
+                if build_id not in listed:
+                    listed.add(build_id)
+                    choices.extend(self._holder_choices(holder))
+            rows.append(widgets.CollectionRow(ui.bullet(Text.join("\n", texts), key=index), tuple(choices)))
+            if rival.unmeasured is not None:
+                # Only the smallest point can lack a time, and only the fastest a volume.
+                limit = (
+                    RecordMetric.render(frontier.points[-1].volume or 0, MetricUnit.BLOCKS).display
+                    if rival.unmeasured is RecordFact.FIXED_VOLUME
+                    else unit.text(frontier.points[0].timings[0] or 0)
+                )
+                fact = RECORD_FACTS[rival.unmeasured]
+                name = ", ".join(f"#{build_id}" for build_id in rival.point.holder_ids)
+                warnings.append(
+                    ui.note(
+                        tr(
+                            t"record-frontier-unmeasured = {name}: {fact} unknown. If it is {limit} or less, this build may not belong on the frontier."
+                        )
+                    )
+                )
+        return (
+            ui.paragraph(Text.join("\n", lines)),
+            bool(rows) and self._holder_list(rows),
+            *warnings,
+        )
+
+    @staticmethod
+    def _holder_name(holder: PreviewHolder) -> str:
+        label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
+        return truncate_display_text(f"#{holder.build_id} {label}", 200)
+
+    def _holder_choices(self, holder: PreviewHolder) -> tuple[ui.semantic.Choice, ...]:
+        """Compare the build with a holder, or open the holder; nothing for the build itself."""
+        build_id = holder.build_id
+        if build_id == self.build_id:
+            return ()
+        label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
+        compare = ui.choice(
+            tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
+            key=f"compare-{build_id}",
+            description=label or None,
+        )
+        open_holder = ui.choice(
+            tr(t"record-browse-open-holder = Open build #{build_id!s}"),
+            key=f"open-{build_id}",
+            description=label or None,
+        )
+        return (open_holder,) if self.build_id is None else (compare, open_holder)
+
+    def _holder_list(self, rows: Sequence[widgets.CollectionRow]) -> AppNode:
+        return widgets.collection_view(
+            *rows,
+            key="holder-actions",
+            page_size=HOLDER_LIMIT,
+            on_change=self._choose_holder,
+            placeholder=tr(t"record-result-holder-choice = Choose a holder"),
+        )
+
     def _holders(self, record: PreviewRecord) -> AppContent:
         holders = record.current_holders
         if not holders:
@@ -307,15 +419,13 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
         for holder in holders:
             build_id = holder.build_id
             same = build_id == self.build_id
-            label = holder.given_name or (holder.catalogue_name.reference if holder.catalogue_name else "")
-            name = truncate_display_text(f"#{build_id} {label}", 200)
+            name = self._holder_name(holder)
             lines: list[ui.TextLike] = [tr(t"record-result-holder = Holder {name}")]
             if holder.deltas and not shared:
                 if not same:
                     lines.append(Text(t"{candidate} / #{build_id!s}"))
                 lines.append(_measurements(record, holder.deltas, same=same))
             summary = Text.join("\n", lines)
-            open_label = tr(t"record-browse-open-holder = Open build #{build_id!s}")
             if len(holders) == 1:
                 if same:
                     return (ui.paragraph(summary),)
@@ -326,31 +436,12 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
                     )
                     if self.build_id
                     else None,
-                    ui.action(open_label, partial(open_build, build_id)),
+                    ui.action(
+                        tr(t"record-browse-open-holder = Open build #{build_id!s}"), partial(open_build, build_id)
+                    ),
                 )
-            commands = (
-                not same
-                and self.build_id is not None
-                and ui.choice(
-                    tr(t"record-result-compare-holder = Compare with #{build_id!s}"),
-                    key=f"compare-{build_id}",
-                    description=label or None,
-                ),
-                not same and ui.choice(open_label, key=f"open-{build_id}", description=label or None),
-            )
-            rows.append(
-                widgets.CollectionRow(ui.bullet(summary, key=build_id), tuple(choice for choice in commands if choice))
-            )
-        return (
-            *head,
-            widgets.collection_view(
-                *rows,
-                key="holder-actions",
-                page_size=HOLDER_LIMIT,
-                on_change=self._choose_holder,
-                placeholder=tr(t"record-result-holder-choice = Choose a holder"),
-            ),
-        )
+            rows.append(widgets.CollectionRow(ui.bullet(summary, key=build_id), self._holder_choices(holder)))
+        return *head, self._holder_list(rows)
 
     @override
     def render(self) -> AppContent:
@@ -409,7 +500,7 @@ class BuildRecords(ui.Component[ComponentsV2Target, AppRequest]):
             bool(record.missing)
             and self.build_id is not None
             and ui.note(tr(t"record-result-missing = Missing {fields}")).truncate(),
-            *self._holders(record),
+            *(self._frontier(record, record.frontier) if record.frontier is not None else self._holders(record)),
         )
 
 

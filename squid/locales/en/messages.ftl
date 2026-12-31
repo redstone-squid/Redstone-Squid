@@ -4654,6 +4654,30 @@ record-browse-title = Records
 
 record-browser-all = All criteria
 
+record-frontier-beaten-by = Beaten by
+
+record-frontier-displaced = Knocks off
+
+record-frontier-faster = Next faster
+
+record-frontier-fastest = Fastest on the frontier
+
+record-frontier-fills-gap = Fills a gap. No build leaves the frontier.
+
+record-frontier-matched = Same point
+
+record-frontier-new = New point: { $own }
+
+record-frontier-smaller = Next smaller
+
+record-frontier-smallest = Smallest on the frontier
+
+record-frontier-unknown-timing = { $fact } unknown
+
+record-frontier-unknown-volume = Unknown volume
+
+record-frontier-unmeasured = { $name }: { $fact } unknown. If it is { $limit } or less, this build may not belong on the frontier.
+
 record-history-action = Record history
 
 record-history-current = Current holders

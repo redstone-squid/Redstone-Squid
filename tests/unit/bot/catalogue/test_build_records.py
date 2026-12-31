@@ -14,11 +14,13 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.domain.timing import TimingConvention
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.models import Door
+from squid.core.records.application.frontier_impact import FrontierImpact, FrontierRival
 from squid.core.records.application.metrics import MetricUnit, RecordHolderSummary, RecordMetric
 from squid.core.records.application.preview import MetricDelta, PreviewHolder, PreviewRecord, RecordPreview
 from squid.core.records.application.read_models import PublicRecordDetail
 from squid.core.records.application.results import RecordHolderPeriod
 from squid.core.records.domain import RecordCriterion, RecordFact, RecordRelease
+from squid.core.records.domain.frontier import FrontierPoint
 from squid_ui.ext.discord.testing import stage
 from tests.support.catalogue import catalogue_name
 from tests.support.discord import serve
@@ -140,3 +142,23 @@ async def test_coholder_picker_opens_a_comparison_and_returns_to_the_same_title(
         queries.compare.assert_awaited_once_with(2, 8)
         await ui.press("Back")
         assert ui.has_text("Smallest 2x2 door")
+
+
+async def test_frontier_shows_the_points_around_the_build() -> None:
+    frontier = FrontierImpact(
+        (FrontierPoint(54, (42,), (9,), ()),),
+        (
+            FrontierRival("displaced", FrontierPoint(55, (60,), (7,), ())),
+            FrontierRival("smaller", FrontierPoint(42, (None,), (8,), ()), RecordFact.OPENING),
+        ),
+        (RecordFact.OPENING,),
+        is_new=True,
+        ends=("fastest",),
+    )
+    holders = tuple(PreviewHolder(i, catalogue_name("3x3 door"), None, ()) for i in (7, 8))
+    row = replace(ROW, criterion=RecordCriterion.FRONTIER, outcome="holds", current_holders=holders, frontier=frontier)
+    async with stage(BuildRecords(RecordPreview(1, NOW, (), (row,)))) as ui:
+        assert ui.has_text("New point: 54 blocks · 42 gt")
+        assert ui.has_text("55 blocks · 60 gt")
+        assert ui.has_text("Fastest on the frontier")
+        assert ui.has_text("If it is 42 gt or less")
