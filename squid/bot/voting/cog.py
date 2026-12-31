@@ -115,13 +115,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
             "starts": Option(
                 name=tr(t"poll-command-start-name = starts"),
                 description=tr(
-                    t"poll-command-start = When to open, e.g. in 2h, tomorrow 18:00 or 2027-01-05 18:00. Default: now."
-                ),
-            ),
-            "timezone": Option(
-                name=tr(t"poll-command-zone-name = timezone"),
-                description=tr(
-                    t"poll-command-zone = A city such as Berlin, or GMT+1. Defaults to the zone in /settings, or UTC."
+                    t"poll-command-start-time = Open in 2h or tomorrow 18:00 GMT+3. Uses your saved zone or UTC. Omit to open now."
                 ),
             ),
             "edit": Option(
@@ -202,7 +196,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         scope: str = PollScope.GUILD,
         preview: bool = True,
         starts: app_commands.Range[str, 1, 64] | None = None,
-        timezone: app_commands.Range[str, 1, 64] | None = None,
         edit: app_commands.Range[int, 1] | None = None,
     ) -> CommandResult:
         """Open the composer to check a poll and post it, or post a complete one that fits right away without a preview."""
@@ -257,8 +250,6 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
                 winner_count=draft.winner_count,
                 announcement=draft.announcement,
             )
-            if draft.starts is not None:
-                await self.bot.application_for(subject).settings.remember_time_zone(draft.timezone)
 
         composer = PollComposer(
             self.publisher.palette,
@@ -271,7 +262,7 @@ class VoteCog[BotT: squid.bot.app.RedstoneSquid](Cog[BotT]):
         )
         application = self.bot.application_for(creator)
         votes = application.votes
-        zone = (timezone if edit is None else None) or await application.settings.time_zone() or "UTC"
+        zone = await application.settings.time_zone() or "UTC"
         if edit is not None:
             rows = await votes.scheduled_polls()
             row = next(

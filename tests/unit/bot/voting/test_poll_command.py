@@ -180,7 +180,6 @@ def test_slash_options_cover_every_draft_setting() -> None:
         "scope",
         "preview",
         "starts",
-        "timezone",
         "edit",
     }
     assert {choice.value for choice in parameters["visibility"].choices} == set(VoteVisibility)

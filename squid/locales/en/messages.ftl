@@ -4312,9 +4312,9 @@ poll-command-results = Who can see votes and when. Default: live, anonymous.
 
 poll-command-results-name = results
 
-poll-command-start = When to open, e.g. in 2h, tomorrow 18:00 or 2027-01-05 18:00. Default: now.
-
 poll-command-start-name = starts
+
+poll-command-start-time = Open in 2h or tomorrow 18:00 GMT+3. Uses your saved zone or UTC. Omit to open now.
 
 poll-command-where = Where to post. Default: this channel.
 
@@ -4323,10 +4323,6 @@ poll-command-where-name = where
 poll-command-winners = Number of winners. More than one allows multiple selections. Default: 1.
 
 poll-command-winners-name = winners
-
-poll-command-zone = A city such as Berlin, or GMT+1. Defaults to the zone in /settings, or UTC.
-
-poll-command-zone-name = timezone
 
 poll-compose-edit = Edit
 
@@ -4494,13 +4490,13 @@ poll-setup-duration-out-of-range = Voting must last between 1 minute and 30 days
 
 poll-start-button = Schedule
 
-poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00 GMT+1. Clear to post now.
-
 poll-start-label = Start time
 
 poll-start-past = Choose a start time in the future.
 
 poll-start-preview = Opens { $when }
+
+poll-start-time-hint = In 2h or tomorrow 18:00 GMT+3. Defaults to { $zone }. Clear to post now.
 
 poll-start-title = When should voting open?
 
@@ -4537,10 +4533,6 @@ poll-winner-total =
         [one] 1 winner
        *[other] { $count } winners
     }
-
-poll-zone-hint = A city such as Berlin, or an offset such as GMT+1. Your first city is saved in /settings.
-
-poll-zone-label = Time zone
 
 polls-cancel = Cancel a scheduled poll by ID.
 

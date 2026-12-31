@@ -460,6 +460,7 @@ class PollComposer(Screen[None]):
             _RoleWeightForm().spec(),
             on_submit=self._weight_edited,
         )
+        zone = self.draft.timezone
         timing = ui.form_trigger(
             tr(t"poll-start-button = Schedule"),
             ui.forms.FormSpec[Request[Any, Any]](
@@ -469,21 +470,13 @@ class PollComposer(Screen[None]):
                         key="starts",
                         label=tr(t"poll-start-label = Start time"),
                         description=tr(
-                            t"poll-start-hint = In 2h, tomorrow 18:00 or 2027-01-05 18:00 GMT+1. Clear to post now."
+                            t"poll-start-time-hint = In 2h or tomorrow 18:00 GMT+3. Defaults to {zone}. Clear to post now."
                         ),
                         required=False,
                         maximum=64,
                     ),
-                    ui.forms.TextField(
-                        key="timezone",
-                        label=tr(t"poll-zone-label = Time zone"),
-                        description=tr(
-                            t"poll-zone-hint = A city such as Berlin, or an offset such as GMT+1. Your first city is saved in /settings."
-                        ),
-                        maximum=64,
-                    ),
                 ),
-                prefill={"starts": self.draft.start_text, "timezone": self.draft.timezone},
+                prefill={"starts": self.draft.start_text},
             ),
             on_submit=self._start_changed,
         )
@@ -604,14 +597,8 @@ class PollComposer(Screen[None]):
         )
 
     async def _start_changed(self, event: ui.SubmitEvent[Request]) -> None:
-        await self.revise(
-            replace(
-                self.draft,
-                start_text=str(event.values.get("starts") or "").strip(),
-                timezone=str(event.values.get("timezone") or "UTC").strip(),
-                starts=None,
-            )
-        )
+        start_text = str(event.values.get("starts") or "").strip()
+        await self.revise(replace(self.draft, start_text=start_text, starts=None))
 
     async def _edited(self, event: ui.SubmitEvent[Request]) -> None:
         values = event.values
