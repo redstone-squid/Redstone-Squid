@@ -213,13 +213,15 @@ async def _canonicalize_notifications(
 
         if (
             survivor_notification.event_id == absorbed_notification.event_id
-            and survivor_notification.kind is absorbed_notification.kind is NotificationKind.RECORD_RETIRED
+            and survivor_notification.kind is absorbed_notification.kind
+            and survivor_notification.kind in {NotificationKind.RECORD_RETIRED, NotificationKind.RECORD_ALIAS_CHANGED}
         ):
-            # Each recipient was told only of the retired records they followed.
+            # Each recipient was told only of the records they followed.
             lists = (survivor_notification.payload["records"], absorbed_notification.payload["records"])
             records = chain.from_iterable(cast(tuple[list[dict[str, object]], ...], lists))
             survivor_notification.payload = {
-                "records": list({record["record_id"]: record for record in records}.values())
+                **survivor_notification.payload,
+                "records": list({record["record_id"]: record for record in records}.values()),
             }
         elif (
             survivor_notification.event_id != absorbed_notification.event_id

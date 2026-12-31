@@ -2518,6 +2518,8 @@ notifications-record-gained = { $count ->
 }
 notifications-records-others = 其他纪录
 notifications-record-held-by = { $record }，由 { $build } 保持
+notifications-record-transition = { $alias } 从 { $previous } 更新到 { $current } · { $count } 项纪录发生变化
+
 notifications-record-retired = { $count ->
     *[other] 你关注的纪录已停用
   }

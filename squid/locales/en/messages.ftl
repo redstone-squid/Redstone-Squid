@@ -3926,6 +3926,8 @@ notifications-record-gained = New record
 
 notifications-record-held-by = Held by { $holder }
 
+notifications-record-transition = { $alias } moved from { $previous } to { $current } · Records changed: { $count }
+
 notifications-record-updated = Record updated
 
 notifications-records-gained = New records

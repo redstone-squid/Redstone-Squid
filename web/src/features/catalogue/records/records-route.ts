@@ -35,14 +35,6 @@ export const readRecordScope = (value: string | null | undefined): string =>
     ? value
     : "all_time";
 
-export const recordDetail = defineDynamicRoute(
-  "/records/:edition/:id",
-  { version: text },
-  ({ recordScope }, { edition }) =>
-    recordScope?.edition.toLowerCase() === edition && recordScope.scope !== "all_time"
-      ? { version: recordScope.scope }
-      : {},
-);
 const openingRecord = defineDynamicRoute(
   "/records/:edition/at/:opening",
   {
@@ -66,13 +58,6 @@ const changes = defineDynamicRoute("/records/:edition/changes", {
   version: scalar(readRecordScope),
 });
 const releases = defineDynamicRoute("/records/:edition/releases", { page: integer, version: text });
-
-export function recordDetailRoute(edition: Edition, id: number | string, slug = "") {
-  return recordDetail({
-    edition: edition.toLowerCase(),
-    id: slug === "" ? id : `${id}-${slug}`,
-  });
-}
 
 /** The page of a door record at any opening, such as `5x3`, whether or not Squid keeps it. */
 export const openingRecordRoute = (edition: Edition, opening: string) =>

@@ -20,6 +20,7 @@ from squid.core.notifications.domain import (
     NotifiedBuild,
     NotifiedEntry,
     NotifiedRecord,
+    ReleaseTransition,
     SubscriptionTarget,
 )
 from squid.core.records.domain.events import FrontierGain
@@ -310,6 +311,14 @@ class RecordGainedNotification(BaseModel):
     records: list[NotifiedRecordDetail] = Field(min_length=1)
 
 
+class RecordAliasNotification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[NotificationKind.RECORD_ALIAS_CHANGED]
+    transition: ReleaseTransition
+    records: list[NotifiedRecordDetail] = Field(min_length=1)
+
+
 class RecordRetiredNotification(BaseModel):
     """Followed records no longer have any eligible builds."""
 
@@ -327,6 +336,7 @@ type NotificationPayload = Annotated[
     | DraftSharedNotification
     | StaffSubmissionNotification
     | RecordGainedNotification
+    | RecordAliasNotification
     | RecordRetiredNotification
     | CaseNotification,
     Field(discriminator="kind"),
@@ -383,6 +393,9 @@ class InboxNotificationDetail(BaseModel):
             case NotificationKind.RECORD_GAINED:
                 assert build is not None
                 payload = RecordGainedNotification(kind=message.kind, build=build, records=records)
+            case NotificationKind.RECORD_ALIAS_CHANGED:
+                assert message.transition is not None
+                payload = RecordAliasNotification(kind=message.kind, transition=message.transition, records=records)
             case NotificationKind.RECORD_RETIRED:
                 payload = RecordRetiredNotification(kind=message.kind, records=records)
             case NotificationKind.CASE_UPDATE | NotificationKind.STAFF_CASE_REPLY:

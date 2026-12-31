@@ -9,6 +9,8 @@
   import * as m from "@/locales/messages.gen";
   import IconButton from "@/ui/actions/IconButton.svelte";
   import { cn } from "@/ui/cn";
+  import Link from "@/ui/content/Link.svelte";
+  import { recordDetailRoute } from "@/navigation/records";
   import Text from "@/ui/content/Text.svelte";
   import Timestamp from "@/ui/content/Timestamp.svelte";
   import ListItem from "@/ui/data/ListItem.svelte";
@@ -169,7 +171,11 @@
         {@const error = changes[item.id]?.error}
         <ListItem
           title={text.title}
-          description={text.description}
+          description={!compact &&
+          item.payload.kind === "record_alias_changed" &&
+          item.payload.records.length > 1
+            ? undefined
+            : text.description}
           href={rowHref(item)}
           unread={!read}
           unreadLabel={m.notificationsUnread()}
@@ -188,6 +194,20 @@
             {@render rowAction(item, read ? "unread" : "read", { read: !read })}
             {@render rowAction(item, "dismiss", { dismissed: true })}
           {/snippet}
+          {#if !compact && item.payload.kind === "record_alias_changed" && item.payload.records.length > 1}
+            {@const move = item.payload.transition}
+            <ul>
+              {#each item.payload.records as record (record.id)}
+                <li>
+                  <Link
+                    href={recordDetailRoute(move.edition, record.id).href({
+                      query: { version: move.current },
+                    })}>{record.catalogue_name?.inline ?? record.historical_label}</Link
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
           {#if error}<Text size="sm" tone="danger" as="span">{error}</Text>{/if}
         </ListItem>
       {/each}

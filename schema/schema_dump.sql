@@ -5351,7 +5351,7 @@ CREATE TABLE public.notifications (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     read_at timestamp with time zone,
     revision bigint DEFAULT 1 NOT NULL,
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text, 'search_match'::text, 'case_update'::text, 'staff_case_reply'::text, 'claim_resolved'::text]))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['build_confirmed'::text, 'build_denied'::text, 'creator_build_confirmed'::text, 'draft_shared'::text, 'record_gained'::text, 'record_retired'::text, 'staff_build_submitted'::text, 'search_match'::text, 'case_update'::text, 'staff_case_reply'::text, 'claim_resolved'::text, 'record_alias_changed'::text]))),
     CONSTRAINT notifications_revision_positive CHECK ((revision > 0))
 );
 
@@ -6454,6 +6454,8 @@ CREATE TABLE public.record_version_aliases (
     edition text NOT NULL,
     name text NOT NULL,
     version_id smallint,
+    previous_version_id smallint,
+    ready_at timestamp with time zone,
     CONSTRAINT record_version_aliases_edition_check CHECK ((edition = ANY (ARRAY['Java'::text, 'Bedrock'::text]))),
     CONSTRAINT record_version_aliases_name_check CHECK (((name ~ '^[a-z][a-z0-9_-]{0,63}$'::text) AND (name <> 'all_time'::text))),
     CONSTRAINT record_version_aliases_target_check CHECK (((version_id IS NOT NULL) OR (name = 'up_to_date'::text)))

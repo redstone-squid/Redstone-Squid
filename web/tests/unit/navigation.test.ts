@@ -1,11 +1,8 @@
+import { recordDetailRoute } from "@/navigation/records";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { defineDynamicRoute, defineRoute } from "@/navigation/route";
 import { integer, oneOf, repeated, text, trimmedText } from "@/navigation/query";
-import {
-  recordDetailRoute,
-  recordsRoute,
-  scopeHref,
-} from "@/features/catalogue/records/records-route";
+import { recordsRoute, scopeHref } from "@/features/catalogue/records/records-route";
 
 const listing = defineRoute("/search", {
   q: trimmedText,

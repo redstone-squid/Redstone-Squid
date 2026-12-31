@@ -70,6 +70,7 @@ class NotificationKind(StrEnum):
     CLAIM_RESOLVED = "claim_resolved"
     DRAFT_SHARED = "draft_shared"
     RECORD_GAINED = "record_gained"
+    RECORD_ALIAS_CHANGED = "record_alias_changed"
     RECORD_RETIRED = "record_retired"
     STAFF_BUILD_SUBMITTED = "staff_build_submitted"
     CASE_UPDATE = "case_update"
@@ -116,6 +117,7 @@ class NotificationSource:
             NotificationKind.SEARCH_MATCH: "search",
             NotificationKind.CLAIM_RESOLVED: "claim",
             NotificationKind.DRAFT_SHARED: "draft-editor",
+            NotificationKind.RECORD_ALIAS_CHANGED: "record-alias",
             NotificationKind.RECORD_RETIRED: "record-retired",
             NotificationKind.CASE_UPDATE: "case",
             NotificationKind.STAFF_CASE_REPLY: "staff-case",
@@ -226,9 +228,18 @@ class NotifiedClaim:
     total: int
 
 
+@dataclass(frozen=True, slots=True)
+class ReleaseTransition:
+    edition: Edition
+    alias: str
+    previous: str
+    current: str
+
+
 class _StoredPayload(BaseModel):
     claim: NotifiedClaim | None = None
     submission_id: UUID | None = None
+    transition: ReleaseTransition | None = None
     model_config = ConfigDict(extra="ignore", strict=False)
     build_id: PositiveInt | None = Field(default=None, strict=True)
     build_snapshot: NotifiedBuild | None = None
@@ -259,6 +270,7 @@ class NotificationMessage:
     entry: NotifiedEntry | None = None
 
     submission_id: UUID | None = None
+    transition: ReleaseTransition | None = None
 
     @classmethod
     def from_payload(
@@ -272,16 +284,22 @@ class NotificationMessage:
             raise DataIntegrityError(msg, context={"kind": kind.value}) from error
         names_draft = kind is NotificationKind.DRAFT_SHARED
         names_build = kind not in {
+            NotificationKind.RECORD_ALIAS_CHANGED,
             NotificationKind.RECORD_RETIRED,
             NotificationKind.DRAFT_SHARED,
             NotificationKind.CLAIM_RESOLVED,
         }
-        lists_records = kind in {NotificationKind.RECORD_GAINED, NotificationKind.RECORD_RETIRED}
+        lists_records = kind in {
+            NotificationKind.RECORD_ALIAS_CHANGED,
+            NotificationKind.RECORD_GAINED,
+            NotificationKind.RECORD_RETIRED,
+        }
         if (
             names_build != (stored.build_id is not None)
             or (stored.build_snapshot is not None and stored.build_snapshot.id != stored.build_id)
             or (kind is NotificationKind.CLAIM_RESOLVED) != (stored.claim is not None)
             or names_draft != (stored.draft_id is not None)
+            or (kind is NotificationKind.RECORD_ALIAS_CHANGED) != (stored.transition is not None)
             or lists_records != bool(stored.records)
             or any(record.catalogue_name is None and record.title is None for record in stored.records)
             or (kind in CASE_KINDS and stored.entry is None)
@@ -316,6 +334,7 @@ class NotificationMessage:
             account_ids=tuple(stored.account_ids),
             entry=stored.entry,
             submission_id=stored.submission_id,
+            transition=stored.transition,
         )
 
     @property

@@ -7,6 +7,8 @@ from squid.core.i18n import tr
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedBuild
 from squid.core.records.domain.events import FrontierGainKind
 from squid.core.records.domain.frontier import Performance
+from squid.core.records.domain.models import RecordVersionShortcut
+from squid.core.vocabulary import VERSION_SCOPES
 from squid_i18n import Text, discord_markup, md_tr, strikethrough
 
 _EXCERPT = 1000
@@ -27,6 +29,12 @@ def _build_name(build: NotifiedBuild, *, opening: bool) -> Text:
 
 def _record_event(message: NotificationMessage) -> Text:
     several = len(message.records) > 1
+    if move := message.transition:
+        alias = VERSION_SCOPES[RecordVersionShortcut.UP_TO_DATE] if move.alias == "up_to_date" else move.alias
+        previous, current, count = move.previous, move.current, len(message.records)
+        return tr(
+            t"notifications-record-transition = {alias} moved from {previous} to {current} · Records changed: {count}"
+        )
     if message.kind is NotificationKind.RECORD_RETIRED:
         return tr(t"notifications-records-retired = No eligible builds left")
     if all(record.frontier_gains for record in message.records):
@@ -70,7 +78,7 @@ def notification_summary(message: NotificationMessage, *, opening: bool = True) 
             return tr(t"notifications-draft-shared = You were invited to edit a build draft.")
         case NotificationKind.STAFF_BUILD_SUBMITTED:
             return tr(t"notifications-review-summary = Awaiting review: {build}")
-        case NotificationKind.RECORD_GAINED | NotificationKind.RECORD_RETIRED:
+        case NotificationKind.RECORD_GAINED | NotificationKind.RECORD_RETIRED | NotificationKind.RECORD_ALIAS_CHANGED:
             event, record = _record_event(message), message.records[0].title
             if len(message.records) > 1:
                 return tr(t"notifications-record-event-others = {event}: {record} and others")

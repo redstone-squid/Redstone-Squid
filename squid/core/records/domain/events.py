@@ -111,3 +111,21 @@ class RecordRunPublished:
             "baseline": self.baseline,
             "changes": [change.payload() for change in self.changes],
         }
+
+
+@dataclass(frozen=True, slots=True)
+class RecordAliasChanged:
+    """The records whose results differ across a completed release transition."""
+
+    event_type: ClassVar[str] = "record_alias.changed"
+    aggregate_kind: ClassVar[str] = "version"
+    schema_version: ClassVar[int] = 1
+
+    aggregate_id: int
+    alias: str
+    previous: str
+    current: str
+    record_ids: list[int]
+
+    def payload(self) -> dict[str, object]:
+        return asdict(self)

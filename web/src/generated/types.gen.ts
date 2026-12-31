@@ -2945,7 +2945,7 @@ export type InboxNotificationDetail = {
     created_at: string;
     read_at: string | null;
     href: string | null;
-    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | ClaimResolvedNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordRetiredNotification | CaseNotification;
+    payload: BuildOutcomeNotification | SearchMatchNotification | CreatorBuildNotification | ClaimResolvedNotification | DraftSharedNotification | StaffSubmissionNotification | RecordGainedNotification | RecordAliasNotification | RecordRetiredNotification | CaseNotification;
 };
 
 /**
@@ -4681,6 +4681,15 @@ export type RecomputeRequest = {
 export type RecomputeTarget = 'kind' | 'audit' | 'build' | 'record';
 
 /**
+ * RecordAliasNotification
+ */
+export type RecordAliasNotification = {
+    kind: 'record_alias_changed';
+    transition: ReleaseTransition;
+    records: Array<NotifiedRecordDetail>;
+};
+
+/**
  * RecordCategoryChoices
  */
 export type RecordCategoryChoices = {
@@ -5195,6 +5204,16 @@ export type ReleaseRun = {
         [key: string]: RecordMetric;
     };
     holders?: Array<PublicBuildMention>;
+};
+
+/**
+ * ReleaseTransition
+ */
+export type ReleaseTransition = {
+    edition: 'Java' | 'Bedrock';
+    alias: string;
+    previous: string;
+    current: string;
 };
 
 /**

@@ -16,6 +16,7 @@ import type {
   NotifiedBuildDetail,
   NotifiedRecordDetail,
 } from "@/generated/types.gen";
+import { versionScopeLabel } from "@/locales/vocabulary.gen";
 import { formatList } from "@/locales/format";
 import { localizePath } from "@/locales/locale";
 import * as m from "@/locales/messages.gen";
@@ -122,6 +123,18 @@ export function notificationText({ payload }: InboxNotificationDetail): {
         description: gainedText(payload.build, payload.records),
       };
     }
+    case "record_alias_changed": {
+      const { alias, previous, current } = payload.transition;
+      return {
+        title: m.notificationsRecordTransition({
+          alias: alias === "up_to_date" ? versionScopeLabel(alias) : alias,
+          previous,
+          current,
+          count: payload.records.length,
+        }),
+        description: recordsText(payload.records),
+      };
+    }
     case "record_retired": {
       return {
         title: m.notificationsRecordRetired({ count: payload.records.length }),
@@ -149,6 +162,7 @@ const looks = {
   draft_shared: { icon: FilePen, tone: "bg-surface-muted text-fg-muted" },
   staff_build_submitted: { icon: ClipboardList, tone: "bg-warning-soft text-warning" },
   record_gained: { icon: Trophy, tone: "bg-accent-soft text-accent" },
+  record_alias_changed: { icon: Trophy, tone: "bg-accent-soft text-accent" },
   record_retired: { icon: Archive, tone: "bg-surface-muted text-fg-muted" },
   case_update: { icon: MessageSquare, tone: "bg-accent-soft text-accent" },
   staff_case_reply: { icon: MessageSquareReply, tone: "bg-warning-soft text-warning" },

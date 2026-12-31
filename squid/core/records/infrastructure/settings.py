@@ -3,17 +3,20 @@
 from collections.abc import Callable
 from re import fullmatch
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from whenever import Instant
 
 from squid.core.errors import NotFoundError, ValidationError
+from squid.core.events.infrastructure.repository import publish_domain_event
 from squid.core.records.application.read_models import RecordReleaseAlias
 from squid.core.records.domain import RecordVersionShortcut
+from squid.core.records.domain.events import RecordAliasChanged
 from squid.core.records.domain.models import RECORD_KINDS, RecomputeTarget, RecordRelease
 from squid.core.records.infrastructure.queue import PostgresRecordQueue
-from squid.core.records.models import RecordVersionAlias, RulesRevision
+from squid.core.records.models import RecordRecomputeQueueItem, RecordVersionAlias, RulesRevision
+from squid.core.records.timeline_models import TimelineCurrent, TimelineOutcome, in_scope
 from squid.core.versions.domain import Edition
 from squid.core.versions.models import Version
 
@@ -90,7 +93,12 @@ class PostgresRecordSettings:
         changed = await session.scalar(
             statement.on_conflict_do_update(
                 index_elements=[RecordVersionAlias.edition, RecordVersionAlias.name],
-                set_={"version_id": version_id},
+                set_={
+                    "version_id": version_id,
+                    "previous_version_id": func.coalesce(
+                        RecordVersionAlias.previous_version_id, RecordVersionAlias.version_id
+                    ),
+                },
                 where=RecordVersionAlias.version_id.is_distinct_from(version_id),
             ).returning(RecordVersionAlias.version_id)
         )
@@ -109,6 +117,7 @@ class PostgresRecordSettings:
     async def refresh_current_version(self) -> None:
         """Point each edition's up-to-date alias at its newest catalogued release."""
         session = self._active_session()
+        await self._finish_transitions(session)
         releases = (
             select(Version.id, Version.edition)
             .distinct(Version.edition)
@@ -127,9 +136,51 @@ class PostgresRecordSettings:
         changed = await session.scalars(
             update(RecordVersionAlias)
             .where(*outdated)
-            .values(version_id=releases.c.id)
+            .values(
+                version_id=releases.c.id,
+                previous_version_id=func.coalesce(
+                    RecordVersionAlias.previous_version_id, RecordVersionAlias.version_id
+                ),
+            )
             .returning(RecordVersionAlias.edition)
         )
         if changed.all():
             for kind in RECORD_KINDS:
                 await self._queue.enqueue(kind, RecomputeTarget.KIND, "current_version_changed")
+
+    @staticmethod
+    async def _finish_transitions(session: AsyncSession) -> None:
+        # Keep the original target through rapid changes and wait for every kind, including
+        # claimed batches. Locking the alias gives concurrent maintenance workers one publisher.
+        pending = await session.scalars(
+            select(RecordVersionAlias)
+            .where(RecordVersionAlias.previous_version_id.is_not(None))
+            .with_for_update(skip_locked=True)
+        )
+        for alias in pending:
+            if await session.scalar(select(exists().where(RecordRecomputeQueueItem.target == RecomputeTarget.KIND))):
+                return
+            old, new = alias.previous_version_id, alias.version_id
+            assert old is not None and new is not None
+            alias.previous_version_id = None
+            alias.ready_at = Instant.now()
+            if old == new:
+                continue
+            before, after = in_scope(TimelineCurrent, old), in_scope(TimelineCurrent, new)
+            # Ignore gaps and history metadata. A missing result on either side also counts.
+            result = func.jsonb_build_array(*(TimelineOutcome.payload[key] for key in ("holders", "ties", "points")))
+            changed = await session.scalars(
+                select(TimelineCurrent.record_id)
+                .join(TimelineOutcome, TimelineOutcome.id == TimelineCurrent.outcome_id)
+                .where(or_(before, after))
+                .group_by(TimelineCurrent.record_id)
+                .having(func.jsonb_agg(result).filter(before).is_distinct_from(func.jsonb_agg(result).filter(after)))
+                .order_by(TimelineCurrent.record_id)
+            )
+            ids = list(changed)
+            if ids:
+                rows = await session.execute(select(Version.id, Version.label).where(Version.id.in_((old, new))))
+                labels = {id_: label for id_, label in rows}
+                await publish_domain_event(
+                    session, RecordAliasChanged(new, alias.name, labels.get(old, str(old)), labels[new], ids)
+                )

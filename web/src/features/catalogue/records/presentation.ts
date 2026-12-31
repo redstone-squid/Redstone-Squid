@@ -1,3 +1,4 @@
+import { recordDetailRoute } from "@/navigation/records";
 import * as m from "@/locales/messages.gen";
 import { releaseNumber } from "@/features/catalogue/releases";
 import { doorOpeningName } from "@/features/catalogue/filters/door-opening";
@@ -5,7 +6,6 @@ import {
   type Edition,
   type RecordScope,
   openingRecordRoute,
-  recordDetailRoute,
   recordReportRoute,
   multiSizeRecordRoute,
 } from "./records-route";

@@ -3023,6 +3023,8 @@ notifications-record-gained = 新纪录
 notifications-records-gained = 新纪录
 notifications-record-updated = 纪录有更新
 notifications-records-updated = 纪录有更新
+notifications-record-transition = { $alias } 从 { $previous } 更新到 { $current } · { $count } 项纪录发生变化
+
 notifications-records-retired = 已无符合条件的作品
 notifications-record-held-by = 由 { $holder } 保持
 notifications-view-on-site = 在网站上查看

@@ -35,7 +35,8 @@ The envelope contains `event_type`, `schema_version`, aggregate identity, occurr
 | `guild.voting_changed` | 1 | Recalculate weights on open votes |
 | `build.confirmed` | 3 | Maintainer outcome and first-confirmation creator subscriptions |
 | `build.denied` | 3 | Maintainer outcome |
-| `record_run.published` | 1 | Records whose holders changed, and records that retired or came back |
+| `record_alias.changed` | 1 | One digest per account for changes to records followed through a moving release alias |
+| `record_run.published` | 2 | Records whose holders changed, and records that retired or came back |
 | `submission_draft.editor_added` | 1 | Invite a new draft editor, unless they were removed or the draft left editing first |
 | `vote_session.closed` | 1 | Existing vote outcome processing |
 | `conversation.entry_added` | 1 | Staff messages and decisions to the submitter; the submitter's messages to staff, inbox only, latest per conversation |

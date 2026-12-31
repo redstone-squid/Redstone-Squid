@@ -80840,6 +80840,9 @@
                 "$ref": "#/components/schemas/RecordGainedNotification"
               },
               {
+                "$ref": "#/components/schemas/RecordAliasNotification"
+              },
+              {
                 "$ref": "#/components/schemas/RecordRetiredNotification"
               },
               {
@@ -87133,6 +87136,31 @@
         "title": "RecomputeTarget",
         "description": "What a queued recompute covers.\n\n`kind` recomputes a whole build kind after a rules, version pin or tag change,\nwhere differences are expected. `audit` does the same but reports each\ndifference that no pending change explains as drift.\n"
       },
+      "RecordAliasNotification": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "record_alias_changed"
+          },
+          "transition": {
+            "$ref": "#/components/schemas/ReleaseTransition"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/NotifiedRecordDetail"
+            },
+            "type": "array",
+            "minItems": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "records",
+          "transition"
+        ],
+        "title": "RecordAliasNotification"
+      },
       "RecordCategoryChoices": {
         "properties": {
           "criteria": {
@@ -88834,6 +88862,34 @@
           "span"
         ],
         "title": "ReleaseRun"
+      },
+      "ReleaseTransition": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "Java",
+              "Bedrock"
+            ]
+          },
+          "alias": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alias",
+          "current",
+          "edition",
+          "previous"
+        ],
+        "title": "ReleaseTransition"
       },
       "RendererCapabilities": {
         "properties": {

@@ -15,6 +15,7 @@ from sqlalchemy import (
     Select,
     String,
     and_,
+    any_,
     case,
     cast,
     delete,
@@ -68,7 +69,7 @@ from squid.core.permissions.models import PermissionRole, PermissionRoleAssignme
 from squid.core.persistence.paging import KeysetOrder
 from squid.core.persistence.queue import ClaimedRowQueue, QueueSpec
 from squid.core.records.domain.categories import CategoryIdentity
-from squid.core.records.domain.events import FrontierGain
+from squid.core.records.domain.events import FrontierGain, RecordAliasChanged
 from squid.core.records.domain.holdings import headline_records
 from squid.core.records.domain.models import RecordCriterion, RecordVersionShortcut
 from squid.core.records.infrastructure.reads import Record, RecordCategory, RecordTitle, RecordVersionAlias
@@ -536,6 +537,8 @@ class PostgresNotificationRepository:
             await self._materialize_staff_submission(session, event)
         elif event.event_type in {"build.confirmed", "build.denied"}:
             await self._materialize_build_outcome(session, event)
+        elif event.event_type == RecordAliasChanged.event_type:
+            await self._materialize_transition(session, event)
         elif event.event_type == "record_run.published":
             await self._materialize_record_changes(session, event)
         elif event.event_type == "credit_claim.resolved":
@@ -993,6 +996,51 @@ class PostgresNotificationRepository:
             ),
         )
 
+    async def _materialize_transition(self, session: AsyncSession, event: DomainEvent) -> None:
+        change = TypeAdapter(RecordAliasChanged).validate_python(event.payload)
+        follows = await session.scalars(
+            select(NotificationSubscription)
+            .where(
+                NotificationSubscription.enabled,
+                NotificationSubscription.created_at <= event.occurred_at,
+                NotificationSubscription.record_scope == change.alias,
+                NotificationSubscription.record_id == any_(literal(change.record_ids, type_=ARRAY(BigInteger))),
+            )
+            .order_by(NotificationSubscription.record_id)
+        )
+        recipients: dict[int, dict[int, int]] = defaultdict(dict)
+        for follow in follows:
+            if follow.record_id is not None:
+                recipients[follow.account_id][follow.record_id] = follow.id
+        if not recipients:
+            return
+        facts = await self._record_facts(session, {id_ for records in recipients.values() for id_ in records})
+        kind = NotificationKind.RECORD_ALIAS_CHANGED
+        if not facts:
+            return
+        transition = {
+            "edition": next(iter(facts.values())).category.edition,
+            "alias": change.alias,
+            "previous": change.previous,
+            "current": change.current,
+        }
+        candidates = []
+        for account, records in recipients.items():
+            entries = [
+                {**_record_entry(facts[id_]), "version_id": change.aggregate_id} for id_ in records if id_ in facts
+            ]
+            if entries:
+                candidates.append(
+                    NotificationCandidate(
+                        account_id=account,
+                        kind=kind,
+                        source_key=NotificationSource(event.id, kind).key_for(account),
+                        payload={"transition": transition, "records": entries},
+                        subscription_ids=tuple(records.values()),
+                    )
+                )
+        await self._insert_candidates(session, event=event, candidates=candidates)
+
     async def _materialize_record_changes(self, session: AsyncSession, event: DomainEvent) -> None:
         """Tell followers about records builds gained, and about records that retired.
 
@@ -1013,7 +1061,7 @@ class PostgresNotificationRepository:
                 version.id: version
                 for version in await session.scalars(select(Version).where(Version.id.in_(release_ids)))
             }
-        aliases = await _release_aliases(session, release_ids)
+        aliases = await _release_aliases(session, release_ids, event)
         gains: dict[int, dict[int, _RecordGain]] = defaultdict(dict)
         gained_scopes: dict[int, list[tuple[int, str, CategoryIdentity, int | None]]] = defaultdict(list)
         retired: dict[int, tuple[_RecordGain, tuple[int, ...]]] = {}
@@ -1464,13 +1512,15 @@ def _record_changes(payload: dict[str, object]) -> list[_PublishedChange]:
     return changes
 
 
-async def _release_aliases(session: AsyncSession, release_ids: set[int]) -> dict[int, set[str]]:
-    """The alias names that currently target each release."""
+async def _release_aliases(session: AsyncSession, release_ids: set[int], event: DomainEvent) -> dict[int, set[str]]:
+    """Exclude gains covered by a pending or completed digest, even for delayed deliveries."""
     aliases: dict[int, set[str]] = defaultdict(set)
     if release_ids:
         for version_id, name in await session.execute(
             select(RecordVersionAlias.version_id, RecordVersionAlias.name).where(
-                RecordVersionAlias.version_id.in_(release_ids)
+                RecordVersionAlias.version_id.in_(release_ids),
+                RecordVersionAlias.previous_version_id.is_(None),
+                or_(RecordVersionAlias.ready_at.is_(None), RecordVersionAlias.ready_at <= event.occurred_at),
             )
         ):
             if version_id is not None:

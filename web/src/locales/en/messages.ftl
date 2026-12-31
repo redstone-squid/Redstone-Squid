@@ -2633,6 +2633,8 @@ notifications-record-gained = { $count ->
 }
 notifications-records-others = others
 notifications-record-held-by = { $record }, held by { $build }
+notifications-record-transition = { $alias } moved from { $previous } to { $current } · Records changed: { $count }
+
 notifications-record-retired = { $count ->
     [one] A record you follow was retired
    *[other] Records you follow were retired

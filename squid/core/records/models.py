@@ -72,6 +72,9 @@ class RecordVersionAlias(Base, kw_only=True):
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     version_id: Mapped[int | None] = mapped_column(SmallInteger, default=None)
 
+    previous_version_id: Mapped[int | None] = mapped_column(SmallInteger, default=None)
+    ready_at: Mapped[Instant | None] = mapped_column(InstantUTC(), default=None)
+
     @classmethod
     def matches(cls, version_id: SQLColumnExpression[int | None], key: str) -> ColumnElement[bool]:
         """Match a fixed release, all time, or any edition's target of an alias."""

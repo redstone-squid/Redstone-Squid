@@ -14,6 +14,9 @@ from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.models import BuildVersion, Door
 from squid.core.errors import ConflictError, NotFoundError
+from squid.core.events.models import DomainEvent
+from squid.core.notifications.domain import NotificationMessage, SubscriptionKind
+from squid.core.notifications.models import InboxNotification, NotificationProfile, NotificationSubscription
 from squid.core.records.application import RecordComputationService
 from squid.core.records.application.computation.batch import ComputationBatch
 from squid.core.records.application.read_models import RecordEditionReleases, RecordListFilters, RecordReleaseAlias
@@ -21,6 +24,7 @@ from squid.core.records.domain import RecordCriterion
 from squid.core.records.domain.categories import CategoryIdentity, DoorShape
 from squid.core.records.domain.models import RECORD_KINDS, RecordRelease
 from squid.core.records.models import RecordRecomputeQueueItem, RecordVersionAlias
+from squid.core.records.timeline_models import Record
 from squid.core.search.application import SearchQueryParser
 from squid.core.search.infrastructure.compiler import compile_query
 from squid.core.search.infrastructure.projection import SearchProjectionWorker
@@ -175,6 +179,18 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
     # The all-time holder is the same at this release, so one document covers both.
     assert await indexed_matches("example-server") == {f"record:{original[0]}"}
 
+    async with sessions.begin() as session:
+        session.add(NotificationProfile(account_id=account.id, web_enabled=True))
+        for record_id in (await session.scalars(select(Record.id))).all():
+            session.add(
+                NotificationSubscription(
+                    account_id=account.id,
+                    kind=SubscriptionKind.RECORD,
+                    record_id=record_id,
+                    record_scope="example-server",
+                )
+            )
+
     async with factory() as uow:
         await uow.record_settings.set_version_alias("Java", "example-server", newer_id)
         await uow.record_settings.set_version_alias("Java", "another-server", newer_id)
@@ -187,3 +203,24 @@ async def test_moving_a_server_alias_keeps_the_original_release_result(
     assert await indexed_matches("example-server") == {f"record:{current[0]}@{newer_id}"}
     # Releases no alias targets are reached by browsing, not search.
     assert await indexed_matches(str(older_id)) == set()
+
+    await service(actor=TEST_WORKER.effective).process_queue()
+    async with sessions() as session:
+        events = (
+            await session.scalars(select(DomainEvent).where(DomainEvent.event_type == "record_alias.changed"))
+        ).all()
+        assert len(events) == 2
+    async with factory() as uow:
+        for event in events:
+            await uow.notifications.materialize(event)
+            await uow.notifications.materialize(event)
+        await uow.commit()
+    async with sessions() as session:
+        (digest,) = (
+            await session.scalars(select(InboxNotification).where(InboxNotification.account_id == account.id))
+        ).all()
+        message = NotificationMessage.from_payload(digest.kind, digest.payload)
+        assert message.transition is not None
+        assert message.transition.alias == "example-server"
+        assert len(message.records) > 1
+        assert {record.version_id for record in message.records} == {newer_id}

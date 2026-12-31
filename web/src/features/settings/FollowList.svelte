@@ -68,12 +68,9 @@
     const name =
       item.subject_label ?? item.filter_summary ?? item.search_query ?? m.settingsFollowUnnamed();
     const scope = item.record_scope;
-    if (!scope || /^\d+$/.test(scope)) return name;
-    return (
-      name +
-      " · " +
-      (scope === "all_time" || scope === "up_to_date" ? versionScopeLabel(scope) : scope)
-    );
+    if (scope === null || /^\d+$/.test(scope)) return name;
+    const label = scope === "all_time" || scope === "up_to_date" ? versionScopeLabel(scope) : scope;
+    return `${name} · ${label}`;
   };
   // The follow's own fields, so Undo can create it again.
   const followFields = (item: NotificationSubscriptionDetail): [string, string][] =>
