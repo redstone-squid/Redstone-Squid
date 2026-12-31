@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from squid.core.actors import Actor
 from squid.core.builds.application.ports import BuildUnitOfWork
+from squid.core.builds.application.review_groups import QueueBuild, ReviewIndex
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.errors import BuildRevisionMismatchError
@@ -70,6 +71,7 @@ class ModerationRepository(Protocol):
     async def issues(self, selector: PageSelector, page_size: int) -> Page[int]: ...
     async def issue_position(self, build_id: int) -> int | None: ...
     async def door_needs(self) -> list[DoorMissingFacts]: ...
+    async def queue_builds(self) -> list[QueueBuild]: ...
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]: ...
     async def source_contents(self, build_id: int) -> dict[int, str | None]: ...
     async def copy_credits(self, keep: Build, duplicate: Build) -> None: ...
@@ -125,6 +127,11 @@ class BuildModeration:
             await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
             doors = await uow.moderation.door_needs()
         return offset_page(doors, offset=selector.offset, page_size=page_size)
+
+    async def review_index(self) -> ReviewIndex:
+        async with self._factory() as uow:
+            await self._permissions.require(self._actor, BUILD_SUBMISSION_EDIT, uow=uow)
+            return ReviewIndex.from_builds(await uow.moderation.queue_builds())
 
     async def issue_evidence(self, build: Build) -> tuple[int, list[IssueSource], dict[str, list[int]]]:
         """Return the one-based queue position and server sources in submission order."""

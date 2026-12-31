@@ -9,6 +9,7 @@ from sqlalchemy.orm import aliased
 from whenever import Instant
 
 from squid.core.builds.application.moderation import PAGE_SIZE, DoorMissingFacts, Inbox, Queue, ReviewItem
+from squid.core.builds.application.review_groups import QueueBuild
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.door_needs import MissingDoorFact
 from squid.core.builds.domain.events import BuildEdited
@@ -72,6 +73,34 @@ class PostgresModeration:
 
         # The first look at every door's formulas can take a second.
         return await asyncio.to_thread(lacking)
+
+    async def queue_builds(self) -> list[QueueBuild]:
+        creators = select(func.array_agg(BuildCredit.name)).where(BuildCredit.build_id == Build.id).scalar_subquery()
+        rows = await self._session().execute(
+            select(
+                Build.id,
+                Build.revision,
+                Build.submission_time,
+                creators,
+                Build.extra_info["attachment_failures"],
+                Build.extra_info["inference_review_notes"],
+                _CONFLICT,
+            )
+            .where(_ISSUE)
+            .order_by(Build.id)
+        )
+        return [
+            QueueBuild(
+                id=key,
+                revision=revision,
+                date=str(date)[:10] if date else "",
+                creators=names or [],
+                attachments=[f["attachment_id"] for f in files or []],
+                notes=notes or [],
+                conflict=bool(conflict),
+            )
+            for key, revision, date, names, files, notes, conflict in rows
+        ]
 
     async def shared_attachments(self, build: Build) -> dict[str, list[int]]:
         candidates: dict[str, list[int]] = {
