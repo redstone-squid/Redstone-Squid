@@ -29,6 +29,7 @@ from squid.core.edits.domain import (
     require_revision,
 )
 from squid.core.errors import AuthorizationError, JSONValue, ValidationError
+from squid.core.messages.domain import MessageSnapshot
 from squid.core.permissions.application import PermissionService
 from squid.core.permissions.domain.catalogue import BUILD_SUBMISSION_CREATE, BUILD_SUBMISSION_EDIT
 from squid.core.submissions.application.build_target import ApprovedSubmissionTags, preview_build
@@ -87,6 +88,10 @@ class EditDraftRepository(DraftRepository, Protocol):
         answers: Mapping[str, JSONValue],
         now: Instant,
     ) -> StoredDraft: ...
+
+    async def source_snapshots(self, build_id: int) -> tuple[MessageSnapshot, ...]:
+        """The stored Discord messages a build came from, in order."""
+        ...
 
     async def finish_edit(self, draft_id: UUID, result: DraftEditResult, now: Instant) -> None: ...
 
@@ -218,6 +223,10 @@ class BuildDraftEditor:
         if (door := source.door) is not None and door.parameterization is not None:
             source = replace(source, details=replace(door, parameterization=door.parameterization.for_variation()))
         prefill = await prefill_submission(source, self.forms, origin=origin)
+        messages: tuple[MessageSnapshot, ...] = ()
+        if split_revision is not None:
+            async with self.factory() as uow:
+                messages = await uow.submission_drafts.source_snapshots(build_id)
         composed = await self.drafts.compose(
             owner_account_id=self._actor.require_account_id(),
             category=category,
@@ -227,6 +236,7 @@ class BuildDraftEditor:
             predecessor_id=build.id if note else None,
             iteration_note=note,
             initial_answers=prefill.answers,
+            source_messages=messages,
             draft_id=draft_id,
         )
         return await self.drafts.create(composed)

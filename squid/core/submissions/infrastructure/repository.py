@@ -19,13 +19,14 @@ from squid.core.accounts.infrastructure.attribution import attributed_credits
 from squid.core.accounts.models import AccountIdentity, AccountProfile
 from squid.core.builds.domain import BuildStatus
 from squid.core.builds.domain.credits import Credit, CreditKind, ProviderIdentity
-from squid.core.builds.models import Build, BuildSourceConfirmation
+from squid.core.builds.models import Build, BuildSourceConfirmation, BuildSourceMessage
 from squid.core.edits.domain import OperationReuseError
 from squid.core.errors import JSONValue
 from squid.core.media.domain.jobs import MediaJobStatus
 from squid.core.media.infrastructure.references import media_for_draft, retained_elsewhere
 from squid.core.media.models import MediaProcessingJobRecord, MediaUploadRecord
 from squid.core.messages.domain import MessageSnapshot
+from squid.core.messages.models import Message
 from squid.core.pagination import Page, PageSelector
 from squid.core.persistence.advisory_locks import (
     AdvisoryLockNamespace,
@@ -264,6 +265,25 @@ class PostgresDraftRepository(DraftRepository):
         session = self._active_session()
         await lock_uuid(session, draft_id, namespace=AdvisoryLockNamespace.SUBMISSION_DRAFT_LIFECYCLE)
         return _to_stored(await self._locked(session, draft_id))
+
+    async def source_snapshots(self, build_id: int) -> tuple[MessageSnapshot, ...]:
+        rows = await self._active_session().scalars(
+            select(Message)
+            .join(BuildSourceMessage, BuildSourceMessage.message_id == Message.id)
+            .where(BuildSourceMessage.build_id == build_id, Message.deleted_at.is_(None))
+            .order_by(BuildSourceMessage.position)
+        )
+        return tuple(
+            MessageSnapshot(
+                row.id,
+                channel_id=row.channel_id,
+                guild_id=row.guild_id,
+                author_id=row.author_id,
+                content=row.content,
+                created_at=row.created_at,
+            )
+            for row in rows
+        )
 
     async def finish_edit(self, draft_id: UUID, result: DraftEditResult, now: Instant) -> None:
         model = await self._locked(self._active_session(), draft_id)

@@ -3093,3 +3093,9 @@ names-save = { $count ->
    *[other] 保存 { NUMBER($count) } 项更改
 }
 names-saved = 标签名称已保存。
+files-new-build = 新作品
+files-new-copied = 以 #{ $id } 的副本开始。保存后请更正其详情。
+files-split-cancel = 不拆分
+files-moved = 已移至新作品
+files-new-ready = 新作品在完成之前是草稿。其文件已附上，且不会过期。
+files-new-open = 完成新作品

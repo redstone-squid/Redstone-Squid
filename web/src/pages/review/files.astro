@@ -18,6 +18,7 @@ if (page.failure) Astro.response.status = page.failure.status;
       sources={page.sources}
       files={page.files}
       builds={page.builds}
+      draft={page.failure?.values.draft?.[0] ?? page.draft}
       chosen={page.failure?.values}
     />
   ) : (

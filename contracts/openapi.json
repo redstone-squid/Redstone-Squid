@@ -45643,6 +45643,122 @@
         ]
       }
     },
+    "/v1/review-queues/catalogue/split": {
+      "post": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "ReviewSplit",
+        "description": "Draft a new build from a published one, with its post and some of its unsorted files.",
+        "operationId": "catalogue_review_split",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSplit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitDraft"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetail"
+                }
+              }
+            },
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "WebSession": [],
+            "CsrfToken": []
+          }
+        ],
+        "x-squid-private-response": true,
+        "x-squid-cli": {
+          "classification": "browser-only"
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7e]+$"
+            },
+            "description": "Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409."
+          }
+        ]
+      }
+    },
     "/v1/review-queues/catalogue/undo/{receipt}": {
       "post": {
         "tags": [
@@ -89452,6 +89568,44 @@
         "description": "Review listing orders. Session IDs follow creation.",
         "default": "newest"
       },
+      "ReviewSplit": {
+        "properties": {
+          "source": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "source_revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SplitFile"
+            },
+            "type": "array",
+            "maxItems": 50
+          },
+          "draft_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_capabilities",
+          "draft_id",
+          "files",
+          "source",
+          "source_revision"
+        ],
+        "title": "ReviewSplit"
+      },
       "ReviewTiming": {
         "properties": {
           "opening": {
@@ -92506,6 +92660,36 @@
         ],
         "title": "SpanShape",
         "description": "What the openings of a span share."
+      },
+      "SplitDraft": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id"
+        ],
+        "title": "SplitDraft"
+      },
+      "SplitFile": {
+        "properties": {
+          "build_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0
+          },
+          "attachment": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attachment",
+          "build_id"
+        ],
+        "title": "SplitFile"
       },
       "StaffSubmissionNotification": {
         "properties": {

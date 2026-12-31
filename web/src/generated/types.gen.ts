@@ -5410,6 +5410,17 @@ export type ReviewSize = {
 export type ReviewSort = 'id' | 'decided' | 'newest' | 'oldest';
 
 /**
+ * ReviewSplit
+ */
+export type ReviewSplit = {
+    source: number;
+    source_revision: number;
+    files: Array<SplitFile>;
+    draft_id: string;
+    client_capabilities: Array<string>;
+};
+
+/**
  * ReviewTiming
  */
 export type ReviewTiming = {
@@ -6253,6 +6264,21 @@ export type SourceKind = 'enumerable' | 'queried';
  * What the openings of a span share.
  */
 export type SpanShape = 'height' | 'width' | 'square' | 'any';
+
+/**
+ * SplitDraft
+ */
+export type SplitDraft = {
+    draft_id: string;
+};
+
+/**
+ * SplitFile
+ */
+export type SplitFile = {
+    build_id: number;
+    attachment: string;
+};
 
 /**
  * StaffSubmissionNotification
@@ -17791,6 +17817,41 @@ export type CatalogueReviewCandidateResponses = {
 };
 
 export type CatalogueReviewCandidateResponse = CatalogueReviewCandidateResponses[keyof CatalogueReviewCandidateResponses];
+
+export type CatalogueReviewSplitData = {
+    body: ReviewSplit;
+    headers?: {
+        /**
+         * Reuse a key for 24 hours within the same caller namespace to replay a mutation. Repeat the same method, path, raw query string, Content-Type, body bytes, and If-Match header. Changing JSON whitespace or query parameter order counts as a different request and returns 409.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/review-queues/catalogue/split';
+};
+
+export type CatalogueReviewSplitErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ValidationProblemDetail;
+    /**
+     * Too Many Requests
+     */
+    429: ProblemDetail;
+};
+
+export type CatalogueReviewSplitError = CatalogueReviewSplitErrors[keyof CatalogueReviewSplitErrors];
+
+export type CatalogueReviewSplitResponses = {
+    /**
+     * Request fulfilled, document follows
+     */
+    200: SplitDraft;
+};
+
+export type CatalogueReviewSplitResponse = CatalogueReviewSplitResponses[keyof CatalogueReviewSplitResponses];
 
 export type CatalogueReviewUndoData = {
     body?: never;

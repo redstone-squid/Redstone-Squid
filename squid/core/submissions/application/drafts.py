@@ -154,13 +154,19 @@ class StoredDraft:
         """Whether the bot inferred this draft from Discord messages; see `INGESTION_OPTIONAL_FIELDS`."""
         return self.origin is SubmissionOrigin.DISCORD and self.inferred and self.inference_run_id is not None
 
+    @property
+    def split(self) -> bool:
+        """Whether staff split this draft from a published build, keeping its Discord post."""
+        return self.origin is SubmissionOrigin.WEB and len(self.source_messages) > 0
+
     def expiry_after(self, touched_at: Instant, retention_days: int) -> Instant | None:
         """When the draft expires if it was last touched at `touched_at`.
 
         Ingested drafts never expire: nobody chose to start them, so a timer would only hide
-        builds that still need staff correction.
+        builds that still need staff correction. Nor do drafts split from a published post, whose
+        files may have left the review queue for them.
         """
-        if self.ingested:
+        if self.ingested or self.split:
             return None
         return touched_at.add(days=retention_days, days_assumed_24h_ok=True)
 

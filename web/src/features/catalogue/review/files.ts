@@ -21,6 +21,9 @@ export const DISMISSALS = {
 export type Dismissal = keyof typeof DISMISSALS;
 export const isDismissal = (value: string): value is Dismissal => Object.hasOwn(DISMISSALS, value);
 
+/** What a file's boxes and choices call the build being split off, which has no ID yet. */
+export const NEW_BUILD = 0;
+
 /** The field of the builds a file shows, and of why it shows none. */
 export const fileField = (identity: string) => `file-${identity}`;
 export const reasonField = (identity: string) => `reason-${identity}`;

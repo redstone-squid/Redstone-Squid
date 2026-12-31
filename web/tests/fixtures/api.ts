@@ -25,6 +25,7 @@ import type {
   ReviewItem,
   OneOffNameView,
   ReviewedNameView,
+  SplitDraft,
   MappingResponse,
   SubmissionView,
   ReportGroupView,
@@ -2021,6 +2022,10 @@ function reviewQueueItem(request: Request, url: URL): Response | undefined {
     return new Response(readFileSync("public/fixtures/copper-door.svg"), {
       headers: { "Content-Type": "image/svg+xml" },
     });
+  if (request.method === "POST" && url.pathname === "/v1/review-queues/catalogue/split")
+    return csrfMatches(request)
+      ? json({ draft_id: "00000000-0000-4000-8000-000000000077" } satisfies SplitDraft)
+      : problem(request, 403, "FORBIDDEN");
   if (request.method === "POST" && url.pathname === "/v1/review-queues/catalogue/save")
     return csrfMatches(request)
       ? json({ receipt: "00000000-0000-4000-8000-000000000071" })

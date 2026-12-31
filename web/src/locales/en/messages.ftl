@@ -3267,3 +3267,9 @@ names-save = Save { $count ->
    *[other] { NUMBER($count) } changes
 }
 names-saved = Tag names saved.
+files-new-build = New build
+files-new-copied = Starts as a copy of #{ $id }. Correct its details after saving.
+files-split-cancel = Don’t split
+files-moved = Moved to a new build
+files-new-ready = The new build is a draft until you finish it. It has its files and won’t expire.
+files-new-open = Finish the new build

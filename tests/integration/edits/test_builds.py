@@ -6,7 +6,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Literal, cast
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 import anyio
@@ -35,7 +35,7 @@ from squid.core.builds.domain.models import BuildKind
 from squid.core.builds.errors import BuildNotFoundError
 from squid.core.builds.form import CheckedInFormManifestRegistry
 from squid.core.builds.history_models import BuildHistoryEntry
-from squid.core.builds.models import Build, Door, Entrance, Extender, OtherBuild
+from squid.core.builds.models import Build, BuildSourceMessage, Door, Entrance, Extender, OtherBuild
 from squid.core.cache import TtlCache
 from squid.core.conversations.application import CaseForum, Conversations
 from squid.core.conversations.domain import (
@@ -61,6 +61,7 @@ from squid.core.errors import AuthorizationError, NotFoundError, ValidationError
 from squid.core.events import DomainEvent
 from squid.core.media.application.build_media import PublishedBuildMedia
 from squid.core.media.domain import MediaLimits
+from squid.core.messages.models import Message
 from squid.core.notifications.domain import NotificationKind, NotificationMessage, NotifiedEntry
 from squid.core.notifications.models import InboxNotification, NotificationDeliveryRecord, NotificationProfile
 from squid.core.pagination import FIRST_PAGE
@@ -79,8 +80,10 @@ from squid.core.schematics.application.storage import SchematicStorageService
 from squid.core.schematics.domain.models import SchematicFormat
 from squid.core.schematics.errors import SchematicNotFoundError
 from squid.core.settings.domain.runtime import RuntimeSettings
+from squid.core.settings.infrastructure.repository import ensure_server_settings
 from squid.core.settings.models import RuntimeSetting
 from squid.core.submissions.application.build_drafts import BuildDraftEditor
+from squid.core.submissions.application.build_splits import BuildSplits, SplitFile
 from squid.core.submissions.application.decisions import SubmissionReviews
 from squid.core.submissions.application.drafts import SubmissionDraftService
 from squid.core.submissions.application.reviews import ReviewReason, ReviewView, SubmissionChange
@@ -1163,3 +1166,50 @@ async def test_file_only_edit_publishes_and_removes_reviewed_attachments(
             assert not await media.outputs(build.id)
             with pytest.raises(SchematicNotFoundError):
                 await schematics.public_view(build.id, selection.remove_schematics[0])
+
+
+async def test_split_moves_unsorted_files_and_the_post_to_a_draft_that_never_expires(
+    migrated_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    factory = partial(SqlAlchemyUnitOfWork, migrated_session_factory, TEST_WORKER)
+    builds, _, owner, build = await setup(migrated_session_factory)
+    actor = UserActor(account_id=owner.account_id, is_bot_owner=True)
+    async with build_edit_session(migrated_session_factory) as session:
+        await ensure_server_settings(session, [1])
+        session.add(Message(id=100, guild_id=1, channel_id=2, author_id=3, content="Two doors"))
+        await session.flush()
+        session.add(BuildSourceMessage(build_id=build.id, message_id=100, position=0))
+    async with factory() as uow, uow.builds.editing(actor="review", source="test"):
+        published = await uow.builds.get_for_update(build.id)
+        assert published is not None
+        published.submission_status = BuildStatus.APPROVED
+        published.extra_info = {
+            "attachment_failures": [
+                {"stage": "download", "attachment_id": "1", "filename": "b.png", "detail": "unclear"}
+            ]
+        }
+        await uow.commit()
+    user_factory = acting_as(factory, ActingContext.direct(actor))
+    permissions = PermissionService(uow_factory=user_factory)
+    registry = CheckedInFormManifestRegistry()
+    drafts = SubmissionDraftService(registry, permissions=permissions, uow_factory=user_factory, actor=actor)
+    editor = BuildDraftEditor(drafts, builds(actor=actor), Forms(), permissions, user_factory, tags=Mock(), actor=actor)
+    jobs = Mock(get=AsyncMock(return_value=None), submit=AsyncMock())
+    published = await builds(actor=actor).get(build.id)
+    assert published is not None
+    manifest = await registry.current(locale="en")
+    caps = frozenset(f.required_capability for f in manifest.fields_for("other") if f.required_capability)
+    draft_id = uuid4()
+    with patch("squid.core.submissions.application.build_splits.retained_bytes", return_value=b"png"):
+        draft = await BuildSplits(builds(actor=actor), editor, drafts, jobs).start(
+            build.id,
+            published.revision,
+            [SplitFile(build_id=build.id, attachment="1")],
+            draft_id=draft_id,
+            capabilities=caps,
+            locale="en",
+        )
+    assert draft.expires_at is None
+    assert [(message.id, message.content) for message in draft.source_messages] == [(100, "Two doors")]
+    upload = jobs.submit.await_args.args[0]
+    assert (upload.draft_id, upload.source, upload.source_content_type) == (draft_id, b"png", "image/png")

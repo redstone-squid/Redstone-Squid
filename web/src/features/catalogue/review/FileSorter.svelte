@@ -18,7 +18,7 @@
   import CompareTable from "@/ui/table/CompareTable.svelte";
   import { comparedFacts } from "./compared-facts";
   import FilePreview from "./FilePreview.svelte";
-  import { DISMISSALS, fileField, reasonField, type PostFile } from "./files";
+  import { DISMISSALS, fileField, NEW_BUILD, reasonField, type PostFile } from "./files";
   import SourcePosts from "./SourcePosts.svelte";
 
   /**
@@ -27,15 +27,20 @@
    *
    * Hydrated, one file shows at a time and its boxes head the builds' columns. Without
    * JavaScript every file is listed, and each column has a box for each of them.
+   *
+   * Splitting a build adds a column for the new one, a copy until its draft is finished. Without
+   * JavaScript the split opens that draft straight away, without files.
    */
   type Props = {
     sources: IssueSource[];
     files: PostFile[];
     builds: BuildDetail[];
+    /** The ID a split's draft will have, so that saving twice makes one. */
+    draft: string;
     /** What a refused save had chosen, by field. */
     chosen?: Record<string, string[]>;
   };
-  let { sources, files, builds, chosen = {} }: Props = $props();
+  let { sources, files, builds, draft, chosen = {} }: Props = $props();
 
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
@@ -53,13 +58,26 @@
       ),
     ),
   );
+  let splitFrom = $state(untrack(() => Number(chosen.split?.[0] ?? 0)));
+  const original = $derived(builds.find(({ id }) => id === splitFrom));
+  // The new build sits beside the one it copies, so it is in view when the columns scroll.
+  const columns = $derived(
+    builds.flatMap((build) => [
+      { id: String(build.id), label: buildTitle(build) },
+      ...(build === original ? [{ id: String(NEW_BUILD), label: m.filesNewBuild() }] : []),
+    ]),
+  );
+  function cancelSplit() {
+    splitFrom = 0;
+    for (const { identity } of files) toggle(identity, NEW_BUILD, false);
+  }
   const file = $derived(files[active]);
   const place = (identity: string): string => {
     const choice = choices[identity];
     if (choice === undefined) return "";
     const [first, ...more] = choice.builds;
-    if (first !== undefined)
-      return more.length > 0 ? m.filesOnBuilds({ count: more.length + 1 }) : `#${String(first)}`;
+    if (first !== undefined && more.length > 0) return m.filesOnBuilds({ count: more.length + 1 });
+    if (first !== undefined) return first === NEW_BUILD ? m.filesNewBuild() : `#${String(first)}`;
     return choice.reason === "" ? m.filesUnsorted() : m.filesDismissed();
   };
   const left = $derived(
@@ -81,6 +99,10 @@
     {#each builds as build (build.id)}
       <input type="hidden" name="build" value={`${String(build.id)}:${String(build.revision)}`} />
     {/each}
+    {#if original}
+      <input type="hidden" name="split" value={original.id} />
+      <input type="hidden" name="draft" value={draft} />
+    {/if}
     <Card>
       <Layout pattern="stack" gap="md">
         <SourcePosts {sources} />
@@ -136,13 +158,32 @@
       >
       <CompareTable
         label={m.filesCompare()}
-        columns={builds.map((build) => ({ id: String(build.id), label: buildTitle(build) }))}
-        rows={comparedFacts(builds)}
+        {columns}
+        rows={comparedFacts(
+          builds.flatMap((build) => (build === original ? [build, build] : [build])),
+        )}
         unknown={m.workspaceUnknown()}
       >
         {#snippet header(id)}
           {@const build = builds.find((item) => String(item.id) === id)}
-          {#if build}
+          {#if build === undefined}
+            <Layout pattern="stack" gap="2xs">
+              {#each files as item, index (item.identity)}
+                <div class={[index !== active && "hidden"]}>
+                  <CheckField
+                    name={fileField(item.identity)}
+                    value={String(NEW_BUILD)}
+                    label={m.filesNewBuild()}
+                    disabled={item.mime === null}
+                    checked={choices[item.identity]?.builds.includes(NEW_BUILD) ?? false}
+                    onchange={({ currentTarget }) =>
+                      toggle(item.identity, NEW_BUILD, currentTarget.checked)}
+                  />
+                </div>
+              {/each}
+              <Text as="span" size="sm" tone="muted">{m.filesNewCopied({ id: splitFrom })}</Text>
+            </Layout>
+          {:else}
             <Layout pattern="stack" gap="2xs">
               {#each files as item, index (item.identity)}
                 <div class={[index !== active && "not-noscript:hidden"]}>
@@ -171,19 +212,31 @@
           {/if}
         {/snippet}
         {#snippet footer(id)}
-          <Layout pattern="stack" gap="2xs">
+          {#if id === String(NEW_BUILD)}
             <Text as="span" size="sm"
-              ><InlineButton type="submit" form={`split-${id}`}>{m.filesSplit()}</InlineButton
+              ><InlineButton type="button" onclick={cancelSplit}
+                >{m.filesSplitCancel()}</InlineButton
               ></Text
             >
-            <Text as="span" size="sm"
-              ><InlineButton
-                href={buildEditRoute({ id: Number(id) }).href()}
-                target="_blank"
-                rel="noopener noreferrer">{m.issueEdit()}</InlineButton
-              ></Text
-            >
-          </Layout>
+          {:else}
+            <Layout pattern="stack" gap="2xs">
+              {#if splitFrom === 0}<Text as="span" size="sm"
+                  >{#if hydrated}<InlineButton
+                      type="button"
+                      onclick={() => (splitFrom = Number(id))}>{m.filesSplit()}</InlineButton
+                    >{:else}<InlineButton type="submit" form={`split-${id}`}
+                      >{m.filesSplit()}</InlineButton
+                    >{/if}</Text
+                >{/if}
+              <Text as="span" size="sm"
+                ><InlineButton
+                  href={buildEditRoute({ id: Number(id) }).href()}
+                  target="_blank"
+                  rel="noopener noreferrer">{m.issueEdit()}</InlineButton
+                ></Text
+              >
+            </Layout>
+          {/if}
         {/snippet}
       </CompareTable>
       {#each files as item, index (item.identity)}
@@ -234,7 +287,6 @@
   </Layout>
 </form>
 {#each builds as build (build.id)}
-  <!-- A draft opens beside the post, so what is ticked here is kept. -->
   <form method="post" id={`split-${String(build.id)}`} target="_blank" hidden>
     <input type="hidden" name="action" value="split" />
     <input type="hidden" name="build_id" value={build.id} />

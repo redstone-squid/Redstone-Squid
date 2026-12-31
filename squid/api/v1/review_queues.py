@@ -4,13 +4,14 @@ import asyncio
 from typing import Literal, Self
 from uuid import UUID
 
-from litestar import Response, Router, get, post
+from litestar import Request, Response, Router, get, post
 from litestar.params import FromPath, FromQuery, JSONBody
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
-from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, contract, transport_only
+from squid.api.contract import ANONYMOUS, DEVICE, WEB, WEB_WRITE, browser_only, contract, transport_only
 from squid.api.dependencies import Application, CurrentCaller
+from squid.api.i18n import locale_for_request
 from squid.api.idempotency import reserve_idempotent_before_request
 from squid.api.pagination import CursorParam, OffsetParam, Page, PageSizeParam, resolve_selector
 from squid.api.private_responses import PRIVATE_RESPONSE
@@ -39,6 +40,7 @@ from squid.core.reports.application import ReportCase
 from squid.core.reports.domain import ReportKind, ReportStatus
 from squid.core.reports.models import CatalogueReport
 from squid.core.review_queues import REVIEW_QUEUES, ReviewItem, ReviewRecord, SubmissionQueue
+from squid.core.submissions.application.build_splits import BuildSplits, SplitFile
 from squid.core.submissions.application.reviews import ReviewView
 from squid.core.versions.domain import Edition
 
@@ -553,6 +555,51 @@ async def review_candidate(
     return ReviewReceipt(receipt=await application.build_moderation.add_candidate(data, application.builds))
 
 
+class ReviewSplit(BaseModel):
+    source: int = Field(gt=0)
+    source_revision: int = Field(gt=0)
+    files: list[SplitFile] = Field(max_length=50)
+    """Unsorted files to attach to the new build. They stay open on their own builds until saved there."""
+    draft_id: UUID
+    """The new draft's ID. Sending the same one again resumes the split."""
+    client_capabilities: list[str]
+
+
+class SplitDraft(BaseModel):
+    draft_id: UUID
+
+
+@post(
+    "/catalogue/split",
+    operation_id="catalogue_review_split",
+    security=[WEB_WRITE],
+    guards=[requires(BUILD_SUBMISSION_EDIT)],
+    opt=contract(cli=browser_only()),
+    before_request=reserve_idempotent_before_request,
+    status_code=200,
+)
+async def review_split(
+    application: Application,
+    caller: CurrentCaller,
+    request: Request,
+    data: JSONBody[ReviewSplit],
+) -> SplitDraft:
+    """Draft a new build from a published one, with its post and some of its unsorted files."""
+    caller.require_account_id()
+    editor = application.submission_finalization.editor
+    if editor is None or application.media_jobs is None:
+        raise NotFoundError
+    draft = await BuildSplits(application.builds, editor, application.submission_drafts, application.media_jobs).start(
+        data.source,
+        data.source_revision,
+        data.files,
+        draft_id=data.draft_id,
+        capabilities=frozenset(data.client_capabilities),
+        locale=locale_for_request(request),
+    )
+    return SplitDraft(draft_id=draft.snapshot.id)
+
+
 @post(
     "/catalogue/undo/{receipt:uuid}",
     operation_id="catalogue_review_undo",
@@ -576,6 +623,7 @@ router = Router(
         review_index,
         review_save,
         review_candidate,
+        review_split,
         review_undo,
         merge_duplicate,
         catalogue_issue,

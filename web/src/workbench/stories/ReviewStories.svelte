@@ -25,6 +25,7 @@
 
 <Story name="FileSorter" source="features/catalogue/review/FileSorter.svelte" inert>
   <FileSorter
+    draft="00000000-0000-4000-8000-000000000001"
     sources={[{ link: "https://discord.com/channels/1/2/3", content: m.storyAFastFlush55Door() }]}
     files={["one", "two"].map((identity) => ({
       identity,

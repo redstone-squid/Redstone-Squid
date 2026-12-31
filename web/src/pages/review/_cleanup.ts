@@ -6,6 +6,7 @@ import { corrections } from "@/features/catalogue/review/corrections";
 import {
   fileField,
   isDismissal,
+  NEW_BUILD,
   DISMISSALS,
   postFiles,
   reasonField,
@@ -18,6 +19,7 @@ import {
   catalogueReviewCandidate,
   catalogueReviewIndex,
   catalogueReviewSave,
+  catalogueReviewSplit,
   catalogueReviewUndo,
   reviewQueueItems,
   submissionDraftCreate,
@@ -26,6 +28,7 @@ import type { BuildDetail, CatalogueIssue, ReviewItem, ReviewPatch } from "@/gen
 import { formatList } from "@/locales/format";
 import * as m from "@/locales/messages-workspace.gen";
 import { draftRoute } from "@/navigation/builds";
+import { parseUuid } from "@/navigation/query";
 import { filesRoute, questionsRoute, reviewCounts } from "@/navigation/review";
 import { load } from "@/server/api";
 import { PostedForm } from "@/server/posted-form";
@@ -68,17 +71,18 @@ function cleanupPage(context: Context, route: typeof filesRoute) {
   const headers = { Cookie: requireSession(context) };
   const { counts } = context.locals.session ?? {};
   if (!Object.hasOwn(reviewCounts(counts?.review_queues), "files")) throw new ApiError(403);
-  const { page = 1, list, done = "", receipt } = route.read(context.url);
+  const { page = 1, list, done = "", receipt, draft } = route.read(context.url);
   if (page < 1) throw new ApiError(400);
   const hidden = reviewListHidden(context, list);
   const navigation = route.at(context.url);
   const posting = context.request.method === "POST";
-  const at = (target: number, query: { done?: string; receipt?: string } = {}) =>
+  const at = (target: number, query: { done?: string; receipt?: string; draft?: string } = {}) =>
     navigation.update({
       page: target === 1 ? null : target,
       list: null,
       done: query.done ?? null,
       receipt: query.receipt ?? null,
+      draft: query.draft ?? null,
     });
   return {
     client,
@@ -93,6 +97,7 @@ function cleanupPage(context: Context, route: typeof filesRoute) {
         counts: reviewCounts(counts?.review_queues),
         hidden,
         receipt,
+        draftHref: parseUuid(draft) === undefined ? null : draftRoute({ id: draft ?? "" }).href(),
         notice: !posting && isNotice(done) ? NOTICES[done]() : null,
         position: total === 0 ? null : { current: page, total },
         previousHref: page > 1 ? at(page - 1) : null,
@@ -155,7 +160,10 @@ const preparing = (form: PostedForm): Failure => ({
 /** What the files posted for each build decide: publish it there, or say why not. */
 function sortedFiles(issues: CatalogueIssue[], form: PostedForm): ReviewPatch[] {
   const assigned = new Map(
-    postFiles(issues).map(({ identity }) => [identity, form.ids(fileField(identity))]),
+    postFiles(issues).map(({ identity }) => [
+      identity,
+      form.texts(fileField(identity)).map(Number),
+    ]),
   );
   return issues.flatMap(({ id, revision, attachments }) => {
     const assign: string[] = [];
@@ -164,7 +172,10 @@ function sortedFiles(issues: CatalogueIssue[], form: PostedForm): ReviewPatch[] 
       const builds = assigned.get(identity) ?? [];
       const reason = form.text(reasonField(identity));
       if (builds.includes(id)) assign.push(identity);
-      else if (builds.length > 0) exclude[identity] = m.workspaceWrong();
+      else if (builds.length > 0)
+        exclude[identity] = builds.every((build) => build === NEW_BUILD)
+          ? m.filesMoved()
+          : m.workspaceWrong();
       else if (isDismissal(reason)) exclude[identity] = DISMISSALS[reason]();
     }
     return assign.length + Object.keys(exclude).length > 0
@@ -227,6 +238,30 @@ export async function loadFiles(context: Context) {
       const shown = issues.map(({ id, revision }) => `${id}:${revision}`);
       if (form.texts("build").join() !== shown.join()) throw new ApiError(409);
       const changes = sortedFiles(issues, form);
+      const split = issues.find(({ id }) => String(id) === form.text("split"));
+      // The draft comes first: the originals can only be read while they are unsorted.
+      const draft =
+        split === undefined
+          ? undefined
+          : await load(
+              catalogueReviewSplit({
+                client,
+                headers: writes,
+                body: {
+                  source: split.id,
+                  source_revision: split.revision,
+                  draft_id: form.required("draft"),
+                  client_capabilities: WEB_CAPABILITIES,
+                  files: files.flatMap(({ identity, build }) =>
+                    form.texts(fileField(identity)).includes(String(NEW_BUILD))
+                      ? [{ build_id: build, attachment: identity }]
+                      : [],
+                  ),
+                },
+              }),
+            );
+      if (changes.length === 0 && draft !== undefined)
+        return context.redirect(at(page, { draft: draft.draft_id }), 303);
       if (changes.length === 0) return context.redirect(cleanup.at(page + 1), 303);
       const receipt = await save(client, writes, changes);
       if (receipt === null) failure = preparing(form);
@@ -239,7 +274,7 @@ export async function loadFiles(context: Context) {
         );
         const all = issues.reduce((total, { attachments }) => total + attachments.length, 0);
         const next = decided === all ? page : (page % groups.length) + 1;
-        return context.redirect(at(next, { done: "saved", receipt }), 303);
+        return context.redirect(at(next, { done: "saved", receipt, draft: draft?.draft_id }), 303);
       }
     } catch (caught) {
       failure = refused(caught, form);
@@ -255,6 +290,7 @@ export async function loadFiles(context: Context) {
       .toArray(),
     files,
     builds,
+    draft: crypto.randomUUID(),
     rows: groups.slice(view.list.start, view.list.end).map(({ builds: ids, count }, offset) => {
       const first = byId.get(ids[0] ?? 0);
       return {

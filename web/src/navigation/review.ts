@@ -48,6 +48,8 @@ const cleanupFields = {
   done: text,
   /** The last save, which can be undone while its builds are unchanged. */
   receipt: text,
+  /** The draft of a new build the last save split off. */
+  draft: text,
 };
 /** Posts whose files fit several builds, or none yet. */
 export const filesRoute = defineRoute("/review/files", cleanupFields);

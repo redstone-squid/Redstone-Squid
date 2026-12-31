@@ -46,6 +46,14 @@ const bar: ComponentProps<typeof QueueBar> = page;
         <slot />
       </SplitLayout>
     )}
+    {page.draftHref && (
+      <Notice tone="info">
+        {m.filesNewReady()}{" "}
+        <InlineButton href={page.draftHref} target="_blank" rel="noopener noreferrer">
+          {m.filesNewOpen()}
+        </InlineButton>
+      </Notice>
+    )}
     <Layout pattern="cluster" gap="md">
       {page.receipt && (
         <form method="post">

@@ -43,6 +43,12 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await page.getByRole("button", { name: /^2\. / }).click();
   // Each file keeps its own builds.
   await expect(thunderbolt).not.toBeChecked();
+  // The second file is of another build, which starts as a copy of the first.
+  await page
+    .getByRole("button", { name: workspace.filesSplit("en") })
+    .first()
+    .click();
+  await page.getByRole("checkbox", { name: workspace.filesNewBuild("en"), exact: true }).check();
   await expect(page).toPassAxe();
   const sort = page.waitForRequest((request) => request.method() === "POST");
   await page.getByRole("button", { name: workspace.workspaceSave("en") }).click();
@@ -50,6 +56,7 @@ test("a moderator corrects and approves a submission, takes a meme down and maps
   await expect(
     page.getByRole("status").filter({ hasText: workspace.issueSaved("en") }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: workspace.filesNewOpen("en") })).toBeVisible();
   await page.getByRole("link", { name: m.reviewTabQuestions("en") }).click();
   await expect(page.getByText("its reply says 0.6 s").first()).toBeVisible();
   await expect(page).toPassAxe();
