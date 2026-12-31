@@ -343,6 +343,7 @@ class PostgresViewerRepository:
             NotificationSubscription.kind == target.kind,
             NotificationSubscription.creator_id.is_not_distinct_from(target.creator_id),
             NotificationSubscription.record_id.is_not_distinct_from(target.record_id),
+            NotificationSubscription.record_scope.is_not_distinct_from(target.record_scope),
             NotificationSubscription.record_filter.is_not_distinct_from(target.record_filter),
         )
         session = self._active_session()

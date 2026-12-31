@@ -848,6 +848,8 @@ class PostgresRecordQueries:
         aliases = select(RecordVersionAlias.version_id).where(
             RecordVersionAlias.name == key, RecordVersionAlias.version_id.is_not(None)
         )
+        if filters.edition is not None:
+            aliases = aliases.where(RecordVersionAlias.edition == filters.edition)
         return frozenset(cast(int, version) for version in await self._active_session().scalars(aliases))
 
     async def _selection(self, filters: RecordListFilters) -> _RecordSelection:

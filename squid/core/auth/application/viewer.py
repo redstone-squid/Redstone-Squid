@@ -8,7 +8,7 @@ from squid.core.accounts.domain.profiles import CreatorViewer
 from squid.core.actors import Actor
 from squid.core.builds.models import Build
 from squid.core.errors import NotFoundError
-from squid.core.notifications.domain import SubscriptionTarget
+from squid.core.notifications.domain import RECORD_SCOPE_PATTERN, SubscriptionKind, SubscriptionTarget
 from squid.core.pagination import Page, PageSelector
 from squid.core.permissions.application.ports import PermissionUnitOfWork
 from squid.core.permissions.application.services import PermissionService
@@ -188,6 +188,16 @@ class ViewerQueries:
     async def build_state(self, build: Build) -> tuple[dict[UUID, int], ViewerBallot | None]:
         async with self._uow_factory() as uow:
             return await uow.viewer.build_state(await self._reader(uow), build)
+
+    async def record_subscription(self, record_id: int | None, version: str, version_id: int | None) -> int | None:
+        """Keep moving aliases distinct from the fixed release they currently select."""
+        if "." in version and version_id is not None:
+            version = str(version_id)
+        if record_id is None or RECORD_SCOPE_PATTERN.fullmatch(version) is None:
+            return None
+        return await self.subscription(
+            SubscriptionTarget(SubscriptionKind.RECORD, record_id=record_id, record_scope=version)
+        )
 
     async def subscription(self, target: SubscriptionTarget) -> int | None:
         """The caller's enabled follow of a target, if any."""

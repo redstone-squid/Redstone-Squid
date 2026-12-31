@@ -313,8 +313,8 @@ class BrowserViews:
             view = replace(view, holder=await self.build(build, request))
         if self.account_id is None:
             return view
-        sub = await self.application.viewer_queries.subscription(
-            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version)
+        sub = await self.application.viewer_queries.record_subscription(
+            detail.record_id, version, detail.release.version_id if detail.release else None
         )
         return replace(view, viewer=RecordViewer(sub))
 
@@ -322,8 +322,8 @@ class BrowserViews:
         """Add the viewer's follow of a saved record in the `version` scope."""
         if self.account_id is None:
             return detail
-        sub = detail.record_id and await self.application.viewer_queries.subscription(
-            SubscriptionTarget(SubscriptionKind.RECORD, record_id=detail.record_id, record_scope=version)
+        sub = await self.application.viewer_queries.record_subscription(
+            detail.record_id, version, detail.category.version_id
         )
         return replace(detail, viewer=RecordViewer(sub))
 

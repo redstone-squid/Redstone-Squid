@@ -299,7 +299,7 @@ class OpeningRecordService:
         trapdoor_id = trapdoor.id if trapdoor is not None else None
         record = _record(here, query.criterion, slugs, trapdoor_id, saved, named)
         return OpeningRecordDetail(
-            category=record.category,
+            category=replace(record.category, version_id=next(iter(scope), None) if scope else None),
             criterion=record.criterion,
             catalogue_name=record.catalogue_name,
             record_id=record.record_id,
