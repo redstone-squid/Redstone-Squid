@@ -29,14 +29,14 @@ test("starts a door draft and saves answers as they are typed", async ({ page })
   await page.reload();
   // The preview has a header of its own.
   const title = page
-    .locator('header:not([data-swap="preview"] *)')
+    .locator('header:not([data-part="preview"] *)')
     .getByRole("heading", { level: 1 });
   await expect(title).toHaveText("Copper Bolt");
 
   await hydrated(page);
   // Wide enough, the build page sits beside the form.
   await page.setViewportSize({ width: 1440, height: 900 });
-  const preview = page.locator('[data-swap="preview"]');
+  const preview = page.locator('[data-part="preview"]');
   await expect(preview.getByRole("heading", { level: 1 })).toHaveText("Copper Bolt");
 });
 

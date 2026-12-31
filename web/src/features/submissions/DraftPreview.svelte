@@ -6,11 +6,11 @@
   import Card from "@/ui/data/Card.svelte";
   import Notice from "@/ui/feedback/Notice.svelte";
   import Spinner from "@/ui/feedback/Spinner.svelte";
-  import { swapRegion } from "@/ui/lib/page-swap";
+  import { swapPart } from "@/ui/lib/page-swap";
 
   /**
    * The build page a draft's saved answers make. `children` is the server-rendered
-   * `data-swap="preview"` region, fetched again while `shown` for each saved `revision` and
+   * `data-part="preview"` region, fetched again while `shown` for each saved `revision` and
    * each change of `files`. A failed refresh keeps the last page and says it is out of date.
    */
   type Props = {
@@ -44,7 +44,7 @@
     untrack(() => {
       if (status !== "ready") status = "loading";
     });
-    void swapRegion(
+    void swapPart(
       draftPreviewRoute({ id: draftId }).href({ query: { removed_media: removed } }),
       "preview",
       signal,

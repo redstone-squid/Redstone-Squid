@@ -416,10 +416,10 @@
     display: contents;
   }
   /* Regions `lib/page-swap` replaces leave layout to their parent, and dim while loading. */
-  [data-swap] {
+  :is([data-swap], [data-part]) {
     display: contents;
   }
-  [data-swap][aria-busy="true"] > * {
+  :is([data-swap], [data-part])[aria-busy="true"] > * {
     opacity: 0.6;
     transition: opacity var(--duration-fast) var(--duration-fast);
   }

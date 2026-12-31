@@ -157,11 +157,11 @@ const view = loaded && "draft" in loaded ? loaded : null;
           recordsUrl={draftRecordsRoute({ id: view.draft.id }).href()}
         >
           {view.records && (
-            <div slot="records" data-swap="records">
+            <div slot="records" data-part="records">
               <SubmissionRecords preview={view.records} />
             </div>
           )}
-          <div slot="preview" data-swap="preview" />
+          <div slot="preview" data-part="preview" />
         </DraftEditor>
       </>
     ))}

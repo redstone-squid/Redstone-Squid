@@ -154,17 +154,17 @@ export function replacePage(
 const refreshing = new WeakMap<Element, AbortSignal>();
 
 /**
- * Replace the region marked `data-swap="name"` with the same region of `url`, usually a
+ * Replace the region marked `data-part="name"` with the same region of `url`, usually a
  * partial page, without touching history. Returns the new region, or null when the request
- * fails or lacks the region, which leaves the current one in place. Abort with `signal` when
+ * fails or lacks the region, which leaves the current one in place. `swapPage` ignores such parts. Abort with `signal` when
  * a newer refresh supersedes this one.
  */
-export async function swapRegion(
+export async function swapPart(
   url: string,
   name: string,
   signal: AbortSignal,
 ): Promise<HTMLElement | null> {
-  const region = document.querySelector<HTMLElement>(`[data-swap="${name}"]`);
+  const region = document.querySelector<HTMLElement>(`[data-part="${name}"]`);
   if (!region) return null;
   refreshing.set(region, signal);
   region.setAttribute("aria-busy", "true");
@@ -172,7 +172,7 @@ export async function swapRegion(
     const response = await fetch(url, { signal });
     if (!response.ok) return null;
     const next = new DOMParser().parseFromString(await response.text(), "text/html");
-    const replacement = next.querySelector<HTMLElement>(`[data-swap="${name}"]`);
+    const replacement = next.querySelector<HTMLElement>(`[data-part="${name}"]`);
     if (
       replacement === null ||
       signal.aborted ||
